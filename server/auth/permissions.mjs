@@ -190,7 +190,11 @@ export function permissionForRequest(method, path, body) {
   // Properties, contacts, pre-plans and call history are read by anyone who can view calls;
   // changing them (including import) needs prevention.manage.
   if (verb === "GET" && /^\/api\/prevention(\/.*)?$/.test(route)) return "incidents.view";
-  if (verb !== "GET" && /^\/api\/prevention\/(properties|contacts|preplans)(\/.*)?$/.test(route)) return "prevention.manage";
+  // Anyone in the department can start and complete an inspection; scheduling, editing and templates need prevention.manage.
+  if (verb === "POST" && /^\/api\/prevention\/inspections\/[^/]+\/(start|complete)$/.test(route)) return "incidents.view";
+  if (verb !== "GET" && /^\/api\/prevention\/(properties|contacts|preplans|inspections|inspection-templates)(\/.*)?$/.test(route)) {
+    return "prevention.manage";
+  }
   return null;
 }
 

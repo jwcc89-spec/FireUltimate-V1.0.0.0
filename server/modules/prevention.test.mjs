@@ -6,10 +6,22 @@ import { normalizeAddress } from "./addressMatch.mjs";
 import { register } from "./prevention.mjs";
 import { register as registerImport } from "./preventionImport.mjs";
 import { register as registerPrePlans } from "./preventionPrePlans.mjs";
+import { cleanTime, register as registerInspections } from "./preventionInspections.mjs";
 
 /** In-memory stand-in for the Prisma calls the prevention routes make. */
 function createFakePrisma() {
-  const tables = { property: [], propertyContact: [], prePlan: [], incident: [] };
+  const tables = {
+    property: [],
+    propertyContact: [],
+    prePlan: [],
+    incident: [],
+    inspection: [],
+    checklistTemplate: [],
+    checklistTemplateVersion: [],
+    geofence: [],
+    user: [],
+    departmentDetails: [],
+  };
   let nextId = 1;
   const matches = (row, where = {}) =>
     Object.entries(where).every(([key, expected]) => {
@@ -23,6 +35,7 @@ function createFakePrisma() {
   const model = (name) => ({
     findMany: async ({ where, select } = {}) => tables[name].filter((row) => matches(row, where)).map((row) => pick(row, select)),
     findFirst: async ({ where, select } = {}) => pick(tables[name].find((row) => matches(row, where)) ?? null, select),
+    findUnique: async ({ where, select } = {}) => pick(tables[name].find((row) => matches(row, where)) ?? null, select),
     create: async ({ data }) => {
       const now = new Date();
       const row = { id: `id${nextId++}`, deletedAt: null, createdAt: now, updatedAt: now, detailsJson: {}, ...data };
@@ -57,6 +70,7 @@ async function startServer() {
   registerImport(app, prisma);
   register(app, prisma);
   registerPrePlans(app, prisma);
+  registerInspections(app, prisma);
   const server = await new Promise((resolve) => {
     const listening = app.listen(0, () => resolve(listening));
   });
@@ -272,6 +286,202 @@ test("call history matches cleaned addresses and pre-plans stay in their departm
     assert.equal((await call("PATCH", `/api/prevention/preplans/${planId}`, { body: { reviewedOn: "soon" } })).status, 400);
     assert.equal((await call("DELETE", `/api/prevention/preplans/${planId}`)).status, 200);
     assert.deepEqual((await call("GET", "/api/prevention/preplans")).json.data, []);
+  } finally {
+    await close();
+  }
+});
+
+test("import fills blank fields on existing properties and adds an owner only when there is none", async () => {
+  const { call, tables, close } = await startServer();
+  try {
+    const created = await call("POST", "/api/prevention/properties", { body: { address: "12 Oak Ave", city: "Kankakee", yearBuilt: "1990" } });
+    const id = created.json.data.id;
+    const rows = [{ address: "12 Oak Avenue", city: "Watseka", state: "IL", yearBuilt: "2001", squareFeet: "1,500", ownerFirstName: "Pat" }];
+    const preview = await call("POST", "/api/prevention/properties/import", { body: { rows } });
+    assert.equal(preview.json.data.mode, "fill");
+    assert.deepEqual(preview.json.data.rows[0].fills, ["State", "Square Feet", "Owner contact"]);
+    assert.equal(tables.property[0].state, "");
+
+    const saved = await call("POST", "/api/prevention/properties/import", { body: { rows, commit: true } });
+    assert.equal(saved.json.data.created, 0);
+    assert.equal(saved.json.data.updated, 1);
+    const row = tables.property.find((entry) => entry.id === id);
+    assert.equal(row.city, "Kankakee");
+    assert.equal(row.yearBuilt, 1990);
+    assert.equal(row.state, "IL");
+    assert.equal(row.squareFeet, 1500);
+    assert.equal(tables.propertyContact.length, 1);
+    assert.equal(tables.propertyContact[0].isPrimary, true);
+
+    const again = await call("POST", "/api/prevention/properties/import", { body: { rows, commit: true } });
+    assert.equal(again.json.data.updated, 0);
+    assert.equal(tables.propertyContact.length, 1);
+
+    const skipped = await call("POST", "/api/prevention/properties/import", { body: { rows: [{ address: "12 Oak Ave", notes: "x" }], existing: "skip", commit: true } });
+    assert.equal(skipped.json.data.updated, 0);
+
+    const other = await call("POST", "/api/prevention/properties/import", { tenant: "tenantB", body: { rows, commit: true } });
+    assert.equal(other.json.data.created, 1);
+    assert.equal(row.state, "IL");
+  } finally {
+    await close();
+  }
+});
+
+test("NERIS property match finds properties at the call address with their contacts", async () => {
+  const { call, close } = await startServer();
+  try {
+    const created = await call("POST", "/api/prevention/properties", { body: { address: "385 E Oak Street", city: "Kankakee" } });
+    await call("POST", `/api/prevention/properties/${created.json.data.id}/contacts`, {
+      body: { firstName: "Dana", lastName: "Lee", role: "Manager", phone: "815-555-0101" },
+    });
+    const found = await call("GET", `/api/prevention/properties/match?address=${encodeURIComponent("385 E OAK ST, KANKAKEE IL")}`);
+    assert.equal(found.json.data.length, 1);
+    assert.equal(found.json.data[0].contacts[0].role, "Manager");
+    const none = await call("GET", `/api/prevention/properties/match?address=${encodeURIComponent("3851 E Oak St")}`);
+    assert.equal(none.json.data.length, 0);
+    const other = await call("GET", `/api/prevention/properties/match?address=${encodeURIComponent("385 E Oak St")}`, { tenant: "tenantB" });
+    assert.equal(other.json.data.length, 0);
+  } finally {
+    await close();
+  }
+});
+
+test("inspection permissions: anyone completes, managers schedule and build templates", () => {
+  assert.equal(permissionForRequest("GET", "/api/prevention/inspections"), "incidents.view");
+  assert.equal(permissionForRequest("POST", "/api/prevention/inspections/abc/start"), "incidents.view");
+  assert.equal(permissionForRequest("POST", "/api/prevention/inspections/abc/complete"), "incidents.view");
+  assert.equal(permissionForRequest("POST", "/api/prevention/inspections"), "prevention.manage");
+  assert.equal(permissionForRequest("PATCH", "/api/prevention/inspections/abc"), "prevention.manage");
+  assert.equal(permissionForRequest("DELETE", "/api/prevention/inspections/abc"), "prevention.manage");
+  assert.equal(permissionForRequest("POST", "/api/prevention/inspection-templates"), "prevention.manage");
+  assert.equal(permissionForRequest("PATCH", "/api/prevention/inspection-templates/abc"), "prevention.manage");
+  assert.equal(cleanTime("930"), "09:30");
+  assert.equal(cleanTime("14:05"), "14:05");
+  assert.equal(cleanTime(""), "");
+  assert.throws(() => cleanTime("25:00"));
+});
+
+test("inspections: schedule, complete with a failed item, reinspect, and stay in their department", async () => {
+  const { call, tables, close } = await startServer();
+  try {
+    tables.user.push({ id: "u1", tenantId: "tenantA", username: "alice" }, { id: "u2", tenantId: "tenantB", username: "bob" });
+    tables.departmentDetails.push({
+      tenantId: "tenantA",
+      payloadJson: {
+        userFullNames: { alice: "Alice Smith" },
+        stationRecords: [{ name: "Station 2" }, { name: "Station 1" }],
+        shiftInformationEntries: [{ shiftType: "A Shift" }],
+        apparatusRecords: [{ unitId: "E1" }],
+      },
+    });
+    tables.geofence.push({
+      id: "g1",
+      tenantId: "tenantA",
+      name: "District 3",
+      kind: "district",
+      deletedAt: null,
+      geometryJson: { type: "Polygon", coordinates: [[[-88, 41], [-87, 41], [-87, 42], [-88, 42], [-88, 41]]] },
+    });
+
+    const options = await call("GET", "/api/prevention/inspection-options");
+    assert.equal(options.json.data.me, "Alice Smith");
+    assert.deepEqual(options.json.data.stations, ["Station 1", "Station 2"]);
+    assert.deepEqual(options.json.data.districts, ["District 3"]);
+    assert.deepEqual((await call("GET", "/api/prevention/inspection-options", { tenant: "tenantB" })).json.data.stations, []);
+
+    const templates = await call("GET", "/api/prevention/inspection-templates");
+    assert.equal(templates.json.data.length, 1);
+    const template = templates.json.data[0];
+    assert.equal(template.name, "General Fire Inspection");
+    await call("GET", "/api/prevention/inspection-templates");
+    assert.equal(tables.checklistTemplate.filter((row) => row.tenantId === "tenantA").length, 1);
+
+    const property = await call("POST", "/api/prevention/properties", {
+      body: { address: "385 E Oak St", latitude: 41.5, longitude: -87.5 },
+    });
+    const propertyId = property.json.data.id;
+
+    assert.equal((await call("POST", "/api/prevention/inspections", { body: { propertyId, inspectionType: "Annual" }, tenant: "tenantB" })).status, 400);
+    assert.equal((await call("POST", "/api/prevention/inspections", { body: { propertyId } })).status, 400);
+    const scheduled = await call("POST", "/api/prevention/inspections", {
+      body: {
+        propertyId,
+        inspectionType: "Annual",
+        scheduledOn: "2026-12-01",
+        scheduledTime: "930",
+        leadInspector: "Alice Smith",
+        otherInspectors: ["Bob", "Bob", ""],
+        templateId: template.id,
+      },
+    });
+    assert.equal(scheduled.status, 201);
+    const first = scheduled.json.data;
+    assert.match(first.inspectionNumber, /^FPI-\d{2}-0001$/);
+    assert.equal(first.scheduledTime, "09:30");
+    assert.equal(first.district, "District 3");
+    assert.deepEqual(first.otherInspectors, ["Bob"]);
+    assert.equal(first.templateName, "General Fire Inspection");
+
+    const second = await call("POST", "/api/prevention/inspections", { body: { propertyId, inspectionType: "Complaint" } });
+    assert.match(second.json.data.inspectionNumber, /-0002$/);
+
+    assert.deepEqual((await call("GET", "/api/prevention/inspections", { tenant: "tenantB" })).json.data, []);
+    assert.equal((await call("GET", `/api/prevention/inspections/${first.id}`, { tenant: "tenantB" })).status, 404);
+    assert.equal((await call("POST", `/api/prevention/inspections/${first.id}/start`, { tenant: "tenantB" })).status, 404);
+    assert.equal((await call("POST", `/api/prevention/inspections/${first.id}/complete`, { tenant: "tenantB", body: { outcome: "Passed" } })).status, 404);
+    assert.equal((await call("DELETE", `/api/prevention/inspections/${first.id}`, { tenant: "tenantB" })).status, 404);
+
+    assert.equal((await call("POST", `/api/prevention/inspections/${first.id}/start`)).status, 200);
+    const detail = await call("GET", `/api/prevention/inspections/${first.id}`);
+    assert.equal(detail.json.data.status, "In Progress");
+    const items = detail.json.data.sections.flatMap((section) => section.items);
+    assert.ok(items.length > 5);
+
+    const partial = await call("POST", `/api/prevention/inspections/${first.id}/complete`, { body: { outcome: "Passed", results: {} } });
+    assert.equal(partial.status, 400);
+
+    const results = Object.fromEntries(items.map((item, index) => [item.id, { value: index === 0 ? "Fail" : "OK", note: index === 0 ? "Bulb out" : "" }]));
+    const done = await call("POST", `/api/prevention/inspections/${first.id}/complete`, {
+      body: { outcome: "Failed", results, completedOn: "2026-12-01", reinspectOn: "2026-12-15", reinspectTime: "1000" },
+    });
+    assert.equal(done.status, 200);
+    assert.equal(done.json.data.status, "Pending Reinspection");
+    assert.equal(done.json.data.flagCount, 1);
+    assert.equal(done.json.data.completedBy, "Alice Smith");
+    const reinspection = tables.inspection.find((row) => row.id === done.json.data.reinspectionId);
+    assert.equal(reinspection.isReinspection, true);
+    assert.equal(reinspection.scheduledTime, "10:00");
+
+    const again = await call("POST", `/api/prevention/inspections/${first.id}/complete`, { body: { outcome: "Passed", results } });
+    assert.equal(again.status, 400);
+
+    const passed = await call("POST", `/api/prevention/inspections/${reinspection.id}/complete`, {
+      body: { outcome: "Passed", results: Object.fromEntries(items.map((item) => [item.id, { value: "OK" }])) },
+    });
+    assert.equal(passed.json.data.status, "Passed");
+    assert.equal(tables.inspection.find((row) => row.id === first.id).status, "Failed");
+
+    const edited = await call("PATCH", `/api/prevention/inspections/${second.json.data.id}`, { body: { status: "Cancelled", scheduledTime: "1600" } });
+    assert.equal(edited.json.data.status, "Cancelled");
+    assert.equal(edited.json.data.scheduledTime, "16:00");
+    assert.equal((await call("PATCH", `/api/prevention/inspections/${second.json.data.id}`, { tenant: "tenantB", body: { status: "Passed" } })).status, 404);
+
+    const forProperty = await call("GET", `/api/prevention/inspections?propertyId=${propertyId}`);
+    assert.equal(forProperty.json.data.length, 3);
+    assert.equal((await call("DELETE", `/api/prevention/inspections/${second.json.data.id}`)).status, 200);
+    assert.equal((await call("GET", `/api/prevention/inspections?propertyId=${propertyId}`)).json.data.length, 2);
+
+    const custom = await call("POST", "/api/prevention/inspection-templates", {
+      body: { name: "Hood Check", sections: [{ id: "hood", title: "Hood", items: [{ id: "hood-1", label: "Tag current", type: "check" }] }] },
+    });
+    assert.equal(custom.status, 201);
+    assert.equal((await call("PATCH", `/api/prevention/inspection-templates/${custom.json.data.id}`, { tenant: "tenantB", body: { name: "x", sections: [] } })).status, 404);
+    const bumped = await call("PATCH", `/api/prevention/inspection-templates/${custom.json.data.id}`, {
+      body: { name: "Hood Check", sections: [{ id: "hood", title: "Hood", items: [{ id: "hood-1", label: "Tag current", type: "check" }, { id: "hood-2", label: "Filters clean", type: "check" }] }] },
+    });
+    assert.equal(bumped.json.data.version, 2);
+    assert.equal((await call("GET", "/api/prevention/inspection-templates", { tenant: "tenantB" })).json.data.some((row) => row.name === "Hood Check"), false);
   } finally {
     await close();
   }

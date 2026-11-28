@@ -6,6 +6,7 @@ import { formatDateKey } from "../maintenance/maintenanceUtils";
 import { useDialogSave } from "../maintenance/useDialogSave";
 import { PropertyContactsTab } from "./PropertyContactsTab";
 import { PropertyIncidentsTab } from "./PropertyIncidentsTab";
+import { PropertyInspectionsTab } from "./PropertyInspectionsTab";
 import { templateLabel } from "./prePlanTemplates";
 import { formatDayOf, formatSquareFeet, mapsLink, streetViewImageUrl, type StreetViewCamera } from "./preventionUtils";
 
@@ -238,7 +239,7 @@ export function PropertyScreen({
                 )}
               </div>
             ) : tab === "inspections" ? (
-              <p className="field-hint">Inspections for this property are added in the next update.</p>
+              <PropertyInspectionsTab propertyId={property.id} canManage={canManage} />
             ) : (
               <p className="field-hint">Coming soon.</p>
             )}

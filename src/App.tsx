@@ -125,6 +125,7 @@ import { DashboardPage as ModuleDashboardPage } from "./pages/dashboard/Dashboar
 import { PoliciesHomePage } from "./pages/policies/PoliciesHomePage";
 import { PolicyBuilderPage } from "./pages/policies/PolicyBuilderPage";
 import { PolicyLibraryPage } from "./pages/policies/PolicyLibraryPage";
+import { InspectionsPage as FireInspectionsPage } from "./pages/prevention/InspectionsPage";
 import { PrePlansPage } from "./pages/prevention/PrePlansPage";
 import { PropertiesPage } from "./pages/prevention/PropertiesPage";
 import { CallMap } from "./pages/displays/CallMap";
@@ -14229,6 +14230,8 @@ function RouteResolver({
     content = <PropertiesPage />;
   } else if (path === "/fire-prevention/pre-plans") {
     content = <PrePlansPage />;
+  } else if (path === "/fire-prevention/inspections") {
+    content = <FireInspectionsPage />;
   } else if (path === "/admin-functions/hydrants") {
     content = <HydrantsAdminPage />;
   } else if (path === "/admin-functions/displays") {

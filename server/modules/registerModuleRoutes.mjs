@@ -14,6 +14,7 @@ import { register as registerPolicies } from "./policies.mjs";
 import { register as registerPrevention } from "./prevention.mjs";
 import { register as registerPreventionImport } from "./preventionImport.mjs";
 import { register as registerPrePlans } from "./preventionPrePlans.mjs";
+import { register as registerFireInspections } from "./preventionInspections.mjs";
 
 export function registerModuleRoutes(app, prisma) {
   app.get("/api/modules/health", (request, response) => {
@@ -36,4 +37,5 @@ export function registerModuleRoutes(app, prisma) {
   registerPreventionImport(app, prisma);
   registerPrevention(app, prisma);
   registerPrePlans(app, prisma);
+  registerFireInspections(app, prisma);
 }

@@ -9,6 +9,7 @@ import {
   type ChecklistItemType,
   type ChecklistSection,
   type ChecklistTemplate,
+  type ChecklistTemplateInput,
 } from "../../api/checklists";
 import { errorText } from "../maintenance/maintenanceUtils";
 import { emptyItem, emptySection } from "./checklistUtils";
@@ -118,13 +119,33 @@ function ItemEditor({
   );
 }
 
-/** Build or edit a checklist template. Saving a changed item list makes a new version; old checks keep theirs. */
+export interface TemplateApi {
+  create: (input: ChecklistTemplateInput) => Promise<unknown>;
+  update: (id: string, input: ChecklistTemplateInput) => Promise<unknown>;
+  remove: (id: string) => Promise<unknown>;
+  /** Shown in the delete confirmation. */
+  deleteNote: string;
+}
+
+const CHECKLIST_API: TemplateApi = {
+  create: createChecklistTemplate,
+  update: updateChecklistTemplate,
+  remove: deleteChecklistTemplate,
+  deleteNote: "Its assignments are removed too. Completed checks are kept.",
+};
+
+/**
+ * Build or edit a checklist template. Saving a changed item list makes a new version; old checks keep theirs.
+ * Fire inspection templates use the same builder with their own api.
+ */
 export function ChecklistTemplateBuilder({
   template,
   onClose,
+  api = CHECKLIST_API,
 }: {
   template: ChecklistTemplate | null;
   onClose: (changed: boolean) => void;
+  api?: TemplateApi;
 }) {
   const [name, setName] = useState(template?.name ?? "");
   const [enabled, setEnabled] = useState(template?.enabled ?? true);
@@ -146,8 +167,8 @@ export function ChecklistTemplateBuilder({
     setError("");
     try {
       const input = { name, enabled, sections: cleanSections() };
-      if (template) await updateChecklistTemplate(template.id, input);
-      else await createChecklistTemplate(input);
+      if (template) await api.update(template.id, input);
+      else await api.create(input);
       onClose(true);
     } catch (saveError) {
       setError(errorText(saveError, "Could not save the template."));
@@ -156,10 +177,10 @@ export function ChecklistTemplateBuilder({
   };
 
   const remove = async () => {
-    if (!template || !window.confirm(`Delete "${template.name}"? Its assignments are removed too. Completed checks are kept.`)) return;
+    if (!template || !window.confirm(`Delete "${template.name}"? ${api.deleteNote}`)) return;
     setSaving(true);
     try {
-      await deleteChecklistTemplate(template.id);
+      await api.remove(template.id);
       onClose(true);
     } catch (deleteError) {
       setError(errorText(deleteError, "Could not delete the template."));
