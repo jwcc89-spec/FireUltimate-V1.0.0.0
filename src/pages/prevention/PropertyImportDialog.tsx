@@ -1,10 +1,27 @@
 import { useState, type ChangeEvent } from "react";
 import { Download, Upload } from "lucide-react";
-import { importProperties, type ImportResult } from "../../api/prevention";
+import { importProperties, type ImportExistingMode, type ImportResult, type ImportRowResult } from "../../api/prevention";
 import { useDialogSave } from "../maintenance/useDialogSave";
 import { rowsFromCsv, templateCsv } from "./propertyCsv";
 
 const MAX_ROWS = 1000;
+
+const EXISTING_CHOICES: { id: ImportExistingMode; label: string }[] = [
+  { id: "fill", label: "Fill in blank fields on the existing property (recommended)" },
+  { id: "skip", label: "Skip them" },
+  { id: "add", label: "Add them again as new properties" },
+];
+
+function rowResult(row: ImportRowResult, mode: ImportExistingMode): string {
+  if (!row.ok) return row.error;
+  if (row.duplicate === "existing") {
+    if (mode === "skip") return "Already exists, skipped";
+    if (mode === "add") return "Already exists, will be added again";
+    return row.fills.length > 0 ? `Already exists, will fill: ${row.fills.join(", ")}` : "Already exists, nothing blank to fill";
+  }
+  if (row.duplicate === "file") return mode === "add" ? "Repeated in this file, will be added again" : "Repeated in this file, skipped";
+  return "Ready";
+}
 
 function downloadTemplate() {
   const blob = new Blob([templateCsv()], { type: "text/csv" });
@@ -17,18 +34,24 @@ function downloadTemplate() {
 }
 
 /** Import properties from a CSV: download the template, pick a file, preview every row, then save. */
-export function PropertyImportDialog({ onClose, onImported }: { onClose: () => void; onImported: (created: number) => void }) {
+export function PropertyImportDialog({
+  onClose,
+  onImported,
+}: {
+  onClose: () => void;
+  onImported: (result: ImportResult) => void;
+}) {
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [unknownHeaders, setUnknownHeaders] = useState<string[]>([]);
   const [preview, setPreview] = useState<ImportResult | null>(null);
-  const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [mode, setMode] = useState<ImportExistingMode>("fill");
   const [fileError, setFileError] = useState("");
   const { saving, error, run } = useDialogSave();
 
   const check = (nextRows: Record<string, string>[]) =>
     void run(async () => {
-      setPreview(await importProperties(nextRows, false, true));
+      setPreview(await importProperties(nextRows, false, "fill"));
     }, "Could not check the file.");
 
   const pickFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -56,13 +79,15 @@ export function PropertyImportDialog({ onClose, onImported }: { onClose: () => v
 
   const commit = () =>
     void run(async () => {
-      const result = await importProperties(rows, true, skipDuplicates);
-      onImported(result.created);
+      const result = await importProperties(rows, true, mode);
+      onImported(result);
     }, "Could not import the properties.");
 
   const errors = preview?.rows.filter((row) => !row.ok).length ?? 0;
-  const duplicates = preview?.rows.filter((row) => row.ok && row.duplicate).length ?? 0;
-  const ready = preview ? preview.rows.filter((row) => row.ok && (!skipDuplicates || !row.duplicate)).length : 0;
+  const duplicates = preview?.rows.filter((row) => row.ok && row.duplicate === "existing").length ?? 0;
+  const ready = preview ? preview.rows.filter((row) => row.ok && (mode === "add" || !row.duplicate)).length : 0;
+  const fills = mode === "fill" && preview ? preview.rows.filter((row) => row.ok && row.duplicate === "existing" && row.fills.length > 0).length : 0;
+  const actionable = ready + fills;
 
   return (
     <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-label="Import properties">
@@ -93,16 +118,20 @@ export function PropertyImportDialog({ onClose, onImported }: { onClose: () => v
               <span className="tone tone-neutral">{preview.rows.length} rows</span>
               <span className="tone tone-neutral">{ready} ready to add</span>
               {duplicates > 0 ? <span className="tone tone-warning">{duplicates} already exist</span> : null}
+              {fills > 0 ? <span className="tone tone-neutral">{fills} will get blank fields filled</span> : null}
               {errors > 0 ? <span className="tone tone-critical">{errors} with errors</span> : null}
             </div>
-            <label className="property-import-skip">
-              <input
-                type="checkbox"
-                checked={skipDuplicates}
-                onChange={(event) => setSkipDuplicates(event.target.checked)}
-              />
-              Skip addresses that already exist (recommended)
-            </label>
+            {duplicates > 0 ? (
+              <fieldset className="property-import-mode">
+                <legend>Addresses that already exist</legend>
+                {EXISTING_CHOICES.map((choice) => (
+                  <label key={choice.id} className="property-import-skip">
+                    <input type="radio" name="import-existing" checked={mode === choice.id} onChange={() => setMode(choice.id)} />
+                    {choice.label}
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
             <div className="property-import-preview">
               <table>
                 <thead>
@@ -117,19 +146,7 @@ export function PropertyImportDialog({ onClose, onImported }: { onClose: () => v
                     <tr key={row.index} className={row.ok ? "" : "property-import-error"}>
                       <td>{row.index + 2}</td>
                       <td>{row.address || "—"}</td>
-                      <td>
-                        {!row.ok
-                          ? row.error
-                          : row.duplicate === "existing"
-                            ? skipDuplicates
-                              ? "Already exists, skipped"
-                              : "Already exists, will be added again"
-                            : row.duplicate === "file"
-                              ? skipDuplicates
-                                ? "Repeated in this file, skipped"
-                                : "Repeated in this file, will be added again"
-                              : "Ready"}
-                      </td>
+                      <td>{rowResult(row, mode)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -141,8 +158,12 @@ export function PropertyImportDialog({ onClose, onImported }: { onClose: () => v
 
         {error ? <p className="field-error">{error}</p> : null}
         <div className="header-actions">
-          <button type="button" className="primary-button compact-button" disabled={saving || !preview || ready === 0} onClick={commit}>
-            {saving ? "Working..." : `Import ${ready} ${ready === 1 ? "Property" : "Properties"}`}
+          <button type="button" className="primary-button compact-button" disabled={saving || !preview || actionable === 0} onClick={commit}>
+            {saving
+              ? "Working..."
+              : fills > 0
+                ? `Add ${ready}, Update ${fills}`
+                : `Import ${ready} ${ready === 1 ? "Property" : "Properties"}`}
           </button>
           <button type="button" className="secondary-button compact-button" disabled={saving} onClick={onClose}>
             Cancel

@@ -306,9 +306,12 @@ export function PropertiesPage() {
       {importing ? (
         <PropertyImportDialog
           onClose={() => setImporting(false)}
-          onImported={(created) => {
+          onImported={(result) => {
             setImporting(false);
-            setNotice(`${created} ${created === 1 ? "property was" : "properties were"} imported.`);
+            setNotice(
+              `${result.created} ${result.created === 1 ? "property was" : "properties were"} added` +
+                (result.updated > 0 ? ` and ${result.updated} existing ${result.updated === 1 ? "property was" : "properties were"} updated.` : "."),
+            );
             void loadList();
           }}
         />

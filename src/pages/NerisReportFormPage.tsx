@@ -54,6 +54,7 @@ import {
   NerisFlatSingleOptionSelect,
 } from "../NerisFlatSelects";
 import { NerisGroupedOptionSelect } from "../NerisGroupedOptionSelect";
+import { NerisPropertyContactPicker } from "./prevention/NerisPropertyContactPicker";
 
 type PrintSummaryRow = { label: string; value: string };
 type PrintSummarySection = { id: string; title: string; rows: PrintSummaryRow[] };
@@ -1199,6 +1200,7 @@ function NerisReportFormPage({
       },
     });
   };
+  const [propertyContactPickerOpen, setPropertyContactPickerOpen] = useState(false);
   const openAddPersonModal = () => {
     resetPersonOwnerAddPersonDraft();
     setPersonOwnerAddPersonModalOpen(true);
@@ -7772,13 +7774,39 @@ function NerisReportFormPage({
                   <div className="panel">
                     <h3 style={{ margin: 0, fontSize: "0.92rem" }}>Person</h3>
                     <div style={{ height: "0.55rem" }} />
-                    <button
-                      type="button"
-                      className="primary-button compact-button"
-                      onClick={openAddPersonModal}
-                    >
-                      Add Person
-                    </button>
+                    <div className="neris-person-add-row">
+                      <button
+                        type="button"
+                        className="primary-button compact-button"
+                        onClick={openAddPersonModal}
+                      >
+                        Add Person
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-button compact-button"
+                        onClick={() => setPropertyContactPickerOpen(true)}
+                      >
+                        Add from Properties
+                      </button>
+                    </div>
+                    {propertyContactPickerOpen ? (
+                      <NerisPropertyContactPicker
+                        address={
+                          (formValues.incident_location_address ?? "").trim() ||
+                          (formValues.dispatch_location_address ?? "").trim() ||
+                          (detail?.address ?? "").trim()
+                        }
+                        affiliationOptions={personAffiliationOptions}
+                        onCancel={() => setPropertyContactPickerOpen(false)}
+                        onPick={(person) => {
+                          setPropertyContactPickerOpen(false);
+                          resetPersonOwnerAddPersonDraft();
+                          setPersonOwnerAddPersonDraft(person);
+                          setPersonOwnerAddPersonModalOpen(true);
+                        }}
+                      />
+                    ) : null}
 
                     <div style={{ height: "0.7rem" }} />
                     {personOwnerPersons.length ? (

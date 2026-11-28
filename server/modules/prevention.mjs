@@ -276,6 +276,34 @@ export function register(app, prisma) {
     }
   });
 
+  /** Properties at a call's address (cleaned the same way as call history), with their contacts. */
+  app.get("/api/prevention/properties/match", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const callAddress = normalizeAddress(text(request.query.address, 300));
+      if (!callAddress) {
+        response.json({ ok: true, data: [] });
+        return;
+      }
+      const rows = await prisma.property.findMany({
+        where: { tenantId, deletedAt: null },
+        select: { ...LIST_SELECT, normalizedAddress: true },
+      });
+      const matched = rows.filter((row) => addressMatches(row.normalizedAddress, callAddress));
+      const contacts = await contactsFor(prisma, tenantId, matched.map((row) => row.id));
+      response.json({
+        ok: true,
+        data: matched.map((row) => ({
+          ...serializeSummary(row, contacts.filter((contact) => contact.propertyId === row.id)),
+          contacts: sortContacts(contacts.filter((contact) => contact.propertyId === row.id)).map(serializeContact),
+        })),
+      });
+    } catch (error) {
+      sendError(response, error, "Could not match properties.");
+    }
+  });
+
   app.get("/api/prevention/properties/:id", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;

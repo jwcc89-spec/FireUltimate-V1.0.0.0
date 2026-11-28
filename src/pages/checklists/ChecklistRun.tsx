@@ -56,7 +56,7 @@ function ChoiceButtons({
   );
 }
 
-function ItemInput({ item, value, onChange }: { item: ChecklistItem; value: string; onChange: (value: string) => void }) {
+export function ItemInput({ item, value, onChange }: { item: ChecklistItem; value: string; onChange: (value: string) => void }) {
   if (item.type === "check") return <ChoiceButtons choices={CHECK_CHOICES} value={value} onChange={onChange} />;
   if (item.type === "yesno") return <ChoiceButtons choices={YESNO_CHOICES} value={value} onChange={onChange} />;
   if (item.type === "quantity" || item.type === "number") {

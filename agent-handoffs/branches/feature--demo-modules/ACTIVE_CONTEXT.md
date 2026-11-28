@@ -60,12 +60,13 @@
 - **7b built** (no new migration): CSV Import with template and preview (`preventionImport.mjs`), Incidents tab (call history by cleaned address), Basic/Complex pre-plans (`preventionPrePlans.mjs`, fields in `src/pages/prevention/prePlanTemplates.ts`), Pre-Plans page (`isBuilt: true`), geofence property/pre-plan dropdowns (`src/pages/maps/GeofenceLinkFields.tsx`).
 
 - **Migration 26 applied to staging and 7a/7b merged (2026-11-28).** Operator tested on `kankdemo.staging.fireultimate.app`; the feedback round (menu order, Fire Department occupancy, address suggestions, one tab row, collapsible/pinned pre-plan, dropdown fix, geofence Pre-Plan tab) is on `feature/demo-modules`, see the plan's "Staging feedback round".
-- Parked in the plan's "What is deferred": Display Board rig iPad / clickable takeover screen; CSV import that updates existing properties (operator to pick fill-blanks vs overwrite); Prisma 8 upgrade.
+- Parked in the plan's "What is deferred": Display Board rig iPad / clickable takeover screen; Prisma 8 upgrade.
+- **7c + 7d built (2026-11-28, no new migration):** CSV import fills blank fields on existing properties (default); pinned pre-plan header fixed; Mark Reviewed Today; Inspections page (`preventionInspections.mjs`, `InspectionsPage`, `isBuilt: true`); property Inspections tab; NERIS "Add from Properties" (`/api/prevention/properties/match`). See the plan's "7c and 7d round".
 
 ### Next
-1. Operator: merge the feedback round and recheck it on staging.
-2. **7c:** Inspections ("anyone" completes them; FPI-YY-NNNN; templates via ChecklistTemplate `subjectKind "fireInspection"`).
-3. **7d:** NERIS "Add from Properties" (adds a Person; role → affiliation).
+1. Operator: merge 7c/7d and run the click checks on staging.
+2. **W8** Personnel Management + per-module settings (includes editable inspection types / occupancy lists).
+3. "E0 and E1": operator to confirm which plan (Stage E Equipment in `operations-modules-plan.md` has E1/E2 only; `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` E1 is conditional required fields).
 4. W6 follow-up changes when the operator lists them.
 
 ## Rules that matter here
@@ -74,7 +75,7 @@
 - Never change the NERIS export or the `NerisDraft` payload. Never change sign-in or session code. Every query filters by `request.tenant.id`.
 - Do **not** modify Prisma schema / migrations / auth without explicit approval. Apply migrations to staging **before** merging code that needs them.
 - The local `.env.server` points at the Neon staging database. Do not run migrations or test writes from a local server unless the user asks. Load it with `node --env-file=.env.server ./node_modules/prisma/build/index.js …` (do not `source` the file; it can fail to parse).
-- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail on a Mac without it; the other **115** pass (as of W7b).
+- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail on a Mac without it; the other **119** pass (as of W7c/7d).
 - Never add per-column filter boxes back to `ModuleTable`; the operator doesn't want them. Pass filter chips through its `toolbarStart` prop.
 - Reuse `src/components/ModuleTable.tsx` for module lists and `useModuleLookups()` (`src/moduleLookups.ts`) for apparatus, stations and personnel.
 - Match Claude W0/W1 style: page-section, panel, EditDialog, useDialogSave, ModuleTable, maintenance-tabs, lucide icons.

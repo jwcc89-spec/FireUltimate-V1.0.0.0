@@ -418,7 +418,7 @@ export const MAIN_MENUS: MainMenu[] = [
         label: "Inspections",
         path: "/fire-prevention/inspections",
         summary: "Inspection scheduling and completion workflows.",
-        isBuilt: false,
+        isBuilt: true,
       },
       {
         label: "Smoke Alarms",

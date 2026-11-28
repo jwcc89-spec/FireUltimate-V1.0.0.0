@@ -131,12 +131,16 @@ export interface ImportRowResult {
   ok: boolean;
   error: string;
   duplicate: "" | "existing" | "file";
+  fills: string[];
   address: string;
 }
+
+export type ImportExistingMode = "fill" | "skip" | "add";
 
 export interface ImportResult {
   committed: boolean;
   created: number;
+  updated: number;
   rows: ImportRowResult[];
 }
 
@@ -166,6 +170,11 @@ export type ContactInput = Omit<PropertyContact, "id" | "propertyId">;
 const propertyUrl = (id: string) => `/api/prevention/properties/${encodeURIComponent(id)}`;
 
 export const getProperties = () => apiJson<PropertySummary[]>("/api/prevention/properties");
+/** Properties whose address matches an incident address, each with its contacts (NERIS "Add from Properties"). */
+export const matchPropertiesByAddress = (address: string) =>
+  apiJson<(PropertySummary & { contacts: PropertyContact[] })[]>(
+    `/api/prevention/properties/match?address=${encodeURIComponent(address)}`,
+  );
 export const getProperty = (id: string) => apiJson<PropertyDetail>(propertyUrl(id));
 export const createProperty = (input: PropertyInput) =>
   apiJson<PropertyDetail>("/api/prevention/properties", send("POST", input));
@@ -196,8 +205,8 @@ export function fullAddress(property: Pick<PropertySummary, "address" | "unit" |
 
 export const getPropertyIncidents = (id: string) => apiJson<PropertyCallHistory>(`${propertyUrl(id)}/incidents`);
 
-export const importProperties = (rows: Record<string, string>[], commit: boolean, skipDuplicates: boolean) =>
-  apiJson<ImportResult>("/api/prevention/properties/import", send("POST", { rows, commit, skipDuplicates }));
+export const importProperties = (rows: Record<string, string>[], commit: boolean, existing: ImportExistingMode) =>
+  apiJson<ImportResult>("/api/prevention/properties/import", send("POST", { rows, commit, existing }));
 
 const prePlanUrl = (id: string) => `/api/prevention/preplans/${encodeURIComponent(id)}`;
 export const getPrePlans = () => apiJson<PrePlanListItem[]>("/api/prevention/preplans");

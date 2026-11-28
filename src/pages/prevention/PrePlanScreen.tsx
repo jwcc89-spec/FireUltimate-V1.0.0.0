@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pencil, Printer } from "lucide-react";
+import { CalendarCheck, Pencil, Printer } from "lucide-react";
 import {
   createPrePlan,
   deletePrePlan,
@@ -12,7 +12,7 @@ import {
   type PropertyDetail,
 } from "../../api/prevention";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
-import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
+import { errorText, formatDateKey, formatTimestamp24, todayKey } from "../maintenance/maintenanceUtils";
 import { useDialogSave } from "../maintenance/useDialogSave";
 import { PrePlanSections } from "./PrePlanSections";
 import { templateLabel } from "./prePlanTemplates";
@@ -116,6 +116,13 @@ export function PrePlanScreen({
       onSaved(saved);
     }, "Could not save the pre-plan.");
 
+  const markReviewed = () =>
+    void run(async () => {
+      const saved = await updatePrePlan(planId, { reviewedOn: todayKey() });
+      setPlan(saved);
+      setDraft(inputOf(saved, saved.template));
+    }, "Could not mark the pre-plan reviewed.");
+
   const print = () => {
     setPrinting(true);
     window.setTimeout(() => {
@@ -175,6 +182,16 @@ export function PrePlanScreen({
                 <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={print}>
                   <Printer size={14} aria-hidden="true" /> Print
                 </button>
+                {canManage ? (
+                  <button
+                    type="button"
+                    className="secondary-button compact-button maintenance-icon-button"
+                    disabled={saving}
+                    onClick={markReviewed}
+                  >
+                    <CalendarCheck size={14} aria-hidden="true" /> Mark Reviewed Today
+                  </button>
+                ) : null}
                 {canManage ? (
                   <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={onEdit}>
                     <Pencil size={14} aria-hidden="true" /> Edit

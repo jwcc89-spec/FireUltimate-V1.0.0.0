@@ -1,6 +1,6 @@
 import type { PropertyDetail, PropertyInput } from "../../api/prevention";
 import type { LatLng } from "../maps/mapUtils";
-import { formatTimestamp24 } from "../maintenance/maintenanceUtils";
+import { formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
 
 export interface StreetViewCamera {
   panoId: string;
@@ -118,3 +118,12 @@ export function formatSquareFeet(value: number | null): string {
 export function formatDayOf(iso: string): string {
   return formatTimestamp24(iso).slice(0, 10);
 }
+
+/** "MM/DD/YYYY @ HH:MM" for an inspection's scheduled date and 24-hour time. */
+export function scheduledText(row: { scheduledOn: string; scheduledTime: string }): string {
+  const day = formatDateKey(row.scheduledOn);
+  if (!day) return "Not scheduled";
+  return row.scheduledTime ? `${day} @ ${row.scheduledTime}` : day;
+}
+
+export const inspectionHref = (id: string) => `/fire-prevention/inspections?inspection=${encodeURIComponent(id)}`;
