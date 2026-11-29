@@ -4,6 +4,7 @@
  * Permissions are mapped in permissionForRequest: every /api/ems route needs ems.write; delete needs ems.review;
  * changing settings or lists needs ems.manage.
  */
+import { minimumRoleFor, roleLevel } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
 import {
@@ -25,7 +26,15 @@ const MAX_PAYLOAD_CHARS = 1_500_000;
 const MAX_KEYS = 600;
 const MAX_ROWS = 200;
 const MAX_LIST_RESULTS = 500;
-const LONG_TEXT_KEYS = new Set(["eNarrative.01"]);
+/** Longer limits than the 4,000-character default: the narrative, and the signature image (a PNG data URL). */
+const LONG_TEXT_LIMITS = { "eNarrative.01": 50_000, "eOther.18": 200_000 };
+const REPORT_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]{0,29}$/;
+const STATUS_ACTIONS = {
+  submit: { from: ["Draft"], to: "In Review", reviewer: false },
+  return: { from: ["In Review"], to: "Draft", reviewer: true },
+  lock: { from: ["Draft", "In Review"], to: "Locked", reviewer: true },
+  unlock: { from: ["Locked"], to: "In Review", reviewer: true },
+};
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -38,7 +47,7 @@ function isAllowedKey(key) {
 function cleanScalar(key, value) {
   if (value === null || value === undefined) return "";
   if (typeof value === "boolean") return value;
-  return text(value, LONG_TEXT_KEYS.has(key) ? 50_000 : 4_000);
+  return text(value, LONG_TEXT_LIMITS[key] ?? 4_000);
 }
 
 function cleanRow(row) {
@@ -159,14 +168,15 @@ function serializeDetail(row) {
   };
 }
 
-export async function nextReportNumber(prisma, tenantId, now = new Date()) {
+/** "26-0001" by default; the department picks how many digits follow the year (CIFPD 26-001, KFD 26-0000001). */
+export async function nextReportNumber(prisma, tenantId, now = new Date(), digits = 4) {
   const prefix = `${String(now.getUTCFullYear()).slice(-2)}-`;
   const rows = await prisma.emsReport.findMany({ where: { tenantId }, select: { reportNumber: true } });
   const highest = rows
     .map((row) => row.reportNumber)
     .filter((number) => number.startsWith(prefix))
     .reduce((max, number) => Math.max(max, Number(number.slice(prefix.length)) || 0), 0);
-  return `${prefix}${String(highest + 1).padStart(4, "0")}`;
+  return `${prefix}${String(highest + 1).padStart(digits, "0")}`;
 }
 
 /** CAD "2026-11-17 13:35:00" (or ISO) to the "YYYY-MM-DDTHH:MM:SS" the form uses, or "". */
@@ -240,6 +250,31 @@ function serializeListItem(row) {
   };
 }
 
+export function cleanReportNumberDigits(value) {
+  const digits = Math.round(Number(value));
+  return Number.isFinite(digits) && digits >= 3 && digits <= 7 ? digits : 4;
+}
+
+async function reportNumberDigits(prisma, tenantId) {
+  const row = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
+  return cleanReportNumberDigits(detailsOf(row).reportNumberDigits);
+}
+
+async function canReview(prisma, request) {
+  const minimum = await minimumRoleFor(prisma, request.tenant.id, "ems.review");
+  return minimum != null && roleLevel(request.auth?.role) >= roleLevel(minimum);
+}
+
+async function logChange(prisma, tenantId, reportId, request, actor, fieldNames) {
+  await prisma.emsReportChange.create({
+    data: { tenantId, reportId, actorUserId: request.auth?.userId ?? null, actorUsername: actor, fieldNames },
+  });
+}
+
+function serializeComment(row) {
+  return { id: row.id, body: row.body, authorName: row.authorName, createdAt: row.createdAt.toISOString() };
+}
+
 function cleanSettings(raw) {
   if (!isPlainObject(raw)) throw new PublicError("EMS settings are not valid.");
   const units = Array.isArray(raw.units) ? raw.units.slice(0, 100) : [];
@@ -250,6 +285,7 @@ function cleanSettings(raw) {
     agencyName: text(raw.agencyName, 200),
     agencyState: text(raw.agencyState, 2),
     emsSystem: text(raw.emsSystem, 200),
+    reportNumberDigits: cleanReportNumberDigits(raw.reportNumberDigits),
     units: units.filter(isPlainObject).map((unit) => ({
       unitId: text(unit.unitId, 50),
       callSign: text(unit.callSign, 50),
@@ -293,8 +329,9 @@ export function register(app, prisma) {
       const incident = await findIncident(prisma, tenantId, incidentId);
       const base = incident ? payloadFromIncident(incident) : {};
       const payload = { ...base, ...cleanPayload(request.body?.payload) };
+      const digits = await reportNumberDigits(prisma, tenantId);
       for (let attempt = 1; attempt <= 3; attempt += 1) {
-        const reportNumber = await nextReportNumber(prisma, tenantId);
+        const reportNumber = await nextReportNumber(prisma, tenantId, new Date(), digits);
         try {
           const row = await prisma.emsReport.create({
             data: {
@@ -365,9 +402,25 @@ export function register(app, prisma) {
       const data = { updatedBy: actor };
       const before = payloadOf(row);
       let fieldNames = [];
-      if (request.body?.payload !== undefined) {
-        const payload = { ...cleanPayload(request.body.payload), "eRecord.01": row.reportNumber };
-        fieldNames = changedKeys(before, payload);
+      let reportNumber = row.reportNumber;
+      if (request.body?.reportNumber !== undefined) {
+        if (!(await canReview(prisma, request))) {
+          response.status(403).json({ ok: false, message: "Only a reviewer (admin) can change a report number." });
+          return;
+        }
+        reportNumber = text(request.body.reportNumber, 30);
+        if (!REPORT_NUMBER.test(reportNumber)) throw new PublicError("Report numbers use letters, numbers and dashes only.");
+        if (reportNumber !== row.reportNumber) {
+          const taken = await prisma.emsReport.findFirst({ where: { tenantId, reportNumber } });
+          if (taken) throw new PublicError(`Report number ${reportNumber} is already used.`);
+          data.reportNumber = reportNumber;
+          fieldNames.push("report number");
+        }
+      }
+      if (request.body?.payload !== undefined || data.reportNumber) {
+        const source = request.body?.payload !== undefined ? cleanPayload(request.body.payload) : before;
+        const payload = { ...source, "eRecord.01": reportNumber };
+        fieldNames = [...fieldNames, ...changedKeys(before, payload).filter((key) => key !== "eRecord.01")];
         data.payload = payload;
         Object.assign(data, summaryColumns(payload, request.body?.summary, row.serviceDate ?? row.createdAt));
       }
@@ -412,6 +465,90 @@ export function register(app, prisma) {
       response.json({ ok: true, data: null });
     } catch (error) {
       sendError(response, error, "Could not delete the EMS report.");
+    }
+  });
+
+  app.post("/api/ems/reports/:id/status", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const actionName = text(request.body?.action, 20);
+      const action = STATUS_ACTIONS[actionName];
+      if (!action) throw new PublicError("Unknown status change.");
+      if (action.reviewer && !(await canReview(prisma, request))) {
+        response.status(403).json({ ok: false, message: "Only a reviewer (admin) can do that." });
+        return;
+      }
+      if (!action.from.includes(row.status)) throw new PublicError(`A ${row.status} report can't be changed that way.`);
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      const data = { status: action.to, updatedBy: actor };
+      if (action.to === "Locked") Object.assign(data, { lockedAt: new Date(), lockedBy: actor });
+      if (actionName === "unlock") Object.assign(data, { lockedAt: null, lockedBy: "" });
+      const updated = await prisma.emsReport.update({ where: { id: row.id }, data });
+      await logChange(prisma, tenantId, row.id, request, actor, [`status: ${action.to}`]);
+      const note = text(request.body?.note, 2000);
+      if (note) {
+        await prisma.comment.create({
+          data: {
+            tenantId,
+            ownerType: "emsReport",
+            ownerId: row.id,
+            body: `${action.to}: ${note}`,
+            authorUserId: request.auth?.userId ?? null,
+            authorName: actor,
+          },
+        });
+      }
+      response.json({ ok: true, data: serializeDetail(updated) });
+    } catch (error) {
+      sendError(response, error, "Could not change the report status.");
+    }
+  });
+
+  app.get("/api/ems/reports/:id/comments", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const comments = await prisma.comment.findMany({
+        where: { tenantId, ownerType: "emsReport", ownerId: row.id, deletedAt: null },
+        orderBy: { createdAt: "asc" },
+        take: 200,
+      });
+      response.json({ ok: true, data: comments.map(serializeComment) });
+    } catch (error) {
+      sendError(response, error, "Could not load comments.");
+    }
+  });
+
+  app.post("/api/ems/reports/:id/comments", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const body = text(request.body?.body, 2000);
+      if (!body) throw new PublicError("Write a comment first.");
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      const comment = await prisma.comment.create({
+        data: { tenantId, ownerType: "emsReport", ownerId: row.id, body, authorUserId: request.auth?.userId ?? null, authorName: actor },
+      });
+      await logChange(prisma, tenantId, row.id, request, actor, ["comment"]);
+      response.status(201).json({ ok: true, data: serializeComment(comment) });
+    } catch (error) {
+      sendError(response, error, "Could not add the comment.");
     }
   });
 

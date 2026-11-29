@@ -7,11 +7,13 @@ This plan works alongside [docs/plans/demo-week-build-plan.md](demo-week-build-p
 - [x] **E0** Research pack and foundation — built 2026-11-27, migration **not applied yet** (operator)
 - [x] **E1** EMS list, New EHR, Start EHR on incident, link to incident, demo banner — built 2026-11-27
 - [x] **E2** Form shell, Incident and Patient sections — built 2026-11-27 from NEMSIS fields; redo the details when the ESO Incident/Patient/Vitals screenshots arrive
-- [ ] **E3** Vitals and Assessments — **Next**
-- [ ] E4 Flowchart
-- [ ] E5 Narrative and Forms
-- [ ] E6 Billing and Signatures
-- [ ] E7 Review, lock, print, EMS Settings page
+- [x] **ESO-style chart** (full-screen, tabs, pinned sub-section menu, Not Applicable fields, autosave, Patient Lookup) — built 2026-11-29
+- [x] **E3** Vitals and Assessments — demo version built 2026-11-29
+- [x] **E4** Flowchart — demo version built 2026-11-29 (list editor deferred)
+- [x] **E5** Narrative and Forms — CPR, Cincinnati, RACE built 2026-11-29 (MVC, OB, Outbreak, Sepsis forms deferred)
+- [x] **E6** Billing and Signatures — demo version built 2026-11-29
+- [x] **E7** Review, lock, print — built 2026-11-29; small EMS Settings dialog (full settings page deferred)
+- [ ] **Next:** operator demo review, then polish (required-field markers, admin "hide fields"), then NEMSIS XML export
 
 ## As built (these notes win over the step text below)
 
@@ -56,6 +58,23 @@ This plan works alongside [docs/plans/demo-week-build-plan.md](demo-week-build-p
   - DOB fills Age and Age Units.
   - Crew rows (name from personnel, level, role) and home medication rows (free-text name, dose, unit, route).
 - **Not done yet in E2:** Not Value buttons (Not Recorded / Not Applicable) — the export can fill them for blanks; agency fields (eResponse.01/02) come from the E7 settings page.
+
+### ESO-style chart and E3–E7 (2026-11-29, demo versions)
+- **Chart shell** (`EmsReportFormPage.tsx`): app sidebar and top bar hidden while an EHR is open (`body.ems-ehr-open`, CSS only). Sticky header (patient, EHR number, status, save state, Link Incident, Delete, Close), tab bar, pinned left sub-section menu with scroll tracking and required counts.
+- **Not Applicable:** `applies` on fields and groups (replaces `visible`); fields stay visible with a dashed line.
+- **Autosave:** 1.5 s after the last change, on tab switch, on Close; keepalive save on page close. `expectedUpdatedAt` conflict shows Reload. Nothing in browser storage.
+- **Patient Lookup:** `GET /api/ems/patients?lastName&dob[&firstName][&exclude]`, same department only, copies `ePatient.*`, `eHistory.*`, `eExam.01`.
+- **Vitals:** rows in `eVitals.VitalGroup`; side-panel editor (BP, pulse, resp, SpO2/EtCO2, glucose/temp, GCS with auto total, AVPU, pain 0–10, ECG, stroke scale); table with out-of-range values in red; trend table with arrows.
+- **Flowchart:** medication tiles (Region VII list) and procedure tiles (new `procedures` list in `emsDefaults.mjs`, SNOMED codes, grouped Cardiac/Airway/Vascular/Assessment/Trauma/Other; seeded automatically into existing departments). Rows in `eMedications.MedicationGroup` / `eProcedures.ProcedureGroup`; side panel with time, PTA, dose/units/route or attempts/success, response, complications, crew, authorization. Airway Confirmation (`eAirway.*`) applies after ETT/SGA. Timeline merges times, vitals, meds, procedures.
+- **Assessments:** body regions (eExam.04–.20) with Normal / Not Assessed (`custom.examNotAssessed`) and findings; Chest/Lungs is `custom.examChest` (no 3.5.1 element).
+- **Narrative:** chief complaint, impressions and symptoms (ICD-10 shortlists verified via NLM 2026-11-29), injury (applies when Possible Injury = Yes), protocols, narrative text with **Write Draft** (built from the chart, crew edits).
+- **Forms:** Cardiac Arrest (eArrest, applies when arrest = Yes), Cincinnati (custom.cpss*) and RACE (custom.race*, 0–9, ≥5 suspect LVO) with **Record in Vitals**, Crew Safety & Registry (eOther).
+- **Billing:** ePayment basics, insurance (applies for insurance/Medicare/Medicaid/workers' comp), next of kin, employer, PCS.
+- **Signatures:** `eOther.SignatureGroup` rows; presets (Patient, Representative, Primary Provider, Receiving Facility, Refusal, Witness); canvas pad stores a PNG data URL in `eOther.18` (server allows 200,000 characters for that key); "not signed" reasons replace the pad.
+- **Review:** missing Illinois-required fields with jump links; status `POST /api/ems/reports/:id/status` (`submit` any writer; `return`, `lock`, `unlock` need `ems.review`, checked in the handler); comments `GET/POST /api/ems/reports/:id/comments` (shared `Comment` table, ownerType `emsReport`); print view (`body.printing-ems`).
+- **Report numbers:** `reportNumberDigits` (3–7, default 4) in EMS settings; EMS Settings dialog on the EMS Reports page (`ems.manage`). Reviewers can change a report's number on the Review tab (PATCH `reportNumber`, unique per department).
+- **No schema, migration or auth change** in this batch. Tests: `ems.test.mjs` 12/12.
+- **Deferred:** full EMS Settings page and list editor, MVC/OB/Outbreak/Sepsis forms, deep billing (supplies, condition codes), required-field polish, admin "hide fields", UTO toggles, NEMSIS XML export.
 
 ## Goal
 - **For the demo:** a complete-looking, working EHR for Kankakee Fire Department (KFD) on staging, using made-up patients only.
