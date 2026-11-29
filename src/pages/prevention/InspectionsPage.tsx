@@ -274,14 +274,12 @@ export function InspectionsPage() {
   const scheduleRow = (row: InspectionSummary) => (
     <li key={row.id}>
       <button type="button" className="edit-display-link" onClick={() => openInspection(row.id)}>
-        {row.scheduledTime || "—"} · {row.inspectionNumber} · {row.inspectionType}
+        {row.scheduledTime || "—"} · {row.propertyAddress}
+        {row.propertyName ? ` (${row.propertyName})` : ""} · {row.inspectionNumber} · {row.inspectionType}
       </button>
       {row.isReinspection ? <span className="tone tone-warning">REINSPECTION</span> : null}
       <span className={`tone ${statusTone(row.status)}`}>{row.status}</span>
-      <span className="field-hint">
-        {row.propertyName || row.propertyAddress}
-        {row.leadInspector ? ` · ${row.leadInspector}` : ""}
-      </span>
+      {row.leadInspector ? <span className="field-hint">{row.leadInspector}</span> : null}
     </li>
   );
 

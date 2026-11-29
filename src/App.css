@@ -10537,7 +10537,7 @@ button.personnel-schedule-open-token-claim {
 
 .inspection-run-item {
   display: grid;
-  grid-template-columns: minmax(200px, 1.2fr) minmax(180px, 1fr) minmax(160px, 1fr);
+  grid-template-columns: minmax(200px, 1fr) auto minmax(200px, 1.4fr);
   gap: 10px;
   align-items: center;
   padding: 8px 10px;
@@ -10692,4 +10692,42 @@ button.personnel-schedule-open-token-claim {
   justify-content: space-between;
   gap: 10px;
   text-align: left;
+}
+
+/* W7c staging feedback: equal answer buttons, Mark Unchecked as OK, separate Passed/Failed */
+.inspection-run-item .inspection-result-button {
+  width: 56px;
+  min-width: 56px;
+}
+
+.inspection-run-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inspection-run-toolbar p {
+  margin: 0;
+}
+
+.inspection-outcome-buttons {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.inspection-outcome-button {
+  width: 96px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inspection-outcome-button.inspection-result-active:not(.checklist-choice-fail) {
+  color: #15803d;
 }
