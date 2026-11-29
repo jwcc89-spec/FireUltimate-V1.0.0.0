@@ -104,6 +104,16 @@ export function InspectionScreen({
   const setAnswer = (itemId: string, patch: Partial<ChecklistAnswer>) =>
     setAnswers((current) => ({ ...current, [itemId]: { ...(current[itemId] ?? { value: "", note: "" }), ...patch } }));
 
+  const uncheckedCount = items.filter((item) => item.type === "check" && !answers[item.id]?.value).length;
+  const markUncheckedOk = () =>
+    setAnswers((current) => {
+      const next = { ...current };
+      for (const item of items) {
+        if (item.type === "check" && !next[item.id]?.value) next[item.id] = { note: next[item.id]?.note ?? "", value: "OK" };
+      }
+      return next;
+    });
+
   const changed = () => {
     onChanged();
     void load();
@@ -260,6 +270,22 @@ export function InspectionScreen({
         </article>
       ) : null}
 
+      {filling && items.length > 0 ? (
+        <article className="panel inspection-run-toolbar">
+          <p className="field-hint">
+            {unanswered === 0 ? "Every required item has an answer." : `${unanswered} required item(s) still need an answer.`}
+          </p>
+          <button
+            type="button"
+            className="secondary-button compact-button maintenance-icon-button"
+            disabled={uncheckedCount === 0}
+            onClick={markUncheckedOk}
+          >
+            <ClipboardCheck size={14} aria-hidden="true" /> Mark Unchecked as OK
+          </button>
+        </article>
+      ) : null}
+
       {filling
         ? detail.sections.map((section) => (
             <article key={section.id} className="panel">
@@ -301,14 +327,14 @@ export function InspectionScreen({
             </label>
             <div className="property-readonly">
               <span>Outcome *</span>
-              <span className="inspection-result-buttons" role="radiogroup">
+              <span className="inspection-outcome-buttons" role="radiogroup">
                 {(["Passed", "Failed"] as const).map((value) => (
                   <button
                     key={value}
                     type="button"
                     role="radio"
                     aria-checked={outcome === value}
-                    className={`inspection-result-button ${outcome === value ? "inspection-result-active" : ""} ${value === "Failed" ? "checklist-choice-fail" : ""}`}
+                    className={`inspection-outcome-button ${outcome === value ? "inspection-result-active" : ""} ${value === "Failed" ? "checklist-choice-fail" : ""}`}
                     onClick={() => setOutcome(value)}
                   >
                     {value}

@@ -1,24 +1,24 @@
 /** CSV template, reader and header mapping for the property import. */
 
-export const IMPORT_COLUMNS: { key: string; header: string; example: string }[] = [
-  { key: "name", header: "Occupant or Business Name", example: "Maple Street Market" },
-  { key: "address", header: "Address", example: "401 Maple St" },
-  { key: "unit", header: "Suite / Unit / Lot", example: "" },
-  { key: "city", header: "City", example: "Crescent City" },
-  { key: "state", header: "State", example: "IL" },
-  { key: "postalCode", header: "Postal Code", example: "60928" },
-  { key: "propertyType", header: "Property Type", example: "Commercial" },
-  { key: "occupancyType", header: "Occupancy Type", example: "Mercantile" },
-  { key: "squareFeet", header: "Square Feet", example: "4200" },
-  { key: "yearBuilt", header: "Year Built", example: "1978" },
-  { key: "latitude", header: "Latitude", example: "" },
-  { key: "longitude", header: "Longitude", example: "" },
-  { key: "notes", header: "Notes", example: "" },
-  { key: "ownerFirstName", header: "Owner First Name", example: "Pat" },
-  { key: "ownerLastName", header: "Owner Last Name", example: "Smith" },
-  { key: "ownerBusinessName", header: "Owner Business Name", example: "" },
-  { key: "ownerPhone", header: "Owner Phone", example: "815-555-0100" },
-  { key: "ownerEmail", header: "Owner Email", example: "" },
+export const IMPORT_COLUMNS: { key: string; header: string }[] = [
+  { key: "name", header: "Occupant or Business Name" },
+  { key: "address", header: "Address" },
+  { key: "unit", header: "Suite / Unit / Lot" },
+  { key: "city", header: "City" },
+  { key: "state", header: "State" },
+  { key: "postalCode", header: "Postal Code" },
+  { key: "propertyType", header: "Property Type" },
+  { key: "occupancyType", header: "Occupancy Type" },
+  { key: "squareFeet", header: "Square Feet" },
+  { key: "yearBuilt", header: "Year Built" },
+  { key: "latitude", header: "Latitude" },
+  { key: "longitude", header: "Longitude" },
+  { key: "notes", header: "Notes" },
+  { key: "ownerFirstName", header: "Owner First Name" },
+  { key: "ownerLastName", header: "Owner Last Name" },
+  { key: "ownerBusinessName", header: "Owner Business Name" },
+  { key: "ownerPhone", header: "Owner Phone" },
+  { key: "ownerEmail", header: "Owner Email" },
 ];
 
 const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -55,9 +55,7 @@ function quote(value: string): string {
 }
 
 export function templateCsv(): string {
-  return [IMPORT_COLUMNS.map((column) => quote(column.header)).join(","), IMPORT_COLUMNS.map((column) => quote(column.example)).join(",")].join(
-    "\r\n",
-  );
+  return IMPORT_COLUMNS.map((column) => quote(column.header)).join(",");
 }
 
 /** RFC 4180-style reader: quoted fields, doubled quotes, commas and line breaks inside quotes. */

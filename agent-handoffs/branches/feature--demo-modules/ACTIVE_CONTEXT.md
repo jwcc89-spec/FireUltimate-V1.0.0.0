@@ -63,8 +63,10 @@
 - Parked in the plan's "What is deferred": Display Board rig iPad / clickable takeover screen; Prisma 8 upgrade.
 - **7c + 7d built (2026-11-28, no new migration):** CSV import fills blank fields on existing properties (default); pinned pre-plan header fixed; Mark Reviewed Today; Inspections page (`preventionInspections.mjs`, `InspectionsPage`, `isBuilt: true`); property Inspections tab; NERIS "Add from Properties" (`/api/prevention/properties/match`). See the plan's "7c and 7d round".
 
+- **Operator passed every 7c/7d click check (2026-11-28 evening).** Follow-up fixes on the branch (not yet merged): headers-only CSV template, address in Schedules rows, Mark Unchecked as OK, equal OK/Fail/N/A widths, separate equal Passed/Failed buttons.
+
 ### Next
-1. Operator: merge 7c/7d and run the click checks on staging.
+1. Merge the follow-up fixes with the next batch (no migration).
 2. **W8** Personnel Management + per-module settings (includes editable inspection types / occupancy lists).
 3. "E0 and E1": operator to confirm which plan (Stage E Equipment in `operations-modules-plan.md` has E1/E2 only; `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` E1 is conditional required fields).
 4. W6 follow-up changes when the operator lists them.
