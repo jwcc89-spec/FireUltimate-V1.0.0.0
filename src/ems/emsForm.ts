@@ -25,6 +25,8 @@ export interface EmsFieldDef {
   kind?: EmsFieldKind;
   /** Replaces the NEMSIS code list, for elements NEMSIS only gives a code pattern for. */
   options?: NemsisOption[];
+  /** Codes moved to the top of the list, in this order; the rest keep the NEMSIS order. */
+  first?: string[];
   /** Codes shown as buttons, with the rest of the list behind "Other" (ESO style). */
   quick?: string[];
   /** Shorter button text for some codes ("Cancelled PTA"); the dropdown keeps the full NEMSIS label. */
@@ -482,9 +484,9 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eDisposition.30", label: "Transport Disposition", quick: ["4230001", "4230009", "4230013"], quickLabels: { "4230001": "Transported", "4230009": "Refused", "4230013": "No Transport" }, applies: patientContact },
           { key: "eDisposition.32", label: "Level of Care Provided", applies: patientContact },
           { key: "eDisposition.19", label: "Acuity at Release", applies: patientContact },
-          { key: "eDisposition.16", label: "Transport Method", applies: transportedByUnit },
+          { key: "eDisposition.16", label: "Transport Method", first: ["4216005"], applies: transportedByUnit },
           { key: "eDisposition.17", label: "Transport Mode from Scene", applies: transportedByUnit },
-          { key: "eDisposition.18", label: "Additional Transport Mode", kind: "multi", applies: transportedByUnit },
+          { key: "eDisposition.18", label: "Additional Transport Mode", kind: "multi", first: ["4218011", "4218015", "4218013"], applies: transportedByUnit },
         ],
       },
       {
@@ -751,6 +753,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         id: "arrest",
         label: "Cardiac Arrest (CPR)",
         icon: "arrest",
+        collapsed: true,
         fields: [
           { key: "eArrest.01", label: "Cardiac Arrest", quickLabels: { "3001001": "No", "3001003": "Yes, Before EMS", "3001005": "Yes, After EMS Arrival" } },
           { key: "eArrest.14", label: "Time of Arrest", applies: inArrest },
@@ -772,8 +775,8 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eArrest.18", label: "End of EMS Arrest Event", applies: inArrest },
         ],
       },
-      { id: "cincinnati", label: "Cincinnati Stroke Scale", icon: "stroke", custom: "cincinnati" },
-      { id: "race", label: "RACE Stroke Scale", icon: "stroke", custom: "race" },
+      { id: "cincinnati", label: "Cincinnati Stroke Scale", icon: "stroke", custom: "cincinnati", collapsed: true },
+      { id: "race", label: "RACE Stroke Scale", icon: "stroke", custom: "race", collapsed: true },
       {
         id: "mvc",
         label: "Motor Vehicle Crash",
@@ -845,6 +848,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         id: "safety",
         label: "Crew Safety & Registry",
         icon: "safety",
+        collapsed: true,
         fields: [
           { key: "eOther.03", label: "PPE Used", kind: "multi" },
           { key: "eOther.05", label: "Suspected EMS Work-Related Exposure or Injury" },
@@ -864,6 +868,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         id: "payment",
         label: "Payment",
         icon: "payment",
+        collapsed: true,
         fields: [
           { key: "ePayment.01", label: "Primary Method of Payment", quick: ["2601005", "2601003", "2601001", "2601011"], quickLabels: { "2601005": "Medicare", "2601003": "Medicaid", "2601001": "Insurance", "2601011": "Self Pay" } },
           { key: "ePayment.50", label: "CMS Service Level" },
@@ -882,6 +887,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         uto: true,
         label: "Insurance",
         icon: "insurance",
+        collapsed: true,
         applies: (payload) => ["2601001", "2601003", "2601005", "2601013"].some((code) => has(payload, "ePayment.01", code)),
         notApplicableMessage: "Insurance is only needed when the payment method is insurance, Medicare, Medicaid or workers' compensation.",
         fields: [
@@ -905,6 +911,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         uto: true,
         label: "Next of Kin / Guardian",
         icon: "family",
+        collapsed: true,
         fields: [
           { key: "ePayment.24", label: "First Name", half: true },
           { key: "ePayment.23", label: "Last Name", half: true },
@@ -921,6 +928,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         uto: true,
         label: "Employer",
         icon: "employer",
+        collapsed: true,
         fields: [
           { key: "ePayment.33", label: "Employer" },
           { key: "ePayment.39", label: "Employer Phone", kind: "text" },
@@ -934,6 +942,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         id: "pcs",
         label: "Physician Certification (PCS)",
         icon: "checklist",
+        collapsed: true,
         fields: [
           { key: "ePayment.02", label: "Physician Certification Statement" },
           { key: "ePayment.03", label: "Date Signed", kind: "date", applies: (payload) => has(payload, "ePayment.02", YES) },
@@ -943,11 +952,12 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePayment.06", label: "Signer Last Name", half: true, applies: (payload) => has(payload, "ePayment.02", YES) },
         ],
       },
-      { id: "supplies", label: "Supplies Used", icon: "supplies", custom: "supplies" },
+      { id: "supplies", label: "Supplies Used", icon: "supplies", custom: "supplies", collapsed: true },
       {
         id: "conditionCodes",
         label: "Condition Codes",
         icon: "checklist",
+        collapsed: true,
         fields: [{ key: "custom.conditionCodes", label: "Medical Conditions (CMS)", kind: "multi", options: CONDITION_CODE_OPTIONS, dropdown: true, hint: "Demo list. Your billing vendor confirms the codes they need." }],
       },
     ],
@@ -992,7 +1002,11 @@ export function fieldOptions(field: EmsFieldDef): NemsisOption[] {
   const element = nemsisElement(field.key);
   const base = field.options ?? element?.options ?? [];
   if (base.length === 0) return [];
-  return [...base.map((option) => ({ ...option, label: option.label.replace(/ \(DEPRECATED\)$/, "") })), ...(element?.pertinentNegatives ?? [])];
+  const first = field.first ?? [];
+  const ordered = first.length
+    ? [...first.flatMap((code) => base.filter((option) => option.value === code)), ...base.filter((option) => !first.includes(option.value))]
+    : base;
+  return [...ordered.map((option) => ({ ...option, label: option.label.replace(/ \(DEPRECATED\)$/, "") })), ...(element?.pertinentNegatives ?? [])];
 }
 
 export function fieldKind(field: EmsFieldDef): EmsFieldKind {

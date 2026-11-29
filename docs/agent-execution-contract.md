@@ -32,6 +32,12 @@ Purpose: keep agent behavior consistent across model choices (including Auto) an
 - Agents must **not** modify the Prisma schema, existing migration files, or authentication/authorization logic unless the user **explicitly approves**.
 - If a task requires schema, migrations, or auth changes, state that clearly and wait for approval before proceeding.
 
+## 4.2) Personnel fields (decided 2026-11-29)
+- Every field that describes a person (certification level, license number and expiration, personnel ID, phone, email and similar) belongs in **Admin Functions > Personnel Management > Users**. That is the one place a person's details live; modules (EMS, Fire Prevention, Maintenance, Checklists, Policies and others) read or map those fields from there instead of keeping their own copy.
+- **Ask the user before adding any new personnel field**, and say which modules it maps into.
+- Scheduler Personnel (shift, apparatus, station, user type, qualifications) stays schedule-only, because not every department uses the scheduler.
+- Module-only details may stay in the module when the user says so (for example NEMSIS state-reporting personnel details in EMS Settings), but they still link to the Personnel Management person.
+
 ## 5) Verification After Each Batch
 - Run `npm run lint`.
 - Run **`npm run build`** when changes touch app or server code (lint does not catch all build errors). Do this after each batch that could affect TypeScript, imports, or the server.

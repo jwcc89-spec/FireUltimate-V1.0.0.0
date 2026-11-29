@@ -17,6 +17,7 @@ FireUltimate is a **multi-tenant fire department operations platform**. Multiple
 3. **Incident/report data must remain auditable.** Do not silently overwrite or mix incident/report data across tenants. There is no Incident table yet — see `docs/incident-lifecycle.md`.
 4. **All API routes must validate tenant identity.** Tenant comes from host (middleware); use it for every tenant-scoped endpoint. Admin routes use the platform admin key and body/params.
 5. **Secrets stay off the client and out of payloadJson.** No API secrets (e.g. NERIS client secret) in frontend code. No auth secrets in `DepartmentDetails.payloadJson`. Use env and the server proxy.
+6. **Personnel details live in Personnel Management.** Any field about a person belongs in Admin Functions > Personnel Management > Users and is mapped from there into modules. **Ask the user before adding one.** See `docs/agent-execution-contract.md` § 4.2.
 
 ---
 

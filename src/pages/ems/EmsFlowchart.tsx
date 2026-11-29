@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Check, HeartPulse, Menu, MoreHorizontal, Pill, Search, Syringe, Wind, X, Bandage } from "lucide-react";
+import { Activity, Check, ChevronDown, HeartPulse, Menu, MoreHorizontal, Pill, Search, Syringe, Wind, X, Bandage } from "lucide-react";
 import type { EmsListItem, EmsRow } from "../../api/ems";
 import {
   ADVANCED_AIRWAY_CODES,
@@ -131,7 +131,9 @@ export function TimelinePanel({ context }: { context: EmsFieldContext }) {
               <li key={`${event.kind}-${event.rowId ?? index}`} className={`kind-${event.kind.toLowerCase()}`}>
                 <span className="ems-treatment-time">{fullClock(event.time)}</span>
                 <span className="ems-treatment-kind">{event.kind}</span>
-                <span className="ems-treatment-text">{event.text}</span>
+                <span className="ems-treatment-text" title={event.text}>
+                  {event.text}
+                </span>
                 {editKind && event.rowId ? (
                   <button type="button" className="ems-icon-button" aria-label={`Edit ${event.text}`} onClick={open}>
                     <Menu size={16} aria-hidden="true" />
@@ -303,6 +305,14 @@ function TileGrid({ items, counts, disabled, onPick }: { items: EmsListItem[]; c
 function FlowchartPanel({ context, kind }: { context: EmsFieldContext; kind: TreatmentKind }) {
   const [openId, setOpenId] = useState("");
   const [filter, setFilter] = useState("");
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
+  const toggleGroup = (name: string) =>
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
   const isMed = kind === "medications";
   const nameKey = nameKeyOf(kind);
   const timeKey = isMed ? "eMedications.01" : "eProcedures.01";
@@ -323,12 +333,22 @@ function FlowchartPanel({ context, kind }: { context: EmsFieldContext; kind: Tre
           <input type="text" placeholder={`Search ${isMed ? "medications" : "procedures"}`} value={filter} onChange={(event) => setFilter(event.target.value)} />
         </label>
       </div>
-      {groups.map(([name, list]) => (
-        <div key={name || "all"} className="ems-tile-group">
-          {name ? <h4>{name}</h4> : null}
-          <TileGrid items={[...list]} counts={counts} disabled={context.disabled} onPick={(item) => setOpenId(addTreatments(context, kind, [item])[0])} />
-        </div>
-      ))}
+      {groups.map(([name, list]) => {
+        const folded = Boolean(name) && !filter.trim() && !openGroups.has(name);
+        return (
+          <div key={name || "all"} className="ems-tile-group">
+            {name ? (
+              <button type="button" className="ems-tile-group-toggle" aria-expanded={!folded} onClick={() => toggleGroup(name)}>
+                <ChevronDown size={14} className={folded ? "folded" : ""} aria-hidden="true" />
+                {name} <small>({list.length})</small>
+              </button>
+            ) : null}
+            {folded ? null : (
+              <TileGrid items={[...list]} counts={counts} disabled={context.disabled} onPick={(item) => setOpenId(addTreatments(context, kind, [item])[0])} />
+            )}
+          </div>
+        );
+      })}
       {rows.length > 0 ? (
         <ul className="ems-given-list">
           {rows.map((row) => (

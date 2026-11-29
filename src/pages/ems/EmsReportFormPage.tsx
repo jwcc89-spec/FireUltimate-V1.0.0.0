@@ -693,10 +693,12 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
 
         <main className={`ems-ehr-content${section.id === "flowchart" ? " has-flow-bar" : ""}`}>
           <EmsDemoBanner />
-          <p className="ems-required-legend">
-            <span className="ems-required" aria-hidden="true" /> Required by Illinois
-            <span className="ems-required done" aria-hidden="true" /> Filled in
-          </p>
+          {section.id !== "vitals" ? (
+            <p className="ems-required-legend">
+              <span className="ems-required" aria-hidden="true" /> Required by Illinois
+              <span className="ems-required done" aria-hidden="true" /> Filled in
+            </p>
+          ) : null}
           {section.buildStep ? (
             <div className="ems-ehr-group">
               <h3 className="ems-ehr-group-title">

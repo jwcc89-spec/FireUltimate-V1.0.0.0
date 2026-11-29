@@ -94,6 +94,14 @@ This plan works alongside [docs/plans/demo-week-build-plan.md](demo-week-build-p
 - **NEMSIS XML (draft):** `GET /api/ems/reports/:id/nemsis.xml` (`server/modules/emsNemsisXml.mjs`), "NEMSIS XML" button in the chart header. Section order per the 3.5.1 EMSDataSet, repeated values as repeated elements, row groups as group elements, local times get the America/Chicago offset, `custom.*` keys left out, signature image without the data-URL prefix. **Not validated** yet: nested groups are flat and blanks have no Not Values.
 - **No schema, migration or auth change.** Tests: `ems.test.mjs` 16/16; full `npm test` 135/137 (the 2 known local-Postgres tests).
 
+### Operator click-check round (2026-11-29, night)
+- **Procedures:** the tile groups (Airway, Cardiac, Vascular, Assessment, Trauma, Other) start folded with a count; typing in the search box opens every group with a match.
+- **Disposition:** Transport Method lists Ground-Ambulance first; Additional Transport Mode lists Lights and Sirens, No Lights or Sirens, then Lights and No Sirens first (`first` on the field definition; the rest keep NEMSIS order).
+- **Vitals:** the "Required by Illinois / Filled in" legend is hidden on the Vitals tab (still shown on the other tabs).
+- **Flowchart timeline:** shorter rows; each row stays on one line (long text ends in "…"; hover shows the full text).
+- **Forms and Billing:** every group starts folded. Jumping from Review > Missing Required Fields still opens the folded group.
+- **Crew roster and Personnel Management:** see `docs/agent-execution-contract.md` § 4.2. Level, license number and expiration will come from Personnel Management once the operator approves the design (waiting).
+
 ## Next agent: start here (updated 2026-11-29, 5:40 PM Chicago)
 - **Where things are:** work branch `feature/demo-modules`; staging branch `submenu/neris-golive-cifpd` (merge `c8da29f`, Render auto-deploys). Production `main` has no EMS code.
 - **Merge flow:** commit on `feature/demo-modules` and push; then `git checkout submenu/neris-golive-cifpd && git pull --ff-only`, `git merge --no-ff feature/demo-modules`, `npm run build`, push, and check out `feature/demo-modules` again.
