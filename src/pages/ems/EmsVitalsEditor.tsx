@@ -1,0 +1,531 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Activity, Brain, Check, Droplets, Gauge, HeartPulse, Smile, Thermometer, Trash2, Wind, Zap } from "lucide-react";
+import type { EmsRow } from "../../api/ems";
+import { VITALS_GROUP, asList, asText, fieldOptions, optionLabel, type EmsFieldDef } from "../../ems/emsForm";
+import { gcsTotal } from "../../ems/emsClinical";
+import { EmsField, type EmsFieldContext } from "./EmsFields";
+import { rowContext } from "./emsRows";
+
+type Category = "bp" | "pulse" | "resp" | "spo2" | "temp" | "scoring" | "ecg" | "pain" | "stroke";
+
+const CATEGORIES: { id: Category; label: string; icon: ReactNode; firstNumber?: string }[] = [
+  { id: "bp", label: "Blood Pressure", icon: <Gauge size={20} />, firstNumber: "eVitals.06" },
+  { id: "pulse", label: "Pulse", icon: <HeartPulse size={20} />, firstNumber: "eVitals.10" },
+  { id: "resp", label: "Respiration", icon: <Wind size={20} />, firstNumber: "eVitals.14" },
+  { id: "spo2", label: "SpO2 / EtCO2 / CO", icon: <Droplets size={20} />, firstNumber: "eVitals.12" },
+  { id: "temp", label: "Temp / Glucose", icon: <Thermometer size={20} />, firstNumber: "custom.tempF" },
+  { id: "scoring", label: "Scoring", icon: <Brain size={20} /> },
+  { id: "ecg", label: "ECG", icon: <Activity size={20} /> },
+  { id: "pain", label: "Pain Scales", icon: <Smile size={20} /> },
+  { id: "stroke", label: "Stroke Scale", icon: <Zap size={20} />, firstNumber: "eVitals.34" },
+];
+
+const num = (row: EmsRow, key: string) => {
+  const text = asText(row[key]);
+  return text === "" ? NaN : Number(text);
+};
+
+function meanArterialPressure(row: EmsRow): string {
+  const sbp = num(row, "eVitals.06");
+  const dbp = num(row, "eVitals.07");
+  return Number.isFinite(sbp) && Number.isFinite(dbp) ? String(Math.round((sbp + 2 * dbp) / 3)) : "";
+}
+
+function shockIndex(row: EmsRow): string {
+  const hr = num(row, "eVitals.10");
+  const sbp = num(row, "eVitals.06");
+  return Number.isFinite(hr) && Number.isFinite(sbp) && sbp > 0 ? (hr / sbp).toFixed(2) : "";
+}
+
+const band = (value: number, steps: [number, number][]) => steps.find(([min]) => value >= min)?.[1] ?? 0;
+
+/** Revised Trauma Score (triage, 0-12) from GCS, systolic BP and respiratory rate. */
+function revisedTrauma(row: EmsRow): string {
+  const gcs = Number(gcsTotal(row));
+  const sbp = num(row, "eVitals.06");
+  const rr = num(row, "eVitals.14");
+  if (!gcs || !Number.isFinite(sbp) || !Number.isFinite(rr)) return "";
+  const gcsCode = band(gcs, [[13, 4], [9, 3], [6, 2], [4, 1]]);
+  const sbpCode = band(sbp, [[90, 4], [76, 3], [50, 2], [1, 1]]);
+  const rrCode = rr > 29 ? 3 : band(rr, [[10, 4], [6, 2], [1, 1]]);
+  return String(gcsCode + sbpCode + rrCode);
+}
+
+const PTS_ITEMS: { key: string; label: string; choices: [string, string, string] }[] = [
+  { key: "custom.ptsWeight", label: "Weight", choices: [">20 kg", "10-20 kg", "<10 kg"] },
+  { key: "custom.ptsAirway", label: "Airway", choices: ["Normal", "Maintainable", "Unmaintainable"] },
+  { key: "custom.ptsSystolic", label: "Systolic BP", choices: [">90", "50-90", "<50"] },
+  { key: "custom.ptsCns", label: "CNS", choices: ["Awake", "Obtunded / LOC", "Coma"] },
+  { key: "custom.ptsWound", label: "Open Wound", choices: ["None", "Minor", "Major / Penetrating"] },
+  { key: "custom.ptsSkeletal", label: "Skeletal", choices: ["None", "Closed Fracture", "Open / Multiple"] },
+];
+const PTS_POINTS = ["2", "1", "-1"];
+
+const APGAR_ITEMS: { key: string; label: string; choices: [string, string, string] }[] = [
+  { key: "custom.apgarAppearance", label: "Appearance", choices: ["Blue / Pale", "Body Pink", "All Pink"] },
+  { key: "custom.apgarPulse", label: "Pulse", choices: ["Absent", "<100", "≥100"] },
+  { key: "custom.apgarGrimace", label: "Grimace", choices: ["None", "Grimace", "Cry / Cough"] },
+  { key: "custom.apgarActivity", label: "Activity", choices: ["Limp", "Some Flexion", "Active"] },
+  { key: "custom.apgarRespiration", label: "Respiration", choices: ["Absent", "Weak / Irregular", "Strong Cry"] },
+];
+
+function sumOf(row: EmsRow, keys: string[]): string {
+  const values = keys.map((key) => asText(row[key]));
+  return values.every(Boolean) ? String(values.reduce((total, value) => total + Number(value), 0)) : "";
+}
+
+const deriveVitals = (row: EmsRow): Partial<EmsRow> => ({
+  "eVitals.23": gcsTotal(row),
+  "eVitals.33": revisedTrauma(row),
+  "eVitals.32": sumOf(row, APGAR_ITEMS.map((item) => item.key)),
+  "custom.ptsTotal": sumOf(row, PTS_ITEMS.map((item) => item.key)),
+});
+
+const scored = (key: string) => fieldOptions({ key }).map((option) => (/^\d$/.test(option.value) ? { ...option, label: `${option.value} – ${option.label}` } : option));
+const choice = (labels: string[]) => labels.map((label) => ({ value: label, label }));
+
+const F: Record<string, EmsFieldDef> = {
+  avpu: { key: "eVitals.26", label: "AVPU", dropdown: true },
+  side: { key: "custom.vitalsSide", label: "Side", kind: "select", options: choice(["Left", "Right"]), dropdown: true },
+  position: { key: "custom.vitalsPosition", label: "Position", kind: "select", options: choice(["Sitting", "Supine", "Standing", "Prone", "Lateral", "Fowler's"]), dropdown: true },
+  bpMethod: { key: "eVitals.08", label: "Method", quick: ["3308007", "3308009"], quickLabels: { "3308007": "Manual Cuff", "3308009": "Palpated" } },
+  rhythm: { key: "eVitals.13", label: "Rhythm", quick: ["3313003"], quickLabels: { "3313003": "Regular" } },
+  strength: { key: "custom.pulseStrength", label: "Strength", kind: "select", options: choice(["Strong", "Weak", "Thready", "Bounding", "Absent"]), quick: ["Strong", "Weak"] },
+  hrMethod: { key: "eVitals.11", label: "Method", quick: ["3311011", "3311005"], quickLabels: { "3311011": "Palpated", "3311005": "Monitor" } },
+  respQuality: { key: "eVitals.15", label: "Quality", kind: "multi", quick: ["3315007", "3315003"] },
+  respRhythm: { key: "custom.respRhythm", label: "Rhythm", kind: "select", options: choice(["Regular", "Irregular", "Agonal", "Cheyne-Stokes"]), quick: ["Regular", "Irregular"] },
+  tempMethod: { key: "eVitals.25", label: "Method", quick: ["3325013", "3325007"] },
+  eye: { key: "eVitals.19", label: "Eyes", kind: "select", options: scored("eVitals.19"), dropdown: true },
+  verbal: { key: "eVitals.20", label: "Verbal", kind: "select", options: scored("eVitals.20"), dropdown: true },
+  motor: { key: "eVitals.21", label: "Motor", kind: "select", options: scored("eVitals.21"), dropdown: true },
+  qualifier: { key: "eVitals.22", label: "Qualifiers", kind: "multi", dropdown: true },
+  ecgType: { key: "eVitals.04", label: "Type", quick: ["3304003", "3304007"], quickLabels: { "3304003": "4-Lead", "3304007": "12-Lead" } },
+  ecgRhythm: { key: "eVitals.03", label: "Rhythm", kind: "multi", dropdown: true },
+  ecgMethod: { key: "eVitals.05", label: "Method of ECG Interpretation", kind: "multi", dropdown: true },
+  ecgNotes: { key: "custom.ecgNotes", label: "Notes", kind: "textarea" },
+  stemi: { key: "custom.stemiSuspected", label: "MI Suspected", kind: "select", options: choice(["Yes", "No"]) },
+  painType: { key: "eVitals.28", label: "Type", quick: ["3328003", "3328007", "3328001"], quickLabels: { "3328003": "Numeric", "3328007": "Faces", "3328001": "FLACC" } },
+  strokeType: { key: "eVitals.30", label: "Stroke Scale Type", quick: ["3330001", "3330021", "3330029"], quickLabels: { "3330001": "CPSS", "3330021": "RACE", "3330029": "BEFAST" } },
+  strokeResult: { key: "eVitals.29", label: "Result" },
+};
+
+function cleanNumber(raw: string): string {
+  const kept = raw.replace(/[^0-9.]/g, "");
+  const dot = kept.indexOf(".");
+  return (dot === -1 ? kept : kept.slice(0, dot + 1) + kept.slice(dot + 1).replace(/\./g, "")).slice(0, 7);
+}
+
+function summaryOf(category: Category, row: EmsRow): string {
+  const text = (key: string) => asText(row[key]);
+  switch (category) {
+    case "bp":
+      return text("eVitals.06") ? `${text("eVitals.06")}/${text("eVitals.07") || "P"}` : "";
+    case "pulse":
+      return text("eVitals.10");
+    case "resp":
+      return text("eVitals.14");
+    case "spo2":
+      return text("eVitals.12") ? `${text("eVitals.12")}%` : text("eVitals.16");
+    case "temp":
+      return [text("custom.tempF") ? `${text("custom.tempF")}°F` : "", text("eVitals.18") || text("custom.glucoseFlag")].filter(Boolean).join(" · ");
+    case "scoring":
+      return text("eVitals.23") ? `GCS ${text("eVitals.23")}` : "";
+    case "ecg":
+      return asList(row["eVitals.03"]).length ? optionLabel("eVitals.03", asList(row["eVitals.03"])[0]) : "";
+    case "pain":
+      return text("eVitals.27");
+    case "stroke":
+      return text("eVitals.29") ? optionLabel("eVitals.29", text("eVitals.29")) : "";
+  }
+}
+
+function ScoreCircle({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="ems-score-circle" aria-label={`${label} ${value || "not scored"}`}>
+      <strong>{value || "–"}</strong>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function PointButtons({ item, row, ctx, points }: { item: { key: string; label: string; choices: [string, string, string] }; row: EmsRow; ctx: EmsFieldContext; points: string[] }) {
+  const value = asText(row[item.key]);
+  return (
+    <div className="ems-field">
+      <span className="ems-field-label">{item.label}</span>
+      <div className="neris-single-choice-row">
+        {item.choices.map((label, index) => (
+          <button
+            key={label}
+            type="button"
+            className={`neris-single-choice-button${value === points[index] ? " selected" : ""}`}
+            disabled={ctx.disabled}
+            onClick={() => ctx.patch({ [item.key]: value === points[index] ? "" : points[index] })}
+          >
+            {label} ({points[index]})
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function VitalsEditor({
+  context,
+  rowId,
+  total,
+  onClose,
+  onDelete,
+}: {
+  context: EmsFieldContext;
+  rowId: string;
+  total: number;
+  onClose: () => void;
+  onDelete: () => void;
+}) {
+  const [category, setCategory] = useState<Category>("bp");
+  const [scoreTab, setScoreTab] = useState<"gcs" | "rts" | "pts" | "apgar">("gcs");
+  const [active, setActive] = useState("eVitals.06");
+  const ctx = rowContext(context, VITALS_GROUP, rowId, deriveVitals);
+  const row = ctx.payload as EmsRow;
+  const disabled = ctx.disabled;
+  const uto = asText(row["custom.vitalsUto"]) === "yes";
+  const pta = asText(row["eVitals.02"]) === "9923003";
+  const current = CATEGORIES.find((entry) => entry.id === category) ?? CATEGORIES[0];
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const setNumber = (key: string, raw: string) => {
+    const value = cleanNumber(raw);
+    if (key === "custom.tempF") {
+      const f = Number(value);
+      ctx.patch({ "custom.tempF": value, "eVitals.24": value && Number.isFinite(f) ? String(Math.round(((f - 32) * 5) / 9 * 10) / 10) : "" });
+    } else if (key === "eVitals.24") {
+      const c = Number(value);
+      ctx.patch({ "eVitals.24": value, "custom.tempF": value && Number.isFinite(c) ? String(Math.round((c * 9) / 5 * 10 + 320) / 10) : "" });
+    } else if (key === "eVitals.18") {
+      ctx.patch({ "eVitals.18": value, ...(value ? { "custom.glucoseFlag": "" } : {}) });
+    } else {
+      ctx.patch({ [key]: value });
+    }
+  };
+
+  const press = (keyText: string) => {
+    if (!active || disabled) return;
+    const now = asText(row[active]);
+    setNumber(active, keyText === "C" ? "" : now + keyText);
+  };
+
+  const pick = (next: Category) => {
+    setCategory(next);
+    const first = CATEGORIES.find((entry) => entry.id === next)?.firstNumber;
+    if (first) setActive(first);
+  };
+
+  const field = (def: EmsFieldDef) => <EmsField key={def.key} field={def} context={ctx} />;
+  const number = (key: string, label: string, unit = "") => (
+    <label className={`ems-num-field${active === key ? " active" : ""}`}>
+      <span>{label}</span>
+      <span className="ems-num-input">
+        <input
+          type="text"
+          inputMode="decimal"
+          value={asText(row[key])}
+          disabled={disabled}
+          onFocus={() => setActive(key)}
+          onChange={(event) => setNumber(key, event.target.value)}
+        />
+        {unit ? <small>{unit}</small> : null}
+      </span>
+    </label>
+  );
+  const calculated = (label: string, value: string, unit = "") => (
+    <div className="ems-num-field calculated">
+      <span>{label}</span>
+      <span className="ems-num-input">
+        <output>{value || "—"}</output>
+        {unit ? <small>{unit}</small> : null}
+      </span>
+    </div>
+  );
+  const toggle = (key: string, values: string[]) => (
+    <div className="neris-single-choice-row">
+      {values.map((value) => (
+        <button
+          key={value}
+          type="button"
+          className={`neris-single-choice-button${asText(row[key]) === value ? " selected" : ""}`}
+          disabled={disabled}
+          onClick={() => ctx.patch({ [key]: asText(row[key]) === value ? "" : value, ...(key === "custom.glucoseFlag" ? { "eVitals.18": "" } : {}) })}
+        >
+          {value}
+        </button>
+      ))}
+    </div>
+  );
+
+  const etco2 = num(row, "eVitals.16");
+  const gcs = asText(row["eVitals.23"]);
+  const pain = asText(row["eVitals.27"]);
+
+  const panes: Record<Category, ReactNode> = {
+    bp: (
+      <>
+        <div className="ems-num-grid">
+          {number("eVitals.06", "Systolic", "mmHg")}
+          {number("eVitals.07", "Diastolic", "mmHg")}
+          {calculated("Mean Arterial Pressure", meanArterialPressure(row), "mmHg")}
+          {calculated("Shock Index", shockIndex(row))}
+        </div>
+        {field(F.bpMethod)}
+      </>
+    ),
+    pulse: (
+      <>
+        <div className="ems-num-grid">
+          {number("eVitals.10", "Rate", "bpm")}
+          {calculated("Shock Index", shockIndex(row))}
+        </div>
+        {field(F.rhythm)}
+        {field(F.strength)}
+        {field(F.hrMethod)}
+      </>
+    ),
+    resp: (
+      <>
+        <div className="ems-num-grid">{number("eVitals.14", "Rate", "/min")}</div>
+        {field(F.respQuality)}
+        {field(F.respRhythm)}
+      </>
+    ),
+    spo2: (
+      <>
+        <div className="ems-num-grid">
+          {number("eVitals.12", "SpO2", "%")}
+          <div className="ems-field">
+            <span className="ems-field-label">On</span>
+            {toggle("custom.spo2Source", ["Oxygen", "Room Air"])}
+          </div>
+          {number("eVitals.16", "EtCO2", "mmHg")}
+          {calculated("EtCO2", Number.isFinite(etco2) ? (etco2 / 7.6).toFixed(1) : "", "%")}
+          {calculated("EtCO2", Number.isFinite(etco2) ? (etco2 * 0.1333).toFixed(1) : "", "kPa")}
+          {number("eVitals.17", "CO", "%")}
+        </div>
+      </>
+    ),
+    temp: (
+      <>
+        <div className="ems-num-grid">
+          {number("custom.tempF", "Temperature", "°F")}
+          {number("eVitals.24", "Temperature", "°C")}
+        </div>
+        {field(F.tempMethod)}
+        <div className="ems-num-grid">
+          {number("eVitals.18", "Glucose", "mg/dL")}
+          <div className="ems-field">
+            <span className="ems-field-label">Meter reads</span>
+            {toggle("custom.glucoseFlag", ["High", "Low"])}
+          </div>
+        </div>
+      </>
+    ),
+    scoring: (
+      <>
+        <div className="ems-score-tabs" role="tablist">
+          {(
+            [
+              ["gcs", "Glasgow Coma"],
+              ["rts", "Revised Trauma"],
+              ["pts", "Pediatric Trauma"],
+              ["apgar", "APGAR"],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={scoreTab === id} className={scoreTab === id ? "active" : ""} onClick={() => setScoreTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {scoreTab === "gcs" ? (
+          <div className="ems-score-layout">
+            <div className="ems-ehr-fields">
+              {field(F.eye)}
+              {field(F.verbal)}
+              {field(F.motor)}
+              {field(F.qualifier)}
+            </div>
+            <div className="ems-score-side">
+              <ScoreCircle label="GCS" value={gcs} />
+              <div className="ems-score-quick">
+                <button type="button" className="secondary-button compact-button" disabled={disabled} onClick={() => ctx.patch({ "eVitals.19": "1", "eVitals.20": "1", "eVitals.21": "1" })}>
+                  Min (3)
+                </button>
+                <button type="button" className="secondary-button compact-button" disabled={disabled} onClick={() => ctx.patch({ "eVitals.19": "4", "eVitals.20": "5", "eVitals.21": "6" })}>
+                  Max (15)
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+        {scoreTab === "rts" ? (
+          <div className="ems-score-layout">
+            <p className="field-hint">Calculated from GCS, systolic BP and respiratory rate on this vital set.</p>
+            <ScoreCircle label="RTS" value={asText(row["eVitals.33"])} />
+          </div>
+        ) : null}
+        {scoreTab === "pts" ? (
+          <div className="ems-score-layout">
+            <div className="ems-ehr-fields">
+              {PTS_ITEMS.map((item) => (
+                <PointButtons key={item.key} item={item} row={row} ctx={ctx} points={PTS_POINTS} />
+              ))}
+            </div>
+            <div className="ems-score-side">
+              <ScoreCircle label="PTS" value={asText(row["custom.ptsTotal"])} />
+            </div>
+          </div>
+        ) : null}
+        {scoreTab === "apgar" ? (
+          <div className="ems-score-layout">
+            <div className="ems-ehr-fields">
+              {APGAR_ITEMS.map((item) => (
+                <PointButtons key={item.key} item={item} row={row} ctx={ctx} points={["0", "1", "2"]} />
+              ))}
+            </div>
+            <div className="ems-score-side">
+              <ScoreCircle label="APGAR" value={asText(row["eVitals.32"])} />
+            </div>
+          </div>
+        ) : null}
+      </>
+    ),
+    ecg: (
+      <>
+        {field(F.ecgType)}
+        {field(F.ecgRhythm)}
+        {field(F.ecgMethod)}
+        {field(F.ecgNotes)}
+        {field(F.stemi)}
+      </>
+    ),
+    pain: (
+      <>
+        {field(F.painType)}
+        <div className="ems-score-layout">
+          <div className="ems-pain-scale">
+            <div className="ems-pain-bars" role="group" aria-label="Pain score 0 to 10">
+              {Array.from({ length: 11 }, (_, score) => (
+                <button
+                  key={score}
+                  type="button"
+                  className={`ems-pain-bar${pain === String(score) ? " selected" : ""}`}
+                  style={{ height: `${24 + score * 9}px`, background: `hsl(${120 - score * 12}, 65%, 46%)` }}
+                  disabled={disabled}
+                  aria-label={`Pain ${score}`}
+                  onClick={() => ctx.patch({ "eVitals.27": pain === String(score) ? "" : String(score) })}
+                >
+                  {score}
+                </button>
+              ))}
+            </div>
+            <div className="ems-pain-ends">
+              <span>No Pain</span>
+              <span>Worst Pain</span>
+            </div>
+          </div>
+          <div className="ems-score-side">
+            <ScoreCircle label="Pain" value={pain} />
+          </div>
+        </div>
+      </>
+    ),
+    stroke: (
+      <>
+        {field(F.strokeType)}
+        {field(F.strokeResult)}
+        <div className="ems-num-grid">{number("eVitals.34", "Score")}</div>
+        <p className="field-hint">The full Cincinnati and RACE worksheets are on the Forms tab and can record their result here.</p>
+      </>
+    ),
+  };
+
+  return (
+    <div className="ems-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="ems-vitals-modal" role="dialog" aria-label="Vital signs">
+        <header className="ems-vitals-top">
+          <button
+            type="button"
+            className={`ems-toggle-pill${pta ? " on" : ""}`}
+            disabled={disabled}
+            title="Taken before this unit's care"
+            onClick={() => ctx.patch({ "eVitals.02": pta ? "9923001" : "9923003" })}
+          >
+            PTA
+          </button>
+          <div className="ems-vitals-top-field ems-vitals-time">{field({ key: "eVitals.01", label: "Date / Time" })}</div>
+          <div className="ems-vitals-top-field">{field(F.avpu)}</div>
+          <div className="ems-vitals-top-field">{field(F.side)}</div>
+          <div className="ems-vitals-top-field">{field(F.position)}</div>
+          <button
+            type="button"
+            className={`ems-toggle-pill${uto ? " on" : ""}`}
+            disabled={disabled}
+            title="Unable to obtain vitals"
+            onClick={() => ctx.patch({ "custom.vitalsUto": uto ? "" : "yes" })}
+          >
+            UTO
+          </button>
+          <button
+            type="button"
+            className="ems-icon-button"
+            aria-label="Remove this vital set"
+            disabled={disabled}
+            onClick={() => {
+              if (window.confirm("Remove this vital set?")) onDelete();
+            }}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+          </button>
+          <button type="button" className="ems-ok-button" onClick={onClose}>
+            <Check size={16} aria-hidden="true" /> OK
+          </button>
+        </header>
+        <div className="ems-vitals-body">
+          <nav className="ems-vitals-cats" aria-label="Vital categories">
+            {CATEGORIES.map((entry) => {
+              const summary = uto ? "" : summaryOf(entry.id, row);
+              return (
+                <button key={entry.id} type="button" className={`ems-vitals-cat${category === entry.id ? " active" : ""}${summary ? " filled" : ""}`} onClick={() => pick(entry.id)}>
+                  {entry.icon}
+                  <span>{entry.label}</span>
+                  {summary ? <small>{summary}</small> : null}
+                </button>
+              );
+            })}
+            <p className="ems-vitals-total">
+              Total {total} Vital{total === 1 ? "" : "s"}
+            </p>
+          </nav>
+          <section className="ems-vitals-pane" aria-label={current.label}>
+            <h3>{current.label}</h3>
+            {uto ? <p className="ems-ehr-na-message">Unable to obtain vitals. Turn off UTO to record values.</p> : panes[category]}
+          </section>
+          {!uto && current.firstNumber ? (
+            <div className="ems-keypad" aria-label="Number pad">
+              {["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0", "C"].map((keyText) => (
+                <button key={keyText} type="button" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => press(keyText)}>
+                  {keyText}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

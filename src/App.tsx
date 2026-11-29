@@ -129,6 +129,7 @@ import { InspectionsPage as FireInspectionsPage } from "./pages/prevention/Inspe
 import { PrePlansPage } from "./pages/prevention/PrePlansPage";
 import { EmsReportsPage } from "./pages/ems/EmsReportsPage";
 import { EmsReportFormPage } from "./pages/ems/EmsReportFormPage";
+import { EmsSettingsPage } from "./pages/ems/EmsSettingsPage";
 import { IncidentEhrPanel } from "./pages/ems/IncidentEhrPanel";
 import { PropertiesPage } from "./pages/prevention/PropertiesPage";
 import { CallMap } from "./pages/displays/CallMap";
@@ -14064,6 +14065,8 @@ function RouteResolver({
     );
   } else if (path === "/reporting/ems") {
     content = <EmsReportsPage />;
+  } else if (path === "/reporting/ems/settings") {
+    content = <EmsSettingsPage />;
   } else if (path.startsWith("/reporting/ems/")) {
     const emsReportId = decodeURIComponent(path.replace("/reporting/ems/", ""));
     content = <EmsReportFormPage key={emsReportId} reportId={emsReportId} />;

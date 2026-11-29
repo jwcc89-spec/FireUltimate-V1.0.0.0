@@ -7,6 +7,7 @@
 import { minimumRoleFor, roleLevel } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
+import { buildNemsisXml } from "./emsNemsisXml.mjs";
 import {
   actorOf,
   detailsOf,
@@ -279,6 +280,7 @@ function cleanSettings(raw) {
   if (!isPlainObject(raw)) throw new PublicError("EMS settings are not valid.");
   const units = Array.isArray(raw.units) ? raw.units.slice(0, 100) : [];
   const crew = Array.isArray(raw.crew) ? raw.crew.slice(0, 500) : [];
+  const hidden = Array.isArray(raw.hiddenFields) ? raw.hiddenFields.slice(0, 400) : [];
   return {
     agencyStateId: text(raw.agencyStateId, 50),
     agencyNumber: text(raw.agencyNumber, 50),
@@ -296,7 +298,42 @@ function cleanSettings(raw) {
       level: text(member.level, 20),
       license: text(member.license, 50),
     })),
+    hiddenFields: [...new Set(hidden.filter((key) => typeof key === "string" && isAllowedKey(key)))],
   };
+}
+
+const LIST_LEVELS = ["EMR", "BLS", "ILS", "ALS"];
+
+/** A pick-list item from the settings page. `partial` keeps fields the request leaves out. */
+export function cleanListItem(raw, partial = false) {
+  if (!isPlainObject(raw)) throw new PublicError("The list item is not valid.");
+  const item = {};
+  if (!partial || raw.listKey !== undefined) {
+    if (!EMS_LIST_KEYS.includes(raw.listKey)) throw new PublicError("Pick medications, procedures or destinations.");
+    item.listKey = raw.listKey;
+  }
+  if (!partial || raw.label !== undefined) {
+    item.label = text(raw.label, 200);
+    if (!item.label) throw new PublicError("Give the item a name.");
+  }
+  if (!partial || raw.code !== undefined) item.code = text(raw.code, 60);
+  if (!partial || raw.levels !== undefined) {
+    const levels = Array.isArray(raw.levels) ? raw.levels : [];
+    item.levels = LIST_LEVELS.filter((level) => levels.includes(level)).join(",");
+  }
+  if (!partial || raw.details !== undefined) {
+    const details = isPlainObject(raw.details) ? raw.details : {};
+    const routes = isPlainObject(details.routes) ? details.routes : {};
+    item.detailsJson = {
+      ...(text(details.group, 60) ? { group: text(details.group, 60) } : {}),
+      ...(Object.keys(routes).length
+        ? { routes: Object.fromEntries(LIST_LEVELS.filter((level) => text(routes[level], 200)).map((level) => [level, text(routes[level], 200)])) }
+        : {}),
+    };
+  }
+  if (raw.enabled !== undefined) item.enabled = raw.enabled !== false;
+  if (raw.sortOrder !== undefined) item.sortOrder = Math.max(0, Math.min(9999, Math.trunc(Number(raw.sortOrder) || 0)));
+  return item;
 }
 
 export function register(app, prisma) {
@@ -328,7 +365,8 @@ export function register(app, prisma) {
       const incidentId = text(request.body?.incidentId, 60) || null;
       const incident = await findIncident(prisma, tenantId, incidentId);
       const base = incident ? payloadFromIncident(incident) : {};
-      const payload = { ...base, ...cleanPayload(request.body?.payload) };
+      // 2516009 = Years: most patients' age is entered in years.
+      const payload = { "ePatient.16": "2516009", ...base, ...cleanPayload(request.body?.payload) };
       const digits = await reportNumberDigits(prisma, tenantId);
       for (let attempt = 1; attempt <= 3; attempt += 1) {
         const reportNumber = await nextReportNumber(prisma, tenantId, new Date(), digits);
@@ -627,8 +665,9 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       await ensureDefaultLists(prisma, tenantId, actorOf(request));
+      const includeDisabled = request.query?.all === "1";
       const rows = await prisma.emsListItem.findMany({
-        where: { tenantId, deletedAt: null, enabled: true },
+        where: { tenantId, deletedAt: null, ...(includeDisabled ? {} : { enabled: true }) },
         orderBy: [{ listKey: "asc" }, { sortOrder: "asc" }, { label: "asc" }],
       });
       const data = Object.fromEntries(EMS_LIST_KEYS.map((key) => [key, []]));
@@ -639,6 +678,77 @@ export function register(app, prisma) {
       response.json({ ok: true, data });
     } catch (error) {
       sendError(response, error, "Could not load EMS lists.");
+    }
+  });
+
+  app.post("/api/ems/lists", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const item = cleanListItem(request.body);
+      const actor = actorOf(request);
+      const duplicate = await prisma.emsListItem.findFirst({ where: { tenantId, listKey: item.listKey, label: item.label, deletedAt: null } });
+      if (duplicate) throw new PublicError("That list already has an item with this name.");
+      const row = await prisma.emsListItem.create({
+        data: { tenantId, ...item, enabled: item.enabled ?? true, sortOrder: item.sortOrder ?? 500, isSystem: false, createdBy: actor, updatedBy: actor },
+      });
+      response.json({ ok: true, data: serializeListItem(row) });
+    } catch (error) {
+      sendError(response, error, "Could not add the list item.");
+    }
+  });
+
+  app.patch("/api/ems/lists/:id", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const existing = await prisma.emsListItem.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
+      if (!existing) {
+        response.status(404).json({ ok: false, message: "List item not found." });
+        return;
+      }
+      const changes = cleanListItem(request.body, true);
+      delete changes.listKey;
+      const row = await prisma.emsListItem.update({ where: { id: existing.id }, data: { ...changes, updatedBy: actorOf(request) } });
+      response.json({ ok: true, data: serializeListItem(row) });
+    } catch (error) {
+      sendError(response, error, "Could not save the list item.");
+    }
+  });
+
+  app.delete("/api/ems/lists/:id", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const existing = await prisma.emsListItem.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
+      if (!existing) {
+        response.status(404).json({ ok: false, message: "List item not found." });
+        return;
+      }
+      await prisma.emsListItem.update({ where: { id: existing.id }, data: { deletedAt: new Date(), updatedBy: actorOf(request) } });
+      response.json({ ok: true });
+    } catch (error) {
+      sendError(response, error, "Could not remove the list item.");
+    }
+  });
+
+  app.get("/api/ems/reports/:id/nemsis.xml", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const settings = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
+      const xml = buildNemsisXml(row, payloadOf(row), cleanSettings(detailsOf(settings)));
+      const fileName = `NEMSIS-${String(row.reportNumber).replace(/[^A-Za-z0-9-]/g, "")}.xml`;
+      response.setHeader("Content-Type", "application/xml; charset=utf-8");
+      response.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+      response.send(xml);
+    } catch (error) {
+      sendError(response, error, "Could not build the NEMSIS file.");
     }
   });
 

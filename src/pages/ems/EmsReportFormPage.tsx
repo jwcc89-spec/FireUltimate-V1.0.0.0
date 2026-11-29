@@ -13,6 +13,10 @@ import {
   Clock,
   CreditCard,
   Brain,
+  Baby,
+  Car,
+  ChevronDown,
+  FileCode,
   FileText,
   Flame,
   Gauge,
@@ -32,11 +36,14 @@ import {
   Pill,
   Printer,
   Radio,
+  Package,
   Receipt,
+  ShieldAlert,
   ShieldCheck,
   Siren,
   Stethoscope,
   Syringe,
+  Thermometer,
   ThermometerSun,
   TrendingUp,
   TriangleAlert,
@@ -48,6 +55,7 @@ import {
 } from "lucide-react";
 import {
   deleteEmsReport,
+  downloadNemsisXml,
   emsStatusTone,
   getEmsLists,
   getEmsReport,
@@ -70,8 +78,12 @@ import {
   fieldApplies,
   fieldLabel,
   isStateRequired,
+  isUnableToObtain,
+  asList,
   rowsOf,
   summaryFromPayload,
+  UTO_KEY,
+  type EmsFieldDef,
   type EmsGroup,
   type EmsGroupIcon,
   type EmsSection,
@@ -85,17 +97,9 @@ import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/main
 import { CrewTable, EmsField, HomeMedsTable, type EmsFieldContext } from "./EmsFields";
 import { EmsDemoBanner, IncidentPicker } from "./EmsReportsPage";
 import { CopySceneAddress, FireIncidentCard, MileageSummary, PatientLookupCard, TimesSummary } from "./EmsSummaries";
-import {
-  CincinnatiPanel,
-  ExamRegion,
-  MedicationsPanel,
-  NarrativePanel,
-  ProceduresPanel,
-  RacePanel,
-  TimelinePanel,
-  VitalsPanel,
-  VitalsTrend,
-} from "./EmsPanels";
+import { CincinnatiPanel, ExamRegion, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
+import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
+import { SepsisPanel, SuppliesPanel } from "./EmsForms";
 import { CommentsPanel, EmsPrintView, MissingPanel, PrintPanel, StatusPanel } from "./EmsReview";
 import { SignaturesPanel } from "./EmsSignatures";
 
@@ -155,6 +159,11 @@ const GROUP_ICONS: Record<EmsGroupIcon, Icon> = {
   status: ShieldCheck,
   comments: MessageSquare,
   print: Printer,
+  vehicle: Car,
+  ob: Baby,
+  outbreak: ShieldAlert,
+  sepsis: Thermometer,
+  supplies: Package,
 };
 
 /** Autosave waits this long after the last keystroke. */
@@ -164,6 +173,7 @@ type SaveState = "saved" | "pending" | "saving" | "error" | "conflict";
 
 /** Illinois-required fields that apply in a group, and how many have a value. */
 function groupProgress(group: EmsGroup, payload: EmsPayload): { filled: number; total: number } {
+  if (isUnableToObtain(payload, group)) return { filled: 0, total: 0 };
   let filled = 0;
   let total = 0;
   const rowsKey = group.table === "crew" ? "eCrew.CrewGroup" : group.requiredRowsKey;
@@ -199,6 +209,11 @@ function historyLabel(fieldName: string): string {
 
 const groupDomId = (groupId: string) => `ems-group-${groupId}`;
 
+/** Fields the department hid in EMS Settings. Illinois-required fields always show. */
+function shownFields(group: EmsGroup, hidden: Set<string>): EmsFieldDef[] {
+  return (group.fields ?? []).filter((field) => !hidden.has(field.key) || isStateRequired(field.key));
+}
+
 /** One EHR in a full-screen chart: tabs across the top, the tab's sub-sections pinned on the left, autosave. */
 export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const navigate = useNavigate();
@@ -216,6 +231,8 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const [error, setError] = useState("");
   const [linking, setLinking] = useState(false);
   const [commentsKey, setCommentsKey] = useState("");
+  const [openedGroups, setOpenedGroups] = useState<Set<string>>(() => new Set());
+  const [exporting, setExporting] = useState(false);
 
   const payloadRef = useRef<EmsPayload>({});
   const reportRef = useRef<EmsReportDetail | null>(null);
@@ -364,6 +381,36 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
 
   const context: EmsFieldContext = { payload, disabled: !canEdit, lookups, lists, settings, patch };
   const missing = useMemo(() => missingRequired(payload), [payload]);
+  const hidden = useMemo(() => new Set(settings?.hiddenFields ?? []), [settings]);
+  const missingBySection = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of missing) counts[item.sectionId] = (counts[item.sectionId] ?? 0) + 1;
+    return counts;
+  }, [missing]);
+  const isFolded = (group: EmsGroup) => Boolean(group.collapsed) && !openedGroups.has(group.id);
+  const toggleFolded = (group: EmsGroup) =>
+    setOpenedGroups((current) => {
+      const next = new Set(current);
+      if (isFolded(group)) next.add(group.id);
+      else next.delete(group.id);
+      return next;
+    });
+  const toggleUto = (group: EmsGroup) => {
+    const current = asList(payload[UTO_KEY]);
+    patch({ [UTO_KEY]: current.includes(group.id) ? current.filter((id) => id !== group.id) : [...current, group.id] });
+  };
+  const exportXml = async () => {
+    const current = reportRef.current;
+    if (!current) return;
+    setExporting(true);
+    try {
+      if (await saveFirst()) await downloadNemsisXml(current.id, current.reportNumber);
+    } catch (exportError) {
+      setError(errorText(exportError, "Could not build the NEMSIS file."));
+    } finally {
+      setExporting(false);
+    }
+  };
   const progress = useMemo(
     () => Object.fromEntries(EMS_SECTIONS.map((entry) => [entry.id, sectionProgress(entry, payload)])),
     [payload],
@@ -380,6 +427,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
 
   const jumpToGroup = (groupId: string) => {
     setActiveGroupId(groupId);
+    setOpenedGroups((current) => (current.has(groupId) ? current : new Set(current).add(groupId)));
     document.getElementById(groupDomId(groupId))?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -526,6 +574,9 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                 {report.incidentId ? "Change Incident" : "Link Incident"}
               </button>
             ) : null}
+            <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={exporting} onClick={() => void exportXml()}>
+              <FileCode size={14} aria-hidden="true" /> {exporting ? "Building…" : "NEMSIS XML"}
+            </button>
             {canDelete ? (
               <button type="button" className="secondary-button compact-button" onClick={() => void remove()}>
                 Delete
@@ -550,7 +601,13 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
               >
                 <TabIcon size={20} aria-hidden="true" />
                 <span>{entry.label}</span>
-                {done ? <Check size={12} className="ems-ehr-tab-done" aria-label="required fields complete" /> : null}
+                {done ? (
+                  <Check size={12} className="ems-ehr-tab-done" aria-label="required fields complete" />
+                ) : missingBySection[entry.id] ? (
+                  <span className="ems-ehr-tab-missing" aria-label={`${missingBySection[entry.id]} required fields missing`}>
+                    {missingBySection[entry.id]}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -634,8 +691,12 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
           </details>
         </aside>
 
-        <main className="ems-ehr-content">
+        <main className={`ems-ehr-content${section.id === "flowchart" ? " has-flow-bar" : ""}`}>
           <EmsDemoBanner />
+          <p className="ems-required-legend">
+            <span className="ems-required" aria-hidden="true" /> Required by Illinois
+            <span className="ems-required done" aria-hidden="true" /> Filled in
+          </p>
           {section.buildStep ? (
             <div className="ems-ehr-group">
               <h3 className="ems-ehr-group-title">
@@ -656,11 +717,42 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
             section.groups.map((group) => {
               const GroupIcon = GROUP_ICONS[group.icon];
               const groupApplies = !group.applies || group.applies(payload);
+              const folded = isFolded(group);
+              const uto = isUnableToObtain(payload, group);
+              const fields = shownFields(group, hidden);
+              const title = (
+                <>
+                  <GroupIcon size={16} aria-hidden="true" /> {group.label}
+                </>
+              );
               return (
-                <section key={group.id} id={groupDomId(group.id)} className="ems-ehr-group">
-                  <h3 className="ems-ehr-group-title">
-                    <GroupIcon size={16} aria-hidden="true" /> {group.label}
-                  </h3>
+                <section key={group.id} id={groupDomId(group.id)} className={`ems-ehr-group${folded ? " folded" : ""}`}>
+                  <div className="ems-ehr-group-head">
+                    {group.collapsed ? (
+                      <button type="button" className="ems-ehr-group-title ems-group-toggle" aria-expanded={!folded} onClick={() => toggleFolded(group)}>
+                        <ChevronDown size={16} className={folded ? "folded" : ""} aria-hidden="true" />
+                        {title}
+                      </button>
+                    ) : (
+                      <h3 className="ems-ehr-group-title">{title}</h3>
+                    )}
+                    {group.uto && !folded ? (
+                      <button
+                        type="button"
+                        className={`ems-toggle-pill${uto ? " on" : ""}`}
+                        disabled={!canEdit}
+                        title="Unable to obtain this information"
+                        onClick={() => toggleUto(group)}
+                      >
+                        UTO
+                      </button>
+                    ) : null}
+                  </div>
+                  {folded ? null : uto ? (
+                    <div className="ems-ehr-group-body">
+                      <p className="ems-ehr-na-message">Unable to obtain. These fields are not required while UTO is on.</p>
+                    </div>
+                  ) : (
                   <div className="ems-ehr-group-body">
                     {!groupApplies && group.notApplicableMessage ? <p className="ems-ehr-na-message">{group.notApplicableMessage}</p> : null}
                     {group.summary === "times" ? <TimesSummary payload={payload} /> : null}
@@ -692,16 +784,19 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     ) : null}
                     {group.custom === "comments" ? <CommentsPanel reportId={report.id} refreshKey={commentsKey} /> : null}
                     {group.custom === "print" ? <PrintPanel onPrint={printChart} /> : null}
+                    {group.custom === "sepsis" ? <SepsisPanel context={context} /> : null}
+                    {group.custom === "supplies" ? <SuppliesPanel context={context} /> : null}
                     {group.table === "crew" ? <CrewTable context={context} /> : null}
                     {group.table === "homeMeds" ? <HomeMedsTable context={context} /> : null}
-                    {group.fields && group.fields.length > 0 ? (
+                    {fields.length > 0 ? (
                       <div className="ems-ehr-fields">
-                        {group.fields.map((field) => (
+                        {fields.map((field) => (
                           <EmsField key={field.key} field={field} context={context} notApplicable={!fieldApplies(group, field, payload)} />
                         ))}
                       </div>
                     ) : null}
                   </div>
+                  )}
                 </section>
               );
             })
@@ -727,6 +822,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
           </div>
         </main>
       </div>
+      {section.id === "flowchart" ? <FlowchartBar context={context} /> : null}
       <EmsPrintView report={report} payload={payload} settings={settings} />
     </section>
   );

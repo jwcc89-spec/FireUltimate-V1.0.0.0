@@ -13,7 +13,8 @@ This plan works alongside [docs/plans/demo-week-build-plan.md](demo-week-build-p
 - [x] **E5** Narrative and Forms — CPR, Cincinnati, RACE built 2026-11-29 (MVC, OB, Outbreak, Sepsis forms deferred)
 - [x] **E6** Billing and Signatures — demo version built 2026-11-29
 - [x] **E7** Review, lock, print — built 2026-11-29; small EMS Settings dialog (full settings page deferred)
-- [ ] **Next:** operator demo review, then polish (required-field markers, admin "hide fields"), then NEMSIS XML export
+- [x] **ESO feedback batch** (one-row buttons, ESO vitals editor, flowchart list + bottom bar, signature folding) and the deferred items (Settings page, list editor, hidden fields, MVC/OB/Outbreak/Sepsis, supplies, condition codes, UTO, required legend, draft NEMSIS XML) — built 2026-11-29
+- [ ] **Next:** operator demo review on staging; then validate the NEMSIS XML against the XSD and Illinois schematron (NEMSIS TAC tool)
 
 ## As built (these notes win over the step text below)
 
@@ -74,7 +75,24 @@ This plan works alongside [docs/plans/demo-week-build-plan.md](demo-week-build-p
 - **Review:** missing Illinois-required fields with jump links; status `POST /api/ems/reports/:id/status` (`submit` any writer; `return`, `lock`, `unlock` need `ems.review`, checked in the handler); comments `GET/POST /api/ems/reports/:id/comments` (shared `Comment` table, ownerType `emsReport`); print view (`body.printing-ems`).
 - **Report numbers:** `reportNumberDigits` (3–7, default 4) in EMS settings; EMS Settings dialog on the EMS Reports page (`ems.manage`). Reviewers can change a report's number on the Review tab (PATCH `reportNumber`, unique per department).
 - **No schema, migration or auth change** in this batch. Tests: `ems.test.mjs` 12/12.
-- **Deferred:** full EMS Settings page and list editor, MVC/OB/Outbreak/Sepsis forms, deep billing (supplies, condition codes), required-field polish, admin "hide fields", UTO toggles, NEMSIS XML export.
+- **Deferred (built in the next batch below):** full EMS Settings page and list editor, MVC/OB/Outbreak/Sepsis forms, deep billing (supplies, condition codes), required-field polish, admin "hide fields", UTO toggles, NEMSIS XML export.
+
+### ESO feedback batch and the deferred items (2026-11-29, evening)
+- **Buttons vs dropdowns** (`buttonChoices` in `emsForm.ts`): an empty field shows buttons only if they fit on one row (5 buttons including Other, about 84 characters); `quickLabels` gives short button text. Once a value is picked the field becomes a single-line dropdown showing the full label (ESO "Level of Service" behavior). `dropdown: true` forces a dropdown. Yes is always first.
+- **Age Units** (`ePatient.16`): always a dropdown, defaults to Years (2516009) on new reports (server) and when an age is typed with no units.
+- **Dropdown position fix** (`NerisFlatSelects.tsx`): the multi-pick list now opens upward near the bottom of the screen, and narrow triggers get a list at least 260 px wide. This was the empty Stroke Scale Type list.
+- **Vitals editor** (`EmsVitalsEditor.tsx`, replaces the side panel): top bar PTA, Date/Time, AVPU, Side, Position (`custom.vitalsSide/Position`), UTO (`custom.vitalsUto`), remove, green OK. Left tiles BP, Pulse, Respiration, SpO2/EtCO2/CO, Temp/Glucose, Scoring, ECG, Pain, Stroke, with values on the tiles and "Total N Vitals". Number pad types into the highlighted box. Calculated MAP, Shock Index, EtCO2 % and kPa; °F (`custom.tempF`) and °C (eVitals.24) convert both ways; glucose High/Low (`custom.glucoseFlag`). Scoring tabs: GCS (Min 3 / Max 15), Revised Trauma (eVitals.33, calculated), Pediatric Trauma (`custom.pts*`), APGAR (eVitals.32). ESO's "Activities" tab was not built (unclear what it holds).
+- **Flowchart** (`EmsFlowchart.tsx`): Timeline is first and is the running list (HH:MM:SS, kind, summary, menu button opens the entry, "TOTAL: N TREATMENTS"). Medications, Procedures and Airway Confirmation start folded (`collapsed` on the group). Bottom bar Airway, Defib/Cardio, IV Therapy, Medication, Trauma, Other opens a tile picker (search, pick several, OK); one pick opens its editor.
+- **Signatures:** a card folds to a green one-line summary after Accept Signature (with first and last name) or Done; the preset button turns green (`custom.signaturePreset`). Clicking a used preset opens its card.
+- **Unable to Obtain:** `uto: true` groups (Patient demographics, contact, history, allergies, medications; Billing insurance, next of kin, employer) have a UTO pill; ids saved in `custom.unableToObtain`; those groups drop out of the missing list and counts.
+- **Required polish:** legend under the demo banner; red count of missing required fields on each tab.
+- **Forms:** MVC (`custom.mvc*`, applies when injury), OB/Childbirth (`custom.ob*`, not for male patients; APGAR on the vitals Scoring tab), Outbreak Screening (`custom.screen*`), Sepsis Screening (qSOFA and SIRS from the latest vital set, `custom.sepsis*`). All start folded.
+- **Billing:** Supplies Used (`ePayment.SupplyItemGroup` rows, ePayment.55 name, .56 quantity, quick-add buttons); Condition Codes (`custom.conditionCodes`, demo CMS list; billing vendor confirms the real codes).
+- **EMS Settings page** (`EmsSettingsPage.tsx`, `/reporting/ems/settings`, `ems.manage`): Agency (name, IDPH ID, number, state, EMS system, report number digits), Units, Crew Roster, Pick Lists, Hidden Fields. Replaces the small dialog.
+- **List editor routes:** `GET /api/ems/lists?all=1` (includes turned-off items), `POST /api/ems/lists`, `PATCH /api/ems/lists/:id`, `DELETE /api/ems/lists/:id` (soft delete; a removed Region VII item is not copied back). All non-GET list routes were already mapped to `ems.manage`.
+- **Hidden fields:** `hiddenFields` in EMS settings (field keys only). Charts skip those fields; Illinois-required fields can't be hidden.
+- **NEMSIS XML (draft):** `GET /api/ems/reports/:id/nemsis.xml` (`server/modules/emsNemsisXml.mjs`), "NEMSIS XML" button in the chart header. Section order per the 3.5.1 EMSDataSet, repeated values as repeated elements, row groups as group elements, local times get the America/Chicago offset, `custom.*` keys left out, signature image without the data-URL prefix. **Not validated** yet: nested groups are flat and blanks have no Not Values.
+- **No schema, migration or auth change.** Tests: `ems.test.mjs` 16/16; full `npm test` 135/137 (the 2 known local-Postgres tests).
 
 ## Goal
 - **For the demo:** a complete-looking, working EHR for Kankakee Fire Department (KFD) on staging, using made-up patients only.

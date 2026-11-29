@@ -80,12 +80,14 @@ export function NerisFlatMultiOptionSelect({
     if (!isOpen || !usePortal || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const maxPanelHeight = Math.min(480, Math.max(320, spaceBelow));
+    const spaceAbove = rect.top - 12;
+    const openAbove = spaceBelow < 280 && spaceAbove > spaceBelow;
+    const maxPanelHeight = openAbove ? Math.min(480, spaceAbove) : Math.min(480, Math.max(320, spaceBelow));
     const minPanelHeight = 280;
     setPanelStyle({
       position: "fixed",
-      top: rect.bottom + 4,
-      left: rect.left,
+      ...(openAbove ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8)),
       width: Math.max(rect.width, 280),
       minHeight: `${Math.min(minPanelHeight, maxPanelHeight)}px`,
       maxHeight: `${maxPanelHeight}px`,
@@ -353,14 +355,16 @@ interface NerisFlatSingleOptionSelectProps {
 
 /** Fixed position for a portal panel: below the trigger, or above it when there is more room there. */
 function singlePanelStyle(rect: DOMRect): CSSProperties {
+  const width = Math.max(rect.width, 260);
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
   const spaceBelow = window.innerHeight - rect.bottom - 12;
   const spaceAbove = rect.top - 12;
   if (spaceBelow < 280 && spaceAbove > spaceBelow) {
     return {
       position: "fixed",
       bottom: window.innerHeight - rect.top + 4,
-      left: rect.left,
-      width: rect.width,
+      left,
+      width,
       maxHeight: `${Math.min(480, spaceAbove)}px`,
       zIndex: 100000,
     };
@@ -368,8 +372,8 @@ function singlePanelStyle(rect: DOMRect): CSSProperties {
   return {
     position: "fixed",
     top: rect.bottom + 4,
-    left: rect.left,
-    width: rect.width,
+    left,
+    width,
     maxHeight: `${Math.min(480, Math.max(160, spaceBelow))}px`,
     zIndex: 100000,
   };

@@ -16,13 +16,11 @@ import {
   fieldOptions,
   isStateRequired,
   rowsOf,
+  buttonChoices,
   type EmsFieldDef,
 } from "../../ems/emsForm";
 import type { NemsisOption } from "../../ems/nemsisElements.generated";
 import { newRowId } from "./emsRows";
-
-/** Short lists show as buttons, like the NERIS form; long ones as a searchable dropdown. */
-const MAX_PILL_OPTIONS = 5;
 
 export interface EmsFieldContext {
   payload: EmsPayload;
@@ -194,11 +192,15 @@ export function EmsField({
   const kind = fieldKind(field);
   const label = fieldLabel(field);
   const inputId = `ems-${field.key.replace(/\./g, "-")}`;
-  const value = payload[field.key];
+  const value = payload[field.key] ?? field.defaultValue;
   const text = asText(value);
   const options = fieldOptions(field);
   const maxLength = fieldMaxLength(field.key);
-  const set = (next: EmsValue) => patch({ [field.key]: next });
+  const set = (next: EmsValue) =>
+    patch({
+      [field.key]: next,
+      ...(field.key === "ePatient.15" && !asText(payload["ePatient.16"]) ? { "ePatient.16": "2516009" } : {}),
+    });
   const className = `ems-field${field.half ? " ems-field-half" : ""}${notApplicable ? " ems-field-na" : ""}`;
 
   if (notApplicable) {
@@ -322,81 +324,66 @@ export function EmsField({
       />
     );
   } else if (kind === "select") {
-    const quick = (field.quick ?? []).map((code) => options.find((option) => option.value === code)).filter((option): option is NemsisOption => Boolean(option));
-    if (options.length <= MAX_PILL_OPTIONS) {
-      control = (
-        <ChoiceButtons label={label} options={options} selected={text ? [text] : []} disabled={disabled} onToggle={(code) => set(code === text ? "" : code)} />
-      );
-    } else if (quick.length > 0) {
-      const quickCodes = new Set(quick.map((option) => option.value));
-      const others = options.filter((option) => !quickCodes.has(option.value));
-      control = (
+    const choices = buttonChoices(field, options);
+    const dropdown = (
+      <NerisFlatSingleOptionSelect
+        inputId={inputId}
+        value={text}
+        options={options}
+        usePortal
+        allowClear
+        disabled={disabled}
+        placeholder={`Select ${label.toLowerCase()}`}
+        onChange={set}
+      />
+    );
+    control =
+      text || !choices ? (
+        dropdown
+      ) : (
         <div className="ems-quick-row">
-          <ChoiceButtons label={label} options={quick} selected={text ? [text] : []} disabled={disabled} onToggle={(code) => set(code === text ? "" : code)} />
-          <div className={`ems-quick-other${text && !quickCodes.has(text) ? " selected" : ""}`}>
-            <NerisFlatSingleOptionSelect
-              inputId={inputId}
-              value={quickCodes.has(text) ? "" : text}
-              options={others}
-              usePortal
-              allowClear
-              disabled={disabled}
-              placeholder="Other…"
-              onChange={set}
-            />
-          </div>
+          <ChoiceButtons label={label} options={choices.buttons} selected={[]} disabled={disabled} onToggle={set} />
+          {choices.rest.length > 0 ? (
+            <div className="ems-other-button">
+              <NerisFlatSingleOptionSelect inputId={inputId} value="" options={choices.rest} usePortal disabled={disabled} placeholder="Other" onChange={set} />
+            </div>
+          ) : null}
         </div>
       );
-    } else {
-      control = (
-        <NerisFlatSingleOptionSelect
-          inputId={inputId}
-          value={text}
-          options={options}
-          usePortal
-          allowClear
-          disabled={disabled}
-          placeholder={`Select ${label.toLowerCase()}`}
-          onChange={set}
-        />
-      );
-    }
   } else if (kind === "multi") {
     const selected = asList(value);
     const known = new Set(options.map((option) => option.value));
-    const none = options.find((option) => /^None\b/.test(option.label));
+    const choices = buttonChoices(field, options);
+    const pick = (next: string) => set(next.split(",").filter((code) => known.has(code)));
     control =
-      options.length <= MAX_PILL_OPTIONS + 1 ? (
-        <ChoiceButtons
-          label={label}
+      selected.length > 0 || !choices ? (
+        <NerisFlatMultiOptionSelect
+          inputId={inputId}
+          value={selected.join(",")}
           options={options}
-          selected={selected}
+          usePortal
           disabled={disabled}
-          onToggle={(code) => set(selected.includes(code) ? selected.filter((entry) => entry !== code) : [...selected, code])}
+          placeholder={`Select ${label.toLowerCase()}`}
+          searchPlaceholder="Search..."
+          onChange={pick}
         />
       ) : (
         <div className="ems-quick-row">
-          {none ? (
-            <ChoiceButtons
-              label={label}
-              options={[none]}
-              selected={selected}
-              disabled={disabled}
-              onToggle={(code) => set(selected.includes(code) ? [] : [code])}
-            />
+          <ChoiceButtons label={label} options={choices.buttons} selected={[]} disabled={disabled} onToggle={(code) => set([code])} />
+          {choices.rest.length > 0 ? (
+            <div className="ems-other-button">
+              <NerisFlatMultiOptionSelect
+                inputId={inputId}
+                value=""
+                options={choices.rest}
+                usePortal
+                disabled={disabled}
+                placeholder="Other"
+                searchPlaceholder="Search..."
+                onChange={pick}
+              />
+            </div>
           ) : null}
-          <div className="ems-quick-other">
-            <NerisFlatMultiOptionSelect
-              inputId={inputId}
-              value={selected.join(",")}
-              options={options}
-              usePortal
-              disabled={disabled}
-              placeholder={`Select ${label.toLowerCase()}`}
-              searchPlaceholder="Search..."
-              onChange={(next) => set(next.split(",").filter((code) => known.has(code)))}
-            />
-          </div>
         </div>
       );
   } else {

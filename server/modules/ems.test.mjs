@@ -4,6 +4,7 @@ import express from "express";
 import { permissionForRequest } from "../auth/permissions.mjs";
 import { cadTimeToLocal, cleanPayload, payloadFromIncident, register } from "./ems.mjs";
 import { DEFAULT_EMS_LIST_ITEMS } from "./emsDefaults.mjs";
+import { withOffset } from "./emsNemsisXml.mjs";
 
 /** In-memory stand-in for the Prisma calls the EMS routes make. */
 function createFakePrisma() {
@@ -77,6 +78,9 @@ async function startServer() {
       headers: { "content-type": "application/json", "x-tenant": tenant, "x-user": user, "x-role": role },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if ((response.headers.get("content-type") ?? "").includes("xml")) {
+      return { status: response.status, text: await response.text(), headers: response.headers };
+    }
     return { status: response.status, json: await response.json() };
   };
   return { prisma, call, close: () => new Promise((resolve) => server.close(resolve)) };
@@ -161,7 +165,9 @@ test("saving keeps list columns in step, logs only field names, refuses unknown 
   const { prisma, call, close } = await startServer();
   try {
     const created = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
+    assert.equal(created.payload["ePatient.16"], "2516009");
     const payload = {
+      ...created.payload,
       "eResponse.13": "M1",
       "ePatient.02": "Testpatient",
       "ePatient.03": "Jane",
@@ -366,4 +372,88 @@ test("payload helpers", () => {
   });
   assert.throws(() => cleanPayload({ "ePatient.02": { nested: true } }), /not valid/);
   assert.throws(() => cleanPayload({ "__proto__x": "1" }), /Unknown report field/);
+});
+
+test("an EMS manager can add, change, hide and remove list items, inside their own department", async () => {
+  const { call, close } = await startServer();
+  try {
+    await call("GET", "/api/ems/lists");
+    assert.equal(permissionForRequest("PATCH", "/api/ems/lists/abc"), "ems.manage");
+    assert.equal(permissionForRequest("DELETE", "/api/ems/lists/abc"), "ems.manage");
+    assert.equal((await call("POST", "/api/ems/lists", { role: "admin", body: { listKey: "vehicles", label: "X" } })).status, 400);
+    assert.equal((await call("POST", "/api/ems/lists", { role: "admin", body: { listKey: "medications", label: "" } })).status, 400);
+    assert.equal((await call("POST", "/api/ems/lists", { role: "admin", body: { listKey: "medications", label: "Fentanyl" } })).status, 400);
+    const added = await call("POST", "/api/ems/lists", {
+      role: "admin",
+      body: { listKey: "medications", label: "Demo Med", code: "123", levels: ["ALS", "Pilot"], details: { routes: { ALS: "1 mg IV", Pilot: "x" }, other: "dropped" } },
+    });
+    assert.equal(added.status, 200);
+    assert.deepEqual(added.json.data.levels, ["ALS"]);
+    assert.deepEqual(added.json.data.details, { routes: { ALS: "1 mg IV" } });
+    const id = added.json.data.id;
+
+    assert.equal((await call("PATCH", `/api/ems/lists/${id}`, { tenant: "tenantB", role: "admin", body: { enabled: false } })).status, 404);
+    assert.equal((await call("PATCH", `/api/ems/lists/${id}`, { role: "admin", body: { enabled: false, listKey: "procedures" } })).json.data.listKey, "medications");
+    const visible = (await call("GET", "/api/ems/lists")).json.data.medications.map((item) => item.label);
+    assert.ok(!visible.includes("Demo Med"));
+    const everything = (await call("GET", "/api/ems/lists?all=1")).json.data.medications.map((item) => item.label);
+    assert.ok(everything.includes("Demo Med"));
+
+    const fentanyl = (await call("GET", "/api/ems/lists")).json.data.medications.find((item) => item.label === "Fentanyl");
+    assert.equal((await call("DELETE", `/api/ems/lists/${fentanyl.id}`, { tenant: "tenantB", role: "admin" })).status, 404);
+    assert.equal((await call("DELETE", `/api/ems/lists/${fentanyl.id}`, { role: "admin" })).status, 200);
+    const after = (await call("GET", "/api/ems/lists?all=1")).json.data.medications.map((item) => item.label);
+    assert.ok(!after.includes("Fentanyl"), "a removed default item is not copied back in");
+  } finally {
+    await close();
+  }
+});
+
+test("hidden fields are saved as a clean list of field keys", async () => {
+  const { call, close } = await startServer();
+  try {
+    const saved = await call("PUT", "/api/ems/settings", { role: "admin", body: { hiddenFields: ["ePatient.10", "ePatient.10", "custom.x", "bad key", 5] } });
+    assert.deepEqual(saved.json.data.hiddenFields, ["ePatient.10", "custom.x"]);
+  } finally {
+    await close();
+  }
+});
+
+test("the NEMSIS XML export holds the report's elements and stays inside the department", async () => {
+  const { call, close } = await startServer();
+  try {
+    await call("PUT", "/api/ems/settings", { role: "admin", body: { agencyStateId: "IL-123", agencyNumber: "KFD", agencyState: "IL" } });
+    const report = (
+      await call("POST", "/api/ems/reports", {
+        body: {
+          payload: {
+            "ePatient.02": "Test & Sons",
+            "eTimes.03": "2026-07-04T13:05:00",
+            "eHistory.06": ["Z88.0", "7052"],
+            "custom.note": "app only",
+            "eVitals.VitalGroup": [{ id: "v1", "eVitals.06": "120", "custom.tempF": "98.6" }],
+          },
+        },
+      })
+    ).json.data;
+    const xml = await call("GET", `/api/ems/reports/${report.id}/nemsis.xml`);
+    assert.equal(xml.status, 200);
+    assert.match(xml.headers.get("content-disposition"), /NEMSIS-/);
+    assert.match(xml.text, /<dAgency\.01>IL-123<\/dAgency\.01>/);
+    assert.match(xml.text, /<dAgency\.04>17<\/dAgency\.04>/);
+    assert.match(xml.text, /<ePatient\.02>Test &amp; Sons<\/ePatient\.02>/);
+    assert.match(xml.text, /<eTimes\.03>2026-07-04T13:05:00-05:00<\/eTimes\.03>/);
+    assert.equal((xml.text.match(/<eHistory\.06>/g) ?? []).length, 2);
+    assert.match(xml.text, /<eVitals\.VitalGroup>\s*<eVitals\.06>120<\/eVitals\.06>\s*<\/eVitals\.VitalGroup>/);
+    assert.ok(!xml.text.includes("custom."));
+    assert.ok(xml.text.indexOf("<eRecord>") < xml.text.indexOf("<eTimes>") && xml.text.indexOf("<eTimes>") < xml.text.indexOf("<ePatient>"));
+    assert.equal((await call("GET", `/api/ems/reports/${report.id}/nemsis.xml`, { tenant: "tenantB" })).status, 404);
+  } finally {
+    await close();
+  }
+});
+
+test("local times get the department's UTC offset for the season", () => {
+  assert.equal(withOffset("2026-01-15T08:00:00"), "2026-01-15T08:00:00-06:00");
+  assert.equal(withOffset("2026-07-15T08:00"), "2026-07-15T08:00:00-05:00");
 });

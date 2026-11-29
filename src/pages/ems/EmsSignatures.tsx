@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from "react";
-import { Eraser, PenLine, Trash2 } from "lucide-react";
+import { Check, Eraser, PenLine, Trash2 } from "lucide-react";
 import type { EmsRow } from "../../api/ems";
 import { SIGNATURE_GROUP, asText, optionLabel, rowsOf, type EmsFieldDef } from "../../ems/emsForm";
 import { clockOf } from "../../ems/emsClinical";
@@ -26,7 +26,7 @@ const SIGNATURE_FIELDS: EmsFieldDef[] = [
   { key: "eOther.15", label: "Signature Status" },
 ];
 
-function SignaturePad({ row, context }: { row: EmsRow; context: EmsFieldContext }) {
+function SignaturePad({ row, context, onAccepted }: { row: EmsRow; context: EmsFieldContext; onAccepted: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef(false);
   const [dirty, setDirty] = useState(false);
@@ -78,6 +78,7 @@ function SignaturePad({ row, context }: { row: EmsRow; context: EmsFieldContext 
     if (!canvas) return;
     context.patch({ "eOther.18": canvas.toDataURL("image/png"), "eOther.17": "image/png", "eOther.19": nowStamp() });
     setDirty(false);
+    onAccepted();
   };
 
   if (image) {
@@ -126,41 +127,105 @@ function SignaturePad({ row, context }: { row: EmsRow; context: EmsFieldContext 
   );
 }
 
+const PRESET_KEY = "custom.signaturePreset";
+
+/** Which preset a signature belongs to; older rows without one match the first preset of their person type. */
+function presetOf(row: EmsRow): string {
+  const saved = asText(row[PRESET_KEY]);
+  if (saved) return saved;
+  return PRESETS.find((preset) => preset.type === asText(row["eOther.12"]))?.label ?? "";
+}
+
+/** Signed with a name and an accepted signature, or marked with the reason it wasn't signed. */
+function isComplete(row: EmsRow): boolean {
+  const status = asText(row["eOther.15"]);
+  if (!status) return false;
+  if (!SIGNED.includes(status)) return true;
+  return Boolean(asText(row["eOther.21"]) && asText(row["eOther.20"]) && asText(row["eOther.18"]));
+}
+
 export function SignaturesPanel({ context }: { context: EmsFieldContext }) {
   const rows = rowsOf(context.payload, SIGNATURE_GROUP);
+  // Cards fold only when the crew finishes one (Accept Signature or Done), never while they type.
+  const [folded, setFolded] = useState<string[]>(() => rows.filter(isComplete).map((row) => row.id));
+  const edit = (id: string, open: boolean) => setFolded((current) => (open ? current.filter((entry) => entry !== id) : [...current.filter((entry) => entry !== id), id]));
+  const reveal = (id: string) => window.setTimeout(() => document.getElementById(`ems-signature-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+
   return (
     <div className="ems-panel">
       <div className="ems-preset-row">
-        {PRESETS.map((preset) => (
-          <button
-            key={preset.label}
-            type="button"
-            className="secondary-button compact-button maintenance-icon-button"
-            disabled={context.disabled}
-            onClick={() => addRow(context, SIGNATURE_GROUP, { "eOther.12": preset.type, "eOther.13": preset.reasons, "eOther.15": "4515031" })}
-          >
-            <PenLine size={14} aria-hidden="true" /> {preset.label}
-          </button>
-        ))}
+        {PRESETS.map((preset) => {
+          const mine = rows.filter((row) => presetOf(row) === preset.label);
+          const done = mine.length > 0 && mine.every(isComplete);
+          return (
+            <button
+              key={preset.label}
+              type="button"
+              className={`secondary-button compact-button maintenance-icon-button ems-preset${done ? " done" : mine.length ? " started" : ""}`}
+              disabled={context.disabled && mine.length === 0}
+              onClick={() => {
+                if (mine.length) {
+                  edit(mine[0].id, true);
+                  reveal(mine[0].id);
+                  return;
+                }
+                addRow(context, SIGNATURE_GROUP, { "eOther.12": preset.type, "eOther.13": preset.reasons, "eOther.15": "4515031", [PRESET_KEY]: preset.label });
+              }}
+            >
+              {done ? <Check size={14} aria-hidden="true" /> : <PenLine size={14} aria-hidden="true" />} {preset.label}
+            </button>
+          );
+        })}
       </div>
       {rows.length === 0 ? <p className="field-hint">Add the signatures this call needs. Each one can be signed here or marked with the reason it wasn't obtained.</p> : null}
       {rows.map((row) => {
         const rowCtx = rowContext(context, SIGNATURE_GROUP, row.id);
         const signed = SIGNED.includes(asText(row["eOther.15"]));
-        const title = asText(row["eOther.12"]) ? optionLabel("eOther.12", asText(row["eOther.12"])) : "Signature";
+        const title = presetOf(row) || (asText(row["eOther.12"]) ? optionLabel("eOther.12", asText(row["eOther.12"])) : "Signature");
+        const remove = (
+          <button
+            type="button"
+            className="ems-icon-button"
+            aria-label={`Remove ${title} signature`}
+            disabled={context.disabled}
+            onClick={() => window.confirm("Remove this signature?") && removeRow(context, SIGNATURE_GROUP, row.id)}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+          </button>
+        );
+        if (isComplete(row) && folded.includes(row.id)) {
+          const name = [asText(row["eOther.21"]), asText(row["eOther.20"])].filter(Boolean).join(" ");
+          return (
+            <section key={row.id} id={`ems-signature-${row.id}`} className="ems-signature-card done">
+              <header>
+                <span className="ems-signature-done">
+                  <Check size={16} aria-hidden="true" />
+                  <strong>{title}</strong>
+                  <span>
+                    {signed
+                      ? `${name}${clockOf(row["eOther.19"]) ? ` · signed ${clockOf(row["eOther.19"])}` : ""}`
+                      : `Not signed: ${optionLabel("eOther.15", asText(row["eOther.15"])).replace(/^Not Signed ?- ?/, "")}`}
+                  </span>
+                </span>
+                {signed && asText(row["eOther.18"]) ? <img className="ems-signature-thumb" src={asText(row["eOther.18"])} alt={`${title} signature`} /> : null}
+                <button type="button" className="secondary-button compact-button" onClick={() => edit(row.id, true)}>
+                  {context.disabled ? "View" : "Edit"}
+                </button>
+                {remove}
+              </header>
+            </section>
+          );
+        }
         return (
-          <section key={row.id} className="ems-signature-card">
+          <section key={row.id} id={`ems-signature-${row.id}`} className="ems-signature-card">
             <header>
               <strong>{title}</strong>
-              <button
-                type="button"
-                className="ems-icon-button"
-                aria-label={`Remove ${title} signature`}
-                disabled={context.disabled}
-                onClick={() => window.confirm("Remove this signature?") && removeRow(context, SIGNATURE_GROUP, row.id)}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-              </button>
+              {isComplete(row) ? (
+                <button type="button" className="secondary-button compact-button" onClick={() => edit(row.id, false)}>
+                  Done
+                </button>
+              ) : null}
+              {remove}
             </header>
             <div className="ems-ehr-fields">
               {SIGNATURE_FIELDS.map((field) => (
@@ -168,13 +233,14 @@ export function SignaturesPanel({ context }: { context: EmsFieldContext }) {
               ))}
             </div>
             {signed ? (
-              <SignaturePad row={row} context={rowCtx} />
+              <SignaturePad row={row} context={rowCtx} onAccepted={() => asText(row["eOther.21"]) && asText(row["eOther.20"]) && edit(row.id, false)} />
             ) : (
               <div className="ems-field ems-field-na">
                 <span className="ems-field-label">Signature</span>
                 <div className="ems-na-line">Not signed: {optionLabel("eOther.15", asText(row["eOther.15"])).replace(/^Not Signed ?- ?/, "")}</div>
               </div>
             )}
+            {signed && !isComplete(row) && asText(row["eOther.18"]) ? <p className="field-hint">Add the first and last name to finish this signature.</p> : null}
           </section>
         );
       })}
