@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
-import { createEmsReport, emsStatusTone, getEmsReports, patientName, type EmsReportSummary } from "../../api/ems";
+import { Plus, Settings } from "lucide-react";
+import {
+  createEmsReport,
+  emsStatusTone,
+  getEmsReports,
+  getEmsSettings,
+  patientName,
+  saveEmsSettings,
+  type EmsAgencySettings,
+  type EmsReportSummary,
+} from "../../api/ems";
 import { getIncidentList } from "../../api/incidents";
 import type { IncidentCallSummary } from "../../appData";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
@@ -9,6 +18,7 @@ import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { fullNameForUsername, useModuleLookups } from "../../moduleLookups";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText, formatDateKey } from "../maintenance/maintenanceUtils";
+import { useMyPermissions } from "../../useMyPermissions";
 
 type ListFilter = "mine" | "Draft" | "In Review" | "Locked" | "all";
 
@@ -75,6 +85,71 @@ export function IncidentPicker({
   );
 }
 
+function EmsSettingsDialog({ onClose }: { onClose: () => void }) {
+  const [settings, setSettings] = useState<EmsAgencySettings | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const year = String(new Date().getFullYear()).slice(-2);
+
+  useEffect(() => {
+    void getEmsSettings()
+      .then(setSettings)
+      .catch((loadError) => setError(errorText(loadError, "Could not load EMS settings.")));
+  }, []);
+
+  const set = (changes: Partial<EmsAgencySettings>) => setSettings((previous) => (previous ? { ...previous, ...changes } : previous));
+
+  const save = async () => {
+    if (!settings) return;
+    setSaving(true);
+    setError("");
+    try {
+      await saveEmsSettings(settings);
+      onClose();
+    } catch (saveError) {
+      setError(errorText(saveError, "Could not save EMS settings."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <EditDialog title="EMS Settings" error={error} saving={saving} onSave={() => void save()} onCancel={onClose}>
+      {settings ? (
+        <>
+          <label className="property-form-wide">
+            Agency Name (printed on charts)
+            <input type="text" value={settings.agencyName} maxLength={200} onChange={(event) => set({ agencyName: event.target.value })} />
+          </label>
+          <label>
+            IDPH Agency ID
+            <input type="text" value={settings.agencyStateId} maxLength={50} onChange={(event) => set({ agencyStateId: event.target.value })} />
+          </label>
+          <label>
+            Agency Number
+            <input type="text" value={settings.agencyNumber} maxLength={50} onChange={(event) => set({ agencyNumber: event.target.value })} />
+          </label>
+          <label className="property-form-wide">
+            Report Number Format
+            <select value={settings.reportNumberDigits} onChange={(event) => set({ reportNumberDigits: Number(event.target.value) })}>
+              {[3, 4, 5, 6, 7].map((digits) => (
+                <option key={digits} value={digits}>
+                  {year}-{"1".padStart(digits, "0")} ({digits} digits after the year)
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="field-hint property-form-wide">
+            Applies to new EHRs. Existing numbers don't change; a reviewer can change one on the EHR's Review tab.
+          </p>
+        </>
+      ) : (
+        <p className="field-hint property-form-wide">Loading...</p>
+      )}
+    </EditDialog>
+  );
+}
+
 function NewEhrDialog({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id: string) => void }) {
   const [incidentId, setIncidentId] = useState("");
   const [saving, setSaving] = useState(false);
@@ -117,6 +192,8 @@ export function EmsReportsPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ListFilter>("mine");
   const [creating, setCreating] = useState(false);
+  const [editingSettings, setEditingSettings] = useState(false);
+  const grants = useMyPermissions();
   const [viewer, setViewer] = useState("");
 
   useEffect(() => {
@@ -248,6 +325,11 @@ export function EmsReportsPage() {
           <p>Patient care reports. Each EHR can be linked to an incident.</p>
         </div>
         <div className="header-actions">
+          {grants?.["ems.manage"] === true ? (
+            <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => setEditingSettings(true)}>
+              <Settings size={14} aria-hidden="true" /> EMS Settings
+            </button>
+          ) : null}
           <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={() => setCreating(true)}>
             <Plus size={14} aria-hidden="true" /> New EHR
           </button>
@@ -255,6 +337,7 @@ export function EmsReportsPage() {
       </header>
       <EmsDemoBanner />
       {error ? <p className="field-error">{error}</p> : null}
+      {editingSettings ? <EmsSettingsDialog onClose={() => setEditingSettings(false)} /> : null}
       {creating ? (
         <NewEhrDialog onCancel={() => setCreating(false)} onCreated={(id) => navigate(`/reporting/ems/${encodeURIComponent(id)}`)} />
       ) : null}

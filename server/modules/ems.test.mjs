@@ -7,7 +7,7 @@ import { DEFAULT_EMS_LIST_ITEMS } from "./emsDefaults.mjs";
 
 /** In-memory stand-in for the Prisma calls the EMS routes make. */
 function createFakePrisma() {
-  const tables = { emsReport: [], emsReportChange: [], emsListItem: [], emsAgencySettings: [], incident: [] };
+  const tables = { emsReport: [], emsReportChange: [], emsListItem: [], emsAgencySettings: [], incident: [], comment: [] };
   let nextId = 1;
   const matches = (row, where = {}) =>
     Object.entries(where).every(([key, expected]) => {
@@ -235,6 +235,70 @@ test("patient lookup needs last name and date of birth, copies demographics only
   } finally {
     await close();
   }
+});
+
+test("report numbers follow the department's digit setting, and only a reviewer can change one", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    assert.equal((await call("PUT", "/api/ems/settings", { role: "admin", body: { reportNumberDigits: 7 } })).json.data.reportNumberDigits, 7);
+    const kfd = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
+    assert.equal(kfd.reportNumber, `${YEAR}-0000001`);
+    await call("PUT", "/api/ems/settings", { tenant: "tenantB", role: "admin", body: { reportNumberDigits: 3 } });
+    assert.equal((await call("POST", "/api/ems/reports", { tenant: "tenantB", body: {} })).json.data.reportNumber, `${YEAR}-001`);
+    assert.equal((await call("PUT", "/api/ems/settings", { role: "admin", body: { reportNumberDigits: 12 } })).json.data.reportNumberDigits, 4);
+
+    assert.equal((await call("PATCH", `/api/ems/reports/${kfd.id}`, { body: { reportNumber: `${YEAR}-0000050` } })).status, 403);
+    const renamed = await call("PATCH", `/api/ems/reports/${kfd.id}`, { role: "admin", body: { reportNumber: `${YEAR}-0000050` } });
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.json.data.reportNumber, `${YEAR}-0000050`);
+    assert.equal(renamed.json.data.payload["eRecord.01"], `${YEAR}-0000050`);
+    assert.deepEqual(prisma.tables.emsReportChange.at(-1).fieldNames, ["report number"]);
+    const other = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
+    assert.equal(other.reportNumber, `${YEAR}-0051`);
+    assert.equal((await call("PATCH", `/api/ems/reports/${other.id}`, { role: "admin", body: { reportNumber: `${YEAR}-0000050` } })).status, 400);
+    assert.equal((await call("PATCH", `/api/ems/reports/${other.id}`, { role: "admin", body: { reportNumber: "26 / 1" } })).status, 400);
+  } finally {
+    await close();
+  }
+});
+
+test("submit, return, lock and unlock follow the review rules; comments stay with the report", async () => {
+  const { call, close } = await startServer();
+  try {
+    const report = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
+    const path = `/api/ems/reports/${report.id}`;
+    assert.equal((await call("POST", `${path}/status`, { body: { action: "lock" } })).status, 403);
+    assert.equal((await call("POST", `${path}/status`, { body: { action: "unlock" }, role: "admin" })).status, 400);
+    const submitted = await call("POST", `${path}/status`, { body: { action: "submit" } });
+    assert.equal(submitted.json.data.status, "In Review");
+    const returned = await call("POST", `${path}/status`, { role: "admin", body: { action: "return", note: "Add the narrative." } });
+    assert.equal(returned.json.data.status, "Draft");
+    await call("POST", `${path}/status`, { body: { action: "submit" } });
+    const locked = await call("POST", `${path}/status`, { role: "admin", body: { action: "lock" } });
+    assert.equal(locked.json.data.status, "Locked");
+    assert.ok(locked.json.data.lockedAt);
+    assert.equal((await call("PATCH", path, { body: { payload: { "ePatient.02": "Late" } } })).status, 400);
+    const unlocked = await call("POST", `${path}/status`, { role: "admin", body: { action: "unlock" } });
+    assert.equal(unlocked.json.data.status, "In Review");
+    assert.equal(unlocked.json.data.lockedAt, "");
+
+    assert.equal((await call("POST", `${path}/comments`, { body: { body: "" } })).status, 400);
+    assert.equal((await call("POST", `${path}/comments`, { body: { body: "Narrative added." } })).status, 201);
+    const comments = (await call("GET", `${path}/comments`)).json.data;
+    assert.deepEqual(comments.map((comment) => comment.body), ["Draft: Add the narrative.", "Narrative added."]);
+    assert.equal((await call("GET", `${path}/comments`, { tenant: "tenantB" })).status, 404);
+    assert.equal((await call("POST", `${path}/comments`, { tenant: "tenantB", body: { body: "x" } })).status, 404);
+    assert.equal((await call("POST", `${path}/status`, { tenant: "tenantB", role: "admin", body: { action: "lock" } })).status, 404);
+  } finally {
+    await close();
+  }
+});
+
+test("a signature image can be longer than ordinary text fields", () => {
+  const graphic = `data:image/png;base64,${"A".repeat(60_000)}`;
+  const clean = cleanPayload({ "eOther.SignatureGroup": [{ id: "s1", "eOther.18": graphic, "eOther.20": "B".repeat(5000) }] });
+  assert.equal(clean["eOther.SignatureGroup"][0]["eOther.18"].length, graphic.length);
+  assert.equal(clean["eOther.SignatureGroup"][0]["eOther.20"].length, 4000);
 });
 
 test("deleting hides the report and keeps it in the change log", async () => {

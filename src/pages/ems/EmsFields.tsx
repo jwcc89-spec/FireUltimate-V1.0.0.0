@@ -15,9 +15,11 @@ import {
   fieldMaxLength,
   fieldOptions,
   isStateRequired,
+  rowsOf,
   type EmsFieldDef,
 } from "../../ems/emsForm";
 import type { NemsisOption } from "../../ems/nemsisElements.generated";
+import { newRowId } from "./emsRows";
 
 /** Short lists show as buttons, like the NERIS form; long ones as a searchable dropdown. */
 const MAX_PILL_OPTIONS = 5;
@@ -29,6 +31,8 @@ export interface EmsFieldContext {
   lists: EmsLists;
   settings: EmsAgencySettings | null;
   patch: (changes: EmsPayload) => void;
+  /** The whole report, when `payload` is one row (a vital set, medication, procedure or signature). */
+  root?: EmsPayload;
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -51,7 +55,6 @@ function normalizeClock(raw: string): string {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
-const newRowId = () => Math.random().toString(36).slice(2, 10);
 
 function ChoiceButtons({
   label,
@@ -212,6 +215,22 @@ export function EmsField({
   let control: ReactNode;
   if (kind === "readonly") {
     control = <p className="ems-readonly-value">{text || "—"}</p>;
+  } else if (kind === "crew") {
+    const crew = rowsOf(context.root ?? payload, CREW_GROUP)
+      .map((row) => asText(row["eCrew.01"]))
+      .filter(Boolean);
+    control = (
+      <NerisFlatSingleOptionSelect
+        inputId={inputId}
+        value={text}
+        options={crew.map((name) => ({ value: name, label: name }))}
+        usePortal
+        allowClear
+        disabled={disabled}
+        placeholder={crew.length ? "Pick a crew member" : "Add crew on the Incident tab first"}
+        onChange={set}
+      />
+    );
   } else if (kind === "weight") {
     control = <WeightInput inputId={inputId} value={text} disabled={disabled} onChange={set} />;
   } else if (kind === "time") {
@@ -407,10 +426,6 @@ export function EmsField({
   );
 }
 
-function rowsOf(payload: EmsPayload, key: string): EmsRow[] {
-  const value = payload[key];
-  return Array.isArray(value) ? value.filter((entry): entry is EmsRow => typeof entry === "object" && entry !== null) : [];
-}
 
 /** eCrew: who was on the unit, their level and role. The Primary role fills the list's Provider column. */
 export function CrewTable({ context }: { context: EmsFieldContext }) {

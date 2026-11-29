@@ -68,6 +68,8 @@ export interface EmsAgencySettings {
   agencyName: string;
   agencyState: string;
   emsSystem: string;
+  /** Digits after the year in new report numbers: 3 = 26-001, 7 = 26-0000001. */
+  reportNumberDigits: number;
   units: { unitId: string; callSign: string; capability: string }[];
   crew: { name: string; level: string; license: string }[];
 }
@@ -86,7 +88,7 @@ export const createEmsReport = (input: { incidentId?: string; payload?: EmsPaylo
 export const getEmsReport = (id: string) => apiJson<EmsReportDetail>(reportUrl(id));
 export const updateEmsReport = (
   id: string,
-  input: { payload?: EmsPayload; summary?: EmsReportSummaryInput; incidentId?: string; expectedUpdatedAt?: string },
+  input: { payload?: EmsPayload; summary?: EmsReportSummaryInput; incidentId?: string; reportNumber?: string; expectedUpdatedAt?: string },
 ) => apiJson<EmsReportDetail>(reportUrl(id), send("PATCH", input));
 export const deleteEmsReport = (id: string) => apiJson<null>(reportUrl(id), send("DELETE"));
 export const getEmsReportHistory = (id: string) => apiJson<EmsChange[]>(`${reportUrl(id)}/history`);
@@ -114,6 +116,20 @@ export const searchEmsPatients = (input: { lastName: string; firstName?: string;
 };
 export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
 export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/settings");
+export const saveEmsSettings = (settings: EmsAgencySettings) => apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", settings));
+
+export type EmsStatusAction = "submit" | "return" | "lock" | "unlock";
+export const changeEmsReportStatus = (id: string, action: EmsStatusAction, note = "") =>
+  apiJson<EmsReportDetail>(`${reportUrl(id)}/status`, send("POST", { action, note }));
+
+export interface EmsComment {
+  id: string;
+  body: string;
+  authorName: string;
+  createdAt: string;
+}
+export const getEmsComments = (id: string) => apiJson<EmsComment[]>(`${reportUrl(id)}/comments`);
+export const addEmsComment = (id: string, body: string) => apiJson<EmsComment>(`${reportUrl(id)}/comments`, send("POST", { body }));
 
 export function patientName(report: Pick<EmsReportSummary, "patientFirstName" | "patientLastName">): string {
   const last = report.patientLastName.trim();

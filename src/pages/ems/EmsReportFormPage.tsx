@@ -1,33 +1,48 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Activity,
   Ambulance,
+  BriefcaseBusiness,
+  Building2,
   Check,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
   Clock,
+  CreditCard,
+  Brain,
   FileText,
   Flame,
   Gauge,
+  HardHat,
+  HeartCrack,
   HeartPulse,
   History,
   Hospital,
   Hourglass,
   House,
+  ListOrdered,
   LoaderCircle,
   MapPin,
+  MessageSquare,
+  NotebookPen,
   PenLine,
   Pill,
+  Printer,
   Radio,
   Receipt,
   ShieldCheck,
   Siren,
   Stethoscope,
+  Syringe,
+  ThermometerSun,
+  TrendingUp,
   TriangleAlert,
   User,
   Users,
+  Wind,
   Workflow,
   type LucideProps,
 } from "lucide-react";
@@ -38,6 +53,7 @@ import {
   getEmsReport,
   getEmsReportHistory,
   getEmsSettings,
+  changeEmsReportStatus,
   patientName,
   saveEmsReportOnLeave,
   updateEmsReport,
@@ -46,6 +62,7 @@ import {
   type EmsLists,
   type EmsPayload,
   type EmsReportDetail,
+  type EmsStatusAction,
 } from "../../api/ems";
 import {
   asText,
@@ -53,12 +70,14 @@ import {
   fieldApplies,
   fieldLabel,
   isStateRequired,
+  rowsOf,
   summaryFromPayload,
   type EmsGroup,
   type EmsGroupIcon,
   type EmsSection,
 } from "../../ems/emsForm";
 import { NEMSIS_ELEMENTS } from "../../ems/nemsisElements.generated";
+import { hasValue, missingRequired } from "../../ems/emsClinical";
 import { useModuleLookups } from "../../moduleLookups";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
@@ -66,6 +85,19 @@ import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/main
 import { CrewTable, EmsField, HomeMedsTable, type EmsFieldContext } from "./EmsFields";
 import { EmsDemoBanner, IncidentPicker } from "./EmsReportsPage";
 import { CopySceneAddress, FireIncidentCard, MileageSummary, PatientLookupCard, TimesSummary } from "./EmsSummaries";
+import {
+  CincinnatiPanel,
+  ExamRegion,
+  MedicationsPanel,
+  NarrativePanel,
+  ProceduresPanel,
+  RacePanel,
+  TimelinePanel,
+  VitalsPanel,
+  VitalsTrend,
+} from "./EmsPanels";
+import { CommentsPanel, EmsPrintView, MissingPanel, PrintPanel, StatusPanel } from "./EmsReview";
+import { SignaturesPanel } from "./EmsSignatures";
 
 type Icon = ComponentType<LucideProps>;
 
@@ -98,6 +130,31 @@ const GROUP_ICONS: Record<EmsGroupIcon, Icon> = {
   history: History,
   allergies: TriangleAlert,
   medications: Pill,
+  vitals: HeartPulse,
+  trend: TrendingUp,
+  medication: Syringe,
+  procedure: Activity,
+  airway: Wind,
+  timeline: ListOrdered,
+  exam: Stethoscope,
+  complaint: MessageSquare,
+  impression: Brain,
+  symptoms: ThermometerSun,
+  injury: TriangleAlert,
+  protocol: ClipboardList,
+  narrative: NotebookPen,
+  arrest: HeartCrack,
+  stroke: Brain,
+  safety: HardHat,
+  payment: CreditCard,
+  insurance: Building2,
+  family: Users,
+  employer: BriefcaseBusiness,
+  checklist: ClipboardCheck,
+  signature: PenLine,
+  status: ShieldCheck,
+  comments: MessageSquare,
+  print: Printer,
 };
 
 /** Autosave waits this long after the last keystroke. */
@@ -105,19 +162,14 @@ const AUTOSAVE_DELAY_MS = 1500;
 
 type SaveState = "saved" | "pending" | "saving" | "error" | "conflict";
 
-function hasValue(payload: EmsPayload, key: string): boolean {
-  const value = payload[key];
-  if (Array.isArray(value)) return value.length > 0;
-  return asText(value).trim().length > 0;
-}
-
 /** Illinois-required fields that apply in a group, and how many have a value. */
 function groupProgress(group: EmsGroup, payload: EmsPayload): { filled: number; total: number } {
   let filled = 0;
   let total = 0;
-  if (group.table === "crew") {
+  const rowsKey = group.table === "crew" ? "eCrew.CrewGroup" : group.requiredRowsKey;
+  if (rowsKey) {
     total += 1;
-    if (hasValue(payload, "eCrew.CrewGroup")) filled += 1;
+    if (rowsOf(payload, rowsKey).length > 0) filled += 1;
   }
   for (const field of group.fields ?? []) {
     if (!isStateRequired(field.key) || !fieldApplies(group, field, payload)) continue;
@@ -163,6 +215,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [error, setError] = useState("");
   const [linking, setLinking] = useState(false);
+  const [commentsKey, setCommentsKey] = useState("");
 
   const payloadRef = useRef<EmsPayload>({});
   const reportRef = useRef<EmsReportDetail | null>(null);
@@ -219,6 +272,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const locked = report?.status === "Locked";
   const canEdit = Boolean(report) && !locked && grants?.["ems.write"] !== false;
   const canDelete = grants?.["ems.review"] === true;
+  const canReview = grants?.["ems.review"] === true;
 
   const patch = useCallback((changes: EmsPayload) => {
     const next = { ...payloadRef.current, ...changes };
@@ -309,6 +363,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   }, [section, loading]);
 
   const context: EmsFieldContext = { payload, disabled: !canEdit, lookups, lists, settings, patch };
+  const missing = useMemo(() => missingRequired(payload), [payload]);
   const progress = useMemo(
     () => Object.fromEntries(EMS_SECTIONS.map((entry) => [entry.id, sectionProgress(entry, payload)])),
     [payload],
@@ -326,6 +381,59 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const jumpToGroup = (groupId: string) => {
     setActiveGroupId(groupId);
     document.getElementById(groupDomId(groupId))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const jumpTo = (nextSectionId: string, groupId: string) => {
+    if (nextSectionId !== section.id) openSection(nextSectionId);
+    window.setTimeout(() => jumpToGroup(groupId), 60);
+  };
+
+  const saveFirst = async (): Promise<boolean> => {
+    while (savingRef.current) await new Promise((resolve) => window.setTimeout(resolve, 100));
+    return flush();
+  };
+
+  const changeStatus = async (action: EmsStatusAction, note: string): Promise<boolean> => {
+    const current = reportRef.current;
+    if (!current || !(await saveFirst())) return false;
+    try {
+      const saved = await changeEmsReportStatus(current.id, action, note);
+      reportRef.current = saved;
+      setReport(saved);
+      setCommentsKey(`${saved.updatedAt}-${action}`);
+      setError("");
+      loadHistory();
+      return true;
+    } catch (statusError) {
+      setError(errorText(statusError, "Could not change the status."));
+      return false;
+    }
+  };
+
+  const renumber = async (reportNumber: string): Promise<boolean> => {
+    const current = reportRef.current;
+    if (!current || !(await saveFirst())) return false;
+    try {
+      const saved = await updateEmsReport(current.id, { reportNumber, expectedUpdatedAt: reportRef.current?.updatedAt });
+      reportRef.current = saved;
+      setReport(saved);
+      setError("");
+      loadHistory();
+      return true;
+    } catch (numberError) {
+      setError(errorText(numberError, "Could not change the report number."));
+      return false;
+    }
+  };
+
+  const printChart = () => {
+    const done = () => {
+      document.body.classList.remove("printing-ems");
+      window.removeEventListener("afterprint", done);
+    };
+    document.body.classList.add("printing-ems");
+    window.addEventListener("afterprint", done);
+    window.print();
   };
 
   const close = async () => {
@@ -449,6 +557,14 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         </nav>
       </header>
 
+      {error && saveState !== "conflict" ? (
+        <div className="ems-ehr-alert" role="alert">
+          <span>{error}</span>
+          <button type="button" className="secondary-button compact-button" onClick={() => setError("")}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
       {saveState === "conflict" ? (
         <div className="ems-ehr-alert" role="alert">
           <span>{error}</span>
@@ -552,6 +668,30 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.summary === "fireIncident" ? <FireIncidentCard incidentId={report.incidentId} /> : null}
                     {group.summary === "patientLookup" ? <PatientLookupCard context={context} reportId={report.id} /> : null}
                     {group.summary === "copySceneAddress" ? <CopySceneAddress context={context} /> : null}
+                    {group.custom === "vitals" ? <VitalsPanel context={context} /> : null}
+                    {group.custom === "vitalsTrend" ? <VitalsTrend context={context} /> : null}
+                    {group.custom === "medications" ? <MedicationsPanel context={context} /> : null}
+                    {group.custom === "procedures" ? <ProceduresPanel context={context} /> : null}
+                    {group.custom === "timeline" ? <TimelinePanel context={context} /> : null}
+                    {group.custom === "exam" ? <ExamRegion group={group} context={context} /> : null}
+                    {group.custom === "narrative" ? <NarrativePanel context={context} /> : null}
+                    {group.custom === "cincinnati" ? <CincinnatiPanel context={context} /> : null}
+                    {group.custom === "race" ? <RacePanel context={context} /> : null}
+                    {group.custom === "signatures" ? <SignaturesPanel context={context} /> : null}
+                    {group.custom === "missing" ? <MissingPanel missing={missing} onJump={jumpTo} /> : null}
+                    {group.custom === "status" ? (
+                      <StatusPanel
+                        key={report.reportNumber}
+                        report={report}
+                        canEdit={canEdit}
+                        canReview={canReview}
+                        missingCount={missing.length}
+                        onAction={changeStatus}
+                        onRenumber={renumber}
+                      />
+                    ) : null}
+                    {group.custom === "comments" ? <CommentsPanel reportId={report.id} refreshKey={commentsKey} /> : null}
+                    {group.custom === "print" ? <PrintPanel onPrint={printChart} /> : null}
                     {group.table === "crew" ? <CrewTable context={context} /> : null}
                     {group.table === "homeMeds" ? <HomeMedsTable context={context} /> : null}
                     {group.fields && group.fields.length > 0 ? (
@@ -587,6 +727,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
           </div>
         </main>
       </div>
+      <EmsPrintView report={report} payload={payload} settings={settings} />
     </section>
   );
 }

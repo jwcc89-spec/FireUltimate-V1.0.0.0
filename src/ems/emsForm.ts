@@ -2,7 +2,7 @@
  * EHR form layout. Sections follow the ESO tab order Kankakee crews know; every field is keyed by its
  * NEMSIS 3.5.1 element ID so the later NEMSIS export can read the payload as-is.
  */
-import type { EmsPayload, EmsValue } from "../api/ems";
+import type { EmsPayload, EmsRow, EmsValue } from "../api/ems";
 import { NEMSIS_ELEMENTS, type NemsisElement, type NemsisOption } from "./nemsisElements.generated";
 
 export type EmsFieldKind =
@@ -16,7 +16,8 @@ export type EmsFieldKind =
   | "unit"
   | "destination"
   | "readonly"
-  | "weight";
+  | "weight"
+  | "crew";
 
 export interface EmsFieldDef {
   key: string;
@@ -49,7 +50,48 @@ export type EmsGroupIcon =
   | "allergies"
   | "medications"
   | "dispatch"
-  | "delays";
+  | "delays"
+  | "vitals"
+  | "trend"
+  | "medication"
+  | "procedure"
+  | "airway"
+  | "timeline"
+  | "exam"
+  | "complaint"
+  | "impression"
+  | "symptoms"
+  | "injury"
+  | "protocol"
+  | "narrative"
+  | "arrest"
+  | "stroke"
+  | "safety"
+  | "payment"
+  | "insurance"
+  | "family"
+  | "employer"
+  | "checklist"
+  | "signature"
+  | "status"
+  | "comments"
+  | "print";
+
+export type EmsCustomPanel =
+  | "vitals"
+  | "vitalsTrend"
+  | "medications"
+  | "procedures"
+  | "timeline"
+  | "exam"
+  | "narrative"
+  | "cincinnati"
+  | "race"
+  | "signatures"
+  | "missing"
+  | "status"
+  | "comments"
+  | "print";
 
 export interface EmsGroup {
   id: string;
@@ -57,6 +99,12 @@ export interface EmsGroup {
   icon: EmsGroupIcon;
   fields?: EmsFieldDef[];
   table?: "crew" | "homeMeds";
+  /** A built-in panel (vitals sets, flowchart tiles, exam region, signatures, review...). */
+  custom?: EmsCustomPanel;
+  /** For custom "exam": the findings element, and its location element when NEMSIS has one. */
+  exam?: { key: string; locationKey?: string; options?: NemsisOption[] };
+  /** The group counts as one required item until this row group has a row. */
+  requiredRowsKey?: string;
   /** A summary card above the fields. */
   summary?: "times" | "mileage" | "fireIncident" | "patientLookup" | "copySceneAddress";
   /** When this returns false every field in the group is Not Applicable and the message shows. */
@@ -76,6 +124,12 @@ export interface EmsSection {
 
 export const CREW_GROUP = "eCrew.CrewGroup";
 export const HOME_MEDS_GROUP = "eHistory.CurrentMedsGroup";
+export const VITALS_GROUP = "eVitals.VitalGroup";
+export const MEDICATIONS_GROUP = "eMedications.MedicationGroup";
+export const PROCEDURES_GROUP = "eProcedures.ProcedureGroup";
+export const SIGNATURE_GROUP = "eOther.SignatureGroup";
+/** Exam regions the crew marked Not Assessed (list of finding element keys). */
+export const EXAM_NOT_ASSESSED = "custom.examNotAssessed";
 
 const YES = "9923003";
 const has = (payload: EmsPayload, key: string, code: string) => {
@@ -86,6 +140,17 @@ const isFemale = (payload: EmsPayload) => has(payload, "ePatient.25", "9919001")
 const patientContact = (payload: EmsPayload) => has(payload, "eDisposition.27", "4227001");
 const transportedByUnit = (payload: EmsPayload) =>
   ["4230001", "4230003"].some((code) => has(payload, "eDisposition.30", code));
+const possibleInjury = (payload: EmsPayload) => has(payload, "eSituation.02", "9922005");
+const inArrest = (payload: EmsPayload) => ["3001003", "3001005"].some((code) => has(payload, "eArrest.01", code));
+/** Endotracheal tube or supraglottic airway on the procedure list. */
+export const ADVANCED_AIRWAY_CODES = ["112798008", "424979004"];
+export const VASCULAR_ACCESS_CODES = ["392231009", "430824005"];
+export function rowsOf(payload: EmsPayload, key: string): EmsRow[] {
+  const value = payload[key];
+  return Array.isArray(value) ? value.filter((entry): entry is EmsRow => typeof entry === "object" && entry !== null) : [];
+}
+const hasAdvancedAirway = (payload: EmsPayload) =>
+  rowsOf(payload, PROCEDURES_GROUP).some((row) => ADVANCED_AIRWAY_CODES.includes(String(row["eProcedures.03"] ?? "")));
 
 export const STATE_OPTIONS: NemsisOption[] = [
   { value: "17", label: "Illinois" },
@@ -174,6 +239,126 @@ export const ALLERGY_OPTIONS: NemsisOption[] = [
 ];
 
 const AGE_UNIT_YEARS = "2516009";
+
+const icd = (entries: [string, string][]): NemsisOption[] => entries.map(([value, label]) => ({ value, label: `${label} (${value})` }));
+
+/** Common EMS impressions. ICD-10-CM codes checked against the NLM ICD-10 service on 2026-11-29. */
+export const IMPRESSION_OPTIONS: NemsisOption[] = icd([
+  ["R07.9", "Chest Pain"],
+  ["I21.9", "STEMI / Acute MI"],
+  ["I46.9", "Cardiac Arrest"],
+  ["I48.91", "Atrial Fibrillation"],
+  ["I50.9", "CHF / Heart Failure"],
+  ["R00.0", "Tachycardia"],
+  ["R00.1", "Bradycardia"],
+  ["I10", "Hypertension"],
+  ["I63.9", "Stroke / CVA"],
+  ["G45.9", "TIA"],
+  ["R56.9", "Seizure"],
+  ["G40.909", "Epilepsy"],
+  ["R41.82", "Altered Mental Status"],
+  ["R55", "Syncope"],
+  ["R42", "Dizziness"],
+  ["E16.2", "Hypoglycemia"],
+  ["R73.9", "Hyperglycemia"],
+  ["R06.02", "Shortness of Breath"],
+  ["J44.1", "COPD Exacerbation"],
+  ["J45.901", "Asthma Exacerbation"],
+  ["J96.00", "Respiratory Failure"],
+  ["J18.9", "Pneumonia"],
+  ["A41.9", "Sepsis"],
+  ["R50.9", "Fever"],
+  ["T78.40XA", "Allergic Reaction"],
+  ["T78.2XXA", "Anaphylaxis"],
+  ["T40.2X1A", "Opioid Overdose"],
+  ["T40.601A", "Narcotic Overdose, Unspecified"],
+  ["F10.129", "Alcohol Intoxication"],
+  ["R10.9", "Abdominal Pain"],
+  ["R11.2", "Nausea / Vomiting"],
+  ["K92.2", "GI Bleed"],
+  ["E86.0", "Dehydration"],
+  ["R51.9", "Headache"],
+  ["M54.50", "Low Back Pain"],
+  ["F41.9", "Anxiety"],
+  ["R45.851", "Suicidal Ideation"],
+  ["F29", "Psychosis"],
+  ["S06.9X0A", "Head Injury / TBI"],
+  ["S72.009A", "Hip Fracture"],
+  ["T07.XXXA", "Multiple Trauma"],
+  ["T14.90XA", "Injury, Unspecified"],
+  ["T68.XXXA", "Hypothermia"],
+  ["O80", "Childbirth"],
+  ["R69", "Illness, Unspecified"],
+  ["Z53.9", "No Treatment Needed / Not Carried Out"],
+]);
+
+export const SYMPTOM_OPTIONS: NemsisOption[] = icd([
+  ["R07.9", "Chest Pain"],
+  ["R06.02", "Shortness of Breath"],
+  ["R00.2", "Palpitations"],
+  ["R10.9", "Abdominal Pain"],
+  ["R11.2", "Nausea / Vomiting"],
+  ["R51.9", "Headache"],
+  ["R42", "Dizziness"],
+  ["R55", "Syncope"],
+  ["R53.1", "Weakness"],
+  ["R41.82", "Altered Mental Status"],
+  ["R50.9", "Fever"],
+  ["R56.9", "Seizure"],
+  ["R20.2", "Numbness / Tingling"],
+  ["R47.01", "Aphasia / Trouble Speaking"],
+  ["R29.810", "Facial Droop / Weakness"],
+  ["M79.609", "Limb Pain"],
+  ["R52", "Pain, Unspecified"],
+  ["R45.1", "Agitation"],
+  ["R58", "Bleeding"],
+  ["R04.0", "Nosebleed"],
+  ["R05.9", "Cough"],
+  ["R68.89", "Other General Symptoms"],
+]);
+
+export const INJURY_CAUSE_OPTIONS: NemsisOption[] = icd([
+  ["W19.XXXA", "Fall, Unspecified"],
+  ["W18.30XA", "Fall on Same Level"],
+  ["W01.0XXA", "Slip / Trip / Stumble"],
+  ["W10.9XXA", "Fall on Stairs"],
+  ["V49.9XXA", "Motor Vehicle Crash (Car Occupant)"],
+  ["V03.10XA", "Pedestrian Struck by Vehicle"],
+  ["V19.9XXA", "Bicycle Crash"],
+  ["Y04.0XXA", "Assault, Unarmed"],
+  ["X99.9XXA", "Assault, Sharp Object"],
+  ["X95.9XXA", "Assault, Firearm"],
+  ["Y09", "Assault, Unspecified"],
+  ["T14.91XA", "Suicide Attempt"],
+  ["W22.8XXA", "Struck By / Against Object"],
+  ["W25.XXXA", "Cut by Glass"],
+  ["W54.0XXA", "Dog Bite"],
+  ["W57.XXXA", "Insect Bite / Sting"],
+  ["W74.XXXA", "Drowning / Submersion"],
+  ["X00.0XXA", "Structure Fire (Flames)"],
+  ["X30.XXXA", "Excessive Heat"],
+  ["X31.XXXA", "Excessive Cold"],
+  ["X58.XXXA", "Other Specified Cause"],
+]);
+
+/** NEMSIS 3.5.1 has no chest/lung exam element; kept as custom codes until the state export maps them. */
+export const CHEST_OPTIONS: NemsisOption[] = [
+  { value: "normal", label: "Normal" },
+  { value: "clear", label: "Lung Sounds Clear" },
+  { value: "wheezes", label: "Wheezes" },
+  { value: "rales", label: "Rales / Crackles" },
+  { value: "rhonchi", label: "Rhonchi" },
+  { value: "stridor", label: "Stridor" },
+  { value: "diminished", label: "Diminished Breath Sounds" },
+  { value: "absent", label: "Absent Breath Sounds" },
+  { value: "accessory", label: "Accessory Muscle Use" },
+  { value: "retractions", label: "Retractions" },
+  { value: "paradoxical", label: "Paradoxical Motion" },
+  { value: "crepitus", label: "Crepitus" },
+  { value: "deformity", label: "Deformity" },
+  { value: "tenderness", label: "Tenderness" },
+  { value: "wound", label: "Wound / Penetrating Injury" },
+];
 
 export const EMS_SECTIONS: EmsSection[] = [
   {
@@ -383,66 +568,266 @@ export const EMS_SECTIONS: EmsSection[] = [
   {
     id: "vitals",
     label: "Vitals",
-    helper: "Timed sets of vital signs with a trend view.",
-    groups: [],
-    buildStep: "E3",
-    upcoming: ["Vital sets with time, BP, pulse, respirations, SpO2, EtCO2, glucose, GCS, pain", "Trend table"],
+    helper: "Timed sets of vital signs. Add a set each time you take vitals; the trend shows changes over time.",
+    groups: [
+      { id: "vitalSets", label: "Vital Signs", icon: "vitals", custom: "vitals", requiredRowsKey: VITALS_GROUP },
+      { id: "vitalTrend", label: "Trend", icon: "trend", custom: "vitalsTrend" },
+    ],
   },
   {
     id: "flowchart",
     label: "Flowchart",
-    helper: "Medications, procedures and events in time order.",
-    groups: [],
-    buildStep: "E4",
-    upcoming: ["Region VII medication tiles with dose, route and response", "Procedure tiles (IV, airway, 12-lead, CPR)", "Timeline"],
+    helper: "Tap a medication or procedure to add it. Region VII lists; tiles show the levels allowed to give or do it.",
+    groups: [
+      { id: "medications", label: "Medications", icon: "medication", custom: "medications" },
+      { id: "procedures", label: "Procedures", icon: "procedure", custom: "procedures" },
+      {
+        id: "airway",
+        label: "Airway Confirmation",
+        icon: "airway",
+        applies: hasAdvancedAirway,
+        notApplicableMessage: "Only needed after an endotracheal tube or supraglottic airway is placed.",
+        fields: [
+          { key: "eAirway.01", label: "Indications for Invasive Airway", kind: "multi" },
+          { key: "eAirway.03", label: "Airway Device Being Confirmed" },
+          { key: "eAirway.02", label: "Confirmation Time" },
+          { key: "eAirway.04", label: "Placement Confirmed By", kind: "multi" },
+          { key: "eAirway.05", label: "Tube Depth (cm)", kind: "number", half: true },
+          { key: "eAirway.06", label: "Confirmed By (Type)", half: true },
+          { key: "eAirway.08", label: "Airway Complications", kind: "multi" },
+        ],
+      },
+      { id: "timeline", label: "Timeline", icon: "timeline", custom: "timeline" },
+    ],
   },
   {
     id: "assessments",
     label: "Assessments",
-    helper: "Body-region exam and impressions.",
-    groups: [],
-    buildStep: "E3",
-    upcoming: ["Head to toe body regions", "Primary and secondary impression", "Chief complaint and symptoms"],
+    helper: "Head to toe. Tap Normal or Not Assessed, or pick the findings.",
+    groups: [
+      { id: "examTime", label: "Assessment", icon: "exam", fields: [{ key: "eExam.03", label: "Time of Assessment" }, { key: "eExam.02", label: "Length-Based Tape (Pediatric)" }] },
+      { id: "skin", label: "Skin", icon: "exam", custom: "exam", exam: { key: "eExam.04" } },
+      { id: "head", label: "Head", icon: "exam", custom: "exam", exam: { key: "eExam.05" } },
+      { id: "face", label: "Face", icon: "exam", custom: "exam", exam: { key: "eExam.06" } },
+      { id: "eyes", label: "Eyes", icon: "exam", custom: "exam", exam: { key: "eExam.18", locationKey: "eExam.17" } },
+      { id: "neck", label: "Neck", icon: "exam", custom: "exam", exam: { key: "eExam.07" } },
+      { id: "chest", label: "Chest / Lungs", icon: "exam", custom: "exam", exam: { key: "custom.examChest", options: CHEST_OPTIONS } },
+      { id: "heart", label: "Heart", icon: "exam", custom: "exam", exam: { key: "eExam.09" } },
+      { id: "abdomen", label: "Abdomen", icon: "exam", custom: "exam", exam: { key: "eExam.11", locationKey: "eExam.10" } },
+      { id: "pelvis", label: "Pelvis / GU", icon: "exam", custom: "exam", exam: { key: "eExam.12" } },
+      { id: "back", label: "Back / Spine", icon: "exam", custom: "exam", exam: { key: "eExam.14", locationKey: "eExam.13" } },
+      { id: "extremities", label: "Extremities", icon: "exam", custom: "exam", exam: { key: "eExam.16", locationKey: "eExam.15" } },
+      { id: "mental", label: "Mental Status", icon: "exam", custom: "exam", exam: { key: "eExam.19" } },
+      { id: "neuro", label: "Neurological", icon: "exam", custom: "exam", exam: { key: "eExam.20" } },
+    ],
   },
   {
     id: "narrative",
     label: "Narrative",
-    helper: "The written account of the call.",
-    groups: [],
-    buildStep: "E5",
-    upcoming: ["Narrative with templates", "Chief complaint, history, assessment, treatment, transport sections"],
+    helper: "Complaint, impressions and the written account. Write Draft builds a starting narrative from the chart.",
+    groups: [
+      {
+        id: "complaint",
+        label: "Chief Complaint",
+        icon: "complaint",
+        fields: [
+          { key: "eSituation.04", label: "Chief Complaint (Patient's Words)" },
+          { key: "eSituation.03", label: "Complaint Type" },
+          { key: "eSituation.05", label: "Duration", kind: "number", half: true },
+          { key: "eSituation.06", label: "Duration Units", half: true },
+          { key: "eSituation.07", label: "Anatomic Location" },
+          { key: "eSituation.08", label: "Organ System" },
+          { key: "eSituation.01", label: "Symptom Onset" },
+          { key: "eSituation.18", label: "Last Known Well" },
+        ],
+      },
+      {
+        id: "impressions",
+        label: "Impressions",
+        icon: "impression",
+        fields: [
+          { key: "eSituation.11", label: "Primary Impression", kind: "select", options: IMPRESSION_OPTIONS },
+          { key: "eSituation.12", label: "Secondary Impressions", kind: "multi", options: IMPRESSION_OPTIONS },
+          { key: "eSituation.13", label: "Initial Patient Acuity" },
+          { key: "eSituation.14", label: "Work-Related" },
+        ],
+      },
+      {
+        id: "symptoms",
+        label: "Symptoms",
+        icon: "symptoms",
+        fields: [
+          { key: "eSituation.09", label: "Primary Symptom", kind: "select", options: SYMPTOM_OPTIONS },
+          { key: "eSituation.10", label: "Other Associated Symptoms", kind: "multi", options: SYMPTOM_OPTIONS },
+        ],
+      },
+      {
+        id: "injury",
+        label: "Injury",
+        icon: "injury",
+        fields: [
+          { key: "eSituation.02", label: "Possible Injury" },
+          { key: "eInjury.01", label: "Cause of Injury", kind: "multi", options: INJURY_CAUSE_OPTIONS, applies: possibleInjury },
+          { key: "eInjury.02", label: "Mechanism of Injury", applies: possibleInjury },
+          { key: "eInjury.03", label: "Trauma Triage: High Risk", applies: possibleInjury },
+          { key: "eInjury.04", label: "Trauma Triage: Moderate Risk", applies: possibleInjury },
+          { key: "eInjury.07", label: "Occupant Safety Equipment", applies: possibleInjury },
+          { key: "eInjury.08", label: "Airbag Deployment", applies: possibleInjury },
+        ],
+      },
+      { id: "protocols", label: "Protocols", icon: "protocol", fields: [{ key: "eProtocols.01", label: "Protocols Used", kind: "multi" }] },
+      { id: "narrativeText", label: "Narrative", icon: "narrative", custom: "narrative" },
+    ],
   },
   {
     id: "forms",
     label: "Forms",
-    helper: "Specialty forms.",
-    groups: [],
-    buildStep: "E5",
-    upcoming: ["Cardiac arrest (CPR)", "Cincinnati stroke scale", "RACE stroke scale", "Refusal", "Trauma"],
+    helper: "Cardiac arrest, stroke scales and crew safety.",
+    groups: [
+      {
+        id: "arrest",
+        label: "Cardiac Arrest (CPR)",
+        icon: "arrest",
+        fields: [
+          { key: "eArrest.01", label: "Cardiac Arrest" },
+          { key: "eArrest.14", label: "Time of Arrest", applies: inArrest },
+          { key: "eArrest.02", label: "Etiology", applies: inArrest },
+          { key: "eArrest.04", label: "Arrest Witnessed By", applies: inArrest },
+          { key: "eArrest.20", label: "Who First Initiated CPR", applies: inArrest },
+          { key: "eArrest.19", label: "Time of Initial CPR", applies: inArrest },
+          { key: "eArrest.09", label: "Type of CPR Provided", applies: inArrest },
+          { key: "eArrest.07", label: "AED Use Prior to EMS Arrival", applies: inArrest },
+          { key: "eArrest.21", label: "Who First Applied the AED", applies: inArrest },
+          { key: "eArrest.22", label: "Who First Defibrillated", applies: inArrest },
+          { key: "eArrest.03", label: "Resuscitation Attempted by EMS", applies: inArrest },
+          { key: "eArrest.11", label: "First Monitored Rhythm", applies: inArrest },
+          { key: "eArrest.12", label: "Any ROSC", applies: inArrest },
+          { key: "eArrest.10", label: "Therapeutic Hypothermia by EMS", applies: inArrest },
+          { key: "eArrest.16", label: "Reason CPR Discontinued", applies: inArrest },
+          { key: "eArrest.15", label: "Time Resuscitation Discontinued", applies: inArrest },
+          { key: "eArrest.17", label: "Rhythm on Arrival at Destination", applies: inArrest },
+          { key: "eArrest.18", label: "End of EMS Arrest Event", applies: inArrest },
+        ],
+      },
+      { id: "cincinnati", label: "Cincinnati Stroke Scale", icon: "stroke", custom: "cincinnati" },
+      { id: "race", label: "RACE Stroke Scale", icon: "stroke", custom: "race" },
+      {
+        id: "safety",
+        label: "Crew Safety & Registry",
+        icon: "safety",
+        fields: [
+          { key: "eOther.03", label: "PPE Used", kind: "multi" },
+          { key: "eOther.05", label: "Suspected EMS Work-Related Exposure or Injury" },
+          { key: "eOther.06", label: "Type of Exposure or Injury", kind: "multi", applies: (payload) => has(payload, "eOther.05", YES) },
+          { key: "eOther.02", label: "Potential Registry Patient", kind: "multi" },
+          { key: "eOther.07", label: "Disaster Type", kind: "multi" },
+        ],
+      },
+    ],
   },
   {
     id: "billing",
     label: "Billing",
-    helper: "Insurance, responsible party and billing details.",
-    groups: [],
-    buildStep: "E6",
-    upcoming: ["Insurance and responsible party", "Medical necessity", "Mileage"],
+    helper: "Payment, insurance and responsible party. Demo: made-up insurance only.",
+    groups: [
+      {
+        id: "payment",
+        label: "Payment",
+        icon: "payment",
+        fields: [
+          { key: "ePayment.01", label: "Primary Method of Payment", quick: ["2601005", "2601003", "2601001", "2601011"] },
+          { key: "ePayment.50", label: "CMS Service Level" },
+          { key: "ePayment.40", label: "Response Urgency" },
+          { key: "ePayment.08", label: "Patient Resides in Service Area" },
+          { key: "ePayment.49", label: "ALS Assessment Performed and Warranted" },
+          { key: "ePayment.41", label: "Patient Transport Assessment", kind: "multi" },
+          { key: "ePayment.44", label: "Ambulance Transport Reason", kind: "multi" },
+          { key: "ePayment.47", label: "Ambulance Conditions Indicator", kind: "multi" },
+          { key: "ePayment.52", label: "CMS Transportation Indicator", kind: "multi" },
+          { key: "ePayment.48", label: "Miles to Closest Hospital", kind: "number" },
+        ],
+      },
+      {
+        id: "insurance",
+        label: "Insurance",
+        icon: "insurance",
+        applies: (payload) => ["2601001", "2601003", "2601005", "2601013"].some((code) => has(payload, "ePayment.01", code)),
+        notApplicableMessage: "Insurance is only needed when the payment method is insurance, Medicare, Medicaid or workers' compensation.",
+        fields: [
+          { key: "ePayment.10", label: "Insurance Company" },
+          { key: "ePayment.57", label: "Payer Type" },
+          { key: "ePayment.11", label: "Billing Priority" },
+          { key: "ePayment.18", label: "Policy ID Number", half: true },
+          { key: "ePayment.17", label: "Group ID", half: true },
+          { key: "ePayment.20", label: "Insured First Name", half: true },
+          { key: "ePayment.19", label: "Insured Last Name", half: true },
+          { key: "ePayment.60", label: "Insured Date of Birth", kind: "date", half: true },
+          { key: "ePayment.22", label: "Relationship to Insured", half: true },
+          { key: "ePayment.12", label: "Insurance Address" },
+          { key: "ePayment.13", label: "City", half: true },
+          { key: "ePayment.14", label: "State", options: STATE_OPTIONS, half: true },
+          { key: "ePayment.15", label: "ZIP", kind: "text", half: true },
+        ],
+      },
+      {
+        id: "nextOfKin",
+        label: "Next of Kin / Guardian",
+        icon: "family",
+        fields: [
+          { key: "ePayment.24", label: "First Name", half: true },
+          { key: "ePayment.23", label: "Last Name", half: true },
+          { key: "ePayment.32", label: "Relationship" },
+          { key: "ePayment.31", label: "Phone", kind: "text", placeholder: "815-555-0100" },
+          { key: "ePayment.26", label: "Address" },
+          { key: "ePayment.27", label: "City", half: true },
+          { key: "ePayment.28", label: "State", options: STATE_OPTIONS, half: true },
+          { key: "ePayment.29", label: "ZIP", kind: "text", half: true },
+        ],
+      },
+      {
+        id: "employer",
+        label: "Employer",
+        icon: "employer",
+        fields: [
+          { key: "ePayment.33", label: "Employer" },
+          { key: "ePayment.39", label: "Employer Phone", kind: "text" },
+          { key: "ePayment.34", label: "Address" },
+          { key: "ePayment.35", label: "City", half: true },
+          { key: "ePayment.36", label: "State", options: STATE_OPTIONS, half: true },
+          { key: "ePayment.37", label: "ZIP", kind: "text", half: true },
+        ],
+      },
+      {
+        id: "pcs",
+        label: "Physician Certification (PCS)",
+        icon: "checklist",
+        fields: [
+          { key: "ePayment.02", label: "Physician Certification Statement" },
+          { key: "ePayment.03", label: "Date Signed", kind: "date", applies: (payload) => has(payload, "ePayment.02", YES) },
+          { key: "ePayment.04", label: "Reasons", kind: "multi", applies: (payload) => has(payload, "ePayment.02", YES) },
+          { key: "ePayment.05", label: "Signed By (Provider Type)", applies: (payload) => has(payload, "ePayment.02", YES) },
+          { key: "ePayment.07", label: "Signer First Name", half: true, applies: (payload) => has(payload, "ePayment.02", YES) },
+          { key: "ePayment.06", label: "Signer Last Name", half: true, applies: (payload) => has(payload, "ePayment.02", YES) },
+        ],
+      },
+    ],
   },
   {
     id: "signatures",
     label: "Signatures",
-    helper: "Patient, provider and facility signatures.",
-    groups: [],
-    buildStep: "E6",
-    upcoming: ["Patient billing authorization", "Receiving facility", "Primary provider", "Refusal"],
+    helper: "Add each signature the call needs. If a person can't sign, choose the reason instead.",
+    groups: [{ id: "signatureList", label: "Signatures", icon: "signature", custom: "signatures", requiredRowsKey: SIGNATURE_GROUP }],
   },
   {
     id: "review",
     label: "Review",
-    helper: "What is still missing before the report can go to review.",
-    groups: [],
-    buildStep: "E7",
-    upcoming: ["Completeness check against Illinois required fields", "Submit for review, lock, print"],
+    helper: "Check what's missing, send the report for review, and print.",
+    groups: [
+      { id: "missing", label: "Missing Required Fields", icon: "checklist", custom: "missing" },
+      { id: "status", label: "Status", icon: "status", custom: "status" },
+      { id: "comments", label: "Reviewer Comments", icon: "comments", custom: "comments" },
+      { id: "print", label: "Print", icon: "print", custom: "print" },
+    ],
   },
 ];
 
