@@ -10731,3 +10731,143 @@ button.personnel-schedule-open-token-claim {
 .inspection-outcome-button.inspection-result-active:not(.checklist-choice-fail) {
   color: #15803d;
 }
+
+/* ----- EMS reports (EHR) ----- */
+.ems-demo-banner {
+  margin: 0 0 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.ems-group {
+  display: grid;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.ems-group:last-child {
+  border-bottom: none;
+}
+
+.ems-group-heading {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  color: #0f172a;
+}
+
+.ems-time-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.ems-readonly-value {
+  margin: 0;
+  padding: 0.5rem 0;
+  font-size: 0.84rem;
+  color: #334155;
+}
+
+.ems-table-block {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: start;
+}
+
+.ems-crew-row,
+.ems-med-row {
+  width: 100%;
+  display: grid;
+  gap: 0.5rem;
+  align-items: end;
+  padding: 0.55rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.ems-crew-row {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+}
+
+.ems-med-row {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.6fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.ems-row-remove {
+  height: 2.3rem;
+}
+
+.neris-section-nav button .ems-nav-hint {
+  float: right;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.neris-section-nav button .ems-nav-hint.ems-nav-done {
+  color: #15803d;
+}
+
+.ems-history {
+  margin-top: 0.75rem;
+  font-size: 0.78rem;
+}
+
+.ems-history ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.ems-upcoming {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.ems-incident-panel {
+  margin-bottom: 0.75rem;
+}
+
+.ems-incident-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ems-incident-panel-header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ems-incident-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ems-incident-list li {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) 6rem 6rem;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 900px) {
+  .ems-crew-row,
+  .ems-med-row,
+  .ems-incident-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

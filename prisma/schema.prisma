@@ -69,6 +69,10 @@ model Tenant {
   propertyContacts            PropertyContact[]
   prePlans                    PrePlan[]
   inspections                 Inspection[]
+  emsReports                  EmsReport[]
+  emsReportChanges            EmsReportChange[]
+  emsListItems                EmsListItem[]
+  emsAgencySettings           EmsAgencySettings?
 }
 
 /// A maintenance request or work record for an apparatus or a piece of equipment.
@@ -1243,4 +1247,94 @@ model NerisReportChange {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, callNumber, createdAt])
+}
+
+/// An EMS patient care report (EHR). Report fields live in payload, keyed by NEMSIS 3.5.1 element ID.
+/// The columns copy a few payload values so the EMS list can search and sort without reading payload.
+model EmsReport {
+  id                  String    @id @default(cuid())
+  tenantId            String
+  /// Numbered per department per year, for example 26-0001. This is eRecord.01.
+  reportNumber        String
+  /// Incident.id (the call number) when the report belongs to a call. Not a foreign key: incidents are soft-deleted.
+  incidentId          String?
+  incidentNumber      String    @default("")
+  dispatchNumber      String    @default("")
+  unit                String    @default("")
+  /// Draft, In Review or Locked
+  status              String    @default("Draft")
+  serviceDate         DateTime? @db.Date
+  patientFirstName    String    @default("")
+  patientLastName     String    @default("")
+  chiefComplaint      String    @default("")
+  dispositionLabel    String    @default("")
+  primaryProviderName String    @default("")
+  payload             Json      @default("{}")
+  lockedAt            DateTime?
+  lockedBy            String    @default("")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  createdBy           String    @default("")
+  updatedBy           String    @default("")
+  deletedAt           DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, reportNumber])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, incidentId])
+}
+
+/// Who saved an EMS report, and which field names changed. Add-only. No old or new values (they may be patient data).
+model EmsReportChange {
+  id            String   @id @default(cuid())
+  tenantId      String
+  reportId      String
+  actorUserId   String?
+  actorUsername String
+  fieldNames    Json
+  createdAt     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, reportId, createdAt])
+}
+
+/// A pick-list entry for EMS reports (medications, destinations, procedures, protocols...). Region VII defaults are copied in per department.
+model EmsListItem {
+  id          String    @id @default(cuid())
+  tenantId    String
+  listKey     String
+  /// The NEMSIS code where one exists (RxNorm for medications, SNOMED for procedures, IDPH code for destinations).
+  code        String    @default("")
+  label       String
+  /// Comma list of certification levels allowed to use the item: BLS, ILS, ALS.
+  levels      String    @default("")
+  detailsJson Json      @default("{}")
+  enabled     Boolean   @default(true)
+  isSystem    Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdBy   String    @default("")
+  updatedBy   String    @default("")
+  deletedAt   DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, listKey])
+}
+
+/// One row per department: agency IDs for state reporting, unit transport capability, crew levels. Not payloadJson.
+model EmsAgencySettings {
+  id          String   @id @default(cuid())
+  tenantId    String   @unique
+  detailsJson Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  updatedBy   String   @default("")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }

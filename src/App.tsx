@@ -127,6 +127,9 @@ import { PolicyBuilderPage } from "./pages/policies/PolicyBuilderPage";
 import { PolicyLibraryPage } from "./pages/policies/PolicyLibraryPage";
 import { InspectionsPage as FireInspectionsPage } from "./pages/prevention/InspectionsPage";
 import { PrePlansPage } from "./pages/prevention/PrePlansPage";
+import { EmsReportsPage } from "./pages/ems/EmsReportsPage";
+import { EmsReportFormPage } from "./pages/ems/EmsReportFormPage";
+import { IncidentEhrPanel } from "./pages/ems/IncidentEhrPanel";
 import { PropertiesPage } from "./pages/prevention/PropertiesPage";
 import { CallMap } from "./pages/displays/CallMap";
 import { DisplayBoardPage } from "./pages/displays/DisplayBoardPage";
@@ -5211,6 +5214,8 @@ function IncidentCallDetailPage({
           click Save, to put that report back on the NERIS list.
         </p>
       </header>
+
+      <IncidentEhrPanel incidentId={callNumber} />
 
       <section className="panel-grid">
         <article className="panel">
@@ -14057,6 +14062,11 @@ function RouteResolver({
         incidentCalls={incidentCalls}
       />
     );
+  } else if (path === "/reporting/ems") {
+    content = <EmsReportsPage />;
+  } else if (path.startsWith("/reporting/ems/")) {
+    const emsReportId = decodeURIComponent(path.replace("/reporting/ems/", ""));
+    content = <EmsReportFormPage key={emsReportId} reportId={emsReportId} />;
   } else if (path === "/reporting/neris/exports") {
     content = <NerisExportsPage incidentCalls={incidentCalls} exportHistory={nerisExportHistory} />;
   } else if (path.startsWith("/reporting/neris/exports/")) {

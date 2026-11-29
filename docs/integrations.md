@@ -57,10 +57,15 @@ This document describes how FireUltimate connects to **external systems**. It is
 
 | Status | Notes |
 |--------|--------|
-| **Planned; not implemented** | No NEMSIS integration yet. Do not add NEMSIS API calls, tables, or UI that depend on NEMSIS until it is approved and documented here. |
+| **Demo build in progress; not certified** | FireUltimate has its own EHR (patient care report) under Reporting > EMS, built for Kankakee FD. Fields are stored under NEMSIS 3.5.1 element IDs so a later export can use them. There is **no** NEMSIS XML export, Schematron validation or IDPH submission yet. |
 
-**Do this now:** Omit NEMSIS from implementation unless explicitly asked.  
-**Do this later:** When NEMSIS is added, update this section and `docs/incident-lifecycle.md`.
+- **Plan:** [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md). Sources and the Illinois field list: `docs/ems/`.
+- **Who collects the data:** IDPH Prehospital Data Program (77 Ill. Adm. Code 515.350), NEMSIS 3.5.1 only since 2026-09-01, EMS and DEM datasets, at least monthly.
+- **Approval path (later):** NEMSIS TAC "Collect Data" compliance, then IDPH validation against the Illinois Schematron, then IDPH submission credentials.
+- **Code:** `server/modules/ems.mjs` (tables `EmsReport`, `EmsReportChange`, `EmsListItem`, `EmsAgencySettings`), `src/pages/ems/`, `src/ems/`.
+
+**Do this now:** Demo only, made-up patients only. Do not add calls to NEMSIS or IDPH services.  
+**Do this later:** The export, validation and submission steps in the plan's "Later" list; HIPAA work before any real patient data. Update this section and `docs/incident-lifecycle.md` then.
 
 ---
 
@@ -71,7 +76,7 @@ This document describes how FireUltimate connects to **external systems**. It is
 | CAD | No | — |
 | NERIS | Yes | `server/neris-proxy.mjs`, `Tenant.nerisEntityId`, `POST /api/neris/export` |
 | Fire Recovery USA | In progress / planned | [procedures/FIRE_RECOVERY_USA_API_REFERENCE.md](procedures/FIRE_RECOVERY_USA_API_REFERENCE.md) |
-| NEMSIS | No (planned) | — |
+| NEMSIS | Demo EHR only; no export or submission | [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md), `server/modules/ems.mjs` |
 
 ---
 

@@ -28,6 +28,9 @@ export const PERMISSIONS = [
   { key: "timesheets.submit", label: "Submit time entries", minimumRole: "user" },
   { key: "timesheets.approve", label: "Approve timesheets", minimumRole: "admin" },
   { key: "pay.view", label: "View wages and pay totals", minimumRole: "admin" },
+  { key: "ems.write", label: "View, create and edit EMS patient care reports", minimumRole: "user" },
+  { key: "ems.review", label: "Review, lock, unlock and delete EMS reports", minimumRole: "admin" },
+  { key: "ems.manage", label: "Change EMS settings and pick lists", minimumRole: "admin" },
 ];
 
 const PERMISSION_BY_KEY = new Map(PERMISSIONS.map((item) => [item.key, item]));
@@ -195,6 +198,12 @@ export function permissionForRequest(method, path, body) {
   if (verb !== "GET" && /^\/api\/prevention\/(properties|contacts|preplans|inspections|inspection-templates)(\/.*)?$/.test(route)) {
     return "prevention.manage";
   }
+
+  // EMS reports hold patient information, so even reading them needs ems.write (unlike most module reads).
+  if (verb === "DELETE" && /^\/api\/ems\/reports\/[^/]+$/.test(route)) return "ems.review";
+  if (verb !== "GET" && route === "/api/ems/settings") return "ems.manage";
+  if (verb !== "GET" && /^\/api\/ems\/lists(\/.*)?$/.test(route)) return "ems.manage";
+  if (/^\/api\/ems(\/.*)?$/.test(route)) return "ems.write";
   return null;
 }
 
