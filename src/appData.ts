@@ -240,8 +240,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "EMS",
         path: "/reporting/ems",
-        summary: "EMS response reporting and summary exports.",
-        isBuilt: false,
+        summary: "EMS patient care reports (EHR).",
+        isBuilt: true,
       },
     ],
   },

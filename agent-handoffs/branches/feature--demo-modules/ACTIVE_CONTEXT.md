@@ -65,10 +65,18 @@
 
 - **Operator passed every 7c/7d click check (2026-11-28 evening).** Follow-up fixes on the branch (not yet merged): headers-only CSV template, address in Schedules rows, Mark Unchecked as OK, equal OK/Fail/N/A widths, separate equal Passed/Failed buttons.
 
+### EMS reporting / EHR (E0–E2 built 2026-11-27, NOT merged)
+- "E0/E1/E2" means the steps in **`docs/plans/ems-ehr-build-plan.md`** (Kankakee FD EHR, NEMSIS 3.5.1 element IDs, Region VII lists). Read its "As built" notes first.
+- Branch check before starting: `feature/demo-modules` = origin at `986cd41`; `submenu/neris-golive-cifpd` had every demo-modules change (24 merge-only commits ahead, no file diff).
+- Operator's "start and complete E0 E1 & E2" was taken as approval for the 4 EMS tables and `ems.write` / `ems.review` / `ems.manage`.
+- Migration **`20261201100000_add_ems_reports`** (makes **27**) is written, **NOT applied**. Order: Neon backup → `migrate deploy` → merge into `submenu/neris-golive-cifpd`.
+- Server `server/modules/ems.mjs` + `ems.test.mjs` (8 tests); pages `src/pages/ems/`; form config `src/ems/emsForm.ts`; dictionary `src/ems/nemsisElements.generated.ts`; Reporting > EMS `isBuilt: true`; Start EHR panel on incident detail.
+- Waiting on operator: ESO screenshots of the Incident, Patient and Vitals tabs (E2 detail pass, E3), KFD IDPH agency ID, KFD unit list.
+
 ### Next
-1. Merge the follow-up fixes with the next batch (no migration).
-2. **W8** Personnel Management + per-module settings (includes editable inspection types / occupancy lists).
-3. "E0 and E1": operator to confirm which plan (Stage E Equipment in `operations-modules-plan.md` has E1/E2 only; `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` E1 is conditional required fields).
+1. Operator: apply migration 27, merge, click-test E0–E2 on staging.
+2. **E3** Vitals and Assessments (EMS plan).
+3. **W8** Personnel Management + per-module settings (includes editable inspection types / occupancy lists).
 4. W6 follow-up changes when the operator lists them.
 
 ## Rules that matter here
@@ -77,7 +85,7 @@
 - Never change the NERIS export or the `NerisDraft` payload. Never change sign-in or session code. Every query filters by `request.tenant.id`.
 - Do **not** modify Prisma schema / migrations / auth without explicit approval. Apply migrations to staging **before** merging code that needs them.
 - The local `.env.server` points at the Neon staging database. Do not run migrations or test writes from a local server unless the user asks. Load it with `node --env-file=.env.server ./node_modules/prisma/build/index.js …` (do not `source` the file; it can fail to parse).
-- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail on a Mac without it; the other **119** pass (as of W7c/7d).
+- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail on a Mac without it; the other **127** pass (as of EMS E2).
 - Never add per-column filter boxes back to `ModuleTable`; the operator doesn't want them. Pass filter chips through its `toolbarStart` prop.
 - Reuse `src/components/ModuleTable.tsx` for module lists and `useModuleLookups()` (`src/moduleLookups.ts`) for apparatus, stations and personnel.
 - Match Claude W0/W1 style: page-section, panel, EditDialog, useDialogSave, ModuleTable, maintenance-tabs, lucide icons.

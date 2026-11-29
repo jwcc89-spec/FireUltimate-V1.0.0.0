@@ -1,0 +1,272 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import express from "express";
+import { permissionForRequest } from "../auth/permissions.mjs";
+import { cadTimeToLocal, cleanPayload, payloadFromIncident, register } from "./ems.mjs";
+import { DEFAULT_EMS_LIST_ITEMS } from "./emsDefaults.mjs";
+
+/** In-memory stand-in for the Prisma calls the EMS routes make. */
+function createFakePrisma() {
+  const tables = { emsReport: [], emsReportChange: [], emsListItem: [], emsAgencySettings: [], incident: [] };
+  let nextId = 1;
+  const matches = (row, where = {}) =>
+    Object.entries(where).every(([key, expected]) => {
+      if (expected === null) return row[key] == null;
+      return row[key] === expected;
+    });
+  const stamp = (data) => ({ id: `id${nextId++}`, deletedAt: null, createdAt: new Date(), updatedAt: new Date(), ...data });
+  const model = (name) => ({
+    findMany: async ({ where, take } = {}) => {
+      const rows = tables[name].filter((row) => matches(row, where));
+      return take ? rows.slice(0, take) : rows;
+    },
+    findFirst: async ({ where } = {}) => tables[name].find((row) => matches(row, where)) ?? null,
+    findUnique: async ({ where }) => tables[name].find((row) => matches(row, where)) ?? null,
+    create: async ({ data }) => {
+      if (name === "emsReport" && tables.emsReport.some((row) => row.tenantId === data.tenantId && row.reportNumber === data.reportNumber)) {
+        throw Object.assign(new Error("unique"), { code: "P2002" });
+      }
+      const row = stamp(data);
+      tables[name].push(row);
+      return row;
+    },
+    createMany: async ({ data }) => {
+      for (const entry of data) tables[name].push(stamp(entry));
+      return { count: data.length };
+    },
+    update: async ({ where, data }) => {
+      const row = tables[name].find((entry) => entry.id === where.id);
+      // Real updatedAt always moves forward; make sure two quick saves never share a timestamp.
+      return Object.assign(row, data, { updatedAt: new Date(row.updatedAt.getTime() + 1000) });
+    },
+    upsert: async ({ where, create, update }) => {
+      const row = tables[name].find((entry) => matches(entry, where));
+      if (row) return Object.assign(row, update);
+      const created = stamp(create);
+      tables[name].push(created);
+      return created;
+    },
+  });
+  const prisma = {
+    tables,
+    departmentDetails: { findUnique: async () => ({ payloadJson: { userFullNames: { alice: "Alice Medic" } } }) },
+    rolePermission: { findUnique: async () => null },
+  };
+  for (const name of Object.keys(tables)) prisma[name] = model(name);
+  return prisma;
+}
+
+async function startServer() {
+  const prisma = createFakePrisma();
+  const app = express();
+  app.use(express.json({ limit: "4mb" }));
+  app.use((request, _response, next) => {
+    const user = request.get("x-user") || "alice";
+    request.tenant = { id: request.get("x-tenant"), slug: request.get("x-tenant") };
+    request.auth = { userId: user, username: user, role: request.get("x-role") || "user" };
+    next();
+  });
+  register(app, prisma);
+  const server = await new Promise((resolve) => {
+    const listening = app.listen(0, () => resolve(listening));
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (method, path, { tenant = "tenantA", user = "alice", role = "user", body } = {}) => {
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers: { "content-type": "application/json", "x-tenant": tenant, "x-user": user, "x-role": role },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, json: await response.json() };
+  };
+  return { prisma, call, close: () => new Promise((resolve) => server.close(resolve)) };
+}
+
+const YEAR = String(new Date().getUTCFullYear()).slice(-2);
+
+test("EMS permissions: patient reports need ems.write even to read; delete needs ems.review; settings and lists need ems.manage", () => {
+  assert.equal(permissionForRequest("GET", "/api/ems/reports"), "ems.write");
+  assert.equal(permissionForRequest("GET", "/api/ems/reports/abc"), "ems.write");
+  assert.equal(permissionForRequest("GET", "/api/ems/reports/abc/history"), "ems.write");
+  assert.equal(permissionForRequest("POST", "/api/ems/reports"), "ems.write");
+  assert.equal(permissionForRequest("PATCH", "/api/ems/reports/abc"), "ems.write");
+  assert.equal(permissionForRequest("DELETE", "/api/ems/reports/abc"), "ems.review");
+  assert.equal(permissionForRequest("GET", "/api/ems/settings"), "ems.write");
+  assert.equal(permissionForRequest("PUT", "/api/ems/settings"), "ems.manage");
+  assert.equal(permissionForRequest("GET", "/api/ems/lists"), "ems.write");
+  assert.equal(permissionForRequest("POST", "/api/ems/lists"), "ems.manage");
+});
+
+test("reports are numbered per department per year and stay inside their department", async () => {
+  const { call, close } = await startServer();
+  try {
+    const first = await call("POST", "/api/ems/reports", { body: {} });
+    assert.equal(first.status, 201);
+    assert.equal(first.json.data.reportNumber, `${YEAR}-0001`);
+    assert.equal(first.json.data.status, "Draft");
+    assert.equal(first.json.data.createdBy, "Alice Medic");
+    assert.equal(first.json.data.payload["eRecord.01"], `${YEAR}-0001`);
+    assert.equal((await call("POST", "/api/ems/reports", { body: {} })).json.data.reportNumber, `${YEAR}-0002`);
+    assert.equal((await call("POST", "/api/ems/reports", { tenant: "tenantB", body: {} })).json.data.reportNumber, `${YEAR}-0001`);
+
+    const id = first.json.data.id;
+    assert.equal((await call("GET", `/api/ems/reports/${id}`, { tenant: "tenantB" })).status, 404);
+    assert.equal((await call("PATCH", `/api/ems/reports/${id}`, { tenant: "tenantB", body: { payload: {} } })).status, 404);
+    assert.equal((await call("DELETE", `/api/ems/reports/${id}`, { tenant: "tenantB", role: "admin" })).status, 404);
+    assert.equal((await call("GET", `/api/ems/reports/${id}/history`, { tenant: "tenantB" })).status, 404);
+    assert.equal((await call("GET", "/api/ems/reports")).json.data.length, 2);
+    assert.equal((await call("GET", "/api/ems/reports", { tenant: "tenantB" })).json.data.length, 1);
+  } finally {
+    await close();
+  }
+});
+
+test("a report started from an incident copies the call details, and another department's incident is refused", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    prisma.tables.incident.push(
+      {
+        id: "inc1",
+        tenantId: "tenantA",
+        deletedAt: null,
+        incidentNumber: "26-0412",
+        dispatchNumber: "26018614",
+        address: "540 E Court St, Kankakee",
+        incidentType: "Medical - Chest Pain",
+        assignedUnits: "M1, E2",
+        receivedAt: "2026-11-28 13:35:00",
+      },
+      { id: "incB", tenantId: "tenantB", deletedAt: null, incidentNumber: "X", address: "Elsewhere", receivedAt: "" },
+    );
+    const created = await call("POST", "/api/ems/reports", { body: { incidentId: "inc1" } });
+    assert.equal(created.status, 201);
+    const data = created.json.data;
+    assert.equal(data.incidentId, "inc1");
+    assert.equal(data.incidentNumber, "26-0412");
+    assert.equal(data.dispatchNumber, "26018614");
+    assert.equal(data.payload["eScene.15"], "540 E Court St, Kankakee");
+    assert.equal(data.payload["eTimes.01"], "2026-11-28T13:35:00");
+    assert.equal(data.payload["eResponse.05"], "2205001");
+    assert.equal(data.payload["custom.cadCallType"], "Medical - Chest Pain");
+    assert.equal(data.serviceDate, "2026-11-28");
+
+    assert.equal((await call("POST", "/api/ems/reports", { body: { incidentId: "incB" } })).status, 400);
+    assert.equal((await call("GET", "/api/ems/reports?incidentId=inc1")).json.data.length, 1);
+  } finally {
+    await close();
+  }
+});
+
+test("saving keeps list columns in step, logs only field names, refuses unknown fields, stale saves and locked reports", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    const created = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
+    const payload = {
+      "eResponse.13": "M1",
+      "ePatient.02": "Testpatient",
+      "ePatient.03": "Jane",
+      "eTimes.03": "2026-11-27T22:10:00",
+      "eCrew.CrewGroup": [
+        { id: "c1", "eCrew.01": "Bob Driver", "eCrew.02": "9925005", "eCrew.03": ["2403001"] },
+        { id: "c2", "eCrew.01": "Alice Medic", "eCrew.02": "9925007", "eCrew.03": ["2403011"] },
+      ],
+    };
+    const saved = await call("PATCH", `/api/ems/reports/${created.id}`, {
+      body: { payload, summary: { dispositionLabel: "Patient Contact Made" }, expectedUpdatedAt: created.updatedAt },
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.json.data.unit, "M1");
+    assert.equal(saved.json.data.patientLastName, "Testpatient");
+    assert.equal(saved.json.data.serviceDate, "2026-11-27");
+    assert.equal(saved.json.data.primaryProviderName, "Alice Medic");
+    assert.equal(saved.json.data.dispositionLabel, "Patient Contact Made");
+
+    const changes = prisma.tables.emsReportChange.filter((row) => row.reportId === created.id);
+    const last = changes[changes.length - 1];
+    assert.deepEqual(last.fieldNames, ["eCrew.CrewGroup", "ePatient.02", "ePatient.03", "eResponse.13", "eTimes.03"]);
+    assert.ok(!JSON.stringify(last).includes("Testpatient"), "the change log must not hold patient values");
+
+    const stale = await call("PATCH", `/api/ems/reports/${created.id}`, {
+      body: { payload: { ...payload, "ePatient.03": "Janet" }, expectedUpdatedAt: created.updatedAt },
+    });
+    assert.equal(stale.status, 409);
+
+    const unknown = await call("PATCH", `/api/ems/reports/${created.id}`, { body: { payload: { patientName: "x" } } });
+    assert.equal(unknown.status, 400);
+
+    prisma.tables.emsReport.find((row) => row.id === created.id).status = "Locked";
+    assert.equal((await call("PATCH", `/api/ems/reports/${created.id}`, { body: { payload } })).status, 400);
+
+    const history = await call("GET", `/api/ems/reports/${created.id}/history`);
+    assert.equal(history.json.data.length, 2);
+  } finally {
+    await close();
+  }
+});
+
+test("deleting hides the report and keeps it in the change log", async () => {
+  const { call, close } = await startServer();
+  try {
+    const created = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
+    assert.equal((await call("DELETE", `/api/ems/reports/${created.id}`, { role: "admin" })).status, 200);
+    assert.equal((await call("GET", `/api/ems/reports/${created.id}`)).status, 404);
+    assert.equal((await call("GET", "/api/ems/reports")).json.data.length, 0);
+  } finally {
+    await close();
+  }
+});
+
+test("Region VII lists are copied in once per department", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    const first = await call("GET", "/api/ems/lists");
+    assert.equal(first.status, 200);
+    const medications = first.json.data.medications;
+    assert.equal(medications.length, DEFAULT_EMS_LIST_ITEMS.filter((item) => item.listKey === "medications").length);
+    const fentanyl = medications.find((item) => item.label === "Fentanyl");
+    assert.deepEqual(fentanyl.levels, ["ALS"]);
+    assert.equal(fentanyl.code, "4337");
+    assert.equal(first.json.data.destinations[0].label, "Riverside Medical Center");
+
+    await call("GET", "/api/ems/lists");
+    await call("GET", "/api/ems/lists", { tenant: "tenantB" });
+    const perTenant = (tenantId) => prisma.tables.emsListItem.filter((row) => row.tenantId === tenantId).length;
+    assert.equal(perTenant("tenantA"), DEFAULT_EMS_LIST_ITEMS.length);
+    assert.equal(perTenant("tenantB"), DEFAULT_EMS_LIST_ITEMS.length);
+  } finally {
+    await close();
+  }
+});
+
+test("settings are cleaned and kept per department", async () => {
+  const { call, close } = await startServer();
+  try {
+    const saved = await call("PUT", "/api/ems/settings", {
+      role: "admin",
+      body: { agencyName: "Kankakee FD", units: [{ unitId: "M1", capability: "2207015", extra: "dropped" }], secret: "x" },
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.json.data.agencyName, "Kankakee FD");
+    assert.deepEqual(saved.json.data.units, [{ unitId: "M1", callSign: "", capability: "2207015" }]);
+    assert.equal(saved.json.data.secret, undefined);
+    assert.equal((await call("GET", "/api/ems/settings", { tenant: "tenantB" })).json.data.agencyName, "");
+  } finally {
+    await close();
+  }
+});
+
+test("payload helpers", () => {
+  assert.equal(cadTimeToLocal("2026-11-17 13:35:00"), "2026-11-17T13:35:00");
+  assert.equal(cadTimeToLocal("2026-11-17T13:35"), "2026-11-17T13:35:00");
+  assert.equal(cadTimeToLocal("yesterday"), "");
+  assert.deepEqual(payloadFromIncident({ incidentNumber: "", address: "1 Main St", receivedAt: "" }), {
+    "eResponse.05": "2205001",
+    "eScene.15": "1 Main St",
+  });
+  assert.deepEqual(cleanPayload({ "custom.note": "  hi  ", "eHistory.06": ["Z88.0", "7052"] }), {
+    "custom.note": "hi",
+    "eHistory.06": ["Z88.0", "7052"],
+  });
+  assert.throws(() => cleanPayload({ "ePatient.02": { nested: true } }), /not valid/);
+  assert.throws(() => cleanPayload({ "__proto__x": "1" }), /Unknown report field/);
+});

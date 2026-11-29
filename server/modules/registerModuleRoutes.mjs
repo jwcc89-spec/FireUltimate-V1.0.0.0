@@ -6,6 +6,7 @@
 import { register as registerChecklists } from "./checklists.mjs";
 import { register as registerDashboard } from "./dashboard.mjs";
 import { register as registerDisplays } from "./displays.mjs";
+import { register as registerEms } from "./ems.mjs";
 import { register as registerInspections } from "./inspections.mjs";
 import { register as registerMaintenance } from "./maintenance.mjs";
 import { register as registerMaps } from "./maps.mjs";
@@ -38,4 +39,5 @@ export function registerModuleRoutes(app, prisma) {
   registerPrevention(app, prisma);
   registerPrePlans(app, prisma);
   registerFireInspections(app, prisma);
+  registerEms(app, prisma);
 }
