@@ -114,6 +114,7 @@
 42a. **Time format:** All time inputs and displays use **24-hour (military)** format app-wide (no AM/PM). See `.cursor/project-context.md` § Time format. When adding or changing time fields, follow this convention.
 42b. **NERIS print parity:** Any field, module, or custom data added to the NERIS report form must be included in the Print summary when it has a value. Agents must update print-summary logic alongside form changes so populated values are printable.
 42c. **NERIS required-fields parity:** Any field, module, or custom data added to the NERIS report form must also be represented in **Admin Functions -> Reporting -> NERIS Required Fields** so admins can mark it required/not required. Agents must update metadata + required-field selection support whenever new NERIS form fields are added.
+42d. **Personnel fields live in Personnel Management (decided 2026-11-29):** any field about a person goes in Admin Functions -> Personnel Management -> Users and is mapped into the modules that use it. Ask the user before adding one. See `docs/agent-execution-contract.md` § 4.2.
 
 ## 9) User environment constraints
 43. Prefer instructions compatible with locked-down/work environments (no admin rights assumed).

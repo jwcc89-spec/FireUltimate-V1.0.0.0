@@ -171,6 +171,9 @@ flowchart LR
 - **Parked (operator, 2026-11-28): Display Board as a rig iPad / clickable takeover screen.** The idea: a display board on an iPad in a rig lets the officer tap through calls and navigate to the address, like the takeover screen. Tapping an incident on the board opens the takeover screen for that call (route map, call info). On the takeover map the officer can tap geofences and markers to see their information, linked pre-plan and documents **without signing in**. The operator thinks this is better than adding a separate "Map View" panel to the board, but either way it needs a design first. Key open question: the board is public (no sign-in), while map details and pre-plans are sign-in only today. It needs a safe way to show them on a board (for example only data linked to the active call, read-only, through the board's own display token, with a department switch to allow it). Do not start until the operator asks.
 - **Done (operator chose fill-blanks, 2026-11-28): CSV import that updates existing properties.** See "W7 as built", 7c round.
 - **Parked: Prisma 8 upgrade.** The CLI offers 7.10.1 to 8.0.0 (a release candidate, major version). Stay on 7.x through the demo; plan the upgrade on its own branch after Prisma 8 is final.
+- **Parked (operator, 2026-11-29): checklist sign-off PIN storage.** Today the W4 sign-off only checks that a PIN was typed; it is never saved or compared. Real PINs need a hashed column (schema and sign-in-adjacent change, needs approval) and must never go in `DepartmentDetails.payloadJson`. Do not start until the operator asks.
+- **Parked (operator, 2026-11-29): W8 and W9 move to their own Payroll setup.** Wages, pay type, pay setup, time entries and call pay will be planned as a separate Payroll plan, not as part of Personnel Management. Do not start until the operator asks.
+- **Rule (operator, 2026-11-29): personnel fields live in Personnel Management.** Any new field about a person (certification, license, contact details, IDs and so on) belongs in Admin Functions > Personnel Management and is mapped from there into the modules that use it. **Ask the operator before adding one.** Scheduler Personnel (shift, apparatus, station, user type, qualifications) stays schedule-only.
 
 ## Steps (in your priority order, with rough hours)
 
@@ -752,12 +755,14 @@ git push -u origin feature/demo-modules
 - **Deferred:** optional ESO sections (W8 settings), ESO Complex field list, attachments (R2), editable inspection type lists (W8), repeating inspection schedules, Display Board rig/takeover idea (parked above).
 
 ### W8. Personnel Management (about 0.5 hours)
+- **Parked (operator, 2026-11-29):** wages and pay move to a separate Payroll setup; see "What is deferred". The per-module settings below stay parked with it until the operator asks.
 - **Summary:** a new section in Admin Functions, Personnel Management for wages and pay type per person, plus one settings area per enabled module (Maintenance, Inventory, Display Boards, Policies, Fire Prevention, Timesheets).
 - **Details:**
   - Wages are stored in the `PayProfile` table, keyed by the person's name until personnel IDs exist.
   - Wages are shown to admins only.
 
 ### W9. Timesheets and Pay (about 1 hour, cut first if time runs short)
+- **Parked (operator, 2026-11-29):** part of the separate Payroll setup; see "What is deferred".
 - **Summary:** a pay setup screen, time entries (manual, and clock in and out), admin approval, and a weekly or period total with estimated deductions and CSV export.
 - **Details:**
   - **Pay setup:** pay model, pay period, overtime rule (beyond scheduled shift, or over 40 hours a week) and deduction lines.

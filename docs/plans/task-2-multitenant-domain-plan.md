@@ -362,6 +362,8 @@ Script creates: tenant, primary domain, empty DepartmentDetails, admin user (bcr
 - **2026-11-02 Wave 7:** Crescent staging accepted one sandbox bill. Tracking ID `c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418`. Invoice status Unassigned. Amounts blank. One Sent row is stored.
 - **2026-11-13 Wave 8 (trust this over older “production is not updated” lines):** Production `main` has Stage B and Fire Recovery. Backup `backup-2026-11-13-wave8-fire-recovery` (63 incidents). Real bill tracking ID `412c2d90-6489-4b63-9fa0-6570adf33bb2`. Recovery Hub shows Draft. Q5 is closed. Wave 5b and vendor email items 5, 6, and 8 stay parked. Next agent: `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-11-13-wave8-session.md`.
 
+- **2026-11-29 personnel decision:** Personnel Management > Users is the one place a person's details live; modules map fields from it. Ask the user before adding any personnel field. Scheduler Personnel stays schedule-only. Checklist PIN storage and Payroll (old W8/W9) are parked. See `docs/agent-execution-contract.md` § 4.2.
+
 ### Later (deferred hardening backlog)
 - Complete staging and production verification of the new incident workflow configuration surface (`Admin Functions -> Department Details -> Incidents Setup`) and incident linkage behavior (`Incident #` sync between incident queue and NERIS form).
 - Move incident table display preferences (column widths, order, visibility) from browser-local per-user storage to backend-persisted per-user preferences so settings follow users across devices/browsers.
