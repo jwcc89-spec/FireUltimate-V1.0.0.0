@@ -94,6 +94,20 @@ This plan works alongside [docs/plans/demo-week-build-plan.md](demo-week-build-p
 - **NEMSIS XML (draft):** `GET /api/ems/reports/:id/nemsis.xml` (`server/modules/emsNemsisXml.mjs`), "NEMSIS XML" button in the chart header. Section order per the 3.5.1 EMSDataSet, repeated values as repeated elements, row groups as group elements, local times get the America/Chicago offset, `custom.*` keys left out, signature image without the data-URL prefix. **Not validated** yet: nested groups are flat and blanks have no Not Values.
 - **No schema, migration or auth change.** Tests: `ems.test.mjs` 16/16; full `npm test` 135/137 (the 2 known local-Postgres tests).
 
+## Next agent: start here (updated 2026-11-29, 5:40 PM Chicago)
+- **Where things are:** work branch `feature/demo-modules`; staging branch `submenu/neris-golive-cifpd` (merge `c8da29f`, Render auto-deploys). Production `main` has no EMS code.
+- **Merge flow:** commit on `feature/demo-modules` and push; then `git checkout submenu/neris-golive-cifpd && git pull --ff-only`, `git merge --no-ff feature/demo-modules`, `npm run build`, push, and check out `feature/demo-modules` again.
+- **Operator is testing** the click-by-click list from the 2026-11-29 evening chat on `kankdemo.staging.fireultimate.app`. Expect feedback on the vitals editor, flowchart bar, one-row buttons and the Settings page first.
+- **Now (open, small):**
+  - ESO vitals "Activities" scoring tab: not built. Ask the operator what it holds.
+  - Condition Codes (`custom.conditionCodes`) is a demo CMS list; the billing vendor confirms the real list before it maps to `ePayment.51`.
+  - MVC, OB, Outbreak and Sepsis use `custom.*` keys (no 3.5.1 elements), so they are not in the NEMSIS XML.
+- **Later:**
+  - NEMSIS XML: nest the sub-groups (blood pressure, GCS, patient name and others), add Not Values and pertinent negatives for blank required elements, and validate with the NEMSIS TAC tool and the Illinois Schematron. Then IDPH submission (needs credentials and approval).
+  - Hidden fields only hide fields in field groups. The vitals editor, flowchart editors and signatures are not hideable.
+  - The UTO groups list is fixed in `emsForm.ts` (`uto: true`).
+- **Rules that still apply:** no Prisma schema, migration or auth changes without operator approval; tenant isolation on every query; 24-hour time; made-up patients only; nothing in browser storage; run `npm run lint`, `npm run build` and `npm test` (2 known local-Postgres failures) after each batch.
+
 ## Goal
 - **For the demo:** a complete-looking, working EHR for Kankakee Fire Department (KFD) on staging, using made-up patients only.
   - Crews create a report, fill every ESO-style tab, record timed vitals, meds and procedures, sign, and send it for review.

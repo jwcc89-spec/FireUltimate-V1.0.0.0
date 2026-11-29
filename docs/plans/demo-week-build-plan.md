@@ -47,7 +47,7 @@ isProject: false
 
 The full build-out plan (`operations_modules_plan_298c9270.plan.md`, Stages A-I) is still the long-term guide. This plan is the shortcut for the demo. Each step says what is real now and what is deferred.
 
-**EMS reporting (EHR)** has its own plan in the same style: [ems-ehr-build-plan.md](ems-ehr-build-plan.md) (steps E0-E7). E0-E2 were built on 2026-11-27; its migration `20261201100000_add_ems_reports` must be applied to staging before the next merge.
+**EMS reporting (EHR)** has its own plan in the same style: [ems-ehr-build-plan.md](ems-ehr-build-plan.md) (steps E0-E7). E0-E7 and the ESO feedback batch were built by 2026-11-29 and are merged to `submenu/neris-golive-cifpd` (staging). Read that plan's Status and "Next agent" sections first.
 
 ## Decisions from your latest answers
 - **Storage:** Cloudflare R2.

@@ -57,7 +57,7 @@ This document describes how FireUltimate connects to **external systems**. It is
 
 | Status | Notes |
 |--------|--------|
-| **Demo build in progress; not certified** | FireUltimate has its own EHR (patient care report) under Reporting > EMS, built for Kankakee FD. Fields are stored under NEMSIS 3.5.1 element IDs so a later export can use them. There is **no** NEMSIS XML export, Schematron validation or IDPH submission yet. |
+| **Demo build in progress; not certified** | FireUltimate has its own EHR (patient care report) under Reporting > EMS, built for Kankakee FD. Fields are stored under NEMSIS 3.5.1 element IDs. A **draft** NEMSIS XML download exists (`GET /api/ems/reports/:id/nemsis.xml`, "NEMSIS XML" button in the chart, built 2026-11-29); it is **not** validated against the XSD or Illinois Schematron, and there is no IDPH submission. |
 
 - **Plan:** [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md). Sources and the Illinois field list: `docs/ems/`.
 - **Who collects the data:** IDPH Prehospital Data Program (77 Ill. Adm. Code 515.350), NEMSIS 3.5.1 only since 2026-09-01, EMS and DEM datasets, at least monthly.
@@ -76,7 +76,7 @@ This document describes how FireUltimate connects to **external systems**. It is
 | CAD | No | — |
 | NERIS | Yes | `server/neris-proxy.mjs`, `Tenant.nerisEntityId`, `POST /api/neris/export` |
 | Fire Recovery USA | In progress / planned | [procedures/FIRE_RECOVERY_USA_API_REFERENCE.md](procedures/FIRE_RECOVERY_USA_API_REFERENCE.md) |
-| NEMSIS | Demo EHR only; no export or submission | [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md), `server/modules/ems.mjs` |
+| NEMSIS | Demo EHR; draft XML download only (not validated); no submission | [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md), `server/modules/ems.mjs` |
 
 ---
 
