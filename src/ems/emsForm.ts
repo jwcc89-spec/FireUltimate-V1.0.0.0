@@ -27,6 +27,12 @@ export interface EmsFieldDef {
   options?: NemsisOption[];
   /** Codes shown as buttons, with the rest of the list behind "Other" (ESO style). */
   quick?: string[];
+  /** Shorter button text for some codes ("Cancelled PTA"); the dropdown keeps the full NEMSIS label. */
+  quickLabels?: Record<string, string>;
+  /** Always a dropdown, never buttons. */
+  dropdown?: boolean;
+  /** Shown (and saved with the next change) when the field is empty, for example Age Units = Years. */
+  defaultValue?: string;
   /** Half the row, for City/State, ZIP/County and similar pairs. */
   half?: boolean;
   placeholder?: string;
@@ -75,9 +81,16 @@ export type EmsGroupIcon =
   | "signature"
   | "status"
   | "comments"
-  | "print";
+  | "print"
+  | "vehicle"
+  | "ob"
+  | "outbreak"
+  | "sepsis"
+  | "supplies";
 
 export type EmsCustomPanel =
+  | "sepsis"
+  | "supplies"
   | "vitals"
   | "vitalsTrend"
   | "medications"
@@ -110,6 +123,10 @@ export interface EmsGroup {
   /** When this returns false every field in the group is Not Applicable and the message shows. */
   applies?: (payload: EmsPayload) => boolean;
   notApplicableMessage?: string;
+  /** Starts folded; the header opens it. */
+  collapsed?: boolean;
+  /** Offers an Unable to Obtain toggle; when on, the group's fields are not required. */
+  uto?: boolean;
 }
 
 export interface EmsSection {
@@ -149,6 +166,47 @@ export function rowsOf(payload: EmsPayload, key: string): EmsRow[] {
   const value = payload[key];
   return Array.isArray(value) ? value.filter((entry): entry is EmsRow => typeof entry === "object" && entry !== null) : [];
 }
+const YES_NO: NemsisOption[] = [
+  { value: "9923003", label: "Yes" },
+  { value: "9923001", label: "No" },
+];
+const choices = (labels: string[]): NemsisOption[] => labels.map((label) => ({ value: label, label }));
+const yesTo = (key: string) => (payload: EmsPayload) => asText(payload[key]) === "9923003";
+const notMale = (payload: EmsPayload) => asText(payload["ePatient.13"]) !== "9906003";
+
+/** Groups the crew marked Unable to Obtain (patient unconscious, refused, etc.). */
+export const UTO_KEY = "custom.unableToObtain";
+export const isUnableToObtain = (payload: EmsPayload, group: EmsGroup) => Boolean(group.uto) && asList(payload[UTO_KEY]).includes(group.id);
+
+/** Billing supplies used on the call: ePayment.55 name, ePayment.56 count. */
+export const SUPPLY_GROUP = "ePayment.SupplyItemGroup";
+
+/** CMS ambulance medical conditions, short list for the demo. The billing vendor confirms the final list. */
+const CONDITION_CODE_OPTIONS = choices([
+  "Abdominal pain with other signs or symptoms",
+  "Allergic reaction, potentially life-threatening",
+  "Altered level of consciousness (non-traumatic)",
+  "Bed confined (non-emergency transport)",
+  "Cardiac symptoms other than chest pain",
+  "Cardiac monitoring required en route",
+  "Chest pain (non-traumatic)",
+  "Choking episode",
+  "Cold exposure, potentially life-threatening",
+  "Convulsions or seizures",
+  "Difficulty breathing",
+  "Eye symptoms, non-traumatic",
+  "Heat exposure, potentially life-threatening",
+  "Hemorrhage, severe",
+  "Hypotension",
+  "Hypertension with symptoms",
+  "IV fluids or medications required en route",
+  "Major trauma",
+  "Oxygen required en route",
+  "Restraints required for safety",
+  "Stroke symptoms",
+  "Unconscious, fainting or syncope",
+]);
+
 const hasAdvancedAirway = (payload: EmsPayload) =>
   rowsOf(payload, PROCEDURES_GROUP).some((row) => ADVANCED_AIRWAY_CODES.includes(String(row["eProcedures.03"] ?? "")));
 
@@ -373,12 +431,12 @@ export const EMS_SECTIONS: EmsSection[] = [
         fields: [
           { key: "eResponse.03", label: "Incident Number" },
           { key: "eResponse.04", label: "CAD / Run Number" },
-          { key: "eResponse.05", label: "Run Type", quick: ["2205001", "2205003", "2205013"] },
-          { key: "eResponse.23", label: "Response Mode to Scene" },
+          { key: "eResponse.05", label: "Run Type", quick: ["2205001", "2205003", "2205013"], quickLabels: { "2205001": "911 Response", "2205003": "Intercept", "2205013": "Standby" } },
+          { key: "eResponse.23", label: "Response Mode to Scene", quickLabels: { "2223001": "Emergent", "2223003": "Emergent → Non", "2223005": "Non-Emergent", "2223007": "Non → Emergent" } },
           { key: "eResponse.24", label: "Additional Response Mode", kind: "multi" },
           { key: "eResponse.13", label: "Unit", kind: "unit", half: true },
           { key: "eResponse.14", label: "Call Sign", half: true },
-          { key: "eResponse.07", label: "Unit Level of Care" },
+          { key: "eResponse.07", label: "Unit Level of Care", quick: ["2207015", "2207017", "2207021"], quickLabels: { "2207015": "ALS Ambulance", "2207017": "BLS Ambulance", "2207021": "ALS Engine (Non-Transport)" } },
         ],
       },
       {
@@ -388,7 +446,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         fields: [
           { key: "custom.cadCallType", label: "CAD Call Type", kind: "readonly", half: true },
           { key: "custom.cadAssignedUnits", label: "CAD Units", kind: "readonly", half: true },
-          { key: "eDispatch.01", label: "EMD Complaint", quick: ["2301013", "2301061", "2301069", "2301021", "2301033"] },
+          { key: "eDispatch.01", label: "EMD Complaint", quick: ["2301013", "2301061", "2301069", "2301021"], quickLabels: { "2301013": "Breathing", "2301061": "Sick Person", "2301069": "Traffic", "2301021": "Chest Pain" } },
           { key: "eDispatch.02", label: "EMD Performed" },
           { key: "eScene.01", label: "First EMS Unit on Scene" },
         ],
@@ -398,7 +456,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         label: "Scene",
         icon: "scene",
         fields: [
-          { key: "eScene.09", label: "Location Type", options: LOCATION_TYPE_OPTIONS, quick: ["Y92.019", "Y92.414", "Y92.239", "Y92.129"] },
+          { key: "eScene.09", label: "Location Type", options: LOCATION_TYPE_OPTIONS, quick: ["Y92.019", "Y92.414", "Y92.239", "Y92.129"], quickLabels: { "Y92.019": "Home", "Y92.414": "Street", "Y92.239": "Hospital", "Y92.129": "Nursing Home" } },
           { key: "eScene.15", label: "Address" },
           { key: "eScene.16", label: "Apt / Suite / Room" },
           { key: "eScene.17", label: "City", kind: "text", half: true },
@@ -418,10 +476,10 @@ export const EMS_SECTIONS: EmsSection[] = [
         label: "Disposition",
         icon: "disposition",
         fields: [
-          { key: "eDisposition.27", label: "Unit Disposition", quick: ["4227001", "4227005", "4227003", "4227009"] },
+          { key: "eDisposition.27", label: "Unit Disposition", quick: ["4227001", "4227005", "4227003", "4227009"], quickLabels: { "4227001": "Patient Contact", "4227005": "Cancelled PTA", "4227003": "Cancelled on Scene", "4227009": "No Patient" } },
           { key: "eDisposition.28", label: "Patient Evaluation and/or Care Disposition", applies: patientContact },
-          { key: "eDisposition.29", label: "Crew Disposition", quick: ["4229001", "4229003", "4229005"], applies: patientContact },
-          { key: "eDisposition.30", label: "Transport Disposition", quick: ["4230001", "4230009", "4230013"], applies: patientContact },
+          { key: "eDisposition.29", label: "Crew Disposition", quick: ["4229001", "4229003", "4229005"], quickLabels: { "4229001": "Primary Care", "4229003": "Transferred Care", "4229005": "Supported Care" }, applies: patientContact },
+          { key: "eDisposition.30", label: "Transport Disposition", quick: ["4230001", "4230009", "4230013"], quickLabels: { "4230001": "Transported", "4230009": "Refused", "4230013": "No Transport" }, applies: patientContact },
           { key: "eDisposition.32", label: "Level of Care Provided", applies: patientContact },
           { key: "eDisposition.19", label: "Acuity at Release", applies: patientContact },
           { key: "eDisposition.16", label: "Transport Method", applies: transportedByUnit },
@@ -511,6 +569,7 @@ export const EMS_SECTIONS: EmsSection[] = [
     groups: [
       {
         id: "demographics",
+        uto: true,
         label: "Demographics",
         icon: "patient",
         summary: "patientLookup",
@@ -521,7 +580,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePatient.23", label: "Suffix", half: true },
           { key: "ePatient.17", label: "Date of Birth", kind: "date", half: true },
           { key: "ePatient.15", label: "Age", kind: "number", half: true },
-          { key: "ePatient.16", label: "Age Units", half: true },
+          { key: "ePatient.16", label: "Age Units", half: true, dropdown: true, defaultValue: "2516009" },
           { key: "ePatient.25", label: "Sex" },
           { key: "ePatient.13", label: "Gender" },
           { key: "eExam.01", label: "Weight", kind: "weight" },
@@ -531,6 +590,7 @@ export const EMS_SECTIONS: EmsSection[] = [
       },
       {
         id: "contact",
+        uto: true,
         label: "Contact",
         icon: "contact",
         summary: "copySceneAddress",
@@ -546,6 +606,7 @@ export const EMS_SECTIONS: EmsSection[] = [
       },
       {
         id: "history",
+        uto: true,
         label: "History",
         icon: "history",
         fields: [
@@ -558,11 +619,12 @@ export const EMS_SECTIONS: EmsSection[] = [
       },
       {
         id: "allergies",
+        uto: true,
         label: "Allergies",
         icon: "allergies",
         fields: [{ key: "eHistory.06", label: "Medication Allergies", kind: "multi", options: ALLERGY_OPTIONS }],
       },
-      { id: "homeMeds", label: "Medications", icon: "medications", table: "homeMeds" },
+      { id: "homeMeds", label: "Medications", icon: "medications", table: "homeMeds", uto: true },
     ],
   },
   {
@@ -577,14 +639,16 @@ export const EMS_SECTIONS: EmsSection[] = [
   {
     id: "flowchart",
     label: "Flowchart",
-    helper: "Tap a medication or procedure to add it. Region VII lists; tiles show the levels allowed to give or do it.",
+    helper: "Use the buttons along the bottom to add treatments. Every treatment, vital set and time shows in the timeline; tap one to edit it.",
     groups: [
-      { id: "medications", label: "Medications", icon: "medication", custom: "medications" },
-      { id: "procedures", label: "Procedures", icon: "procedure", custom: "procedures" },
+      { id: "timeline", label: "Timeline", icon: "timeline", custom: "timeline" },
+      { id: "medications", label: "Medications", icon: "medication", custom: "medications", collapsed: true },
+      { id: "procedures", label: "Procedures", icon: "procedure", custom: "procedures", collapsed: true },
       {
         id: "airway",
         label: "Airway Confirmation",
         icon: "airway",
+        collapsed: true,
         applies: hasAdvancedAirway,
         notApplicableMessage: "Only needed after an endotracheal tube or supraglottic airway is placed.",
         fields: [
@@ -597,7 +661,6 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eAirway.08", label: "Airway Complications", kind: "multi" },
         ],
       },
-      { id: "timeline", label: "Timeline", icon: "timeline", custom: "timeline" },
     ],
   },
   {
@@ -682,14 +745,14 @@ export const EMS_SECTIONS: EmsSection[] = [
   {
     id: "forms",
     label: "Forms",
-    helper: "Cardiac arrest, stroke scales and crew safety.",
+    helper: "Cardiac arrest, stroke scales, crash, childbirth, outbreak and sepsis screening, and crew safety. Tap a folded form to open it.",
     groups: [
       {
         id: "arrest",
         label: "Cardiac Arrest (CPR)",
         icon: "arrest",
         fields: [
-          { key: "eArrest.01", label: "Cardiac Arrest" },
+          { key: "eArrest.01", label: "Cardiac Arrest", quickLabels: { "3001001": "No", "3001003": "Yes, Before EMS", "3001005": "Yes, After EMS Arrival" } },
           { key: "eArrest.14", label: "Time of Arrest", applies: inArrest },
           { key: "eArrest.02", label: "Etiology", applies: inArrest },
           { key: "eArrest.04", label: "Arrest Witnessed By", applies: inArrest },
@@ -711,6 +774,73 @@ export const EMS_SECTIONS: EmsSection[] = [
       },
       { id: "cincinnati", label: "Cincinnati Stroke Scale", icon: "stroke", custom: "cincinnati" },
       { id: "race", label: "RACE Stroke Scale", icon: "stroke", custom: "race" },
+      {
+        id: "mvc",
+        label: "Motor Vehicle Crash",
+        icon: "vehicle",
+        collapsed: true,
+        applies: possibleInjury,
+        notApplicableMessage: "Opens when an injury is documented (Narrative > Injury).",
+        fields: [
+          { key: "custom.mvcPosition", label: "Patient Position", kind: "select", options: choices(["Driver", "Front Passenger", "Rear Passenger", "Motorcycle / ATV", "Pedestrian", "Bicyclist", "Other"]) },
+          { key: "custom.mvcImpact", label: "Impact", kind: "select", options: choices(["Frontal", "Rear", "Side (Driver)", "Side (Passenger)", "Rollover", "Rotational"]) },
+          { key: "custom.mvcSpeed", label: "Estimated Speed (mph)", kind: "number", half: true },
+          { key: "custom.mvcIntrusion", label: "Intrusion (inches)", kind: "number", half: true },
+          { key: "custom.mvcWindshield", label: "Windshield", kind: "select", options: choices(["Intact", "Starred", "Spidered", "Broken"]) },
+          { key: "custom.mvcSteering", label: "Steering Wheel", kind: "select", options: choices(["Intact", "Deformed", "Not Applicable"]) },
+          { key: "custom.mvcEjected", label: "Ejected", kind: "select", options: YES_NO },
+          { key: "custom.mvcExtrication", label: "Extrication Required", kind: "select", options: YES_NO },
+          { key: "custom.mvcExtricationMinutes", label: "Extrication Time (minutes)", kind: "number", applies: yesTo("custom.mvcExtrication") },
+          { key: "custom.mvcDeathSameVehicle", label: "Death in Same Vehicle", kind: "select", options: YES_NO },
+          { key: "custom.mvcAmbulatory", label: "Ambulatory at Scene", kind: "select", options: YES_NO },
+        ],
+      },
+      {
+        id: "ob",
+        label: "OB / Childbirth",
+        icon: "ob",
+        collapsed: true,
+        applies: notMale,
+        notApplicableMessage: "Not shown for male patients.",
+        fields: [
+          { key: "custom.obGravida", label: "Gravida", kind: "number", half: true },
+          { key: "custom.obPara", label: "Para", kind: "number", half: true },
+          { key: "custom.obWeeks", label: "Weeks Pregnant", kind: "number", half: true },
+          { key: "custom.obDueDate", label: "Due Date", kind: "date", half: true },
+          { key: "custom.obContractionMinutes", label: "Contractions (minutes apart)", kind: "number", half: true },
+          { key: "custom.obContractionSeconds", label: "Contraction Length (seconds)", kind: "number", half: true },
+          { key: "custom.obMembranes", label: "Membranes", kind: "select", options: choices(["Intact", "Ruptured, Clear", "Ruptured, Meconium", "Unknown"]) },
+          { key: "custom.obCrowning", label: "Crowning", kind: "select", options: YES_NO },
+          { key: "custom.obDelivered", label: "Delivered by EMS", kind: "select", options: YES_NO },
+          { key: "custom.obDeliveryTime", label: "Time of Delivery", kind: "time", applies: yesTo("custom.obDelivered") },
+          { key: "custom.obPlacenta", label: "Placenta Delivered", kind: "select", options: YES_NO, applies: yesTo("custom.obDelivered") },
+          {
+            key: "custom.obComplications",
+            label: "Delivery Complications",
+            kind: "multi",
+            options: choices(["None", "Breech", "Nuchal Cord", "Prolapsed Cord", "Shoulder Dystocia", "Postpartum Hemorrhage", "Multiple Births"]),
+            applies: yesTo("custom.obDelivered"),
+            hint: "Score the newborn on Vitals > Add Vitals > Scoring > APGAR (one vital set for the baby).",
+          },
+        ],
+      },
+      {
+        id: "outbreak",
+        label: "Outbreak Screening",
+        icon: "outbreak",
+        collapsed: true,
+        fields: [
+          { key: "custom.screenFever", label: "Fever or Chills", kind: "select", options: YES_NO },
+          { key: "custom.screenCough", label: "New Cough or Shortness of Breath", kind: "select", options: YES_NO },
+          { key: "custom.screenRash", label: "New Rash", kind: "select", options: YES_NO },
+          { key: "custom.screenVomiting", label: "Vomiting or Diarrhea", kind: "select", options: YES_NO },
+          { key: "custom.screenTravel", label: "Travel in the Last 21 Days", kind: "select", options: YES_NO },
+          { key: "custom.screenTravelWhere", label: "Where", kind: "text", applies: yesTo("custom.screenTravel") },
+          { key: "custom.screenExposure", label: "Contact With a Sick Person", kind: "select", options: YES_NO },
+          { key: "custom.screenNotified", label: "Receiving Facility Notified", kind: "select", options: YES_NO },
+        ],
+      },
+      { id: "sepsis", label: "Sepsis Screening", icon: "sepsis", custom: "sepsis", collapsed: true },
       {
         id: "safety",
         label: "Crew Safety & Registry",
@@ -735,7 +865,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         label: "Payment",
         icon: "payment",
         fields: [
-          { key: "ePayment.01", label: "Primary Method of Payment", quick: ["2601005", "2601003", "2601001", "2601011"] },
+          { key: "ePayment.01", label: "Primary Method of Payment", quick: ["2601005", "2601003", "2601001", "2601011"], quickLabels: { "2601005": "Medicare", "2601003": "Medicaid", "2601001": "Insurance", "2601011": "Self Pay" } },
           { key: "ePayment.50", label: "CMS Service Level" },
           { key: "ePayment.40", label: "Response Urgency" },
           { key: "ePayment.08", label: "Patient Resides in Service Area" },
@@ -749,6 +879,7 @@ export const EMS_SECTIONS: EmsSection[] = [
       },
       {
         id: "insurance",
+        uto: true,
         label: "Insurance",
         icon: "insurance",
         applies: (payload) => ["2601001", "2601003", "2601005", "2601013"].some((code) => has(payload, "ePayment.01", code)),
@@ -771,6 +902,7 @@ export const EMS_SECTIONS: EmsSection[] = [
       },
       {
         id: "nextOfKin",
+        uto: true,
         label: "Next of Kin / Guardian",
         icon: "family",
         fields: [
@@ -786,6 +918,7 @@ export const EMS_SECTIONS: EmsSection[] = [
       },
       {
         id: "employer",
+        uto: true,
         label: "Employer",
         icon: "employer",
         fields: [
@@ -809,6 +942,13 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePayment.07", label: "Signer First Name", half: true, applies: (payload) => has(payload, "ePayment.02", YES) },
           { key: "ePayment.06", label: "Signer Last Name", half: true, applies: (payload) => has(payload, "ePayment.02", YES) },
         ],
+      },
+      { id: "supplies", label: "Supplies Used", icon: "supplies", custom: "supplies" },
+      {
+        id: "conditionCodes",
+        label: "Condition Codes",
+        icon: "checklist",
+        fields: [{ key: "custom.conditionCodes", label: "Medical Conditions (CMS)", kind: "multi", options: CONDITION_CODE_OPTIONS, dropdown: true, hint: "Demo list. Your billing vendor confirms the codes they need." }],
       },
     ],
   },
@@ -967,3 +1107,34 @@ export function loadedMiles(payload: EmsPayload): string {
 
 /** Demographic keys a prior EHR can fill in (Patient Lookup). */
 export const isPatientLookupKey = (key: string) => key.startsWith("ePatient.") || key.startsWith("eHistory.") || key === "eExam.01";
+
+/** Buttons only when they fit on one row; picked values (and long lists) show as a single-line dropdown. */
+const ROW_MAX_BUTTONS = 5;
+const ROW_MAX_CHARS = 84;
+
+function fitsOneRow(labels: string[], withOther: boolean): boolean {
+  const count = labels.length + (withOther ? 1 : 0);
+  const chars = labels.reduce((sum, entry) => sum + entry.length + 4, 0) + (withOther ? 9 : 0);
+  return count <= ROW_MAX_BUTTONS && chars <= ROW_MAX_CHARS;
+}
+
+/** Which options show as buttons while the field is empty, and which sit behind "Other". null = dropdown only. */
+export function buttonChoices(field: EmsFieldDef, options: NemsisOption[]): { buttons: NemsisOption[]; rest: NemsisOption[] } | null {
+  if (field.dropdown || options.length === 0) return null;
+  const short = (option: NemsisOption) => ({ ...option, label: field.quickLabels?.[option.value] ?? option.label });
+  const isNegative = (option: NemsisOption) => option.value.startsWith("8801");
+  let buttons: NemsisOption[];
+  if (field.quick?.length) {
+    buttons = field.quick.map((code) => options.find((option) => option.value === code)).filter((option): option is NemsisOption => Boolean(option));
+  } else {
+    const none = options.find((option) => /^None\b/.test(option.label));
+    const base = options.filter((option) => !isNegative(option));
+    buttons = fitsOneRow(base.map((option) => short(option).label), base.length < options.length) ? base : none ? [none] : [];
+  }
+  buttons = buttons.map(short);
+  if (buttons.length === 2 && buttons[0].value === "9923001" && buttons[1].value === "9923003") buttons = [buttons[1], buttons[0]];
+  while (buttons.length > 0 && !fitsOneRow(buttons.map((option) => option.label), buttons.length < options.length)) buttons = buttons.slice(0, -1);
+  if (buttons.length === 0) return null;
+  const shown = new Set(buttons.map((option) => option.value));
+  return { buttons, rest: options.filter((option) => !shown.has(option.value)) };
+}

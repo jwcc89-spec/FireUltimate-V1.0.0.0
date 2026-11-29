@@ -14,6 +14,7 @@ import {
   fieldLabel,
   fieldOptions,
   isStateRequired,
+  isUnableToObtain,
   optionLabel,
   rowsOf,
   type EmsFieldDef,
@@ -72,6 +73,8 @@ export interface TimelineEvent {
   time: string;
   kind: "Time" | "Vitals" | "Medication" | "Procedure";
   text: string;
+  /** Row id for vitals, medications and procedures, so the timeline can open the entry. */
+  rowId?: string;
 }
 
 const TIME_EVENTS: [string, string][] = [
@@ -126,13 +129,13 @@ export function timelineOf(payload: EmsPayload): TimelineEvent[] {
     if (asText(payload[key])) events.push({ time: asText(payload[key]), kind: "Time", text });
   }
   for (const row of rowsOf(payload, VITALS_GROUP)) {
-    events.push({ time: asText(row["eVitals.01"]), kind: "Vitals", text: vitalSummary(row) || "Vital signs" });
+    events.push({ time: asText(row["eVitals.01"]), kind: "Vitals", text: vitalSummary(row) || "Vital signs", rowId: row.id });
   }
   for (const row of rowsOf(payload, MEDICATIONS_GROUP)) {
-    events.push({ time: asText(row["eMedications.01"]), kind: "Medication", text: medicationSummary(row) });
+    events.push({ time: asText(row["eMedications.01"]), kind: "Medication", text: medicationSummary(row), rowId: row.id });
   }
   for (const row of rowsOf(payload, PROCEDURES_GROUP)) {
-    events.push({ time: asText(row["eProcedures.01"]), kind: "Procedure", text: procedureSummary(row) });
+    events.push({ time: asText(row["eProcedures.01"]), kind: "Procedure", text: procedureSummary(row), rowId: row.id });
   }
   return events.sort((a, b) => (a.time || "9").localeCompare(b.time || "9"));
 }
@@ -188,7 +191,7 @@ export function missingRequired(payload: EmsPayload): MissingItem[] {
   const missing: MissingItem[] = [];
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
-      if (group.applies && !group.applies(payload)) continue;
+      if ((group.applies && !group.applies(payload)) || isUnableToObtain(payload, group)) continue;
       const base = { sectionId: section.id, sectionLabel: section.label, groupId: group.id, groupLabel: group.label };
       const rowsKey = group.table === "crew" ? CREW_GROUP : group.requiredRowsKey;
       if (rowsKey && rowsOf(payload, rowsKey).length === 0) missing.push({ ...base, label: ROW_REQUIREMENTS[rowsKey] ?? group.label });

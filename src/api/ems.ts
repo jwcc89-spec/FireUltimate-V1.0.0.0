@@ -72,6 +72,8 @@ export interface EmsAgencySettings {
   reportNumberDigits: number;
   units: { unitId: string; callSign: string; capability: string }[];
   crew: { name: string; level: string; license: string }[];
+  /** Optional fields the department turned off. Illinois-required fields always show. */
+  hiddenFields: string[];
 }
 
 const reportUrl = (id: string) => `/api/ems/reports/${encodeURIComponent(id)}`;
@@ -115,6 +117,28 @@ export const searchEmsPatients = (input: { lastName: string; firstName?: string;
   return apiJson<EmsPatientMatch[]>(`/api/ems/patients?${query.toString()}`);
 };
 export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
+export const getAllEmsLists = () => apiJson<EmsLists>("/api/ems/lists?all=1");
+export type EmsListItemInput = Pick<EmsListItem, "listKey" | "label" | "code" | "levels" | "details" | "enabled" | "sortOrder">;
+export const addEmsListItem = (input: Partial<EmsListItemInput>) => apiJson<EmsListItem>("/api/ems/lists", send("POST", input));
+export const updateEmsListItem = (id: string, input: Partial<EmsListItemInput>) =>
+  apiJson<EmsListItem>(`/api/ems/lists/${encodeURIComponent(id)}`, send("PATCH", input));
+export const deleteEmsListItem = (id: string) => apiJson<null>(`/api/ems/lists/${encodeURIComponent(id)}`, send("DELETE"));
+
+/** Downloads the draft NEMSIS 3.5.1 XML for one report. The file only lives in memory until the browser saves it. */
+export async function downloadNemsisXml(id: string, reportNumber: string): Promise<void> {
+  const response = await fetch(`${reportUrl(id)}/nemsis.xml`);
+  if (!response.ok) {
+    const json = (await response.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(json?.message ?? `Request failed (${response.status}).`);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `NEMSIS-${reportNumber}.xml`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/settings");
 export const saveEmsSettings = (settings: EmsAgencySettings) => apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", settings));
 
