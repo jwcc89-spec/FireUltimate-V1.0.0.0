@@ -31,7 +31,38 @@ const EXTRA_ELEMENTS = [
   "eHistory.18",
   "eDisposition.03",
   "eDisposition.04",
+  ...range("eExam", 2, 20),
+  "eVitals.11",
+  "eVitals.13",
+  "eVitals.15",
+  "eVitals.24",
+  "eVitals.25",
+  "eVitals.28",
+  "eSituation.05",
+  "eSituation.06",
+  "eInjury.02",
+  "eInjury.08",
+  "eArrest.05",
+  "eArrest.06",
+  "eArrest.08",
+  "eArrest.10",
+  "eArrest.13",
+  "eArrest.15",
+  "eArrest.19",
+  "eMedications.09",
+  "eMedications.12",
+  "eProcedures.04",
+  "eProcedures.09",
+  "eProcedures.12",
+  "eProcedures.13",
+  ...range("eAirway", 1, 11),
+  ...range("ePayment", 2, 60),
+  ...range("eOther", 1, 22),
 ];
+
+function range(group, from, to) {
+  return Array.from({ length: to - from + 1 }, (_, index) => `${group}.${String(from + index).padStart(2, "0")}`);
+}
 
 function attr(source, name) {
   return source.match(new RegExp(`${name}="([^"]*)"`))?.[1] ?? "";

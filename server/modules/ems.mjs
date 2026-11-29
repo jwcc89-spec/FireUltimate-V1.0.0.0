@@ -443,6 +443,48 @@ export function register(app, prisma) {
     }
   });
 
+  app.get("/api/ems/patients", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    const lastName = str(request.query.lastName).toLowerCase();
+    const firstName = str(request.query.firstName).toLowerCase();
+    const birthDate = str(request.query.dob);
+    const excludeId = str(request.query.exclude);
+    if (lastName.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+      response.status(400).json({ ok: false, message: "Enter the last name and date of birth to search." });
+      return;
+    }
+    try {
+      const rows = await prisma.emsReport.findMany({
+        where: { tenantId, deletedAt: null },
+        orderBy: { updatedAt: "desc" },
+        take: MAX_LIST_RESULTS,
+      });
+      const data = rows
+        .filter((row) => row.id !== excludeId)
+        .map((row) => ({ row, payload: payloadOf(row) }))
+        .filter(({ row, payload }) => {
+          if (str(row.patientLastName).toLowerCase() !== lastName) return false;
+          if (str(payload["ePatient.17"]) !== birthDate) return false;
+          return !firstName || str(row.patientFirstName).toLowerCase().startsWith(firstName);
+        })
+        .slice(0, 10)
+        .map(({ row, payload }) => ({
+          reportId: row.id,
+          reportNumber: row.reportNumber,
+          serviceDate: row.serviceDate,
+          demographics: Object.fromEntries(
+            Object.entries(payload).filter(
+              ([key]) => key.startsWith("ePatient.") || key.startsWith("eHistory.") || key === "eExam.01",
+            ),
+          ),
+        }));
+      response.json({ ok: true, data });
+    } catch (error) {
+      sendError(response, error, "Could not search patient records.");
+    }
+  });
+
   app.get("/api/ems/lists", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;

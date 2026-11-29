@@ -90,6 +90,28 @@ export const updateEmsReport = (
 ) => apiJson<EmsReportDetail>(reportUrl(id), send("PATCH", input));
 export const deleteEmsReport = (id: string) => apiJson<null>(reportUrl(id), send("DELETE"));
 export const getEmsReportHistory = (id: string) => apiJson<EmsChange[]>(`${reportUrl(id)}/history`);
+/** Sends the save even while the page is closing; the result is not read. */
+export function saveEmsReportOnLeave(id: string, input: { payload: EmsPayload; summary?: EmsReportSummaryInput; expectedUpdatedAt?: string }) {
+  void fetch(reportUrl(id), {
+    ...send("PATCH", input),
+    keepalive: true,
+    headers: { "Content-Type": "application/json" },
+  }).catch(() => undefined);
+}
+
+export interface EmsPatientMatch {
+  reportId: string;
+  reportNumber: string;
+  serviceDate: string;
+  demographics: EmsPayload;
+}
+
+export const searchEmsPatients = (input: { lastName: string; firstName?: string; dob: string; exclude?: string }) => {
+  const query = new URLSearchParams({ lastName: input.lastName, dob: input.dob });
+  if (input.firstName) query.set("firstName", input.firstName);
+  if (input.exclude) query.set("exclude", input.exclude);
+  return apiJson<EmsPatientMatch[]>(`/api/ems/patients?${query.toString()}`);
+};
 export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
 export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/settings");
 
