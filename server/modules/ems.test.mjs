@@ -204,6 +204,39 @@ test("saving keeps list columns in step, logs only field names, refuses unknown 
   }
 });
 
+test("patient lookup needs last name and date of birth, copies demographics only, and stays inside the department", async () => {
+  const { call, close } = await startServer();
+  try {
+    const demographics = {
+      "ePatient.02": "Testcase",
+      "ePatient.03": "Pat",
+      "ePatient.17": "1960-04-02",
+      "ePatient.05": "100 Demo St",
+      "eHistory.06": ["Z88.0"],
+      "eExam.01": "80",
+      "eNarrative.01": "Not copied.",
+    };
+    const prior = (await call("POST", "/api/ems/reports", { body: { payload: demographics } })).json.data;
+    const current = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
+    await call("POST", "/api/ems/reports", { tenant: "tenantB", body: { payload: demographics } });
+
+    assert.equal((await call("GET", "/api/ems/patients?lastName=Testcase")).status, 400);
+    const found = await call("GET", `/api/ems/patients?lastName=testcase&firstName=pa&dob=1960-04-02&exclude=${current.id}`);
+    assert.equal(found.status, 200);
+    assert.equal(found.json.data.length, 1);
+    assert.equal(found.json.data[0].reportId, prior.id);
+    assert.equal(found.json.data[0].demographics["ePatient.05"], "100 Demo St");
+    assert.deepEqual(found.json.data[0].demographics["eHistory.06"], ["Z88.0"]);
+    assert.equal(found.json.data[0].demographics["eNarrative.01"], undefined);
+    assert.equal((await call("GET", "/api/ems/patients?lastName=Testcase&dob=1960-04-03")).json.data.length, 0);
+    assert.equal((await call("GET", `/api/ems/patients?lastName=Testcase&dob=1960-04-02&exclude=${prior.id}`)).json.data.length, 0);
+    assert.equal((await call("GET", "/api/ems/patients?lastName=Testcase&dob=1960-04-02", { tenant: "tenantB" })).json.data.length, 1);
+    assert.equal((await call("GET", "/api/ems/patients?lastName=Testcase&dob=1960-04-02", { tenant: "tenantC" })).json.data.length, 0);
+  } finally {
+    await close();
+  }
+});
+
 test("deleting hides the report and keeps it in the change log", async () => {
   const { call, close } = await startServer();
   try {

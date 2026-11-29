@@ -147,8 +147,46 @@ function TimeInput({
   );
 }
 
+const KG_PER_LB = 0.45359237;
+
+function WeightInput({ inputId, value, disabled, onChange }: { inputId: string; value: string; disabled: boolean; onChange: (kg: string) => void }) {
+  const kg = Number(value);
+  const pounds = value && Number.isFinite(kg) ? String(Math.round(kg / KG_PER_LB)) : "";
+  return (
+    <div className="ems-weight-row">
+      <label className="ems-unit-input">
+        <input id={inputId} type="number" inputMode="decimal" min={0} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+        <span>kg</span>
+      </label>
+      <label className="ems-unit-input">
+        <input
+          type="number"
+          inputMode="decimal"
+          min={0}
+          aria-label="Weight in pounds"
+          value={pounds}
+          disabled={disabled}
+          onChange={(event) => {
+            const next = Number(event.target.value);
+            onChange(event.target.value && Number.isFinite(next) ? String(Math.round(next * KG_PER_LB * 10) / 10) : "");
+          }}
+        />
+        <span>lbs</span>
+      </label>
+    </div>
+  );
+}
+
 /** One form field. Codes are stored as NEMSIS values; labels only live in the UI. */
-export function EmsField({ field, context }: { field: EmsFieldDef; context: EmsFieldContext }) {
+export function EmsField({
+  field,
+  context,
+  notApplicable = false,
+}: {
+  field: EmsFieldDef;
+  context: EmsFieldContext;
+  notApplicable?: boolean;
+}) {
   const { payload, disabled, patch } = context;
   const kind = fieldKind(field);
   const label = fieldLabel(field);
@@ -158,10 +196,24 @@ export function EmsField({ field, context }: { field: EmsFieldDef; context: EmsF
   const options = fieldOptions(field);
   const maxLength = fieldMaxLength(field.key);
   const set = (next: EmsValue) => patch({ [field.key]: next });
+  const className = `ems-field${field.half ? " ems-field-half" : ""}${notApplicable ? " ems-field-na" : ""}`;
+
+  if (notApplicable) {
+    return (
+      <div className={className}>
+        <span className="ems-field-label">{label}</span>
+        <div className="ems-na-line" aria-label={`${label}: not applicable`}>
+          Not Applicable
+        </div>
+      </div>
+    );
+  }
 
   let control: ReactNode;
   if (kind === "readonly") {
     control = <p className="ems-readonly-value">{text || "—"}</p>;
+  } else if (kind === "weight") {
+    control = <WeightInput inputId={inputId} value={text} disabled={disabled} onChange={set} />;
   } else if (kind === "time") {
     // Keyed by the saved value so the typed time resets when Now or a reload changes it.
     control = <TimeInput key={text} inputId={inputId} value={text} disabled={disabled} onChange={set} />;
@@ -251,16 +303,33 @@ export function EmsField({ field, context }: { field: EmsFieldDef; context: EmsF
       />
     );
   } else if (kind === "select") {
-    control =
-      options.length <= MAX_PILL_OPTIONS ? (
-        <ChoiceButtons
-          label={label}
-          options={options}
-          selected={text ? [text] : []}
-          disabled={disabled}
-          onToggle={(code) => set(code === text ? "" : code)}
-        />
-      ) : (
+    const quick = (field.quick ?? []).map((code) => options.find((option) => option.value === code)).filter((option): option is NemsisOption => Boolean(option));
+    if (options.length <= MAX_PILL_OPTIONS) {
+      control = (
+        <ChoiceButtons label={label} options={options} selected={text ? [text] : []} disabled={disabled} onToggle={(code) => set(code === text ? "" : code)} />
+      );
+    } else if (quick.length > 0) {
+      const quickCodes = new Set(quick.map((option) => option.value));
+      const others = options.filter((option) => !quickCodes.has(option.value));
+      control = (
+        <div className="ems-quick-row">
+          <ChoiceButtons label={label} options={quick} selected={text ? [text] : []} disabled={disabled} onToggle={(code) => set(code === text ? "" : code)} />
+          <div className={`ems-quick-other${text && !quickCodes.has(text) ? " selected" : ""}`}>
+            <NerisFlatSingleOptionSelect
+              inputId={inputId}
+              value={quickCodes.has(text) ? "" : text}
+              options={others}
+              usePortal
+              allowClear
+              disabled={disabled}
+              placeholder="Other…"
+              onChange={set}
+            />
+          </div>
+        </div>
+      );
+    } else {
+      control = (
         <NerisFlatSingleOptionSelect
           inputId={inputId}
           value={text}
@@ -272,9 +341,11 @@ export function EmsField({ field, context }: { field: EmsFieldDef; context: EmsF
           onChange={set}
         />
       );
+    }
   } else if (kind === "multi") {
     const selected = asList(value);
     const known = new Set(options.map((option) => option.value));
+    const none = options.find((option) => /^None\b/.test(option.label));
     control =
       options.length <= MAX_PILL_OPTIONS + 1 ? (
         <ChoiceButtons
@@ -285,16 +356,29 @@ export function EmsField({ field, context }: { field: EmsFieldDef; context: EmsF
           onToggle={(code) => set(selected.includes(code) ? selected.filter((entry) => entry !== code) : [...selected, code])}
         />
       ) : (
-        <NerisFlatMultiOptionSelect
-          inputId={inputId}
-          value={selected.join(",")}
-          options={options}
-          usePortal
-          disabled={disabled}
-          placeholder={`Select ${label.toLowerCase()}`}
-          searchPlaceholder="Search..."
-          onChange={(next) => set(next.split(",").filter((code) => known.has(code)))}
-        />
+        <div className="ems-quick-row">
+          {none ? (
+            <ChoiceButtons
+              label={label}
+              options={[none]}
+              selected={selected}
+              disabled={disabled}
+              onToggle={(code) => set(selected.includes(code) ? [] : [code])}
+            />
+          ) : null}
+          <div className="ems-quick-other">
+            <NerisFlatMultiOptionSelect
+              inputId={inputId}
+              value={selected.join(",")}
+              options={options}
+              usePortal
+              disabled={disabled}
+              placeholder={`Select ${label.toLowerCase()}`}
+              searchPlaceholder="Search..."
+              onChange={(next) => set(next.split(",").filter((code) => known.has(code)))}
+            />
+          </div>
+        </div>
       );
   } else {
     control = (
@@ -310,11 +394,12 @@ export function EmsField({ field, context }: { field: EmsFieldDef; context: EmsF
     );
   }
 
+  const filled = text !== "" && kind !== "readonly";
   return (
-    <div className={field.wide ? "field-span-two" : undefined}>
-      <label htmlFor={inputId}>
+    <div className={className}>
+      <label htmlFor={inputId} className="ems-field-label">
         {label}
-        {isStateRequired(field.key) ? " *" : ""}
+        {isStateRequired(field.key) ? <span className={`ems-required${filled ? " done" : ""}`} aria-label="required" /> : null}
       </label>
       {control}
       {field.hint ? <small className="field-hint">{field.hint}</small> : null}
@@ -347,7 +432,7 @@ export function CrewTable({ context }: { context: EmsFieldContext }) {
   };
 
   return (
-    <div className="field-span-two ems-table-block">
+    <div className="ems-table-block">
       {rows.length === 0 ? <p className="field-hint">No crew added yet.</p> : null}
       {rows.map((row, index) => (
         <div key={row.id} className="ems-crew-row">
@@ -422,7 +507,7 @@ export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
     write(rows.map((row) => (row.id === id ? ({ ...row, ...changes } as EmsRow) : row)));
 
   return (
-    <div className="field-span-two ems-table-block">
+    <div className="ems-table-block">
       {rows.length === 0 ? <p className="field-hint">No home medications listed.</p> : null}
       {rows.map((row, index) => (
         <div key={row.id} className="ems-med-row">

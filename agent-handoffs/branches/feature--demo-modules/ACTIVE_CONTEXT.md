@@ -73,6 +73,8 @@
 - Server `server/modules/ems.mjs` + `ems.test.mjs` (8 tests); pages `src/pages/ems/`; form config `src/ems/emsForm.ts`; dictionary `src/ems/nemsisElements.generated.ts`; Reporting > EMS `isBuilt: true`; Start EHR panel on incident detail.
 - Waiting on operator: ESO screenshots of the Incident, Patient and Vitals tabs (E2 detail pass, E3), KFD IDPH agency ID, KFD unit list.
 
+- **2026-11-29 ESO-style chart (Incident + Patient, review batch):** app sidebar and top bar hidden while an EHR is open (`body.ems-ehr-open` class, CSS only, the stored sidebar setting is untouched); top tab bar; sticky sub-section menu with scroll tracking; struck-through "Not Applicable" fields (`applies` on fields and groups, replaces `visible`); quick buttons + "Other"; Times intervals card; Mileage; Fire Incident link; autosave 1.5 s after typing stops (`expectedUpdatedAt`, keepalive save on leave, no browser storage); Patient Lookup `GET /api/ems/patients?lastName&dob[&firstName][&exclude]` (same department, demographics/history keys only). Waiting on operator UI review before Vitals and the rest.
+
 ### Next
 1. Operator: apply migration 27, merge, click-test E0–E2 on staging.
 2. **E3** Vitals and Assessments (EMS plan).
@@ -85,7 +87,7 @@
 - Never change the NERIS export or the `NerisDraft` payload. Never change sign-in or session code. Every query filters by `request.tenant.id`.
 - Do **not** modify Prisma schema / migrations / auth without explicit approval. Apply migrations to staging **before** merging code that needs them.
 - The local `.env.server` points at the Neon staging database. Do not run migrations or test writes from a local server unless the user asks. Load it with `node --env-file=.env.server ./node_modules/prisma/build/index.js …` (do not `source` the file; it can fail to parse).
-- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail on a Mac without it; the other **127** pass (as of EMS E2).
+- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail on a Mac without it; the other **128** pass (as of the 2026-11-29 ESO-style batch).
 - Never add per-column filter boxes back to `ModuleTable`; the operator doesn't want them. Pass filter chips through its `toolbarStart` prop.
 - Reuse `src/components/ModuleTable.tsx` for module lists and `useModuleLookups()` (`src/moduleLookups.ts`) for apparatus, stations and personnel.
 - Match Claude W0/W1 style: page-section, panel, EditDialog, useDialogSave, ModuleTable, maintenance-tabs, lucide icons.

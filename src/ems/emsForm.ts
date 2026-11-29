@@ -15,7 +15,8 @@ export type EmsFieldKind =
   | "multi"
   | "unit"
   | "destination"
-  | "readonly";
+  | "readonly"
+  | "weight";
 
 export interface EmsFieldDef {
   key: string;
@@ -23,17 +24,44 @@ export interface EmsFieldDef {
   kind?: EmsFieldKind;
   /** Replaces the NEMSIS code list, for elements NEMSIS only gives a code pattern for. */
   options?: NemsisOption[];
-  wide?: boolean;
+  /** Codes shown as buttons, with the rest of the list behind "Other" (ESO style). */
+  quick?: string[];
+  /** Half the row, for City/State, ZIP/County and similar pairs. */
+  half?: boolean;
   placeholder?: string;
   hint?: string;
-  visible?: (payload: EmsPayload) => boolean;
+  /** When this returns false the field still shows, struck through as Not Applicable. */
+  applies?: (payload: EmsPayload) => boolean;
 }
+
+export type EmsGroupIcon =
+  | "response"
+  | "scene"
+  | "crew"
+  | "disposition"
+  | "destination"
+  | "times"
+  | "mileage"
+  | "fire"
+  | "patient"
+  | "contact"
+  | "history"
+  | "allergies"
+  | "medications"
+  | "dispatch"
+  | "delays";
 
 export interface EmsGroup {
   id: string;
   label: string;
+  icon: EmsGroupIcon;
   fields?: EmsFieldDef[];
   table?: "crew" | "homeMeds";
+  /** A summary card above the fields. */
+  summary?: "times" | "mileage" | "fireIncident" | "patientLookup" | "copySceneAddress";
+  /** When this returns false every field in the group is Not Applicable and the message shows. */
+  applies?: (payload: EmsPayload) => boolean;
+  notApplicableMessage?: string;
 }
 
 export interface EmsSection {
@@ -156,109 +184,79 @@ export const EMS_SECTIONS: EmsSection[] = [
       {
         id: "response",
         label: "Response",
+        icon: "response",
         fields: [
-          { key: "eResponse.13", label: "Unit", kind: "unit" },
-          { key: "eResponse.14", label: "Call Sign" },
-          { key: "eResponse.07", label: "Unit Level of Care" },
-          { key: "eResponse.05", label: "Type of Service Requested" },
           { key: "eResponse.03", label: "Incident Number" },
-          { key: "eResponse.04", label: "CAD / Response Number" },
+          { key: "eResponse.04", label: "CAD / Run Number" },
+          { key: "eResponse.05", label: "Run Type", quick: ["2205001", "2205003", "2205013"] },
           { key: "eResponse.23", label: "Response Mode to Scene" },
           { key: "eResponse.24", label: "Additional Response Mode", kind: "multi" },
+          { key: "eResponse.13", label: "Unit", kind: "unit", half: true },
+          { key: "eResponse.14", label: "Call Sign", half: true },
+          { key: "eResponse.07", label: "Unit Level of Care" },
         ],
       },
       {
         id: "dispatch",
         label: "Dispatch",
+        icon: "dispatch",
         fields: [
-          { key: "custom.cadCallType", label: "CAD Call Type", kind: "readonly" },
-          { key: "custom.cadAssignedUnits", label: "CAD Units", kind: "readonly" },
-          { key: "eDispatch.01", label: "Dispatch Reason", wide: true },
+          { key: "custom.cadCallType", label: "CAD Call Type", kind: "readonly", half: true },
+          { key: "custom.cadAssignedUnits", label: "CAD Units", kind: "readonly", half: true },
+          { key: "eDispatch.01", label: "EMD Complaint", quick: ["2301013", "2301061", "2301069", "2301021", "2301033"] },
           { key: "eDispatch.02", label: "EMD Performed" },
-        ],
-      },
-      {
-        id: "delays",
-        label: "Delays",
-        fields: [
-          { key: "eResponse.08", label: "Dispatch Delay" },
-          { key: "eResponse.09", label: "Response Delay" },
-          { key: "eResponse.10", label: "Scene Delay" },
-          { key: "eResponse.11", label: "Transport Delay" },
-          { key: "eResponse.12", label: "Turn-Around Delay" },
-        ],
-      },
-      {
-        id: "times",
-        label: "Times",
-        fields: [
-          { key: "eTimes.01", label: "PSAP Call" },
-          { key: "eTimes.02", label: "Dispatch Notified" },
-          { key: "eTimes.03", label: "Unit Notified (Dispatched)" },
-          { key: "eTimes.05", label: "Unit En Route" },
-          { key: "eTimes.06", label: "Unit Arrived on Scene" },
-          { key: "eTimes.07", label: "Arrived at Patient" },
-          { key: "eTimes.08", label: "Transfer of Patient Care (to other EMS)" },
-          { key: "eTimes.09", label: "Unit Left Scene" },
-          { key: "eTimes.11", label: "Patient Arrived at Destination" },
-          { key: "eTimes.12", label: "Transfer of Care at Destination" },
-          { key: "eTimes.13", label: "Unit Back in Service" },
+          { key: "eScene.01", label: "First EMS Unit on Scene" },
         ],
       },
       {
         id: "scene",
         label: "Scene",
+        icon: "scene",
         fields: [
-          { key: "eScene.15", label: "Street Address", wide: true },
-          { key: "eScene.16", label: "Apartment / Suite / Room" },
-          { key: "eScene.17", label: "City", kind: "text" },
-          { key: "eScene.18", label: "State", options: STATE_OPTIONS },
-          { key: "eScene.19", label: "ZIP" },
-          { key: "eScene.21", label: "County", options: COUNTY_OPTIONS },
-          { key: "eScene.20", label: "Cross Street / Directions", wide: true },
-          { key: "eScene.09", label: "Location Type", options: LOCATION_TYPE_OPTIONS },
+          { key: "eScene.09", label: "Location Type", options: LOCATION_TYPE_OPTIONS, quick: ["Y92.019", "Y92.414", "Y92.239", "Y92.129"] },
+          { key: "eScene.15", label: "Address" },
+          { key: "eScene.16", label: "Apt / Suite / Room" },
+          { key: "eScene.17", label: "City", kind: "text", half: true },
+          { key: "eScene.18", label: "State", options: STATE_OPTIONS, half: true },
+          { key: "eScene.19", label: "ZIP", half: true },
+          { key: "eScene.21", label: "County", options: COUNTY_OPTIONS, half: true },
+          { key: "eScene.20", label: "Cross Street / Directions" },
           { key: "eScene.06", label: "Number of Patients at Scene" },
-          { key: "eScene.01", label: "First EMS Unit on Scene" },
-          { key: "eScene.07", label: "Mass Casualty Incident" },
-          {
-            key: "eScene.08",
-            label: "MCI Triage Classification",
-            visible: (payload) => has(payload, "eScene.07", YES),
-          },
+          { key: "eScene.07", label: "Mass Casualty" },
+          { key: "eScene.08", label: "MCI Triage Classification", applies: (payload) => has(payload, "eScene.07", YES) },
           { key: "eScene.25", label: "Transferred To/From Another Agency" },
         ],
       },
-      { id: "crew", label: "Crew", table: "crew" },
+      { id: "crew", label: "Personnel", icon: "crew", table: "crew" },
       {
         id: "disposition",
         label: "Disposition",
+        icon: "disposition",
         fields: [
-          { key: "eDisposition.27", label: "Unit Disposition", wide: true },
-          { key: "eDisposition.28", label: "Patient Evaluation / Care", wide: true, visible: patientContact },
-          { key: "eDisposition.29", label: "Crew Disposition", wide: true, visible: patientContact },
-          { key: "eDisposition.30", label: "Transport Disposition", wide: true, visible: patientContact },
-          { key: "eDisposition.32", label: "Level of Care Provided", visible: patientContact },
-          { key: "eDisposition.19", label: "Acuity at Release", visible: patientContact },
-          { key: "eDisposition.16", label: "Transport Method", visible: transportedByUnit },
-          { key: "eDisposition.17", label: "Transport Mode from Scene", visible: transportedByUnit },
-          {
-            key: "eDisposition.18",
-            label: "Additional Transport Mode",
-            kind: "multi",
-            visible: transportedByUnit,
-          },
+          { key: "eDisposition.27", label: "Unit Disposition", quick: ["4227001", "4227005", "4227003", "4227009"] },
+          { key: "eDisposition.28", label: "Patient Evaluation and/or Care Disposition", applies: patientContact },
+          { key: "eDisposition.29", label: "Crew Disposition", quick: ["4229001", "4229003", "4229005"], applies: patientContact },
+          { key: "eDisposition.30", label: "Transport Disposition", quick: ["4230001", "4230009", "4230013"], applies: patientContact },
+          { key: "eDisposition.32", label: "Level of Care Provided", applies: patientContact },
+          { key: "eDisposition.19", label: "Acuity at Release", applies: patientContact },
+          { key: "eDisposition.16", label: "Transport Method", applies: transportedByUnit },
+          { key: "eDisposition.17", label: "Transport Mode from Scene", applies: transportedByUnit },
+          { key: "eDisposition.18", label: "Additional Transport Mode", kind: "multi", applies: transportedByUnit },
         ],
       },
       {
         id: "destination",
         label: "Destination",
+        icon: "destination",
+        applies: transportedByUnit,
+        notApplicableMessage: "No destination required for this disposition. To enter one, choose a transport disposition.",
         fields: [
-          { key: "eDisposition.01", label: "Destination", kind: "destination", wide: true },
-          { key: "eDisposition.03", label: "Destination Street Address", wide: true },
-          { key: "eDisposition.04", label: "City", kind: "text" },
-          { key: "eDisposition.05", label: "State", options: STATE_OPTIONS },
-          { key: "eDisposition.07", label: "ZIP" },
-          { key: "eDisposition.06", label: "County", options: COUNTY_OPTIONS },
+          { key: "eDisposition.01", label: "Destination", kind: "destination" },
+          { key: "eDisposition.03", label: "Street Address" },
+          { key: "eDisposition.04", label: "City", kind: "text", half: true },
+          { key: "eDisposition.05", label: "State", options: STATE_OPTIONS, half: true },
+          { key: "eDisposition.07", label: "ZIP", half: true },
+          { key: "eDisposition.06", label: "County", options: COUNTY_OPTIONS, half: true },
           { key: "eDisposition.21", label: "Type of Destination" },
           { key: "eDisposition.20", label: "Reason for Choosing Destination", kind: "multi" },
           { key: "eDisposition.22", label: "Hospital In-Patient Destination" },
@@ -267,13 +265,58 @@ export const EMS_SECTIONS: EmsSection[] = [
           {
             key: "eDisposition.25",
             label: "Pre-Arrival Alert Time",
-            visible: (payload) => {
+            applies: (payload) => {
               const alert = payload["eDisposition.24"];
               return typeof alert === "string" && alert !== "" && alert !== "4224001";
             },
           },
         ],
       },
+      {
+        id: "times",
+        label: "Times",
+        icon: "times",
+        summary: "times",
+        fields: [
+          { key: "eTimes.01", label: "Call Received (PSAP)" },
+          { key: "eTimes.02", label: "Dispatch Notified" },
+          { key: "eTimes.03", label: "Dispatched" },
+          { key: "eTimes.05", label: "En Route" },
+          { key: "eTimes.06", label: "On Scene" },
+          { key: "eTimes.07", label: "At Patient" },
+          { key: "eTimes.08", label: "Transfer of Care (to other EMS)" },
+          { key: "eTimes.09", label: "Depart Scene", applies: transportedByUnit },
+          { key: "eTimes.11", label: "At Destination", applies: transportedByUnit },
+          { key: "eTimes.12", label: "Transfer of Care at Destination", applies: transportedByUnit },
+          { key: "eTimes.13", label: "Back in Service (Call Closed)" },
+        ],
+      },
+      {
+        id: "delays",
+        label: "Delays",
+        icon: "delays",
+        fields: [
+          { key: "eResponse.08", label: "Dispatch Delays" },
+          { key: "eResponse.09", label: "Response Delays" },
+          { key: "eResponse.10", label: "Scene Delays" },
+          { key: "eResponse.11", label: "Transport Delays", applies: transportedByUnit },
+          { key: "eResponse.12", label: "Turn-Around Delays" },
+        ],
+      },
+      {
+        id: "mileage",
+        label: "Mileage",
+        icon: "mileage",
+        summary: "mileage",
+        applies: transportedByUnit,
+        notApplicableMessage: "Mileage is only needed when this unit transports.",
+        fields: [
+          { key: "eResponse.20", label: "Odometer at Scene", kind: "number", half: true },
+          { key: "eResponse.21", label: "Odometer at Destination", kind: "number", half: true },
+          { key: "eResponse.22", label: "Odometer at Finish", kind: "number", half: true },
+        ],
+      },
+      { id: "fireIncident", label: "Fire Incident", icon: "fire", summary: "fireIncident" },
     ],
   },
   {
@@ -282,46 +325,59 @@ export const EMS_SECTIONS: EmsSection[] = [
     helper: "Who the patient is, where they live and their history. Demo: made-up patients only.",
     groups: [
       {
-        id: "patientInfo",
-        label: "Patient Information",
+        id: "demographics",
+        label: "Demographics",
+        icon: "patient",
+        summary: "patientLookup",
         fields: [
-          { key: "ePatient.02", label: "Last Name" },
           { key: "ePatient.03", label: "First Name" },
-          { key: "ePatient.04", label: "Middle Initial/Name" },
-          { key: "ePatient.23", label: "Suffix" },
-          { key: "ePatient.17", label: "Date of Birth", kind: "date" },
-          { key: "ePatient.15", label: "Age", kind: "number" },
-          { key: "ePatient.16", label: "Age Units" },
+          { key: "ePatient.04", label: "Middle Name" },
+          { key: "ePatient.02", label: "Last Name" },
+          { key: "ePatient.23", label: "Suffix", half: true },
+          { key: "ePatient.17", label: "Date of Birth", kind: "date", half: true },
+          { key: "ePatient.15", label: "Age", kind: "number", half: true },
+          { key: "ePatient.16", label: "Age Units", half: true },
           { key: "ePatient.25", label: "Sex" },
+          { key: "ePatient.13", label: "Gender" },
+          { key: "eExam.01", label: "Weight", kind: "weight" },
           { key: "ePatient.14", label: "Race", kind: "multi" },
           { key: "ePatient.24", label: "Preferred Language", kind: "multi" },
-          { key: "ePatient.18", label: "Phone Number", kind: "text", placeholder: "815-555-0100" },
         ],
       },
       {
-        id: "homeAddress",
-        label: "Home Address",
+        id: "contact",
+        label: "Contact",
+        icon: "contact",
+        summary: "copySceneAddress",
         fields: [
-          { key: "ePatient.05", label: "Street Address", wide: true },
-          { key: "ePatient.06", label: "City", kind: "text" },
-          { key: "ePatient.08", label: "State", options: STATE_OPTIONS },
-          { key: "ePatient.09", label: "ZIP" },
-          { key: "ePatient.07", label: "County", options: COUNTY_OPTIONS },
           { key: "ePatient.10", label: "Country", kind: "text" },
+          { key: "ePatient.05", label: "Address" },
+          { key: "ePatient.06", label: "City", kind: "text", half: true },
+          { key: "ePatient.08", label: "State", options: STATE_OPTIONS, half: true },
+          { key: "ePatient.09", label: "ZIP", half: true },
+          { key: "ePatient.07", label: "County", options: COUNTY_OPTIONS, half: true },
+          { key: "ePatient.18", label: "Phone Number", kind: "text", placeholder: "815-555-0100" },
         ],
       },
       {
         id: "history",
         label: "History",
+        icon: "history",
         fields: [
-          { key: "eHistory.08", label: "Medical / Surgical History", kind: "multi", options: MEDICAL_HISTORY_OPTIONS, wide: true },
-          { key: "eHistory.06", label: "Medication Allergies", kind: "multi", options: ALLERGY_OPTIONS, wide: true },
+          { key: "eHistory.08", label: "Medical / Surgical History", kind: "multi", options: MEDICAL_HISTORY_OPTIONS },
           { key: "eHistory.05", label: "Advance Directives", kind: "multi" },
           { key: "eHistory.17", label: "Alcohol / Drug Use", kind: "multi" },
-          { key: "eHistory.18", label: "Pregnancy", visible: isFemale },
+          { key: "eHistory.01", label: "Barriers to Patient Care", kind: "multi" },
+          { key: "eHistory.18", label: "Pregnancy", applies: isFemale },
         ],
       },
-      { id: "homeMeds", label: "Current Medications", table: "homeMeds" },
+      {
+        id: "allergies",
+        label: "Allergies",
+        icon: "allergies",
+        fields: [{ key: "eHistory.06", label: "Medication Allergies", kind: "multi", options: ALLERGY_OPTIONS }],
+      },
+      { id: "homeMeds", label: "Medications", icon: "medications", table: "homeMeds" },
     ],
   },
   {
@@ -480,3 +536,49 @@ export function capabilityForUnitType(unitType: string): string {
   if (/engine|truck|ladder|squad|quint|tower/.test(type)) return "2207021";
   return "";
 }
+
+/** False when the field is struck through as Not Applicable (its group or its own rule says so). */
+export function fieldApplies(group: EmsGroup, field: EmsFieldDef, payload: EmsPayload): boolean {
+  if (group.applies && !group.applies(payload)) return false;
+  return !field.applies || field.applies(payload);
+}
+
+function stampSeconds(value: EmsValue | undefined): number | null {
+  const match = asText(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!match) return null;
+  const [, year, month, day, hours, minutes, seconds] = match.map(Number);
+  return Date.UTC(year, month - 1, day, hours, minutes, seconds || 0) / 1000;
+}
+
+export const TIME_INTERVALS: { label: string; from: string; to: string }[] = [
+  { label: "Chute", from: "eTimes.03", to: "eTimes.05" },
+  { label: "Response", from: "eTimes.03", to: "eTimes.06" },
+  { label: "On Scene", from: "eTimes.06", to: "eTimes.09" },
+  { label: "Transport", from: "eTimes.09", to: "eTimes.11" },
+  { label: "At Hospital", from: "eTimes.11", to: "eTimes.13" },
+  { label: "Total Call", from: "eTimes.03", to: "eTimes.13" },
+];
+
+/** "12:05" (minutes:seconds), "1:02:05" past an hour, or "" when either time is missing or out of order. */
+export function intervalText(payload: EmsPayload, from: string, to: string): string {
+  const start = stampSeconds(payload[from]);
+  const end = stampSeconds(payload[to]);
+  if (start === null || end === null || end < start) return "";
+  const total = end - start;
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const two = (value: number) => String(value).padStart(2, "0");
+  return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds)}` : `${minutes}:${two(seconds)}`;
+}
+
+/** Loaded miles (scene to destination odometer), one decimal; "" when it can't be worked out. */
+export function loadedMiles(payload: EmsPayload): string {
+  const scene = Number(asText(payload["eResponse.20"]));
+  const destination = Number(asText(payload["eResponse.21"]));
+  if (!asText(payload["eResponse.20"]) || !asText(payload["eResponse.21"]) || destination < scene) return "";
+  return (Math.round((destination - scene) * 10) / 10).toFixed(1);
+}
+
+/** Demographic keys a prior EHR can fill in (Patient Lookup). */
+export const isPatientLookupKey = (key: string) => key.startsWith("ePatient.") || key.startsWith("eHistory.") || key === "eExam.01";

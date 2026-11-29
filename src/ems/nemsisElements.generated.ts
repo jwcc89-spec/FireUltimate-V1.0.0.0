@@ -10013,5 +10013,5361 @@ export const NEMSIS_ELEMENTS: Record<string, NemsisElement> = {
     "nillable": false,
     "dataType": "CityGnisCode",
     "illinois": false
+  },
+  "eExam.02": {
+    "id": "eExam.02",
+    "name": "Length Based Tape Measure",
+    "definition": "The length-based color as taken from the tape.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "BroselowLutenColor",
+    "options": [
+      {
+        "value": "3502001",
+        "label": "Blue"
+      },
+      {
+        "value": "3502003",
+        "label": "Green"
+      },
+      {
+        "value": "3502005",
+        "label": "Grey"
+      },
+      {
+        "value": "3502007",
+        "label": "Orange"
+      },
+      {
+        "value": "3502009",
+        "label": "Pink"
+      },
+      {
+        "value": "3502011",
+        "label": "Purple"
+      },
+      {
+        "value": "3502013",
+        "label": "Red"
+      },
+      {
+        "value": "3502015",
+        "label": "White"
+      },
+      {
+        "value": "3502017",
+        "label": "Yellow"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801019",
+        "label": "Refused"
+      },
+      {
+        "value": "8801023",
+        "label": "Unable to Complete"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.03": {
+    "id": "eExam.03",
+    "name": "Date/Time of Assessment",
+    "definition": "The date/time of the assessment.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "DateTimeType",
+    "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.\\d+)?(\\+|-)[0-9]{2}:[0-9]{2}",
+    "minInclusive": "1950-01-01T00:00:00-00:00",
+    "maxInclusive": "2050-01-01T00:00:00-00:00",
+    "illinois": false
+  },
+  "eExam.04": {
+    "id": "eExam.04",
+    "name": "Skin Assessment",
+    "definition": "The assessment findings associated with the patient's skin.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "SkinAssessment",
+    "options": [
+      {
+        "value": "3504001",
+        "label": "Clammy"
+      },
+      {
+        "value": "3504003",
+        "label": "Cold"
+      },
+      {
+        "value": "3504005",
+        "label": "Cyanotic"
+      },
+      {
+        "value": "3504007",
+        "label": "Diaphoretic"
+      },
+      {
+        "value": "3504009",
+        "label": "Dry"
+      },
+      {
+        "value": "3504011",
+        "label": "Flushed"
+      },
+      {
+        "value": "3504013",
+        "label": "Hot"
+      },
+      {
+        "value": "3504015",
+        "label": "Jaundiced"
+      },
+      {
+        "value": "3504017",
+        "label": "Lividity"
+      },
+      {
+        "value": "3504019",
+        "label": "Mottled"
+      },
+      {
+        "value": "3504021",
+        "label": "Normal"
+      },
+      {
+        "value": "3504023",
+        "label": "Not Done"
+      },
+      {
+        "value": "3504025",
+        "label": "Pale"
+      },
+      {
+        "value": "3504027",
+        "label": "Poor Turgor"
+      },
+      {
+        "value": "3504029",
+        "label": "Red (Erythematous)"
+      },
+      {
+        "value": "3504031",
+        "label": "Tenting"
+      },
+      {
+        "value": "3504033",
+        "label": "Warm"
+      },
+      {
+        "value": "3504035",
+        "label": "Capillary Nail Bed Refill less than 2 seconds"
+      },
+      {
+        "value": "3504037",
+        "label": "Capillary Nail Bed Refill 2-4 seconds"
+      },
+      {
+        "value": "3504039",
+        "label": "Capillary Nail Bed Refill more than 4 seconds"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.05": {
+    "id": "eExam.05",
+    "name": "Head Assessment",
+    "definition": "The assessment findings associated with the patient's head.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "HeadAssessment",
+    "options": [
+      {
+        "value": "3505001",
+        "label": "Abrasion"
+      },
+      {
+        "value": "3505003",
+        "label": "Avulsion"
+      },
+      {
+        "value": "3505005",
+        "label": "Bleeding Controlled"
+      },
+      {
+        "value": "3505007",
+        "label": "Bleeding Uncontrolled"
+      },
+      {
+        "value": "3505009",
+        "label": "Burn-Blistering"
+      },
+      {
+        "value": "3505011",
+        "label": "Burn-Charring"
+      },
+      {
+        "value": "3505013",
+        "label": "Burn-Redness"
+      },
+      {
+        "value": "3505015",
+        "label": "Burn-White/Waxy"
+      },
+      {
+        "value": "3505017",
+        "label": "Decapitation"
+      },
+      {
+        "value": "3505019",
+        "label": "Deformity"
+      },
+      {
+        "value": "3505021",
+        "label": "Drainage"
+      },
+      {
+        "value": "3505023",
+        "label": "Foreign Body"
+      },
+      {
+        "value": "3505029",
+        "label": "Laceration"
+      },
+      {
+        "value": "3505031",
+        "label": "Mass/Lesion"
+      },
+      {
+        "value": "3505033",
+        "label": "Normal"
+      },
+      {
+        "value": "3505035",
+        "label": "Not Done"
+      },
+      {
+        "value": "3505037",
+        "label": "Pain"
+      },
+      {
+        "value": "3505039",
+        "label": "Puncture/Stab Wound"
+      },
+      {
+        "value": "3505045",
+        "label": "Gunshot Wound"
+      },
+      {
+        "value": "3505047",
+        "label": "Crush Injury"
+      },
+      {
+        "value": "3505049",
+        "label": "Swelling"
+      },
+      {
+        "value": "3505051",
+        "label": "Contusion"
+      },
+      {
+        "value": "3505053",
+        "label": "Tenderness"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.06": {
+    "id": "eExam.06",
+    "name": "Face Assessment",
+    "definition": "The assessment findings associated with the patient's face.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "FaceAssessment",
+    "options": [
+      {
+        "value": "3506001",
+        "label": "Abrasion"
+      },
+      {
+        "value": "3506003",
+        "label": "Asymmetric Smile or Droop"
+      },
+      {
+        "value": "3506005",
+        "label": "Avulsion"
+      },
+      {
+        "value": "3506007",
+        "label": "Bleeding Controlled"
+      },
+      {
+        "value": "3506009",
+        "label": "Bleeding Uncontrolled"
+      },
+      {
+        "value": "3506011",
+        "label": "Burn-Blistering"
+      },
+      {
+        "value": "3506013",
+        "label": "Burn-Charring"
+      },
+      {
+        "value": "3506015",
+        "label": "Burn-Redness"
+      },
+      {
+        "value": "3506017",
+        "label": "Burn-White/Waxy"
+      },
+      {
+        "value": "3506021",
+        "label": "Deformity"
+      },
+      {
+        "value": "3506023",
+        "label": "Drainage"
+      },
+      {
+        "value": "3506025",
+        "label": "Foreign Body"
+      },
+      {
+        "value": "3506031",
+        "label": "Laceration"
+      },
+      {
+        "value": "3506033",
+        "label": "Mass/Lesion"
+      },
+      {
+        "value": "3506035",
+        "label": "Normal"
+      },
+      {
+        "value": "3506037",
+        "label": "Not Done"
+      },
+      {
+        "value": "3506039",
+        "label": "Pain"
+      },
+      {
+        "value": "3506041",
+        "label": "Puncture/Stab Wound"
+      },
+      {
+        "value": "3506047",
+        "label": "Gunshot Wound"
+      },
+      {
+        "value": "3506049",
+        "label": "Crush Injury"
+      },
+      {
+        "value": "3506051",
+        "label": "Tenderness"
+      },
+      {
+        "value": "3506053",
+        "label": "Swelling"
+      },
+      {
+        "value": "3506055",
+        "label": "Contusion"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.07": {
+    "id": "eExam.07",
+    "name": "Neck Assessment",
+    "definition": "The assessment findings associated with the patient's neck.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "NeckAssessment",
+    "options": [
+      {
+        "value": "3507001",
+        "label": "Abrasion"
+      },
+      {
+        "value": "3507003",
+        "label": "Avulsion"
+      },
+      {
+        "value": "3507005",
+        "label": "Bleeding Controlled"
+      },
+      {
+        "value": "3507007",
+        "label": "Bleeding Uncontrolled"
+      },
+      {
+        "value": "3507009",
+        "label": "Burn-Blistering"
+      },
+      {
+        "value": "3507011",
+        "label": "Burn-Charring"
+      },
+      {
+        "value": "3507013",
+        "label": "Burn-Redness"
+      },
+      {
+        "value": "3507015",
+        "label": "Burn-White/Waxy"
+      },
+      {
+        "value": "3507017",
+        "label": "Decapitation"
+      },
+      {
+        "value": "3507019",
+        "label": "Foreign Body"
+      },
+      {
+        "value": "3507025",
+        "label": "JVD"
+      },
+      {
+        "value": "3507027",
+        "label": "Laceration"
+      },
+      {
+        "value": "3507029",
+        "label": "Normal"
+      },
+      {
+        "value": "3507031",
+        "label": "Not Done"
+      },
+      {
+        "value": "3507033",
+        "label": "Pain"
+      },
+      {
+        "value": "3507035",
+        "label": "Puncture/Stab Wound"
+      },
+      {
+        "value": "3507037",
+        "label": "Stridor"
+      },
+      {
+        "value": "3507039",
+        "label": "Subcutaneous Air"
+      },
+      {
+        "value": "3507045",
+        "label": "Tracheal Deviation-Left"
+      },
+      {
+        "value": "3507047",
+        "label": "Tracheal Deviation-Right"
+      },
+      {
+        "value": "3507049",
+        "label": "Gunshot Wound"
+      },
+      {
+        "value": "3507051",
+        "label": "Crush Injury"
+      },
+      {
+        "value": "3507053",
+        "label": "Swelling"
+      },
+      {
+        "value": "3507055",
+        "label": "Contusion"
+      },
+      {
+        "value": "3507057",
+        "label": "Deformity"
+      },
+      {
+        "value": "3507059",
+        "label": "Tenderness"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.09": {
+    "id": "eExam.09",
+    "name": "Heart Assessment",
+    "definition": "The assessment findings associated with the patient's heart.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "HeartAssessment",
+    "options": [
+      {
+        "value": "3509001",
+        "label": "Clicks"
+      },
+      {
+        "value": "3509003",
+        "label": "Heart Sounds Decreased"
+      },
+      {
+        "value": "3509005",
+        "label": "Murmur-Diastolic"
+      },
+      {
+        "value": "3509007",
+        "label": "Murmur-Systolic"
+      },
+      {
+        "value": "3509009",
+        "label": "Normal"
+      },
+      {
+        "value": "3509011",
+        "label": "Not Done"
+      },
+      {
+        "value": "3509013",
+        "label": "Rubs"
+      },
+      {
+        "value": "3509015",
+        "label": "S1"
+      },
+      {
+        "value": "3509017",
+        "label": "S2"
+      },
+      {
+        "value": "3509019",
+        "label": "S3"
+      },
+      {
+        "value": "3509021",
+        "label": "S4"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.10": {
+    "id": "eExam.10",
+    "name": "Abdominal Assessment Finding Location",
+    "definition": "The location of the patient's abdomen assessment findings.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "AbdominalExamFindingLocation",
+    "options": [
+      {
+        "value": "3510001",
+        "label": "Generalized"
+      },
+      {
+        "value": "3510003",
+        "label": "Left Lower Quadrant"
+      },
+      {
+        "value": "3510005",
+        "label": "Left Upper Quadrant"
+      },
+      {
+        "value": "3510007",
+        "label": "Periumbilical"
+      },
+      {
+        "value": "3510009",
+        "label": "Right Lower Quadrant"
+      },
+      {
+        "value": "3510011",
+        "label": "Right Upper Quadrant"
+      },
+      {
+        "value": "3510013",
+        "label": "Epigastric"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.11": {
+    "id": "eExam.11",
+    "name": "Abdomen Assessment",
+    "definition": "The assessment findings associated with the patient's abdomen.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "AbdomenAssessment",
+    "options": [
+      {
+        "value": "3511001",
+        "label": "Abrasion"
+      },
+      {
+        "value": "3511003",
+        "label": "Avulsion"
+      },
+      {
+        "value": "3511005",
+        "label": "Bleeding Controlled"
+      },
+      {
+        "value": "3511007",
+        "label": "Bleeding Uncontrolled"
+      },
+      {
+        "value": "3511009",
+        "label": "Bowel Sounds-Absent"
+      },
+      {
+        "value": "3511011",
+        "label": "Bowel Sounds-Present"
+      },
+      {
+        "value": "3511013",
+        "label": "Burn-Blistering"
+      },
+      {
+        "value": "3511015",
+        "label": "Burn-Charring"
+      },
+      {
+        "value": "3511017",
+        "label": "Burn-Redness"
+      },
+      {
+        "value": "3511019",
+        "label": "Burn-White/Waxy"
+      },
+      {
+        "value": "3511021",
+        "label": "Distention"
+      },
+      {
+        "value": "3511023",
+        "label": "Foreign Body"
+      },
+      {
+        "value": "3511025",
+        "label": "Guarding"
+      },
+      {
+        "value": "3511031",
+        "label": "Laceration"
+      },
+      {
+        "value": "3511033",
+        "label": "Mass/Lesion"
+      },
+      {
+        "value": "3511035",
+        "label": "Mass-Pulsating"
+      },
+      {
+        "value": "3511037",
+        "label": "Normal"
+      },
+      {
+        "value": "3511039",
+        "label": "Not Done"
+      },
+      {
+        "value": "3511041",
+        "label": "Pain"
+      },
+      {
+        "value": "3511043",
+        "label": "Pregnant-Palpable Uterus"
+      },
+      {
+        "value": "3511045",
+        "label": "Puncture/Stab Wound"
+      },
+      {
+        "value": "3511051",
+        "label": "Tenderness"
+      },
+      {
+        "value": "3511053",
+        "label": "Gunshot Wound"
+      },
+      {
+        "value": "3511055",
+        "label": "Crush Injury"
+      },
+      {
+        "value": "3511057",
+        "label": "Swelling"
+      },
+      {
+        "value": "3511059",
+        "label": "Contusion"
+      },
+      {
+        "value": "3511061",
+        "label": "Deformity"
+      },
+      {
+        "value": "3511063",
+        "label": "Rebound Tenderness"
+      },
+      {
+        "value": "3511065",
+        "label": "Rigidity"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.12": {
+    "id": "eExam.12",
+    "name": "Pelvis/Genitourinary Assessment",
+    "definition": "The assessment findings associated with the patient's pelvis/genitourinary.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "GUAssessment",
+    "options": [
+      {
+        "value": "3512001",
+        "label": "Abrasion"
+      },
+      {
+        "value": "3512003",
+        "label": "Avulsion"
+      },
+      {
+        "value": "3512005",
+        "label": "Bleeding Controlled"
+      },
+      {
+        "value": "3512007",
+        "label": "Bleeding Uncontrolled"
+      },
+      {
+        "value": "3512009",
+        "label": "Bleeding-Rectal"
+      },
+      {
+        "value": "3512011",
+        "label": "Bleeding-Urethral"
+      },
+      {
+        "value": "3512013",
+        "label": "Bleeding-Vaginal"
+      },
+      {
+        "value": "3512015",
+        "label": "Burn-Blistering"
+      },
+      {
+        "value": "3512017",
+        "label": "Burn-Charring"
+      },
+      {
+        "value": "3512019",
+        "label": "Burn-Redness"
+      },
+      {
+        "value": "3512021",
+        "label": "Burn-White/Waxy"
+      },
+      {
+        "value": "3512023",
+        "label": "Deformity"
+      },
+      {
+        "value": "3512025",
+        "label": "Foreign Body"
+      },
+      {
+        "value": "3512027",
+        "label": "Genital Injury"
+      },
+      {
+        "value": "3512033",
+        "label": "Laceration"
+      },
+      {
+        "value": "3512035",
+        "label": "Mass/Lesion"
+      },
+      {
+        "value": "3512037",
+        "label": "Normal"
+      },
+      {
+        "value": "3512039",
+        "label": "Not Done"
+      },
+      {
+        "value": "3512041",
+        "label": "Pain"
+      },
+      {
+        "value": "3512043",
+        "label": "Pelvic Fracture"
+      },
+      {
+        "value": "3512045",
+        "label": "Pelvic Instability"
+      },
+      {
+        "value": "3512047",
+        "label": "Penile Priapism/Erection"
+      },
+      {
+        "value": "3512049",
+        "label": "Pregnant-Crowning"
+      },
+      {
+        "value": "3512051",
+        "label": "Puncture/Stab Wound"
+      },
+      {
+        "value": "3512057",
+        "label": "Tenderness"
+      },
+      {
+        "value": "3512059",
+        "label": "Gunshot Wound"
+      },
+      {
+        "value": "3512061",
+        "label": "Crush Injury"
+      },
+      {
+        "value": "3512063",
+        "label": "Swelling"
+      },
+      {
+        "value": "3512065",
+        "label": "Contusion"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.13": {
+    "id": "eExam.13",
+    "name": "Back and Spine Assessment Finding Location",
+    "definition": "The location of the patient's back and spine assessment findings.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "BackAndSpineAssessmentLocation",
+    "options": [
+      {
+        "value": "3513001",
+        "label": "Back-General"
+      },
+      {
+        "value": "3513003",
+        "label": "Cervical-Left"
+      },
+      {
+        "value": "3513005",
+        "label": "Cervical-Midline"
+      },
+      {
+        "value": "3513007",
+        "label": "Cervical-Right"
+      },
+      {
+        "value": "3513009",
+        "label": "Lumbar-Left"
+      },
+      {
+        "value": "3513011",
+        "label": "Lumbar-Midline"
+      },
+      {
+        "value": "3513013",
+        "label": "Lumbar-Right"
+      },
+      {
+        "value": "3513015",
+        "label": "Thoracic-Left"
+      },
+      {
+        "value": "3513017",
+        "label": "Thoracic-Midline"
+      },
+      {
+        "value": "3513019",
+        "label": "Thoracic-Right"
+      },
+      {
+        "value": "3513021",
+        "label": "Sacral-Left"
+      },
+      {
+        "value": "3513023",
+        "label": "Sacral-Midline"
+      },
+      {
+        "value": "3513025",
+        "label": "Sacral-Right"
+      },
+      {
+        "value": "3513029",
+        "label": "Flank-Left"
+      },
+      {
+        "value": "3513031",
+        "label": "Flank-Right"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.14": {
+    "id": "eExam.14",
+    "name": "Back and Spine Assessment",
+    "definition": "The assessment findings associated with the patient's spine (Cervical, Thoracic, Lumbar, and Sacral) and back exam.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "BackAndSpineAssessment",
+    "options": [
+      {
+        "value": "3514001",
+        "label": "Abrasion"
+      },
+      {
+        "value": "3514003",
+        "label": "Avulsion"
+      },
+      {
+        "value": "3514005",
+        "label": "Bleeding Controlled"
+      },
+      {
+        "value": "3514007",
+        "label": "Bleeding Uncontrolled"
+      },
+      {
+        "value": "3514009",
+        "label": "Burn-Blistering"
+      },
+      {
+        "value": "3514011",
+        "label": "Burn-Charring"
+      },
+      {
+        "value": "3514013",
+        "label": "Burn-Redness"
+      },
+      {
+        "value": "3514015",
+        "label": "Burn-White/Waxy"
+      },
+      {
+        "value": "3514017",
+        "label": "Deformity"
+      },
+      {
+        "value": "3514019",
+        "label": "Foreign Body"
+      },
+      {
+        "value": "3514025",
+        "label": "Laceration"
+      },
+      {
+        "value": "3514027",
+        "label": "Normal"
+      },
+      {
+        "value": "3514029",
+        "label": "Not Done"
+      },
+      {
+        "value": "3514031",
+        "label": "Pain"
+      },
+      {
+        "value": "3514033",
+        "label": "Pain with Range of Motion"
+      },
+      {
+        "value": "3514035",
+        "label": "Puncture/Stab Wound"
+      },
+      {
+        "value": "3514041",
+        "label": "Tenderness Costovertebral Angle"
+      },
+      {
+        "value": "3514043",
+        "label": "Tenderness Midline Spinous Process"
+      },
+      {
+        "value": "3514045",
+        "label": "Tenderness Paraspinous"
+      },
+      {
+        "value": "3514047",
+        "label": "Gunshot Wound"
+      },
+      {
+        "value": "3514049",
+        "label": "Crush Injury"
+      },
+      {
+        "value": "3514051",
+        "label": "Swelling"
+      },
+      {
+        "value": "3514053",
+        "label": "Contusion"
+      },
+      {
+        "value": "3514055",
+        "label": "Tenderness"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.15": {
+    "id": "eExam.15",
+    "name": "Extremity Assessment Finding Location",
+    "definition": "The location of the patient's extremity assessment findings.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ExtremityAssessmentLocation",
+    "options": [
+      {
+        "value": "3515001",
+        "label": "Ankle-Left"
+      },
+      {
+        "value": "3515003",
+        "label": "Ankle-Right"
+      },
+      {
+        "value": "3515005",
+        "label": "Arm-Upper-Left"
+      },
+      {
+        "value": "3515007",
+        "label": "Arm-Upper-Right"
+      },
+      {
+        "value": "3515009",
+        "label": "Elbow-Left"
+      },
+      {
+        "value": "3515011",
+        "label": "Elbow-Right"
+      },
+      {
+        "value": "3515013",
+        "label": "Finger-2nd (Index)-Left"
+      },
+      {
+        "value": "3515015",
+        "label": "Finger-2nd (Index)-Right"
+      },
+      {
+        "value": "3515017",
+        "label": "Finger-3rd (Middle)-Left"
+      },
+      {
+        "value": "3515019",
+        "label": "Finger-3rd (Middle)-Right"
+      },
+      {
+        "value": "3515021",
+        "label": "Finger-4th (Ring)-Left"
+      },
+      {
+        "value": "3515023",
+        "label": "Finger-4th (Ring)-Right"
+      },
+      {
+        "value": "3515025",
+        "label": "Finger-5th (Smallest)-Left"
+      },
+      {
+        "value": "3515027",
+        "label": "Finger-5th (Smallest)-Right"
+      },
+      {
+        "value": "3515029",
+        "label": "Foot-Dorsal-Left"
+      },
+      {
+        "value": "3515031",
+        "label": "Foot-Dorsal-Right"
+      },
+      {
+        "value": "3515033",
+        "label": "Foot-Plantar-Left"
+      },
+      {
+        "value": "3515035",
+        "label": "Foot-Plantar-Right"
+      },
+      {
+        "value": "3515037",
+        "label": "Arm-Lower-Left"
+      },
+      {
+        "value": "3515039",
+        "label": "Arm-Lower-Right"
+      },
+      {
+        "value": "3515041",
+        "label": "Hand-Dorsal-Left"
+      },
+      {
+        "value": "3515043",
+        "label": "Hand-Dorsal-Right"
+      },
+      {
+        "value": "3515045",
+        "label": "Hand-Palm-Left"
+      },
+      {
+        "value": "3515047",
+        "label": "Hand-Palm-Right"
+      },
+      {
+        "value": "3515049",
+        "label": "Hip-Left"
+      },
+      {
+        "value": "3515051",
+        "label": "Hip-Right"
+      },
+      {
+        "value": "3515053",
+        "label": "Knee-Left"
+      },
+      {
+        "value": "3515055",
+        "label": "Knee-Right"
+      },
+      {
+        "value": "3515057",
+        "label": "Leg-Lower-Left"
+      },
+      {
+        "value": "3515059",
+        "label": "Leg-Lower-Right"
+      },
+      {
+        "value": "3515061",
+        "label": "Leg-Upper-Left"
+      },
+      {
+        "value": "3515063",
+        "label": "Leg-Upper-Right"
+      },
+      {
+        "value": "3515065",
+        "label": "Shoulder-Left"
+      },
+      {
+        "value": "3515067",
+        "label": "Shoulder-Right"
+      },
+      {
+        "value": "3515069",
+        "label": "Thumb-Left"
+      },
+      {
+        "value": "3515071",
+        "label": "Thumb-Right"
+      },
+      {
+        "value": "3515073",
+        "label": "Toe-1st (Big)-Left"
+      },
+      {
+        "value": "3515075",
+        "label": "Toe-1st (Big)-Right"
+      },
+      {
+        "value": "3515077",
+        "label": "Toe-2nd-Left"
+      },
+      {
+        "value": "3515079",
+        "label": "Toe-2nd-Right"
+      },
+      {
+        "value": "3515081",
+        "label": "Toe-3rd-Left"
+      },
+      {
+        "value": "3515083",
+        "label": "Toe-3rd-Right"
+      },
+      {
+        "value": "3515085",
+        "label": "Toe-4th-Left"
+      },
+      {
+        "value": "3515087",
+        "label": "Toe-4th-Right"
+      },
+      {
+        "value": "3515089",
+        "label": "Toe-5th (Smallest)-Left"
+      },
+      {
+        "value": "3515091",
+        "label": "Toe-5th (Smallest)-Right"
+      },
+      {
+        "value": "3515093",
+        "label": "Wrist-Left"
+      },
+      {
+        "value": "3515095",
+        "label": "Wrist-Right"
+      },
+      {
+        "value": "3515097",
+        "label": "Arm-Whole Arm and Hand-Left"
+      },
+      {
+        "value": "3515099",
+        "label": "Arm-Whole Arm and Hand-Right"
+      },
+      {
+        "value": "3515101",
+        "label": "Hand-Whole Hand-Left"
+      },
+      {
+        "value": "3515103",
+        "label": "Hand-Whole Hand-Right"
+      },
+      {
+        "value": "3515105",
+        "label": "Leg-Whole Leg-Left"
+      },
+      {
+        "value": "3515107",
+        "label": "Leg-Whole Leg-Right"
+      },
+      {
+        "value": "3515109",
+        "label": "Foot-Whole Foot-Left"
+      },
+      {
+        "value": "3515111",
+        "label": "Foot-Whole Foot-Right"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.16": {
+    "id": "eExam.16",
+    "name": "Extremities Assessment",
+    "definition": "The assessment findings associated with the patient's extremities.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "ExtremitiesAssessment",
+    "options": [
+      {
+        "value": "3516001",
+        "label": "Abrasion"
+      },
+      {
+        "value": "3516003",
+        "label": "Amputation-Acute"
+      },
+      {
+        "value": "3516005",
+        "label": "Amputation-Previous"
+      },
+      {
+        "value": "3516007",
+        "label": "Avulsion"
+      },
+      {
+        "value": "3516009",
+        "label": "Bleeding Controlled"
+      },
+      {
+        "value": "3516011",
+        "label": "Bleeding Uncontrolled"
+      },
+      {
+        "value": "3516013",
+        "label": "Burn-Blistering"
+      },
+      {
+        "value": "3516015",
+        "label": "Burn-Charring"
+      },
+      {
+        "value": "3516017",
+        "label": "Burn-Redness"
+      },
+      {
+        "value": "3516019",
+        "label": "Burn-White/Waxy"
+      },
+      {
+        "value": "3516021",
+        "label": "Clubbing (of fingers)"
+      },
+      {
+        "value": "3516023",
+        "label": "Crush Injury"
+      },
+      {
+        "value": "3516025",
+        "label": "Deformity"
+      },
+      {
+        "value": "3516027",
+        "label": "Dislocation"
+      },
+      {
+        "value": "3516029",
+        "label": "Edema"
+      },
+      {
+        "value": "3516031",
+        "label": "Foreign Body"
+      },
+      {
+        "value": "3516033",
+        "label": "Fracture-Closed"
+      },
+      {
+        "value": "3516035",
+        "label": "Fracture-Open"
+      },
+      {
+        "value": "3516041",
+        "label": "Laceration"
+      },
+      {
+        "value": "3516043",
+        "label": "Motor Function-Abnormal/Weakness"
+      },
+      {
+        "value": "3516045",
+        "label": "Motor Function-Absent"
+      },
+      {
+        "value": "3516047",
+        "label": "Motor Function-Normal"
+      },
+      {
+        "value": "3516049",
+        "label": "Normal"
+      },
+      {
+        "value": "3516051",
+        "label": "Not Done"
+      },
+      {
+        "value": "3516053",
+        "label": "Pain"
+      },
+      {
+        "value": "3516055",
+        "label": "Paralysis"
+      },
+      {
+        "value": "3516057",
+        "label": "Pulse-Abnormal"
+      },
+      {
+        "value": "3516059",
+        "label": "Pulse-Absent"
+      },
+      {
+        "value": "3516061",
+        "label": "Pulse-Normal"
+      },
+      {
+        "value": "3516063",
+        "label": "Puncture/Stab Wound"
+      },
+      {
+        "value": "3516065",
+        "label": "Sensation-Abnormal"
+      },
+      {
+        "value": "3516067",
+        "label": "Sensation-Absent"
+      },
+      {
+        "value": "3516069",
+        "label": "Sensation-Normal"
+      },
+      {
+        "value": "3516075",
+        "label": "Tenderness"
+      },
+      {
+        "value": "3516077",
+        "label": "Gunshot Wound"
+      },
+      {
+        "value": "3516079",
+        "label": "Swelling"
+      },
+      {
+        "value": "3516081",
+        "label": "Contusion"
+      },
+      {
+        "value": "3516083",
+        "label": "Arm Drift"
+      },
+      {
+        "value": "3516085",
+        "label": "Cool/Cold to Touch"
+      },
+      {
+        "value": "3516087",
+        "label": "Cyanosis"
+      },
+      {
+        "value": "3516089",
+        "label": "Erythema/Flushing"
+      },
+      {
+        "value": "3516091",
+        "label": "Hot/Warm to Touch"
+      },
+      {
+        "value": "3516093",
+        "label": "Lividity"
+      },
+      {
+        "value": "3516095",
+        "label": "Mottled"
+      },
+      {
+        "value": "3516097",
+        "label": "Pale"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.17": {
+    "id": "eExam.17",
+    "name": "Eye Assessment Finding Location",
+    "definition": "The location of the patient's eye assessment findings.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "EyesAssessmentLocation",
+    "options": [
+      {
+        "value": "3517001",
+        "label": "Bilateral"
+      },
+      {
+        "value": "3517003",
+        "label": "Left"
+      },
+      {
+        "value": "3517005",
+        "label": "Right"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.18": {
+    "id": "eExam.18",
+    "name": "Eye Assessment",
+    "definition": "The assessment findings of the patient's eye examination.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "EyesAssessment",
+    "options": [
+      {
+        "value": "3518001",
+        "label": "1-mm"
+      },
+      {
+        "value": "3518003",
+        "label": "2-mm"
+      },
+      {
+        "value": "3518005",
+        "label": "3-mm"
+      },
+      {
+        "value": "3518007",
+        "label": "4-mm"
+      },
+      {
+        "value": "3518009",
+        "label": "5-mm"
+      },
+      {
+        "value": "3518011",
+        "label": "6-mm"
+      },
+      {
+        "value": "3518013",
+        "label": "7-mm"
+      },
+      {
+        "value": "3518015",
+        "label": "8-mm or >"
+      },
+      {
+        "value": "3518017",
+        "label": "Blind"
+      },
+      {
+        "value": "3518019",
+        "label": "Cataract Present"
+      },
+      {
+        "value": "3518021",
+        "label": "Clouded"
+      },
+      {
+        "value": "3518023",
+        "label": "Deformity"
+      },
+      {
+        "value": "3518025",
+        "label": "Dysconjugate Gaze"
+      },
+      {
+        "value": "3518027",
+        "label": "Foreign Body"
+      },
+      {
+        "value": "3518029",
+        "label": "Glaucoma Present"
+      },
+      {
+        "value": "3518031",
+        "label": "Hyphema"
+      },
+      {
+        "value": "3518033",
+        "label": "Jaundiced Sclera"
+      },
+      {
+        "value": "3518035",
+        "label": "Missing"
+      },
+      {
+        "value": "3518037",
+        "label": "Non-Reactive"
+      },
+      {
+        "value": "3518039",
+        "label": "Not Done"
+      },
+      {
+        "value": "3518041",
+        "label": "Non-Reactive Prosthetic"
+      },
+      {
+        "value": "3518043",
+        "label": "Nystagmus Noted"
+      },
+      {
+        "value": "3518045",
+        "label": "Open Globe"
+      },
+      {
+        "value": "3518047",
+        "label": "PERRL"
+      },
+      {
+        "value": "3518049",
+        "label": "Pupil-Irregular/Teardrop"
+      },
+      {
+        "value": "3518051",
+        "label": "Reactive"
+      },
+      {
+        "value": "3518053",
+        "label": "Sluggish"
+      },
+      {
+        "value": "3518055",
+        "label": "Swelling"
+      },
+      {
+        "value": "3518057",
+        "label": "Contusion"
+      },
+      {
+        "value": "3518059",
+        "label": "Puncture/Stab Wound"
+      },
+      {
+        "value": "3518061",
+        "label": "Dilated"
+      },
+      {
+        "value": "3518063",
+        "label": "Pin Point"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.19": {
+    "id": "eExam.19",
+    "name": "Mental Status Assessment",
+    "definition": "The assessment findings of the patient's mental status examination.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "MentalStatusAssessment",
+    "options": [
+      {
+        "value": "3519001",
+        "label": "Combative"
+      },
+      {
+        "value": "3519003",
+        "label": "Confused"
+      },
+      {
+        "value": "3519005",
+        "label": "Hallucinations"
+      },
+      {
+        "value": "3519007",
+        "label": "Normal Baseline for Patient"
+      },
+      {
+        "value": "3519009",
+        "label": "Not Done"
+      },
+      {
+        "value": "3519011",
+        "label": "Oriented-Person"
+      },
+      {
+        "value": "3519013",
+        "label": "Oriented-Place"
+      },
+      {
+        "value": "3519015",
+        "label": "Oriented-Event"
+      },
+      {
+        "value": "3519017",
+        "label": "Oriented-Time"
+      },
+      {
+        "value": "3519021",
+        "label": "Unresponsive"
+      },
+      {
+        "value": "3519023",
+        "label": "Agitation"
+      },
+      {
+        "value": "3519025",
+        "label": "Somnolent"
+      },
+      {
+        "value": "3519027",
+        "label": "Stupor"
+      },
+      {
+        "value": "3519029",
+        "label": "Altered mental status, unspecified"
+      },
+      {
+        "value": "3519031",
+        "label": "Developmentally Impaired"
+      },
+      {
+        "value": "3519033",
+        "label": "Disorientation, unspecified"
+      },
+      {
+        "value": "3519035",
+        "label": "Pharmacologically Paralyzed"
+      },
+      {
+        "value": "3519037",
+        "label": "Pharmacologically Sedated"
+      },
+      {
+        "value": "3519039",
+        "label": "Psychologically Impaired"
+      },
+      {
+        "value": "3519041",
+        "label": "Slowness and poor responsiveness"
+      },
+      {
+        "value": "3519043",
+        "label": "State of emotional shock and stress, unspecified"
+      },
+      {
+        "value": "3519045",
+        "label": "Strange and inexplicable behavior"
+      },
+      {
+        "value": "3519047",
+        "label": "Uncooperative"
+      },
+      {
+        "value": "3519049",
+        "label": "Unspecified coma"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eExam.20": {
+    "id": "eExam.20",
+    "name": "Neurological Assessment",
+    "definition": "The assessment findings of the patient's neurological examination.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "NeurologicalAssessment",
+    "options": [
+      {
+        "value": "3520001",
+        "label": "Aphagia"
+      },
+      {
+        "value": "3520003",
+        "label": "Aphasia"
+      },
+      {
+        "value": "3520005",
+        "label": "Cerebellar Function-Abnormal"
+      },
+      {
+        "value": "3520007",
+        "label": "Cerebellar Function-Normal"
+      },
+      {
+        "value": "3520009",
+        "label": "Decerebrate Posturing"
+      },
+      {
+        "value": "3520011",
+        "label": "Decorticate Posturing"
+      },
+      {
+        "value": "3520013",
+        "label": "Gait-Abnormal"
+      },
+      {
+        "value": "3520015",
+        "label": "Gait-Normal"
+      },
+      {
+        "value": "3520017",
+        "label": "Hemiplegia-Left"
+      },
+      {
+        "value": "3520019",
+        "label": "Hemiplegia-Right"
+      },
+      {
+        "value": "3520021",
+        "label": "Normal Baseline for Patient"
+      },
+      {
+        "value": "3520023",
+        "label": "Not Done"
+      },
+      {
+        "value": "3520026",
+        "label": "Status Seizure"
+      },
+      {
+        "value": "3520055",
+        "label": "Other Seizures"
+      },
+      {
+        "value": "3520027",
+        "label": "Speech Normal"
+      },
+      {
+        "value": "3520029",
+        "label": "Speech Slurring"
+      },
+      {
+        "value": "3520031",
+        "label": "Strength-Asymmetric"
+      },
+      {
+        "value": "3520033",
+        "label": "Strength-Normal"
+      },
+      {
+        "value": "3520035",
+        "label": "Strength-Symmetric"
+      },
+      {
+        "value": "3520037",
+        "label": "Tremors"
+      },
+      {
+        "value": "3520039",
+        "label": "Weakness-Facial Droop-Left"
+      },
+      {
+        "value": "3520041",
+        "label": "Weakness-Facial Droop-Right"
+      },
+      {
+        "value": "3520043",
+        "label": "Weakness-Left Sided"
+      },
+      {
+        "value": "3520045",
+        "label": "Weakness-Right Sided"
+      },
+      {
+        "value": "3520051",
+        "label": "Arm Drift-Left"
+      },
+      {
+        "value": "3520053",
+        "label": "Arm Drift-Right"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801005",
+        "label": "Exam Finding Not Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eVitals.11": {
+    "id": "eVitals.11",
+    "name": "Method of Heart Rate Measurement",
+    "definition": "The method in which the Heart Rate was measured. Values include auscultated, palpated, electronic monitor.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "MethodMeasureHeartRate",
+    "options": [
+      {
+        "value": "3311001",
+        "label": "Auscultated"
+      },
+      {
+        "value": "3311003",
+        "label": "Doppler"
+      },
+      {
+        "value": "3311005",
+        "label": "Electronic Monitor - Cardiac"
+      },
+      {
+        "value": "3311007",
+        "label": "Electronic Monitor - Pulse Oximeter"
+      },
+      {
+        "value": "3311009",
+        "label": "Electronic Monitor (Other)"
+      },
+      {
+        "value": "3311011",
+        "label": "Palpated"
+      }
+    ],
+    "illinois": false
+  },
+  "eVitals.13": {
+    "id": "eVitals.13",
+    "name": "Pulse Rhythm",
+    "definition": "The clinical rhythm of the patient's pulse.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PulseRhythm",
+    "options": [
+      {
+        "value": "3313001",
+        "label": "Irregularly Irregular"
+      },
+      {
+        "value": "3313003",
+        "label": "Regular"
+      },
+      {
+        "value": "3313005",
+        "label": "Regularly Irregular"
+      }
+    ],
+    "illinois": false
+  },
+  "eVitals.15": {
+    "id": "eVitals.15",
+    "name": "Respiratory Effort",
+    "definition": "The patient's respiratory effort.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "RespiratoryEffort",
+    "options": [
+      {
+        "value": "3315001",
+        "label": "Apneic"
+      },
+      {
+        "value": "3315003",
+        "label": "Labored"
+      },
+      {
+        "value": "3315005",
+        "label": "Mechanically Assisted (BVM, CPAP, etc.)"
+      },
+      {
+        "value": "3315007",
+        "label": "Normal"
+      },
+      {
+        "value": "3315009",
+        "label": "Rapid"
+      },
+      {
+        "value": "3315011",
+        "label": "Shallow"
+      },
+      {
+        "value": "3315013",
+        "label": "Weak/Agonal"
+      }
+    ],
+    "illinois": false
+  },
+  "eVitals.24": {
+    "id": "eVitals.24",
+    "name": "Temperature",
+    "definition": "The patient's body temperature in degrees Celsius/centigrade.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "BodyTemperature",
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801019",
+        "label": "Refused"
+      },
+      {
+        "value": "8801023",
+        "label": "Unable to Complete"
+      }
+    ],
+    "minInclusive": "0",
+    "maxInclusive": "50",
+    "illinois": false
+  },
+  "eVitals.25": {
+    "id": "eVitals.25",
+    "name": "Temperature Method",
+    "definition": "The method used to obtain the patient's body temperature.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "MethodBodyTemp",
+    "options": [
+      {
+        "value": "3325001",
+        "label": "Axillary"
+      },
+      {
+        "value": "3325003",
+        "label": "Central (Venous or Arterial)"
+      },
+      {
+        "value": "3325005",
+        "label": "Esophageal"
+      },
+      {
+        "value": "3325007",
+        "label": "Oral"
+      },
+      {
+        "value": "3325009",
+        "label": "Rectal"
+      },
+      {
+        "value": "3325011",
+        "label": "Temporal Artery"
+      },
+      {
+        "value": "3325013",
+        "label": "Tympanic"
+      },
+      {
+        "value": "3325015",
+        "label": "Urinary Catheter"
+      },
+      {
+        "value": "3325017",
+        "label": "Skin Probe"
+      }
+    ],
+    "illinois": false
+  },
+  "eVitals.28": {
+    "id": "eVitals.28",
+    "name": "Pain Scale Type",
+    "definition": "The type of pain scale used.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "TypeOfPainScale",
+    "options": [
+      {
+        "value": "3328001",
+        "label": "FLACC (Face, Legs, Activity, Cry, Consolability)"
+      },
+      {
+        "value": "3328003",
+        "label": "Numeric (0-10)"
+      },
+      {
+        "value": "3328005",
+        "label": "Other"
+      },
+      {
+        "value": "3328007",
+        "label": "Wong-Baker (FACES)"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eSituation.05": {
+    "id": "eSituation.05",
+    "name": "Duration of Complaint",
+    "definition": "The duration of the complaint.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "DurationComplaint",
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "minInclusive": "1",
+    "maxInclusive": "365",
+    "illinois": false
+  },
+  "eSituation.06": {
+    "id": "eSituation.06",
+    "name": "Time Units of Duration of Complaint",
+    "definition": "The time units of the duration of the patient's complaint.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "TimeUnitsOfChiefComplaint",
+    "options": [
+      {
+        "value": "2806001",
+        "label": "Seconds"
+      },
+      {
+        "value": "2806003",
+        "label": "Minutes"
+      },
+      {
+        "value": "2806005",
+        "label": "Hours"
+      },
+      {
+        "value": "2806007",
+        "label": "Days"
+      },
+      {
+        "value": "2806009",
+        "label": "Weeks"
+      },
+      {
+        "value": "2806011",
+        "label": "Months"
+      },
+      {
+        "value": "2806013",
+        "label": "Years"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eInjury.02": {
+    "id": "eInjury.02",
+    "name": "Mechanism of Injury",
+    "definition": "The mechanism of the event which caused the injury.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": true,
+    "nillable": true,
+    "dataType": "MechanismOfInjury",
+    "options": [
+      {
+        "value": "2902001",
+        "label": "Blunt"
+      },
+      {
+        "value": "2902003",
+        "label": "Burn"
+      },
+      {
+        "value": "2902005",
+        "label": "Other"
+      },
+      {
+        "value": "2902007",
+        "label": "Penetrating"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eInjury.08": {
+    "id": "eInjury.08",
+    "name": "Airbag Deployment",
+    "definition": "Indication of Airbag Deployment.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "AirbagDeployment",
+    "options": [
+      {
+        "value": "2908001",
+        "label": "Airbag Deployed Front"
+      },
+      {
+        "value": "2908003",
+        "label": "Airbag Deployed Side"
+      },
+      {
+        "value": "2908005",
+        "label": "Airbag Deployed Other (knee, air belt, etc.)"
+      },
+      {
+        "value": "2908007",
+        "label": "No Airbag Deployed"
+      },
+      {
+        "value": "2908009",
+        "label": "No Airbag Present"
+      }
+    ],
+    "illinois": false
+  },
+  "eArrest.10": {
+    "id": "eArrest.10",
+    "name": "Therapeutic Hypothermia by EMS",
+    "definition": "Documentation of EMS initiation of Therapeutic Hypothermia.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "YesNoValues",
+    "options": [
+      {
+        "value": "9923001",
+        "label": "No"
+      },
+      {
+        "value": "9923003",
+        "label": "Yes"
+      }
+    ],
+    "illinois": false
+  },
+  "eArrest.13": {
+    "id": "eArrest.13",
+    "name": "Neurological Outcome at Hospital Discharge",
+    "definition": "The level of cerebral performance of the patient at the time of discharge from the Hospital.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "NeurologicalOutcomeAtDischarge",
+    "options": [
+      {
+        "value": "3013001",
+        "label": "CPC 1 Good Cerebral Performance"
+      },
+      {
+        "value": "3013003",
+        "label": "CPC 2 Moderate Cerebral Disability"
+      },
+      {
+        "value": "3013005",
+        "label": "CPC 3 Severe Cerebral Disability"
+      },
+      {
+        "value": "3013007",
+        "label": "CPC 4 Coma or Vegetative State"
+      }
+    ],
+    "illinois": false
+  },
+  "eArrest.15": {
+    "id": "eArrest.15",
+    "name": "Date/Time Resuscitation Discontinued",
+    "definition": "The date/time resuscitation was discontinued.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "DateTimeType",
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.\\d+)?(\\+|-)[0-9]{2}:[0-9]{2}",
+    "minInclusive": "1950-01-01T00:00:00-00:00",
+    "maxInclusive": "2050-01-01T00:00:00-00:00",
+    "illinois": false
+  },
+  "eArrest.19": {
+    "id": "eArrest.19",
+    "name": "Date/Time of Initial CPR",
+    "definition": "The initial date and time that CPR was started by anyone.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "DateTimeType",
+    "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.\\d+)?(\\+|-)[0-9]{2}:[0-9]{2}",
+    "minInclusive": "1950-01-01T00:00:00-00:00",
+    "maxInclusive": "2050-01-01T00:00:00-00:00",
+    "illinois": false
+  },
+  "eMedications.09": {
+    "id": "eMedications.09",
+    "name": "Medication Crew (Healthcare Professionals) ID",
+    "definition": "The statewide assigned ID number of the EMS crew member giving the treatment to the patient.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "CrewMemberID",
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "minLength": "2",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "eMedications.12": {
+    "id": "eMedications.12",
+    "name": "Medication Authorizing Physician",
+    "definition": "The name of the authorizing physician ordering the medication administration if the order was provided by any manner other than protocol (standing order) in eMedications.11.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonName",
+    "minLength": "1",
+    "maxLength": "255",
+    "illinois": false
+  },
+  "eProcedures.04": {
+    "id": "eProcedures.04",
+    "name": "Size of Procedure Equipment",
+    "definition": "The size of the equipment used in the procedure on the patient.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "SizeOfProcedureEquipment",
+    "minLength": "1",
+    "maxLength": "20",
+    "illinois": false
+  },
+  "eProcedures.09": {
+    "id": "eProcedures.09",
+    "name": "Procedure Crew Members ID",
+    "definition": "The statewide assigned ID number of the EMS crew member performing the procedure on the patient.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "CrewMemberID",
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "minLength": "2",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "eProcedures.12": {
+    "id": "eProcedures.12",
+    "name": "Procedure Authorizing Physician",
+    "definition": "The name of the authorizing physician ordering the procedure, if the order was provided by any manner other than protocol (standing order) in eProcedures.11.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonName",
+    "minLength": "1",
+    "maxLength": "255",
+    "illinois": false
+  },
+  "eProcedures.13": {
+    "id": "eProcedures.13",
+    "name": "Vascular Access Location",
+    "definition": "The location of the vascular access site attempt on the patient, if applicable.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "VascularAccessLocation",
+    "options": [
+      {
+        "value": "3913001",
+        "label": "Antecubital-Left"
+      },
+      {
+        "value": "3913003",
+        "label": "Antecubital-Right"
+      },
+      {
+        "value": "3913005",
+        "label": "External Jugular-Left"
+      },
+      {
+        "value": "3913007",
+        "label": "External Jugular-Right"
+      },
+      {
+        "value": "3913009",
+        "label": "Femoral-Left IV"
+      },
+      {
+        "value": "3913011",
+        "label": "Femoral-Right IV"
+      },
+      {
+        "value": "3913013",
+        "label": "Foot-Right"
+      },
+      {
+        "value": "3913015",
+        "label": "Foot-Left"
+      },
+      {
+        "value": "3913017",
+        "label": "Forearm-Left"
+      },
+      {
+        "value": "3913019",
+        "label": "Forearm-Right"
+      },
+      {
+        "value": "3913021",
+        "label": "Hand-Left"
+      },
+      {
+        "value": "3913023",
+        "label": "Hand-Right"
+      },
+      {
+        "value": "3913025",
+        "label": "Internal Jugular-Left"
+      },
+      {
+        "value": "3913027",
+        "label": "Internal Jugular-Right"
+      },
+      {
+        "value": "3913029",
+        "label": "IO-Iliac Crest-Left"
+      },
+      {
+        "value": "3913031",
+        "label": "IO-Iliac Crest-Right"
+      },
+      {
+        "value": "3913033",
+        "label": "IO-Femoral-Left Distal"
+      },
+      {
+        "value": "3913035",
+        "label": "IO-Femoral-Right Distal"
+      },
+      {
+        "value": "3913037",
+        "label": "IO-Humeral-Left"
+      },
+      {
+        "value": "3913039",
+        "label": "IO-Humeral-Right"
+      },
+      {
+        "value": "3913041",
+        "label": "IO-Tibia-Left Distal"
+      },
+      {
+        "value": "3913043",
+        "label": "IO-Sternum"
+      },
+      {
+        "value": "3913045",
+        "label": "IO-Tibia-Right Distal"
+      },
+      {
+        "value": "3913047",
+        "label": "IO-Tibia-Left Proximal"
+      },
+      {
+        "value": "3913049",
+        "label": "IO-Tibia-Right Proximal"
+      },
+      {
+        "value": "3913051",
+        "label": "Lower Extremity-Left"
+      },
+      {
+        "value": "3913053",
+        "label": "Lower Extremity-Right"
+      },
+      {
+        "value": "3913055",
+        "label": "Other Peripheral"
+      },
+      {
+        "value": "3913057",
+        "label": "Other Central (PICC, Portacath, etc.)"
+      },
+      {
+        "value": "3913059",
+        "label": "Scalp"
+      },
+      {
+        "value": "3913061",
+        "label": "Subclavian-Left"
+      },
+      {
+        "value": "3913063",
+        "label": "Subclavian-Right"
+      },
+      {
+        "value": "3913065",
+        "label": "Umbilical"
+      },
+      {
+        "value": "3913067",
+        "label": "Venous Cutdown-Left Lower Extremity"
+      },
+      {
+        "value": "3913069",
+        "label": "Venous Cutdown-Right Lower Extremity"
+      },
+      {
+        "value": "3913071",
+        "label": "Upper Arm-Left"
+      },
+      {
+        "value": "3913073",
+        "label": "Upper Arm-Right"
+      },
+      {
+        "value": "3913075",
+        "label": "Radial-Left"
+      },
+      {
+        "value": "3913077",
+        "label": "Radial-Right"
+      },
+      {
+        "value": "3913079",
+        "label": "Wrist-Left"
+      },
+      {
+        "value": "3913081",
+        "label": "Wrist-Right"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eAirway.01": {
+    "id": "eAirway.01",
+    "name": "Indications for Invasive Airway",
+    "definition": "The clinical indication for performing invasive airway management.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": true,
+    "nillable": true,
+    "dataType": "AirwayIndications",
+    "options": [
+      {
+        "value": "4001001",
+        "label": "Adequate Airway Reflexes/Effort, Potential for Compromise"
+      },
+      {
+        "value": "4001003",
+        "label": "Airway Reflex Compromised"
+      },
+      {
+        "value": "4001005",
+        "label": "Apnea or Agonal Respirations"
+      },
+      {
+        "value": "4001007",
+        "label": "Illness Involving Airway"
+      },
+      {
+        "value": "4001009",
+        "label": "Injury Involving Airway"
+      },
+      {
+        "value": "4001011",
+        "label": "Other"
+      },
+      {
+        "value": "4001013",
+        "label": "Ventilatory Effort Compromised"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eAirway.02": {
+    "id": "eAirway.02",
+    "name": "Date/Time Airway Device Placement Confirmation",
+    "definition": "The date and time the airway device placement was confirmed.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "DateTimeType",
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.\\d+)?(\\+|-)[0-9]{2}:[0-9]{2}",
+    "minInclusive": "1950-01-01T00:00:00-00:00",
+    "maxInclusive": "2050-01-01T00:00:00-00:00",
+    "illinois": false
+  },
+  "eAirway.03": {
+    "id": "eAirway.03",
+    "name": "Airway Device Being Confirmed",
+    "definition": "The airway device in which placement is being confirmed.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "DeviceBeingConfirmed",
+    "options": [
+      {
+        "value": "4003001",
+        "label": "Cricothyrotomy Tube"
+      },
+      {
+        "value": "4003003",
+        "label": "Endotracheal Tube"
+      },
+      {
+        "value": "4003005",
+        "label": "Other-Invasive Airway"
+      },
+      {
+        "value": "4003007",
+        "label": "SAD-Combitube"
+      },
+      {
+        "value": "4003009",
+        "label": "SAD-King"
+      },
+      {
+        "value": "4003011",
+        "label": "SAD-LMA"
+      },
+      {
+        "value": "4003013",
+        "label": "SAD-Other"
+      },
+      {
+        "value": "4003015",
+        "label": "Tracheostomy Tube"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eAirway.04": {
+    "id": "eAirway.04",
+    "name": "Airway Device Placement Confirmed Method",
+    "definition": "The method used to confirm the airway device placement.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": true,
+    "nillable": true,
+    "dataType": "DeviceConfirmedMethods",
+    "options": [
+      {
+        "value": "4004001",
+        "label": "Auscultation"
+      },
+      {
+        "value": "4004003",
+        "label": "Bulb/Syringe Aspiration"
+      },
+      {
+        "value": "4004005",
+        "label": "Colorimetric ETCO2"
+      },
+      {
+        "value": "4004007",
+        "label": "Condensation in Tube"
+      },
+      {
+        "value": "4004009",
+        "label": "Digital (Numeric) ETCO2"
+      },
+      {
+        "value": "4004011",
+        "label": "Direct Re-Visualization of Tube in Place"
+      },
+      {
+        "value": "4004013",
+        "label": "Endotracheal Tube Whistle (BAAM, etc.)"
+      },
+      {
+        "value": "4004015",
+        "label": "Other"
+      },
+      {
+        "value": "4004017",
+        "label": "Visualization of Vocal Cords"
+      },
+      {
+        "value": "4004019",
+        "label": "Waveform ETCO2"
+      },
+      {
+        "value": "4004021",
+        "label": "Chest Rise"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eAirway.05": {
+    "id": "eAirway.05",
+    "name": "Tube Depth",
+    "definition": "The measurement at the patient's teeth/lip of the tube depth in centimeters (cm) of the invasive airway placed.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "TubeDepth",
+    "minInclusive": "4",
+    "maxInclusive": "32",
+    "illinois": false
+  },
+  "eAirway.06": {
+    "id": "eAirway.06",
+    "name": "Type of Individual Confirming Airway Device Placement",
+    "definition": "The type of individual who confirmed the airway device placement.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "IndividualDetails",
+    "options": [
+      {
+        "value": "4006001",
+        "label": "Another Person on the Same Crew"
+      },
+      {
+        "value": "4006003",
+        "label": "Other"
+      },
+      {
+        "value": "4006005",
+        "label": "Person Performing Intubation"
+      },
+      {
+        "value": "4006007",
+        "label": "Receiving Air Medical/EMS Crew"
+      },
+      {
+        "value": "4006009",
+        "label": "Receiving Hospital Team"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eAirway.07": {
+    "id": "eAirway.07",
+    "name": "Crew Member ID",
+    "definition": "The statewide assigned ID number of the EMS crew member confirming the airway placement.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "CrewMemberID",
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "minLength": "2",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "eAirway.08": {
+    "id": "eAirway.08",
+    "name": "Airway Complications Encountered",
+    "definition": "The airway management complications encountered during the patient care episode.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": true,
+    "nillable": true,
+    "dataType": "ComplicationsEncountered",
+    "options": [
+      {
+        "value": "4008001",
+        "label": "Adverse Event from Facilitating Drugs"
+      },
+      {
+        "value": "4008003",
+        "label": "Bradycardia (<50)"
+      },
+      {
+        "value": "4008005",
+        "label": "Cardiac Arrest"
+      },
+      {
+        "value": "4008007",
+        "label": "Esophageal Intubation-Delayed Detection (After Tube Secured)"
+      },
+      {
+        "value": "4008009",
+        "label": "Esophageal Intubation-Detected in Emergency Department"
+      },
+      {
+        "value": "4008011",
+        "label": "Failed Intubation Effort"
+      },
+      {
+        "value": "4008013",
+        "label": "Injury or Trauma to Patient from Airway Management Effort"
+      },
+      {
+        "value": "4008015",
+        "label": "Other"
+      },
+      {
+        "value": "4008017",
+        "label": "Oxygen Desaturation (<90%)"
+      },
+      {
+        "value": "4008019",
+        "label": "Patient Vomiting/Aspiration"
+      },
+      {
+        "value": "4008021",
+        "label": "Tube Dislodged During Transport/Patient Care"
+      },
+      {
+        "value": "4008023",
+        "label": "Tube Was Not in Correct Position when EMS Crew/Team Assumed Care of the Patient"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "pertinentNegatives": [
+      {
+        "value": "8801015",
+        "label": "None Reported"
+      }
+    ],
+    "illinois": false
+  },
+  "eAirway.09": {
+    "id": "eAirway.09",
+    "name": "Suspected Reasons for Failed Airway Management",
+    "definition": "The reason(s) the airway was unable to be successfully managed.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "ReasonsForFailure",
+    "options": [
+      {
+        "value": "4009001",
+        "label": "Difficult Patient Airway Anatomy"
+      },
+      {
+        "value": "4009003",
+        "label": "ETI Attempted, but Arrived At Destination Facility Before Accomplished"
+      },
+      {
+        "value": "4009005",
+        "label": "Facial or Oral Trauma"
+      },
+      {
+        "value": "4009007",
+        "label": "Inability to Expose Vocal Cords"
+      },
+      {
+        "value": "4009009",
+        "label": "Inadequate Patient Relaxation/Presence of Protective Airway Reflexes"
+      },
+      {
+        "value": "4009011",
+        "label": "Jaw Clenched (Trismus)"
+      },
+      {
+        "value": "4009013",
+        "label": "Other"
+      },
+      {
+        "value": "4009015",
+        "label": "Poor Patient Access"
+      },
+      {
+        "value": "4009017",
+        "label": "Secretions/Blood/Vomit"
+      },
+      {
+        "value": "4009019",
+        "label": "Unable to Position or Access Patient"
+      }
+    ],
+    "illinois": false
+  },
+  "eAirway.10": {
+    "id": "eAirway.10",
+    "name": "Date/Time Decision to Manage the Patient with an Invasive Airway",
+    "definition": "The date and time the decision was made to manage the patient's airway with an invasive airway device.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "DateTimeType",
+    "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.\\d+)?(\\+|-)[0-9]{2}:[0-9]{2}",
+    "minInclusive": "1950-01-01T00:00:00-00:00",
+    "maxInclusive": "2050-01-01T00:00:00-00:00",
+    "illinois": false
+  },
+  "eAirway.11": {
+    "id": "eAirway.11",
+    "name": "Date/Time Invasive Airway Placement Attempts Abandoned",
+    "definition": "The date and time that the invasive airway attempts were abandoned for the patient.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "DateTimeType",
+    "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.\\d+)?(\\+|-)[0-9]{2}:[0-9]{2}",
+    "minInclusive": "1950-01-01T00:00:00-00:00",
+    "maxInclusive": "2050-01-01T00:00:00-00:00",
+    "illinois": false
+  },
+  "ePayment.02": {
+    "id": "ePayment.02",
+    "name": "Physician Certification Statement",
+    "definition": "Indication of whether a physician certification statement (PCS) is available documenting the medical necessity or the EMS encounter.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "YesNoUnkValues",
+    "options": [
+      {
+        "value": "9922001",
+        "label": "No"
+      },
+      {
+        "value": "9922003",
+        "label": "Unknown"
+      },
+      {
+        "value": "9922005",
+        "label": "Yes"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.03": {
+    "id": "ePayment.03",
+    "name": "Date Physician Certification Statement Signed",
+    "definition": "The date the Physician Certification Statement was signed.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "DateTimeType",
+    "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.\\d+)?(\\+|-)[0-9]{2}:[0-9]{2}",
+    "minInclusive": "1950-01-01T00:00:00-00:00",
+    "maxInclusive": "2050-01-01T00:00:00-00:00",
+    "illinois": false
+  },
+  "ePayment.04": {
+    "id": "ePayment.04",
+    "name": "Reason for Physician Certification Statement",
+    "definition": "The reason for EMS transport noted on the Physician Certification Statement.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "Reason",
+    "options": [
+      {
+        "value": "2604001",
+        "label": "Bed Confined"
+      },
+      {
+        "value": "2604003",
+        "label": "Cardiac/Hemodynamic monitoring required during transport"
+      },
+      {
+        "value": "2604005",
+        "label": "Confused, combative, lethargic, comatose"
+      },
+      {
+        "value": "2604007",
+        "label": "Contractures"
+      },
+      {
+        "value": "2604009",
+        "label": "Danger to self or others-monitoring"
+      },
+      {
+        "value": "2604011",
+        "label": "Danger to self or others-seclusion (flight risk)"
+      },
+      {
+        "value": "2604013",
+        "label": "DVT requires elevation of lower extremity"
+      },
+      {
+        "value": "2604015",
+        "label": "IV medications/fluids required during transport"
+      },
+      {
+        "value": "2604017",
+        "label": "Moderate to severe pain on movement"
+      },
+      {
+        "value": "2604019",
+        "label": "Morbid Obesity requires additional personnel/equipment to handle"
+      },
+      {
+        "value": "2604021",
+        "label": "Non-healing fractures"
+      },
+      {
+        "value": "2604023",
+        "label": "Orthopedic device (backboard, halo, use of pins in traction, etc.) requiring special handling in transit"
+      },
+      {
+        "value": "2604025",
+        "label": "Restraints (Physical or Chemical) anticipated or used during transport"
+      },
+      {
+        "value": "2604027",
+        "label": "Risk of falling off wheelchair or stretcher while in motion (not related to obesity)"
+      },
+      {
+        "value": "2604029",
+        "label": "Severe Muscular weakness and de-conditioned state precludes any significant physical activity"
+      },
+      {
+        "value": "2604031",
+        "label": "Special handling en route-Isolation"
+      },
+      {
+        "value": "2604033",
+        "label": "Third Party assistance/attendant required to apply, administer, or regulate or adjust oxygen en route"
+      },
+      {
+        "value": "2604035",
+        "label": "Unable to maintain erect sitting position in a chair for time needed to transport, due to moderate muscular weakness and de-conditioning."
+      },
+      {
+        "value": "2604037",
+        "label": "Unable to sit in chair or wheelchair due to Grade II or greater decubitus ulcers on buttocks."
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.05": {
+    "id": "ePayment.05",
+    "name": "Healthcare Provider Type Signing Physician Certification Statement",
+    "definition": "The type of healthcare provider who signed the Physician Certification Statement.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "HealthcareProviderType",
+    "options": [
+      {
+        "value": "2605001",
+        "label": "Clinical Nurse Specialist"
+      },
+      {
+        "value": "2605003",
+        "label": "Discharge Planner"
+      },
+      {
+        "value": "2605005",
+        "label": "Physician (MD or DO)"
+      },
+      {
+        "value": "2605007",
+        "label": "Physician Assistant"
+      },
+      {
+        "value": "2605009",
+        "label": "Registered Nurse"
+      },
+      {
+        "value": "2605011",
+        "label": "Registered Nurse Practitioner"
+      },
+      {
+        "value": "2605013",
+        "label": "Licensed Practical Nurse (LPN)"
+      },
+      {
+        "value": "2605015",
+        "label": "Case Manager"
+      },
+      {
+        "value": "2605017",
+        "label": "Social Worker"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.06": {
+    "id": "ePayment.06",
+    "name": "Last Name of Individual Signing Physician Certification Statement",
+    "definition": "The last name of the healthcare provider who signed the Physician Certification Statement.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonLastName",
+    "minLength": "1",
+    "maxLength": "60",
+    "illinois": false
+  },
+  "ePayment.07": {
+    "id": "ePayment.07",
+    "name": "First Name of Individual Signing Physician Certification Statement",
+    "definition": "The first name of the healthcare provider who signed the Physician Certification Statement.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonFirstName",
+    "minLength": "1",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "ePayment.08": {
+    "id": "ePayment.08",
+    "name": "Patient Resides in Service Area",
+    "definition": "An indication of whether the patient's current residence is within the EMS agency service area.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ResidencyStatusOfThePatient",
+    "options": [
+      {
+        "value": "2608001",
+        "label": "Resident Within EMS Service Area"
+      },
+      {
+        "value": "2608003",
+        "label": "Not a Resident Within EMS Service Area"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.09": {
+    "id": "ePayment.09",
+    "name": "Insurance Company ID",
+    "definition": "The ID Number of the patient's insurance company.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "InsuranceCompanyID",
+    "minLength": "2",
+    "maxLength": "60",
+    "illinois": false
+  },
+  "ePayment.10": {
+    "id": "ePayment.10",
+    "name": "Insurance Company Name",
+    "definition": "The name of the patient's insurance company.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "InsuranceCompanyName",
+    "minLength": "2",
+    "maxLength": "60",
+    "illinois": false
+  },
+  "ePayment.11": {
+    "id": "ePayment.11",
+    "name": "Insurance Company Billing Priority",
+    "definition": "The billing priority or order for the insurance company.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "InsuranceCompanyBillingPriority",
+    "options": [
+      {
+        "value": "2611001",
+        "label": "Other"
+      },
+      {
+        "value": "2611003",
+        "label": "Primary"
+      },
+      {
+        "value": "2611005",
+        "label": "Secondary"
+      },
+      {
+        "value": "2611007",
+        "label": "Tertiary"
+      },
+      {
+        "value": "2611009",
+        "label": "Payer Responsibility Four"
+      },
+      {
+        "value": "2611011",
+        "label": "Payer Responsibility Five"
+      },
+      {
+        "value": "2611013",
+        "label": "Payer Responsibility Six"
+      },
+      {
+        "value": "2611015",
+        "label": "Payer Responsibility Seven"
+      },
+      {
+        "value": "2611017",
+        "label": "Payer Responsibility Eight"
+      },
+      {
+        "value": "2611019",
+        "label": "Payer Responsibility Nine"
+      },
+      {
+        "value": "2611021",
+        "label": "Payer Responsibility Ten"
+      },
+      {
+        "value": "2611023",
+        "label": "Payer Responsibility Eleven"
+      },
+      {
+        "value": "2611025",
+        "label": "Unknown"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.12": {
+    "id": "ePayment.12",
+    "name": "Insurance Company Address",
+    "definition": "The mailing address of the Insurance Company.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "StreetAddress",
+    "minLength": "1",
+    "maxLength": "255",
+    "illinois": false
+  },
+  "ePayment.13": {
+    "id": "ePayment.13",
+    "name": "Insurance Company City",
+    "definition": "The insurance company's city or township used for mailing purposes.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "CityGnisCodePayment",
+    "minLength": "2",
+    "maxLength": "30",
+    "illinois": false
+  },
+  "ePayment.14": {
+    "id": "ePayment.14",
+    "name": "Insurance Company State",
+    "definition": "The insurance company's state, territory, or province, or District of Columbia.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ANSIStateCode",
+    "pattern": "[0-9]{2}",
+    "illinois": false
+  },
+  "ePayment.15": {
+    "id": "ePayment.15",
+    "name": "Insurance Company ZIP Code",
+    "definition": "The insurance company's ZIP Code.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ZIP",
+    "pattern": "[0-9]{5}|[0-9]{5}-[0-9]{4}|[0-9]{5}-[0-9]{5}|[A-Z][0-9][A-Z] [0-9][A-Z][0-9]",
+    "illinois": false
+  },
+  "ePayment.16": {
+    "id": "ePayment.16",
+    "name": "Insurance Company Country",
+    "definition": "The insurance company's country.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ANSICountryCode",
+    "illinois": false
+  },
+  "ePayment.17": {
+    "id": "ePayment.17",
+    "name": "Insurance Group ID",
+    "definition": "The ID number of the patient's insurance group.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "InsuranceGroupID",
+    "minLength": "2",
+    "maxLength": "30",
+    "illinois": false
+  },
+  "ePayment.18": {
+    "id": "ePayment.18",
+    "name": "Insurance Policy ID Number",
+    "definition": "The ID number of the patient's insurance policy.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "InsurancePolicyIDNumber",
+    "minLength": "2",
+    "maxLength": "30",
+    "illinois": false
+  },
+  "ePayment.19": {
+    "id": "ePayment.19",
+    "name": "Last Name of the Insured",
+    "definition": "The last (family) name of the person insured by the insurance company.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonLastName",
+    "minLength": "1",
+    "maxLength": "60",
+    "illinois": false
+  },
+  "ePayment.20": {
+    "id": "ePayment.20",
+    "name": "First Name of the Insured",
+    "definition": "The first (given) name of the person insured by the insurance company.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonFirstName",
+    "minLength": "1",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "ePayment.21": {
+    "id": "ePayment.21",
+    "name": "Middle Initial/Name of the Insured",
+    "definition": "The middle name, if any, of the person insured by the insurance company.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonMiddleName",
+    "minLength": "1",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "ePayment.22": {
+    "id": "ePayment.22",
+    "name": "Relationship to the Insured",
+    "definition": "The relationship of the patient to the primary insured person.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "RelationshipToInsured",
+    "options": [
+      {
+        "value": "2622001",
+        "label": "Self"
+      },
+      {
+        "value": "2622003",
+        "label": "Spouse"
+      },
+      {
+        "value": "2622005",
+        "label": "Child/Dependent"
+      },
+      {
+        "value": "2622009",
+        "label": "Cadaver Donor"
+      },
+      {
+        "value": "2622011",
+        "label": "Employee"
+      },
+      {
+        "value": "2622013",
+        "label": "Life/Domestic Partner"
+      },
+      {
+        "value": "2622015",
+        "label": "Organ Donor"
+      },
+      {
+        "value": "2622017",
+        "label": "Unknown"
+      },
+      {
+        "value": "2622019",
+        "label": "Other Relationship"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.23": {
+    "id": "ePayment.23",
+    "name": "Closest Relative/Guardian Last Name",
+    "definition": "The last (family) name of the patient's closest relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonLastName",
+    "minLength": "1",
+    "maxLength": "60",
+    "illinois": false
+  },
+  "ePayment.24": {
+    "id": "ePayment.24",
+    "name": "Closest Relative/ Guardian First Name",
+    "definition": "The first (given) name of the patient's closest relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonFirstName",
+    "minLength": "1",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "ePayment.25": {
+    "id": "ePayment.25",
+    "name": "Closest Relative/ Guardian Middle Initial/Name",
+    "definition": "The middle name/initial, if any, of the closest patient's relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonMiddleName",
+    "minLength": "1",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "ePayment.26": {
+    "id": "ePayment.26",
+    "name": "Closest Relative/ Guardian Street Address",
+    "definition": "The street address of the residence of the patient's closest relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "StreetAddress",
+    "minLength": "1",
+    "maxLength": "255",
+    "illinois": false
+  },
+  "ePayment.27": {
+    "id": "ePayment.27",
+    "name": "Closest Relative/ Guardian City",
+    "definition": "The primary city or township of residence of the patient's closest relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "CityGnisCodePayment",
+    "minLength": "2",
+    "maxLength": "30",
+    "illinois": false
+  },
+  "ePayment.28": {
+    "id": "ePayment.28",
+    "name": "Closest Relative/ Guardian State",
+    "definition": "The state of residence of the patient's closest relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ANSIStateCode",
+    "pattern": "[0-9]{2}",
+    "illinois": false
+  },
+  "ePayment.29": {
+    "id": "ePayment.29",
+    "name": "Closest Relative/ Guardian ZIP Code",
+    "definition": "The ZIP Code of the residence of the patient's closest relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ZIP",
+    "pattern": "[0-9]{5}|[0-9]{5}-[0-9]{4}|[0-9]{5}-[0-9]{5}|[A-Z][0-9][A-Z] [0-9][A-Z][0-9]",
+    "illinois": false
+  },
+  "ePayment.30": {
+    "id": "ePayment.30",
+    "name": "Closest Relative/ Guardian Country",
+    "definition": "The country of residence of the patient's closest relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ANSICountryCode",
+    "illinois": false
+  },
+  "ePayment.31": {
+    "id": "ePayment.31",
+    "name": "Closest Relative/ Guardian Phone Number",
+    "definition": "The phone number of the patient's closest relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "PhoneNumber",
+    "pattern": "([2-9][0-9][0-9]-[2-9][0-9][0-9]-[0-9][0-9][0-9][0-9])|(\\+([0-9] ?){6,14}[0-9])",
+    "illinois": false
+  },
+  "ePayment.32": {
+    "id": "ePayment.32",
+    "name": "Closest Relative/ Guardian Relationship",
+    "definition": "The relationship of the patient's closest relative or guardian.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ClosestRelativeGuardianRelationship",
+    "options": [
+      {
+        "value": "2632001",
+        "label": "Appointed Guardian"
+      },
+      {
+        "value": "2632003",
+        "label": "Child/Dependent"
+      },
+      {
+        "value": "2632005",
+        "label": "Father"
+      },
+      {
+        "value": "2632007",
+        "label": "Mother"
+      },
+      {
+        "value": "2632009",
+        "label": "Other (Non-Relative)"
+      },
+      {
+        "value": "2632011",
+        "label": "Other (Relative)"
+      },
+      {
+        "value": "2632013",
+        "label": "Sibling"
+      },
+      {
+        "value": "2632015",
+        "label": "Spouse"
+      },
+      {
+        "value": "2632017",
+        "label": "Employee"
+      },
+      {
+        "value": "2632019",
+        "label": "Life/Domestic Partner"
+      },
+      {
+        "value": "2632021",
+        "label": "Unknown"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.33": {
+    "id": "ePayment.33",
+    "name": "Patient's Employer",
+    "definition": "The patient's employer's name.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "EmployerName",
+    "minLength": "2",
+    "maxLength": "60",
+    "illinois": false
+  },
+  "ePayment.34": {
+    "id": "ePayment.34",
+    "name": "Patient's Employer's Address",
+    "definition": "The street address of the patient's employer.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "StreetAddress",
+    "minLength": "1",
+    "maxLength": "255",
+    "illinois": false
+  },
+  "ePayment.35": {
+    "id": "ePayment.35",
+    "name": "Patient's Employer's City",
+    "definition": "The city or township of the patient's employer used for mailing purposes.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "CityGnisCodePayment",
+    "minLength": "2",
+    "maxLength": "30",
+    "illinois": false
+  },
+  "ePayment.36": {
+    "id": "ePayment.36",
+    "name": "Patient's Employer's State",
+    "definition": "The state of the patient's employer.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ANSIStateCode",
+    "pattern": "[0-9]{2}",
+    "illinois": false
+  },
+  "ePayment.37": {
+    "id": "ePayment.37",
+    "name": "Patient's Employer's ZIP Code",
+    "definition": "The ZIP Code of the patient's employer.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ZIP",
+    "pattern": "[0-9]{5}|[0-9]{5}-[0-9]{4}|[0-9]{5}-[0-9]{5}|[A-Z][0-9][A-Z] [0-9][A-Z][0-9]",
+    "illinois": false
+  },
+  "ePayment.38": {
+    "id": "ePayment.38",
+    "name": "Patient's Employer's Country",
+    "definition": "The country of the patient's employer.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ANSICountryCode",
+    "illinois": false
+  },
+  "ePayment.39": {
+    "id": "ePayment.39",
+    "name": "Patient's Employer's Primary Phone Number",
+    "definition": "The employer's primary phone number.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PhoneNumber",
+    "pattern": "([2-9][0-9][0-9]-[2-9][0-9][0-9]-[0-9][0-9][0-9][0-9])|(\\+([0-9] ?){6,14}[0-9])",
+    "illinois": false
+  },
+  "ePayment.40": {
+    "id": "ePayment.40",
+    "name": "Response Urgency",
+    "definition": "The urgency in which the EMS agency began to mobilize resources for this EMS encounter.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ResponseUrgency",
+    "options": [
+      {
+        "value": "2640001",
+        "label": "Immediate"
+      },
+      {
+        "value": "2640003",
+        "label": "Non-Immediate"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.41": {
+    "id": "ePayment.41",
+    "name": "Patient Transport Assessment",
+    "definition": "Documentation of the patient's transport need based on mobility and/or physical capability.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "TransportAssessment",
+    "options": [
+      {
+        "value": "2641001",
+        "label": "Unable to sit without assistance"
+      },
+      {
+        "value": "2641003",
+        "label": "Unable to stand without assistance"
+      },
+      {
+        "value": "2641005",
+        "label": "Unable to walk without assistance"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.42": {
+    "id": "ePayment.42",
+    "name": "Specialty Care Transport Care Provider",
+    "definition": "Documentation to show the patient care provided to the patient met the Specialty Care Transport Base Rate requirements.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "TransportCareProvider",
+    "options": [
+      {
+        "value": "2642001",
+        "label": "Advanced EMT-Paramedic"
+      },
+      {
+        "value": "2642003",
+        "label": "Nurse"
+      },
+      {
+        "value": "2642005",
+        "label": "Nurse Practitioner"
+      },
+      {
+        "value": "2642007",
+        "label": "Physician (MD, DO)"
+      },
+      {
+        "value": "2642009",
+        "label": "Physician Assistant"
+      },
+      {
+        "value": "2642011",
+        "label": "Emergency Medical Responder (EMR)"
+      },
+      {
+        "value": "2642013",
+        "label": "Emergency Medical Technician (EMT)"
+      },
+      {
+        "value": "2643014",
+        "label": "Emergency Medical Technician - Intermediate"
+      },
+      {
+        "value": "2642015",
+        "label": "Advanced Emergency Medical Technician (AEMT)"
+      },
+      {
+        "value": "2642017",
+        "label": "Paramedic"
+      },
+      {
+        "value": "2642027",
+        "label": "Other Healthcare Professional"
+      },
+      {
+        "value": "2642029",
+        "label": "Other Non-Healthcare Professional"
+      },
+      {
+        "value": "2642031",
+        "label": "Respiratory Therapist"
+      },
+      {
+        "value": "2642033",
+        "label": "Student"
+      },
+      {
+        "value": "2642035",
+        "label": "Critical Care Paramedic"
+      },
+      {
+        "value": "2642037",
+        "label": "Community Paramedicine"
+      },
+      {
+        "value": "2642039",
+        "label": "Registered Nurse"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.44": {
+    "id": "ePayment.44",
+    "name": "Ambulance Transport Reason Code",
+    "definition": "The CMS Ambulance Transport Reason Code for the transport.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "AmbulanceReasonCode",
+    "options": [
+      {
+        "value": "A",
+        "label": "Patient was transported to the nearest facility for care of symptoms, complaints, or both"
+      },
+      {
+        "value": "B",
+        "label": "Patient was transported for the benefit of a preferred physician"
+      },
+      {
+        "value": "C",
+        "label": "Patient was transported for the nearness of family members"
+      },
+      {
+        "value": "D",
+        "label": "Patient was transported for the care of a specialist or for availability of equipment"
+      },
+      {
+        "value": "E",
+        "label": "Patient was transferred to a Rehabilitation Facility"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.45": {
+    "id": "ePayment.45",
+    "name": "Round Trip Purpose Description",
+    "definition": "Free text description providing the purpose of the round trip EMS transport based on CR109 field for CMS.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "TripPurposeDesciption",
+    "minLength": "2",
+    "maxLength": "80",
+    "illinois": false
+  },
+  "ePayment.46": {
+    "id": "ePayment.46",
+    "name": "Stretcher Purpose Description",
+    "definition": "Free Text Documentation providing the reason for use of a stretcher in the EMS patient transport.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "StretcherPurposeDesciption",
+    "minLength": "2",
+    "maxLength": "80",
+    "illinois": false
+  },
+  "ePayment.47": {
+    "id": "ePayment.47",
+    "name": "Ambulance Conditions Indicator",
+    "definition": "Documentation of the CRC03 through CRC07 requirements for CMS billing using X12 transactions.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "AmbulanceConditionsIndicator",
+    "options": [
+      {
+        "value": "01",
+        "label": "Patient was admitted to a hospital"
+      },
+      {
+        "value": "04",
+        "label": "Patient was moved by stretcher"
+      },
+      {
+        "value": "05",
+        "label": "Patient was unconscious or in shock"
+      },
+      {
+        "value": "06",
+        "label": "Patient was transported in an emergency situation"
+      },
+      {
+        "value": "07",
+        "label": "Patient had to be physically restrained"
+      },
+      {
+        "value": "08",
+        "label": "Patient had visible hemorrhaging"
+      },
+      {
+        "value": "09",
+        "label": "Ambulance service was medically necessary"
+      },
+      {
+        "value": "12",
+        "label": "Patient is confined to a bed or chair (Use code 12 to indicate patient was bedridden during transport.)"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.48": {
+    "id": "ePayment.48",
+    "name": "Mileage to Closest Hospital Facility",
+    "definition": "The mileage to the closest hospital facility from the scene. Documented only if the patient was transported to a facility farther away than the closest hospital.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "Mileage",
+    "minInclusive": "1",
+    "maxInclusive": "1000",
+    "illinois": false
+  },
+  "ePayment.49": {
+    "id": "ePayment.49",
+    "name": "ALS Assessment Performed and Warranted",
+    "definition": "Documentation that the patient required an ALS assessment and it was performed.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "YesNoValues",
+    "options": [
+      {
+        "value": "9923001",
+        "label": "No"
+      },
+      {
+        "value": "9923003",
+        "label": "Yes"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.51": {
+    "id": "ePayment.51",
+    "name": "EMS Condition Code",
+    "definition": "The condition code associated with the CMS EMS negotiated rule-making process.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "icd10Code",
+    "pattern": "[A-Z][0-9][0-9A-Z]((\\.[0-9A-Z]{1,4})?)",
+    "illinois": false
+  },
+  "ePayment.52": {
+    "id": "ePayment.52",
+    "name": "CMS Transportation Indicator",
+    "definition": "The CMS Ambulance Fee Schedule Transportation and Air Medical Transportation Indicators are used to better describe why it was necessary for the patient to be transported in a particular way or circumstance.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "CMSTransportationIndicator",
+    "options": [
+      {
+        "value": "C1",
+        "label": "Interfacility Transport (Requires Higher level of care)"
+      },
+      {
+        "value": "C2",
+        "label": "Interfacility Transport (service not available)"
+      },
+      {
+        "value": "C3",
+        "label": "Emergency Trauma Dispatch Condition Code (Major Incident or Mechanism of Injury)"
+      },
+      {
+        "value": "C4",
+        "label": "Medically Necessary Transport (Facility on Divert or Services Unavailable)"
+      },
+      {
+        "value": "C5",
+        "label": "BLS Transport of ALS Patient (ALS not available)"
+      },
+      {
+        "value": "C6",
+        "label": "ALS Response (Based on Dispatch Info) to BLS Patient (Condition)"
+      },
+      {
+        "value": "C7",
+        "label": "IV Medications required en route (ALS)"
+      },
+      {
+        "value": "D1",
+        "label": "Long Distance-patient's condition requires rapid transportation over a long distance"
+      },
+      {
+        "value": "D2",
+        "label": "Rare Circumstances, Traffic Patterns Precludes Ground Transport"
+      },
+      {
+        "value": "D3",
+        "label": "Time to the closest appropriate hospital due to the patient's condition precludes ground transport; maximize clinical benefits"
+      },
+      {
+        "value": "D4",
+        "label": "Pick up Point not Accessible by Ground Transport"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.53": {
+    "id": "ePayment.53",
+    "name": "Transport Authorization Code",
+    "definition": "Prior authorization code provided by the insurance carrier/payer.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "AuthorizationCode",
+    "minLength": "2",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "ePayment.54": {
+    "id": "ePayment.54",
+    "name": "Prior Authorization Code Payer",
+    "definition": "The Payer who has provided the Prior Authorization Code.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonName",
+    "minLength": "1",
+    "maxLength": "255",
+    "illinois": false
+  },
+  "ePayment.55": {
+    "id": "ePayment.55",
+    "name": "Supply Item Used Name",
+    "definition": "The name of the supply used on the patient by the EMS Crew during the EMS event.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "SupplyUsed",
+    "minLength": "2",
+    "maxLength": "80",
+    "illinois": false
+  },
+  "ePayment.56": {
+    "id": "ePayment.56",
+    "name": "Number of Supply Item(s) Used",
+    "definition": "The number of the specific supply item used on the patient by the EMS Crew during the EMS event.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "SupplyCount",
+    "minInclusive": "1",
+    "maxInclusive": "100000000",
+    "illinois": false
+  },
+  "ePayment.57": {
+    "id": "ePayment.57",
+    "name": "Payer Type",
+    "definition": "Payer type according to X12 standard.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PayerType",
+    "options": [
+      {
+        "value": "11",
+        "label": "Other Non-Federal Programs"
+      },
+      {
+        "value": "12",
+        "label": "Preferred Provider Organization (PPO)"
+      },
+      {
+        "value": "13",
+        "label": "Point of Service (POS)"
+      },
+      {
+        "value": "14",
+        "label": "Exclusive Provider Organization (EPO)"
+      },
+      {
+        "value": "15",
+        "label": "Indemnity Insurance"
+      },
+      {
+        "value": "16",
+        "label": "Health Maintenance Organization (HMO) Medicare Risk"
+      },
+      {
+        "value": "17",
+        "label": "Dental Maintenance Organization"
+      },
+      {
+        "value": "AM",
+        "label": "Automobile Medical"
+      },
+      {
+        "value": "BL",
+        "label": "Blue Cross/Blue Shield"
+      },
+      {
+        "value": "CH",
+        "label": "Champus"
+      },
+      {
+        "value": "CI",
+        "label": "Commercial Insurance Co."
+      },
+      {
+        "value": "DS",
+        "label": "Disability"
+      },
+      {
+        "value": "FI",
+        "label": "Federal Employees Program"
+      },
+      {
+        "value": "HM",
+        "label": "Health Maintenance Organization"
+      },
+      {
+        "value": "LM",
+        "label": "Liability Medical"
+      },
+      {
+        "value": "MA",
+        "label": "Medicare Part A"
+      },
+      {
+        "value": "MB",
+        "label": "Medicare Part B"
+      },
+      {
+        "value": "MC",
+        "label": "Medicaid"
+      },
+      {
+        "value": "OF",
+        "label": "Other Federal Program"
+      },
+      {
+        "value": "TV",
+        "label": "Title V"
+      },
+      {
+        "value": "VA",
+        "label": "Veteran Affairs Plan"
+      },
+      {
+        "value": "WC",
+        "label": "Workers' Compensation Health Claim"
+      },
+      {
+        "value": "ZZ",
+        "label": "Mutually Defined"
+      }
+    ],
+    "illinois": false
+  },
+  "ePayment.58": {
+    "id": "ePayment.58",
+    "name": "Insurance Group Name",
+    "definition": "The name of the patient's insurance group.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "InsuranceGroupName",
+    "minLength": "2",
+    "maxLength": "30",
+    "illinois": false
+  },
+  "ePayment.59": {
+    "id": "ePayment.59",
+    "name": "Insurance Company Phone Number",
+    "definition": "The phone number for the patient's insurance company.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "PhoneNumber",
+    "pattern": "([2-9][0-9][0-9]-[2-9][0-9][0-9]-[0-9][0-9][0-9][0-9])|(\\+([0-9] ?){6,14}[0-9])",
+    "illinois": false
+  },
+  "ePayment.60": {
+    "id": "ePayment.60",
+    "name": "Date of Birth of the Insured",
+    "definition": "The date of birth of the person insured by the insurance company.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "DateOfBirth",
+    "minInclusive": "1890-01-01",
+    "maxInclusive": "2050-01-01",
+    "illinois": false
+  },
+  "eOther.01": {
+    "id": "eOther.01",
+    "name": "Review Requested",
+    "definition": "Indication of whether the PCR needs review by anyone.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "YesNoValues",
+    "options": [
+      {
+        "value": "9923001",
+        "label": "No"
+      },
+      {
+        "value": "9923003",
+        "label": "Yes"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.02": {
+    "id": "eOther.02",
+    "name": "Potential System of Care/Specialty/Registry Patient",
+    "definition": "An indication if the patient may meet the entry criteria for an injury or illness specific registry.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "PotentialRegistryCandidate",
+    "options": [
+      {
+        "value": "4502001",
+        "label": "Airway"
+      },
+      {
+        "value": "4502003",
+        "label": "Burn"
+      },
+      {
+        "value": "4502005",
+        "label": "Cardiac/MI"
+      },
+      {
+        "value": "4502007",
+        "label": "CVA/Stroke"
+      },
+      {
+        "value": "4502009",
+        "label": "Drowning"
+      },
+      {
+        "value": "4502011",
+        "label": "Other"
+      },
+      {
+        "value": "4502013",
+        "label": "Spinal Cord Injury"
+      },
+      {
+        "value": "4502015",
+        "label": "STEMI/Acute Cardiac"
+      },
+      {
+        "value": "4502017",
+        "label": "Trauma"
+      },
+      {
+        "value": "4502019",
+        "label": "Traumatic Brain Injury"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.03": {
+    "id": "eOther.03",
+    "name": "Personal Protective Equipment Used",
+    "definition": "The personal protective equipment which was used by EMS personnel during this EMS patient contact.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "PersonalProtectiveEquipmentUsed",
+    "options": [
+      {
+        "value": "4503001",
+        "label": "Eye Protection"
+      },
+      {
+        "value": "4503003",
+        "label": "Gloves"
+      },
+      {
+        "value": "4503005",
+        "label": "Helmet"
+      },
+      {
+        "value": "4503007",
+        "label": "Level A Suit"
+      },
+      {
+        "value": "4503009",
+        "label": "Level B Suit"
+      },
+      {
+        "value": "4503011",
+        "label": "Level C Suit"
+      },
+      {
+        "value": "4503013",
+        "label": "Level D Suit (Turn out gear)"
+      },
+      {
+        "value": "4503015",
+        "label": "Mask-N95"
+      },
+      {
+        "value": "4503017",
+        "label": "Mask-Surgical (Non-Fitted)"
+      },
+      {
+        "value": "4503019",
+        "label": "Other"
+      },
+      {
+        "value": "4503021",
+        "label": "PAPR"
+      },
+      {
+        "value": "4503023",
+        "label": "Reflective Vest"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.04": {
+    "id": "eOther.04",
+    "name": "EMS Professional (Crew Member) ID",
+    "definition": "The ID number of the EMS Crew Member associated with eOther.03, eOther.05, eOther.06.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "CrewMemberID",
+    "minLength": "2",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "eOther.05": {
+    "id": "eOther.05",
+    "name": "Suspected EMS Work Related Exposure, Injury, or Death",
+    "definition": "Indication of an EMS work related exposure, injury, or death associated with this EMS event.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "YesNoValues",
+    "options": [
+      {
+        "value": "9923001",
+        "label": "No"
+      },
+      {
+        "value": "9923003",
+        "label": "Yes"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.06": {
+    "id": "eOther.06",
+    "name": "The Type of Work-Related Injury, Death or Suspected Exposure",
+    "definition": "The type of EMS crew member work-related injury, death, or suspected exposure related to the EMS response.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": true,
+    "nillable": true,
+    "dataType": "TypeOfInjuryDeathOrSuspectedExposure",
+    "options": [
+      {
+        "value": "4506001",
+        "label": "Death-Cardiac Arrest"
+      },
+      {
+        "value": "4506003",
+        "label": "Death-Injury Related"
+      },
+      {
+        "value": "4506005",
+        "label": "Death-Other"
+      },
+      {
+        "value": "4506007",
+        "label": "Exposure-Airborne Respiratory/Biological/Aerosolized Secretions"
+      },
+      {
+        "value": "4506009",
+        "label": "Exposure-Body Fluid Contact to Broken Skin"
+      },
+      {
+        "value": "4506011",
+        "label": "Exposure-Body Fluid Contact with Eye"
+      },
+      {
+        "value": "4506013",
+        "label": "Exposure-Body Fluid Contact with Intact Skin"
+      },
+      {
+        "value": "4506015",
+        "label": "Exposure-Body Fluid Contact with Mucosal Surface"
+      },
+      {
+        "value": "4506017",
+        "label": "Exposure-Needle Stick with Body Fluid Injection"
+      },
+      {
+        "value": "4506019",
+        "label": "Exposure-Needle Stick without Body Fluid Injection"
+      },
+      {
+        "value": "4506021",
+        "label": "Exposure-Toxin/Chemical/Hazmat"
+      },
+      {
+        "value": "4506023",
+        "label": "Injury-Lifting/Back/Musculoskeletal"
+      },
+      {
+        "value": "4506025",
+        "label": "Injury-Other"
+      },
+      {
+        "value": "4506027",
+        "label": "None"
+      },
+      {
+        "value": "4506029",
+        "label": "Other"
+      },
+      {
+        "value": "4506031",
+        "label": "Violence-Offensive, Intimidating, or Hateful Language"
+      },
+      {
+        "value": "4506033",
+        "label": "Violence-Physical Threat, or Threatening Behavior"
+      },
+      {
+        "value": "4506035",
+        "label": "Violence-Physical Attack or Attempt to Attack"
+      },
+      {
+        "value": "4506037",
+        "label": "Violence-Unwelcome Sexual Attention, Remarks, Jokes or Gestures"
+      },
+      {
+        "value": "4506039",
+        "label": "Violence-Unwanted Touching of a Sexual Nature"
+      },
+      {
+        "value": "4506041",
+        "label": "Struck by Vehicle Along Roadway"
+      }
+    ],
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.07": {
+    "id": "eOther.07",
+    "name": "Natural, Suspected, Intentional, or Unintentional Disaster",
+    "definition": "Event caused by natural forces or Suspected and Intentional/Unintentional Disasters (terrorism).",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "SuspectedIntentionalOrUnintentionalDisaster",
+    "options": [
+      {
+        "value": "4507001",
+        "label": "Biologic Agent"
+      },
+      {
+        "value": "4507003",
+        "label": "Building Failure"
+      },
+      {
+        "value": "4507005",
+        "label": "Chemical Agent"
+      },
+      {
+        "value": "4507007",
+        "label": "Explosive Device"
+      },
+      {
+        "value": "4507009",
+        "label": "Fire"
+      },
+      {
+        "value": "4507011",
+        "label": "Hostage Event"
+      },
+      {
+        "value": "4507013",
+        "label": "Mass Gathering"
+      },
+      {
+        "value": "4507015",
+        "label": "Mass Illness"
+      },
+      {
+        "value": "4507017",
+        "label": "Nuclear Agent"
+      },
+      {
+        "value": "4507019",
+        "label": "Radioactive Device"
+      },
+      {
+        "value": "4507021",
+        "label": "Secondary Destructive Device"
+      },
+      {
+        "value": "4507023",
+        "label": "Shooting/Sniper"
+      },
+      {
+        "value": "4507025",
+        "label": "Vehicular"
+      },
+      {
+        "value": "4507027",
+        "label": "Weather (Other)"
+      },
+      {
+        "value": "4507029",
+        "label": "Earthquake"
+      },
+      {
+        "value": "4507031",
+        "label": "Flood"
+      },
+      {
+        "value": "4507033",
+        "label": "Land Slide"
+      },
+      {
+        "value": "4507035",
+        "label": "Winter Storm"
+      },
+      {
+        "value": "4507037",
+        "label": "Tornado"
+      },
+      {
+        "value": "4507039",
+        "label": "Hurricane"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.08": {
+    "id": "eOther.08",
+    "name": "Crew Member Completing this Report",
+    "definition": "The statewide assigned ID number of the EMS crew member which completed this patient care report.",
+    "usage": "Recommended",
+    "national": false,
+    "repeats": false,
+    "nillable": true,
+    "dataType": "CrewMemberID",
+    "notValues": [
+      {
+        "value": "7701001",
+        "label": "Not Applicable"
+      },
+      {
+        "value": "7701003",
+        "label": "Not Recorded"
+      },
+      {
+        "value": "7701005",
+        "label": "Not Reporting"
+      }
+    ],
+    "minLength": "2",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "eOther.09": {
+    "id": "eOther.09",
+    "name": "External Electronic Document Type",
+    "definition": "Document type which has been electronically stored with PCR.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "ExternalElectronicDocuments",
+    "options": [
+      {
+        "value": "4509001",
+        "label": "Other Audio Recording"
+      },
+      {
+        "value": "4509003",
+        "label": "Billing Information"
+      },
+      {
+        "value": "4509005",
+        "label": "Diagnostic Image (CT, X-ray, US, etc.)"
+      },
+      {
+        "value": "4509006",
+        "label": "DNR"
+      },
+      {
+        "value": "4509008",
+        "label": "Living Will"
+      },
+      {
+        "value": "4509009",
+        "label": "ECG/Lab Results"
+      },
+      {
+        "value": "4509011",
+        "label": "Guardianship/Power of Attorney"
+      },
+      {
+        "value": "4509013",
+        "label": "Other Healthcare Record"
+      },
+      {
+        "value": "4509015",
+        "label": "Other"
+      },
+      {
+        "value": "4509017",
+        "label": "Patient Identification"
+      },
+      {
+        "value": "4509019",
+        "label": "Patient Refusal Sheet"
+      },
+      {
+        "value": "4509021",
+        "label": "Other Picture/Graphic"
+      },
+      {
+        "value": "4509025",
+        "label": "Other Video/Movie"
+      },
+      {
+        "value": "4509027",
+        "label": "ePCR"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.10": {
+    "id": "eOther.10",
+    "name": "File Attachment Type",
+    "definition": "The description of the file attachment stored in File Attachment Image (eOther.11).",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "GraphicType",
+    "minLength": "1",
+    "maxLength": "255",
+    "illinois": false
+  },
+  "eOther.11": {
+    "id": "eOther.11",
+    "name": "File Attachment Image",
+    "definition": "The file that is attached electronically to the patient care report.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "FileImage",
+    "illinois": false
+  },
+  "eOther.12": {
+    "id": "eOther.12",
+    "name": "Type of Person Signing",
+    "definition": "The individual's signature associated with eOther.15 (Signature Status).",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "SignatureType",
+    "options": [
+      {
+        "value": "4512001",
+        "label": "EMS Crew Member (Other)"
+      },
+      {
+        "value": "4512003",
+        "label": "EMS Primary Care Provider (for this event)"
+      },
+      {
+        "value": "4512005",
+        "label": "Healthcare Provider"
+      },
+      {
+        "value": "4512007",
+        "label": "Medical Director"
+      },
+      {
+        "value": "4512009",
+        "label": "Non-Healthcare Provider"
+      },
+      {
+        "value": "4512011",
+        "label": "Online Medical Control Healthcare Practitioner"
+      },
+      {
+        "value": "4512013",
+        "label": "Other"
+      },
+      {
+        "value": "4512015",
+        "label": "Patient"
+      },
+      {
+        "value": "4512017",
+        "label": "Patient Representative"
+      },
+      {
+        "value": "4512019",
+        "label": "Witness"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.13": {
+    "id": "eOther.13",
+    "name": "Signature Reason",
+    "definition": "The reason for the individuals signature.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": true,
+    "nillable": false,
+    "dataType": "SignatureReason",
+    "options": [
+      {
+        "value": "4513001",
+        "label": "HIPAA acknowledgement/Release"
+      },
+      {
+        "value": "4513003",
+        "label": "Permission to Treat"
+      },
+      {
+        "value": "4513005",
+        "label": "Release for Billing"
+      },
+      {
+        "value": "4513007",
+        "label": "Transfer of Patient Care"
+      },
+      {
+        "value": "4513009",
+        "label": "Refusal of Care"
+      },
+      {
+        "value": "4513011",
+        "label": "Controlled Substance, Administration"
+      },
+      {
+        "value": "4513013",
+        "label": "Controlled Substance, Waste"
+      },
+      {
+        "value": "4513015",
+        "label": "Airway Verification"
+      },
+      {
+        "value": "4513017",
+        "label": "Patient Belongings (Receipt)"
+      },
+      {
+        "value": "4513019",
+        "label": "Permission to Transport"
+      },
+      {
+        "value": "4513021",
+        "label": "Refusal of Transport"
+      },
+      {
+        "value": "4513023",
+        "label": "Other"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.14": {
+    "id": "eOther.14",
+    "name": "Type Of Patient Representative",
+    "definition": "If Patient Representative is chosen as the owner of the signature, this documents the relationship of the individual signing to the patient.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "RelationshipSignature",
+    "options": [
+      {
+        "value": "4514001",
+        "label": "Aunt"
+      },
+      {
+        "value": "4514003",
+        "label": "Brother"
+      },
+      {
+        "value": "4514005",
+        "label": "Daughter"
+      },
+      {
+        "value": "4514007",
+        "label": "Discharge Planner"
+      },
+      {
+        "value": "4514009",
+        "label": "Domestic Partner"
+      },
+      {
+        "value": "4514011",
+        "label": "Father"
+      },
+      {
+        "value": "4514013",
+        "label": "Friend"
+      },
+      {
+        "value": "4514015",
+        "label": "Grandfather"
+      },
+      {
+        "value": "4514017",
+        "label": "Grandmother"
+      },
+      {
+        "value": "4514019",
+        "label": "Guardian"
+      },
+      {
+        "value": "4514021",
+        "label": "Husband"
+      },
+      {
+        "value": "4514023",
+        "label": "Law Enforcement"
+      },
+      {
+        "value": "4514025",
+        "label": "MD/DO"
+      },
+      {
+        "value": "4514027",
+        "label": "Mother"
+      },
+      {
+        "value": "4514029",
+        "label": "Nurse (RN)"
+      },
+      {
+        "value": "4514031",
+        "label": "Nurse Practitioner (NP)"
+      },
+      {
+        "value": "4514033",
+        "label": "Other Care Provider (Home health, hospice, etc.)"
+      },
+      {
+        "value": "4514035",
+        "label": "Other"
+      },
+      {
+        "value": "4514037",
+        "label": "Physician's Assistant (PA)"
+      },
+      {
+        "value": "4514039",
+        "label": "Power of Attorney"
+      },
+      {
+        "value": "4514041",
+        "label": "Other Relative"
+      },
+      {
+        "value": "4514043",
+        "label": "Self"
+      },
+      {
+        "value": "4514045",
+        "label": "Sister"
+      },
+      {
+        "value": "4514047",
+        "label": "Son"
+      },
+      {
+        "value": "4514049",
+        "label": "Uncle"
+      },
+      {
+        "value": "4514051",
+        "label": "Wife"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.15": {
+    "id": "eOther.15",
+    "name": "Signature Status",
+    "definition": "Indication that the signature for the Type of Person Signing and Signature Reason has been collected or attempted to be collected.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "SignatureStatus",
+    "options": [
+      {
+        "value": "4515001",
+        "label": "Not Signed - Crew Called out to another call"
+      },
+      {
+        "value": "4515003",
+        "label": "Not Signed - Deceased"
+      },
+      {
+        "value": "4515005",
+        "label": "Not Signed - Due to Distress Level"
+      },
+      {
+        "value": "4515007",
+        "label": "Not Signed - Equipment Failure"
+      },
+      {
+        "value": "4515009",
+        "label": "Not Signed - In Law Enforcement Custody"
+      },
+      {
+        "value": "4515011",
+        "label": "Not Signed - Language Barrier"
+      },
+      {
+        "value": "4515013",
+        "label": "Not Signed - Mental Status/Impaired"
+      },
+      {
+        "value": "4515015",
+        "label": "Not Signed - Minor/Child"
+      },
+      {
+        "value": "4515017",
+        "label": "Not Signed - Physical Impairment of Extremities"
+      },
+      {
+        "value": "4515019",
+        "label": "Not Signed - Refused"
+      },
+      {
+        "value": "4515021",
+        "label": "Not Signed - Transferred Care/No Access to Obtain Signature"
+      },
+      {
+        "value": "4515023",
+        "label": "Not Signed - Unconscious"
+      },
+      {
+        "value": "4515025",
+        "label": "Not Signed -Visually Impaired"
+      },
+      {
+        "value": "4515027",
+        "label": "Physical Signature/Paper Copy Obtained"
+      },
+      {
+        "value": "4515031",
+        "label": "Signed"
+      },
+      {
+        "value": "4515033",
+        "label": "Signed-Not Patient"
+      },
+      {
+        "value": "4515035",
+        "label": "Not Signed-Illiterate (Unable to Read)"
+      },
+      {
+        "value": "4515037",
+        "label": "Not Signed-Restrained"
+      },
+      {
+        "value": "4515039",
+        "label": "Not Signed-Combative or Uncooperative"
+      }
+    ],
+    "illinois": false
+  },
+  "eOther.16": {
+    "id": "eOther.16",
+    "name": "Signature File Name",
+    "definition": "The name of the graphic file for the signature.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "FileName",
+    "maxLength": "255",
+    "illinois": false
+  },
+  "eOther.17": {
+    "id": "eOther.17",
+    "name": "Signature File Type",
+    "definition": "The description of the file attachment stored in Signature Graphic (eOther.18).",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "GraphicType",
+    "minLength": "1",
+    "maxLength": "255",
+    "illinois": false
+  },
+  "eOther.18": {
+    "id": "eOther.18",
+    "name": "Signature Graphic",
+    "definition": "The graphic file for the signature.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "Graphic",
+    "illinois": false
+  },
+  "eOther.19": {
+    "id": "eOther.19",
+    "name": "Date/Time of Signature",
+    "definition": "The date and time the crew member, patient, patient representative, or facility representative signature was captured.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "DateTimeType",
+    "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.\\d+)?(\\+|-)[0-9]{2}:[0-9]{2}",
+    "minInclusive": "1950-01-01T00:00:00-00:00",
+    "maxInclusive": "2050-01-01T00:00:00-00:00",
+    "illinois": false
+  },
+  "eOther.20": {
+    "id": "eOther.20",
+    "name": "Signature Last Name",
+    "definition": "The last name of the crew member, patient, patient representative, or facility representative associated with the signature group.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonLastName",
+    "minLength": "1",
+    "maxLength": "60",
+    "illinois": false
+  },
+  "eOther.21": {
+    "id": "eOther.21",
+    "name": "Signature First Name",
+    "definition": "The first name of the crew member, patient, patient representative, or facility representative associated with the signature group.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "PersonFirstName",
+    "minLength": "1",
+    "maxLength": "50",
+    "illinois": false
+  },
+  "eOther.22": {
+    "id": "eOther.22",
+    "name": "File Attachment Name",
+    "definition": "The name of the attached file.",
+    "usage": "Optional",
+    "national": false,
+    "repeats": false,
+    "nillable": false,
+    "dataType": "FileName",
+    "maxLength": "255",
+    "illinois": false
   }
 };
