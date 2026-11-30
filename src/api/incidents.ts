@@ -106,6 +106,8 @@ export interface CreateIncidentBody {
   receivedAt?: string;
   dispatchInfo?: string;
   deletedAt?: string | null;
+  deletedBy?: string | null;
+  deletedReason?: string | null;
 }
 
 export async function createIncident(body: CreateIncidentBody): Promise<IncidentCallSummary> {
@@ -125,6 +127,73 @@ export async function updateIncident(
     body: JSON.stringify(patch),
   });
   return mapApiToSummary(data);
+}
+
+export async function applyIncidentNumberChart(
+  updates: { incidentId: string; incidentNumber: string }[],
+  overrides: { dispatchNumber: string; incidentNumber: string }[] = [],
+): Promise<{ updated: number; skipped: number }> {
+  const res = await fetch("/api/cad/incident-number-chart/apply", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ updates, overrides }),
+  });
+  const json = (await res.json()) as {
+    ok?: boolean;
+    data?: { updated?: number; skipped?: number };
+    message?: string;
+  };
+  if (!res.ok || !json.ok || !json.data) {
+    throw new Error(json.message ?? `HTTP ${res.status}`);
+  }
+  return { updated: json.data.updated ?? 0, skipped: json.data.skipped ?? 0 };
+}
+
+export async function createIncidentFromChart(body: {
+  dispatchNumber: string;
+  incidentNumber: string;
+}): Promise<{ incidentId: string; incidentNumber: string }> {
+  const res = await fetch("/api/cad/incident-number-chart/create", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json()) as {
+    ok?: boolean;
+    data?: { incidentId?: string; incidentNumber?: string };
+    message?: string;
+  };
+  if (!res.ok || !json.ok || !json.data?.incidentId) {
+    throw new Error(json.message ?? `HTTP ${res.status}`);
+  }
+  return { incidentId: json.data.incidentId, incidentNumber: json.data.incidentNumber ?? "" };
+}
+
+export async function importIncidentNumberChart(
+  rows: unknown[],
+): Promise<{ created: number; updated: number; removed: number; skipped: number }> {
+  const res = await fetch("/api/cad/incident-number-chart/import", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version: 1, rows }),
+  });
+  const json = (await res.json()) as {
+    ok?: boolean;
+    data?: { created?: number; updated?: number; removed?: number; skipped?: number };
+    message?: string;
+  };
+  if (!res.ok || !json.ok || !json.data) {
+    throw new Error(json.message ?? `HTTP ${res.status}`);
+  }
+  return {
+    created: json.data.created ?? 0,
+    updated: json.data.updated ?? 0,
+    removed: json.data.removed ?? 0,
+    skipped: json.data.skipped ?? 0,
+  };
 }
 
 export async function deleteIncident(

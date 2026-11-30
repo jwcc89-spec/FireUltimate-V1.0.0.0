@@ -1401,6 +1401,139 @@ tbody tr:last-of-type td {
 
 .cad-dispatch-incident-card {
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cad-incident-label-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  align-items: start;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 960px) {
+  .cad-incident-label-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cad-incident-sample-text {
+  max-height: 36rem;
+  overflow: auto;
+  user-select: text;
+}
+
+.cad-incident-label-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.cad-incident-label-row {
+  display: grid;
+  gap: 0.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.cad-incident-separator-input {
+  width: 4.5rem;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+.cad-setup-field-row,
+.cad-exclude-field-row {
+  display: grid;
+  gap: 0.75rem;
+  align-items: end;
+  min-width: 0;
+}
+
+.cad-setup-field-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cad-exclude-field-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cad-setup-field-row .cad-dispatch-merge-key-input,
+.cad-exclude-field-row .cad-dispatch-merge-key-input {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .cad-setup-field-row,
+  .cad-exclude-field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cad-incident-section-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cad-incident-section-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  gap: 0.75rem;
+  align-items: center;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #eef2f7;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cad-incident-section-row > div,
+.cad-incident-section-row > label {
+  min-width: 0;
+}
+
+.cad-incident-section-row select.cad-dispatch-merge-key-input {
+  width: 16rem;
+  max-width: 100%;
+  field-sizing: fixed;
+}
+
+@media (max-width: 720px) {
+  .cad-incident-section-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cad-incident-section-label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #64748b;
+}
+
+.cad-incident-section-text {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.cad-incident-original-details {
+  margin-top: 0.85rem;
+}
+
+.cad-incident-original-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #334155;
 }
 
 .cad-dispatch-rules-textarea {
@@ -1496,6 +1629,8 @@ tbody tr:last-of-type td {
   flex-direction: column;
   gap: 1rem;
   margin-top: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cad-dispatch-h-lower {
@@ -1925,6 +2060,7 @@ tbody tr:last-of-type td {
 
 .cad-incident-slot-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.85rem;
 }
@@ -1943,7 +2079,22 @@ tbody tr:last-of-type td {
 .cad-incident-slot-table td {
   border: 1px solid #e2e8f0;
   padding: 0.35rem 0.5rem;
+  overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.cad-incident-number-table {
+  table-layout: auto;
+}
+
+.cad-incident-number-table th {
+  width: auto;
+}
+
+.cad-incident-number-table .cad-incident-number-input {
+  width: 8rem;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .cad-incident-merge-key-value {
@@ -4272,6 +4423,7 @@ body.resource-personnel-modal-open {
   display: grid;
   gap: 0.72rem;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
 }
 
@@ -4286,12 +4438,34 @@ body.resource-personnel-modal-open {
   min-height: 0;
 }
 .reporting-admin-content {
+  overflow-x: hidden;
   overflow-y: auto;
+  min-width: 0;
 }
 .reporting-admin-content .page-section {
   border: none;
   box-shadow: none;
   padding: 0;
+}
+
+.reporting-admin-sidebar .neris-section-nav button {
+  display: grid;
+  gap: 0.12rem;
+}
+
+.reporting-admin-sidebar .dispatch-parsing-nav-label {
+  font-weight: 600;
+}
+
+.reporting-admin-sidebar .dispatch-parsing-nav-hint {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748b;
+  line-height: 1.25;
+}
+
+.reporting-admin-sidebar .neris-section-nav button.active .dispatch-parsing-nav-hint {
+  color: #1d4ed8;
 }
 
 /* Narrative Builder admin (Phase 2 + Phase 3) */

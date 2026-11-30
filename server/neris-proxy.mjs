@@ -15,6 +15,7 @@ import {
   runCadRulePipeline,
 } from "./cadDispatchRuleEngine.mjs";
 import { cadIngestGuard, configuredCadIngestSecret } from "./cad/ingestGuard.mjs";
+import { chooseNerisIncidentNumbers } from "./nerisIncidentNumbers.mjs";
 import {
   buildFireRecoveryPayload,
   isMotorVehicleIncident,
@@ -1123,9 +1124,15 @@ function buildIncidentPayload(exportRequestBody, config, entityId) {
       : 0;
 
   const callNumber = trimValue(body.callNumber);
-  const incidentNumber = trimValue(formValues.incident_internal_id) || callNumber;
-  const dispatchIncidentNumber =
-    trimValue(formValues.dispatch_internal_id) || incidentNumber || callNumber;
+  const chosenNumbers = chooseNerisIncidentNumbers({
+    formIncidentNumber: formValues.incident_internal_id,
+    formDispatchNumber: formValues.dispatch_internal_id,
+    recordIncidentNumber: incidentSnapshot.incidentNumber,
+    recordDispatchNumber: incidentSnapshot.dispatchNumber,
+    callNumber,
+  });
+  const incidentNumber = chosenNumbers.incidentNumber;
+  const dispatchIncidentNumber = chosenNumbers.dispatchNumber;
   const reportDepartmentNerisId = trimValue(formValues.fd_neris_id);
   const configDepartmentNerisId = trimValue(config.defaultDepartmentNerisId);
   let departmentNerisId = NERIS_DEPARTMENT_ID_PATTERN.test(reportDepartmentNerisId)
@@ -2332,6 +2339,8 @@ const CAD_INCIDENT_FIELD_MAP_TARGETS = new Set([
   "reportedBy",
   "callbackNumber",
   "dispatchNotes",
+  "dispatchNumber",
+  "initialDispatchCode",
   "mapReference",
   "dispatchInfo",
   "receivedAt",
@@ -2349,6 +2358,674 @@ function extractCadIncidentMergeKey(slots, incidentNumberExtract) {
   if (slots.cfs) return trimValue(String(slots.cfs));
   if (slots.incidentNumber) return trimValue(String(slots.incidentNumber));
   return "";
+}
+
+function cadFollowUpCallNumber(plain) {
+  const match = String(plain).match(/CAD CFS:\s*([0-9A-Za-z-]+)/i);
+  return match ? match[1].trim() : "";
+}
+
+function cadLabeledValue(plain, label) {
+  const escaped = String(label).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = String(plain).match(new RegExp(`${escaped}\\s*:\\s*([^;,\\n]+)`, "i"));
+  return match ? match[1].trim() : "";
+}
+
+function phraseListFromExtract(raw, key) {
+  const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw[key] : [];
+  const values = Array.isArray(source) ? source : [];
+  return values.map((item) => String(item ?? "").trim()).filter(Boolean);
+}
+
+function cadEmailIsExcluded(plain, settings) {
+  const raw = settings?.incidentNumberExtractJson;
+  const exclude = phraseListFromExtract(raw, "excludeContains");
+  const exceptions = phraseListFromExtract(raw, "excludeExceptions");
+  const hay = String(plain).toLowerCase();
+  const excluded = exclude.some((phrase) => hay.includes(phrase.toLowerCase()));
+  if (!excluded) return false;
+  return !exceptions.some((phrase) => hay.includes(phrase.toLowerCase()));
+}
+
+async function departmentApparatusNames(tenantId) {
+  const details = await prisma.departmentDetails.findUnique({
+    where: { tenantId },
+    select: { payloadJson: true },
+  });
+  const payload =
+    details?.payloadJson && typeof details.payloadJson === "object" && !Array.isArray(details.payloadJson)
+      ? details.payloadJson
+      : {};
+  const records = Array.isArray(payload.masterApparatusRecords)
+    ? payload.masterApparatusRecords
+    : Array.isArray(payload.apparatusRecords)
+      ? payload.apparatusRecords
+      : [];
+  const names = new Set();
+  for (const record of records) {
+    if (!record || typeof record !== "object") continue;
+    for (const key of ["unitId", "commonName"]) {
+      const value = trimValue(record[key]).toLowerCase();
+      if (value) names.add(value);
+    }
+  }
+  return names;
+}
+
+function filterNamedUnits(value, names) {
+  const kept = [];
+  const seen = new Set();
+  for (const part of String(value ?? "").split(/[,;/]+/)) {
+    const token = part.trim();
+    const key = token.toLowerCase();
+    if (!token || seen.has(key) || !names.has(key)) continue;
+    seen.add(key);
+    kept.push(token);
+  }
+  return kept.join(", ");
+}
+
+function unitsMatchingApparatus(plain, names) {
+  const found = [];
+  const labeled = cadLabeledValue(plain, "Units");
+  if (labeled) found.push(labeled);
+  const timed = /([0-9A-Za-z]+)\s*-\s*(?:Dispatch|On Scene|InQuarters|In Quarters|Enroute|En Route|Clear)/gi;
+  for (const match of String(plain).matchAll(timed)) found.push(match[1]);
+  return filterNamedUnits(found.join(", "), names);
+}
+
+async function departmentApparatusRecords(tenantId) {
+  const details = await prisma.departmentDetails.findUnique({
+    where: { tenantId },
+    select: { payloadJson: true },
+  });
+  const payload =
+    details?.payloadJson && typeof details.payloadJson === "object" && !Array.isArray(details.payloadJson)
+      ? details.payloadJson
+      : {};
+  const records = Array.isArray(payload.masterApparatusRecords)
+    ? payload.masterApparatusRecords
+    : Array.isArray(payload.apparatusRecords)
+      ? payload.apparatusRecords
+      : [];
+  return records
+    .filter((record) => record && typeof record === "object")
+    .map((record) => ({
+      unitId: trimValue(record.unitId),
+      commonName: trimValue(record.commonName),
+    }))
+    .filter((record) => record.unitId || record.commonName);
+}
+
+// Keep these date readers in step with src/cadDispatch/incidentLabelMap.ts.
+function cadClockToIso(month, day, year, time) {
+  const yearNumber = String(year).length === 2 ? 2000 + Number(year) : Number(year);
+  const clock = String(time).length === 5 ? `${time}:00` : String(time);
+  return `${String(yearNumber).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T${clock}`;
+}
+
+function cadLabeledDateTime(text, label) {
+  const name = trimValue(label);
+  if (!name) return "";
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = String(text).match(
+    new RegExp(`${escaped}\\s*:\\s*(\\d{1,2})/(\\d{1,2})/(\\d{2,4})\\s+(\\d{2}:\\d{2}(?::\\d{2})?)`, "i"),
+  );
+  if (!match) return "";
+  return cadClockToIso(match[1], match[2], match[3], match[4]);
+}
+
+function cadUnitTimes(text) {
+  const found = [];
+  const pattern =
+    /([0-9A-Za-z]+)\s*-\s*([A-Za-z][A-Za-z ]*?)\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+(\d{2}:\d{2}(?::\d{2})?)/g;
+  for (const match of String(text).matchAll(pattern)) {
+    found.push({
+      unit: match[1],
+      label: match[2].trim(),
+      at: cadClockToIso(match[3], match[4], match[5], match[6]),
+    });
+  }
+  return found;
+}
+
+function timeMapFromSettings(settings) {
+  const raw = settings?.incidentNumberExtractJson;
+  const source = raw && typeof raw === "object" && !Array.isArray(raw) && raw.timeMap && typeof raw.timeMap === "object"
+    ? raw.timeMap
+    : null;
+  const text = (key, fallback) => {
+    if (source && Object.prototype.hasOwnProperty.call(source, key)) return trimValue(source[key]);
+    return fallback;
+  };
+  return {
+    callCreated: text("callCreated", "Start Date/Time"),
+    callClosed: text("callClosed", ""),
+    unitDispatch: text("unitDispatch", "Dispatch"),
+    unitEnroute: text("unitEnroute", "Enroute"),
+    unitOnScene: text("unitOnScene", "On Scene"),
+    unitClear: text("unitClear", "InQuarters"),
+  };
+}
+
+function apparatusUnitId(token, records) {
+  const key = trimValue(token).toLowerCase();
+  if (!key) return "";
+  const match = records.find(
+    (record) => record.unitId.toLowerCase() === key || record.commonName.toLowerCase() === key,
+  );
+  return match ? match.unitId || match.commonName : "";
+}
+
+const CAD_NUMBER_TIME_ZONE = "America/Chicago";
+
+function parseResetClock(value) {
+  const match = String(value ?? "").trim().match(/^(\d{2}):(\d{2})$/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return { hour, minute };
+}
+
+function resetFromSettings(settings) {
+  const raw = settings?.incidentNumberExtractJson;
+  const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const month = Number(source.resetMonth);
+  const day = Number(source.resetDay);
+  const time = typeof source.resetTime === "string" ? source.resetTime : "00:00";
+  return {
+    month: Number.isInteger(month) && month >= 1 && month <= 12 ? month : 11,
+    day: Number.isInteger(day) && day >= 1 && day <= 31 ? day : 1,
+    time: parseResetClock(time) ? time : "00:00",
+  };
+}
+
+function chicagoClockParts(date) {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: CAD_NUMBER_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = Object.fromEntries(fmt.formatToParts(date).map((part) => [part.type, part.value]));
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+  };
+}
+
+function chicagoWallTimeToUtc(year, month, day, hour, minute) {
+  let utc = Date.UTC(year, month - 1, day, hour, minute);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const seen = chicagoClockParts(new Date(utc));
+    const seenUtc = Date.UTC(seen.year, seen.month - 1, seen.day, seen.hour, seen.minute);
+    const desired = Date.UTC(year, month - 1, day, hour, minute);
+    utc += desired - seenUtc;
+  }
+  return new Date(utc);
+}
+
+function currentFiscalPeriod(now, reset) {
+  const parsed = parseResetClock(reset.time) ?? { hour: 0, minute: 0 };
+  const nowParts = chicagoClockParts(now);
+  let start = chicagoWallTimeToUtc(nowParts.year, reset.month, reset.day, parsed.hour, parsed.minute);
+  if (now.getTime() < start.getTime()) {
+    start = chicagoWallTimeToUtc(nowParts.year - 1, reset.month, reset.day, parsed.hour, parsed.minute);
+  }
+  const startParts = chicagoClockParts(start);
+  const nextStart = chicagoWallTimeToUtc(startParts.year + 1, reset.month, reset.day, parsed.hour, parsed.minute);
+  return {
+    yy: String(chicagoClockParts(nextStart).year).slice(-2),
+    periodStart: start,
+  };
+}
+
+function formatAssignedIncidentNumber(sequence, yy, pattern) {
+  const seq = String(Math.max(1, sequence)).padStart(3, "0");
+  const template = String(pattern ?? "").trim() || "{yy}-{seq}";
+  return template.replaceAll("{yy}", yy).replaceAll("{seq}", seq);
+}
+
+// Keep this series math in step with incidentNumbersFromSeriesStarts in incidentLabelMap.ts.
+function parseAssignedIncidentNumber(value, pattern) {
+  const template = String(pattern ?? "").trim() || "{yy}-{seq}";
+  const source = template
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace("\\{yy\\}", "(\\d{2})")
+    .replace("\\{seq\\}", "(\\d+)");
+  const match = String(value ?? "").trim().match(new RegExp(`^${source}$`));
+  if (!match) return null;
+  const sequence = Number(match[2]);
+  if (!Number.isInteger(sequence) || sequence < 1) return null;
+  return { yy: match[1], sequence };
+}
+
+function compareDispatchNumber(left, right) {
+  const leftNumber = Number(left);
+  const rightNumber = Number(right);
+  if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber) && leftNumber !== rightNumber) {
+    return leftNumber - rightNumber;
+  }
+  return String(left).localeCompare(String(right));
+}
+
+function incidentNumbersFromSeriesStarts(rows, starts, pattern) {
+  const ordered = [...rows].sort((left, right) => compareDispatchNumber(left.dispatchNumber, right.dispatchNumber));
+  const startEntries = Object.entries(starts)
+    .map(([dispatchNumber, incidentNumber]) => ({
+      dispatchNumber: trimValue(dispatchNumber),
+      incidentNumber: trimValue(incidentNumber),
+    }))
+    .filter((item) => item.dispatchNumber && parseAssignedIncidentNumber(item.incidentNumber, pattern))
+    .sort((left, right) => compareDispatchNumber(left.dispatchNumber, right.dispatchNumber));
+  const result = new Map();
+  for (let index = 0; index < startEntries.length; index += 1) {
+    const start = startEntries[index];
+    const parsed = parseAssignedIncidentNumber(start.incidentNumber, pattern);
+    const nextDispatch = startEntries[index + 1]?.dispatchNumber;
+    const range = ordered.filter((row) => {
+      if (compareDispatchNumber(row.dispatchNumber, start.dispatchNumber) < 0) return false;
+      if (nextDispatch && compareDispatchNumber(row.dispatchNumber, nextDispatch) >= 0) return false;
+      return true;
+    });
+    const held = new Set(
+      range.filter((row) => row.locked && trimValue(row.heldNumber)).map((row) => trimValue(row.heldNumber)),
+    );
+    let sequence = parsed.sequence;
+    for (const row of range) {
+      if (row.deleted || row.locked) continue;
+      let candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern);
+      while (held.has(candidate) && sequence < 100000) {
+        sequence += 1;
+        candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern);
+      }
+      result.set(row.dispatchNumber, candidate);
+      held.add(candidate);
+      sequence += 1;
+    }
+  }
+  return result;
+}
+
+function incidentNumberFormatFromSettings(settings) {
+  const raw = settings?.incidentNumberExtractJson;
+  if (raw && typeof raw === "object" && !Array.isArray(raw) && typeof raw.incidentNumberFormat === "string") {
+    const value = raw.incidentNumberFormat.trim();
+    if (value) return value;
+  }
+  return "{yy}-{seq}";
+}
+
+function separatorFromSettings(settings) {
+  const raw = settings?.incidentNumberExtractJson;
+  if (raw && typeof raw === "object" && !Array.isArray(raw) && typeof raw.separator === "string") {
+    const value = raw.separator.trim();
+    if (value && !/\s/.test(value[0])) return value[0];
+  }
+  return ";";
+}
+
+function cadDispatchMatchNumber(plain, separator) {
+  const labeled = cadFollowUpCallNumber(plain);
+  if (labeled) return labeled;
+  const active = separator || ";";
+  const first = String(plain).trim().split(active)[0]?.trim() ?? "";
+  if (/^\d[\dA-Za-z-]*$/.test(first)) return first;
+  return "";
+}
+
+async function findIncidentForCadDispatch(tenantId, cadNumber) {
+  const byDispatch = await prisma.incident.findFirst({
+    where: { tenantId, dispatchNumber: cadNumber, deletedAt: null },
+  });
+  if (byDispatch) return byDispatch;
+  return prisma.incident.findFirst({
+    where: { tenantId, incidentNumber: cadNumber, deletedAt: null },
+  });
+}
+
+function incidentNumberOverridesFromSettings(settings) {
+  const raw = settings?.incidentNumberExtractJson;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const overrides = raw.incidentNumberOverrides;
+  if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) return {};
+  const result = {};
+  for (const [dispatchNumber, incidentNumber] of Object.entries(overrides)) {
+    const dispatch = trimValue(dispatchNumber);
+    const number = trimValue(incidentNumber);
+    if (dispatch && number) result[dispatch] = number;
+  }
+  return result;
+}
+
+function incidentNumberOverrideList(value) {
+  if (!Array.isArray(value)) return null;
+  const result = {};
+  for (const item of value) {
+    const dispatchNumber = trimValue(item?.dispatchNumber);
+    const incidentNumber = trimValue(item?.incidentNumber);
+    if (dispatchNumber && incidentNumber) result[dispatchNumber] = incidentNumber;
+  }
+  return result;
+}
+
+async function saveIncidentNumberOverrides(tenantId, overrides) {
+  const existing = await prisma.cadParsingSettings.findUnique({ where: { tenantId } });
+  const extract =
+    existing?.incidentNumberExtractJson &&
+    typeof existing.incidentNumberExtractJson === "object" &&
+    !Array.isArray(existing.incidentNumberExtractJson)
+      ? { ...existing.incidentNumberExtractJson }
+      : {};
+  extract.incidentNumberOverrides = overrides;
+  if (!existing) {
+    await prisma.cadParsingSettings.create({
+      data: { tenantId, incidentNumberExtractJson: extract },
+    });
+    return;
+  }
+  await prisma.cadParsingSettings.update({
+    where: { tenantId },
+    data: { incidentNumberExtractJson: extract },
+  });
+}
+
+async function renumberDraftIncidentsByDispatchOrder(tx, tenantId, pattern, reset) {
+  const settings = await tx.cadParsingSettings.findUnique({ where: { tenantId } });
+  const overrides = incidentNumberOverridesFromSettings(settings);
+  const incidents = await tx.incident.findMany({
+    where: { tenantId, deletedAt: null },
+    select: { id: true, dispatchNumber: true, incidentNumber: true },
+  });
+  const withDispatch = incidents.filter((row) => trimValue(row.dispatchNumber));
+  withDispatch.sort((left, right) => {
+    const leftNumber = Number(left.dispatchNumber);
+    const rightNumber = Number(right.dispatchNumber);
+    if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber) && leftNumber !== rightNumber) {
+      return leftNumber - rightNumber;
+    }
+    return String(left.dispatchNumber).localeCompare(String(right.dispatchNumber));
+  });
+  const draftKeys = withDispatch.flatMap((row) => {
+    const keys = [row.id];
+    const currentNumber = trimValue(row.incidentNumber);
+    if (currentNumber && currentNumber !== row.id) keys.push(currentNumber);
+    return keys;
+  });
+  const drafts = await tx.nerisDraft.findMany({
+    where: { tenantId, callNumber: { in: draftKeys } },
+  });
+  const draftByCall = new Map();
+  for (const draft of drafts) {
+    if (isReportRemoved(draft.payload)) continue;
+    draftByCall.set(draft.callNumber, draft);
+  }
+  const seriesRows = withDispatch.map((incident) => {
+    const currentNumber = trimValue(incident.incidentNumber);
+    const draft = draftByCall.get(incident.id) || (currentNumber ? draftByCall.get(currentNumber) : null);
+    return {
+      dispatchNumber: trimValue(incident.dispatchNumber),
+      deleted: false,
+      locked: Boolean(draft && reportStatusOf(draft.payload) !== "Draft"),
+      heldNumber: currentNumber,
+    };
+  });
+  const seriesNumbers = incidentNumbersFromSeriesStarts(seriesRows, overrides, pattern);
+  if (seriesNumbers.size > 0) {
+    for (const incident of withDispatch) {
+      const proposed = seriesNumbers.get(trimValue(incident.dispatchNumber));
+      if (!proposed || trimValue(incident.incidentNumber) === proposed) continue;
+      const currentNumber = trimValue(incident.incidentNumber);
+      const draft = draftByCall.get(incident.id) || (currentNumber ? draftByCall.get(currentNumber) : null);
+      if (draft && reportStatusOf(draft.payload) !== "Draft") continue;
+      await tx.incident.update({ where: { id: incident.id }, data: { incidentNumber: proposed } });
+      if (!draft) continue;
+      const payload = draft.payload && typeof draft.payload === "object" && !Array.isArray(draft.payload)
+        ? { ...draft.payload }
+        : {};
+      const formValues =
+        payload.formValues && typeof payload.formValues === "object" && !Array.isArray(payload.formValues)
+          ? { ...payload.formValues }
+          : {};
+      formValues.incident_internal_id = proposed;
+      payload.formValues = formValues;
+      await tx.nerisDraft.update({ where: { id: draft.id }, data: { payload } });
+    }
+    return;
+  }
+  const { yy } = currentFiscalPeriod(new Date(), reset);
+  const reserved = new Set(Object.values(overrides));
+  for (const incident of withDispatch) {
+    const currentNumber = trimValue(incident.incidentNumber);
+    const draft = draftByCall.get(incident.id) || (currentNumber ? draftByCall.get(currentNumber) : null);
+    if (draft && reportStatusOf(draft.payload) !== "Draft" && currentNumber) reserved.add(currentNumber);
+  }
+  let sequence = 0;
+  for (const incident of withDispatch) {
+    const currentNumber = trimValue(incident.incidentNumber);
+    const draft = draftByCall.get(incident.id) || (currentNumber ? draftByCall.get(currentNumber) : null);
+    if (draft && reportStatusOf(draft.payload) !== "Draft") continue;
+    const manual = overrides[trimValue(incident.dispatchNumber)];
+    let proposed = manual;
+    if (!proposed) {
+      do {
+        sequence += 1;
+        proposed = formatAssignedIncidentNumber(sequence, yy, pattern);
+      } while (reserved.has(proposed) && sequence < 100000);
+      reserved.add(proposed);
+    }
+    if (trimValue(incident.incidentNumber) === proposed) continue;
+    await tx.incident.update({ where: { id: incident.id }, data: { incidentNumber: proposed } });
+    if (!draft) continue;
+    const payload = draft.payload && typeof draft.payload === "object" && !Array.isArray(draft.payload)
+      ? { ...draft.payload }
+      : {};
+    const formValues =
+      payload.formValues && typeof payload.formValues === "object" && !Array.isArray(payload.formValues)
+        ? { ...payload.formValues }
+        : {};
+    formValues.incident_internal_id = proposed;
+    payload.formValues = formValues;
+    await tx.nerisDraft.update({ where: { id: draft.id }, data: { payload } });
+  }
+}
+
+async function saveMatchedCadIncident(tenantId, cadNumber, reset, pattern, updateFields, createFields, access) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "CadParsingSettings" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
+    const byDispatch = await tx.incident.findFirst({
+      where: { tenantId, dispatchNumber: cadNumber, deletedAt: null },
+    });
+    const existing =
+      byDispatch ||
+      (await tx.incident.findFirst({
+        where: { tenantId, incidentNumber: cadNumber, deletedAt: null },
+      }));
+    if (existing && !access.allowUpdate) return "";
+    if (!existing && !access.allowCreate) return "";
+    let incidentId = existing?.id ?? "";
+    if (existing) {
+      await tx.incident.update({
+        where: { id: existing.id },
+        data: { ...updateFields, dispatchNumber: cadNumber },
+      });
+    } else {
+      const created = await tx.incident.create({
+        data: {
+          tenantId,
+          currentState: "Draft",
+          priority: "",
+          address: "",
+          stillDistrict: "",
+          assignedUnits: "",
+          reportedBy: null,
+          callbackNumber: null,
+          dispatchNotes: null,
+          mapReference: null,
+          receivedAt: "",
+          incidentType: "",
+          dispatchInfo: "CAD email ingest",
+          ...createFields,
+          dispatchNumber: cadNumber,
+          incidentNumber: "",
+        },
+      });
+      incidentId = created.id;
+    }
+    await renumberDraftIncidentsByDispatchOrder(tx, tenantId, pattern, reset);
+    return incidentId;
+  });
+}
+
+async function applyCadTimes(tenantId, incidentId, plain, timeMap, apparatusRecords) {
+  if (!incidentId) return;
+  const incident = await prisma.incident.findFirst({ where: { id: incidentId, tenantId } });
+  if (!incident || incident.deletedAt) return;
+  const created = cadLabeledDateTime(plain, timeMap.callCreated);
+  const closed = cadLabeledDateTime(plain, timeMap.callClosed);
+  if (created && !trimValue(incident.receivedAt)) {
+    await prisma.incident.update({ where: { id: incident.id }, data: { receivedAt: created } });
+  }
+  const keys = [incident.id];
+  const currentNumber = trimValue(incident.incidentNumber);
+  if (currentNumber && currentNumber !== incident.id) keys.push(currentNumber);
+  const drafts = await prisma.nerisDraft.findMany({
+    where: { tenantId, callNumber: { in: keys } },
+  });
+  const active = drafts.find((row) => !isReportRemoved(row.payload));
+  if (active && reportStatusOf(active.payload) !== "Draft") return;
+  const payload =
+    active?.payload && typeof active.payload === "object" && !Array.isArray(active.payload)
+      ? { ...active.payload }
+      : { reportStatus: "Draft" };
+  const formValues =
+    payload.formValues && typeof payload.formValues === "object" && !Array.isArray(payload.formValues)
+      ? { ...payload.formValues }
+      : {};
+  const fill = (key, value) => {
+    if (value && !trimValue(formValues[key])) formValues[key] = value;
+  };
+  fill("incident_time_call_create", created);
+  fill("incident_time_clear", closed);
+  fill("time_incident_clear", closed);
+  if (created && !trimValue(formValues.incident_onset_date)) {
+    formValues.incident_onset_date = created.slice(0, 10);
+    formValues.incident_onset_time = created.slice(11, 19);
+  }
+  let units = [];
+  try {
+    const parsed = JSON.parse(formValues.resource_units_json || "[]");
+    units = Array.isArray(parsed) ? parsed : [];
+  } catch {
+    units = [];
+  }
+  const fieldForLabel = (label) => {
+    const folded = label.toLowerCase();
+    const pairs = [
+      [timeMap.unitDispatch, "dispatchTime"],
+      [timeMap.unitEnroute, "enrouteTime"],
+      [timeMap.unitOnScene, "onSceneTime"],
+      [timeMap.unitClear, "clearTime"],
+    ];
+    for (const [name, field] of pairs) {
+      if (name && folded === name.toLowerCase()) return field;
+    }
+    return "";
+  };
+  for (const entry of cadUnitTimes(plain)) {
+    const field = fieldForLabel(entry.label);
+    const unitId = apparatusUnitId(entry.unit, apparatusRecords);
+    if (!field || !unitId) continue;
+    let row = units.find((unit) => trimValue(unit?.unitId).toLowerCase() === unitId.toLowerCase());
+    if (!row) {
+      row = {
+        id: `cad-${unitId}`,
+        unitId,
+        unitType: "",
+        staffing: "",
+        responseMode: "",
+        transportMode: "",
+        dispatchTime: "",
+        enrouteTime: "",
+        stagedTime: "",
+        onSceneTime: "",
+        returningTime: "",
+        canceledTime: "",
+        clearTime: "",
+        isCanceledEnroute: false,
+        isComplete: false,
+        isExpanded: false,
+        showTimesEditor: false,
+        personnel: "",
+        showPersonnelSelector: false,
+        reportWriter: "",
+        unitNarrative: "",
+      };
+      units.push(row);
+    }
+    if (!trimValue(row[field])) row[field] = entry.at;
+  }
+  const hasUnitTime = units.some((unit) =>
+    ["dispatchTime", "enrouteTime", "onSceneTime", "clearTime"].some((field) => trimValue(unit[field])),
+  );
+  if (!created && !closed && !hasUnitTime) return;
+  formValues.resource_units_json = JSON.stringify(units);
+  if (units[0] && !trimValue(formValues.resource_primary_unit_id)) {
+    formValues.resource_primary_unit_id = units[0].unitId;
+  }
+  payload.formValues = formValues;
+  payload.reportStatus = trimValue(payload.reportStatus) || "Draft";
+  if (active) {
+    await prisma.nerisDraft.update({ where: { id: active.id }, data: { payload } });
+    return;
+  }
+  await prisma.nerisDraft.create({
+    data: { tenantId, callNumber: incident.id, payload },
+  });
+}
+
+async function cadIngestApplyFollowUpIncident(
+  tenantId,
+  plain,
+  callNumber,
+  incidentNumberFormat,
+  reset,
+  apparatusNames,
+  access,
+  timeMap,
+  apparatusRecords,
+) {
+  const notes = String(plain).trim().slice(0, 12000);
+  const units = unitsMatchingApparatus(plain, apparatusNames);
+  const nature = cadLabeledValue(plain, "Nature");
+  const existing = await findIncidentForCadDispatch(tenantId, callNumber);
+  const combined = [trimValue(existing?.dispatchNotes), notes]
+    .filter(Boolean)
+    .join("\n\n--- CAD dispatch ---\n")
+    .slice(0, 20000);
+  const updateFields = { dispatchNotes: combined };
+  if (units) updateFields.assignedUnits = units;
+  const incidentId = await saveMatchedCadIncident(
+    tenantId,
+    callNumber,
+    reset,
+    incidentNumberFormat,
+    updateFields,
+    {
+      incidentType: nature || "",
+      assignedUnits: units || "",
+      dispatchNotes: notes,
+    },
+    access,
+  );
+  await applyCadTimes(tenantId, incidentId, plain, timeMap, apparatusRecords);
 }
 
 function buildCadMappedIncidentFields(slots, fieldMap, pipelineText) {
@@ -2372,16 +3049,46 @@ function buildCadMappedIncidentFields(slots, fieldMap, pipelineText) {
  * Loads tenant parsing settings; if enableIncidentCreation and rules yield a merge key, creates or updates Incident.
  * Errors are logged; ingest HTTP response stays successful if email row was stored.
  */
-async function cadIngestApplyIncidentAutomation(tenantId, rawBody) {
+async function cadIngestApplyIncidentAutomation(tenantId, rawBody, accessOverride = null) {
   if (!tenantId) return;
 
   const settings = await prisma.cadParsingSettings.findUnique({
     where: { tenantId },
   });
-  if (!settings || !settings.enableIncidentCreation) return;
+  const allowCreate = accessOverride
+    ? Boolean(accessOverride.allowCreate)
+    : Boolean(settings?.enableIncidentCreation);
+  const allowUpdate = accessOverride
+    ? Boolean(accessOverride.allowUpdate)
+    : Boolean(settings?.enableIncidentUpdate);
+  if (!settings || (!allowCreate && !allowUpdate)) return;
 
   const plain = getDispatchPlainTextFromRawBody(rawBody);
   if (!plain) return;
+  if (cadEmailIsExcluded(plain, settings)) return;
+
+  const incidentNumberFormat = incidentNumberFormatFromSettings(settings);
+  const sectionSeparator = separatorFromSettings(settings);
+  const reset = resetFromSettings(settings);
+  const apparatusNames = await departmentApparatusNames(tenantId);
+  const apparatusRecords = await departmentApparatusRecords(tenantId);
+  const timeMap = timeMapFromSettings(settings);
+  const access = { allowCreate, allowUpdate };
+  const followUpNumber = cadFollowUpCallNumber(plain);
+  if (followUpNumber) {
+    await cadIngestApplyFollowUpIncident(
+      tenantId,
+      plain,
+      followUpNumber,
+      incidentNumberFormat,
+      reset,
+      apparatusNames,
+      access,
+      timeMap,
+      apparatusRecords,
+    );
+    return;
+  }
 
   let rules;
   try {
@@ -2404,62 +3111,45 @@ async function cadIngestApplyIncidentAutomation(tenantId, rawBody) {
       ? settings.incidentFieldMapJson
       : {};
 
-  const mergeKey = extractCadIncidentMergeKey(result.slots, settings.incidentNumberExtractJson);
-  if (!mergeKey) {
-    console.warn(
-      "[CAD ingest] no incident merge key in slots (set incidentNumberExtract.slot or extract slot cfs / incidentNumber).",
-    );
-    return;
-  }
-
   const mapped = buildCadMappedIncidentFields(result.slots, fieldMap, result.text);
-
-  const existing = await prisma.incident.findFirst({
-    where: { tenantId, incidentNumber: mergeKey, deletedAt: null },
-  });
-
-  if (existing) {
-    const newBlock = trimValue(mapped.dispatchNotes) || trimValue(result.text) || "";
-    const combined = [trimValue(existing.dispatchNotes), newBlock].filter(Boolean).join("\n\n--- CAD dispatch ---\n");
-    const updateData = {
-      dispatchNotes: combined.slice(0, 20000),
-    };
-    if (trimValue(mapped.address)) updateData.address = mapped.address;
-    if (trimValue(mapped.incidentType)) updateData.incidentType = mapped.incidentType;
-    if (trimValue(mapped.priority)) updateData.priority = mapped.priority;
-    if (trimValue(mapped.stillDistrict)) updateData.stillDistrict = mapped.stillDistrict;
-    if (trimValue(mapped.assignedUnits)) updateData.assignedUnits = mapped.assignedUnits;
-    if (trimValue(mapped.reportedBy)) updateData.reportedBy = mapped.reportedBy;
-    if (trimValue(mapped.callbackNumber)) updateData.callbackNumber = mapped.callbackNumber;
-    if (trimValue(mapped.mapReference)) updateData.mapReference = mapped.mapReference;
-    if (trimValue(mapped.dispatchInfo)) updateData.dispatchInfo = mapped.dispatchInfo;
-    if (trimValue(mapped.receivedAt)) updateData.receivedAt = mapped.receivedAt;
-    await prisma.incident.update({
-      where: { id: existing.id },
-      data: updateData,
-    });
+  const mergeKey = trimValue(mapped.dispatchNumber) || cadDispatchMatchNumber(plain, sectionSeparator);
+  if (!mergeKey) {
+    console.warn("[CAD ingest] no CAD dispatch number found to match this email to an incident.");
     return;
   }
-
-  await prisma.incident.create({
-    data: {
-      tenantId,
-      incidentNumber: mergeKey,
-      dispatchNumber: mergeKey,
-      incidentType: trimValue(mapped.incidentType) || "",
-      priority: trimValue(mapped.priority) || "",
-      address: trimValue(mapped.address) || "",
-      stillDistrict: trimValue(mapped.stillDistrict) || "",
-      assignedUnits: trimValue(mapped.assignedUnits) || "",
-      reportedBy: trimValue(mapped.reportedBy) || null,
-      callbackNumber: trimValue(mapped.callbackNumber) || null,
-      dispatchNotes: trimValue(mapped.dispatchNotes) || null,
-      mapReference: trimValue(mapped.mapReference) || null,
-      currentState: "Draft",
-      receivedAt: trimValue(mapped.receivedAt) || "",
-      dispatchInfo: trimValue(mapped.dispatchInfo) || "CAD email ingest",
-    },
-  });
+  const existing = await findIncidentForCadDispatch(tenantId, mergeKey);
+  const newBlock = trimValue(mapped.dispatchNotes) || trimValue(result.text) || "";
+  const combined = [trimValue(existing?.dispatchNotes), newBlock]
+    .filter(Boolean)
+    .join("\n\n--- CAD dispatch ---\n")
+    .slice(0, 20000);
+  const updateFields = { dispatchNotes: combined };
+  if (trimValue(mapped.address)) updateFields.address = mapped.address;
+  if (trimValue(mapped.incidentType)) updateFields.incidentType = mapped.incidentType;
+  if (trimValue(mapped.priority)) updateFields.priority = mapped.priority;
+  if (trimValue(mapped.stillDistrict)) updateFields.stillDistrict = mapped.stillDistrict;
+  const keptUnits = filterNamedUnits(mapped.assignedUnits, apparatusNames);
+  if (keptUnits) updateFields.assignedUnits = keptUnits;
+  if (trimValue(mapped.reportedBy)) updateFields.reportedBy = mapped.reportedBy;
+  if (trimValue(mapped.callbackNumber)) updateFields.callbackNumber = mapped.callbackNumber;
+  const updatedDispatchCode = trimValue(mapped.initialDispatchCode) || trimValue(mapped.mapReference);
+  if (updatedDispatchCode) updateFields.mapReference = updatedDispatchCode;
+  if (trimValue(mapped.dispatchInfo)) updateFields.dispatchInfo = mapped.dispatchInfo;
+  if (trimValue(mapped.receivedAt)) updateFields.receivedAt = mapped.receivedAt;
+  const incidentId = await saveMatchedCadIncident(tenantId, mergeKey, reset, incidentNumberFormat, updateFields, {
+    incidentType: trimValue(mapped.incidentType) || "",
+    priority: trimValue(mapped.priority) || "",
+    address: trimValue(mapped.address) || "",
+    stillDistrict: trimValue(mapped.stillDistrict) || "",
+    assignedUnits: filterNamedUnits(mapped.assignedUnits, apparatusNames),
+    reportedBy: trimValue(mapped.reportedBy) || null,
+    callbackNumber: trimValue(mapped.callbackNumber) || null,
+    dispatchNotes: trimValue(mapped.dispatchNotes) || null,
+    mapReference: trimValue(mapped.initialDispatchCode) || trimValue(mapped.mapReference) || null,
+    receivedAt: trimValue(mapped.receivedAt) || "",
+    dispatchInfo: trimValue(mapped.dispatchInfo) || "CAD email ingest",
+  }, access);
+  await applyCadTimes(tenantId, incidentId, plain, timeMap, apparatusRecords);
 }
 
 // ----- /api/cad/inbound-email (CAD email ingest from Cloudflare Worker; tenant from body.to) -----
@@ -2576,6 +3266,300 @@ app.get("/api/cad/emails", async (request, response) => {
   }
 });
 
+app.post("/api/cad/incident-number-chart/apply", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(401).json({ ok: false, message: "Tenant required." });
+      return;
+    }
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const updates = Array.isArray(body.updates) ? body.updates : [];
+    let updated = 0;
+    let skipped = 0;
+    for (const item of updates) {
+      const incidentId = trimValue(item?.incidentId);
+      const incidentNumber = trimValue(item?.incidentNumber);
+      if (!incidentId || !incidentNumber) continue;
+      const incident = await prisma.incident.findFirst({
+        where: { id: incidentId, tenantId, deletedAt: null },
+      });
+      if (!incident) continue;
+      const keys = [incident.id];
+      const currentNumber = trimValue(incident.incidentNumber);
+      if (currentNumber && currentNumber !== incident.id) keys.push(currentNumber);
+      const drafts = await prisma.nerisDraft.findMany({
+        where: { tenantId, callNumber: { in: keys } },
+      });
+      const active = drafts.find((row) => !isReportRemoved(row.payload));
+      if (active && reportStatusOf(active.payload) !== "Draft") {
+        skipped += 1;
+        continue;
+      }
+      await prisma.incident.update({
+        where: { id: incident.id },
+        data: { incidentNumber },
+      });
+      if (active) {
+        const payload =
+          active.payload && typeof active.payload === "object" && !Array.isArray(active.payload)
+            ? { ...active.payload }
+            : {};
+        const formValues =
+          payload.formValues && typeof payload.formValues === "object" && !Array.isArray(payload.formValues)
+            ? { ...payload.formValues }
+            : {};
+        formValues.incident_internal_id = incidentNumber;
+        payload.formValues = formValues;
+        await prisma.nerisDraft.update({
+          where: { id: active.id },
+          data: { payload },
+        });
+      }
+      updated += 1;
+    }
+    const overrides = incidentNumberOverrideList(body.overrides);
+    if (overrides) await saveIncidentNumberOverrides(tenantId, overrides);
+    response.json({ ok: true, data: { updated, skipped } });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not update incident numbers."),
+    });
+  }
+});
+
+function incidentFieldsFromChartItem(item) {
+  const source = item?.incident;
+  if (!source || typeof source !== "object" || Array.isArray(source)) return {};
+  const fields = {};
+  for (const key of [
+    "incidentType",
+    "priority",
+    "address",
+    "stillDistrict",
+    "assignedUnits",
+    "reportedBy",
+    "callbackNumber",
+    "dispatchNotes",
+    "receivedAt",
+    "dispatchInfo",
+  ]) {
+    const value = trimValue(source[key]);
+    if (value) fields[key] = value;
+  }
+  const dispatchCode = trimValue(source.initialDispatchCode);
+  if (dispatchCode) fields.mapReference = dispatchCode;
+  return fields;
+}
+
+function blankIncidentFields(incident, fields) {
+  const data = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (value && !trimValue(incident?.[key])) data[key] = value;
+  }
+  return data;
+}
+
+app.post("/api/cad/incident-number-chart/create", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(401).json({ ok: false, message: "Tenant required." });
+      return;
+    }
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const dispatchNumber = trimValue(body.dispatchNumber);
+    const incidentNumber = trimValue(body.incidentNumber);
+    if (!dispatchNumber) {
+      response.status(400).json({ ok: false, message: "Dispatch number is required." });
+      return;
+    }
+    const settings = await prisma.cadParsingSettings.findUnique({ where: { tenantId } });
+    if (!settings) {
+      response.status(400).json({ ok: false, message: "Save the incident parsing setup before creating an incident." });
+      return;
+    }
+    const separator = separatorFromSettings(settings);
+    const emails = await prisma.cadEmailIngest.findMany({
+      where: { tenantId },
+      orderBy: { createdAt: "desc" },
+      take: 1000,
+      select: { rawBody: true },
+    });
+    const matching = emails.filter((row) => {
+      const plain = getDispatchPlainTextFromRawBody(row.rawBody) || "";
+      return cadDispatchMatchNumber(plain, separator) === dispatchNumber;
+    });
+    if (matching.length === 0) {
+      response.status(404).json({ ok: false, message: "No stored email was found for that dispatch number." });
+      return;
+    }
+    const access = { allowCreate: true, allowUpdate: true };
+    for (const row of matching.reverse()) {
+      await cadIngestApplyIncidentAutomation(tenantId, row.rawBody, access);
+    }
+    const incident = await findIncidentForCadDispatch(tenantId, dispatchNumber);
+    if (!incident) {
+      response.status(400).json({
+        ok: false,
+        message: "That email is excluded or could not be matched, so it did not create an incident.",
+      });
+      return;
+    }
+    let savedNumber = trimValue(incident.incidentNumber);
+    if (incidentNumber && savedNumber !== incidentNumber) {
+      const keys = [incident.id];
+      if (savedNumber && savedNumber !== incident.id) keys.push(savedNumber);
+      const drafts = await prisma.nerisDraft.findMany({
+        where: { tenantId, callNumber: { in: keys } },
+      });
+      const active = drafts.find((row) => !isReportRemoved(row.payload));
+      if (!active || reportStatusOf(active.payload) === "Draft") {
+        await prisma.incident.update({
+          where: { id: incident.id },
+          data: { incidentNumber },
+        });
+        if (active) {
+          const payload =
+            active.payload && typeof active.payload === "object" && !Array.isArray(active.payload)
+              ? { ...active.payload }
+              : {};
+          const formValues =
+            payload.formValues && typeof payload.formValues === "object" && !Array.isArray(payload.formValues)
+              ? { ...payload.formValues }
+              : {};
+          formValues.incident_internal_id = incidentNumber;
+          payload.formValues = formValues;
+          await prisma.nerisDraft.update({ where: { id: active.id }, data: { payload } });
+        }
+        savedNumber = incidentNumber;
+        const overrides = incidentNumberOverridesFromSettings(settings);
+        overrides[dispatchNumber] = incidentNumber;
+        await saveIncidentNumberOverrides(tenantId, overrides);
+      }
+    }
+    response.json({ ok: true, data: { incidentId: incident.id, incidentNumber: savedNumber } });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not create that incident."),
+    });
+  }
+});
+
+app.post("/api/cad/incident-number-chart/import", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(401).json({ ok: false, message: "Tenant required." });
+      return;
+    }
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const rows = Array.isArray(body.rows) ? body.rows : [];
+    let created = 0;
+    let updated = 0;
+    let removed = 0;
+    let skipped = 0;
+
+    const activeDraftFor = async (incident) => {
+      const keys = [incident.id];
+      const currentNumber = trimValue(incident.incidentNumber);
+      if (currentNumber && currentNumber !== incident.id) keys.push(currentNumber);
+      const drafts = await prisma.nerisDraft.findMany({
+        where: { tenantId, callNumber: { in: keys } },
+      });
+      return drafts.find((row) => !isReportRemoved(row.payload)) ?? null;
+    };
+
+    const writeDraftNumber = async (incident, active, incidentNumber) => {
+      const payload =
+        active?.payload && typeof active.payload === "object" && !Array.isArray(active.payload)
+          ? { ...active.payload }
+          : { reportStatus: "Draft" };
+      const formValues =
+        payload.formValues && typeof payload.formValues === "object" && !Array.isArray(payload.formValues)
+          ? { ...payload.formValues }
+          : {};
+      formValues.incident_internal_id = incidentNumber;
+      payload.formValues = formValues;
+      payload.reportStatus = trimValue(payload.reportStatus) || "Draft";
+      if (active) {
+        await prisma.nerisDraft.update({ where: { id: active.id }, data: { payload } });
+        return;
+      }
+      await prisma.nerisDraft.create({
+        data: { tenantId, callNumber: incident.id, payload },
+      });
+    };
+
+    for (const item of rows) {
+      const dispatchNumber = trimValue(item?.dispatchNumber);
+      const incidentNumber = trimValue(item?.incidentNumber);
+      const shouldDelete = Boolean(item?.deleted);
+      if (!dispatchNumber) continue;
+      const incident = await prisma.incident.findFirst({
+        where: { tenantId, dispatchNumber, deletedAt: null },
+      });
+      const active = incident ? await activeDraftFor(incident) : null;
+      const locked = Boolean(active && reportStatusOf(active.payload) !== "Draft");
+      if (shouldDelete) {
+        if (!incident || locked) {
+          if (incident) skipped += 1;
+          continue;
+        }
+        await prisma.incident.update({
+          where: { id: incident.id },
+          data: { deletedAt: new Date() },
+        });
+        removed += 1;
+        continue;
+      }
+      if (!incidentNumber) continue;
+      if (!incident) {
+        const importedFields = incidentFieldsFromChartItem(item);
+        const createdIncident = await prisma.incident.create({
+          data: {
+            tenantId,
+            currentState: "Draft",
+            dispatchNumber,
+            incidentNumber,
+            ...importedFields,
+            dispatchInfo: importedFields.dispatchInfo || "Imported incident number chart",
+          },
+        });
+        await writeDraftNumber(createdIncident, null, incidentNumber);
+        created += 1;
+        continue;
+      }
+      if (locked) {
+        skipped += 1;
+        continue;
+      }
+      await prisma.incident.update({
+        where: { id: incident.id },
+        data: { incidentNumber, ...blankIncidentFields(incident, incidentFieldsFromChartItem(item)) },
+      });
+      await writeDraftNumber(incident, active, incidentNumber);
+      updated += 1;
+    }
+    const importedOverrides = {};
+    for (const item of rows) {
+      const dispatchNumber = trimValue(item?.dispatchNumber);
+      const incidentNumber = trimValue(item?.incidentNumber);
+      if (!dispatchNumber || !incidentNumber || item?.deleted) continue;
+      importedOverrides[dispatchNumber] = incidentNumber;
+    }
+    await saveIncidentNumberOverrides(tenantId, importedOverrides);
+    response.json({ ok: true, data: { created, updated, removed, skipped } });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not import the incident number chart."),
+    });
+  }
+});
+
 const CAD_ALLOWLIST_PATTERN_TYPES = new Set(["domain_suffix", "exact_email", "regex"]);
 const CAD_ALLOWLIST_MAX_ENTRIES = 200;
 const CAD_ALLOWLIST_PATTERN_MAX_LEN = 500;
@@ -2583,6 +3567,7 @@ const CAD_ALLOWLIST_PATTERN_MAX_LEN = 500;
 function defaultCadParsingConfigApi() {
   return {
     enableIncidentCreation: false,
+    enableIncidentUpdate: false,
     messageRules: [],
     incidentRules: [],
     incidentFieldMap: {},
@@ -2597,6 +3582,7 @@ function cadParsingRowToApi(row) {
   const ext = row.incidentNumberExtractJson;
   return {
     enableIncidentCreation: Boolean(row.enableIncidentCreation),
+    enableIncidentUpdate: Boolean(row.enableIncidentUpdate),
     messageRules: Array.isArray(msg) ? msg : [],
     incidentRules: Array.isArray(inc) ? inc : [],
     incidentFieldMap: map && typeof map === "object" && !Array.isArray(map) ? map : {},
@@ -2647,6 +3633,10 @@ app.patch("/api/cad/parsing-config", async (request, response) => {
     let enableIncidentCreation = base.enableIncidentCreation;
     if (typeof body.enableIncidentCreation === "boolean") {
       enableIncidentCreation = body.enableIncidentCreation;
+    }
+    let enableIncidentUpdate = base.enableIncidentUpdate;
+    if (typeof body.enableIncidentUpdate === "boolean") {
+      enableIncidentUpdate = body.enableIncidentUpdate;
     }
 
     let messageRules = base.messageRules;
@@ -2703,6 +3693,7 @@ app.patch("/api/cad/parsing-config", async (request, response) => {
       create: {
         tenantId,
         enableIncidentCreation,
+        enableIncidentUpdate,
         messageRulesJson: messageRules,
         incidentRulesJson: incidentRules,
         incidentFieldMapJson: incidentFieldMap,
@@ -2710,6 +3701,7 @@ app.patch("/api/cad/parsing-config", async (request, response) => {
       },
       update: {
         enableIncidentCreation,
+        enableIncidentUpdate,
         messageRulesJson: messageRules,
         incidentRulesJson: incidentRules,
         incidentFieldMapJson: incidentFieldMap,
@@ -2721,6 +3713,7 @@ app.patch("/api/cad/parsing-config", async (request, response) => {
       ok: true,
       data: {
         enableIncidentCreation,
+        enableIncidentUpdate,
         messageRules,
         incidentRules,
         incidentFieldMap,
