@@ -2587,24 +2587,40 @@ function currentFiscalPeriod(now, reset) {
   };
 }
 
-function formatAssignedIncidentNumber(sequence, yy, pattern) {
-  const seq = String(Math.max(1, sequence)).padStart(3, "0");
+// Keep these format tokens and the series math in step with incidentLabelMap.ts.
+const INCIDENT_NUMBER_TOKEN = /\{(yyyy|yy|seq(?::(\d{1,2}))?)\}/g;
+
+function formatAssignedIncidentNumber(sequence, yy, pattern, minWidth = 0) {
   const template = String(pattern ?? "").trim() || "{yy}-{seq}";
-  return template.replaceAll("{yy}", yy).replaceAll("{seq}", seq);
+  return template.replace(INCIDENT_NUMBER_TOKEN, (_token, name, width) => {
+    if (name === "yyyy") return `20${String(yy).slice(-2)}`;
+    if (name === "yy") return yy;
+    const pad = Math.max(width ? Number(width) : 3, minWidth);
+    return String(Math.max(1, sequence)).padStart(pad, "0");
+  });
 }
 
-// Keep this series math in step with incidentNumbersFromSeriesStarts in incidentLabelMap.ts.
 function parseAssignedIncidentNumber(value, pattern) {
   const template = String(pattern ?? "").trim() || "{yy}-{seq}";
-  const source = template
-    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    .replace("\\{yy\\}", "(\\d{4}|\\d{2})")
-    .replace("\\{seq\\}", "(\\d+)");
-  const match = String(value ?? "").trim().match(new RegExp(`^${source}$`));
-  if (!match) return null;
-  const sequence = Number(match[2]);
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const used = new Set();
+  let source = "";
+  let last = 0;
+  for (const token of template.matchAll(INCIDENT_NUMBER_TOKEN)) {
+    source += escape(template.slice(last, token.index));
+    const name = token[1].startsWith("seq") ? "seq" : token[1];
+    const digits = name === "yyyy" ? "\\d{4}" : name === "yy" ? "\\d{4}|\\d{2}" : "\\d+";
+    source += used.has(name) ? `(?:${digits})` : `(?<${name}>${digits})`;
+    used.add(name);
+    last = token.index + token[0].length;
+  }
+  source += escape(template.slice(last));
+  const groups = String(value ?? "").trim().match(new RegExp(`^${source}$`))?.groups;
+  if (!groups?.seq) return null;
+  const sequence = Number(groups.seq);
   if (!Number.isInteger(sequence) || sequence < 1) return null;
-  return { yy: match[1], sequence };
+  const yy = groups.yyyy ? groups.yyyy.slice(-2) : (groups.yy ?? "");
+  return { yy, sequence, width: groups.seq.length };
 }
 
 function compareDispatchNumber(left, right) {
@@ -2641,10 +2657,10 @@ function incidentNumbersFromSeriesStarts(rows, starts, pattern) {
     let sequence = parsed.sequence;
     for (const row of range) {
       if (row.deleted || row.locked) continue;
-      let candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern);
+      let candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern, parsed.width);
       while (held.has(candidate) && sequence < 100000) {
         sequence += 1;
-        candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern);
+        candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern, parsed.width);
       }
       result.set(row.dispatchNumber, candidate);
       held.add(candidate);
