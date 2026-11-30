@@ -77,7 +77,14 @@
 - **2026-11-29 E3–E7 demo build:** every EHR tab is built (Vitals, Flowchart, Assessments, Narrative, Forms, Billing, Signatures, Review). New routes: `POST /api/ems/reports/:id/status`, `GET/POST /api/ems/reports/:id/comments`; PATCH accepts `reportNumber` (reviewer only); settings `reportNumberDigits`. Procedures default list added. Details in the EMS plan's "As built". No schema/migration/auth change.
 - **2026-11-29 evening, ESO feedback batch:** one-row buttons that collapse to dropdowns, Age Units = Years, ESO-style vitals editor, flowchart timeline list + bottom bar, signature folding, EMS Settings page (`/reporting/ems/settings`) with pick-list editor and hidden fields, MVC/OB/Outbreak/Sepsis forms, supplies, condition codes, UTO, draft NEMSIS XML export (`GET /api/ems/reports/:id/nemsis.xml`). No schema/migration/auth change. `npm test` 135/137 (2 known local-Postgres tests).
 
+### 2026-11-29 night — production release and CAD (session note `sessions/2026-11-29-production-cad-release.md`)
+- **Production `main` = `076b5ba`.** PR #47 (CAD/NERIS work from staging `18a3567`, migration `20261123160000_add_cad_incident_update_flag` applied to production first), PR #48 (incident number table fixes), PR #49 (`{yyyy}` and `{seq:N}` format tokens). PR #48 and #49 are cherry-picked onto this branch (`1778104`, `670d12b`); not yet merged into `submenu/neris-golive-cifpd`.
+- **EMS UI fixes (same day, on this branch, merged to staging `314de62`):** collapsible procedure groups, Ground-Ambulance first, Lights and Sirens order, no legend on Vitals, one-line timeline rows, Forms/Billing collapsed, dropdown open-upward fix in `NerisFlatSelects.tsx`.
+- **CAD Worker → production: not confirmed.** First test email had no production Raw Email row. Next agent: walk the operator through `EMAIL_AND_CAD_SETUP.md` § B9 (Worker logs, exact-email allowed sender, curl with the production secret).
+- **Personnel Management additions: waiting on operator.** Decided fields are in `docs/agent-execution-contract.md` § 4.2 and the 2026-11-29 personnel bullet in `docs/plans/task-2-multitenant-domain-plan.md`. Still needs the operator's yes on the new personnel details table (schema change) and on who can read license numbers through the API.
+
 ### Next
+0. Finish the CAD Worker production check (above), then merge this branch into staging so staging gets PR #48/#49.
 1. Operator: apply migration 27, merge, click-test E0–E2 on staging.
 2. **E3** Vitals and Assessments (EMS plan).
 3. **W8** Personnel Management + per-module settings (includes editable inspection types / occupancy lists).

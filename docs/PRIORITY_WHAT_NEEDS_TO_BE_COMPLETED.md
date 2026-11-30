@@ -107,9 +107,9 @@ Every CAD item below is still open. Do not start coding until the operator names
 | C5 | Open | Refuse broken or unsafe parsing rules when they are saved, with a clear message and a run-time limit. |
 | C6 | Open | An admin screen for allowed senders. An empty list already rejects everyone. Crescent’s sender `dispatch@co.iroquois.il.us` is already saved. Do not delete that row. |
 | C7 | Waiting on click check | A failed or warning ingest is written on the email and shown on Dispatch Parsing → Raw Email. An email over 1.5 million characters keeps the first part, is marked failed, and is not parsed. There is no separate holding inbox. Cloudflare still has no dead-letter queue. |
-| C8 | Open | Separate switches for “create new incidents” and “update existing incidents” (Batch J). Needs an approved database change. |
+| C8 | Done (2026-11-29) | Separate switches for “create new incidents” and “update existing incidents” (Batch J). On production through PR #47 with migration `20261123160000_add_cad_incident_update_flag`. |
 | C9 | Open | The admin preview and a real inbound email use the same engine and the same result, tested on Crescent’s sample emails. |
-| C10 | Open | Finish Crescent’s parsing rules, pass the staging checklist, then point the Cloudflare Worker at production (`CAD_INGEST_API_URL`). |
+| C10 | In progress (2026-11-29) | Point the Cloudflare Worker at production (`CAD_INGEST_API_URL`). The operator changed the Worker URL to production; the first test email did not show in production Raw Email. Next: production allowed senders (exact email), the secret matching production Render, and a test row in production Raw Email, then tell dispatch. See `EMAIL_AND_CAD_SETUP.md` § B9 and § B11. |
 | C11 | Open | A shared rule library departments turn on, in plain language, with no JSON for normal setup (Batch K). |
 | C12 | Open | Automatic email cleanup after N days or M stored emails, with an admin setting. |
 | C13 | Open | Apparatus matching polish (own units vs mutual aid) and duplicate-call tuning. |
