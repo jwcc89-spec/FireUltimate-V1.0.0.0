@@ -7007,6 +7007,8 @@ function DepartmentDetailsPage({
   const [resetPasswordValue, setResetPasswordValue] = useState("");
   const [resetPasswordConfirmValue, setResetPasswordConfirmValue] = useState("");
   const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [pendingDeleteUserIndex, setPendingDeleteUserIndex] = useState<number | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState(false);
   const [resetPasswordError, setResetPasswordError] = useState("");
   const [resetPasswordSuccess, setResetPasswordSuccess] = useState("");
   const [stationDraft, setStationDraft] = useState<DepartmentStationRecord>({
@@ -8745,6 +8747,110 @@ function DepartmentDetailsPage({
     }
   };
 
+  const syncPersonnelFromUsers = (nextUserRecords: DepartmentUserRecord[]) => {
+    setPersonnelRecords((prev) => {
+      const byName = new Map(
+        prev
+          .map((entry) => [entry.name.trim().toLocaleLowerCase(), entry] as const)
+          .filter(([name]) => name.length > 0),
+      );
+      return nextUserRecords
+        .map((user) => {
+          const userName = user.name.trim();
+          const existing = byName.get(userName.toLocaleLowerCase());
+          if (existing) {
+            return { ...existing, name: userName, userType: user.userType || existing.userType };
+          }
+          return {
+            name: userName,
+            shift: "",
+            apparatusAssignment: "",
+            station: "",
+            userType: user.userType || "",
+            qualifications: [],
+          } satisfies DepartmentPersonnelRecord;
+        })
+        .filter((entry) => entry.name.length > 0);
+    });
+  };
+
+  const deleteUserAtIndex = async (index: number) => {
+    const target = userRecords[index];
+    if (!target) {
+      setStatusMessage("Could not find that user.");
+      setPendingDeleteUserIndex(null);
+      return;
+    }
+    if (
+      sessionUserName &&
+      target.username.trim().toLocaleLowerCase() === sessionUserName
+    ) {
+      setStatusMessage("You cannot delete the account you are signed in with.");
+      setPendingDeleteUserIndex(null);
+      return;
+    }
+    setIsDeletingUser(true);
+    try {
+      let targetId = target.id?.trim() ?? "";
+      if (!targetId && target.username.trim()) {
+        const listRes = await fetch("/api/users", { credentials: "include" });
+        const listJson = (await listRes.json()) as {
+          ok?: boolean;
+          users?: { id: string; username: string }[];
+        };
+        if (listJson?.ok && Array.isArray(listJson.users)) {
+          const found = listJson.users.find(
+            (user) =>
+              user.username.trim().toLowerCase() === target.username.trim().toLowerCase(),
+          );
+          targetId = found?.id?.trim() ?? "";
+        }
+      }
+      if (!targetId) {
+        setStatusMessage("Could not find user to delete. Refresh the page and try again.");
+        setPendingDeleteUserIndex(null);
+        return;
+      }
+      const res = await fetch(`/api/users/${targetId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        let message = "Failed to delete user.";
+        try {
+          const json = (await res.json()) as { message?: string };
+          if (json?.message) message = json.message;
+        } catch {
+          // 204 and empty errors have no JSON body.
+        }
+        setStatusMessage(message);
+        setPendingDeleteUserIndex(null);
+        return;
+      }
+      const deletedName = target.name.trim();
+      const nextUserRecords = userRecords.filter((_entry, rowIndex) => rowIndex !== index);
+      setUserRecords(nextUserRecords);
+      syncPersonnelFromUsers(nextUserRecords);
+      if (deletedName) {
+        setKellyRotations((previous) =>
+          previous.filter(
+            (entry) =>
+              entry.personnel.trim().localeCompare(deletedName, undefined, { sensitivity: "base" }) !== 0,
+          ),
+        );
+      }
+      setIsEntryFormOpen(false);
+      setEditingIndex(null);
+      setPendingDeleteUserIndex(null);
+      setStatusMessage(`Deleted sign-in for ${target.username || deletedName || "user"}.`);
+    } catch {
+      setStatusMessage("Network error deleting user.");
+      setPendingDeleteUserIndex(null);
+    } finally {
+      setIsDeletingUser(false);
+    }
+  };
+
   const updateMultiAddRow = (
     index: number,
     key: keyof MultiAddUserDraft,
@@ -9937,6 +10043,7 @@ function DepartmentDetailsPage({
 
                 {isUsersEditor ? (
                   <div className="department-apparatus-list-wrapper">
+                    {statusMessage ? <p className="save-message">{statusMessage}</p> : null}
                     {isMultiAddOpen ? (
                       <div className="panel" style={{ marginBottom: "0.75rem" }}>
                         <div className="panel-header">
@@ -10301,17 +10408,62 @@ function DepartmentDetailsPage({
                                   <span className="department-apparatus-field">{user.userType || "—"}</span>
                                 </td>
                                 <td>
-                                  <button
-                                    type="button"
-                                    className="secondary-button compact-button"
-                                    onClick={(event) => {
-                                      event.preventDefault();
-                                      event.stopPropagation();
-                                      void resetUserPassword(index);
-                                    }}
-                                  >
-                                    Reset Password
-                                  </button>
+                                  <div className="department-editor-toolbar-actions">
+                                    <button
+                                      type="button"
+                                      className="secondary-button compact-button"
+                                      onClick={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        void resetUserPassword(index);
+                                      }}
+                                    >
+                                      Reset Password
+                                    </button>
+                                    {pendingDeleteUserIndex === index ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="secondary-button compact-button"
+                                          disabled={isDeletingUser}
+                                          onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            void deleteUserAtIndex(index);
+                                          }}
+                                        >
+                                          {isDeletingUser ? "Deleting..." : "Confirm delete"}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="secondary-button compact-button"
+                                          disabled={isDeletingUser}
+                                          onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            setPendingDeleteUserIndex(null);
+                                          }}
+                                        >
+                                          Cancel
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="secondary-button compact-button"
+                                        onClick={(event) => {
+                                          event.preventDefault();
+                                          event.stopPropagation();
+                                          setPendingDeleteUserIndex(index);
+                                          setStatusMessage(
+                                            "Confirm delete removes this sign-in account. Schedule history is not erased.",
+                                          );
+                                        }}
+                                      >
+                                        Delete
+                                      </button>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             ))
@@ -12725,6 +12877,7 @@ function DepartmentDetailsPage({
 
             {isUsersEditor ? (
               <div className="department-edit-grid">
+                {statusMessage ? <p className="save-message">{statusMessage}</p> : null}
                 <label>
                   User Full Name
                   <input
@@ -12886,6 +13039,41 @@ function DepartmentDetailsPage({
               >
                 Save
               </button>
+              {isUsersEditor && editingIndex !== null && editingIndex >= 0 ? (
+                pendingDeleteUserIndex === editingIndex ? (
+                  <>
+                    <button
+                      type="button"
+                      className="secondary-button compact-button"
+                      disabled={isDeletingUser}
+                      onClick={() => void deleteUserAtIndex(editingIndex)}
+                    >
+                      {isDeletingUser ? "Deleting..." : "Confirm delete"}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button compact-button"
+                      disabled={isDeletingUser}
+                      onClick={() => setPendingDeleteUserIndex(null)}
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="secondary-button compact-button"
+                    onClick={() => {
+                      setPendingDeleteUserIndex(editingIndex);
+                      setStatusMessage(
+                        "Confirm delete removes this sign-in account. Schedule history is not erased.",
+                      );
+                    }}
+                  >
+                    Delete
+                  </button>
+                )
+              ) : null}
               {isSchedulerApparatusEditor && editingIndex !== null && editingIndex >= 0 ? (
                 <button
                   type="button"
