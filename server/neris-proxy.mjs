@@ -2606,7 +2606,7 @@ function parseAssignedIncidentNumber(value, pattern) {
   const template = String(pattern ?? "").trim() || "{yy}-{seq}";
   const source = template
     .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    .replace("\\{yy\\}", "(\\d{2})")
+    .replace("\\{yy\\}", "(\\d{4}|\\d{2})")
     .replace("\\{seq\\}", "(\\d+)");
   const match = String(value ?? "").trim().match(new RegExp(`^${source}$`));
   if (!match) return null;
