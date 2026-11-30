@@ -1,25 +1,97 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import {
   getCadParsingConfig,
   patchCadParsingConfig,
 } from "../api/cadDispatchConfig.ts";
 import { getCadEmails, type CadEmailIngestRow } from "../api/cadEmails.ts";
-import { CadRulePipelineEditor } from "../components/CadRulePipelineEditor.tsx";
 import {
-  CAD_INCIDENT_FIELD_OPTIONS,
-  buildMappedIncidentFieldsPreview,
-  extractMergeKeyFromSlots,
-} from "../cadDispatch/incidentMappingPreview.ts";
+  applyIncidentNumberChart,
+  createIncidentFromChart,
+  deleteIncident,
+  getIncidentList,
+  importIncidentNumberChart,
+  updateIncident,
+} from "../api/incidents.ts";
 import { getDispatchPlainTextFromRawBody } from "../cadDispatch/extractDispatchPlainText.ts";
-import { INCIDENT_RULE_PACKS } from "../cadDispatch/rulePresets.ts";
 import {
-  parseCadRulesJson,
-  runCadRulePipeline,
-  type CadRule,
-  type CadRuleEngineResult,
-} from "../cadDispatch/ruleEngine.ts";
+  INCIDENT_LABEL_FIELDS,
+  assignIncidentNumberChart,
+  assignSectionToField,
+  chartRowsNewestFirst,
+  cadDispatchNumber,
+  departmentCfsDigits,
+  emailExcludedBySetup,
+  buildIncidentLabelConfig,
+  emptyIncidentLabels,
+  DEFAULT_CAD_TIME_MAP,
+  DEFAULT_INCIDENT_NUMBER_FORMAT,
+  DEFAULT_RESET_DAY,
+  DEFAULT_RESET_MONTH,
+  DEFAULT_RESET_TIME,
+  fieldIdForSection,
+  followUpCallNumber,
+  incidentNumberFormatFromExtract,
+  incidentNumberOverridesFromExtract,
+  incidentNumbersFromSeriesStarts,
+  parseAssignedIncidentNumber,
+  labelsFromSavedRules,
+  linesToPhrases,
+  normalizeSectionSeparator,
+  parseResetTime,
+  phraseListFromExtract,
+  phrasesToLines,
+  previewIncidentFromLabels,
+  resetFromExtract,
+  separatorFromExtract,
+  splitDispatchParts,
+  timeMapFromExtract,
+  type CadTimeMap,
+} from "../cadDispatch/incidentLabelMap.ts";
+import { parseCadRulesJson } from "../cadDispatch/ruleEngine.ts";
 
-const EMAIL_LIST_LIMIT = 20;
+const CHART_EMAIL_PAGE = 200;
+const CHART_EMAIL_CAP = 1000;
+
+async function loadStoredCadEmails(): Promise<CadEmailIngestRow[]> {
+  const all: CadEmailIngestRow[] = [];
+  for (let offset = 0; offset < CHART_EMAIL_CAP; offset += CHART_EMAIL_PAGE) {
+    const page = await getCadEmails(CHART_EMAIL_PAGE, offset);
+    all.push(...page);
+    if (page.length < CHART_EMAIL_PAGE) break;
+  }
+  return all;
+}
+
+type SaveSection = "setup" | "exclude" | "times" | "automation" | "fields";
+
+function CollapsibleSetupSection({
+  title,
+  children,
+  defaultOpen = false,
+}: {
+  title: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+  return (
+    <article className="panel cad-dispatch-incident-card">
+      <div className="panel-header collapsible-panel-header">
+        <button
+          type="button"
+          className="collapsible-toggle"
+          onClick={() => setIsOpen((previous) => !previous)}
+          aria-expanded={isOpen}
+        >
+          <h2>{title}</h2>
+          <ChevronDown size={16} className={`collapsible-icon ${isOpen ? "open" : ""}`} />
+        </button>
+      </div>
+      {isOpen ? <div className="collapsible-panel-body">{children}</div> : null}
+    </article>
+  );
+}
 
 function formatRowDate(iso: string): string {
   if (!iso) return "—";
@@ -33,54 +105,41 @@ function formatRowDate(iso: string): string {
   }
 }
 
-type RowPreviewState =
-  | { kind: "ok"; text: string; slots: Record<string, string> }
-  | { kind: "error"; message: string };
-
-type FieldMapRow = { slotKey: string; targetField: string };
-
-function fieldMapToRows(map: Record<string, unknown> | undefined): FieldMapRow[] {
-  if (!map || typeof map !== "object") return [{ slotKey: "", targetField: "" }];
-  const entries = Object.entries(map).filter(
-    ([k, v]) => k.trim() && typeof v === "string" && String(v).trim(),
-  ) as [string, string][];
-  if (entries.length === 0) return [{ slotKey: "", targetField: "" }];
-  return entries.map(([slotKey, targetField]) => ({ slotKey, targetField }));
-}
-
-function rowsToFieldMap(rows: FieldMapRow[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const r of rows) {
-    const k = r.slotKey.trim();
-    const v = r.targetField.trim();
-    if (k && v) out[k] = v;
-  }
-  return out;
-}
-
 export function DispatchParsingIncidentPanel() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [enableIncidentCreation, setEnableIncidentCreation] = useState(false);
-  const [rules, setRules] = useState<CadRule[]>([]);
-  const rulesRef = useRef<CadRule[]>(rules);
-  rulesRef.current = rules;
-
-  const [fieldMapRows, setFieldMapRows] = useState<FieldMapRow[]>([{ slotKey: "", targetField: "" }]);
-  const [mergeKeySlot, setMergeKeySlot] = useState("");
+  const [enableIncidentUpdate, setEnableIncidentUpdate] = useState(false);
+  const [timeMap, setTimeMap] = useState<CadTimeMap>({ ...DEFAULT_CAD_TIME_MAP });
+  const [choices, setChoices] = useState(emptyIncidentLabels);
+  const [separator, setSeparator] = useState(";");
+  const [incidentNumberFormat, setIncidentNumberFormat] = useState(DEFAULT_INCIDENT_NUMBER_FORMAT);
+  const [resetMonth, setResetMonth] = useState(DEFAULT_RESET_MONTH);
+  const [resetDay, setResetDay] = useState(DEFAULT_RESET_DAY);
+  const [resetTime, setResetTime] = useState(DEFAULT_RESET_TIME);
+  const [excludeText, setExcludeText] = useState("");
+  const [exceptionText, setExceptionText] = useState("");
+  const [apparatusNames, setApparatusNames] = useState<string[] | null>(null);
+  const [customRulesPresent, setCustomRulesPresent] = useState(false);
 
   const [emails, setEmails] = useState<CadEmailIngestRow[]>([]);
   const [emailsLoading, setEmailsLoading] = useState(true);
   const [emailsError, setEmailsError] = useState<string | null>(null);
-
-  const [rowPreviews, setRowPreviews] = useState<Record<string, RowPreviewState>>({});
-  const [batchError, setBatchError] = useState<string | null>(null);
-  const [previewBusy, setPreviewBusy] = useState(false);
+  const [selectedEmailId, setSelectedEmailId] = useState<string>("");
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveOkAt, setSaveOkAt] = useState<number | null>(null);
+  const [savedSection, setSavedSection] = useState<SaveSection | null>(null);
+  const [chartIncidents, setChartIncidents] = useState<Awaited<ReturnType<typeof getIncidentList>>>([]);
+  const [chartError, setChartError] = useState<string | null>(null);
+  const [chartBusy, setChartBusy] = useState(false);
+  const [chartMessage, setChartMessage] = useState<string | null>(null);
+  const [chartReload, setChartReload] = useState(0);
+  const [numberEdits, setNumberEdits] = useState<Record<string, string>>({});
+  const [savedOverrides, setSavedOverrides] = useState<Record<string, string>>({});
+  const chartFileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,20 +147,38 @@ export function DispatchParsingIncidentPanel() {
     setLoadError(null);
     getCadParsingConfig()
       .then((cfg) => {
-        if (!cancelled) {
-          setEnableIncidentCreation(cfg.enableIncidentCreation);
-          try {
-            setRules(parseCadRulesJson(JSON.parse(JSON.stringify(cfg.incidentRules ?? []))));
-          } catch (e) {
-            setLoadError(e instanceof Error ? e.message : "Invalid saved incident rules.");
-            return;
-          }
-          setFieldMapRows(fieldMapToRows(cfg.incidentFieldMap as Record<string, unknown> | undefined));
-          const ext = cfg.incidentNumberExtract as { slot?: string } | null | undefined;
-          setMergeKeySlot(
-            ext && typeof ext === "object" && typeof ext.slot === "string" ? ext.slot : "",
-          );
+        if (cancelled) return;
+        setEnableIncidentCreation(cfg.enableIncidentCreation);
+        setEnableIncidentUpdate(
+          typeof cfg.enableIncidentUpdate === "boolean" ? cfg.enableIncidentUpdate : cfg.enableIncidentCreation,
+        );
+        setTimeMap(timeMapFromExtract(cfg.incidentNumberExtract));
+        setSavedOverrides(incidentNumberOverridesFromExtract(cfg.incidentNumberExtract));
+        let parsedRules: unknown = cfg.incidentRules ?? [];
+        try {
+          parsedRules = parseCadRulesJson(JSON.parse(JSON.stringify(cfg.incidentRules ?? [])));
+        } catch (e) {
+          setLoadError(e instanceof Error ? e.message : "Invalid saved incident rules.");
+          return;
         }
+        const savedSeparator = separatorFromExtract(cfg.incidentNumberExtract);
+        setSeparator(savedSeparator);
+        setIncidentNumberFormat(incidentNumberFormatFromExtract(cfg.incidentNumberExtract));
+        const savedReset = resetFromExtract(cfg.incidentNumberExtract);
+        setResetMonth(savedReset.month);
+        setResetDay(savedReset.day);
+        setResetTime(savedReset.time);
+        setExcludeText(phrasesToLines(phraseListFromExtract(cfg.incidentNumberExtract, "excludeContains")));
+        setExceptionText(phrasesToLines(phraseListFromExtract(cfg.incidentNumberExtract, "excludeExceptions")));
+        const loaded = labelsFromSavedRules(parsedRules, savedSeparator);
+        const normalized = emptyIncidentLabels();
+        for (const field of INCIDENT_LABEL_FIELDS) {
+          if (field.id === "incidentNumber") continue;
+          const choice = loaded.labels[field.id];
+          if (choice) normalized[field.id] = { index: choice.index, afterLabel: false };
+        }
+        setChoices(normalized);
+        setCustomRulesPresent(!loaded.recognized);
       })
       .catch((e) => {
         if (!cancelled) {
@@ -118,11 +195,44 @@ export function DispatchParsingIncidentPanel() {
 
   useEffect(() => {
     let cancelled = false;
+    fetch("/api/department-details")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((json) => {
+        if (cancelled || !json) return;
+        const data = json.data && typeof json.data === "object" ? json.data : {};
+        const records = Array.isArray(data.masterApparatusRecords)
+          ? data.masterApparatusRecords
+          : Array.isArray(data.apparatusRecords)
+            ? data.apparatusRecords
+            : [];
+        const names: string[] = [];
+        for (const record of records) {
+          if (!record || typeof record !== "object") continue;
+          const entry = record as { unitId?: unknown; commonName?: unknown };
+          for (const value of [entry.unitId, entry.commonName]) {
+            const name = String(value ?? "").trim();
+            if (name) names.push(name);
+          }
+        }
+        setApparatusNames(names);
+      })
+      .catch(() => {
+        if (!cancelled) setApparatusNames(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     setEmailsLoading(true);
     setEmailsError(null);
-    getCadEmails(EMAIL_LIST_LIMIT, 0)
+    loadStoredCadEmails()
       .then((list) => {
-        if (!cancelled) setEmails(list);
+        if (cancelled) return;
+        setEmails(list);
+        setSelectedEmailId((current) => current || list[0]?.id || "");
       })
       .catch((e) => {
         if (!cancelled) {
@@ -135,116 +245,415 @@ export function DispatchParsingIncidentPanel() {
     return () => {
       cancelled = true;
     };
-  }, [saveOkAt]);
-
-  const slotNameSuggestions = useMemo(() => {
-    const s = new Set<string>();
-    for (const row of fieldMapRows) {
-      if (row.slotKey.trim()) s.add(row.slotKey.trim());
-    }
-    if (mergeKeySlot.trim()) s.add(mergeKeySlot.trim());
-    for (const pv of Object.values(rowPreviews)) {
-      if (pv.kind === "ok") {
-        Object.keys(pv.slots).forEach((k) => s.add(k));
-      }
-    }
-    return Array.from(s).sort();
-  }, [fieldMapRows, mergeKeySlot, rowPreviews]);
-
-  const runAllPreviews = useCallback(() => {
-    setBatchError(null);
-    setPreviewBusy(true);
-    let pipeline: CadRule[];
-    try {
-      pipeline = parseCadRulesJson(JSON.parse(JSON.stringify(rulesRef.current)));
-    } catch (e) {
-      setBatchError(e instanceof Error ? e.message : String(e));
-      setPreviewBusy(false);
-      return;
-    }
-
-    const next: Record<string, RowPreviewState> = {};
-    for (const row of emails) {
-      const plain = getDispatchPlainTextFromRawBody(row.rawBody ?? "");
-      if (!plain) {
-        next[row.id] = {
-          kind: "error",
-          message: "Could not extract dispatch plain text from this email.",
-        };
-        continue;
-      }
-      const result: CadRuleEngineResult = runCadRulePipeline(plain, pipeline);
-      if (result.ok) {
-        next[row.id] = { kind: "ok", text: result.text, slots: result.slots };
-      } else {
-        next[row.id] = { kind: "error", message: result.error ?? "Rule pipeline failed." };
-      }
-    }
-    setRowPreviews(next);
-    setPreviewBusy(false);
-  }, [emails]);
+  }, [saveOkAt, chartReload]);
 
   useEffect(() => {
-    if (emailsLoading || loading) return;
-    if (emails.length === 0) {
-      setRowPreviews({});
-      return;
-    }
-    runAllPreviews();
-  }, [emailsLoading, loading, emails, runAllPreviews]);
+    let cancelled = false;
+    getIncidentList(true)
+      .then((list) => {
+        if (!cancelled) setChartIncidents(list);
+      })
+      .catch((e) => {
+        if (!cancelled) setChartError(e instanceof Error ? e.message : "Failed to load incidents.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chartReload]);
 
-  const fieldMapObject = useMemo(() => rowsToFieldMap(fieldMapRows), [fieldMapRows]);
+  const selectedEmail = emails.find((row) => row.id === selectedEmailId) ?? emails[0] ?? null;
+  const sampleText = selectedEmail
+    ? (getDispatchPlainTextFromRawBody(selectedEmail.rawBody ?? "") ?? "")
+    : "";
+  const excludeSearchText = selectedEmail
+    ? `${sampleText}\n${(selectedEmail.rawBody ?? "").replace(/<[^>]+>/g, " ")}`
+    : "";
 
-  const mergeKeyExtract = useMemo(
-    () => (mergeKeySlot.trim() ? { slot: mergeKeySlot.trim() } : null),
-    [mergeKeySlot],
+  const activeSeparator = normalizeSectionSeparator(separator);
+
+  const preview = useMemo(() => {
+    if (!sampleText) return null;
+    return previewIncidentFromLabels(
+      sampleText,
+      choices,
+      activeSeparator,
+      incidentNumberFormat,
+      { month: resetMonth, day: resetDay, time: resetTime },
+      new Date(),
+      {
+        excludeContains: linesToPhrases(excludeText),
+        excludeExceptions: linesToPhrases(exceptionText),
+        apparatusNames,
+      },
+    );
+  }, [
+    sampleText,
+    choices,
+    activeSeparator,
+    incidentNumberFormat,
+    resetMonth,
+    resetDay,
+    resetTime,
+    excludeText,
+    exceptionText,
+    apparatusNames,
+  ]);
+
+  const sampleExcluded = useMemo(
+    () =>
+      emailExcludedBySetup(
+        excludeSearchText,
+        linesToPhrases(excludeText),
+        linesToPhrases(exceptionText),
+      ),
+    [excludeSearchText, excludeText, exceptionText],
   );
 
-  const handleSave = useCallback(async () => {
-    setSaveError(null);
-    setSaveOkAt(null);
-    let normalized: CadRule[];
-    try {
-      normalized = parseCadRulesJson(JSON.parse(JSON.stringify(rules)));
-    } catch (e) {
-      setSaveError(e instanceof Error ? e.message : String(e));
+  const chartRows = useMemo(() => {
+    const exclude = linesToPhrases(excludeText);
+    const exceptions = linesToPhrases(exceptionText);
+    const calls = new Map<
+      string,
+      {
+        dispatchNumber: string;
+        cfs: string;
+        incidentId: string;
+        currentIncidentNumber: string;
+        deleted: boolean;
+        reportStatus: string;
+      }
+    >();
+    for (const email of emails) {
+      const plain = getDispatchPlainTextFromRawBody(email.rawBody ?? "") ?? "";
+      const search = `${plain}\n${(email.rawBody ?? "").replace(/<[^>]+>/g, " ")}`;
+      if (emailExcludedBySetup(search, exclude, exceptions)) continue;
+      const dispatchNumber = cadDispatchNumber(plain, activeSeparator);
+      if (!dispatchNumber) continue;
+      const existing = calls.get(dispatchNumber);
+      calls.set(dispatchNumber, {
+        dispatchNumber,
+        cfs: existing?.cfs || departmentCfsDigits(plain),
+        incidentId: existing?.incidentId ?? "",
+        currentIncidentNumber: existing?.currentIncidentNumber ?? "",
+        deleted: existing?.deleted ?? false,
+        reportStatus: existing?.reportStatus ?? "Draft",
+      });
+    }
+    for (const incident of chartIncidents) {
+      const dispatchNumber = incident.dispatchNumber?.trim() ?? "";
+      if (!dispatchNumber) continue;
+      const existing = calls.get(dispatchNumber);
+      calls.set(dispatchNumber, {
+        dispatchNumber,
+        cfs: existing?.cfs ?? "",
+        incidentId: incident.callNumber,
+        currentIncidentNumber: incident.incidentNumber || "",
+        deleted: Boolean(incident.deletedAt),
+        reportStatus: incident.nerisReportStatus || "Draft",
+      });
+    }
+    return assignIncidentNumberChart(
+      [...calls.values()],
+      new Date(),
+      {
+        month: resetMonth,
+        day: resetDay,
+        time: parseResetTime(resetTime) ? resetTime : DEFAULT_RESET_TIME,
+      },
+      incidentNumberFormat,
+    );
+  }, [
+    emails,
+    chartIncidents,
+    excludeText,
+    exceptionText,
+    activeSeparator,
+    resetMonth,
+    resetDay,
+    resetTime,
+    incidentNumberFormat,
+  ]);
+
+  const tableRows = useMemo(() => chartRowsNewestFirst(chartRows), [chartRows]);
+
+  const seriesStarts = useMemo(() => {
+    const starts = { ...savedOverrides };
+    const edited = Object.entries(numberEdits).filter(([, value]) => value.trim());
+    const rank = (value: string) => {
+      const numeric = Number(value);
+      return Number.isFinite(numeric) ? numeric : Number.MAX_SAFE_INTEGER;
+    };
+    for (const dispatchNumber of Object.keys(starts)) {
+      const replacedByOlderEdit = edited.some(([editedDispatch]) => rank(editedDispatch) < rank(dispatchNumber));
+      if (replacedByOlderEdit) delete starts[dispatchNumber];
+    }
+    for (const [dispatchNumber, value] of Object.entries(numberEdits)) {
+      const typed = value.trim();
+      if (typed) starts[dispatchNumber] = typed;
+      else delete starts[dispatchNumber];
+    }
+    return starts;
+  }, [savedOverrides, numberEdits]);
+
+  const seriesNumbers = useMemo(
+    () =>
+      incidentNumbersFromSeriesStarts(
+        chartRows.map((row) => ({
+          dispatchNumber: row.dispatchNumber,
+          deleted: row.deleted,
+          locked: row.reportStatus === "In Review" || row.reportStatus === "Exported",
+          heldNumber: row.currentIncidentNumber,
+        })),
+        seriesStarts,
+        incidentNumberFormat,
+      ),
+    [chartRows, seriesStarts, incidentNumberFormat],
+  );
+
+  const numberInBox = useCallback(
+    (row: (typeof chartRows)[number]) => {
+      if (row.deleted) return "";
+      if (Object.prototype.hasOwnProperty.call(numberEdits, row.dispatchNumber)) {
+        return numberEdits[row.dispatchNumber];
+      }
+      return seriesNumbers[row.dispatchNumber] || row.currentIncidentNumber || row.proposedIncidentNumber;
+    },
+    [numberEdits, seriesNumbers],
+  );
+
+  const seriesOverrideList = useCallback(
+    (exceptDispatchNumber = "") =>
+      Object.entries(seriesStarts).flatMap(([dispatchNumber, incidentNumber]) => {
+        if (dispatchNumber === exceptDispatchNumber) return [];
+        if (!parseAssignedIncidentNumber(incidentNumber, incidentNumberFormat)) return [];
+        return [{ dispatchNumber, incidentNumber }];
+      }),
+    [seriesStarts, incidentNumberFormat],
+  );
+
+  const handleDeleteChartRow = useCallback(async (incidentId: string, dispatchNumber: string) => {
+    if (
+      !window.confirm(
+        "Delete this call? It will no longer use an incident number. Use Force update to renumber the remaining calls.",
+      )
+    ) {
       return;
     }
+    setChartBusy(true);
+    setChartError(null);
+    setChartMessage(null);
+    try {
+      await deleteIncident(incidentId, { deletedReason: "Removed from the incident number table." });
+      const overrides = seriesOverrideList(dispatchNumber);
+      await applyIncidentNumberChart([], overrides);
+      setSavedOverrides(Object.fromEntries(overrides.map((item) => [item.dispatchNumber, item.incidentNumber])));
+      setNumberEdits({});
+      setChartReload((current) => current + 1);
+    } catch (e) {
+      setChartError(e instanceof Error ? e.message : "Could not delete that call.");
+    } finally {
+      setChartBusy(false);
+    }
+  }, [seriesOverrideList]);
+
+  const handleRestoreChartRow = useCallback(async (incidentId: string) => {
+    setChartBusy(true);
+    setChartError(null);
+    setChartMessage(null);
+    try {
+      await updateIncident(incidentId, { deletedAt: null, deletedBy: "", deletedReason: "" });
+      setChartMessage("Restored the incident, including notes that were typed on it. Its NERIS report is still attached.");
+      setChartReload((current) => current + 1);
+    } catch (e) {
+      setChartError(e instanceof Error ? e.message : "Could not restore that incident.");
+    } finally {
+      setChartBusy(false);
+    }
+  }, []);
+
+  const handleForceUpdate = useCallback(async () => {
+    const updates = chartRows.flatMap((row) => {
+      if (!row.incidentId || row.deleted) return [];
+      if (row.reportStatus === "In Review" || row.reportStatus === "Exported") return [];
+      const typed = (seriesNumbers[row.dispatchNumber] || numberInBox(row)).trim();
+      if (!typed || typed === row.currentIncidentNumber) return [];
+      return [{ incidentId: row.incidentId, incidentNumber: typed }];
+    });
+    const overrides = seriesOverrideList();
+    setChartBusy(true);
+    setChartError(null);
+    setChartMessage(null);
+    try {
+      const result = await applyIncidentNumberChart(updates, overrides);
+      setSavedOverrides(Object.fromEntries(overrides.map((item) => [item.dispatchNumber, item.incidentNumber])));
+      setNumberEdits({});
+      setChartMessage(
+        `Updated ${result.updated} incident number${result.updated === 1 ? "" : "s"}. ${result.skipped} report${
+          result.skipped === 1 ? "" : "s"
+        } left unchanged because they are In Review or Exported.`,
+      );
+      setChartReload((current) => current + 1);
+    } catch (e) {
+      setChartError(e instanceof Error ? e.message : "Force update failed.");
+    } finally {
+      setChartBusy(false);
+    }
+  }, [chartRows, seriesNumbers, numberInBox, seriesOverrideList]);
+
+  const handleCreateIncident = useCallback(async (dispatchNumber: string, incidentNumber: string) => {
+    setChartBusy(true);
+    setChartError(null);
+    setChartMessage(null);
+    try {
+      const created = await createIncidentFromChart({
+        dispatchNumber,
+        incidentNumber: incidentNumber.trim(),
+      });
+      try {
+        const cfg = await getCadParsingConfig();
+        setSavedOverrides(incidentNumberOverridesFromExtract(cfg.incidentNumberExtract));
+      } catch {
+        // The incident was created. The table reload still shows it.
+      }
+      setNumberEdits((current) => {
+        const next = { ...current };
+        delete next[dispatchNumber];
+        return next;
+      });
+      setChartMessage(`Created incident ${created.incidentNumber || incidentNumber} for dispatch ${dispatchNumber}.`);
+      setChartReload((current) => current + 1);
+    } catch (e) {
+      setChartError(e instanceof Error ? e.message : "Could not create that incident.");
+    } finally {
+      setChartBusy(false);
+    }
+  }, []);
+
+  const handleExportChart = useCallback(() => {
+    const payload = {
+      version: 1,
+      rows: tableRows.map((row) => {
+        const incident = chartIncidents.find(
+          (item) => item.dispatchNumber?.trim() === row.dispatchNumber && !item.deletedAt,
+        );
+        return {
+          dispatchNumber: row.dispatchNumber,
+          cfs: row.cfs,
+          incidentNumber: row.deleted ? "" : numberInBox(row).trim(),
+          deleted: row.deleted,
+          incident: incident
+            ? {
+                incidentType: incident.incidentType,
+                priority: incident.priority,
+                address: incident.address,
+                stillDistrict: incident.stillDistrict,
+                assignedUnits: incident.assignedUnits,
+                reportedBy: incident.reportedBy ?? "",
+                callbackNumber: incident.callbackNumber ?? "",
+                dispatchNotes: incident.dispatchNotes ?? "",
+                initialDispatchCode: incident.initialDispatchCode ?? "",
+                receivedAt: incident.receivedAt,
+                dispatchInfo: incident.dispatchInfo,
+              }
+            : undefined,
+        };
+      }),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "incident-number-chart.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }, [tableRows, numberInBox, chartIncidents]);
+
+  const handleImportChart = useCallback(async (file: File) => {
+    setChartBusy(true);
+    setChartError(null);
+    setChartMessage(null);
+    try {
+      const parsed = JSON.parse(await file.text()) as { rows?: unknown };
+      if (!Array.isArray(parsed.rows)) {
+        throw new Error("That file is not an incident number chart.");
+      }
+      const result = await importIncidentNumberChart(parsed.rows);
+      const imported: Record<string, string> = {};
+      for (const item of parsed.rows) {
+        if (!item || typeof item !== "object") continue;
+        const row = item as { dispatchNumber?: unknown; incidentNumber?: unknown; deleted?: unknown };
+        const dispatchNumber = String(row.dispatchNumber ?? "").trim();
+        const incidentNumber = String(row.incidentNumber ?? "").trim();
+        if (!dispatchNumber || !incidentNumber || row.deleted) continue;
+        imported[dispatchNumber] = incidentNumber;
+      }
+      setSavedOverrides(imported);
+      setNumberEdits({});
+      setChartMessage(
+        `Imported ${result.created} new call${result.created === 1 ? "" : "s"}, updated ${result.updated}, removed ${
+          result.removed
+        }. ${result.skipped} report${result.skipped === 1 ? "" : "s"} left unchanged because they are In Review or Exported.`,
+      );
+      setChartReload((current) => current + 1);
+    } catch (e) {
+      setChartError(e instanceof Error ? e.message : "Could not import that chart.");
+    } finally {
+      setChartBusy(false);
+    }
+  }, []);
+
+  const handleSave = useCallback(async (section: SaveSection) => {
+    setSaveError(null);
+    setSaveOkAt(null);
+    setSavedSection(section);
+    if (section === "setup" && !parseResetTime(resetTime)) {
+      setSaveError("Enter the reset time in 24-hour format, such as 00:00.");
+      return;
+    }
+    const built = buildIncidentLabelConfig(
+      choices,
+      separator,
+      incidentNumberFormat,
+      { month: resetMonth, day: resetDay, time: resetTime },
+      {
+        excludeContains: linesToPhrases(excludeText),
+        excludeExceptions: linesToPhrases(exceptionText),
+        timeMap,
+        incidentNumberOverrides: savedOverrides,
+      },
+    );
     setSaveBusy(true);
     try {
       await patchCadParsingConfig({
         enableIncidentCreation,
-        incidentRules: normalized,
-        incidentFieldMap: fieldMapObject,
-        incidentNumberExtract: mergeKeyExtract,
+        enableIncidentUpdate,
+        incidentRules: built.rules,
+        incidentFieldMap: built.fieldMap,
+        incidentNumberExtract: built.incidentNumberExtract,
       });
+      setCustomRulesPresent(false);
       setSaveOkAt(Date.now());
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : String(e));
     } finally {
       setSaveBusy(false);
     }
-  }, [enableIncidentCreation, rules, fieldMapObject, mergeKeyExtract]);
+  }, [
+    enableIncidentCreation,
+    enableIncidentUpdate,
+    timeMap,
+    savedOverrides,
+    choices,
+    separator,
+    incidentNumberFormat,
+    resetMonth,
+    resetDay,
+    resetTime,
+    excludeText,
+    exceptionText,
+  ]);
 
-  const handlePreviewClick = useCallback(() => {
-    runAllPreviews();
-  }, [runAllPreviews]);
-
-  const addFieldMapRow = useCallback(() => {
-    setFieldMapRows((rows) => [...rows, { slotKey: "", targetField: "" }]);
-  }, []);
-
-  const updateFieldMapRow = useCallback((index: number, patch: Partial<FieldMapRow>) => {
-    setFieldMapRows((rows) => {
-      const next = rows.slice();
-      next[index] = { ...next[index], ...patch };
-      return next;
-    });
-  }, []);
-
-  const removeFieldMapRow = useCallback((index: number) => {
-    setFieldMapRows((rows) => (rows.length <= 1 ? rows : rows.filter((_, i) => i !== index)));
-  }, []);
+  const sections = splitDispatchParts(sampleText, activeSeparator);
 
   if (loading) {
     return (
@@ -263,7 +672,10 @@ export function DispatchParsingIncidentPanel() {
         <header className="page-header dispatch-parsing-module-header">
           <div>
             <h1>Incident Parsing</h1>
-            <p>Extract slots from dispatch text, map them to incident fields, set merge key.</p>
+            <p>
+              Pulls values out of the dispatch email and writes them into a new incident. Message Parsing is the
+              separate dashboard text.
+            </p>
           </div>
         </header>
         <p className="field-error">{loadError}</p>
@@ -277,15 +689,176 @@ export function DispatchParsingIncidentPanel() {
         <div>
           <h1>Incident Parsing</h1>
           <p>
-            <strong>Message Parsing</strong> controls how text is shown to members. <strong>Incident Parsing</strong>{" "}
-            is different: rules extract <strong>named slots</strong> from the email, then you map those slots to{" "}
-            <strong>incident fields</strong> and choose which slot holds the CAD / merge number. Preview shows what
-            would be written to a draft incident — not a reformatted message.
+            This page is where extracted email text goes into the incident: incident number, dispatch number, incident
+            type, initial dispatch code, priority, still district, reported by, assigned units, address, callback
+            number, and dispatch notes. <strong>Message Parsing</strong> is separate. That text is what will show on
+            the dashboard, and later on the incident widget. It does not fill these fields. New CAD incidents start
+            with status <strong>Draft</strong>.
           </p>
         </div>
       </header>
 
       <section className="cad-dispatch-h-top">
+        <CollapsibleSetupSection title="Incident number setup">
+          <div className="cad-setup-field-row">
+            <label className="cad-allowlist-field">
+              How are sections or fields separated from CAD?
+              <input
+                className="cad-dispatch-merge-key-input"
+                type="text"
+                maxLength={1}
+                value={separator}
+                aria-label="Character that separates CAD sections"
+                onChange={(event) => setSeparator(event.target.value)}
+              />
+            </label>
+            <label className="cad-allowlist-field">
+              Date calls reset each year
+              <input
+                className="cad-dispatch-merge-key-input"
+                type="date"
+                value={`2026-${String(resetMonth).padStart(2, "0")}-${String(resetDay).padStart(2, "0")}`}
+                aria-label="Date calls reset each year"
+                onChange={(event) => {
+                  const match = event.target.value.match(/^\d{4}-(\d{2})-(\d{2})$/);
+                  if (!match) return;
+                  setResetMonth(Number(match[1]));
+                  setResetDay(Number(match[2]));
+                }}
+              />
+            </label>
+            <label className="cad-allowlist-field">
+              Time calls reset (24-hour)
+              <input
+                className="cad-dispatch-merge-key-input"
+                type="text"
+                inputMode="numeric"
+                placeholder="00:00"
+                value={resetTime}
+                aria-label="Time calls reset in 24-hour format"
+                onChange={(event) => setResetTime(event.target.value)}
+              />
+            </label>
+            <label className="cad-allowlist-field">
+              Incident number format
+              <input
+                className="cad-dispatch-merge-key-input"
+                type="text"
+                value={incidentNumberFormat}
+                aria-label="Incident number format"
+                onChange={(event) => setIncidentNumberFormat(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="cad-dispatch-incident-actions">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => void handleSave("setup")}
+              disabled={saveBusy}
+            >
+              {saveBusy && savedSection === "setup" ? "Saving…" : "Save"}
+            </button>
+          </div>
+          {savedSection === "setup" && saveError ? <p className="field-error">{saveError}</p> : null}
+          {savedSection === "setup" && saveOkAt !== null && !saveError ? (
+            <p className="cad-dispatch-save-ok" role="status">
+              Saved. The next dispatch email uses this incident number setup.
+            </p>
+          ) : null}
+        </CollapsibleSetupSection>
+
+        <CollapsibleSetupSection title="Exclude emails that contain">
+          <p className="panel-description">One phrase per line.</p>
+          <div className="cad-exclude-field-row">
+            <label className="cad-allowlist-field">
+              Exclude emails that contain the phrases
+              <textarea
+                className="cad-dispatch-merge-key-input"
+                rows={3}
+                value={excludeText}
+                aria-label="Phrases that exclude an email"
+                onChange={(event) => setExcludeText(event.target.value)}
+              />
+            </label>
+            <label className="cad-allowlist-field">
+              Exceptions
+              <textarea
+                className="cad-dispatch-merge-key-input"
+                rows={3}
+                value={exceptionText}
+                aria-label="Phrases that keep an excluded email"
+                onChange={(event) => setExceptionText(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="cad-dispatch-incident-actions">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => void handleSave("exclude")}
+              disabled={saveBusy}
+            >
+              {saveBusy && savedSection === "exclude" ? "Saving…" : "Save"}
+            </button>
+          </div>
+          {savedSection === "exclude" && saveError ? <p className="field-error">{saveError}</p> : null}
+          {savedSection === "exclude" && saveOkAt !== null && !saveError ? (
+            <p className="cad-dispatch-save-ok" role="status">
+              Saved. The next dispatch email uses this exclude list.
+            </p>
+          ) : null}
+        </CollapsibleSetupSection>
+
+        <CollapsibleSetupSection title="Call times">
+          <p className="panel-description">
+            Type the label exactly as it appears before the date in the email. Leave a box blank to skip that time.
+            Blank times on a Draft report are filled. Times someone already entered stay as they are. Only units in
+            Department Apparatus are added.
+          </p>
+          <div className="cad-exclude-field-row">
+            {(
+              [
+                ["callCreated", "Call created"],
+                ["callClosed", "Call closed"],
+                ["unitDispatch", "Unit dispatch"],
+                ["unitEnroute", "Unit en route"],
+                ["unitOnScene", "Unit on scene"],
+                ["unitClear", "Unit clear"],
+              ] as const
+            ).map(([key, label]) => (
+              <label className="cad-allowlist-field" key={key}>
+                {label}
+                <input
+                  className="cad-dispatch-merge-key-input"
+                  type="text"
+                  value={timeMap[key]}
+                  aria-label={label}
+                  onChange={(event) =>
+                    setTimeMap((current) => ({ ...current, [key]: event.target.value }))
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <div className="cad-dispatch-incident-actions">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => void handleSave("times")}
+              disabled={saveBusy}
+            >
+              {saveBusy && savedSection === "times" ? "Saving…" : "Save"}
+            </button>
+          </div>
+          {savedSection === "times" && saveError ? <p className="field-error">{saveError}</p> : null}
+          {savedSection === "times" && saveOkAt !== null && !saveError ? (
+            <p className="cad-dispatch-save-ok" role="status">
+              Saved. The next dispatch email fills blank call times from these labels.
+            </p>
+          ) : null}
+        </CollapsibleSetupSection>
+
         <article className="panel cad-dispatch-incident-card">
           <div className="panel-header">
             <h2>Automatic incident creation</h2>
@@ -296,256 +869,315 @@ export function DispatchParsingIncidentPanel() {
               checked={enableIncidentCreation}
               onChange={(e) => setEnableIncidentCreation(e.target.checked)}
             />
-            <span>Enable automatic incident creation from CAD dispatch (when ingest applies rules)</span>
+            <span>Create a draft incident when a new dispatch email arrives</span>
           </label>
-        </article>
-
-        <article className="panel cad-dispatch-incident-card">
-          <div className="panel-header">
-            <h2>Extraction rules (named slots)</h2>
-          </div>
-          <p className="panel-description">
-            These rules run on the same dispatch plain text as Raw Email. Use <strong>Extract</strong> steps to fill
-            slot names (e.g. <code>cfs</code>, <code>address</code>). Those names are used in the mapping below — not
-            for changing display text like Message Parsing.
-          </p>
-          <CadRulePipelineEditor
-            rules={rules}
-            onChange={setRules}
-            presetCatalog={INCIDENT_RULE_PACKS}
-            presetCatalogLabel="Insert extraction preset"
-          />
-        </article>
-
-        <article className="panel cad-dispatch-incident-card">
-          <div className="panel-header">
-            <h2>Merge key (incident / CAD number)</h2>
-          </div>
-          <p className="panel-description">
-            Which <strong>slot</strong> contains the unique call number used to match updates to the same incident? If
-            empty, ingest falls back to slots named <code>cfs</code> or <code>incidentNumber</code>.
-          </p>
-          <label className="cad-dispatch-merge-key-label">
-            <span>Slot name for merge key</span>
+          <label className="cad-dispatch-checkbox-label">
             <input
-              type="text"
-              className="cad-dispatch-merge-key-input"
-              list="cad-incident-slot-suggestions"
-              value={mergeKeySlot}
-              onChange={(e) => setMergeKeySlot(e.target.value)}
-              placeholder="e.g. cfs"
-              aria-label="Slot name for incident merge key"
+              type="checkbox"
+              checked={enableIncidentUpdate}
+              onChange={(e) => setEnableIncidentUpdate(e.target.checked)}
             />
+            <span>Update the matching draft incident when a follow-up email arrives</span>
           </label>
-          <datalist id="cad-incident-slot-suggestions">
-            {slotNameSuggestions.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        </article>
-
-        <article className="panel cad-dispatch-incident-card">
-          <div className="panel-header cad-dispatch-field-map-header">
-            <h2>Map slots → incident fields</h2>
-            <button type="button" className="secondary-button small-button" onClick={addFieldMapRow}>
-              Add mapping
+          <div className="cad-dispatch-incident-actions">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => void handleSave("automation")}
+              disabled={saveBusy}
+            >
+              {saveBusy && savedSection === "automation" ? "Saving…" : "Save"}
             </button>
           </div>
-          <p className="panel-description">
-            For each row, the <strong>slot name</strong> must match a slot produced by your extraction rules. The{" "}
-            <strong>incident field</strong> is the column on the incident record in FireUltimate (same as server ingest).
+          {savedSection === "automation" && saveError ? <p className="field-error">{saveError}</p> : null}
+          {savedSection === "automation" && saveOkAt !== null && !saveError ? (
+            <p className="cad-dispatch-save-ok" role="status">
+              Saved. The next dispatch email uses these create and update switches.
+            </p>
+          ) : null}
+        </article>
+
+        {customRulesPresent ? (
+          <p className="field-error">
+            Older extraction rules are still saved. The parts below are what Preview and Save use. Save replaces
+            those older rules.
           </p>
-          <div className="cad-incident-field-map-table-wrap">
-            <table className="cad-incident-field-map-table">
-              <thead>
-                <tr>
-                  <th scope="col">Slot name</th>
-                  <th scope="col">Incident field</th>
-                  <th scope="col" aria-label="Remove" />
-                </tr>
-              </thead>
-              <tbody>
-                {fieldMapRows.map((row, index) => (
-                  <tr key={index}>
-                    <td>
-                      <input
-                        type="text"
-                        className="cad-dispatch-merge-key-input"
-                        list="cad-incident-slot-suggestions"
-                        value={row.slotKey}
-                        onChange={(e) => updateFieldMapRow(index, { slotKey: e.target.value })}
-                        placeholder="slot from rules"
-                        aria-label={`Slot name ${index + 1}`}
-                      />
-                    </td>
-                    <td>
-                      <select
-                        className="cad-dispatch-merge-key-input"
-                        value={row.targetField}
-                        onChange={(e) => updateFieldMapRow(index, { targetField: e.target.value })}
-                        aria-label={`Incident field for ${index + 1}`}
-                      >
-                        <option value="">— Select field —</option>
-                        {CAD_INCIDENT_FIELD_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
+        ) : null}
+
+        <CollapsibleSetupSection title="Match the email to incident fields">
+          <p className="panel-description">
+            Set the address, type, and notes from the new-call email, the one that starts with the CAD number.
+          </p>
+          {emailsError ? <p className="field-error">{emailsError}</p> : null}
+          {emailsLoading ? <p className="panel-description">Loading emails…</p> : null}
+          {!emailsLoading && emails.length === 0 ? (
+            <p className="panel-description">
+              No stored CAD emails yet. You can still type labels and save. Send a dispatch email to see a live
+              preview.
+            </p>
+          ) : null}
+          {emails.length > 0 ? (
+            <label className="cad-allowlist-field">
+              Sample email
+              <select
+                className="cad-dispatch-merge-key-input"
+                value={selectedEmail?.id ?? ""}
+                onChange={(event) => setSelectedEmailId(event.target.value)}
+              >
+                {emails.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {formatRowDate(row.createdAt)} — {row.fromAddress || "Unknown sender"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          {followUpCallNumber(sampleText) ? (
+            <p className="panel-description">
+              This sample is a follow-up. It updates call <strong>{followUpCallNumber(sampleText)}</strong>. The
+              section list is locked so it does not replace the new-call mapping. Choose the email that starts with
+              the call number to set those sections.
+            </p>
+          ) : null}
+          {sections.length > 0 ? (
+            <div className="cad-incident-section-list">
+              {sections.map((part, index) => (
+                <div key={index} className="cad-incident-section-row">
+                  <div>
+                    <p className="cad-incident-section-label">Section {index + 1}</p>
+                    <p className="cad-incident-section-text">{part || "(empty)"}</p>
+                  </div>
+                  <label className="cad-allowlist-field">
+                    Incident field
+                    <select
+                      className="cad-dispatch-merge-key-input"
+                      value={fieldIdForSection(choices, index)}
+                      disabled={Boolean(followUpCallNumber(sampleText))}
+                      aria-label={`Incident field for section ${index + 1}`}
+                      onChange={(event) =>
+                        setChoices((current) => assignSectionToField(current, index, event.target.value))
+                      }
+                    >
+                      <option value="">Do not use</option>
+                      {INCIDENT_LABEL_FIELDS.filter((field) => field.id !== "incidentNumber").map((field) => {
+                        const taken = choices[field.id];
+                        const usedOnAnotherSection = Boolean(taken && taken.index !== index);
+                        return (
+                          <option key={field.id} value={field.id} disabled={usedOnAnotherSection}>
+                            {field.label}
                           </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="cad-rule-pipeline-icon-btn cad-rule-pipeline-remove"
-                        aria-label="Remove mapping row"
-                        disabled={fieldMapRows.length <= 1}
-                        onClick={() => removeFieldMapRow(index)}
-                      >
-                        ×
-                      </button>
-                    </td>
+                        );
+                      })}
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="panel-description">This email has no semicolon-separated sections.</p>
+          )}
+          <p className="panel-description">
+            Status is not taken from the email. A new CAD incident starts as Draft. Assigned units are saved only when
+            the name matches Admin Functions → Setup/Configuration → Operational Details → Department Apparatus.
+          </p>
+          {sampleText ? (
+            <details className="cad-incident-original-details">
+              <summary>Original text</summary>
+              <pre className="cad-dispatch-preview-pre cad-incident-sample-text">{sampleText}</pre>
+            </details>
+          ) : null}
+          <div className="cad-dispatch-incident-actions">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => void handleSave("fields")}
+              disabled={saveBusy}
+            >
+              {saveBusy && savedSection === "fields" ? "Saving…" : "Save"}
+            </button>
+          </div>
+          {savedSection === "fields" && saveError ? <p className="field-error">{saveError}</p> : null}
+          {savedSection === "fields" && saveOkAt !== null && !saveError ? (
+            <p className="cad-dispatch-save-ok" role="status">
+              Saved. The next dispatch email uses these sections.
+            </p>
+          ) : null}
+        </CollapsibleSetupSection>
+
+        <CollapsibleSetupSection title="Preview from the sample email" defaultOpen>
+          {!sampleText ? (
+            <p className="panel-description">Choose an email with dispatch text to see the filled incident.</p>
+          ) : sampleExcluded ? (
+            <p className="panel-description">
+              This email is excluded. It does not create or update an incident, and it is left out of the incident
+              number table.
+            </p>
+          ) : preview && !preview.ok ? (
+            <p className="field-error">{preview.error}</p>
+          ) : preview && preview.ok ? (
+            <>
+              {preview.followUp ? (
+                <p className="panel-description">
+                  Follow-up email. Rows marked Unchanged stay as they were saved from the new-call email. The notes
+                  from this email are added under the notes already saved.
+                </p>
+              ) : null}
+              <table className="cad-incident-slot-table">
+              <tbody>
+                {preview.rows.map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row">{row.label}</th>
+                    <td>{row.value || "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        </article>
+            </>
+          ) : null}
+        </CollapsibleSetupSection>
 
-        <article className="panel cad-dispatch-incident-card">
-          <div className="cad-dispatch-incident-actions cad-dispatch-incident-save-row">
+        <CollapsibleSetupSection title="Incident number table">
+          <p className="panel-description">
+            The newest dispatch number is at the top. Type a starting number, such as 27-001, on the first call of
+            that year. Force update writes that number and counts the newer calls above it: 27-002, then 27-003.
+            Older calls stay as they are until you type their own starting number, such as 26-001. In Review and
+            Exported reports stay as they are. Restore brings back a deleted incident, the notes typed on it, and
+            the NERIS report that is still stored with it.
+          </p>
+          <p className="panel-description">
+            Create incident builds that call from the stored email, including the number in the box. Export then
+            includes the dispatch number, CFS, incident number, and the incident details, so importing the file on
+            production creates those calls. It does not copy the raw email or the NERIS report. Mail stays pointed at
+            staging.
+          </p>
+          {chartError ? <p className="field-error">{chartError}</p> : null}
+          {tableRows.length === 0 ? (
+            <p className="panel-description">No calls to number yet.</p>
+          ) : (
+            <table className="cad-incident-slot-table cad-incident-number-table">
+              <thead>
+                <tr>
+                  <th>Dispatch number</th>
+                  <th>CFS</th>
+                  <th>Incident number</th>
+                  <th>Report</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {tableRows.map((row) => {
+                  const locked = row.reportStatus === "In Review" || row.reportStatus === "Exported";
+                  const typed = numberInBox(row);
+                  return (
+                    <tr key={row.dispatchNumber}>
+                      <td>{row.dispatchNumber}</td>
+                      <td>{row.cfs || "Not provided"}</td>
+                      <td>
+                        {row.deleted ? (
+                          "Deleted"
+                        ) : (
+                          <input
+                            className="cad-dispatch-merge-key-input cad-incident-number-input"
+                            type="text"
+                            value={typed}
+                            aria-label={`Incident number for dispatch ${row.dispatchNumber}`}
+                            disabled={chartBusy || locked}
+                            onChange={(event) =>
+                              setNumberEdits((current) => ({
+                                ...current,
+                                [row.dispatchNumber]: event.target.value,
+                              }))
+                            }
+                          />
+                        )}
+                        {!row.deleted && row.currentIncidentNumber && row.currentIncidentNumber !== typed
+                          ? ` Saved as ${row.currentIncidentNumber}`
+                          : ""}
+                      </td>
+                      <td>{row.incidentId ? row.reportStatus : "No incident yet"}</td>
+                      <td>
+                        {!row.deleted && !row.incidentId ? (
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            disabled={chartBusy || !typed.trim()}
+                            onClick={() => void handleCreateIncident(row.dispatchNumber, typed)}
+                          >
+                            Create incident
+                          </button>
+                        ) : null}
+                        {row.incidentId && row.deleted ? (
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            disabled={chartBusy}
+                            onClick={() => void handleRestoreChartRow(row.incidentId)}
+                          >
+                            Restore
+                          </button>
+                        ) : null}
+                        {row.incidentId && !row.deleted ? (
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            disabled={chartBusy}
+                            onClick={() => void handleDeleteChartRow(row.incidentId, row.dispatchNumber)}
+                          >
+                            Delete
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          <div className="cad-dispatch-incident-actions">
             <button
               type="button"
               className="secondary-button"
-              onClick={handlePreviewClick}
-              disabled={previewBusy || emailsLoading}
+              disabled={chartBusy || chartRows.length === 0}
+              onClick={handleExportChart}
             >
-              {previewBusy ? "Updating preview…" : "Preview"}
+              Export
             </button>
             <button
               type="button"
-              className="primary-button"
-              onClick={() => void handleSave()}
-              disabled={saveBusy}
+              className="secondary-button"
+              disabled={chartBusy}
+              onClick={() => chartFileRef.current?.click()}
             >
-              {saveBusy ? "Saving…" : "Save"}
+              Import
+            </button>
+            <input
+              ref={chartFileRef}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void handleImportChart(file);
+              }}
+            />
+            <button
+              type="button"
+              className="primary-button"
+              disabled={chartBusy || chartRows.length === 0}
+              onClick={() => void handleForceUpdate()}
+            >
+              {chartBusy ? "Updating…" : "Force update"}
             </button>
           </div>
-          {batchError ? <p className="field-error">{batchError}</p> : null}
-          {saveError ? <p className="field-error">{saveError}</p> : null}
-          {saveOkAt !== null && !saveError ? (
+          {chartMessage ? (
             <p className="cad-dispatch-save-ok" role="status">
-              Saved.
+              {chartMessage}
             </p>
           ) : null}
-        </article>
-      </section>
-
-      <section className="cad-dispatch-message-batch-section">
-        <div className="panel-header cad-dispatch-message-batch-header">
-          <h2>Incident preview (from recent emails)</h2>
-          <p className="panel-description cad-dispatch-email-rail-sub">
-            After extraction rules run, values below show <strong>slots</strong>, the <strong>merge key</strong>, and{" "}
-            <strong>mapped incident fields</strong> as ingest would apply them (draft create/update — not message
-            display).
-          </p>
-        </div>
-        {emailsError ? <p className="field-error">{emailsError}</p> : null}
-        {emailsLoading ? (
-          <p className="panel-description">Loading…</p>
-        ) : emails.length === 0 ? (
-          <p className="panel-description">No stored CAD emails yet. Send a test message to your CAD address.</p>
-        ) : (
-          <div className="cad-dispatch-message-batch-list">
-            {emails.map((row) => {
-              const pv = rowPreviews[row.id];
-              return (
-                <article key={row.id} className="panel cad-dispatch-incident-preview-card">
-                  <div className="cad-dispatch-message-row-meta">
-                    <span className="cad-dispatch-message-row-date">{formatRowDate(row.createdAt)}</span>
-                    <span className="cad-dispatch-message-row-from">{row.fromAddress || "—"}</span>
-                  </div>
-                  {!pv ? (
-                    <p className="panel-description">—</p>
-                  ) : pv.kind === "error" ? (
-                    <p className="field-error">{pv.message}</p>
-                  ) : (
-                    <IncidentEmailPreviewBody
-                      slots={pv.slots}
-                      pipelineText={pv.text}
-                      fieldMap={fieldMapObject}
-                      mergeKeyExtract={mergeKeyExtract}
-                    />
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
+        </CollapsibleSetupSection>
       </section>
     </>
-  );
-}
-
-function IncidentEmailPreviewBody({
-  slots,
-  pipelineText,
-  fieldMap,
-  mergeKeyExtract,
-}: {
-  slots: Record<string, string>;
-  pipelineText: string;
-  fieldMap: Record<string, string>;
-  mergeKeyExtract: { slot: string } | null;
-}) {
-  const mergeKey = extractMergeKeyFromSlots(slots, mergeKeyExtract);
-  const mapped = buildMappedIncidentFieldsPreview(slots, fieldMap, pipelineText);
-
-  return (
-    <div className="cad-incident-preview-body">
-      <div className="cad-incident-preview-block">
-        <h3 className="cad-dispatch-message-row-h">Extracted slots</h3>
-        {Object.keys(slots).length === 0 ? (
-          <p className="panel-description">No slots yet — add extract rules above.</p>
-        ) : (
-          <table className="cad-incident-slot-table">
-            <tbody>
-              {Object.entries(slots).map(([k, v]) => (
-                <tr key={k}>
-                  <th scope="row">{k}</th>
-                  <td>{v || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-      <div className="cad-incident-preview-block">
-        <h3 className="cad-dispatch-message-row-h">Merge key (incident number)</h3>
-        {mergeKey ? (
-          <p className="cad-incident-merge-key-value">{mergeKey}</p>
-        ) : (
-          <p className="field-error">
-            Missing — set a merge key slot or extract <code>cfs</code> / <code>incidentNumber</code>.
-          </p>
-        )}
-      </div>
-      <div className="cad-incident-preview-block">
-        <h3 className="cad-dispatch-message-row-h">Would apply to incident</h3>
-        {Object.keys(mapped).length === 0 ? (
-          <p className="panel-description">No mapped fields yet — add slot → field rows above.</p>
-        ) : (
-          <table className="cad-incident-slot-table">
-            <tbody>
-              {Object.entries(mapped).map(([field, val]) => (
-                <tr key={field}>
-                  <th scope="row">{field}</th>
-                  <td>{val}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </div>
   );
 }
