@@ -9366,8 +9366,8 @@ function DepartmentDetailsPage({
       },
     };
     // Omit userRecords from payload: auth lives in User table only (Wave 3), not in DepartmentDetails.payloadJson.
-    // Carry Narrative Builder keys forward so a Department Details save does not wipe the browser cache
-    // (the server also preserves these when omitted from the POST body).
+    // Do NOT send narrativeTemplates / narrativeBuilderEnabled from this screen. Those belong to Narrative
+    // Builder. Omitting them lets the server keep the existing values (sending [] would wipe them).
     const existingDepartmentDraft = readDepartmentDetailsDraft();
     const payload = {
       departmentName,
@@ -9407,24 +9407,36 @@ function DepartmentDetailsPage({
       kellyRotations,
       schedulerEnabled,
       uiPreferencesByUser: nextUiPreferencesByUser,
-      ...(Array.isArray(existingDepartmentDraft.narrativeTemplates)
-        ? { narrativeTemplates: existingDepartmentDraft.narrativeTemplates }
-        : {}),
-      ...(existingDepartmentDraft.narrativeBuilderEnabled !== undefined
-        ? { narrativeBuilderEnabled: existingDepartmentDraft.narrativeBuilderEnabled }
-        : {}),
     };
-    window.localStorage.setItem(DEPARTMENT_DETAILS_STORAGE_KEY, JSON.stringify(payload));
+    window.localStorage.setItem(
+      DEPARTMENT_DETAILS_STORAGE_KEY,
+      JSON.stringify({
+        ...existingDepartmentDraft,
+        ...payload,
+        ...(Array.isArray(existingDepartmentDraft.narrativeTemplates)
+          ? { narrativeTemplates: existingDepartmentDraft.narrativeTemplates }
+          : {}),
+        ...(existingDepartmentDraft.narrativeBuilderEnabled !== undefined
+          ? { narrativeBuilderEnabled: existingDepartmentDraft.narrativeBuilderEnabled }
+          : {}),
+      }),
+    );
     fetch("/api/department-details", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     })
       .then((res) => {
-        if (res.ok) {
-          setStatusMessage("Department details saved.");
-        } else {
+        if (!res.ok) {
           setStatusMessage("Saved locally. File save failed—ensure npm run proxy is running.");
+          return null;
+        }
+        setStatusMessage("Department details saved.");
+        return fetch("/api/department-details").then((r) => (r.ok ? r.json() : null));
+      })
+      .then((json: { ok?: boolean; data?: Record<string, unknown> } | null) => {
+        if (json?.data && typeof window !== "undefined") {
+          window.localStorage.setItem(DEPARTMENT_DETAILS_STORAGE_KEY, JSON.stringify(json.data));
         }
       })
       .catch(() => {

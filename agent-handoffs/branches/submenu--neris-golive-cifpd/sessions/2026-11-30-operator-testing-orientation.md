@@ -23,10 +23,11 @@
 - Update this session note and ACTIVE_CONTEXT as work lands.
 
 ## Fix shipped — Narrative Builder templates disappearing
-- **Cause:** `POST /api/department-details` from Department Details / schedule save replaced the whole payload and omitted `narrativeTemplates`, wiping DB + localStorage. Not logout/git.
-- **Fix:** Server preserves those keys when omitted; `persistDepartmentDetails` carries them from draft; Narrative Builder auto-saves on Add / Delete / Enable toggle.
+- **Cause:** Setup/Configuration (`persistDepartmentDetails` → `POST /api/department-details`) replaced the whole payload and omitted/wiped `narrativeTemplates`. Not logout/git. UI label is Setup/Configuration, not “Department Details.”
+- **Round 1 (`c7b5bbe`):** server preserve + carry-forward. **Staging still served old JS** (`index-Bqv8FWqG.js`) when operator retested — wipe still happened; 20 min of edit work also needed header Save.
+- **Round 2:** Setup/Configuration POST omits narrative keys entirely; localStorage merge keeps drafts; re-GET after save; Narrative Builder autosaves edits (800ms), keeps in-progress new template as browser draft, Done editing flushes save.
 - **Files:** `server/neris-proxy.mjs`, `src/App.tsx`, `src/pages/NarrativeBuilderAdminPage.tsx`
-- **Verified:** `npm run lint`, `npm run build`, `node --check server/neris-proxy.mjs`
+- **Verified:** `npm run lint`, `npm run build` → `dist/assets/index-4MoD1xbH.js`
 
 ## Next
-- Operator click-checks Narrative Builder persistence on staging after Render redeploy; then more named fixes.
+- Operator waits for Render; confirm staging JS is not `index-Bqv8FWqG.js`; retest Narrative Builder persistence.
