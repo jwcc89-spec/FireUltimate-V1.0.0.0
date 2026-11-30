@@ -159,7 +159,7 @@ export function parseAssignedIncidentNumber(
   const template = pattern.trim() || DEFAULT_INCIDENT_NUMBER_FORMAT;
   const source = template
     .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    .replace("\\{yy\\}", "(\\d{2})")
+    .replace("\\{yy\\}", "(\\d{4}|\\d{2})")
     .replace("\\{seq\\}", "(\\d+)");
   const match = value.trim().match(new RegExp(`^${source}$`));
   if (!match) return null;

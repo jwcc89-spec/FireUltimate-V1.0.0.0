@@ -201,6 +201,10 @@ describe("incidentLabelMap", () => {
     assert.equal(bothYears["26017600"], "26-001");
     assert.equal(bothYears["26017731"], "27-001");
     assert.equal(bothYears["26017820"], "27-002");
+    const fourDigitYear = incidentNumbersFromSeriesStarts(rows, { "26017731": "2026-014" });
+    assert.equal(fourDigitYear["26017731"], "2026-014");
+    assert.equal(fourDigitYear["26017820"], "2026-015");
+    assert.equal(fourDigitYear["26018000"], "2026-016");
   });
 
   it("keeps a typed incident number on that dispatch number", () => {
