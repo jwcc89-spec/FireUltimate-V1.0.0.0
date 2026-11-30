@@ -2,6 +2,18 @@
 
 ## Current branch
 - `submenu/neris-golive-cifpd`
+- **Tip (2026-11-30):** `10abaaa` — fix(users): keep calendar data when deleting a sign-in
+
+## Current focus (2026-11-30 — operator testing session)
+- **Mode:** Operator is click-testing on staging. Agent waits for feedback and applies fixes **one-by-one or in named batches**. Match existing UI/API style. Do not invent new work.
+- **Staging:** Render builds this branch. Test on `https://cifpdil.staging.fireultimate.app` (CIFPD / NERIS) and `https://kankdemo.staging.fireultimate.app` (demo modules / EMS). No local `npm run dev` unless unavoidable.
+- **Demo modules (merged here):** W0–W7 (Maintenance, Maps, Displays, Checklists, Dashboard, Policies, Fire Prevention) + EMS E0–E7 + ESO feedback + click-check polish. Latest small ship: delete sign-in for personnel users without wiping calendar data (`34e6b33`, `10abaaa`).
+- **EMS next (after operator review):** NEMSIS XML nest/Not Values + TAC/Illinois validate; crew level/license from Personnel Management once design is approved. Plan: `docs/plans/ems-ehr-build-plan.md`.
+- **W8/W9 Payroll:** parked. Personnel fields live in Personnel Management → Users; ask before adding any person field.
+- **Open NERIS/priority items:** see `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md`. Waiting on click check: N6, N19, E2, C1/C3/C4/C7. Do not start until named.
+- **CAD Batches J/K:** still on hold until the operator lifts it.
+- **Fire Recovery email (A2–A6):** waiting on vendor reply; do not change mappings.
+- **Holds / hard rules:** tenant isolation; no secrets in `payloadJson`; no Prisma/migration/auth without explicit approval; 24-hour time; NERIS print + required-fields parity when form fields change.
 
 ## Current focus (2026-11-13 — evening review)
 - **Open work list:** `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` is the list to work from. Reorganized 2026-11-17 by topic. Do not start a new build until the operator names the item.
