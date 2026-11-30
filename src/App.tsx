@@ -9366,6 +9366,9 @@ function DepartmentDetailsPage({
       },
     };
     // Omit userRecords from payload: auth lives in User table only (Wave 3), not in DepartmentDetails.payloadJson.
+    // Carry Narrative Builder keys forward so a Department Details save does not wipe the browser cache
+    // (the server also preserves these when omitted from the POST body).
+    const existingDepartmentDraft = readDepartmentDetailsDraft();
     const payload = {
       departmentName,
       departmentStreet,
@@ -9404,6 +9407,12 @@ function DepartmentDetailsPage({
       kellyRotations,
       schedulerEnabled,
       uiPreferencesByUser: nextUiPreferencesByUser,
+      ...(Array.isArray(existingDepartmentDraft.narrativeTemplates)
+        ? { narrativeTemplates: existingDepartmentDraft.narrativeTemplates }
+        : {}),
+      ...(existingDepartmentDraft.narrativeBuilderEnabled !== undefined
+        ? { narrativeBuilderEnabled: existingDepartmentDraft.narrativeBuilderEnabled }
+        : {}),
     };
     window.localStorage.setItem(DEPARTMENT_DETAILS_STORAGE_KEY, JSON.stringify(payload));
     fetch("/api/department-details", {

@@ -6123,6 +6123,19 @@ app.post("/api/department-details", async (request, response) => {
     ) {
       payloadToStore.sharedDepartmentSettings = existingPayload.sharedDepartmentSettings;
     }
+    // Narrative Builder lives on its own admin page; Department Details saves omit these keys.
+    if (
+      Array.isArray(existingPayload.narrativeTemplates) &&
+      payloadToStore.narrativeTemplates === undefined
+    ) {
+      payloadToStore.narrativeTemplates = existingPayload.narrativeTemplates;
+    }
+    if (
+      existingPayload.narrativeBuilderEnabled !== undefined &&
+      payloadToStore.narrativeBuilderEnabled === undefined
+    ) {
+      payloadToStore.narrativeBuilderEnabled = existingPayload.narrativeBuilderEnabled;
+    }
     await prisma.departmentDetails.upsert({
       where: { tenantId },
       update: {

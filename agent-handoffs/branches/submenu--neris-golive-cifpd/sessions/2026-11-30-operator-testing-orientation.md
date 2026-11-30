@@ -22,5 +22,11 @@
 - Preflight before multi-file edits; lint + build after app/server changes; staging click steps for the operator.
 - Update this session note and ACTIVE_CONTEXT as work lands.
 
+## Fix shipped — Narrative Builder templates disappearing
+- **Cause:** `POST /api/department-details` from Department Details / schedule save replaced the whole payload and omitted `narrativeTemplates`, wiping DB + localStorage. Not logout/git.
+- **Fix:** Server preserves those keys when omitted; `persistDepartmentDetails` carries them from draft; Narrative Builder auto-saves on Add / Delete / Enable toggle.
+- **Files:** `server/neris-proxy.mjs`, `src/App.tsx`, `src/pages/NarrativeBuilderAdminPage.tsx`
+- **Verified:** `npm run lint`, `npm run build`, `node --check server/neris-proxy.mjs`
+
 ## Next
-- Operator tests; agent applies named fixes.
+- Operator click-checks Narrative Builder persistence on staging after Render redeploy; then more named fixes.

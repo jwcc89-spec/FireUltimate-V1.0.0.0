@@ -7,6 +7,7 @@
 ## Current focus (2026-11-30 — operator testing session)
 - **Mode:** Operator is click-testing on staging. Agent waits for feedback and applies fixes **one-by-one or in named batches**. Match existing UI/API style. Do not invent new work.
 - **Staging:** Render builds this branch. Test on `https://cifpdil.staging.fireultimate.app` (CIFPD / NERIS) and `https://kankdemo.staging.fireultimate.app` (demo modules / EMS). No local `npm run dev` unless unavoidable.
+- **Shipped this session:** Narrative Builder templates no longer wiped by Department Details save. Server preserves `narrativeTemplates` / `narrativeBuilderEnabled` when omitted; client carry-forward on Department Details save; Add / Delete / Enable auto-save to the API. Waiting on staging click check.
 - **Demo modules (merged here):** W0–W7 (Maintenance, Maps, Displays, Checklists, Dashboard, Policies, Fire Prevention) + EMS E0–E7 + ESO feedback + click-check polish. Latest small ship: delete sign-in for personnel users without wiping calendar data (`34e6b33`, `10abaaa`).
 - **EMS next (after operator review):** NEMSIS XML nest/Not Values + TAC/Illinois validate; crew level/license from Personnel Management once design is approved. Plan: `docs/plans/ems-ehr-build-plan.md`.
 - **W8/W9 Payroll:** parked. Personnel fields live in Personnel Management → Users; ask before adding any person field.

@@ -104,22 +104,30 @@ export function NarrativeBuilderAdminPage() {
     };
   }, []);
 
-  const save = useCallback(async () => {
-    setSaveStatus("Saving…");
-    try {
-      const data = await loadDepartmentDetails();
-      const payload = {
-        ...data,
-        narrativeTemplates: templates,
-        narrativeBuilderEnabled,
-      };
-      await saveDepartmentDetails(payload);
-      setSaveStatus("Saved.");
-      setTimeout(() => setSaveStatus(""), 2000);
-    } catch {
-      setSaveStatus("Save failed.");
-    }
-  }, [templates, narrativeBuilderEnabled]);
+  const save = useCallback(
+    async (
+      templatesOverride?: NarrativeTemplate[],
+      enabledOverride?: boolean,
+    ) => {
+      const templatesToSave = templatesOverride ?? templates;
+      const enabledToSave = enabledOverride ?? narrativeBuilderEnabled;
+      setSaveStatus("Saving…");
+      try {
+        const data = await loadDepartmentDetails();
+        const payload = {
+          ...data,
+          narrativeTemplates: templatesToSave,
+          narrativeBuilderEnabled: enabledToSave,
+        };
+        await saveDepartmentDetails(payload);
+        setSaveStatus("Saved.");
+        setTimeout(() => setSaveStatus(""), 2000);
+      } catch {
+        setSaveStatus("Save failed.");
+      }
+    },
+    [templates, narrativeBuilderEnabled],
+  );
 
   const startAdd = useCallback(() => {
     setIsAdding(true);
@@ -143,19 +151,24 @@ export function NarrativeBuilderAdminPage() {
       segments: [...addNewSegments],
       createdAt: new Date().toISOString(),
     };
-    setTemplates((prev) => [...prev, t]);
+    const nextTemplates = [...templates, t];
+    setTemplates(nextTemplates);
     setIsAdding(false);
     setAddNewName("");
     setAddNewSegments([]);
-    setSaveStatus("Add saved locally. Click Save to persist.");
-  }, [addNewName, addNewSegments]);
+    void save(nextTemplates);
+  }, [addNewName, addNewSegments, templates, save]);
 
-  const deleteTemplate = useCallback((id: string) => {
-    if (!window.confirm("Delete this template?")) return;
-    setTemplates((prev) => prev.filter((t) => t.id !== id));
-    if (editingId === id) setEditingId(null);
-    setSaveStatus("Template removed. Click Save to persist.");
-  }, [editingId]);
+  const deleteTemplate = useCallback(
+    (id: string) => {
+      if (!window.confirm("Delete this template?")) return;
+      const nextTemplates = templates.filter((t) => t.id !== id);
+      setTemplates(nextTemplates);
+      if (editingId === id) setEditingId(null);
+      void save(nextTemplates);
+    },
+    [editingId, templates, save],
+  );
 
   const startEdit = useCallback((id: string) => {
     setEditingId(id);
@@ -216,8 +229,9 @@ export function NarrativeBuilderAdminPage() {
             type="checkbox"
             checked={narrativeBuilderEnabled}
             onChange={(e) => {
-              setNarrativeBuilderEnabled(e.target.checked);
-              setSaveStatus("Click Save to persist.");
+              const nextEnabled = e.target.checked;
+              setNarrativeBuilderEnabled(nextEnabled);
+              void save(undefined, nextEnabled);
             }}
             aria-label="Enable Narrative Builder in NERIS report form"
           />
@@ -237,7 +251,7 @@ export function NarrativeBuilderAdminPage() {
         </div>
         <div>
           {loadStatus === "done" && (
-            <button type="button" className="primary" onClick={save}>
+            <button type="button" className="primary" onClick={() => void save()}>
               Save
             </button>
           )}
