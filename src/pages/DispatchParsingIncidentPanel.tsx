@@ -472,10 +472,21 @@ export function DispatchParsingIncidentPanel() {
   }, []);
 
   const handleForceUpdate = useCallback(async () => {
+    const unmatched = Object.values(numberEdits)
+      .map((value) => value.trim())
+      .filter((value) => value && !parseAssignedIncidentNumber(value, incidentNumberFormat));
+    if (
+      unmatched.length > 0 &&
+      !window.confirm(
+        `${unmatched.join(", ")} does not match the incident number format ${incidentNumberFormat}, so the newer calls will not count up from it. Use a number like 27-014 or 2026-014 to start a run. Save it anyway?`,
+      )
+    ) {
+      return;
+    }
     const updates = chartRows.flatMap((row) => {
       if (!row.incidentId || row.deleted) return [];
       if (row.reportStatus === "In Review" || row.reportStatus === "Exported") return [];
-      const typed = (seriesNumbers[row.dispatchNumber] || numberInBox(row)).trim();
+      const typed = numberInBox(row).trim();
       if (!typed || typed === row.currentIncidentNumber) return [];
       return [{ incidentId: row.incidentId, incidentNumber: typed }];
     });
@@ -498,7 +509,7 @@ export function DispatchParsingIncidentPanel() {
     } finally {
       setChartBusy(false);
     }
-  }, [chartRows, seriesNumbers, numberInBox, seriesOverrideList]);
+  }, [chartRows, numberEdits, incidentNumberFormat, numberInBox, seriesOverrideList]);
 
   const handleCreateIncident = useCallback(async (dispatchNumber: string, incidentNumber: string) => {
     setChartBusy(true);
@@ -1041,7 +1052,8 @@ export function DispatchParsingIncidentPanel() {
           <p className="panel-description">
             The newest dispatch number is at the top. Type a starting number, such as 27-001, on the first call of
             that year. Force update writes that number and counts the newer calls above it: 27-002, then 27-003.
-            Older calls stay as they are until you type their own starting number, such as 26-001. In Review and
+            Older calls stay as they are until you type their own starting number, such as 26-001. A four-digit
+            year works the same way: 2026-014 counts up as 2026-015, then 2026-016. In Review and
             Exported reports stay as they are. Restore brings back a deleted incident, the notes typed on it, and
             the NERIS report that is still stored with it.
           </p>
