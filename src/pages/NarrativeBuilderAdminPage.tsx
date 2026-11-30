@@ -337,7 +337,7 @@ export function NarrativeBuilderAdminPage() {
         </div>
         <div>
           {loadStatus === "done" && (
-            <button type="button" className="primary" onClick={() => void save()}>
+            <button type="button" className="primary-button" onClick={() => void save()}>
               Save
             </button>
           )}
@@ -353,7 +353,7 @@ export function NarrativeBuilderAdminPage() {
       {loadStatus === "done" && (
         <>
           <div className="narrative-builder-toolbar">
-            <button type="button" className="primary" onClick={startAdd}>
+            <button type="button" className="primary-button" onClick={startAdd}>
               Add new template
             </button>
           </div>
@@ -388,10 +388,10 @@ export function NarrativeBuilderAdminPage() {
                 After that, edits auto-save to the department.
               </p>
               <div className="narrative-builder-actions">
-                <button type="button" className="primary" onClick={commitAdd} disabled={!addNewName.trim()}>
+                <button type="button" className="primary-button" onClick={commitAdd} disabled={!addNewName.trim()}>
                   Add template
                 </button>
-                <button type="button" onClick={cancelAdd}>
+                <button type="button" className="secondary-button" onClick={cancelAdd}>
                   Cancel
                 </button>
               </div>
@@ -467,7 +467,7 @@ export function NarrativeBuilderAdminPage() {
                     </div>
                     <button
                       type="button"
-                      className="secondary"
+                      className="secondary-button"
                       onClick={() => {
                         if (autosaveTimerRef.current !== null) {
                           window.clearTimeout(autosaveTimerRef.current);
@@ -591,7 +591,7 @@ function SegmentBuilder({
               onChange={(e) => setFillableText(e.target.value)}
               placeholder="Fixed text"
             />
-            <button type="button" className="secondary" onClick={handleAddFillable} disabled={!fillableText.trim()}>
+            <button type="button" className="secondary-button" onClick={handleAddFillable} disabled={!fillableText.trim()}>
               Add
             </button>
           </>
@@ -624,7 +624,7 @@ function SegmentBuilder({
                 </option>
               ))}
             </select>
-            <button type="button" className="secondary" onClick={handleAddNeris} disabled={!nerisFieldId}>
+            <button type="button" className="secondary-button" onClick={handleAddNeris} disabled={!nerisFieldId}>
               Add
             </button>
           </>
@@ -637,7 +637,7 @@ function SegmentBuilder({
               onChange={(e) => setUserHint(e.target.value)}
               placeholder="Optional placeholder hint"
             />
-            <button type="button" className="secondary" onClick={handleAddUserFillable}>
+            <button type="button" className="secondary-button" onClick={handleAddUserFillable}>
               Add
             </button>
           </>
@@ -690,7 +690,7 @@ function SegmentBuilder({
               ))}
               <button
                 type="button"
-                className="secondary"
+                className="secondary-button"
                 onClick={() =>
                   setQuestionRows((prev) => [...prev, { answer: "", response: "" }])
                 }
@@ -700,7 +700,7 @@ function SegmentBuilder({
             </div>
             <button
               type="button"
-              className="secondary"
+              className="secondary-button"
               onClick={handleAddQuestion}
               disabled={
                 !questionText.trim() ||
@@ -872,7 +872,7 @@ function SegmentBuilder({
                     ))}
                     <button
                       type="button"
-                      className="secondary"
+                      className="secondary-button"
                       onClick={() =>
                         onUpdateSegment(index, {
                           type: "question",

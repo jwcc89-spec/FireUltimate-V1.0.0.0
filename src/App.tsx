@@ -6463,7 +6463,7 @@ function NerisRequiredFieldsAdminPage() {
         <div>
           {loadStatus === "loading" && <span>Loading…</span>}
           {loadStatus === "done" && (
-            <button type="button" className="primary" onClick={save}>
+            <button type="button" className="primary-button" onClick={save}>
               Save
             </button>
           )}
