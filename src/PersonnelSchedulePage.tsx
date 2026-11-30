@@ -55,6 +55,7 @@ import {
   reorderAssignedByRequirementCoverage,
   requirementsSatisfiedByAssignedPersonnel,
   isPersonnelSchedulerRecordComplete,
+  mergeDynamicHireSegments,
   toDateKey,
   visibleAdditionalRowCount,
   withNextAdditionalRow,
@@ -1138,45 +1139,15 @@ export function PersonnelSchedulePage({
 
   const withDynamicHireSegments = useCallback(
     (segments: ScheduleSegment[]): ScheduleSegment[] => {
-      const manualSegments = sortSegments(segments.filter(isRealPersonSegment));
-      const effectiveEnd = clampDayMinutes(shiftWindowEndMinutes);
-      const effectiveStart = clampDayMinutes(shiftWindowStartMinutes);
-      const coveredByOnePerson = singleSegmentIfPersonCoversShift(
-        manualSegments,
-        effectiveStart,
-        effectiveEnd,
+      // Keep empty OT placeholders so split seats can show HIRE / HIRE on the calendar.
+      // The old path dropped empty OT segments and redrew one non-OT OPEN window.
+      return mergeDynamicHireSegments(
+        segments,
+        clampDayMinutes(shiftWindowStartMinutes),
+        clampDayMinutes(shiftWindowEndMinutes),
       );
-      if (coveredByOnePerson) return coveredByOnePerson;
-      const all: ScheduleSegment[] = [...manualSegments];
-      let cursor = effectiveStart;
-      manualSegments.forEach((segment, index) => {
-        if (segment.startMinutes > cursor) {
-          all.push({
-            id: `open-${index}-${cursor}`,
-            assigneeType: "personnel",
-            personnelName: "",
-            startMinutes: cursor,
-            endMinutes: segment.startMinutes,
-            source: "manual",
-            overtime: false,
-          });
-        }
-        cursor = Math.max(cursor, segment.endMinutes);
-      });
-      if (cursor < effectiveEnd) {
-        all.push({
-          id: `open-end-${cursor}`,
-          assigneeType: "personnel",
-          personnelName: "",
-          startMinutes: cursor,
-          endMinutes: effectiveEnd,
-          source: "manual",
-          overtime: false,
-        });
-      }
-      return sortSegments(all);
     },
-    [sortSegments, shiftWindowEndMinutes, shiftWindowStartMinutes],
+    [shiftWindowEndMinutes, shiftWindowStartMinutes],
   );
 
   const setSegmentsForSlot = useCallback(
