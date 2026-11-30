@@ -8747,33 +8747,6 @@ function DepartmentDetailsPage({
     }
   };
 
-  const syncPersonnelFromUsers = (nextUserRecords: DepartmentUserRecord[]) => {
-    setPersonnelRecords((prev) => {
-      const byName = new Map(
-        prev
-          .map((entry) => [entry.name.trim().toLocaleLowerCase(), entry] as const)
-          .filter(([name]) => name.length > 0),
-      );
-      return nextUserRecords
-        .map((user) => {
-          const userName = user.name.trim();
-          const existing = byName.get(userName.toLocaleLowerCase());
-          if (existing) {
-            return { ...existing, name: userName, userType: user.userType || existing.userType };
-          }
-          return {
-            name: userName,
-            shift: "",
-            apparatusAssignment: "",
-            station: "",
-            userType: user.userType || "",
-            qualifications: [],
-          } satisfies DepartmentPersonnelRecord;
-        })
-        .filter((entry) => entry.name.length > 0);
-    });
-  };
-
   const deleteUserAtIndex = async (index: number) => {
     const target = userRecords[index];
     if (!target) {
@@ -8827,22 +8800,16 @@ function DepartmentDetailsPage({
         setPendingDeleteUserIndex(null);
         return;
       }
-      const deletedName = target.name.trim();
       const nextUserRecords = userRecords.filter((_entry, rowIndex) => rowIndex !== index);
       setUserRecords(nextUserRecords);
-      syncPersonnelFromUsers(nextUserRecords);
-      if (deletedName) {
-        setKellyRotations((previous) =>
-          previous.filter(
-            (entry) =>
-              entry.personnel.trim().localeCompare(deletedName, undefined, { sensitivity: "base" }) !== 0,
-          ),
-        );
-      }
+      setPersonnelRecords((previous) => mergeSchedulerPersonnelWithUsers(nextUserRecords, previous));
+      setAutoSaveTick((previous) => previous + 1);
       setIsEntryFormOpen(false);
       setEditingIndex(null);
       setPendingDeleteUserIndex(null);
-      setStatusMessage(`Deleted sign-in for ${target.username || deletedName || "user"}.`);
+      setStatusMessage(
+        `Deleted sign-in for ${target.username || target.name.trim() || "user"}. Schedule assignments already on the calendar stay.`,
+      );
     } catch {
       setStatusMessage("Network error deleting user.");
       setPendingDeleteUserIndex(null);
@@ -10456,7 +10423,7 @@ function DepartmentDetailsPage({
                                           event.stopPropagation();
                                           setPendingDeleteUserIndex(index);
                                           setStatusMessage(
-                                            "Confirm delete removes this sign-in account. Schedule history is not erased.",
+                                            "Confirm delete removes this sign-in account. Calendar assignments already saved stay.",
                                           );
                                         }}
                                       >
@@ -13066,7 +13033,7 @@ function DepartmentDetailsPage({
                     onClick={() => {
                       setPendingDeleteUserIndex(editingIndex);
                       setStatusMessage(
-                        "Confirm delete removes this sign-in account. Schedule history is not erased.",
+                        "Confirm delete removes this sign-in account. Calendar assignments already saved stay.",
                       );
                     }}
                   >
