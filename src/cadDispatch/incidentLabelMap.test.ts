@@ -17,6 +17,7 @@ import {
   formatAssignedIncidentNumber,
   incidentNumberOverridesFromExtract,
   incidentNumberSeriesExample,
+  parseAssignedIncidentNumber,
   partFromSelection,
   labelsFromSavedRules,
   previewIncidentFromLabels,
@@ -205,6 +206,21 @@ describe("incidentLabelMap", () => {
     assert.equal(fourDigitYear["26017731"], "2026-014");
     assert.equal(fourDigitYear["26017820"], "2026-015");
     assert.equal(fourDigitYear["26018000"], "2026-016");
+  });
+
+  it("reads {yyyy} and a set sequence length in the format", () => {
+    assert.equal(formatAssignedIncidentNumber(1, "27", "{yyyy}-{seq}"), "2027-001");
+    assert.equal(formatAssignedIncidentNumber(789, "27", "{yy}-{seq:7}"), "27-0000789");
+    assert.equal(formatAssignedIncidentNumber(5, "27", "20{yy}-{seq}"), "2027-005");
+    assert.deepEqual(parseAssignedIncidentNumber("2026-014", "{yyyy}-{seq}"), { yy: "26", sequence: 14, width: 3 });
+    assert.equal(parseAssignedIncidentNumber("26-014", "{yyyy}-{seq}"), null);
+    const rows = [{ dispatchNumber: "100" }, { dispatchNumber: "101" }, { dispatchNumber: "102" }];
+    const kfd = incidentNumbersFromSeriesStarts(rows, { "100": "27-0000789" }, "{yy}-{seq:7}");
+    assert.equal(kfd["101"], "27-0000790");
+    const typedWidth = incidentNumbersFromSeriesStarts(rows, { "100": "27-0000789" }, "{yy}-{seq}");
+    assert.equal(typedWidth["102"], "27-0000791");
+    const yyyy = incidentNumbersFromSeriesStarts(rows, { "100": "2026-014" }, "{yyyy}-{seq}");
+    assert.equal(yyyy["102"], "2026-016");
   });
 
   it("keeps a typed incident number on that dispatch number", () => {

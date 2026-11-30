@@ -761,6 +761,12 @@ export function DispatchParsingIncidentPanel() {
               />
             </label>
           </div>
+          <p className="panel-description">
+            In the format, <code>{"{yy}"}</code> is the two-digit year and <code>{"{yyyy}"}</code> the four-digit
+            year. <code>{"{seq}"}</code> is the call count with 3 digits, and <code>{"{seq:7}"}</code> uses 7
+            digits. For example, <code>{"{yy}-{seq:7}"}</code> makes 27-0000001 and{" "}
+            <code>{"{yyyy}-{seq}"}</code> makes 2027-001.
+          </p>
           <div className="cad-dispatch-incident-actions">
             <button
               type="button"

@@ -146,26 +146,49 @@ export function currentFiscalPeriod(now: Date, reset: CadNumberReset): { yy: str
   return { yy, periodStart: start };
 }
 
-export function formatAssignedIncidentNumber(sequence: number, yy: string, pattern: string): string {
-  const seq = String(Math.max(1, sequence)).padStart(3, "0");
+// Keep these format tokens in step with the copy in server/neris-proxy.mjs.
+const INCIDENT_NUMBER_TOKEN = /\{(yyyy|yy|seq(?::(\d{1,2}))?)\}/g;
+const DEFAULT_SEQUENCE_WIDTH = 3;
+
+/**
+ * `{yy}` is the two-digit year, `{yyyy}` the four-digit year (2000–2099), `{seq}` the call count padded
+ * to 3 digits, and `{seq:7}` padded to 7. `minWidth` keeps the padding of a typed starting number.
+ */
+export function formatAssignedIncidentNumber(sequence: number, yy: string, pattern: string, minWidth = 0): string {
   const template = pattern.trim() || DEFAULT_INCIDENT_NUMBER_FORMAT;
-  return template.replaceAll("{yy}", yy).replaceAll("{seq}", seq);
+  return template.replace(INCIDENT_NUMBER_TOKEN, (_token, name: string, width?: string) => {
+    if (name === "yyyy") return `20${yy.slice(-2)}`;
+    if (name === "yy") return yy;
+    const pad = Math.max(width ? Number(width) : DEFAULT_SEQUENCE_WIDTH, minWidth);
+    return String(Math.max(1, sequence)).padStart(pad, "0");
+  });
 }
 
 export function parseAssignedIncidentNumber(
   value: string,
   pattern = DEFAULT_INCIDENT_NUMBER_FORMAT,
-): { yy: string; sequence: number } | null {
+): { yy: string; sequence: number; width: number } | null {
   const template = pattern.trim() || DEFAULT_INCIDENT_NUMBER_FORMAT;
-  const source = template
-    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    .replace("\\{yy\\}", "(\\d{4}|\\d{2})")
-    .replace("\\{seq\\}", "(\\d+)");
-  const match = value.trim().match(new RegExp(`^${source}$`));
-  if (!match) return null;
-  const sequence = Number(match[2]);
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const used = new Set<string>();
+  let source = "";
+  let last = 0;
+  for (const token of template.matchAll(INCIDENT_NUMBER_TOKEN)) {
+    const index = token.index ?? 0;
+    source += escape(template.slice(last, index));
+    const name = token[1].startsWith("seq") ? "seq" : token[1];
+    const digits = name === "yyyy" ? "\\d{4}" : name === "yy" ? "\\d{4}|\\d{2}" : "\\d+";
+    source += used.has(name) ? `(?:${digits})` : `(?<${name}>${digits})`;
+    used.add(name);
+    last = index + token[0].length;
+  }
+  source += escape(template.slice(last));
+  const groups = value.trim().match(new RegExp(`^${source}$`))?.groups;
+  if (!groups?.seq) return null;
+  const sequence = Number(groups.seq);
   if (!Number.isInteger(sequence) || sequence < 1) return null;
-  return { yy: match[1], sequence };
+  const yy = groups.yyyy ? groups.yyyy.slice(-2) : (groups.yy ?? "");
+  return { yy, sequence, width: groups.seq.length };
 }
 
 function compareDispatchNumber(left: string, right: string): number {
@@ -213,10 +236,10 @@ export function incidentNumbersFromSeriesStarts(
     let sequence = parsed.sequence;
     for (const row of range) {
       if (row.deleted || row.locked) continue;
-      let candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern);
+      let candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern, parsed.width);
       while (held.has(candidate) && sequence < 100000) {
         sequence += 1;
-        candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern);
+        candidate = formatAssignedIncidentNumber(sequence, parsed.yy, pattern, parsed.width);
       }
       result[row.dispatchNumber] = candidate;
       held.add(candidate);
