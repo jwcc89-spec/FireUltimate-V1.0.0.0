@@ -4,7 +4,9 @@
 - `submenu/neris-golive-cifpd`
 
 ## Narrative template persistence (2026-11-30)
-- Cherry-picked to `main`: Setup/Configuration no longer wipes Narrative Builder templates; edits auto-save; server preserves `narrativeTemplates` when omitted.
+- Cherry-picked to `main` via `cursor/narrative-template-persist-d679`.
+- Setup/Configuration no longer wipes Narrative Builder templates; edits auto-save; server preserves `narrativeTemplates` when omitted.
+
 
 ## Current focus (2026-11-13 — evening review)
 - **Open work list:** `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` is the list to work from. Reorganized 2026-11-17 by topic. Do not start a new build until the operator names the item.
