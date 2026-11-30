@@ -4,6 +4,11 @@
 - `submenu/neris-golive-cifpd`
 - **Tip (2026-11-30):** `10abaaa` — fix(users): keep calendar data when deleting a sign-in
 
+## Schedule HIRE / HIRE on split OT seats (2026-11-30)
+- Bug: day-block split with OT on both empty segments showed calendar **OPEN** (red) instead of **HIRE / HIRE**.
+- Cause: calendar merge dropped empty OT placeholders and redrew one non-OT OPEN window.
+- Fix: `mergeDynamicHireSegments` keeps empty OT segments; tests in `src/scheduleDynamicHire.test.ts`. Commit `7290da3`.
+
 ## Current focus (2026-11-30 — operator testing session)
 - **Mode:** Operator is click-testing on staging. Agent waits for feedback and applies fixes **one-by-one or in named batches**. Match existing UI/API style. Do not invent new work.
 - **Staging:** Render builds this branch. Test on `https://cifpdil.staging.fireultimate.app` (CIFPD / NERIS) and `https://kankdemo.staging.fireultimate.app` (demo modules / EMS). No local `npm run dev` unless unavoidable.
