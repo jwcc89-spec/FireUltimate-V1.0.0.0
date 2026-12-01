@@ -170,3 +170,42 @@ test("a Kelly day trade puts the person back in their own seat and the other on 
   assert.deepEqual(again.assignments.E1, ["Brian Porter", "Chris Wulff", ""]);
   assert.deepEqual(again.assignments["support-kelly-day"], ["Jeremy Wichtner"]);
 });
+
+test("a Kelly day trade does not put someone in a seat they are not qualified for", () => {
+  const people = [
+    ...payload.schedulerPersonnelRecords,
+    { name: "Collyn Puddicombe", shift: "A Shift", apparatusAssignment: "E1", qualifications: ["FF"] },
+  ];
+  const wrap = (assignments) => ({ assignments, overtimeSplit: {}, slotSegments: {} });
+  const result = applyKellyTrade({
+    payload: { ...payload, schedulerPersonnelRecords: people },
+    rows: [
+      {
+        shiftType: "A Shift",
+        dateKey: "2026-12-03",
+        assignmentsJson: wrap({ E1: ["Brian Porter", "Chris Wulff", "Jeremy Wichtner"], "support-kelly-day": ["Collyn Puddicombe"] }),
+      },
+      {
+        shiftType: "A Shift",
+        dateKey: "2026-12-06",
+        assignmentsJson: wrap({ E1: ["", "Chris Wulff", "Collyn Puddicombe"], "support-kelly-day": ["Brian Porter"] }),
+      },
+    ],
+    trade: {
+      shiftType: "A Shift",
+      requesterName: "Collyn Puddicombe",
+      counterpartName: "Brian Porter",
+      tradeDate: "2026-12-03",
+      paybackDate: "2026-12-06",
+    },
+    homeSeat: (name) =>
+      name === "Brian Porter" ? { unitId: "E1", slotIndex: 0, slotCount: 3 } : { unitId: "E1", slotIndex: 2, slotCount: 3 },
+  });
+  assert.equal(result.ok, true);
+  const dec3 = result.rows.find((row) => row.dateKey === "2026-12-03").assignmentsJson.assignments;
+  const dec6 = result.rows.find((row) => row.dateKey === "2026-12-06").assignmentsJson.assignments;
+  assert.deepEqual(dec3.E1, ["", "Chris Wulff", "Jeremy Wichtner"]);
+  assert.deepEqual(dec3["support-kelly-day"], ["Brian Porter"]);
+  assert.deepEqual(result.unplaced, [{ name: "Collyn Puddicombe", dateKey: "2026-12-03" }]);
+  assert.deepEqual(dec6.E1, ["Brian Porter", "Chris Wulff", ""]);
+});

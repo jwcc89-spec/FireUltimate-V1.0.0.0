@@ -553,6 +553,7 @@ export function PersonnelTradesPage() {
       return;
     }
     await loadTrades();
+    if (json.message) setNotice(json.message);
     if (json.trade?.status === "cancelled") {
       setNotice(
         json.trade.kind === "kelly"
@@ -666,7 +667,7 @@ export function PersonnelTradesPage() {
                 </select>
               </label>
             </div>
-            <div className="department-edit-grid">
+            <div className="trade-request-top-row trade-request-time-row">
               <label>
                 Start Time
                 <input
@@ -705,6 +706,8 @@ export function PersonnelTradesPage() {
                 />
                 24 hour (whole shift)
               </label>
+            </div>
+            <div className="department-edit-grid">
               <label className={tradeSettings.paybackRequired ? undefined : "department-field-disabled"}>
                 Date You Work Instead
                 <input

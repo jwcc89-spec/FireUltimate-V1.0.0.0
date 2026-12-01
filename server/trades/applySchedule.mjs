@@ -511,10 +511,17 @@ function personOnApparatus(parts, name) {
  * Kelly day trade: on each Kelly day the person who was off goes back to their own Personnel seat
  * and the other person goes to the Kelly row, leaving their seat open.
  * `rows` must already hold both days as the calendar shows them (see materializeDay).
+ * A person is only put in a seat they are qualified for. When no such seat is open they are left
+ * off the apparatus and listed in `unplaced`; the schedule page flags that day for an admin.
  */
-export function applyKellyTrade({ rows, trade, homeSeat }) {
+export function applyKellyTrade({ payload, rows, trade, homeSeat }) {
   const working = cloneRows(rows);
   const originals = new Map();
+  const unplaced = [];
+  const department = payload ? readTradeDepartment(payload) : null;
+  const apparatusByLabel = new Map((department?.apparatus ?? []).map((entry) => [entry.label, entry]));
+  const qualifiedFor = (unitId, slotIndex, name) =>
+    !department || arriverMeetsSeat(department, apparatusByLabel.get(unitId), slotIndex, name);
   const days = [
     { dateKey: trade.tradeDate, back: trade.requesterName, off: trade.counterpartName },
     { dateKey: trade.paybackDate, back: trade.counterpartName, off: trade.requesterName },
@@ -559,22 +566,20 @@ export function applyKellyTrade({ rows, trade, homeSeat }) {
 
     if (!personOnApparatus(parts, day.back)) {
       const seat = homeSeat(day.back, day.dateKey);
+      let target = -1;
       if (seat) {
         if (!Array.isArray(parts.assignments[seat.unitId])) parts.assignments[seat.unitId] = [];
+        const canTake = (index) => slotIsOpen(parts, seat.unitId, index) && qualifiedFor(seat.unitId, index, day.back);
+        if (canTake(seat.slotIndex)) target = seat.slotIndex;
+        const count = Math.max(parts.assignments[seat.unitId].length, seat.slotCount ?? 0);
+        for (let index = 0; index < count && target < 0; index += 1) {
+          if (canTake(index)) target = index;
+        }
+      }
+      if (target < 0) {
+        unplaced.push({ name: day.back, dateKey: day.dateKey });
+      } else {
         const slots = parts.assignments[seat.unitId];
-        let target = slotIsOpen(parts, seat.unitId, seat.slotIndex) ? seat.slotIndex : -1;
-        if (target < 0) {
-          const count = Math.max(slots.length, seat.slotCount ?? 0);
-          for (let index = 0; index < count && target < 0; index += 1) {
-            if (slotIsOpen(parts, seat.unitId, index)) target = index;
-          }
-        }
-        if (target < 0) {
-          return {
-            ok: false,
-            message: `${seat.unitId} has no open seat for ${day.back} on ${day.dateKey}. Open a seat, then approve again.`,
-          };
-        }
         while (slots.length <= target) slots.push("");
         slots[target] = day.back;
         if (Array.isArray(parts.slotSegments[seat.unitId])) parts.slotSegments[seat.unitId][target] = [];
@@ -591,7 +596,7 @@ export function applyKellyTrade({ rows, trade, homeSeat }) {
     changed.push({ shiftType, dateKey, assignmentsJson: row.assignmentsJson });
     previous.push({ shiftType, dateKey, assignmentsJson });
   }
-  return { ok: true, rows: changed, scheduleChange: { rows: previous } };
+  return { ok: true, rows: changed, scheduleChange: { rows: previous }, unplaced };
 }
 
 /** Puts the saved pre-trade days back. Used when a cancellation is finally approved. */

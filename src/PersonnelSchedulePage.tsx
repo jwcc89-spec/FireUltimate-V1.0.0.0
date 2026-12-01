@@ -381,10 +381,8 @@ export function PersonnelSchedulePage({
     apparatus: string;
   } | null>(null);
   const [populateDialog, setPopulateDialog] = useState<{
-    sourceDateKey: string;
-    mode: "rest" | "through" | "pick";
-    throughDateKey: string;
-    pickedDateKeys: string[];
+    startDateKey: string;
+    seats: Record<string, string[]>;
   } | null>(null);
   const [selfFillMode, setSelfFillMode] = useState<"" | "full" | "partial">("");
   const [selfFillStart, setSelfFillStart] = useState("");
@@ -2631,33 +2629,29 @@ export function PersonnelSchedulePage({
   );
 
   /**
-   * Copy one day's apparatus seats (names, splits and timed pieces) to other days on this shift.
-   * Leave rows are not copied. Anyone on leave or Kelly Day on a target day leaves their seat open.
+   * Fill the apparatus seats on each target day from one seat layout.
+   * Leave rows are not touched. Anyone on leave or Kelly Day that day leaves their seat open.
    * A seat holding a trade on the target day is left as it is.
    */
   const populateSchedule = useCallback(
-    (sourceDateKey: string, targetDateKeys: string[]) => {
+    (seats: Record<string, string[]>, targetDateKeys: string[]) => {
       if (limitedEditorRef.current) return;
-      const targets = Array.from(new Set(targetDateKeys)).filter((key) => key !== sourceDateKey);
+      const targets = Array.from(new Set(targetDateKeys));
       if (targets.length === 0) return;
       pushUndoSnapshot("Populate schedule");
       const apparatusRows = scheduleRows.filter((row) => row.rowType === "apparatus");
-      const sourceStorageKey = toScheduleStorageDateKey(effectiveShift, sourceDateKey);
-      const sourceFlags = scheduleOvertimeSplit[sourceStorageKey] ?? {};
-      const sourceSegments = scheduleSlotSegments[sourceStorageKey] ?? {};
       const nextAssignments: ScheduleAssignments = { ...scheduleAssignments };
       const nextSplit: ScheduleOvertimeSplit = { ...scheduleOvertimeSplit };
       const nextSegments: ScheduleSlotSegments = { ...scheduleSlotSegments };
       let keptTradeSeats = 0;
+      let leftOpenForLeave = 0;
       targets.forEach((dateKey) => {
         const storageDateKey = toScheduleStorageDateKey(effectiveShift, dateKey);
         const away = namesOffApparatusOnDate(dateKey);
-        const keepName = (name: string) => !away.has(name.trim());
         const day = { ...(nextAssignments[storageDateKey] ?? {}) } as Record<string, string[]>;
         const dayFlags = { ...(nextSplit[storageDateKey] ?? {}) };
         const daySegments = { ...(nextSegments[storageDateKey] ?? {}) };
         apparatusRows.forEach((row) => {
-          const sourceSlots = getAssignmentsForDay(sourceDateKey, row.unitId, row.slotCount);
           const targetSlots = getAssignmentsForDay(dateKey, row.unitId, row.slotCount);
           const targetFlags = dayFlags[row.unitId] ?? [];
           const targetSegmentRows = daySegments[row.unitId] ?? [];
@@ -2673,19 +2667,12 @@ export function PersonnelSchedulePage({
               segmentRows.push(targetSlotSegments);
               continue;
             }
-            slots.push(
-              serializeAssignedNames(parseAssignedNames(sourceSlots[slotIndex] ?? "").filter(keepName)),
-            );
-            flags.push(Boolean(sourceFlags[row.unitId]?.[slotIndex]));
-            segmentRows.push(
-              (sourceSegments[row.unitId]?.[slotIndex] ?? [])
-                .filter((segment) => segment.source !== "trade" && segment.source !== "auto_hire")
-                .map((segment, index) => ({
-                  ...segment,
-                  id: `${Date.now()}-${dateKey}-${row.unitId}-${slotIndex}-${index}`,
-                  personnelName: keepName(segment.personnelName) ? segment.personnelName : "",
-                })),
-            );
+            const name = (seats[row.unitId]?.[slotIndex] ?? "").trim();
+            const isAway = Boolean(name) && away.has(name);
+            if (isAway) leftOpenForLeave += 1;
+            slots.push(isAway ? "" : name);
+            flags.push(false);
+            segmentRows.push([]);
           }
           day[row.unitId] = slots;
           dayFlags[row.unitId] = flags;
@@ -2701,11 +2688,11 @@ export function PersonnelSchedulePage({
       setScheduleSlotSegments(nextSegments);
       saveScheduleSlotSegments(nextSegments);
       const dayWord = targets.length === 1 ? "day" : "days";
-      setLastScheduleAction(
-        keptTradeSeats > 0
-          ? `Populated ${targets.length} ${dayWord} from ${sourceDateKey}. ${keptTradeSeats} seat(s) with a trade were left as they were.`
-          : `Populated ${targets.length} ${dayWord} from ${sourceDateKey}.`,
-      );
+      const notes = [
+        leftOpenForLeave > 0 ? `${leftOpenForLeave} seat(s) left open for Kelly Day or leave.` : "",
+        keptTradeSeats > 0 ? `${keptTradeSeats} seat(s) with a trade were left as they were.` : "",
+      ].filter(Boolean);
+      setLastScheduleAction(`Populated ${targets.length} ${dayWord}.${notes.length ? ` ${notes.join(" ")}` : ""}`);
     },
     [
       applyOvertimeSplitChange,
@@ -2737,34 +2724,61 @@ export function PersonnelSchedulePage({
     },
     [effectiveShift, effectiveShiftEntry],
   );
-  const populateSourceIsShiftDay = populateDialog
-    ? /^\d{4}-\d{2}-\d{2}$/.test(populateDialog.sourceDateKey) &&
-      shiftOccursOnDate(
-        effectiveShiftEntry,
-        new Date(`${populateDialog.sourceDateKey}T00:00:00`),
-        effectiveShift,
-      )
-    : false;
-  const populatePickChoices = useMemo(() => {
-    if (!populateDialog || !populateSourceIsShiftDay) return [];
-    const source = new Date(`${populateDialog.sourceDateKey}T00:00:00`);
-    const endOfNextMonth = new Date(source.getFullYear(), source.getMonth() + 2, 0);
-    return shiftDayKeysAfter(populateDialog.sourceDateKey, toDateKey(endOfNextMonth));
-  }, [populateDialog, populateSourceIsShiftDay, shiftDayKeysAfter]);
+  /** Shift days from the start day through the end of that month. */
   const populateTargetKeys = useMemo(() => {
-    if (!populateDialog || !populateSourceIsShiftDay) return [];
-    if (populateDialog.mode === "pick") {
-      return populateDialog.pickedDateKeys.filter((key) => populatePickChoices.includes(key));
-    }
-    if (populateDialog.mode === "through") {
-      return /^\d{4}-\d{2}-\d{2}$/.test(populateDialog.throughDateKey)
-        ? shiftDayKeysAfter(populateDialog.sourceDateKey, populateDialog.throughDateKey)
-        : [];
-    }
-    const source = new Date(`${populateDialog.sourceDateKey}T00:00:00`);
-    const endOfMonth = new Date(source.getFullYear(), source.getMonth() + 1, 0);
-    return shiftDayKeysAfter(populateDialog.sourceDateKey, toDateKey(endOfMonth));
-  }, [populateDialog, populatePickChoices, populateSourceIsShiftDay, shiftDayKeysAfter]);
+    if (!populateDialog || !/^\d{4}-\d{2}-\d{2}$/.test(populateDialog.startDateKey)) return [];
+    const start = new Date(`${populateDialog.startDateKey}T00:00:00`);
+    if (Number.isNaN(start.getTime())) return [];
+    const endOfMonth = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+    const keys = shiftOccursOnDate(effectiveShiftEntry, start, effectiveShift) ? [populateDialog.startDateKey] : [];
+    return [...keys, ...shiftDayKeysAfter(populateDialog.startDateKey, toDateKey(endOfMonth))];
+  }, [effectiveShift, effectiveShiftEntry, populateDialog, shiftDayKeysAfter]);
+  const populateApparatusRows = useMemo(
+    () => scheduleRows.filter((row) => row.rowType === "apparatus"),
+    [scheduleRows],
+  );
+  const openPopulateDialog = useCallback(() => {
+    const today = new Date();
+    const monthStart = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+    const monthEnd = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0);
+    const from =
+      today.getFullYear() === monthStart.getFullYear() && today.getMonth() === monthStart.getMonth()
+        ? today
+        : monthStart;
+    const fromKey = toDateKey(from);
+    const startDateKey = shiftOccursOnDate(effectiveShiftEntry, from, effectiveShift)
+      ? fromKey
+      : shiftDayKeysAfter(fromKey, toDateKey(monthEnd))[0] ?? fromKey;
+    const people = shiftPersonnelOnDate(startDateKey);
+    const seats: Record<string, string[]> = {};
+    populateApparatusRows.forEach((row) => {
+      const assigned = people.filter((person) => {
+        const assignment = String(person.apparatusAssignment ?? "");
+        return person.name.trim().length > 0 && (assignment.startsWith(row.unitId) || assignment.includes(row.unitId));
+      });
+      seats[row.unitId] = placePersonnelBySeatRole(assigned, row.slotCount);
+    });
+    setPopulateDialog({ startDateKey, seats });
+  }, [effectiveShift, effectiveShiftEntry, populateApparatusRows, shiftDayKeysAfter, shiftPersonnelOnDate, viewDate]);
+  const populateChosenNames = useMemo(() => {
+    const chosen = new Set<string>();
+    Object.values(populateDialog?.seats ?? {}).forEach((slots) =>
+      slots.forEach((name) => {
+        if (name.trim()) chosen.add(name.trim());
+      }),
+    );
+    return chosen;
+  }, [populateDialog]);
+  const populateUnqualifiedCount = useMemo(() => {
+    if (!populateDialog) return 0;
+    let count = 0;
+    populateApparatusRows.forEach((row) => {
+      (populateDialog.seats[row.unitId] ?? []).forEach((name, slotIndex) => {
+        if (apparatusSeatQualificationMessage(row.unitId, slotIndex, name)) count += 1;
+      });
+    });
+    return count;
+  }, [apparatusSeatQualificationMessage, populateApparatusRows, populateDialog]);
 
   const tradeRowVisible = scheduleRows.some((row) => row.unitId === "support-trade");
   const tradeLabelsForDate = useCallback(
@@ -2805,6 +2819,35 @@ export function PersonnelSchedulePage({
   const tradeNamesByDate = useCallback(
     (dateKey: string) => tradeNamesForDate(scheduleTrades, dateKey),
     [scheduleTrades],
+  );
+
+  /** People a Kelly day trade brought back to work who are not in any seat or leave row yet. */
+  const kellyTradeNeedsSeat = useCallback(
+    (dateKey: string): string[] => {
+      const swaps = kellyTradeSwapsForDate(
+        scheduleTrades.filter((trade) => (trade.shiftType ?? "") === effectiveShift),
+        dateKey,
+      );
+      if (swaps.length === 0) return [];
+      const storageDateKey = toScheduleStorageDateKey(effectiveShift, dateKey);
+      const placed = new Set<string>();
+      scheduleRows.forEach((row) => {
+        const isLeave = isOverrideSupportPersonnelRow(row);
+        if (row.rowType !== "apparatus" && !isLeave) return;
+        const slots = isLeave
+          ? getAssignmentsForDay(dateKey, row.unitId, row.maximumRows ?? row.slotCount, true, false)
+          : getAssignmentsForDay(dateKey, row.unitId, row.slotCount);
+        slots.forEach((slotValue) =>
+          parseAssignedNames(slotValue).forEach((name) => placed.add(name.trim().toLowerCase())),
+        );
+        (scheduleSlotSegments[storageDateKey]?.[row.unitId] ?? []).forEach((segments) => {
+          if (!Array.isArray(segments)) return;
+          segments.forEach((segment) => placed.add(segment.personnelName.trim().toLowerCase()));
+        });
+      });
+      return swaps.map((swap) => swap.working).filter((name) => name && !placed.has(name.toLowerCase()));
+    },
+    [effectiveShift, getAssignmentsForDay, scheduleRows, scheduleSlotSegments, scheduleTrades],
   );
 
   const getCoverageLines = useCallback(
@@ -3087,16 +3130,7 @@ export function PersonnelSchedulePage({
                 <button
                   type="button"
                   className="secondary-button compact-button"
-                  onClick={() => {
-                    const todayKey = toDateKey(new Date());
-                    const firstShown = displayDates[0] ? toDateKey(displayDates[0]) : todayKey;
-                    setPopulateDialog({
-                      sourceDateKey: activeDateKeys.has(todayKey) ? todayKey : firstShown,
-                      mode: "rest",
-                      throughDateKey: "",
-                      pickedDateKeys: [],
-                    });
-                  }}
+                  onClick={openPopulateDialog}
                 >
                   Populate Schedule
                 </button>
@@ -3117,6 +3151,22 @@ export function PersonnelSchedulePage({
               >
                 Undo
               </button>
+              {viewerIsAdmin ? (
+                <button
+                  type="button"
+                  className="secondary-button compact-button personnel-schedule-settings-button"
+                  onClick={() => navigate("/admin-functions/scheduler-settings")}
+                  aria-label="Schedule Settings"
+                  title="Schedule Settings"
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                    <path
+                      fill="currentColor"
+                      d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94 7.07 7.07 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.03 7.03 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0-.06.94c0 .32.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54a7.03 7.03 0 0 0 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"
+                    />
+                  </svg>
+                </button>
+              ) : null}
             </div>
           </div>
           <small
@@ -3224,6 +3274,7 @@ export function PersonnelSchedulePage({
               <th className="personnel-schedule-col-day" aria-hidden="true" />
               {displayDates.map((d) => {
                 const isToday = toDateKey(d) === toDateKey(new Date());
+                const needsSeat = kellyTradeNeedsSeat(toDateKey(d));
                 return (
                   <th
                     key={d.toISOString()}
@@ -3252,7 +3303,12 @@ export function PersonnelSchedulePage({
                     <div
                       className={`personnel-schedule-date-chip${
                         isToday ? " personnel-schedule-date-chip-today" : ""
-                      }`}
+                      }${needsSeat.length > 0 ? " personnel-schedule-date-chip-needs-seat" : ""}`}
+                      title={
+                        needsSeat.length > 0
+                          ? `Needs a seat after a Kelly day trade: ${needsSeat.join(", ")}`
+                          : undefined
+                      }
                     >
                       <span className="personnel-schedule-date-chip-label">
                         {`${d.toLocaleDateString("en-US", { weekday: "short" })} ${d.toLocaleDateString("en-US", { month: "short" })} ${d.getDate()}`}
@@ -3273,7 +3329,7 @@ export function PersonnelSchedulePage({
                   colSpan={(displayDates.length + 1) as number}
                   className="personnel-schedule-empty"
                 >
-                  No apparatus. Add them in Admin Functions → Department Details.
+                  No apparatus. Add them in Admin Functions → Schedule Settings.
                 </td>
               </tr>
             ) : (
@@ -4073,6 +4129,7 @@ export function PersonnelSchedulePage({
           dateKey={editDayBlock.dateKey}
           scheduleRows={scheduleRows}
           shiftPersonnel={shiftPersonnelOnDate(editDayBlock.dateKey)}
+          needsSeatNames={kellyTradeNeedsSeat(editDayBlock.dateKey)}
           effectiveShift={effectiveShift}
           getAssignmentsForDay={getAssignmentsForDay}
           assignPersonToSlot={assignPersonToSlot}
@@ -4151,110 +4208,91 @@ export function PersonnelSchedulePage({
             <p id="populate-schedule-title">
               <strong>Populate Schedule</strong> ({effectiveShift})
             </p>
+            <p className="field-hint">
+              Seats start with each member's regular assignment from Personnel. Set the open seats, then
+              Populate fills every {effectiveShift} day from the start day through the end of that month.
+            </p>
             <label className="populate-schedule-field">
-              Copy riding seats from
+              Start on
               <input
                 type="date"
-                value={populateDialog.sourceDateKey}
+                value={populateDialog.startDateKey}
                 onChange={(event) =>
-                  setPopulateDialog((current) =>
-                    current ? { ...current, sourceDateKey: event.target.value, pickedDateKeys: [] } : current,
-                  )
+                  setPopulateDialog((current) => (current ? { ...current, startDateKey: event.target.value } : current))
                 }
               />
             </label>
-            {populateDialog.sourceDateKey && !populateSourceIsShiftDay ? (
-              <p className="auth-error">That day is not a {effectiveShift} day. Pick a day this shift works.</p>
-            ) : null}
-            <div className="populate-schedule-modes" role="radiogroup" aria-label="Days to fill">
-              <label className="additional-field-check">
-                <input
-                  type="radio"
-                  name="populate-mode"
-                  checked={populateDialog.mode === "rest"}
-                  onChange={() => setPopulateDialog((current) => (current ? { ...current, mode: "rest" } : current))}
-                />
-                Rest of the month
-              </label>
-              <label className="additional-field-check">
-                <input
-                  type="radio"
-                  name="populate-mode"
-                  checked={populateDialog.mode === "through"}
-                  onChange={() => setPopulateDialog((current) => (current ? { ...current, mode: "through" } : current))}
-                />
-                Every shift day through
-              </label>
-              {populateDialog.mode === "through" ? (
-                <input
-                  type="date"
-                  className="populate-schedule-through"
-                  value={populateDialog.throughDateKey}
-                  onChange={(event) =>
-                    setPopulateDialog((current) =>
-                      current ? { ...current, throughDateKey: event.target.value } : current,
-                    )
-                  }
-                />
-              ) : null}
-              <label className="additional-field-check">
-                <input
-                  type="radio"
-                  name="populate-mode"
-                  checked={populateDialog.mode === "pick"}
-                  onChange={() => setPopulateDialog((current) => (current ? { ...current, mode: "pick" } : current))}
-                />
-                Pick days
-              </label>
-            </div>
-            {populateDialog.mode === "pick" ? (
-              <div className="populate-schedule-days">
-                {populatePickChoices.length === 0 ? (
-                  <span className="field-hint">No shift days to pick.</span>
-                ) : (
-                  populatePickChoices.map((key) => (
-                    <label key={key} className="additional-field-check">
-                      <input
-                        type="checkbox"
-                        checked={populateDialog.pickedDateKeys.includes(key)}
-                        onChange={(event) =>
-                          setPopulateDialog((current) =>
-                            current
-                              ? {
-                                  ...current,
-                                  pickedDateKeys: event.target.checked
-                                    ? [...current.pickedDateKeys, key]
-                                    : current.pickedDateKeys.filter((entry) => entry !== key),
-                                }
-                              : current,
-                          )
-                        }
-                      />
-                      {new Date(`${key}T00:00:00`).toLocaleDateString("en-US", {
-                        weekday: "short",
-                        month: "2-digit",
-                        day: "2-digit",
+            <div className="populate-schedule-seats">
+              {populateApparatusRows.length === 0 ? (
+                <span className="field-hint">No apparatus. Add them in Admin Functions → Schedule Settings.</span>
+              ) : (
+                populateApparatusRows.map((row) => (
+                  <div key={row.unitId} className="populate-schedule-unit">
+                    <span className="populate-schedule-unit-label">{row.unitId}</span>
+                    <div className="populate-schedule-unit-seats">
+                      {Array.from({ length: row.slotCount }, (_, slotIndex) => {
+                        const value = populateDialog.seats[row.unitId]?.[slotIndex] ?? "";
+                        const required =
+                          slotIndex < row.minimumPersonnel ? row.requiredQualifications[slotIndex]?.trim() ?? "" : "";
+                        const unqualified = Boolean(apparatusSeatQualificationMessage(row.unitId, slotIndex, value));
+                        return (
+                          <label
+                            key={slotIndex}
+                            className={`populate-schedule-seat${unqualified ? " populate-schedule-seat-unqualified" : ""}`}
+                          >
+                            <small>
+                              Seat {slotIndex + 1}
+                              {required ? ` · ${required}` : ""}
+                            </small>
+                            <select
+                              value={value}
+                              onChange={(event) => {
+                                const name = event.target.value;
+                                setPopulateDialog((current) => {
+                                  if (!current) return current;
+                                  const slots = [...(current.seats[row.unitId] ?? [])];
+                                  while (slots.length < row.slotCount) slots.push("");
+                                  slots[slotIndex] = name;
+                                  return { ...current, seats: { ...current.seats, [row.unitId]: slots } };
+                                });
+                              }}
+                            >
+                              <option value="">Open</option>
+                              {sortedShiftPersonnel
+                                .filter((person) => person.name === value || !populateChosenNames.has(person.name))
+                                .map((person) => (
+                                  <option key={person.name} value={person.name}>
+                                    {person.name}
+                                  </option>
+                                ))}
+                            </select>
+                            {unqualified ? <small className="auth-error">Not qualified for this seat</small> : null}
+                          </label>
+                        );
                       })}
-                    </label>
-                  ))
-                )}
-              </div>
-            ) : null}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
             <p className="field-hint">
               {populateTargetKeys.length === 1
                 ? "Fills 1 shift day."
                 : `Fills ${populateTargetKeys.length} shift days.`}{" "}
-              Apparatus seats on those days are replaced, including days already filled in. Sick, vacation,
-              Kelly Day and other leave rows are not copied, and anyone on leave that day keeps an open seat.
-              A seat holding a trade is left alone. Undo puts everything back.
+              Apparatus seats on those days are replaced. Anyone on Kelly Day, vacation, sick or other leave
+              that day leaves their seat open. Leave rows and seats holding a trade are not changed. Undo puts
+              everything back.
             </p>
+            {populateUnqualifiedCount > 0 ? (
+              <p className="auth-error">Change the seats marked red before populating.</p>
+            ) : null}
             <div className="schedule-notice-actions">
               <button
                 type="button"
                 className="primary-button compact-button"
-                disabled={populateTargetKeys.length === 0}
+                disabled={populateTargetKeys.length === 0 || populateUnqualifiedCount > 0}
                 onClick={() => {
-                  populateSchedule(populateDialog.sourceDateKey, populateTargetKeys);
+                  populateSchedule(populateDialog.seats, populateTargetKeys);
                   setPopulateDialog(null);
                 }}
               >

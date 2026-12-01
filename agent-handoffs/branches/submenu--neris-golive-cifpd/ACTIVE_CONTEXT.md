@@ -40,6 +40,12 @@
 - **Allow members to self schedule:** Schedule Settings checkbox `scheduleSelfScheduleAllowed` (default on). Off = regular users view only (no day block, no claiming); server refuses limited schedule saves with 403.
 - **Tests:** `server/trades/scheduleDefaults.test.mjs`.
 
+## Schedule round 3 (2026-12-01)
+- **Gear button** (admins only) next to X / Undo on the schedule header opens `/admin-functions/scheduler-settings`.
+- **Trade form:** Start Time, End Time and the 24 hour box sit on one line (`trade-request-time-row`).
+- **Kelly trade qualifications:** `applyKellyTrade` (with `payload`) only seats the returning person in an open seat they are qualified for (home seat first, then any open qualified seat on that unit). Otherwise they are left off the apparatus, the approval response carries a `message`, and the schedule page flags the day: red bold date chip, and the day block lists that person first with a red `!` until they are in a seat (`kellyTradeNeedsSeat`, derived — nothing extra stored).
+- **Populate Schedule redesigned:** dialog lists every apparatus with its seats, prefilled from Personnel (seat role placement, Kelly ignored). Admin sets the open seats (a name can only be used once; unqualified picks are red and block Populate). Fills every shift day from the start day to the end of that month; Kelly/leave people leave their seat open that day; trade seats untouched; splits and OT on overwritten seats are cleared. Undo restores.
+
 ## Current focus (2026-11-30 — operator testing session)
 - **Mode:** Operator is click-testing on staging. Agent waits for feedback and applies fixes **one-by-one or in named batches**. Match existing UI/API style. Do not invent new work.
 - **Staging:** Render builds this branch. Test on `https://cifpdil.staging.fireultimate.app` (CIFPD / NERIS) and `https://kankdemo.staging.fireultimate.app` (demo modules / EMS). No local `npm run dev` unless unavoidable.

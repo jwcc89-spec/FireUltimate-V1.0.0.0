@@ -2435,6 +2435,23 @@ tbody tr:last-of-type td {
   align-self: end;
 }
 
+.trade-request-time-row {
+  grid-template-columns: minmax(7rem, 10rem) minmax(7rem, 10rem) auto;
+  justify-content: start;
+}
+
+.trade-request-top-row .trade-full-shift-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-bottom: 0.55rem;
+  white-space: nowrap;
+}
+
+.trade-request-top-row .trade-full-shift-check input {
+  width: auto;
+}
+
 .trade-request-top-row label {
   display: grid;
   gap: 0.2rem;
@@ -6479,6 +6496,17 @@ button.personnel-schedule-kpi-card-action:focus-visible {
   color: #2563eb;
 }
 
+.personnel-schedule-date-chip.personnel-schedule-date-chip-needs-seat {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.personnel-schedule-date-chip-needs-seat .personnel-schedule-date-chip-label,
+.personnel-schedule-date-chip-needs-seat .personnel-schedule-date-chip-ordinal {
+  color: #dc2626;
+  font-weight: 800;
+}
+
 .personnel-schedule-row-label {
   background-color: #f8fafc;
   color: #334155;
@@ -7007,7 +7035,63 @@ button.personnel-schedule-open-token-claim {
 }
 
 .populate-schedule-dialog {
-  width: min(32rem, 94vw);
+  width: min(56rem, 96vw);
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.populate-schedule-seats {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.populate-schedule-unit {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.populate-schedule-unit-label {
+  font-weight: 700;
+  color: #0f172a;
+  padding-top: 1.1rem;
+}
+
+.populate-schedule-unit-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.45rem;
+}
+
+.populate-schedule-seat {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.populate-schedule-seat small {
+  color: #475569;
+  font-size: 0.72rem;
+}
+
+.populate-schedule-seat select {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 0.35rem 0.45rem;
+  font-size: 0.8rem;
+  background: #ffffff;
+}
+
+.populate-schedule-seat-unqualified select {
+  border-color: #dc2626;
+  color: #b91c1c;
+  font-weight: 700;
 }
 
 .populate-schedule-field {
@@ -13222,4 +13306,9 @@ body.ems-ehr-open .page-content {
 
 .personnel-schedule-modal-slot-draggable {
   cursor: grab;
+}
+
+.personnel-schedule-needs-seat-mark {
+  color: #dc2626;
+  font-weight: 800;
 }

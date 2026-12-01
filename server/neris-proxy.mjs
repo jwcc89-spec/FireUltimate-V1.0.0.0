@@ -7027,6 +7027,7 @@ async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
   const scheduleRows = await tradeScheduleRows(tenantId, payload, specs);
   const applied = isKelly
     ? applyKellyTrade({
+        payload,
         rows: scheduleRows,
         trade: existing,
         homeSeat: (name, dateKey) => {
@@ -7074,7 +7075,16 @@ async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
       },
     }),
   ]);
-  return { ok: true, trade: toTradeResponse(saved[saved.length - 1]) };
+  const unplaced = Array.isArray(applied.unplaced) ? applied.unplaced : [];
+  const message = unplaced.length
+    ? unplaced
+        .map(
+          (entry) =>
+            `${entry.name} has no open seat they are qualified for on ${entry.dateKey}. That day is marked red on the schedule; open it and place them.`,
+        )
+        .join(" ")
+    : undefined;
+  return { ok: true, trade: toTradeResponse(saved[saved.length - 1]), ...(message ? { message } : {}) };
 }
 
 async function saveCancelledTrade(tenantId, existing, username, historyAction) {

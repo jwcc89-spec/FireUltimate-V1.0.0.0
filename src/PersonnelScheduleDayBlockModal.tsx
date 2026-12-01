@@ -60,6 +60,8 @@ interface PersonnelScheduleDayBlockModalProps {
     bypassQualification?: boolean,
   ) => void;
   clearSlotValue: (dateKey: string, unitId: string, slotIndex: number) => void;
+  /** People a Kelly day trade brought back who have no seat yet. Listed first with a warning mark. */
+  needsSeatNames?: string[];
   /** Sub admin and above can split seats. A regular user cannot. */
   canChangeSegments?: boolean;
   /** A regular user adds only themselves, through the fill dialog. */
@@ -139,6 +141,7 @@ export function PersonnelScheduleDayBlockModal({
   dateKey,
   scheduleRows,
   shiftPersonnel,
+  needsSeatNames,
   allPersonnel,
   overtimeRosterPersonnel,
   personnelQualificationOrder,
@@ -190,15 +193,23 @@ export function PersonnelScheduleDayBlockModal({
     draft: ScheduleSegment[];
   } | null>(null);
   const assigned = assignedOnDay(dateKey);
+  const needsSeatKeys = useMemo(
+    () => new Set((needsSeatNames ?? []).map((name) => name.trim().toLowerCase())),
+    [needsSeatNames],
+  );
   const visiblePersonnel = useMemo(() => {
     const base = showAllPersonnel ? allPersonnel : shiftPersonnel;
-    return [...base].sort((a, b) => sortPersonnel(a, b, personnelQualificationOrder));
+    const sorted = [...base].sort((a, b) => sortPersonnel(a, b, personnelQualificationOrder));
+    if (needsSeatKeys.size === 0) return sorted;
+    const pinned = allPersonnel.filter((person) => needsSeatKeys.has(person.name.trim().toLowerCase()));
+    return [...pinned, ...sorted.filter((person) => !needsSeatKeys.has(person.name.trim().toLowerCase()))];
   }, [
     showAllPersonnel,
     allPersonnel,
     shiftPersonnel,
     personnelQualificationOrder,
     sortPersonnel,
+    needsSeatKeys,
   ]);
 
   const moveFromSeat = useCallback(
@@ -1296,7 +1307,18 @@ export function PersonnelScheduleDayBlockModal({
                     setDragOverSlot(null);
                   }}
                 >
-                  <span>{p.name}</span>
+                  <span>
+                    {needsSeatKeys.has(p.name.trim().toLowerCase()) ? (
+                      <strong
+                        className="personnel-schedule-needs-seat-mark"
+                        title="Kelly day trade: needs a seat they are qualified for"
+                        aria-label="Needs a seat"
+                      >
+                        !{" "}
+                      </strong>
+                    ) : null}
+                    {p.name}
+                  </span>
                   <small className="personnel-schedule-modal-personnel-qualification">
                     {getHighestQualificationLabel(p, personnelQualificationOrder) ||
                       "No qualification"}
