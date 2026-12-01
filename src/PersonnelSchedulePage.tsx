@@ -82,6 +82,8 @@ import { hasAtLeastRole, isAdminOrHigher } from "./roleHierarchy";
 import { useMyPermissions } from "./useMyPermissions";
 
 const SEAT_REMOVAL = "Remove from seat";
+/** Green name: placed in a seat through an approved qualification override (Out of Rank). */
+const OUT_OF_RANK_STYLE = { backgroundColor: "#dcfce7", borderColor: "#86efac", color: "#166534" };
 const PARTIAL_SHIFT = "Partial shift ";
 
 function isHeldQualification(value: string): boolean {
@@ -3546,6 +3548,17 @@ export function PersonnelSchedulePage({
                             });
                             const leaveRowOverridesPersonColor =
                               row.rowType === "support" && rowLabelTone === "sick";
+                            const isOutOfRank = (personName: string) =>
+                              row.rowType === "apparatus" &&
+                              pendingOverrides.some(
+                                (item) =>
+                                  item.status === "approved" &&
+                                  isHeldQualification(item.requiredQualification) &&
+                                  item.dateKey === dateKey &&
+                                  item.unitId === row.unitId &&
+                                  item.slotIndex === slotIdx &&
+                                  item.personName.trim() === personName.trim(),
+                              );
                             const isSplitSeatDisplay = displaySegmentsForUi.length > 1;
                             const softPillStyle =
                               !isTextRow &&
@@ -3561,7 +3574,9 @@ export function PersonnelSchedulePage({
                                       borderColor: "#fecaca",
                                       color: "#991b1b",
                                     }
-                                  : softStyleForPersonnelName(fillPersonName)
+                                  : isOutOfRank(fillPersonName)
+                                    ? OUT_OF_RANK_STYLE
+                                    : softStyleForPersonnelName(fillPersonName)
                                 : undefined;
                             const eligiblePeople = getEligibleShiftPersonnelForSlot(
                               dateKey,
@@ -3821,7 +3836,9 @@ export function PersonnelSchedulePage({
                                                 borderColor: "#fecaca",
                                                 color: "#991b1b",
                                               }
-                                            : softStyleForPersonnelName(entry)
+                                            : isOutOfRank(entry)
+                                              ? OUT_OF_RANK_STYLE
+                                              : softStyleForPersonnelName(entry)
                                           : undefined;
                                       if (isSplitSeatDisplay) {
                                         const splitClassName = [

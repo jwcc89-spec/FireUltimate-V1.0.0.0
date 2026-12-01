@@ -18,7 +18,7 @@
 - **No promotion:** removed reorder on day-block close, on load (`didPlaceQualifications`), and on drop; Kelly/leave leaves the seat empty instead of shifting people up.
 - **Qualification prompt:** drop/select now checks the actual seat (not "can this person fill any open requirement"). Root cause of the missing "Place in seat" prompt: with the lower seat split, crew-level check let a Lt OOR into the officer seat because he could fill the empty lower seat. Split-seat prompts now place into the exact timed piece.
 - **Populate Schedule:** button left of X/Undo (sub admin+). Copies apparatus seats, splits and timed pieces from one shift day to rest of month / through a date / picked days. Skips leave rows; anyone on leave/Kelly that day keeps an open seat; seats holding a trade are left alone; one Undo.
-- **Open:** OOR secondary qualification / green name — waiting on operator answer.
+- **Out of Rank (green):** operator chose to reuse the qualification override. A name placed through an approved override ("Place in seat") shows green on the calendar for everyone (`OUT_OF_RANK_STYLE`). Pending requests keep "(Pending)" until approved.
 - **Tests:** `src/schedulePersonnelSeats.test.ts`.
 
 ## Current focus (2026-11-30 — operator testing session)

@@ -35,4 +35,4 @@
 ## Batch shipped — schedule seats (2026-12-01)
 - HIRE / HIRE one line, default calendar view setting, Schedule Settings left menu, Seat field, Effective Date history, no auto-promotion, seat-level qualification prompt (split-seat case), Populate Schedule.
 - Details: `ACTIVE_CONTEXT.md` → "Schedule seats batch (2026-12-01)".
-- Waiting on operator: OOR secondary qualification / green name design.
+- OOR: reuse qualification override; approved override placements show green for everyone.
