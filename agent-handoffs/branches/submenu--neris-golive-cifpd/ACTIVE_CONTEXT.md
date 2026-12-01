@@ -21,6 +21,25 @@
 - **Out of Rank (green):** operator chose to reuse the qualification override. A name placed through an approved override ("Place in seat") shows green on the calendar for everyone (`OUT_OF_RANK_STYLE`). Pending requests keep "(Pending)" until approved.
 - **Tests:** `src/schedulePersonnelSeats.test.ts`.
 
+## Trades / Kelly batch (2026-12-01)
+- **OT red:** any person in a segment with OT checked shows red text (no qualification color, no green/blue).
+- **Inline Schedule Settings tables:** Personnel / Apparatus / Qualifications tables have no 280px cap inside the inline editor.
+- **Kelly Rotation:** one rotation per member. Choosing a member who already has one loads it and the button becomes Update.
+- **Trade Requests:** Trade Type dropdown first (Hours / Kelly Days). Hours = old form plus **24 hour** checkbox (sends start = end = shift start; server allows equal times only with `fullShift: true`).
+- **Kelly day trades (no schema change):** marked by `tradeKind: "kelly"` on the first `historyJson` entry; `tradeDate` = requester's Kelly day, `paybackDate` = counterpart's Kelly day, times blank. Server checks setting `tradeKellyDayAllowed`, same shift, both dates are real Kelly days (`server/trades/kellyDays.mjs`, mirrors `src/kellyDays.ts`), within 365 days, no overlapping open Kelly trade. After the counterpart accepts it always goes to admin approval.
+- **Schedule effect (replaced 2026-12-01 round 2):** approval now writes both days (`applyKellyTrade` in `server/trades/applySchedule.mjs`): the person working goes back to their own Personnel seat, the person off goes to the Kelly row and leaves their seat. `scheduleChangeJson` saves the old days; cancel restores them. Trades accepted before this round have no `scheduleChangeJson` and cancel as status-only — operator should cancel and redo them.
+- **Blue:** every name in an in-effect trade on its trade date (and payback date) shows blue (`TRADE_STYLE`). Info row shows `WICJ KDT RITD` in blue on both Kelly days.
+- **Tests:** `server/trades/kellyDays.test.mjs` (server vs client Kelly math, swap rules).
+
+## Trades round 2 (2026-12-01)
+- **Unsaved days:** server trade checks and approval used to read only saved schedule rows ("not scheduled" until an admin re-placed names). `server/trades/scheduleDefaults.mjs` is a server copy of the page's default day (seat role, Personnel history, Kelly rotations + Kelly trades). `tradeScheduleRows` in `neris-proxy.mjs` fills missing days/units before eligibility and approval.
+- **Seat placement:** when the arriving person meets every seat the leaving person holds on that unit, they take that exact seat (`coverSeatDirectly`). Otherwise the old rank re-seat runs.
+- **Trade labels:** hours trades show `REQ TRD CP 07:00-19:00` (or `24 HR`) in the Trades row (Info row if Trades is hidden).
+- **Day block drag:** a single-name seat can be dragged to an open seat or onto another single-name apparatus seat (swap). Qualification checks run before anything is cleared.
+- **Split pills:** names show as `WICJ` (`formatScheduleSegmentToken`).
+- **Allow members to self schedule:** Schedule Settings checkbox `scheduleSelfScheduleAllowed` (default on). Off = regular users view only (no day block, no claiming); server refuses limited schedule saves with 403.
+- **Tests:** `server/trades/scheduleDefaults.test.mjs`.
+
 ## Current focus (2026-11-30 — operator testing session)
 - **Mode:** Operator is click-testing on staging. Agent waits for feedback and applies fixes **one-by-one or in named batches**. Match existing UI/API style. Do not invent new work.
 - **Staging:** Render builds this branch. Test on `https://cifpdil.staging.fireultimate.app` (CIFPD / NERIS) and `https://kankdemo.staging.fireultimate.app` (demo modules / EMS). No local `npm run dev` unless unavoidable.

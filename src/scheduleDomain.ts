@@ -75,6 +75,8 @@ export interface PersonnelScheduleData {
   overtimeSummaryTarget: "info" | "trades";
   /** When true, a regular user can ask to work part of an open seat. */
   allowPartialShift: boolean;
+  /** When false, a regular user can only view the schedule. */
+  allowSelfSchedule: boolean;
   /** Calendar view the schedule opens in for everyone in the department. */
   defaultCalendarView: "week" | "month";
   personnel: Array<{
@@ -171,6 +173,7 @@ export function loadPersonnelScheduleData({
     segmentSummaryTarget: d.segmentSummaryTarget === "trades" ? "trades" : "info",
     overtimeSummaryTarget: d.overtimeSummaryTarget === "trades" ? "trades" : "info",
     allowPartialShift: d.allowPartialShift === true,
+    allowSelfSchedule: d.scheduleSelfScheduleAllowed !== false,
     defaultCalendarView: parseDefaultCalendarView(d.scheduleDefaultCalendarView),
     personnel,
     personnelQualifications,

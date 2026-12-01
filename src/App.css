@@ -13219,3 +13219,7 @@ body.ems-ehr-open .page-content {
     display: none;
   }
 }
+
+.personnel-schedule-modal-slot-draggable {
+  cursor: grab;
+}

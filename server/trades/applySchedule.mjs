@@ -1,14 +1,15 @@
 /**
  * Step 12: when a trade is accepted, split the schedule.
- * The other person covers the requested hours. Someone who already works the whole shift
- * and can fill a higher seat moves there for the entire shift, so that seat is not split.
- * Only the hours that still change people are split. The payback day uses the same rule.
- * scheduleChangeJson keeps the previous day so a later cancel can put it back.
+ * The other person takes the leaving person's own seat for the requested hours. Only when they do
+ * not meet that seat's qualification does the crew get re-seated so a qualified person holds it.
+ * The payback day uses the same rule. scheduleChangeJson keeps the previous day so a later cancel
+ * can put it back.
  */
 
 import {
   allApparatusPlacements,
   assignPeopleToSeats,
+  bestRank,
   readTradeDepartment,
   scheduleSnapshotFromRows,
   seatRank,
@@ -117,18 +118,109 @@ function maxConcurrent(people, windowStart, windowEnd) {
   return highest;
 }
 
+/** Trade hours on the shift's clock. 02:00-05:00 on a 07:00 shift is the next morning. */
+function alignedTradeInterval(startTime, endTime, windowStart) {
+  let [start, end] = tradeInterval(startTime, endTime);
+  if (end <= windowStart) {
+    start += 1440;
+    end += 1440;
+  }
+  return [start, end];
+}
+
+function arriverMeetsSeat(department, apparatus, slotIndex, arriverName) {
+  const rank = seatRank(apparatus, slotIndex, department.rankMap);
+  if (rank === null) return true;
+  const person = department.personnel.find((entry) => sameName(entry.name, arriverName));
+  const best = bestRank(person, department.rankMap);
+  return Number.isFinite(best) && best <= rank;
+}
+
+/** Puts the arriving person in the leaving person's own seat for the traded hours. */
+function coverSeatDirectly(parts, unitId, slotIndex, window, cut, cover) {
+  const { leaverName, arriverName, tradeId } = cover;
+  const [windowStart, windowEnd] = window;
+  const [cutStart, cutEnd] = cut;
+  if (!Array.isArray(parts.slotSegments[unitId])) parts.slotSegments[unitId] = [];
+  if (!Array.isArray(parts.assignments[unitId])) parts.assignments[unitId] = [];
+  const flags = Array.isArray(parts.overtimeSplit[unitId]) ? [...parts.overtimeSplit[unitId]] : [];
+  while (parts.slotSegments[unitId].length <= slotIndex) parts.slotSegments[unitId].push([]);
+  while (parts.assignments[unitId].length <= slotIndex) parts.assignments[unitId].push("");
+  while (flags.length <= slotIndex) flags.push(false);
+  const stored = Array.isArray(parts.slotSegments[unitId][slotIndex]) ? parts.slotSegments[unitId][slotIndex] : [];
+  const leaverInSegments = stored.some((segment) => sameName(segment?.personnelName, leaverName));
+  const pieces = leaverInSegments
+    ? stored.map((segment) => ({ ...segment }))
+    : [
+        {
+          id: `${tradeId}-${slotIndex}-base`,
+          assigneeType: "personnel",
+          personnelName: leaverName,
+          startMinutes: windowStart,
+          endMinutes: windowEnd,
+          source: "manual",
+          overtime: false,
+        },
+      ];
+  const next = [];
+  for (const piece of pieces) {
+    const start = Number(piece.startMinutes);
+    const end = Number(piece.endMinutes);
+    if (!sameName(piece.personnelName, leaverName) || !overlaps(start, end, cutStart, cutEnd)) {
+      next.push(piece);
+      continue;
+    }
+    const mark = { source: "trade", tradeRef: tradeId, overtime: false, assigneeType: "personnel" };
+    if (start < cutStart) {
+      next.push({ ...piece, ...mark, id: `${tradeId}-${slotIndex}-${start}`, startMinutes: start, endMinutes: cutStart });
+    }
+    next.push({
+      ...piece,
+      ...mark,
+      id: `${tradeId}-${slotIndex}-${Math.max(start, cutStart)}`,
+      personnelName: arriverName,
+      startMinutes: Math.max(start, cutStart),
+      endMinutes: Math.min(end, cutEnd),
+    });
+    if (end > cutEnd) {
+      next.push({ ...piece, ...mark, id: `${tradeId}-${slotIndex}-${cutEnd}`, startMinutes: cutEnd, endMinutes: end });
+    }
+  }
+  const merged = mergeSegments(next);
+  const wholeShift =
+    merged.length === 1 && merged[0].startMinutes <= windowStart && merged[0].endMinutes >= windowEnd;
+  if (wholeShift) {
+    const current = String(parts.assignments[unitId][slotIndex] ?? "");
+    parts.assignments[unitId][slotIndex] = current.includes("||OT||")
+      ? current
+          .split("||OT||")
+          .map((name) => (sameName(name, leaverName) ? arriverName : name))
+          .join("||OT||")
+      : merged[0].personnelName;
+    parts.slotSegments[unitId][slotIndex] = [];
+    flags[slotIndex] = false;
+  } else {
+    parts.assignments[unitId][slotIndex] = merged[0]?.personnelName ?? "";
+    parts.slotSegments[unitId][slotIndex] = merged;
+    flags[slotIndex] = true;
+  }
+  parts.overtimeSplit[unitId] = flags;
+}
+
 function coverDay(rows, department, originals, cover) {
   const { dateKey, leaverName, arriverName, startTime, endTime, tradeId } = cover;
   const snapshot = scheduleSnapshotFromRows(rows);
-  const [tradeStart, tradeEnd] = tradeInterval(startTime, endTime);
   const leaverSeats = allApparatusPlacements(
     dateKey,
     snapshot.assignments,
     snapshot.slotSegments,
     department.shiftEntries,
-  ).filter(
-    (seat) => sameName(seat.name, leaverName) && overlaps(tradeStart, tradeEnd, seat.start, seat.end),
-  );
+  ).filter((seat) => {
+    if (!sameName(seat.name, leaverName)) return false;
+    const [windowStart] = shiftWindow(seat.shiftType, department.shiftEntries);
+    const [tradeStart, tradeEnd] = alignedTradeInterval(startTime, endTime, windowStart);
+    return overlaps(tradeStart, tradeEnd, seat.start, seat.end);
+  });
   if (leaverSeats.length === 0) {
     return {
       ok: false,
@@ -149,6 +241,27 @@ function coverDay(rows, department, originals, cover) {
     if (!originals.has(originalKey)) originals.set(originalKey, structuredClone(row.assignmentsJson ?? {}));
     const parts = unwrap(row);
     const [windowStart, windowEnd] = shiftWindow(shiftType, department.shiftEntries);
+    const [tradeStart, tradeEnd] = alignedTradeInterval(startTime, endTime, windowStart);
+    const apparatusForUnit = apparatusByLabel.get(unitId);
+    const leaverSlots = [
+      ...new Set(
+        leaverSeats
+          .filter((seat) => seat.shiftType === shiftType && seat.unitId === unitId)
+          .map((seat) => seat.slotIndex),
+      ),
+    ];
+    if (
+      leaverSlots.every((slotIndex) => arriverMeetsSeat(department, apparatusForUnit, slotIndex, arriverName))
+    ) {
+      const cut = [Math.max(windowStart, tradeStart), Math.min(windowEnd, tradeEnd)];
+      if (cut[1] > cut[0]) {
+        for (const slotIndex of leaverSlots) {
+          coverSeatDirectly(parts, unitId, slotIndex, [windowStart, windowEnd], cut, cover);
+        }
+      }
+      row.assignmentsJson = parts;
+      continue;
+    }
     const onUnit = allApparatusPlacements(
       dateKey,
       { [`${shiftType}::${dateKey}`]: parts.assignments },
@@ -350,6 +463,126 @@ export function applyAcceptedTrade({ payload, rows, trade }) {
     if (!payback.ok) return { ok: false, message: `On the payback date, ${payback.message}` };
   }
 
+  const changed = [];
+  const previous = [];
+  for (const [key, assignmentsJson] of originals) {
+    const [shiftType, dateKey] = key.split("::");
+    const row = working.find((entry) => entry.shiftType === shiftType && entry.dateKey === dateKey);
+    changed.push({ shiftType, dateKey, assignmentsJson: row.assignmentsJson });
+    previous.push({ shiftType, dateKey, assignmentsJson });
+  }
+  return { ok: true, rows: changed, scheduleChange: { rows: previous } };
+}
+
+function isSupportUnit(unitId) {
+  return String(unitId).startsWith("support-");
+}
+
+function slotIsOpen(parts, unitId, slotIndex) {
+  const value = String(parts.assignments[unitId]?.[slotIndex] ?? "").trim();
+  if (value) return false;
+  const segments = parts.slotSegments[unitId]?.[slotIndex];
+  return !(
+    Array.isArray(segments) &&
+    segments.some((segment) => {
+      const name = String(segment?.personnelName ?? "").trim();
+      return name && name.toUpperCase() !== "HIRE" && name.toUpperCase() !== "OPEN";
+    })
+  );
+}
+
+function personOnApparatus(parts, name) {
+  for (const [unitId, slots] of Object.entries(parts.assignments)) {
+    if (isSupportUnit(unitId) || !Array.isArray(slots)) continue;
+    if (slots.some((value) => String(value ?? "").split("||OT||").some((entry) => sameName(entry, name)))) {
+      return true;
+    }
+  }
+  for (const [unitId, rows] of Object.entries(parts.slotSegments)) {
+    if (isSupportUnit(unitId) || !Array.isArray(rows)) continue;
+    if (rows.some((segments) => Array.isArray(segments) && segments.some((segment) => sameName(segment?.personnelName, name)))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Kelly day trade: on each Kelly day the person who was off goes back to their own Personnel seat
+ * and the other person goes to the Kelly row, leaving their seat open.
+ * `rows` must already hold both days as the calendar shows them (see materializeDay).
+ */
+export function applyKellyTrade({ rows, trade, homeSeat }) {
+  const working = cloneRows(rows);
+  const originals = new Map();
+  const days = [
+    { dateKey: trade.tradeDate, back: trade.requesterName, off: trade.counterpartName },
+    { dateKey: trade.paybackDate, back: trade.counterpartName, off: trade.requesterName },
+  ];
+  for (const day of days) {
+    const row = working.find((entry) => entry.shiftType === trade.shiftType && entry.dateKey === day.dateKey);
+    if (!row) {
+      return { ok: false, message: `${trade.shiftType} does not work on ${day.dateKey}, so this Kelly day trade cannot be placed.` };
+    }
+    const key = `${row.shiftType}::${row.dateKey}`;
+    if (!originals.has(key)) originals.set(key, structuredClone(row.assignmentsJson ?? {}));
+    const parts = unwrap(row);
+
+    const kelly = (Array.isArray(parts.assignments["support-kelly-day"]) ? parts.assignments["support-kelly-day"] : [])
+      .map((value) => (sameName(value, day.back) ? "" : value));
+    if (!kelly.some((value) => sameName(value, day.off))) {
+      const empty = kelly.findIndex((value) => !String(value ?? "").trim());
+      if (empty >= 0) kelly[empty] = day.off;
+      else kelly.push(day.off);
+    }
+    parts.assignments["support-kelly-day"] = kelly;
+
+    for (const [unitId, slots] of Object.entries(parts.assignments)) {
+      if (isSupportUnit(unitId) || !Array.isArray(slots)) continue;
+      parts.assignments[unitId] = slots.map((value) =>
+        String(value ?? "")
+          .split("||OT||")
+          .filter((entry) => !sameName(entry, day.off))
+          .join("||OT||"),
+      );
+    }
+    for (const [unitId, slotRows] of Object.entries(parts.slotSegments)) {
+      if (isSupportUnit(unitId) || !Array.isArray(slotRows)) continue;
+      parts.slotSegments[unitId] = slotRows.map((segments) =>
+        Array.isArray(segments)
+          ? segments.map((segment) =>
+              sameName(segment?.personnelName, day.off) ? { ...segment, personnelName: "" } : segment,
+            )
+          : segments,
+      );
+    }
+
+    if (!personOnApparatus(parts, day.back)) {
+      const seat = homeSeat(day.back, day.dateKey);
+      if (seat) {
+        if (!Array.isArray(parts.assignments[seat.unitId])) parts.assignments[seat.unitId] = [];
+        const slots = parts.assignments[seat.unitId];
+        let target = slotIsOpen(parts, seat.unitId, seat.slotIndex) ? seat.slotIndex : -1;
+        if (target < 0) {
+          const count = Math.max(slots.length, seat.slotCount ?? 0);
+          for (let index = 0; index < count && target < 0; index += 1) {
+            if (slotIsOpen(parts, seat.unitId, index)) target = index;
+          }
+        }
+        if (target < 0) {
+          return {
+            ok: false,
+            message: `${seat.unitId} has no open seat for ${day.back} on ${day.dateKey}. Open a seat, then approve again.`,
+          };
+        }
+        while (slots.length <= target) slots.push("");
+        slots[target] = day.back;
+        if (Array.isArray(parts.slotSegments[seat.unitId])) parts.slotSegments[seat.unitId][target] = [];
+        if (Array.isArray(parts.overtimeSplit[seat.unitId])) parts.overtimeSplit[seat.unitId][target] = false;
+      }
+    }
+    row.assignmentsJson = parts;
+  }
   const changed = [];
   const previous = [];
   for (const [key, assignmentsJson] of originals) {

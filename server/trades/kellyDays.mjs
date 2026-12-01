@@ -2,7 +2,7 @@
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function parseRecurrenceWeekdays(entry) {
+export function parseRecurrenceWeekdays(entry) {
   const recurrence = String(entry?.recurrence ?? "").trim().toLowerCase();
   if (!recurrence.includes("custom")) return null;
   if (String(entry?.recurrenceCustomMode ?? "").trim().toLowerCase() !== "weekdays") return null;
@@ -16,7 +16,7 @@ function parseRecurrenceWeekdays(entry) {
   return days.length > 0 ? days : null;
 }
 
-function getRecurrenceIntervalDays(entry) {
+export function getRecurrenceIntervalDays(entry) {
   const recurrence = String(entry?.recurrence ?? "").trim().toLowerCase();
   if (!recurrence || recurrence === "daily") return 1;
   if (recurrence.includes("every other")) return 2;

@@ -79,7 +79,14 @@ import {
   writeAccountAudit,
 } from "./auth/permissions.mjs";
 import { tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
-import { applyAcceptedTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
+import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
+import {
+  apparatusUnits,
+  defaultSeats,
+  materializeDay,
+  shiftEntryFor,
+  shiftOccursOnDate,
+} from "./trades/scheduleDefaults.mjs";
 import { isKellyDayForPerson } from "./trades/kellyDays.mjs";
 import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
 
@@ -6308,6 +6315,13 @@ app.post("/api/schedule-assignments", async (request, response) => {
       });
       const payloadRoot =
         details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
+      if (payloadRoot.scheduleSelfScheduleAllowed === false && !canSeeAllTrades(request.auth)) {
+        response.status(403).json({
+          ok: false,
+          message: "Your department does not allow members to schedule themselves. Ask a sub admin.",
+        });
+        return;
+      }
       const roster = new Set(
         (Array.isArray(payloadRoot.schedulerPersonnelRecords) ? payloadRoot.schedulerPersonnelRecords : [])
           .map((record) => trimValue(String(record?.name ?? "")).toLowerCase())
@@ -6550,6 +6564,65 @@ function tradeKind(historyJson) {
 const TRADE_IN_EFFECT_STATUSES = ["accepted", "cancel_requested", "cancel_awaiting_admin"];
 const TRADE_OPEN_STATUSES = ["requested", "awaiting_admin", ...TRADE_IN_EFFECT_STATUSES];
 
+function payloadShiftOf(payload, personName) {
+  const records = Array.isArray(payload?.schedulerPersonnelRecords) ? payload.schedulerPersonnelRecords : [];
+  const record = records.find(
+    (entry) => trimValue(String(entry?.name ?? "")).toLowerCase() === trimValue(personName).toLowerCase(),
+  );
+  return trimValue(String(record?.shift ?? "").split("|")[0]);
+}
+
+/**
+ * Saved schedule rows for these days, plus each listed shift day built the way the calendar shows it.
+ * Days nobody has edited are not saved, so without this a trade sees an empty day.
+ */
+async function tradeScheduleRows(tenantId, payload, specs) {
+  const wanted = new Map();
+  for (const spec of specs) {
+    const shiftType = trimValue(spec.shiftType);
+    if (!shiftType || !TRADE_DATE_PATTERN.test(spec.dateKey)) continue;
+    wanted.set(`${shiftType}::${spec.dateKey}`, { shiftType, dateKey: spec.dateKey });
+  }
+  const dateKeys = [...new Set([...wanted.values()].map((spec) => spec.dateKey))];
+  if (dateKeys.length === 0) return [];
+  const [stored, inEffect] = await Promise.all([
+    prisma.scheduleAssignments.findMany({
+      where: { tenantId, dateKey: { in: dateKeys } },
+      select: { shiftType: true, dateKey: true, assignmentsJson: true },
+    }),
+    prisma.tradeRequest.findMany({
+      where: {
+        tenantId,
+        status: { in: TRADE_IN_EFFECT_STATUSES },
+        OR: [{ tradeDate: { in: dateKeys } }, { paybackDate: { in: dateKeys } }],
+      },
+    }),
+  ]);
+  const rows = stored.map((row) => ({
+    shiftType: row.shiftType,
+    dateKey: row.dateKey,
+    assignmentsJson: structuredClone(row.assignmentsJson ?? {}),
+  }));
+  for (const spec of wanted.values()) {
+    const date = new Date(`${spec.dateKey}T00:00:00`);
+    if (!shiftOccursOnDate(shiftEntryFor(payload, spec.shiftType), date, spec.shiftType)) continue;
+    const kellyTrades = inEffect.filter(
+      (row) => tradeKind(row.historyJson) === "kelly" && row.shiftType === spec.shiftType,
+    );
+    const existing = rows.find((row) => row.shiftType === spec.shiftType && row.dateKey === spec.dateKey);
+    const assignmentsJson = materializeDay(
+      payload,
+      existing?.assignmentsJson,
+      spec.shiftType,
+      spec.dateKey,
+      kellyTrades,
+    );
+    if (existing) existing.assignmentsJson = assignmentsJson;
+    else rows.push({ shiftType: spec.shiftType, dateKey: spec.dateKey, assignmentsJson });
+  }
+  return rows;
+}
+
 async function loadTradeRoster(tenantId) {
   const details = await prisma.departmentDetails.findUnique({
     where: { tenantId },
@@ -6686,6 +6759,8 @@ app.get("/api/trades/schedule", async (request, response) => {
         tradeDate: row.tradeDate,
         paybackRequired: row.paybackRequired,
         paybackDate: row.paybackDate,
+        startTime: row.startTime,
+        endTime: row.endTime,
       })),
     });
   } catch (error) {
@@ -6872,20 +6947,18 @@ app.post("/api/trades", async (request, response) => {
       return;
     }
 
-    const [tradeDetails, scheduleRows] = await Promise.all([
-      prisma.departmentDetails.findUnique({
-        where: { tenantId },
-        select: { payloadJson: true },
-      }),
-      prisma.scheduleAssignments.findMany({
-        where: { tenantId, dateKey: tradeDate },
-        select: { shiftType: true, dateKey: true, assignmentsJson: true },
-      }),
-    ]);
+    const tradeDetails = await prisma.departmentDetails.findUnique({
+      where: { tenantId },
+      select: { payloadJson: true },
+    });
     const tradePayload =
       tradeDetails?.payloadJson && typeof tradeDetails.payloadJson === "object"
         ? tradeDetails.payloadJson
         : {};
+    const scheduleRows = await tradeScheduleRows(tenantId, tradePayload, [
+      { shiftType: requester.shift, dateKey: tradeDate },
+      { shiftType: counterpart.shift, dateKey: tradeDate },
+    ]);
     const blockReason = tradeRequestBlockReasonFromStored({
       payload: tradePayload,
       rows: scheduleRows,
@@ -6927,32 +7000,47 @@ app.post("/api/trades", async (request, response) => {
 });
 
 async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
-  if (tradeKind(existing.historyJson) === "kelly") {
-    const row = await prisma.tradeRequest.update({
-      where: { id: existing.id },
-      data: {
-        status: "accepted",
-        denialReason: "",
-        historyJson: appendTradeHistory(existing.historyJson, { by: username, action: historyAction }),
-      },
-    });
-    return { ok: true, trade: toTradeResponse(row) };
-  }
-  const dates = [existing.tradeDate];
-  if (existing.paybackRequired && existing.paybackDate) dates.push(existing.paybackDate);
-  const [details, scheduleRows] = await Promise.all([
-    prisma.departmentDetails.findUnique({
-      where: { tenantId },
-      select: { payloadJson: true },
-    }),
-    prisma.scheduleAssignments.findMany({
-      where: { tenantId, dateKey: { in: dates } },
-      select: { shiftType: true, dateKey: true, assignmentsJson: true },
-    }),
-  ]);
+  const details = await prisma.departmentDetails.findUnique({
+    where: { tenantId },
+    select: { payloadJson: true },
+  });
   const payload =
     details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
-  const applied = applyAcceptedTrade({ payload, rows: scheduleRows, trade: existing });
+  const isKelly = tradeKind(existing.historyJson) === "kelly";
+  const requesterShift = payloadShiftOf(payload, existing.requesterName) || existing.shiftType;
+  const counterpartShift = payloadShiftOf(payload, existing.counterpartName) || existing.shiftType;
+  const specs = isKelly
+    ? [
+        { shiftType: existing.shiftType, dateKey: existing.tradeDate },
+        { shiftType: existing.shiftType, dateKey: existing.paybackDate },
+      ]
+    : [
+        { shiftType: requesterShift, dateKey: existing.tradeDate },
+        { shiftType: counterpartShift, dateKey: existing.tradeDate },
+        ...(existing.paybackRequired && existing.paybackDate
+          ? [
+              { shiftType: counterpartShift, dateKey: existing.paybackDate },
+              { shiftType: requesterShift, dateKey: existing.paybackDate },
+            ]
+          : []),
+      ];
+  const scheduleRows = await tradeScheduleRows(tenantId, payload, specs);
+  const applied = isKelly
+    ? applyKellyTrade({
+        rows: scheduleRows,
+        trade: existing,
+        homeSeat: (name, dateKey) => {
+          const seats = defaultSeats(payload, existing.shiftType, dateKey);
+          for (const unit of apparatusUnits(payload)) {
+            const slotIndex = (seats[unit.unitId] ?? []).findIndex(
+              (value) => value.trim().toLowerCase() === name.trim().toLowerCase(),
+            );
+            if (slotIndex >= 0) return { unitId: unit.unitId, slotIndex, slotCount: unit.slotCount };
+          }
+          return null;
+        },
+      })
+    : applyAcceptedTrade({ payload, rows: scheduleRows, trade: existing });
   if (!applied.ok) return applied;
   const saved = await prisma.$transaction([
     ...applied.rows.map((row) =>
@@ -6990,7 +7078,7 @@ async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
 }
 
 async function saveCancelledTrade(tenantId, existing, username, historyAction) {
-  if (tradeKind(existing.historyJson) === "kelly") {
+  if (tradeKind(existing.historyJson) === "kelly" && !existing.scheduleChangeJson) {
     const row = await prisma.tradeRequest.update({
       where: { id: existing.id },
       data: {

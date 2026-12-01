@@ -76,6 +76,8 @@ export interface ScheduleTradeLike {
   tradeDate: string;
   paybackRequired?: boolean;
   paybackDate: string;
+  startTime?: string;
+  endTime?: string;
 }
 
 /**

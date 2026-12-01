@@ -6932,6 +6932,9 @@ function DepartmentDetailsPage({
   const [tradeKellyDayAllowed, setTradeKellyDayAllowed] = useState(
     initialDepartmentDraft.tradeKellyDayAllowed === true,
   );
+  const [scheduleSelfScheduleAllowed, setScheduleSelfScheduleAllowed] = useState(
+    initialDepartmentDraft.scheduleSelfScheduleAllowed !== false,
+  );
   const [allowPartialShift, setAllowPartialShift] = useState(
     initialDepartmentDraft.allowPartialShift === true,
   );
@@ -8136,6 +8139,7 @@ function DepartmentDetailsPage({
         setTradeCancelApproval(d.tradeCancelApproval !== false);
         setTradeKellyDayAllowed(d.tradeKellyDayAllowed === true);
         setAllowPartialShift(d.allowPartialShift === true);
+        setScheduleSelfScheduleAllowed(d.scheduleSelfScheduleAllowed !== false);
         setScheduleDefaultCalendarView(parseDefaultCalendarView(d.scheduleDefaultCalendarView));
         const savedKellyRotationEnabled = kellyRotationEnabledFromDraft(d.kellyRotationEnabled);
         setKellyRotationEnabled(savedKellyRotationEnabled);
@@ -9474,6 +9478,7 @@ function DepartmentDetailsPage({
       tradePaybackRequired,
       tradeCancelApproval,
       tradeKellyDayAllowed,
+      scheduleSelfScheduleAllowed,
       allowPartialShift,
       scheduleDefaultCalendarView,
       kellyRotationEnabled,
@@ -9548,6 +9553,7 @@ function DepartmentDetailsPage({
     tradePaybackRequired,
     tradeCancelApproval,
     tradeKellyDayAllowed,
+    scheduleSelfScheduleAllowed,
     allowPartialShift,
     scheduleDefaultCalendarView,
     kellyRotationEnabled,
@@ -11873,6 +11879,20 @@ function DepartmentDetailsPage({
                   </label>
                   <p className="field-hint">
                     When this is on, a user filling an open seat can ask to work part of the shift. A sub admin must approve those hours before they are added.
+                  </p>
+                  <label className="additional-field-check">
+                    <input
+                      type="checkbox"
+                      checked={scheduleSelfScheduleAllowed}
+                      onChange={(event) => {
+                        setScheduleSelfScheduleAllowed(event.target.checked);
+                        setAutoSaveTick((previous) => previous + 1);
+                      }}
+                    />
+                    Allow members to self schedule
+                  </label>
+                  <p className="field-hint">
+                    When this is off, members below sub admin can only view the schedule. They cannot open day blocks, fill open seats or remove themselves.
                   </p>
                 </div>
               </>

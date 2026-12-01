@@ -390,9 +390,10 @@ export function PersonnelSchedulePage({
   const [selfFillStart, setSelfFillStart] = useState("");
   const [selfFillEnd, setSelfFillEnd] = useState("");
   const permissionGrants = useMyPermissions();
-  const canEditSchedule = permissionGrants?.["schedule.edit"] === true;
   const [viewerName, setViewerName] = useState("");
   const [viewerIsReviewer, setViewerIsReviewer] = useState(false);
+  const scheduleViewOnly = !viewerIsReviewer && !departmentData.allowSelfSchedule;
+  const canEditSchedule = permissionGrants?.["schedule.edit"] === true && !scheduleViewOnly;
   const [viewerIsAdmin, setViewerIsAdmin] = useState(false);
   const navigate = useNavigate();
   /** Day block and changing other people. Self-fill and own-name cancellation stay available without this. */
@@ -521,6 +522,7 @@ export function PersonnelSchedulePage({
             const segmentSummaryTarget = d.segmentSummaryTarget === "trades" ? "trades" : "info";
             const overtimeSummaryTarget = d.overtimeSummaryTarget === "trades" ? "trades" : "info";
             const allowPartialShift = d.allowPartialShift === true;
+            const allowSelfSchedule = d.scheduleSelfScheduleAllowed !== false;
             const defaultCalendarView = parseDefaultCalendarView(d.scheduleDefaultCalendarView);
             const personnelQualifications = Array.isArray(d.personnelQualifications)
               ? (d.personnelQualifications as string[])
@@ -546,6 +548,7 @@ export function PersonnelSchedulePage({
               segmentSummaryTarget,
               overtimeSummaryTarget,
               allowPartialShift,
+              allowSelfSchedule,
               defaultCalendarView,
               personnel,
               personnelQualifications,
@@ -605,6 +608,9 @@ export function PersonnelSchedulePage({
     if (!hasLoadedRemoteSchedule) {
       return;
     }
+    if (scheduleViewOnly) {
+      return;
+    }
     if (!canEditSchedule && viewerName.trim().length === 0) {
       return;
     }
@@ -628,7 +634,7 @@ export function PersonnelSchedulePage({
         });
     }, 250);
     return () => window.clearTimeout(timeout);
-  }, [scheduleAssignments, scheduleOvertimeSplit, scheduleSlotSegments, hasLoadedRemoteSchedule, canEditSchedule, viewerName]);
+  }, [scheduleAssignments, scheduleOvertimeSplit, scheduleSlotSegments, hasLoadedRemoteSchedule, canEditSchedule, viewerName, scheduleViewOnly]);
 
   const shiftOptions = useMemo(() => {
     const ordered = [...departmentData.shiftEntries].sort((a, b) => {
@@ -886,21 +892,19 @@ export function PersonnelSchedulePage({
         return defaults;
       }
       const rotationKelly = rotationKellyNamesForDate(dateKey);
-      const { names: kellyAssignments, applied } = applyKellyTradesToKellyList(
+      const { names: kellyAssignments } = applyKellyTradesToKellyList(
         rotationKelly,
         kellyTradeSwapsForDate(scheduleTrades, dateKey),
       );
 
-      if (rotationKelly.length > 0 || kellyAssignments.length > 0) {
+      if (kellyAssignments.length > 0) {
         scheduleRows
           .filter((row) => row.rowType === "apparatus")
           .forEach((row) => {
             const existing = defaults[row.unitId] ?? [];
-            defaults[row.unitId] = existing.map((name) => {
-              if (rotationKelly.includes(name)) return "";
-              const swap = applied.find((entry) => entry.off === name);
-              return swap ? swap.working : name;
-            });
+            defaults[row.unitId] = existing.map((name) =>
+              kellyAssignments.includes(name) ? "" : name,
+            );
           });
         const existingKelly = defaults[kellyRow.unitId] ?? [];
         defaults[kellyRow.unitId] = [...existingKelly, ...kellyAssignments].slice(
@@ -936,19 +940,11 @@ export function PersonnelSchedulePage({
           rotationKellyNamesForDate(dateKey),
           kellyTradeSwapsForDate(scheduleTrades, dateKey),
         );
-        applied.forEach(({ working, off }) => {
-          if (unitId === "support-kelly-day") {
+        if (unitId === "support-kelly-day") {
+          applied.forEach(({ working }) => {
             result = result.map((name) => (name === working ? "" : name));
-            return;
-          }
-          if (!result.includes(off)) return;
-          const workingSeated = scheduleRows.some((row) => {
-            if (row.rowType !== "apparatus") return false;
-            const slots = dayData?.[row.unitId] ?? defaultAssignments[row.unitId] ?? [];
-            return Array.isArray(slots) && slots.includes(working);
           });
-          if (!workingSeated) result = result.map((name) => (name === off ? working : name));
-        });
+        }
       }
       const kellyNames = getKellyRotationPersonnelForDate(dateKey);
       if (kellyNames.length > 0) {
@@ -984,7 +980,6 @@ export function PersonnelSchedulePage({
       effectiveShift,
       rotationKellyNamesForDate,
       scheduleTrades,
-      scheduleRows,
     ],
   );
   const overtimeSplitCount = useMemo(() => {
@@ -2771,20 +2766,41 @@ export function PersonnelSchedulePage({
     return shiftDayKeysAfter(populateDialog.sourceDateKey, toDateKey(endOfMonth));
   }, [populateDialog, populatePickChoices, populateSourceIsShiftDay, shiftDayKeysAfter]);
 
-  const kellyTradeLabelsForDate = useCallback(
-    (dateKey: string) =>
-      scheduleTrades
-        .filter(
-          (trade) =>
-            trade.kind === "kelly" &&
-            (trade.shiftType ?? "") === effectiveShift &&
-            (trade.tradeDate === dateKey || trade.paybackDate === dateKey),
-        )
-        .map(
-          (trade) =>
-            `${formatScheduleSegmentToken(trade.requesterName)} KDT ${formatScheduleSegmentToken(trade.counterpartName)}`,
-        ),
-    [effectiveShift, scheduleTrades],
+  const tradeRowVisible = scheduleRows.some((row) => row.unitId === "support-trade");
+  const tradeLabelsForDate = useCallback(
+    (dateKey: string, rowId: string) => {
+      const onThisShift = (name: string) => {
+        const person = personnelByName.get(name.trim());
+        return Boolean(person && personnelMatchesShift(personnelOnDate(person, dateKey), effectiveShift));
+      };
+      return scheduleTrades
+        .filter((trade) => {
+          if (trade.kind === "kelly") {
+            return (
+              rowId === "support-info" &&
+              (trade.shiftType ?? "") === effectiveShift &&
+              (trade.tradeDate === dateKey || trade.paybackDate === dateKey)
+            );
+          }
+          const hoursRow = tradeRowVisible ? "support-trade" : "support-info";
+          if (rowId !== hoursRow) return false;
+          const onDate =
+            trade.tradeDate === dateKey || (trade.paybackRequired === true && trade.paybackDate === dateKey);
+          return onDate && (onThisShift(trade.requesterName) || onThisShift(trade.counterpartName));
+        })
+        .map((trade) => {
+          const names = `${formatScheduleSegmentToken(trade.requesterName)} ${
+            trade.kind === "kelly" ? "KDT" : "TRD"
+          } ${formatScheduleSegmentToken(trade.counterpartName)}`;
+          if (trade.kind === "kelly") return names;
+          const hours =
+            trade.startTime && trade.startTime === trade.endTime
+              ? "24 HR"
+              : `${trade.startTime ?? ""}-${trade.endTime ?? ""}`;
+          return `${names} ${hours}`;
+        });
+    },
+    [effectiveShift, personnelByName, scheduleTrades, tradeRowVisible],
   );
   const tradeNamesByDate = useCallback(
     (dateKey: string) => tradeNamesForDate(scheduleTrades, dateKey),
@@ -3373,7 +3389,9 @@ export function PersonnelSchedulePage({
                       );
                     const coverageLines = getCoverageLines(dateKey, row.id);
                     const kellyTradeLabels =
-                      row.id === "support-info" ? kellyTradeLabelsForDate(dateKey) : [];
+                      row.id === "support-info" || row.id === "support-trade"
+                        ? tradeLabelsForDate(dateKey, row.id)
+                        : [];
                     const isTodayColumn = dateKey === toDateKey(new Date());
                     const isFocusedSeat = Boolean(
                       focusDateKey &&
@@ -3668,6 +3686,7 @@ export function PersonnelSchedulePage({
                                 onClick={(event) => {
                                   if (isTextRow) return;
                                   event.stopPropagation();
+                                  if (scheduleViewOnly) return;
                                   const heldPartial = pendingOverrides.find(
                                     (item) =>
                                       item.status === "pending" &&
@@ -3844,7 +3863,7 @@ export function PersonnelSchedulePage({
                                           ? "HIRE"
                                           : "OPEN"
                                         : isSplitSeatDisplay
-                                          ? formatSchedulePersonnelDisplayName(entry)
+                                          ? formatScheduleSegmentToken(entry)
                                           : slotNames.length > 1
                                             ? formatScheduleSegmentToken(entry)
                                             : formatSchedulePersonnelDisplayName(entry);
@@ -3870,6 +3889,7 @@ export function PersonnelSchedulePage({
                                       });
                                       const canClaimOpenBlock =
                                         limitedScheduleEditor &&
+                                        !scheduleViewOnly &&
                                         isUnfilledSegment &&
                                         !overtimeChecked &&
                                         seg.endMinutes > seg.startMinutes &&
@@ -3955,7 +3975,7 @@ export function PersonnelSchedulePage({
                                             }`}
                                             style={segmentSoftStyle}
                                             onClick={
-                                              limitedScheduleEditor && !isUnfilledSegment
+                                              limitedScheduleEditor && !scheduleViewOnly && !isUnfilledSegment
                                                 ? (event) => {
                                                     event.stopPropagation();
                                                     if (isOwnSegment) {
