@@ -110,7 +110,13 @@ interface PersonnelScheduleDayBlockModalProps {
   ) => string | null;
   onScheduleNotice: (
     message: string,
-    blocked?: { personName: string; unitId: string; slotIndex: number } | null,
+    blocked?: {
+      personName: string;
+      unitId: string;
+      slotIndex: number;
+      /** Puts the person in the timed piece they were dropped on, after "Place in seat". */
+      placeInSegment?: () => void;
+    } | null,
   ) => void;
   /** When segment count becomes 1, exit segment mode and store a single 24h assignment. */
   collapseSegmentModeToSingleSlot: (
@@ -290,6 +296,26 @@ export function PersonnelScheduleDayBlockModal({
     },
     [collapseSegmentModeToSingleSlot, dateKey, ensureSegmentRows, setSegmentsForSlot],
   );
+  const assignSegmentPersonnel = useCallback(
+    (unitId: string, slotIndex: number, segmentId: string, personName: string) => {
+      updateSegmentCollection(
+        unitId,
+        slotIndex,
+        (segments) =>
+          segments.map((segment) =>
+            segment.id === segmentId
+              ? {
+                  ...segment,
+                  personnelName: personName,
+                  assigneeType: "personnel" as const,
+                }
+              : segment,
+          ),
+        "Assigned segment personnel.",
+      );
+    },
+    [updateSegmentCollection],
+  );
   const normalizeTypedTime = useCallback((value: string): string => {
     const raw = value.trim();
     if (/^\d{2}:\d{2}$/.test(raw)) return raw;
@@ -370,10 +396,13 @@ export function PersonnelScheduleDayBlockModal({
           draggedPerson,
         );
         if (qualificationMsg) {
+          const personName = draggedPerson;
           onScheduleNotice(qualificationMsg, {
-            personName: draggedPerson,
+            personName,
             unitId,
             slotIndex,
+            placeInSegment: () =>
+              assignSegmentPersonnel(unitId, slotIndex, targetSegmentId, personName),
           });
           setDraggedPerson(null);
           setDragOverSlot(null);
@@ -428,21 +457,7 @@ export function PersonnelScheduleDayBlockModal({
       }
       const targetSupportStart = targetSeg.startMinutes;
       const targetSupportEnd = targetSeg.endMinutes;
-      updateSegmentCollection(
-        unitId,
-        slotIndex,
-        (segments) =>
-          segments.map((segment) =>
-            segment.id === targetSegmentId
-              ? {
-                  ...segment,
-                  personnelName: draggedPerson,
-                  assigneeType: "personnel" as const,
-                }
-              : segment,
-          ),
-        "Assigned segment personnel.",
-      );
+      assignSegmentPersonnel(unitId, slotIndex, targetSegmentId, draggedPerson);
       if (supportRowType === "support" && supportValueMode === "personnel") {
         rebalanceApparatusForSupportSegment(
           draggedPerson,
@@ -460,9 +475,9 @@ export function PersonnelScheduleDayBlockModal({
       dateKey,
       draggedPerson,
       ensureSegmentRows,
+      assignSegmentPersonnel,
       onScheduleNotice,
       rebalanceApparatusForSupportSegment,
-      updateSegmentCollection,
     ],
   );
 
@@ -1009,6 +1024,13 @@ export function PersonnelScheduleDayBlockModal({
                                                           personName: nextName,
                                                           unitId: row.unitId,
                                                           slotIndex: slotIdx,
+                                                          placeInSegment: () =>
+                                                            assignSegmentPersonnel(
+                                                              row.unitId,
+                                                              slotIdx,
+                                                              segment.id,
+                                                              nextName,
+                                                            ),
                                                         });
                                                         return;
                                                       }

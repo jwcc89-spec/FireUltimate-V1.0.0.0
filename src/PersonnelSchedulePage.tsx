@@ -5,7 +5,10 @@ import {
   isOverrideSupportPersonnelRow,
   isSupportPersonnelRow,
   loadPersonnelScheduleData,
+  parseDefaultCalendarView,
   personnelMatchesShift,
+  personnelOnDate,
+  placePersonnelBySeatRole,
   type PersonnelScheduleData,
   type PersonnelScheduleRow,
 } from "./scheduleDomain";
@@ -51,8 +54,6 @@ import {
   parseQualificationOverrides,
   parseRecurrenceWeekdays,
   shiftOccursOnDate,
-  personCanJoinApparatus,
-  reorderAssignedByRequirementCoverage,
   requirementsSatisfiedByAssignedPersonnel,
   isPersonnelSchedulerRecordComplete,
   mergeDynamicHireSegments,
@@ -77,50 +78,6 @@ type QualificationOverrideRow = {
   shiftType: string;
 };
 
-function pinOverrideSeats(
-  rows: QualificationOverrideRow[],
-  dateKey: string,
-  unitId: string,
-  slots: string[],
-  slotCount: number,
-  preserveNames: string[] = [],
-): string[] {
-  const next = slots.slice(0, slotCount).map((slot) => String(slot ?? ""));
-  while (next.length < slotCount) next.push("");
-  const keep = new Set(preserveNames.map((name) => name.trim()).filter((name) => name.length > 0));
-  const pins = rows.filter(
-    (item) =>
-      (item.status === "pending" || item.status === "approved") &&
-      isHeldQualification(item.requiredQualification) &&
-      item.dateKey === dateKey &&
-      item.unitId === unitId &&
-      item.slotIndex >= 0 &&
-      item.slotIndex < slotCount,
-  );
-  const pinnedIndexes = new Set(pins.map((item) => item.slotIndex));
-  for (const pin of pins) {
-    const alreadySeated = next.some((slot) =>
-      parseAssignedNames(slot).some((name) => name.trim() === pin.personName),
-    );
-    if (!alreadySeated && !keep.has(pin.personName)) continue;
-    const displaced = parseAssignedNames(next[pin.slotIndex] ?? "").filter(
-      (name) => name.trim() && name.trim() !== pin.personName,
-    );
-    for (let index = 0; index < next.length; index += 1) {
-      const names = parseAssignedNames(next[index] ?? "").filter((name) => name.trim() !== pin.personName);
-      next[index] = serializeAssignedNames(names);
-    }
-    next[pin.slotIndex] = pin.personName;
-    for (const name of displaced) {
-      const empty = next.findIndex(
-        (value, index) =>
-          !pinnedIndexes.has(index) && parseAssignedNames(value).every((entry) => !entry.trim()),
-      );
-      if (empty >= 0) next[empty] = name.trim();
-    }
-  }
-  return next;
-}
 import { hasAtLeastRole, isAdminOrHigher } from "./roleHierarchy";
 import { useMyPermissions } from "./useMyPermissions";
 
@@ -202,32 +159,35 @@ function militaryRangeReady(start: string, end: string): boolean {
   return Boolean(startClock && endClock && endClock > startClock);
 }
 
-function assignmentsPreservingNames(
-  ordered: string[],
-  previous: string[],
+/** Seat a dropped person lands in: the target seat, or the first open seat when the target is taken. */
+function seatIndexForDrop(
+  unitSlots: string[],
+  slotIndex: number,
   slotCount: number,
-): string[] {
-  const placed = [...ordered];
-  while (placed.length < slotCount) placed.push("");
-  const fitted = placed.slice(0, slotCount);
-  const kept = new Set(
-    fitted.flatMap((slotValue) =>
-      parseAssignedNames(slotValue)
-        .map((name) => name.trim())
-        .filter((name) => name.length > 0),
-    ),
-  );
-  const previousNames = previous.flatMap((slotValue) =>
-    parseAssignedNames(slotValue)
+  personName: string,
+  isSplitSeat: (index: number) => boolean,
+): number {
+  const namesAt = (index: number) =>
+    parseAssignedNames(unitSlots[index] ?? "")
       .map((name) => name.trim())
-      .filter((name) => name.length > 0),
-  );
-  if (previousNames.some((name) => !kept.has(name))) {
-    const restored = [...previous];
-    while (restored.length < slotCount) restored.push("");
-    return restored.slice(0, slotCount);
+      .filter((name) => name.length > 0 && name !== personName.trim());
+  if (namesAt(slotIndex).length === 0) return slotIndex;
+  for (let index = 0; index < slotCount; index += 1) {
+    if (isSplitSeat(index)) continue;
+    const everyone = parseAssignedNames(unitSlots[index] ?? "").filter((name) => name.trim());
+    if (everyone.length === 0) return index;
   }
-  return fitted;
+  return -1;
+}
+
+function withoutPersonInOtherSeats(unitSlots: string[], keepIndex: number, personName: string): string[] {
+  return unitSlots.map((slotValue, index) =>
+    index === keepIndex
+      ? slotValue
+      : serializeAssignedNames(
+          parseAssignedNames(slotValue).filter((name) => name.trim() !== personName.trim()),
+        ),
+  );
 }
 
 function schedulesIntervalOverlap(
@@ -386,7 +346,10 @@ export function PersonnelSchedulePage({
     const [year, month, day] = focusDateKey.split("-").map(Number);
     return new Date(year, (month ?? 1) - 1, day ?? 1);
   });
-  const [calendarViewMode, setCalendarViewMode] = useState<"week" | "month">("week");
+  const [calendarViewMode, setCalendarViewMode] = useState<"week" | "month">(() =>
+    focusDateKey ? "week" : departmentData.defaultCalendarView,
+  );
+  const calendarViewChosenRef = useRef(Boolean(focusDateKey));
   const [isLoading, setIsLoading] = useState(true);
   const [scheduleAssignments, setScheduleAssignments] = useState<ScheduleAssignments>(() =>
     loadScheduleAssignments(),
@@ -408,6 +371,12 @@ export function PersonnelSchedulePage({
     unitId: string;
     slotIndex: number;
     apparatus: string;
+  } | null>(null);
+  const [populateDialog, setPopulateDialog] = useState<{
+    sourceDateKey: string;
+    mode: "rest" | "through" | "pick";
+    throughDateKey: string;
+    pickedDateKeys: string[];
   } | null>(null);
   const [selfFillMode, setSelfFillMode] = useState<"" | "full" | "partial">("");
   const [selfFillStart, setSelfFillStart] = useState("");
@@ -446,7 +415,6 @@ export function PersonnelSchedulePage({
     | null
   >(null);
   const [pendingOverrides, setPendingOverrides] = useState<QualificationOverrideRow[]>([]);
-  const [overridesReady, setOverridesReady] = useState(false);
   const [scheduleUndoStack, setScheduleUndoStack] = useState<
     Array<{
       assignments: ScheduleAssignments;
@@ -544,6 +512,7 @@ export function PersonnelSchedulePage({
             const segmentSummaryTarget = d.segmentSummaryTarget === "trades" ? "trades" : "info";
             const overtimeSummaryTarget = d.overtimeSummaryTarget === "trades" ? "trades" : "info";
             const allowPartialShift = d.allowPartialShift === true;
+            const defaultCalendarView = parseDefaultCalendarView(d.scheduleDefaultCalendarView);
             const personnelQualifications = Array.isArray(d.personnelQualifications)
               ? (d.personnelQualifications as string[])
               : [];
@@ -568,6 +537,7 @@ export function PersonnelSchedulePage({
               segmentSummaryTarget,
               overtimeSummaryTarget,
               allowPartialShift,
+              defaultCalendarView,
               personnel,
               personnelQualifications,
               personnelQualificationColors,
@@ -785,6 +755,13 @@ export function PersonnelSchedulePage({
     () => departmentData.personnel.filter((p) => personnelMatchesShift(p, effectiveShift)),
     [departmentData.personnel, effectiveShift],
   );
+  const shiftPersonnelOnDate = useCallback(
+    (dateKey: string) =>
+      departmentData.personnel
+        .map((person) => personnelOnDate(person, dateKey))
+        .filter((person) => personnelMatchesShift(person, effectiveShift)),
+    [departmentData.personnel, effectiveShift],
+  );
   /** OT segment dropdown: only people with a shift set in Scheduler Personnel (excludes blank/demo shells). */
   const overtimeRosterPersonnel = useMemo(
     () => departmentData.personnel.filter((p) => isPersonnelSchedulerRecordComplete(p)),
@@ -837,8 +814,13 @@ export function PersonnelSchedulePage({
     if (!focusDateKey) return;
     const [year, month, day] = focusDateKey.split("-").map(Number);
     setViewDate(new Date(year, (month ?? 1) - 1, day ?? 1));
+    calendarViewChosenRef.current = true;
     setCalendarViewMode("week");
   }, [focusDateKey]);
+  useEffect(() => {
+    if (calendarViewChosenRef.current) return;
+    setCalendarViewMode(departmentData.defaultCalendarView);
+  }, [departmentData.defaultCalendarView]);
   useEffect(() => {
     if (!focusShift) return;
     if (shiftOptions.some((entry) => entry.shiftType === focusShift)) {
@@ -860,18 +842,17 @@ export function PersonnelSchedulePage({
     (dateKey: string): Record<string, string[]> => {
       const defaults: Record<string, string[]> = {};
       const dayDate = new Date(`${dateKey}T00:00:00`);
+      const peopleOnDate = shiftPersonnelOnDate(dateKey);
       scheduleRows.forEach((row) => {
         if (row.rowType === "apparatus") {
-          const assigned = shiftPersonnel
-            .filter((p) => {
-              const assignment = String(p.apparatusAssignment ?? "");
-              return (
-                assignment.startsWith(row.unitId) || assignment.includes(row.unitId)
-              );
-            })
-            .map((p) => p.name)
-            .filter(Boolean);
-          defaults[row.unitId] = assigned.slice(0, row.slotCount);
+          const assigned = peopleOnDate.filter((p) => {
+            const assignment = String(p.apparatusAssignment ?? "");
+            return (
+              p.name.trim().length > 0 &&
+              (assignment.startsWith(row.unitId) || assignment.includes(row.unitId))
+            );
+          });
+          defaults[row.unitId] = placePersonnelBySeatRole(assigned, row.slotCount);
         } else {
           defaults[row.unitId] = [];
         }
@@ -924,7 +905,7 @@ export function PersonnelSchedulePage({
         }
         if (!isRotationDay) return;
         const person = personnelByName.get(rotation.personnel);
-        if (!person || !personnelMatchesShift(person, effectiveShift)) return;
+        if (!person || !personnelMatchesShift(personnelOnDate(person, dateKey), effectiveShift)) return;
         kellyAssignments.push(rotation.personnel);
       });
 
@@ -933,8 +914,8 @@ export function PersonnelSchedulePage({
           .filter((row) => row.rowType === "apparatus")
           .forEach((row) => {
             const existing = defaults[row.unitId] ?? [];
-            defaults[row.unitId] = existing.filter(
-              (name) => !kellyAssignments.includes(name),
+            defaults[row.unitId] = existing.map((name) =>
+              kellyAssignments.includes(name) ? "" : name,
             );
           });
         const existingKelly = defaults[kellyRow.unitId] ?? [];
@@ -948,7 +929,7 @@ export function PersonnelSchedulePage({
     },
     [
       scheduleRows,
-      shiftPersonnel,
+      shiftPersonnelOnDate,
       departmentData.kellyRotations,
       effectiveShiftEntry,
       personnelByName,
@@ -991,7 +972,7 @@ export function PersonnelSchedulePage({
           });
           result = merged;
         } else {
-          result = result.filter((name) => !kellyNames.includes(name));
+          result = result.map((name) => (kellyNames.includes(name) ? "" : name));
         }
       }
       if (!padToSlotCount) {
@@ -1214,10 +1195,7 @@ export function PersonnelSchedulePage({
           pendingOverrideRef.current = kept;
           setPendingOverrides(kept);
         })
-        .catch(() => undefined)
-        .finally(() => {
-          if (active) setOverridesReady(true);
-        });
+        .catch(() => undefined);
     };
     load();
     window.addEventListener("focus", load);
@@ -1265,6 +1243,7 @@ export function PersonnelSchedulePage({
       unitId: string,
       slotIndex: number,
       placeNow = false,
+      placeInSegment?: () => void,
     ) => {
       const draft = overrideDraftFor(personName, unitId, slotIndex);
       if (!draft) return;
@@ -1285,7 +1264,11 @@ export function PersonnelSchedulePage({
       }
       const approvedNow = placeNow && json.request.status === "approved";
       rememberPending({ ...json.request, status: approvedNow ? "approved" : "pending" });
-      assignPersonToSlotRef.current?.(dateKey, unitId, slotIndex, draft.personName, true);
+      if (placeInSegment) {
+        placeInSegment();
+      } else {
+        assignPersonToSlotRef.current?.(dateKey, unitId, slotIndex, draft.personName, true);
+      }
       setNoticeAction(null);
       setScheduleNotice(
         approvedNow
@@ -1423,6 +1406,7 @@ export function PersonnelSchedulePage({
         slotIndex: number;
         startMinutes?: number;
         endMinutes?: number;
+        placeInSegment?: () => void;
       } | null,
     ) => {
       const draft = blocked
@@ -1460,6 +1444,7 @@ export function PersonnelSchedulePage({
                 blocked.unitId,
                 blocked.slotIndex,
                 true,
+                blocked.placeInSegment,
               );
             },
           });
@@ -1487,6 +1472,8 @@ export function PersonnelSchedulePage({
               blocked.personName,
               blocked.unitId,
               blocked.slotIndex,
+              false,
+              blocked.placeInSegment,
             );
           },
         });
@@ -1498,6 +1485,28 @@ export function PersonnelSchedulePage({
     [overrideDraftFor, requestOpenTimeQualificationOverride, requestQualificationOverride, viewerIsReviewer],
   );
   scheduleNoticeRef.current = (message) => openScheduleNotice(message);
+
+  const apparatusSeatQualificationMessage = useCallback(
+    (unitId: string, slotIndex: number, personName: string): string | null => {
+      const trimmed = personName.trim();
+      if (!trimmed) return null;
+      const row = scheduleRows.find(
+        (entry) => entry.unitId === unitId && entry.rowType === "apparatus",
+      );
+      if (!row || slotIndex >= row.minimumPersonnel) return null;
+      const requiredQualification = row.requiredQualifications[slotIndex]?.trim() ?? "";
+      if (!requiredQualification) return null;
+      const requiredRank =
+        qualificationRankMap.get(requiredQualification) ?? Number.POSITIVE_INFINITY;
+      const personBestRank = getBestQualificationRankForPerson(
+        personnelByName.get(trimmed),
+        qualificationRankMap,
+      );
+      if (Number.isFinite(personBestRank) && personBestRank <= requiredRank) return null;
+      return "You do not meet the minimum qualifications.";
+    },
+    [personnelByName, qualificationRankMap, scheduleRows],
+  );
 
   const assignPersonToSlot = useCallback(
     (dateKey: string, unitId: string, slotIndex: number, personName: string, bypassQualification = false) => {
@@ -1539,38 +1548,30 @@ export function PersonnelSchedulePage({
         slotIndex < (targetRowForMode.minimumPersonnel ?? 0) &&
         isOvertimeEnabledForSlot(dateKey, unitId, slotIndex);
       if (
+        !bypassQualification &&
         targetRowForMode?.rowType === "apparatus" &&
         !targetAlreadySplit &&
         (targetRowForMode.minimumPersonnel ?? 0) > 0
       ) {
-        const currentNames = Array.from(
-          new Set(
-            getAssignmentsForDay(dateKey, unitId, targetRowForMode.slotCount)
-              .flatMap((slotValue) => parseAssignedNames(slotValue))
-              .map((name) => name.trim())
-              .filter((name) => name.length > 0),
-          ),
+        const seatIndex = seatIndexForDrop(
+          getAssignmentsForDay(dateKey, unitId, targetRowForMode.slotCount),
+          slotIndex,
+          targetRowForMode.slotCount,
+          personName,
+          (index) =>
+            index < targetRowForMode.minimumPersonnel &&
+            isOvertimeEnabledForSlot(dateKey, unitId, index),
         );
-        if (
-          !bypassQualification &&
-          !currentNames.includes(personName) &&
-          !personCanJoinApparatus(
-            personName,
-            targetRowForMode.requiredQualifications,
-            targetRowForMode.minimumPersonnel,
-            currentNames,
-            personnelByName,
-            qualificationRankMap,
-          )
-        ) {
+        if (seatIndex >= 0 && apparatusSeatQualificationMessage(unitId, seatIndex, personName)) {
           const message = "You do not meet the minimum qualifications.";
-          openScheduleNotice(message, { dateKey, personName, unitId, slotIndex });
+          openScheduleNotice(message, { dateKey, personName, unitId, slotIndex: seatIndex });
           setLastScheduleAction(message);
           return;
         }
       }
       pushUndoSnapshot("Assign personnel to slot");
       let blockedAssignmentReason = "";
+      let blockedSeatIndex = slotIndex;
       const targetSegmentModeEnabled = targetAlreadySplit;
       setScheduleAssignments((prev) => {
         const next = { ...prev };
@@ -1731,9 +1732,10 @@ export function PersonnelSchedulePage({
             blockedAssignmentReason = "That seat is already filled.";
             return prev;
           }
-          unitSlots[slotIndex] = personName;
-          while (unitSlots.length < targetRow.slotCount) unitSlots.push("");
-          dayData[unitId] = unitSlots.slice(0, targetRow.slotCount);
+          const movedSlots = withoutPersonInOtherSeats(unitSlots, slotIndex, personName);
+          movedSlots[slotIndex] = personName;
+          while (movedSlots.length < targetRow.slotCount) movedSlots.push("");
+          dayData[unitId] = movedSlots.slice(0, targetRow.slotCount);
           next[storageDateKey] = dayData;
           saveScheduleAssignments(next);
           return next;
@@ -1754,36 +1756,30 @@ export function PersonnelSchedulePage({
                 .filter((name) => name.length > 0),
             ),
           );
-          if (!currentNames.includes(personName)) {
-            const canJoin = personCanJoinApparatus(
-              personName,
-              targetRow.requiredQualifications,
-              targetRow.minimumPersonnel,
-              currentNames,
-              personnelByName,
-              qualificationRankMap,
-            );
-            if (!canJoin && !bypassQualification) {
-              blockedAssignmentReason = "You do not meet the minimum qualifications.";
-              return prev;
-            }
-            if (currentNames.length >= targetRow.slotCount) {
-              blockedAssignmentReason = `Cannot assign ${personName}: there is no open seat.`;
-              return prev;
-            }
+          if (!currentNames.includes(personName) && currentNames.length >= targetRow.slotCount) {
+            blockedAssignmentReason = `Cannot assign ${personName}: there is no open seat.`;
+            return prev;
           }
-          if (withoutDuplicates.length > 0) {
-            let emptyIndex = unitSlots.findIndex((slotValue) =>
-              parseAssignedNames(slotValue).every((name) => name.trim().length === 0),
-            );
-            if (emptyIndex < 0 && unitSlots.length < targetRow.slotCount) {
-              emptyIndex = unitSlots.length;
-            }
-            if (emptyIndex < 0) {
-              blockedAssignmentReason = `Cannot assign ${personName}: there is no open seat.`;
-              return prev;
-            }
-            writeIndex = emptyIndex;
+          writeIndex = seatIndexForDrop(
+            unitSlots,
+            slotIndex,
+            targetRow.slotCount,
+            personName,
+            (index) =>
+              index < targetRow.minimumPersonnel &&
+              isOvertimeEnabledForSlot(dateKey, unitId, index),
+          );
+          if (writeIndex < 0) {
+            blockedAssignmentReason = `Cannot assign ${personName}: there is no open seat.`;
+            return prev;
+          }
+          if (
+            !bypassQualification &&
+            apparatusSeatQualificationMessage(unitId, writeIndex, personName)
+          ) {
+            blockedAssignmentReason = "You do not meet the minimum qualifications.";
+            blockedSeatIndex = writeIndex;
+            return prev;
           }
         }
         const nextNames = targetOvertimeEnabled
@@ -1797,38 +1793,9 @@ export function PersonnelSchedulePage({
           !targetOvertimeEnabled &&
           targetRow.minimumPersonnel > 0
         ) {
-          const ordered = reorderAssignedByRequirementCoverage(
-            targetRow.requiredQualifications.slice(0, targetRow.minimumPersonnel),
-            targetRow.minimumPersonnel,
-            unitSlots.flatMap((slotValue) => parseAssignedNames(slotValue)),
-            personnelByName,
-            qualificationRankMap,
-          );
-          const placed = [...ordered];
-          while (placed.length < targetRow.slotCount) placed.push("");
-          const fitted = placed.slice(0, targetRow.slotCount);
-          const namesBefore = unitSlots.flatMap((slotValue) =>
-            parseAssignedNames(slotValue)
-              .map((name) => name.trim())
-              .filter((name) => name.length > 0),
-          );
-          const pinned = pinOverrideSeats(
-            pendingOverrideRef.current,
-            dateKey,
-            unitId,
-            fitted,
-            targetRow.slotCount,
-            namesBefore,
-          );
-          const keptNames = new Set(
-            pinned.flatMap((slotValue) => parseAssignedNames(slotValue).map((name) => name.trim())),
-          );
-          const lostSomeone = namesBefore.some((name) => !keptNames.has(name));
-          if (lostSomeone && !bypassQualification) {
-            blockedAssignmentReason = "You do not meet the minimum qualifications.";
-            return prev;
-          }
-          dayData[unitId] = pinned;
+          const seated = withoutPersonInOtherSeats(unitSlots, writeIndex, personName);
+          while (seated.length < targetRow.slotCount) seated.push("");
+          dayData[unitId] = seated.slice(0, targetRow.slotCount);
         } else if (
           targetRow?.rowType === "support" &&
           targetRow.supportValueMode === "personnel"
@@ -1854,7 +1821,7 @@ export function PersonnelSchedulePage({
           openScheduleNotice(
             blockedAssignmentReason,
             blockedAssignmentReason === "You do not meet the minimum qualifications."
-              ? { dateKey, personName, unitId, slotIndex }
+              ? { dateKey, personName, unitId, slotIndex: blockedSeatIndex }
               : null,
           );
         }
@@ -1905,6 +1872,7 @@ export function PersonnelSchedulePage({
       limitedScheduleEditor,
       viewerName,
       pendingOverrides,
+      apparatusSeatQualificationMessage,
     ],
   );
   assignPersonToSlotRef.current = assignPersonToSlot;
@@ -1931,28 +1899,6 @@ export function PersonnelSchedulePage({
       return `${trimmed} is on ${overrideRow.label}. Remove them from ${overrideRow.label} before scheduling them on apparatus.`;
     },
     [effectiveShift, scheduleAssignments, scheduleRows, scheduleSlotSegments],
-  );
-
-  const apparatusSeatQualificationMessage = useCallback(
-    (unitId: string, slotIndex: number, personName: string): string | null => {
-      const trimmed = personName.trim();
-      if (!trimmed) return null;
-      const row = scheduleRows.find(
-        (entry) => entry.unitId === unitId && entry.rowType === "apparatus",
-      );
-      if (!row || slotIndex >= row.minimumPersonnel) return null;
-      const requiredQualification = row.requiredQualifications[slotIndex]?.trim() ?? "";
-      if (!requiredQualification) return null;
-      const requiredRank =
-        qualificationRankMap.get(requiredQualification) ?? Number.POSITIVE_INFINITY;
-      const personBestRank = getBestQualificationRankForPerson(
-        personnelByName.get(trimmed),
-        qualificationRankMap,
-      );
-      if (Number.isFinite(personBestRank) && personBestRank <= requiredRank) return null;
-      return "You do not meet the minimum qualifications.";
-    },
-    [personnelByName, qualificationRankMap, scheduleRows],
   );
 
   const assertApparatusTimeOverlap = useCallback(
@@ -2393,13 +2339,14 @@ export function PersonnelSchedulePage({
 
   const isAllShiftPersonnelAssignedOnDay = useCallback(
     (dateKey: string): boolean => {
-      if (shiftPersonnel.length === 0) {
+      const peopleOnDate = shiftPersonnelOnDate(dateKey);
+      if (peopleOnDate.length === 0) {
         return false;
       }
       const assignedNames = assignedOnDay(dateKey);
-      return shiftPersonnel.every((person) => assignedNames.has(person.name));
+      return peopleOnDate.every((person) => assignedNames.has(person.name));
     },
-    [assignedOnDay, shiftPersonnel],
+    [assignedOnDay, shiftPersonnelOnDate],
   );
 
   const getEligibleShiftPersonnelForSlot = useCallback(
@@ -2454,8 +2401,9 @@ export function PersonnelSchedulePage({
         row.minimumPersonnel > 0 &&
         requiredRanks.length > 0;
 
+      const peopleOnDate = shiftPersonnelOnDate(dateKey);
       if (isSupportPersonnelRow(row)) {
-        return [...shiftPersonnel].sort((a, b) =>
+        return [...peopleOnDate].sort((a, b) =>
           comparePersonnelByQualifications(
             a,
             b,
@@ -2464,7 +2412,7 @@ export function PersonnelSchedulePage({
         );
       }
 
-      return shiftPersonnel
+      return peopleOnDate
         .filter((person) => !assignedInBlockingRows.has(person.name))
         .filter((person) => {
           if (targetOvertimeEnabled) {
@@ -2544,7 +2492,7 @@ export function PersonnelSchedulePage({
       qualificationRankMap,
       scheduleRows,
       getAssignmentsForDay,
-      shiftPersonnel,
+      shiftPersonnelOnDate,
       departmentData.personnelQualifications,
       isOvertimeEnabledForSlot,
     ],
@@ -2577,33 +2525,7 @@ export function PersonnelSchedulePage({
             ).slice(0, row.maximumRows ?? row.slotCount);
             return;
           }
-          const current = getAssignmentsForDay(
-            dateKey,
-            row.unitId,
-            row.slotCount,
-          ).filter((name) => name.trim());
-          if (row.rowType !== "apparatus" || row.minimumPersonnel <= 0) {
-            const padded = [...current];
-            while (padded.length < row.slotCount) padded.push("");
-            dayData[row.unitId] = padded.slice(0, row.slotCount);
-            return;
-          }
-          const ordered = reorderAssignedByRequirementCoverage(
-            row.requiredQualifications.slice(0, row.minimumPersonnel),
-            row.minimumPersonnel,
-            current,
-            personnelByName,
-            qualificationRankMap,
-          );
-          const preserved = assignmentsPreservingNames(ordered, current, row.slotCount);
-          dayData[row.unitId] = pinOverrideSeats(
-            pendingOverrideRef.current,
-            dateKey,
-            row.unitId,
-            preserved,
-            row.slotCount,
-            current,
-          );
+          dayData[row.unitId] = getAssignmentsForDay(dateKey, row.unitId, row.slotCount);
         });
         next[storageDateKey] = dayData;
         saveScheduleAssignments(next);
@@ -2613,73 +2535,10 @@ export function PersonnelSchedulePage({
     [
       scheduleRows,
       getAssignmentsForDay,
-      personnelByName,
-      qualificationRankMap,
       buildDefaultAssignmentsForDate,
       effectiveShift,
     ],
   );
-
-  const didPlaceQualifications = useRef(false);
-  useEffect(() => {
-    if (!hasLoadedRemoteSchedule || !overridesReady || didPlaceQualifications.current || scheduleRows.length === 0) {
-      return;
-    }
-    didPlaceQualifications.current = true;
-    setScheduleAssignments((previous) => {
-      let changed = false;
-      const next: ScheduleAssignments = { ...previous };
-      Object.entries(previous).forEach(([storageDateKey, dayRaw]) => {
-        if (!dayRaw || typeof dayRaw !== "object") return;
-        const day = { ...(dayRaw as Record<string, string[]>) };
-        scheduleRows.forEach((row) => {
-          if (row.rowType !== "apparatus" || row.minimumPersonnel <= 0) return;
-          const segmentRows = scheduleSlotSegments[storageDateKey]?.[row.unitId] ?? [];
-          const hasSegments = segmentRows.some(
-            (segments) => Array.isArray(segments) && segments.length > 0,
-          );
-          if (hasSegments) return;
-          const current = Array.isArray(day[row.unitId]) ? day[row.unitId] : [];
-          const ordered = reorderAssignedByRequirementCoverage(
-            row.requiredQualifications.slice(0, row.minimumPersonnel),
-            row.minimumPersonnel,
-            current.flatMap((slotValue) => parseAssignedNames(slotValue)),
-            personnelByName,
-            qualificationRankMap,
-          );
-          const calendarDate = storageDateKey.split("::")[1] ?? storageDateKey;
-          const namesBefore = current.flatMap((slotValue) =>
-            parseAssignedNames(slotValue)
-              .map((name) => name.trim())
-              .filter((name) => name.length > 0),
-          );
-          const nextSlots = pinOverrideSeats(
-            pendingOverrideRef.current,
-            calendarDate,
-            row.unitId,
-            assignmentsPreservingNames(ordered, current, row.slotCount),
-            row.slotCount,
-            namesBefore,
-          );
-          if (JSON.stringify(nextSlots) !== JSON.stringify(current)) {
-            changed = true;
-            day[row.unitId] = nextSlots;
-          }
-        });
-        next[storageDateKey] = day;
-      });
-      if (!changed) return previous;
-      saveScheduleAssignments(next);
-      return next;
-    });
-  }, [
-    hasLoadedRemoteSchedule,
-    overridesReady,
-    scheduleRows,
-    scheduleSlotSegments,
-    personnelByName,
-    qualificationRankMap,
-  ]);
 
   const importAssignmentsForDay = useCallback(
     (dateKey: string) => {
@@ -2733,6 +2592,166 @@ export function PersonnelSchedulePage({
       pushUndoSnapshot,
     ],
   );
+
+  /** People on a leave row (Apparatus override) or Kelly Day that day. They cannot ride. */
+  const namesOffApparatusOnDate = useCallback(
+    (dateKey: string): Set<string> => {
+      const away = new Set(getKellyRotationPersonnelForDate(dateKey).map((name) => name.trim()));
+      const storageDateKey = toScheduleStorageDateKey(effectiveShift, dateKey);
+      scheduleRows.filter(isOverrideSupportPersonnelRow).forEach((row) => {
+        getAssignmentsForDay(dateKey, row.unitId, row.maximumRows ?? row.slotCount, true, false).forEach(
+          (slotValue) =>
+            parseAssignedNames(slotValue).forEach((name) => {
+              if (name.trim()) away.add(name.trim());
+            }),
+        );
+        (scheduleSlotSegments[storageDateKey]?.[row.unitId] ?? []).forEach((segments) => {
+          if (!Array.isArray(segments)) return;
+          segments.forEach((segment) => {
+            if (segment.personnelName.trim()) away.add(segment.personnelName.trim());
+          });
+        });
+      });
+      return away;
+    },
+    [effectiveShift, getAssignmentsForDay, getKellyRotationPersonnelForDate, scheduleRows, scheduleSlotSegments],
+  );
+
+  /**
+   * Copy one day's apparatus seats (names, splits and timed pieces) to other days on this shift.
+   * Leave rows are not copied. Anyone on leave or Kelly Day on a target day leaves their seat open.
+   * A seat holding a trade on the target day is left as it is.
+   */
+  const populateSchedule = useCallback(
+    (sourceDateKey: string, targetDateKeys: string[]) => {
+      if (limitedEditorRef.current) return;
+      const targets = Array.from(new Set(targetDateKeys)).filter((key) => key !== sourceDateKey);
+      if (targets.length === 0) return;
+      pushUndoSnapshot("Populate schedule");
+      const apparatusRows = scheduleRows.filter((row) => row.rowType === "apparatus");
+      const sourceStorageKey = toScheduleStorageDateKey(effectiveShift, sourceDateKey);
+      const sourceFlags = scheduleOvertimeSplit[sourceStorageKey] ?? {};
+      const sourceSegments = scheduleSlotSegments[sourceStorageKey] ?? {};
+      const nextAssignments: ScheduleAssignments = { ...scheduleAssignments };
+      const nextSplit: ScheduleOvertimeSplit = { ...scheduleOvertimeSplit };
+      const nextSegments: ScheduleSlotSegments = { ...scheduleSlotSegments };
+      let keptTradeSeats = 0;
+      targets.forEach((dateKey) => {
+        const storageDateKey = toScheduleStorageDateKey(effectiveShift, dateKey);
+        const away = namesOffApparatusOnDate(dateKey);
+        const keepName = (name: string) => !away.has(name.trim());
+        const day = { ...(nextAssignments[storageDateKey] ?? {}) } as Record<string, string[]>;
+        const dayFlags = { ...(nextSplit[storageDateKey] ?? {}) };
+        const daySegments = { ...(nextSegments[storageDateKey] ?? {}) };
+        apparatusRows.forEach((row) => {
+          const sourceSlots = getAssignmentsForDay(sourceDateKey, row.unitId, row.slotCount);
+          const targetSlots = getAssignmentsForDay(dateKey, row.unitId, row.slotCount);
+          const targetFlags = dayFlags[row.unitId] ?? [];
+          const targetSegmentRows = daySegments[row.unitId] ?? [];
+          const slots: string[] = [];
+          const flags: boolean[] = [];
+          const segmentRows: ScheduleSegment[][] = [];
+          for (let slotIndex = 0; slotIndex < row.slotCount; slotIndex += 1) {
+            const targetSlotSegments = targetSegmentRows[slotIndex] ?? [];
+            if (targetSlotSegments.some((segment) => segment.source === "trade")) {
+              keptTradeSeats += 1;
+              slots.push(targetSlots[slotIndex] ?? "");
+              flags.push(Boolean(targetFlags[slotIndex]));
+              segmentRows.push(targetSlotSegments);
+              continue;
+            }
+            slots.push(
+              serializeAssignedNames(parseAssignedNames(sourceSlots[slotIndex] ?? "").filter(keepName)),
+            );
+            flags.push(Boolean(sourceFlags[row.unitId]?.[slotIndex]));
+            segmentRows.push(
+              (sourceSegments[row.unitId]?.[slotIndex] ?? [])
+                .filter((segment) => segment.source !== "trade" && segment.source !== "auto_hire")
+                .map((segment, index) => ({
+                  ...segment,
+                  id: `${Date.now()}-${dateKey}-${row.unitId}-${slotIndex}-${index}`,
+                  personnelName: keepName(segment.personnelName) ? segment.personnelName : "",
+                })),
+            );
+          }
+          day[row.unitId] = slots;
+          dayFlags[row.unitId] = flags;
+          daySegments[row.unitId] = segmentRows;
+        });
+        nextAssignments[storageDateKey] = day;
+        nextSplit[storageDateKey] = dayFlags;
+        nextSegments[storageDateKey] = daySegments;
+      });
+      setScheduleAssignments(nextAssignments);
+      saveScheduleAssignments(nextAssignments);
+      applyOvertimeSplitChange(nextSplit);
+      setScheduleSlotSegments(nextSegments);
+      saveScheduleSlotSegments(nextSegments);
+      const dayWord = targets.length === 1 ? "day" : "days";
+      setLastScheduleAction(
+        keptTradeSeats > 0
+          ? `Populated ${targets.length} ${dayWord} from ${sourceDateKey}. ${keptTradeSeats} seat(s) with a trade were left as they were.`
+          : `Populated ${targets.length} ${dayWord} from ${sourceDateKey}.`,
+      );
+    },
+    [
+      applyOvertimeSplitChange,
+      effectiveShift,
+      getAssignmentsForDay,
+      namesOffApparatusOnDate,
+      pushUndoSnapshot,
+      scheduleAssignments,
+      scheduleOvertimeSplit,
+      scheduleRows,
+      scheduleSlotSegments,
+    ],
+  );
+
+  const shiftDayKeysAfter = useCallback(
+    (sourceDateKey: string, lastDateKey: string): string[] => {
+      const keys: string[] = [];
+      const cursor = new Date(`${sourceDateKey}T00:00:00`);
+      const last = new Date(`${lastDateKey}T00:00:00`);
+      if (Number.isNaN(cursor.getTime()) || Number.isNaN(last.getTime())) return keys;
+      cursor.setDate(cursor.getDate() + 1);
+      while (cursor <= last && keys.length < 400) {
+        if (shiftOccursOnDate(effectiveShiftEntry, cursor, effectiveShift)) {
+          keys.push(toDateKey(cursor));
+        }
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      return keys;
+    },
+    [effectiveShift, effectiveShiftEntry],
+  );
+  const populateSourceIsShiftDay = populateDialog
+    ? /^\d{4}-\d{2}-\d{2}$/.test(populateDialog.sourceDateKey) &&
+      shiftOccursOnDate(
+        effectiveShiftEntry,
+        new Date(`${populateDialog.sourceDateKey}T00:00:00`),
+        effectiveShift,
+      )
+    : false;
+  const populatePickChoices = useMemo(() => {
+    if (!populateDialog || !populateSourceIsShiftDay) return [];
+    const source = new Date(`${populateDialog.sourceDateKey}T00:00:00`);
+    const endOfNextMonth = new Date(source.getFullYear(), source.getMonth() + 2, 0);
+    return shiftDayKeysAfter(populateDialog.sourceDateKey, toDateKey(endOfNextMonth));
+  }, [populateDialog, populateSourceIsShiftDay, shiftDayKeysAfter]);
+  const populateTargetKeys = useMemo(() => {
+    if (!populateDialog || !populateSourceIsShiftDay) return [];
+    if (populateDialog.mode === "pick") {
+      return populateDialog.pickedDateKeys.filter((key) => populatePickChoices.includes(key));
+    }
+    if (populateDialog.mode === "through") {
+      return /^\d{4}-\d{2}-\d{2}$/.test(populateDialog.throughDateKey)
+        ? shiftDayKeysAfter(populateDialog.sourceDateKey, populateDialog.throughDateKey)
+        : [];
+    }
+    const source = new Date(`${populateDialog.sourceDateKey}T00:00:00`);
+    const endOfMonth = new Date(source.getFullYear(), source.getMonth() + 1, 0);
+    return shiftDayKeysAfter(populateDialog.sourceDateKey, toDateKey(endOfMonth));
+  }, [populateDialog, populatePickChoices, populateSourceIsShiftDay, shiftDayKeysAfter]);
 
   const getCoverageLines = useCallback(
     (dateKey: string, rowId: string) => {
@@ -3010,6 +3029,24 @@ export function PersonnelSchedulePage({
                   </option>
                 ))}
               </select>
+              {canManageSchedule ? (
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={() => {
+                    const todayKey = toDateKey(new Date());
+                    const firstShown = displayDates[0] ? toDateKey(displayDates[0]) : todayKey;
+                    setPopulateDialog({
+                      sourceDateKey: activeDateKeys.has(todayKey) ? todayKey : firstShown,
+                      mode: "rest",
+                      throughDateKey: "",
+                      pickedDateKeys: [],
+                    });
+                  }}
+                >
+                  Populate Schedule
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="secondary-button compact-button"
@@ -3709,7 +3746,7 @@ export function PersonnelSchedulePage({
                                         overtimeChecked &&
                                         !isUnfilledSegment &&
                                         person !== undefined &&
-                                        !personnelMatchesShift(person, effectiveShift);
+                                        !personnelMatchesShift(personnelOnDate(person, dateKey), effectiveShift);
                                       const isPendingSeat = pendingOverrides.some(
                                         (item) =>
                                           item.status === "pending" &&
@@ -3943,7 +3980,7 @@ export function PersonnelSchedulePage({
           date={editDayBlock.date}
           dateKey={editDayBlock.dateKey}
           scheduleRows={scheduleRows}
-          shiftPersonnel={shiftPersonnel}
+          shiftPersonnel={shiftPersonnelOnDate(editDayBlock.dateKey)}
           effectiveShift={effectiveShift}
           getAssignmentsForDay={getAssignmentsForDay}
           assignPersonToSlot={assignPersonToSlot}
@@ -4015,6 +4052,128 @@ export function PersonnelSchedulePage({
             setEditDayBlock(null);
           }}
         />
+      ) : null}
+      {populateDialog ? (
+        <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-labelledby="populate-schedule-title">
+          <div className="schedule-notice populate-schedule-dialog">
+            <p id="populate-schedule-title">
+              <strong>Populate Schedule</strong> ({effectiveShift})
+            </p>
+            <label className="populate-schedule-field">
+              Copy riding seats from
+              <input
+                type="date"
+                value={populateDialog.sourceDateKey}
+                onChange={(event) =>
+                  setPopulateDialog((current) =>
+                    current ? { ...current, sourceDateKey: event.target.value, pickedDateKeys: [] } : current,
+                  )
+                }
+              />
+            </label>
+            {populateDialog.sourceDateKey && !populateSourceIsShiftDay ? (
+              <p className="auth-error">That day is not a {effectiveShift} day. Pick a day this shift works.</p>
+            ) : null}
+            <div className="populate-schedule-modes" role="radiogroup" aria-label="Days to fill">
+              <label className="additional-field-check">
+                <input
+                  type="radio"
+                  name="populate-mode"
+                  checked={populateDialog.mode === "rest"}
+                  onChange={() => setPopulateDialog((current) => (current ? { ...current, mode: "rest" } : current))}
+                />
+                Rest of the month
+              </label>
+              <label className="additional-field-check">
+                <input
+                  type="radio"
+                  name="populate-mode"
+                  checked={populateDialog.mode === "through"}
+                  onChange={() => setPopulateDialog((current) => (current ? { ...current, mode: "through" } : current))}
+                />
+                Every shift day through
+              </label>
+              {populateDialog.mode === "through" ? (
+                <input
+                  type="date"
+                  className="populate-schedule-through"
+                  value={populateDialog.throughDateKey}
+                  onChange={(event) =>
+                    setPopulateDialog((current) =>
+                      current ? { ...current, throughDateKey: event.target.value } : current,
+                    )
+                  }
+                />
+              ) : null}
+              <label className="additional-field-check">
+                <input
+                  type="radio"
+                  name="populate-mode"
+                  checked={populateDialog.mode === "pick"}
+                  onChange={() => setPopulateDialog((current) => (current ? { ...current, mode: "pick" } : current))}
+                />
+                Pick days
+              </label>
+            </div>
+            {populateDialog.mode === "pick" ? (
+              <div className="populate-schedule-days">
+                {populatePickChoices.length === 0 ? (
+                  <span className="field-hint">No shift days to pick.</span>
+                ) : (
+                  populatePickChoices.map((key) => (
+                    <label key={key} className="additional-field-check">
+                      <input
+                        type="checkbox"
+                        checked={populateDialog.pickedDateKeys.includes(key)}
+                        onChange={(event) =>
+                          setPopulateDialog((current) =>
+                            current
+                              ? {
+                                  ...current,
+                                  pickedDateKeys: event.target.checked
+                                    ? [...current.pickedDateKeys, key]
+                                    : current.pickedDateKeys.filter((entry) => entry !== key),
+                                }
+                              : current,
+                          )
+                        }
+                      />
+                      {new Date(`${key}T00:00:00`).toLocaleDateString("en-US", {
+                        weekday: "short",
+                        month: "2-digit",
+                        day: "2-digit",
+                      })}
+                    </label>
+                  ))
+                )}
+              </div>
+            ) : null}
+            <p className="field-hint">
+              {populateTargetKeys.length === 1
+                ? "Fills 1 shift day."
+                : `Fills ${populateTargetKeys.length} shift days.`}{" "}
+              Apparatus seats on those days are replaced, including days already filled in. Sick, vacation,
+              Kelly Day and other leave rows are not copied, and anyone on leave that day keeps an open seat.
+              A seat holding a trade is left alone. Undo puts everything back.
+            </p>
+            <div className="schedule-notice-actions">
+              <button
+                type="button"
+                className="primary-button compact-button"
+                disabled={populateTargetKeys.length === 0}
+                onClick={() => {
+                  populateSchedule(populateDialog.sourceDateKey, populateTargetKeys);
+                  setPopulateDialog(null);
+                }}
+              >
+                Populate
+              </button>
+              <button type="button" className="secondary-button compact-button" onClick={() => setPopulateDialog(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
       {selfFill ? (
         <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-labelledby="self-fill-title">

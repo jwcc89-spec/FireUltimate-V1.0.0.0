@@ -2382,6 +2382,24 @@ tbody tr:last-of-type td {
   width: min(1040px, 96vw);
 }
 
+.department-editor-modal.department-editor-inline {
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.schedule-settings-enable {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .weekday-choice-row {
   display: flex;
   flex-wrap: wrap;
@@ -3094,6 +3112,17 @@ tbody tr:last-of-type td {
 
 .trades-settings-fields .field-hint {
   margin: 0 0 0.65rem 1.5rem;
+}
+
+.trades-settings-select {
+  display: grid;
+  gap: 0.2rem;
+  max-width: 14rem;
+  font-weight: 600;
+}
+
+.trades-settings-select + .field-hint {
+  margin-left: 0;
 }
 
 .department-field-disabled input,
@@ -6536,7 +6565,7 @@ button.personnel-schedule-kpi-card-action:focus-visible {
 }
 
 .personnel-schedule-day-block {
-  min-width: 7.125rem;
+  min-width: 7.4rem;
   min-height: 2.2rem;
   cursor: pointer;
   padding: 0.15rem;
@@ -6870,12 +6899,13 @@ button.personnel-schedule-kpi-card-action:focus-visible {
 
 .personnel-schedule-segment-pill {
   display: block;
-  flex: 1 1 calc(50% - 0.14rem);
-  min-width: 2.85rem;
+  /* Basis leaves slack under 100% so two pills never wrap from subpixel rounding. */
+  flex: 1 1 calc(50% - 0.25rem);
+  min-width: 2.4rem;
   box-sizing: border-box;
   border-radius: 10px;
-  padding: 0.28rem 0.35rem;
-  font-size: 0.66rem;
+  padding: 0.24rem 0.22rem;
+  font-size: 0.62rem;
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -6960,6 +6990,35 @@ button.personnel-schedule-open-token-claim {
   display: grid;
   place-items: center;
   padding: 1rem;
+}
+
+.populate-schedule-dialog {
+  width: min(32rem, 94vw);
+}
+
+.populate-schedule-field {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.populate-schedule-modes {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.populate-schedule-through {
+  margin-left: 1.5rem;
+  max-width: 11rem;
+}
+
+.populate-schedule-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.25rem 0.5rem;
+  width: 100%;
+  max-height: 12rem;
+  overflow-y: auto;
 }
 
 .schedule-notice {

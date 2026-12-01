@@ -31,3 +31,8 @@
 
 ## Next
 - Operator waits for Render; confirm staging JS is not `index-Bqv8FWqG.js`; retest Narrative Builder persistence.
+
+## Batch shipped — schedule seats (2026-12-01)
+- HIRE / HIRE one line, default calendar view setting, Schedule Settings left menu, Seat field, Effective Date history, no auto-promotion, seat-level qualification prompt (split-seat case), Populate Schedule.
+- Details: `ACTIVE_CONTEXT.md` → "Schedule seats batch (2026-12-01)".
+- Waiting on operator: OOR secondary qualification / green name design.

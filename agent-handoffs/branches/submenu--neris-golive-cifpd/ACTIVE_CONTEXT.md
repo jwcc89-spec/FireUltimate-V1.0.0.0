@@ -9,6 +9,18 @@
 - Cause: calendar merge dropped empty OT placeholders and redrew one non-OT OPEN window.
 - Fix: `mergeDynamicHireSegments` keeps empty OT segments; tests in `src/scheduleDynamicHire.test.ts`. Commit `7290da3`.
 
+## Schedule seats batch (2026-12-01)
+- **HIRE / HIRE one line:** smaller split pill text/padding, flex basis with slack, day column 7.4rem.
+- **Default calendar view:** Schedule Setup → Default calendar view (Week/Month), payload key `scheduleDefaultCalendarView`, department-wide. A `?date=` link still opens week.
+- **Schedule Settings layout:** left menu (same classes as Setup/Configuration); Enable Schedule in the sidebar header; editor renders inline (portal into right pane). Other pages still use the modal.
+- **Seat field:** Personnel `seatRole` (`officer` / `driver` / `backstep`). Defaults place Officer seat 1, Driver seat 2, BackStep 3+; no seat = open seats in list order (`placePersonnelBySeatRole`).
+- **Effective Date:** editing shift/station/apparatus/seat on an existing person saves `assignmentHistory` (`withPersonnelEffectiveDate`); schedule defaults and Kelly use `personnelOnDate`. Saved days never change.
+- **No promotion:** removed reorder on day-block close, on load (`didPlaceQualifications`), and on drop; Kelly/leave leaves the seat empty instead of shifting people up.
+- **Qualification prompt:** drop/select now checks the actual seat (not "can this person fill any open requirement"). Root cause of the missing "Place in seat" prompt: with the lower seat split, crew-level check let a Lt OOR into the officer seat because he could fill the empty lower seat. Split-seat prompts now place into the exact timed piece.
+- **Populate Schedule:** button left of X/Undo (sub admin+). Copies apparatus seats, splits and timed pieces from one shift day to rest of month / through a date / picked days. Skips leave rows; anyone on leave/Kelly that day keeps an open seat; seats holding a trade are left alone; one Undo.
+- **Open:** OOR secondary qualification / green name — waiting on operator answer.
+- **Tests:** `src/schedulePersonnelSeats.test.ts`.
+
 ## Current focus (2026-11-30 — operator testing session)
 - **Mode:** Operator is click-testing on staging. Agent waits for feedback and applies fixes **one-by-one or in named batches**. Match existing UI/API style. Do not invent new work.
 - **Staging:** Render builds this branch. Test on `https://cifpdil.staging.fireultimate.app` (CIFPD / NERIS) and `https://kankdemo.staging.fireultimate.app` (demo modules / EMS). No local `npm run dev` unless unavoidable.

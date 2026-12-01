@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   Bell,
   ChevronDown,
@@ -115,6 +116,16 @@ import {
   type RequirementLevel,
 } from "./fireRecovery/billingRequirements";
 import { PersonnelSchedulePage as PersonnelSchedulePageView } from "./PersonnelSchedulePage";
+import {
+  PERSONNEL_SEAT_ROLE_OPTIONS,
+  parseDefaultCalendarView,
+  parsePersonnelAssignmentHistory,
+  parsePersonnelSeatRole,
+  personnelSeatRoleLabel,
+  withPersonnelEffectiveDate,
+  type PersonnelAssignmentHistoryEntry,
+  type PersonnelSeatRole,
+} from "./scheduleDomain";
 import { PersonnelTradesPage } from "./PersonnelTradesPage";
 import { MaintenancePage } from "./pages/maintenance/MaintenancePage";
 import { EquipmentListPage } from "./pages/maintenance/EquipmentListPage";
@@ -518,6 +529,9 @@ interface DepartmentPersonnelRecord {
   userType: string;
   /** DD-M: credentials/qualifications from personnelQualifications list */
   qualifications: string[];
+  /** Default seat on the apparatus: Officer/Lead, Operator/Driver, or BackStep. */
+  seatRole?: PersonnelSeatRole;
+  assignmentHistory?: PersonnelAssignmentHistoryEntry[];
 }
 
 interface DepartmentUserRecord {
@@ -1568,6 +1582,8 @@ function normalizeDepartmentDraft(raw: Record<string, unknown>): Record<string, 
         qualifications: Array.isArray(entry?.qualifications)
           ? (entry.qualifications as string[]).filter((q): q is string => typeof q === "string")
           : [],
+        seatRole: parsePersonnelSeatRole(entry?.seatRole),
+        assignmentHistory: parsePersonnelAssignmentHistory(entry?.assignmentHistory),
       }))
     : legacySchedulerRecords;
   const schedulerByName = new Map(
@@ -6878,6 +6894,8 @@ function DepartmentDetailsPage({
       qualifications: Array.isArray(entry.qualifications)
         ? (entry.qualifications as string[]).filter((q): q is string => typeof q === "string")
         : [],
+      seatRole: parsePersonnelSeatRole(entry.seatRole),
+      assignmentHistory: parsePersonnelAssignmentHistory(entry.assignmentHistory),
     }));
   });
   const [userSearchQuery, setUserSearchQuery] = useState("");
@@ -6913,6 +6931,9 @@ function DepartmentDetailsPage({
   );
   const [allowPartialShift, setAllowPartialShift] = useState(
     initialDepartmentDraft.allowPartialShift === true,
+  );
+  const [scheduleDefaultCalendarView, setScheduleDefaultCalendarView] = useState<"week" | "month">(
+    () => parseDefaultCalendarView(initialDepartmentDraft.scheduleDefaultCalendarView),
   );
   const [kellyRotationEnabled, setKellyRotationEnabled] = useState(
     kellyRotationEnabledFromDraft(initialDepartmentDraft.kellyRotationEnabled),
@@ -6989,6 +7010,7 @@ function DepartmentDetailsPage({
   const [kellyMultiAddPendingConfirmation, setKellyMultiAddPendingConfirmation] =
     useState<KellyMultiAddPendingConfirmation | null>(null);
   const [activeCollectionEditor, setActiveCollectionEditor] = useState<DepartmentCollectionKey | null>(null);
+  const [schedulerEditorHost, setSchedulerEditorHost] = useState<HTMLDivElement | null>(null);
   const [isMultiEditMode, setIsMultiEditMode] = useState(false);
   const [selectedSingleIndex, setSelectedSingleIndex] = useState<number | null>(null);
   const [selectedMultiIndices, setSelectedMultiIndices] = useState<number[]>([]);
@@ -7045,6 +7067,7 @@ function DepartmentDetailsPage({
     username: "",
     password: "",
   });
+  const [personnelEffectiveDate, setPersonnelEffectiveDate] = useState(() => toDateKey(new Date()));
   const [personnelBulkDraft, setPersonnelBulkDraft] = useState({
     shift: "",
     apparatusAssignment: "",
@@ -7807,6 +7830,17 @@ function DepartmentDetailsPage({
   const isSchedulerApparatusEditor = activeCollectionEditor === "schedulerApparatus";
   const isUsersEditor = activeCollectionEditor === "personnel";
   const isSchedulerPersonnelEditor = activeCollectionEditor === "schedulerPersonnel";
+  const personnelEditOriginal =
+    isSchedulerPersonnelEditor && !isMultiEditMode && editingIndex !== null && editingIndex >= 0
+      ? personnelRecords[editingIndex]
+      : undefined;
+  const personnelAssignmentChanged = Boolean(
+    personnelEditOriginal &&
+      (personnelEditOriginal.shift !== personnelDraft.shift ||
+        personnelEditOriginal.station !== personnelDraft.station ||
+        personnelEditOriginal.apparatusAssignment !== personnelDraft.apparatusAssignment ||
+        (personnelEditOriginal.seatRole ?? "") !== (personnelDraft.seatRole ?? "")),
+  );
   const isShiftEditor = activeCollectionEditor === "shiftInformation";
   const isAdditionalFieldsEditor = activeCollectionEditor === "additionalFields";
   const isOvertimeSetupEditor = activeCollectionEditor === "overtimeSetup";
@@ -8093,6 +8127,7 @@ function DepartmentDetailsPage({
         setTradePaybackRequired(d.tradePaybackRequired === true);
         setTradeCancelApproval(d.tradeCancelApproval !== false);
         setAllowPartialShift(d.allowPartialShift === true);
+        setScheduleDefaultCalendarView(parseDefaultCalendarView(d.scheduleDefaultCalendarView));
         const savedKellyRotationEnabled = kellyRotationEnabledFromDraft(d.kellyRotationEnabled);
         setKellyRotationEnabled(savedKellyRotationEnabled);
         setAdditionalFieldRecords(
@@ -8211,6 +8246,34 @@ function DepartmentDetailsPage({
     }
   };
 
+  const firstSchedulerSettingsKey = schedulerSettingsCards[0]?.key ?? null;
+  const schedulerSettingsEditorOpen = schedulerSettingsCards.some(
+    (definition) => definition.key === activeCollectionEditor,
+  );
+  useEffect(() => {
+    if (!showSchedulerSettingsSection || !schedulerEnabled || !firstSchedulerSettingsKey) return;
+    if (schedulerSettingsEditorOpen) return;
+    setActiveCollectionEditor(firstSchedulerSettingsKey);
+  }, [
+    firstSchedulerSettingsKey,
+    schedulerEnabled,
+    schedulerSettingsEditorOpen,
+    showSchedulerSettingsSection,
+  ]);
+  const showSchedulerEditorInline =
+    showSchedulerSettingsSection &&
+    schedulerEnabled &&
+    schedulerEditorHost !== null &&
+    schedulerSettingsEditorOpen;
+  const renderCollectionEditorShell = (editor: ReactNode) =>
+    showSchedulerSettingsSection && schedulerSettingsEditorOpen ? (
+      schedulerEditorHost ? createPortal(editor, schedulerEditorHost) : null
+    ) : (
+      <div className="department-editor-backdrop" role="dialog" aria-modal="true">
+        {editor}
+      </div>
+    );
+
   const closeCollectionEditor = () => {
     setActiveCollectionEditor(null);
     resetEditorSelection();
@@ -8315,6 +8378,7 @@ function DepartmentDetailsPage({
       }
       if (isSchedulerPersonnelEditor && personnelRecords[index]) {
         setPersonnelDraft(personnelRecords[index]!);
+        setPersonnelEffectiveDate(toDateKey(new Date()));
       }
       setIsEntryFormOpen(true);
       return;
@@ -9076,7 +9140,11 @@ function DepartmentDetailsPage({
       setPersonnelRecords((previous) =>
         editingIndex === null
           ? [...previous, normalized]
-          : previous.map((entry, index) => (index === editingIndex ? normalized : entry)),
+          : previous.map((entry, index) =>
+              index === editingIndex
+                ? withPersonnelEffectiveDate(entry, normalized, personnelEffectiveDate)
+                : entry,
+            ),
       );
       if (
         previousName &&
@@ -9097,18 +9165,22 @@ function DepartmentDetailsPage({
           if (!selectedMultiIndices.includes(index)) {
             return entry;
           }
-          return {
-            ...entry,
-            shift: personnelBulkDraft.shift || entry.shift,
-            apparatusAssignment:
-              personnelBulkDraft.apparatusAssignment || entry.apparatusAssignment,
-            station: personnelBulkDraft.station || entry.station,
-            userType: personnelBulkDraft.userType || entry.userType,
-            qualifications:
-              personnelBulkDraft.qualifications.length > 0
-                ? personnelBulkDraft.qualifications
-                : entry.qualifications,
-          };
+          return withPersonnelEffectiveDate(
+            entry,
+            {
+              ...entry,
+              shift: personnelBulkDraft.shift || entry.shift,
+              apparatusAssignment:
+                personnelBulkDraft.apparatusAssignment || entry.apparatusAssignment,
+              station: personnelBulkDraft.station || entry.station,
+              userType: personnelBulkDraft.userType || entry.userType,
+              qualifications:
+                personnelBulkDraft.qualifications.length > 0
+                  ? personnelBulkDraft.qualifications
+                  : entry.qualifications,
+            },
+            personnelEffectiveDate,
+          );
         }),
       );
     }
@@ -9393,6 +9465,7 @@ function DepartmentDetailsPage({
       tradePaybackRequired,
       tradeCancelApproval,
       allowPartialShift,
+      scheduleDefaultCalendarView,
       kellyRotationEnabled,
       shiftInformationEntries,
       schedulerPersonnelRecords: personnelRecords,
@@ -9465,6 +9538,7 @@ function DepartmentDetailsPage({
     tradePaybackRequired,
     tradeCancelApproval,
     allowPartialShift,
+    scheduleDefaultCalendarView,
     kellyRotationEnabled,
     personnelQualifications,
     personnelQualificationColors,
@@ -9876,68 +9950,6 @@ function DepartmentDetailsPage({
 
         <article
           className="panel"
-          style={{ display: showSchedulerSettingsSection ? undefined : "none" }}
-        >
-          <div className="panel-header">
-            <h2>Schedule Settings</h2>
-            <label className="field-hint" style={{ marginLeft: "auto" }}>
-              <input
-                type="checkbox"
-                checked={schedulerEnabled}
-                onChange={(event) => {
-                  setSchedulerEnabled(event.target.checked);
-                  setAutoSaveTick((previous) => previous + 1);
-                  setStatusMessage("Auto-saved.");
-                }}
-                style={{ marginRight: "0.35rem" }}
-              />
-              Enable Schedule
-            </label>
-          </div>
-          {schedulerEnabled ? (
-            <div className="department-collection-grid">
-              {schedulerSettingsCards.map((definition) => (
-                <div key={definition.key} className="department-collection-card">
-                  <div className="department-collection-card-header">
-                    <h3>{definition.label}</h3>
-                    <button type="button" className="rl-box-button" onClick={() => openCollectionEditor(definition.key)}>
-                      {definition.editButtonLabel}
-                    </button>
-                  </div>
-                  <p className="field-hint">
-                    {definition.key === "shiftInformation"
-                      ? `Total Shift Information Entries: ${shiftInformationEntries.length}`
-                      : definition.key === "additionalFields"
-                      ? `Total Additional Fields: ${
-                          additionalFieldRecords.filter(
-                            (field) =>
-                              kellyRotationEnabled || field.id !== KELLY_DAY_ADDITIONAL_FIELD_ID,
-                          ).length
-                        }`
-                      : definition.key === "overtimeSetup"
-                      ? `Standard Overtime Slot: ${standardOvertimeSlot} hour(s)`
-                      : definition.key === "tradesSetup"
-                      ? `Kelly rotation: ${kellyRotationEnabled ? "On" : "Off"} · Scheduled overtime: ${allowScheduledOvertime ? "On" : "Off"} · Admin approval: ${tradeAdminApproval ? "On" : "Off"} · Payback starts ${tradePaybackRequired ? "required" : "not required"} · Cancel approval: ${tradeCancelApproval ? "On" : "Off"} · Partial shift: ${allowPartialShift ? "On" : "Off"}`
-                      : definition.key === "schedulerApparatus"
-                      ? `Total Apparatus: ${schedulerApparatusRecords.length}`
-                      : definition.key === "schedulerPersonnel"
-                      ? `Total Personnel: ${personnelRecords.length}`
-                      : definition.key === "kellyRotation"
-                        ? `Total Kelly Rotations: ${kellyRotations.length}`
-                        : `Total Qualifications: ${personnelQualifications.length}`}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="field-hint">
-              Scheduler settings are hidden until this feature is enabled by a super admin.
-            </p>
-          )}
-        </article>
-
-        <article
-          className="panel"
           style={{ display: showPersonnelManagementSection ? undefined : "none" }}
         >
           <div className="panel-header">
@@ -9964,10 +9976,55 @@ function DepartmentDetailsPage({
 
       </form>
 
+      {showSchedulerSettingsSection ? (
+        <section className="neris-report-layout reporting-admin-layout">
+          <aside className="panel neris-sidebar reporting-admin-sidebar">
+            <div className="neris-sidebar-header">
+              <h2>Schedule Settings</h2>
+              <label className="schedule-settings-enable">
+                <input
+                  type="checkbox"
+                  checked={schedulerEnabled}
+                  onChange={(event) => {
+                    setSchedulerEnabled(event.target.checked);
+                    setAutoSaveTick((previous) => previous + 1);
+                    setStatusMessage("Auto-saved.");
+                  }}
+                />
+                Enable Schedule
+              </label>
+            </div>
+            {schedulerEnabled ? (
+              <nav className="neris-section-nav" aria-label="Schedule settings navigation">
+                {schedulerSettingsCards.map((definition) => (
+                  <button
+                    key={definition.key}
+                    type="button"
+                    className={definition.key === activeCollectionEditor ? "active" : ""}
+                    onClick={() => openCollectionEditor(definition.key)}
+                  >
+                    {definition.label}
+                  </button>
+                ))}
+              </nav>
+            ) : null}
+          </aside>
+          <article className="panel neris-form-panel reporting-admin-content">
+            {schedulerEnabled ? (
+              <div ref={setSchedulerEditorHost} />
+            ) : (
+              <p className="field-hint">
+                Scheduler settings are hidden until this feature is enabled by a super admin.
+              </p>
+            )}
+          </article>
+        </section>
+      ) : null}
+
       {activeCollectionEditor && activeCollectionDefinition ? (
-        <div className="department-editor-backdrop" role="dialog" aria-modal="true">
+        renderCollectionEditorShell(
           <article
-            className={`panel department-editor-modal${isUsersEditor || isSchedulerPersonnelEditor || isAdditionalFieldsEditor || isSchedulerApparatusEditor || isShiftEditor || isApparatusEditor || isQualificationsEditor ? " department-editor-modal-wide" : ""}`}
+            className={`panel department-editor-modal${showSchedulerEditorInline ? " department-editor-inline" : ""}${isUsersEditor || isSchedulerPersonnelEditor || isAdditionalFieldsEditor || isSchedulerApparatusEditor || isShiftEditor || isApparatusEditor || isQualificationsEditor ? " department-editor-modal-wide" : ""}`}
           >
             <div className="panel-header">
               <h2>{activeCollectionDefinition.label}</h2>
@@ -9987,9 +10044,11 @@ function DepartmentDetailsPage({
                     </button>
                   </>
                 ) : null}
-                <button type="button" className="secondary-button compact-button" onClick={closeCollectionEditor}>
-                  Close
-                </button>
+                {showSchedulerEditorInline ? null : (
+                  <button type="button" className="secondary-button compact-button" onClick={closeCollectionEditor}>
+                    Close
+                  </button>
+                )}
               </div>
             </div>
 
@@ -10835,7 +10894,10 @@ function DepartmentDetailsPage({
                                         style={schedulerPersonnelGridStyle}
                                       >
                                         <span className="department-apparatus-field">{personnel.shift || "—"}</span>
-                                        <span className="department-apparatus-field">{personnel.apparatusAssignment || "—"}</span>
+                                        <span className="department-apparatus-field">
+                                          {personnel.apparatusAssignment || "—"}
+                                          {personnel.seatRole ? ` · ${personnelSeatRoleLabel(personnel.seatRole)}` : ""}
+                                        </span>
                                         <span className="department-apparatus-field">{personnel.station || "—"}</span>
                                         <span className="department-apparatus-field">
                                           {personnel.qualifications.length > 0 ? personnel.qualifications.join(", ") : "—"}
@@ -11679,6 +11741,22 @@ function DepartmentDetailsPage({
             {isTradesSetupEditor ? (
               <>
                 <div className="trades-settings-fields">
+                  <label className="trades-settings-select">
+                    Default calendar view
+                    <select
+                      value={scheduleDefaultCalendarView}
+                      onChange={(event) => {
+                        setScheduleDefaultCalendarView(parseDefaultCalendarView(event.target.value));
+                        setAutoSaveTick((previous) => previous + 1);
+                      }}
+                    >
+                      <option value="week">Week</option>
+                      <option value="month">Month</option>
+                    </select>
+                  </label>
+                  <p className="field-hint">
+                    The view Personnel &gt; Schedule opens in for everyone in the department. Anyone can still switch views with the calendar button.
+                  </p>
                   <label className="additional-field-check">
                     <input
                       type="checkbox"
@@ -12645,8 +12723,8 @@ function DepartmentDetailsPage({
                 </div>
               </>
             ) : null}
-          </article>
-        </div>
+          </article>,
+        )
       ) : null}
 
       {isEntryFormOpen ? (
@@ -12972,6 +13050,25 @@ function DepartmentDetailsPage({
                   </select>
                 </label>
                 <label>
+                  Seat
+                  <select
+                    value={personnelDraft.seatRole ?? ""}
+                    onChange={(event) =>
+                      setPersonnelDraft((previous) => ({
+                        ...previous,
+                        seatRole: parsePersonnelSeatRole(event.target.value),
+                      }))
+                    }
+                  >
+                    <option value="">No seat set</option>
+                    {PERSONNEL_SEAT_ROLE_OPTIONS.map((option) => (
+                      <option key={`personnel-seat-${option.value}`} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
                   Station
                   <NerisFlatSingleOptionSelect
                     inputId="personnel-station"
@@ -12986,6 +13083,19 @@ function DepartmentDetailsPage({
                     usePortal
                   />
                 </label>
+                {personnelAssignmentChanged ? (
+                  <label>
+                    Effective Date
+                    <input
+                      type="date"
+                      value={personnelEffectiveDate}
+                      onChange={(event) => setPersonnelEffectiveDate(event.target.value)}
+                    />
+                    <small className="field-hint">
+                      The new shift, station, apparatus, or seat starts on this date. Earlier days keep the old assignment, and days already saved on the schedule do not change.
+                    </small>
+                  </label>
+                ) : null}
                 <label className="department-qualifications-field-label">
                   Qualifications (select all that apply)
                   <NerisFlatMultiOptionSelect
