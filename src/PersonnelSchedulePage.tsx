@@ -48,11 +48,9 @@ import {
   getBestQualificationRankForPerson,
   getDatesForMonth,
   getDatesForWeekContaining,
-  getRecurrenceIntervalDays,
   hideKellyDayWhenRotationOff,
   kellyRotationEnabledFromDraft,
   parseQualificationOverrides,
-  parseRecurrenceWeekdays,
   shiftOccursOnDate,
   requirementsSatisfiedByAssignedPersonnel,
   isPersonnelSchedulerRecordComplete,
@@ -65,6 +63,13 @@ import {
 import { PersonnelScheduleDayBlockModal } from "./PersonnelScheduleDayBlockModal";
 import { ScheduleNoticeDialog } from "./ScheduleNoticeDialog";
 import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
+import {
+  applyKellyTradesToKellyList,
+  isKellyRotationDay,
+  kellyTradeSwapsForDate,
+  tradeNamesForDate,
+  type ScheduleTradeLike,
+} from "./kellyDays";
 
 type QualificationOverrideRow = {
   id: string;
@@ -84,6 +89,7 @@ import { useMyPermissions } from "./useMyPermissions";
 const SEAT_REMOVAL = "Remove from seat";
 /** Green name: placed in a seat through an approved qualification override (Out of Rank). */
 const OUT_OF_RANK_STYLE = { backgroundColor: "#dcfce7", borderColor: "#86efac", color: "#166534" };
+const TRADE_STYLE = { backgroundColor: "#dbeafe", borderColor: "#93c5fd", color: "#1e40af" };
 const PARTIAL_SHIFT = "Partial shift ";
 
 function isHeldQualification(value: string): boolean {
@@ -417,6 +423,7 @@ export function PersonnelSchedulePage({
     | null
   >(null);
   const [pendingOverrides, setPendingOverrides] = useState<QualificationOverrideRow[]>([]);
+  const [scheduleTrades, setScheduleTrades] = useState<ScheduleTradeLike[]>([]);
   const [scheduleUndoStack, setScheduleUndoStack] = useState<
     Array<{
       assignments: ScheduleAssignments;
@@ -840,10 +847,22 @@ export function PersonnelSchedulePage({
     }, 50);
     return () => window.clearTimeout(handle);
   }, [isLoading, focusUnit, focusDateKey, effectiveShift, displayDates]);
+  const rotationKellyNamesForDate = useCallback(
+    (dateKey: string): string[] => {
+      const dayDate = new Date(`${dateKey}T00:00:00`);
+      return departmentData.kellyRotations
+        .filter((rotation) => {
+          if (!isKellyRotationDay(rotation, effectiveShiftEntry, dayDate)) return false;
+          const person = personnelByName.get(rotation.personnel);
+          return Boolean(person && personnelMatchesShift(personnelOnDate(person, dateKey), effectiveShift));
+        })
+        .map((rotation) => rotation.personnel);
+    },
+    [departmentData.kellyRotations, effectiveShiftEntry, personnelByName, effectiveShift],
+  );
   const buildDefaultAssignmentsForDate = useCallback(
     (dateKey: string): Record<string, string[]> => {
       const defaults: Record<string, string[]> = {};
-      const dayDate = new Date(`${dateKey}T00:00:00`);
       const peopleOnDate = shiftPersonnelOnDate(dateKey);
       scheduleRows.forEach((row) => {
         if (row.rowType === "apparatus") {
@@ -866,59 +885,22 @@ export function PersonnelSchedulePage({
       if (!kellyRow) {
         return defaults;
       }
-      const kellyAssignments: string[] = [];
-      departmentData.kellyRotations.forEach((rotation) => {
-        if (!rotation.personnel || !rotation.startsOn) return;
-        const startsOnDate = new Date(`${rotation.startsOn}T00:00:00`);
-        if (Number.isNaN(startsOnDate.getTime()) || Number.isNaN(dayDate.getTime()))
-          return;
-        const dayDiff = Math.floor(
-          (Date.UTC(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate()) -
-            Date.UTC(
-              startsOnDate.getFullYear(),
-              startsOnDate.getMonth(),
-              startsOnDate.getDate(),
-            )) /
-            (24 * 60 * 60 * 1000),
-        );
-        if (dayDiff < 0) return;
-        const interval = Math.max(1, rotation.repeatsEveryValue);
-        const weekdays = parseRecurrenceWeekdays(effectiveShiftEntry);
-        let isRotationDay = false;
-        if (weekdays) {
-          if (!weekdays.includes(dayDate.getDay())) return;
-          if (rotation.repeatsEveryUnit === "Days") {
-            isRotationDay = dayDiff % interval === 0;
-          } else {
-            let workingDays = 0;
-            const cursor = new Date(startsOnDate);
-            while (cursor <= dayDate) {
-              if (weekdays.includes(cursor.getDay())) workingDays += 1;
-              cursor.setDate(cursor.getDate() + 1);
-            }
-            isRotationDay = workingDays > 0 && (workingDays - 1) % interval === 0;
-          }
-        } else {
-          const recurrenceDays = Math.max(1, getRecurrenceIntervalDays(effectiveShiftEntry));
-          isRotationDay =
-            rotation.repeatsEveryUnit === "Days"
-              ? dayDiff % interval === 0
-              : dayDiff % (interval * recurrenceDays) === 0;
-        }
-        if (!isRotationDay) return;
-        const person = personnelByName.get(rotation.personnel);
-        if (!person || !personnelMatchesShift(personnelOnDate(person, dateKey), effectiveShift)) return;
-        kellyAssignments.push(rotation.personnel);
-      });
+      const rotationKelly = rotationKellyNamesForDate(dateKey);
+      const { names: kellyAssignments, applied } = applyKellyTradesToKellyList(
+        rotationKelly,
+        kellyTradeSwapsForDate(scheduleTrades, dateKey),
+      );
 
-      if (kellyAssignments.length > 0) {
+      if (rotationKelly.length > 0 || kellyAssignments.length > 0) {
         scheduleRows
           .filter((row) => row.rowType === "apparatus")
           .forEach((row) => {
             const existing = defaults[row.unitId] ?? [];
-            defaults[row.unitId] = existing.map((name) =>
-              kellyAssignments.includes(name) ? "" : name,
-            );
+            defaults[row.unitId] = existing.map((name) => {
+              if (rotationKelly.includes(name)) return "";
+              const swap = applied.find((entry) => entry.off === name);
+              return swap ? swap.working : name;
+            });
           });
         const existingKelly = defaults[kellyRow.unitId] ?? [];
         defaults[kellyRow.unitId] = [...existingKelly, ...kellyAssignments].slice(
@@ -929,14 +911,7 @@ export function PersonnelSchedulePage({
 
       return defaults;
     },
-    [
-      scheduleRows,
-      shiftPersonnelOnDate,
-      departmentData.kellyRotations,
-      effectiveShiftEntry,
-      personnelByName,
-      effectiveShift,
-    ],
+    [scheduleRows, shiftPersonnelOnDate, rotationKellyNamesForDate, scheduleTrades],
   );
   const getKellyRotationPersonnelForDate = useCallback(
     (dateKey: string): string[] => {
@@ -956,6 +931,25 @@ export function PersonnelSchedulePage({
         unitSlots && Array.isArray(unitSlots)
           ? [...unitSlots]
           : [...(defaultAssignments[unitId] ?? [])];
+      if (unitSlots && Array.isArray(unitSlots)) {
+        const { applied } = applyKellyTradesToKellyList(
+          rotationKellyNamesForDate(dateKey),
+          kellyTradeSwapsForDate(scheduleTrades, dateKey),
+        );
+        applied.forEach(({ working, off }) => {
+          if (unitId === "support-kelly-day") {
+            result = result.map((name) => (name === working ? "" : name));
+            return;
+          }
+          if (!result.includes(off)) return;
+          const workingSeated = scheduleRows.some((row) => {
+            if (row.rowType !== "apparatus") return false;
+            const slots = dayData?.[row.unitId] ?? defaultAssignments[row.unitId] ?? [];
+            return Array.isArray(slots) && slots.includes(working);
+          });
+          if (!workingSeated) result = result.map((name) => (name === off ? working : name));
+        });
+      }
       const kellyNames = getKellyRotationPersonnelForDate(dateKey);
       if (kellyNames.length > 0) {
         if (unitId === "support-kelly-day") {
@@ -988,6 +982,9 @@ export function PersonnelSchedulePage({
       buildDefaultAssignmentsForDate,
       getKellyRotationPersonnelForDate,
       effectiveShift,
+      rotationKellyNamesForDate,
+      scheduleTrades,
+      scheduleRows,
     ],
   );
   const overtimeSplitCount = useMemo(() => {
@@ -1196,6 +1193,25 @@ export function PersonnelSchedulePage({
         );
           pendingOverrideRef.current = kept;
           setPendingOverrides(kept);
+        })
+        .catch(() => undefined);
+    };
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", load);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const load = () => {
+      void fetch("/api/trades/schedule")
+        .then(async (response) => (response.ok ? response.json() : null))
+        .then((json: { ok?: boolean; trades?: ScheduleTradeLike[] } | null) => {
+          if (!active || !json?.ok || !Array.isArray(json.trades)) return;
+          setScheduleTrades(json.trades);
         })
         .catch(() => undefined);
     };
@@ -2755,6 +2771,26 @@ export function PersonnelSchedulePage({
     return shiftDayKeysAfter(populateDialog.sourceDateKey, toDateKey(endOfMonth));
   }, [populateDialog, populatePickChoices, populateSourceIsShiftDay, shiftDayKeysAfter]);
 
+  const kellyTradeLabelsForDate = useCallback(
+    (dateKey: string) =>
+      scheduleTrades
+        .filter(
+          (trade) =>
+            trade.kind === "kelly" &&
+            (trade.shiftType ?? "") === effectiveShift &&
+            (trade.tradeDate === dateKey || trade.paybackDate === dateKey),
+        )
+        .map(
+          (trade) =>
+            `${formatScheduleSegmentToken(trade.requesterName)} KDT ${formatScheduleSegmentToken(trade.counterpartName)}`,
+        ),
+    [effectiveShift, scheduleTrades],
+  );
+  const tradeNamesByDate = useCallback(
+    (dateKey: string) => tradeNamesForDate(scheduleTrades, dateKey),
+    [scheduleTrades],
+  );
+
   const getCoverageLines = useCallback(
     (dateKey: string, rowId: string) => {
       const target = rowId === "support-info" ? "info" : rowId === "support-trade" ? "trades" : null;
@@ -3336,6 +3372,8 @@ export function PersonnelSchedulePage({
                         qualificationRankMap,
                       );
                     const coverageLines = getCoverageLines(dateKey, row.id);
+                    const kellyTradeLabels =
+                      row.id === "support-info" ? kellyTradeLabelsForDate(dateKey) : [];
                     const isTodayColumn = dateKey === toDateKey(new Date());
                     const isFocusedSeat = Boolean(
                       focusDateKey &&
@@ -3360,16 +3398,25 @@ export function PersonnelSchedulePage({
                         }}
                       >
                         {(row.id === "support-info" || row.id === "support-trade") &&
-                        coverageLines.length > 0 ? (
+                        (coverageLines.length > 0 || kellyTradeLabels.length > 0) ? (
                           <div className="personnel-schedule-coverage-info">
+                            {kellyTradeLabels.map((label) => (
+                              <div key={`kdt-${label}`} className="personnel-schedule-trade-name">
+                                {label}
+                              </div>
+                            ))}
                             {coverageLines.map((line) => (
                               <div
                                 key={`${line.personnelName}-${line.text}-${line.overtime ? "ot" : "shift"}`}
                                 className={
-                                  line.overtime ? "personnel-schedule-overtime-name" : undefined
+                                  line.overtime
+                                    ? "personnel-schedule-overtime-name"
+                                    : tradeNamesByDate(dateKey).has(line.personnelName.trim())
+                                      ? "personnel-schedule-trade-name"
+                                      : undefined
                                 }
                                 style={
-                                  line.overtime
+                                  line.overtime || tradeNamesByDate(dateKey).has(line.personnelName.trim())
                                     ? undefined
                                     : { color: colorForPersonnelName(line.personnelName) }
                                 }
@@ -3560,6 +3607,12 @@ export function PersonnelSchedulePage({
                                   item.personName.trim() === personName.trim(),
                               );
                             const isSplitSeatDisplay = displaySegmentsForUi.length > 1;
+                            const tradeNames = tradeNamesByDate(dateKey);
+                            const isTradeName = (personName: string) => tradeNames.has(personName.trim());
+                            const slotIsOvertimePerson =
+                              !isSplitSeatDisplay &&
+                              displaySegmentsForUi.length === 1 &&
+                              displaySegmentsForUi[0]!.overtime === true;
                             const softPillStyle =
                               !isTextRow &&
                               !isSplitSeatDisplay &&
@@ -3567,6 +3620,7 @@ export function PersonnelSchedulePage({
                               !isRed &&
                               !isHighlighted &&
                               !isRequiredInvalid &&
+                              !slotIsOvertimePerson &&
                               fillPersonName
                                 ? leaveRowOverridesPersonColor
                                   ? {
@@ -3574,9 +3628,11 @@ export function PersonnelSchedulePage({
                                       borderColor: "#fecaca",
                                       color: "#991b1b",
                                     }
-                                  : isOutOfRank(fillPersonName)
-                                    ? OUT_OF_RANK_STYLE
-                                    : softStyleForPersonnelName(fillPersonName)
+                                  : isTradeName(fillPersonName)
+                                    ? TRADE_STYLE
+                                    : isOutOfRank(fillPersonName)
+                                      ? OUT_OF_RANK_STYLE
+                                      : softStyleForPersonnelName(fillPersonName)
                                 : undefined;
                             const eligiblePeople = getEligibleShiftPersonnelForSlot(
                               dateKey,
@@ -3747,7 +3803,6 @@ export function PersonnelSchedulePage({
                                         }))
                                     ).map((seg, nameIndex) => {
                                       const entry = seg.personnelName;
-                                      const person = personnelByName.get(entry);
                                       const overtimeChecked = Boolean(seg.overtime);
                                       const normalizedEntry = entry.trim().toUpperCase();
                                       const isUnfilledSegment =
@@ -3756,12 +3811,7 @@ export function PersonnelSchedulePage({
                                         normalizedEntry === "OPEN" ||
                                         seg.assigneeType === "hire" ||
                                         seg.source === "auto_hire";
-                                      const isOffShiftInOtSlot =
-                                        row.rowType === "apparatus" &&
-                                        overtimeChecked &&
-                                        !isUnfilledSegment &&
-                                        person !== undefined &&
-                                        !personnelMatchesShift(personnelOnDate(person, dateKey), effectiveShift);
+                                      const isOvertimePerson = overtimeChecked && !isUnfilledSegment;
                                       const isPendingSeat = pendingOverrides.some(
                                         (item) =>
                                           item.status === "pending" &&
@@ -3829,16 +3879,19 @@ export function PersonnelSchedulePage({
                                         !isUnfilledSegment &&
                                         !isUnqualified &&
                                         !isHighlighted &&
-                                        !isRequiredInvalid
+                                        !isRequiredInvalid &&
+                                        !isOvertimePerson
                                           ? leaveRowOverridesPersonColor
                                             ? {
                                                 backgroundColor: "#fee2e2",
                                                 borderColor: "#fecaca",
                                                 color: "#991b1b",
                                               }
-                                            : isOutOfRank(entry)
-                                              ? OUT_OF_RANK_STYLE
-                                              : softStyleForPersonnelName(entry)
+                                            : isTradeName(entry)
+                                              ? TRADE_STYLE
+                                              : isOutOfRank(entry)
+                                                ? OUT_OF_RANK_STYLE
+                                                : softStyleForPersonnelName(entry)
                                           : undefined;
                                       if (isSplitSeatDisplay) {
                                         const splitClassName = [
@@ -3850,7 +3903,7 @@ export function PersonnelSchedulePage({
                                             ? "personnel-schedule-segment-pill-open"
                                             : "",
                                           isUnqualified ? "personnel-schedule-segment-pill-unqualified" : "",
-                                          isOffShiftInOtSlot ? "personnel-schedule-segment-pill-off-shift" : "",
+                                          isOvertimePerson ? "personnel-schedule-segment-pill-off-shift" : "",
                                           canClaimOpenBlock ? "personnel-schedule-segment-pill-claim" : "",
                                         ]
                                           .filter(Boolean)
@@ -3954,18 +4007,20 @@ export function PersonnelSchedulePage({
                                                 ? "personnel-schedule-open-token"
                                                 : isUnqualified
                                                   ? "personnel-schedule-slot-name-unqualified"
-                                                  : isOffShiftInOtSlot
+                                                  : isOvertimePerson
                                                     ? "personnel-schedule-slot-name-off-shift"
                                                     : undefined
                                           }
                                           style={
-                                            softPillStyle
+                                            softPillStyle || isOvertimePerson
                                               ? undefined
-                                              : !isUnfilledSegment &&
-                                                  !isUnqualified &&
-                                                  colorForPersonnelName(entry)
-                                                ? { color: colorForPersonnelName(entry) }
-                                                : undefined
+                                              : !isUnfilledSegment && !isUnqualified && isTradeName(entry)
+                                                ? { color: TRADE_STYLE.color, fontWeight: 700 }
+                                                : !isUnfilledSegment &&
+                                                    !isUnqualified &&
+                                                    colorForPersonnelName(entry)
+                                                  ? { color: colorForPersonnelName(entry) }
+                                                  : undefined
                                           }
                                         >
                                           {`${shownName}${statusSuffix}`}

@@ -2391,6 +2391,12 @@ tbody tr:last-of-type td {
   padding: 0;
 }
 
+.department-editor-inline .scheduler-personnel-table-wrapper,
+.department-editor-inline .scheduler-apparatus-table-wrapper,
+.department-editor-inline .department-qualifications-list-wrapper .table-wrapper {
+  max-height: none;
+}
+
 .schedule-settings-enable {
   display: flex;
   align-items: center;
@@ -2419,6 +2425,14 @@ tbody tr:last-of-type td {
   grid-template-columns: 0.85fr 1fr 1fr;
   gap: 0.55rem;
   margin-bottom: 0.55rem;
+}
+
+.trade-request-type-row {
+  grid-template-columns: minmax(12rem, 18rem);
+}
+
+.trade-full-shift-check {
+  align-self: end;
 }
 
 .trade-request-top-row label {
@@ -7037,6 +7051,11 @@ button.personnel-schedule-open-token-claim {
   color: #0f172a;
   font-size: 0.95rem;
   line-height: 1.45;
+}
+
+.personnel-schedule-trade-name {
+  color: #1e40af;
+  font-weight: 700;
 }
 
 .personnel-schedule-overtime-name {

@@ -6929,6 +6929,9 @@ function DepartmentDetailsPage({
   const [tradeCancelApproval, setTradeCancelApproval] = useState(
     initialDepartmentDraft.tradeCancelApproval !== false,
   );
+  const [tradeKellyDayAllowed, setTradeKellyDayAllowed] = useState(
+    initialDepartmentDraft.tradeKellyDayAllowed === true,
+  );
   const [allowPartialShift, setAllowPartialShift] = useState(
     initialDepartmentDraft.allowPartialShift === true,
   );
@@ -7583,8 +7586,13 @@ function DepartmentDetailsPage({
     };
     setKellyRotations((previous) =>
       editingKellyRotationIndex === null
-        ? [...previous.filter((entry) => entry.personnel !== normalized.personnel), normalized]
-        : previous.map((entry, index) => (index === editingKellyRotationIndex ? normalized : entry)),
+        ? [...previous.filter((entry) => entry.personnel.trim() !== normalized.personnel), normalized]
+        : previous
+            .map((entry, index) => (index === editingKellyRotationIndex ? normalized : entry))
+            .filter(
+              (entry, index) =>
+                index === editingKellyRotationIndex || entry.personnel.trim() !== normalized.personnel,
+            ),
     );
     setKellyRotationDraft({
       personnel: "",
@@ -8126,6 +8134,7 @@ function DepartmentDetailsPage({
         setTradeAdminApproval(d.tradeAdminApproval === true);
         setTradePaybackRequired(d.tradePaybackRequired === true);
         setTradeCancelApproval(d.tradeCancelApproval !== false);
+        setTradeKellyDayAllowed(d.tradeKellyDayAllowed === true);
         setAllowPartialShift(d.allowPartialShift === true);
         setScheduleDefaultCalendarView(parseDefaultCalendarView(d.scheduleDefaultCalendarView));
         const savedKellyRotationEnabled = kellyRotationEnabledFromDraft(d.kellyRotationEnabled);
@@ -9464,6 +9473,7 @@ function DepartmentDetailsPage({
       tradeAdminApproval,
       tradePaybackRequired,
       tradeCancelApproval,
+      tradeKellyDayAllowed,
       allowPartialShift,
       scheduleDefaultCalendarView,
       kellyRotationEnabled,
@@ -9537,6 +9547,7 @@ function DepartmentDetailsPage({
     tradeAdminApproval,
     tradePaybackRequired,
     tradeCancelApproval,
+    tradeKellyDayAllowed,
     allowPartialShift,
     scheduleDefaultCalendarView,
     kellyRotationEnabled,
@@ -11838,6 +11849,20 @@ function DepartmentDetailsPage({
                   <label className="additional-field-check">
                     <input
                       type="checkbox"
+                      checked={tradeKellyDayAllowed}
+                      onChange={(event) => {
+                        setTradeKellyDayAllowed(event.target.checked);
+                        setAutoSaveTick((previous) => previous + 1);
+                      }}
+                    />
+                    Allow Kelly Day Trades
+                  </label>
+                  <p className="field-hint">
+                    When this is on, members on the same shift can swap Kelly days. A shift commander must approve every Kelly day trade. When it is off, only hours can be traded.
+                  </p>
+                  <label className="additional-field-check">
+                    <input
+                      type="checkbox"
                       checked={allowPartialShift}
                       onChange={(event) => {
                         setAllowPartialShift(event.target.checked);
@@ -12381,9 +12406,19 @@ function DepartmentDetailsPage({
                   <select
                     className="kelly-rotation-personnel-select"
                     value={kellyRotationDraft.personnel}
-                    onChange={(event) =>
-                      setKellyRotationDraft((previous) => ({ ...previous, personnel: event.target.value }))
-                    }
+                    onChange={(event) => {
+                      const name = event.target.value;
+                      const existingIndex = kellyRotations.findIndex(
+                        (entry) => entry.personnel.trim() === name.trim(),
+                      );
+                      if (name && existingIndex >= 0) {
+                        setKellyRotationDraft({ ...kellyRotations[existingIndex]! });
+                        setEditingKellyRotationIndex(existingIndex);
+                        return;
+                      }
+                      setKellyRotationDraft((previous) => ({ ...previous, personnel: name }));
+                      setEditingKellyRotationIndex(null);
+                    }}
                   >
                     <option value="">Select personnel</option>
                     {kellyPersonnelGroups.map((group) => (
@@ -12430,6 +12465,11 @@ function DepartmentDetailsPage({
                   <button type="button" className="primary-button compact-button" onClick={addKellyRotation}>
                     {editingKellyRotationIndex === null ? "Add" : "Update"}
                   </button>
+                  {editingKellyRotationIndex !== null ? (
+                    <span className="field-hint">
+                      {kellyRotationDraft.personnel} already has a Kelly rotation. Change it here and click Update.
+                    </span>
+                  ) : null}
                   <button
                     type="button"
                     className="secondary-button compact-button"
