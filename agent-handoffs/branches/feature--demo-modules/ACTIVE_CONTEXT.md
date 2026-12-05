@@ -90,6 +90,13 @@
 3. **W8** Personnel Management + per-module settings (includes editable inspection types / occupancy lists).
 4. W6 follow-up changes when the operator lists them.
 
+### Groups, Permissions & Messaging (plan started 2026-12-05)
+- **Plan (live canvas):** [Groups, Permissions & Messaging](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130). Repo copy: `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`. Each stage card lists the files, the "done when" check and the best agent for the job.
+- **Stage 0 done (docs only, no app change):** canvas and README row, decision bullet in `docs/plans/task-2-multitenant-domain-plan.md`, "Email and text messaging" section in `docs/integrations.md`, PRIORITY F7 note, planned env var names in `.env.server.example`. Session note `sessions/2026-12-05-groups-permissions-stage0.md`.
+- **Operator is doing:** Twilio account + A2P 10DLC registration (1–3 weeks), Resend domain verification in Cloudflare DNS, Render staging env vars with `MESSAGING_MODE=log`.
+- **Next: Stage 1, personnel details** (migration `20261202100000_add_personnel_details`, approved). Use Claude Opus for the schema and routes.
+- **Branch check before Stage 1:** staging (`submenu/neris-golive-cifpd`) has 13 scheduling commits (Kelly trades, Schedule settings gear, users delete) that this branch does not have. This branch has PR #48/#49 plus a docs commit that staging does not have. Ask the operator before merging either way; Stage 1 edits `src/App.tsx`, which both sides changed.
+
 ## Rules that matter here
 - **The operator tests on staging, not locally.** Click checks target `https://cifpdil.staging.fireultimate.app` after a merge into `submenu/neris-golive-cifpd` and a Render redeploy. Don't ask for `npm run dev` or `localhost` unless there is no other way.
 - Demo menu items keep `isBuilt: false` until their real page lands. Only superadmins can click those items, so CIFPD users on staging never see blank pages.

@@ -69,6 +69,28 @@ This document describes how FireUltimate connects to **external systems**. It is
 
 ---
 
+## Email and text messaging (alerts and group messages)
+
+| Status | Notes |
+|--------|--------|
+| **Planned; not implemented** | Nothing in the app sends email or text messages yet. The only email path today is **inbound** CAD email (Cloudflare Worker to `POST /api/cad/inbound-email`). |
+
+- **Plan:** [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx) (Stages 7–8 and 10). Decided 2026-11-30.
+- **Email provider:** Resend. Sends from the `fireultimate.app` domain (SPF and DKIM records in Cloudflare DNS). Called with `fetch` (`POST https://api.resend.com/emails`); no npm package.
+- **Text provider:** Twilio, one account owned by Fire Ultimate.
+  - US carriers require A2P 10DLC registration: one brand (Fire Ultimate) and one "Account notifications" campaign.
+  - One Messaging Service with Advanced Opt-Out on, so STOP replies are handled by Twilio.
+  - **One phone number per department.** The number and a monthly text limit per department are set by Fire Ultimate through a platform admin-key route.
+- **Secrets:** environment variables only (`.env.server` locally, Render on staging and production). Never in the frontend and never in `DepartmentDetails.payloadJson`. Names: `MESSAGING_MODE`, `RESEND_API_KEY`, `NOTIFY_EMAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` (listed in `.env.server.example`).
+- **Safety switch:** `MESSAGING_MODE=log` records each email or text in the outbox table and the server log without sending it. Staging stays in `log` until the operator tests with one phone.
+- **Consent:** members choose email and text per alert in Settings > Notifications. Text needs a confirmed phone (a 6-digit code). Texts are a convenience, not a replacement for dispatch paging.
+- **Later:** Twilio delivery and inbound webhooks. They need new public routes, which is an auth change that needs approval.
+
+**Do this now:** Operator sets up the Twilio and Resend accounts (registration takes 1–3 weeks). Do not add sending code before Stage 7.  
+**Do this later:** Update this section to "Integrated" when Stage 8 ships, and add the outbox worker to `docs/system_architecture.md`.
+
+---
+
 ## Summary table
 
 | System | Integrated? | Where to look |
@@ -77,6 +99,7 @@ This document describes how FireUltimate connects to **external systems**. It is
 | NERIS | Yes | `server/neris-proxy.mjs`, `Tenant.nerisEntityId`, `POST /api/neris/export` |
 | Fire Recovery USA | In progress / planned | [procedures/FIRE_RECOVERY_USA_API_REFERENCE.md](procedures/FIRE_RECOVERY_USA_API_REFERENCE.md) |
 | NEMSIS | Demo EHR; draft XML download only (not validated); no submission | [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md), `server/modules/ems.mjs` |
+| Resend (email) and Twilio (text) | No (planned) | [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx) |
 
 ---
 

@@ -436,6 +436,15 @@ Use this section as the high-level backlog pointer. Track detailed deferred/futu
   - `server/modules/registerModuleRoutes.mjs`, where new module routes are registered
 - **Staging** needs `prisma migrate deploy` for this migration.
 
+**Groups, permissions and messaging (2026-11-30 and 2026-12-05, branch `feature/demo-modules`, decided by the user):**
+- **Plan:** `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` (Stages 0–11). It replaces Phases B–D of `docs/plans/TENANT_ROLES_AND_PERMISSIONS_PLAN.md`.
+- **Permissions:** each permission keeps its lowest-role setting as the base. Groups and single people can get Allow or Deny overrides. A person's override beats a group's. A group Deny beats a group Allow. Superadmins are always allowed. With no overrides, everyone keeps today's access.
+- **Admin screens:** the Access/Restrictions page is grouped into sections with search. Department superadmins get an "Edit Access" mode that puts a lock badge on protected pages and buttons. Restricted items are hidden. Pages have View and Edit levels. Granted Admin Functions pages open to non-admins. Each module page gets a settings gear for people with that module's settings permission.
+- **Groups:** only admins create, rename, delete and set permissions on groups. Group Leaders only add and remove members.
+- **Messaging:** full group conversations; in-app alerts; email through Resend; texts through a Fire Ultimate Twilio account with one number per department, a monthly limit per department, and quiet hours.
+- **Personnel details table:** approved (phone, email, first and last name, personnel ID, EMS level and license).
+- **Schema:** five migrations are planned, one per stage. Each is shown to the user and applied to staging before its code merges.
+
 Primary routes to scope first:
 
 - `/api/department-details`
