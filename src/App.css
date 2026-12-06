@@ -2382,6 +2382,10 @@ tbody tr:last-of-type td {
   width: min(1040px, 96vw);
 }
 
+.department-editor-modal-users {
+  width: min(1320px, 96vw);
+}
+
 .department-editor-modal.department-editor-inline {
   width: auto;
   max-height: none;

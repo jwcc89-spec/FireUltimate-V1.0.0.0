@@ -300,7 +300,7 @@ export function register(app, prisma) {
         const typedName = `${text(row?.firstName, NAME_MAX)} ${text(row?.lastName, NAME_MAX)}`.trim().replace(/\s+/g, " ").toLowerCase();
         const user = (username && byUsername.get(username)) || (!username && typedName ? byFullName.get(typedName) : undefined);
         if (!user) {
-          results.push({ row: index, status: "notFound", username, message: "No account with this username." });
+          results.push({ row: index, status: "notFound", username, message: username ? "No account with this username." : "No account with this full name." });
           continue;
         }
         try {

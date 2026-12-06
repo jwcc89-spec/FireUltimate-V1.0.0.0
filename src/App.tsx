@@ -10138,7 +10138,7 @@ function DepartmentDetailsPage({
       {activeCollectionEditor && activeCollectionDefinition ? (
         renderCollectionEditorShell(
           <article
-            className={`panel department-editor-modal${showSchedulerEditorInline ? " department-editor-inline" : ""}${isUsersEditor || isSchedulerPersonnelEditor || isAdditionalFieldsEditor || isSchedulerApparatusEditor || isShiftEditor || isApparatusEditor || isQualificationsEditor ? " department-editor-modal-wide" : ""}`}
+            className={`panel department-editor-modal${showSchedulerEditorInline ? " department-editor-inline" : ""}${isUsersEditor || isSchedulerPersonnelEditor || isAdditionalFieldsEditor || isSchedulerApparatusEditor || isShiftEditor || isApparatusEditor || isQualificationsEditor ? " department-editor-modal-wide" : ""}${isUsersEditor ? " department-editor-modal-users" : ""}`}
           >
             <div className="panel-header">
               <h2>{activeCollectionDefinition.label}</h2>
@@ -10455,8 +10455,8 @@ function DepartmentDetailsPage({
                           <col style={{ width: `${userTableColumnWidths.name}px` }} />
                           <col style={{ width: `${userTableColumnWidths.username}px` }} />
                           <col style={{ width: `${userTableColumnWidths.userType}px` }} />
-                          <col style={{ width: "220px" }} />
-                          <col style={{ width: "150px" }} />
+                          <col style={{ width: "200px" }} />
+                          <col style={{ width: "130px" }} />
                           <col style={{ width: "160px" }} />
                         </colgroup>
                         <thead>
