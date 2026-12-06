@@ -1,0 +1,730 @@
+import {
+  Callout,
+  Card,
+  CardBody,
+  CardHeader,
+  Divider,
+  H1,
+  H2,
+  Pill,
+  Row,
+  Stack,
+  Table,
+  Text,
+  useHostTheme,
+  useState,
+} from "cursor/canvas";
+
+interface Step {
+  n: string;
+  title: string;
+  status?: "Done" | "Next" | "Updated" | "New";
+  problem: string;
+  why: string;
+  fix: string;
+  who: string;
+  done: string;
+}
+
+interface StageDef {
+  id: string;
+  name: string;
+  summary: string;
+  steps: Step[];
+}
+
+const stages: StageDef[] = [
+  {
+    id: "0",
+    name: "Stage 0 - Scheduling and trades refinements (first ship target)",
+    summary:
+      "Tighten existing schedule and trades behavior before adding new modules. This stage is mostly edits to built pages, not net-new architecture.",
+    steps: [
+      {
+        n: "0.1",
+        title: "Command-style full month personnel calendar",
+        status: "Next",
+        problem:
+          "The schedule already supports week/month toggling, but command-level month visibility by apparatus and seat is still hard to scan quickly.",
+        why:
+          "This is the central operations request and should become the baseline schedule surface for officers.",
+        fix:
+          "Add a command view mode in src/PersonnelSchedulePage.tsx (calendarViewMode, month nav, schedule grid render) with condensed per-day apparatus staffing lines. Keep current day-block editing intact. Style changes go in src/App.css under existing personnel-schedule classes.",
+        who: "Agent",
+        done:
+          "Month view shows each apparatus row with per-day condensed staffing, with no regression to existing drag/drop, OT splits, and day block edits.",
+      },
+      {
+        n: "0.2",
+        title: "Default schedule shift to signed-in member shift",
+        status: "New",
+        problem:
+          "Schedule defaults to first shift option, not the signed-in member's configured shift.",
+        why:
+          "Users should land on their own shift immediately.",
+        fix:
+          "In src/PersonnelSchedulePage.tsx, use /api/auth/session identity plus scheduler personnel mapping to set selectedShift on load when no explicit URL shift is present.",
+        who: "Agent",
+        done:
+          "A member assigned to C shift opens Personnel > Schedule and lands on C shift by default, unless ?shift= is explicitly supplied.",
+      },
+      {
+        n: "0.3",
+        title: "Trade request day picker: future-only",
+        status: "New",
+        problem:
+          "Select Scheduled Day can include historical dates because saved assignment history is merged into the picker source.",
+        why: "Past dates create invalid trade requests and confusion.",
+        fix:
+          "Filter scheduledDates in src/PersonnelTradesPage.tsx to strictly future dates for the Select Scheduled Day dropdown (while preserving manual date entry validation path).",
+        who: "Agent",
+        done:
+          "Dropdown never shows past dates; request validation and existing trade reads remain unchanged.",
+      },
+      {
+        n: "0.4",
+        title: "Seat move behavior parity for qualification override prompts",
+        status: "New",
+        problem:
+          "Dragging a person seat-to-seat can follow a different qualification path than dragging from the right roster list.",
+        why:
+          "Both interactions must trigger the same warning and override workflow.",
+        fix:
+          "Normalize seat-to-seat flow through the same assignment gate in src/PersonnelScheduleDayBlockModal.tsx (handleDrop / assignDraggedPersonToSegment) and src/PersonnelSchedulePage.tsx (assignPersonToSlot / openScheduleNotice override action).",
+        who: "Agent",
+        done:
+          "Seat-to-seat and roster-to-seat drag produce identical qualification messaging and reviewer override actions.",
+      },
+      {
+        n: "0.5",
+        title: "Trades and Kelly displays: move to Trades bucket and unify condensed tokens",
+        status: "New",
+        problem:
+          "Some accepted trade and Kelly-related visuals are surfacing in Info or disappearing in day blocks.",
+        why:
+          "Command staff need predictable placement: trades in Trades, not Info.",
+        fix:
+          "Audit and adjust coverage aggregation in src/PersonnelSchedulePage.tsx (getCoverageLines) and condensed formatters in src/scheduleUtils.ts (formatSegmentCoverageLines, formatScheduleSegmentToken). Verify support row visibility behavior from scheduler additional fields in src/App.tsx.",
+        who: "Agent",
+        done:
+          "Accepted trade and Kelly-derived condensed lines appear in Trades consistently in both month/day block contexts.",
+      },
+      {
+        n: "0.6",
+        title: "Condensed segmented time display rules for day blocks",
+        status: "New",
+        problem:
+          "Day block segmented labels currently rely on HH:MM rendering, which is too wide for narrow cells.",
+        why:
+          "Requested compact format is required for readability in constrained day cells.",
+        fix:
+          "Replace day-cell segment label formatting in src/PersonnelSchedulePage.tsx (timeLabel render path) with a shared compact formatter in src/scheduleUtils.ts supporting examples like 7A, 0730-1030, and 0730-11A.",
+        who: "Agent",
+        done:
+          "Calendar/day block condensed labels use compact format while expanded day block edit forms keep current detailed times.",
+      },
+      {
+        n: "0.7",
+        title: "Admin direct trade placement (without counterpart acceptance)",
+        status: "New",
+        problem:
+          "Current trade flow requires requester/counterpart handshake before schedule application.",
+        why:
+          "Migration and schedule cleanup require admin-assisted direct entries.",
+        fix:
+          "Add an explicit admin-only action in server/neris-proxy.mjs trade handlers to create and apply a trade immediately when admin is not one of the parties. Wire UI controls in src/PersonnelTradesPage.tsx with clear audit/history actions.",
+        who: "Agent (approval needed for behavior change)",
+        done:
+          "Authorized admin can place a trade directly; if admin is one of the two parties, normal approval workflow is enforced.",
+      },
+    ],
+  },
+  {
+    id: "1",
+    name: "Stage 1 - Role and account boundaries (superadmin rules)",
+    summary:
+      "Harden visibility and controls around superadmin accounts, while preserving tenant-scoped auditability.",
+    steps: [
+      {
+        n: "1.1",
+        title: "Hide or lock superadmin targets in Personnel Management for admins",
+        status: "New",
+        problem:
+          "Server blocks superadmin modification by non-superadmin, but UI still presents superadmin rows and reset actions to admins.",
+        why:
+          "UI should not offer controls that will be denied, especially for privileged accounts.",
+        fix:
+          "Update /api/users behavior in server/neris-proxy.mjs and row rendering/actions in src/App.tsx user table and reset-password panel so non-superadmin views cannot initiate superadmin resets/edits.",
+        who: "Agent (auth logic approval required)",
+        done:
+          "Admin users do not see actionable superadmin password reset/edit controls; superadmin still can manage all accounts.",
+      },
+      {
+        n: "1.2",
+        title: "Account audit visibility: keep superadmin actions logged but filtered for admins",
+        status: "New",
+        problem:
+          "Account audit endpoint currently returns recent entries for the tenant without superadmin-target filtering.",
+        why:
+          "Requirement is asymmetric: record superadmin changes, but prevent admin visibility into superadmin-targeted changes.",
+        fix:
+          "Add viewer-aware filtering in server/neris-proxy.mjs /api/account-audit and adjust rendering assumptions in src/RolePermissionsPanel.tsx.",
+        who: "Agent (auth logic approval required)",
+        done:
+          "Superadmin sees complete account log; admin sees filtered log that excludes protected superadmin change detail.",
+      },
+      {
+        n: "1.3",
+        title: "Role model decision: secretary visibility and custom roles",
+        status: "Updated",
+        problem:
+          "User type labels are editable, but backend role enforcement maps only user/subadmin/admin/superadmin semantics.",
+        why:
+          "Without explicit policy, custom labels can imply permissions they do not actually grant.",
+        fix:
+          "Document and decide whether custom roles are display-only or permission-bearing. Touchpoints: src/App.tsx userTypeValues editor and server/neris-proxy.mjs mapUserTypeToRole plus server/auth/permissions.mjs role hierarchy.",
+        who: "User decision + agent implementation",
+        done:
+          "Role policy is explicit, and UI copy matches backend enforcement to avoid security misunderstandings.",
+      },
+    ],
+  },
+  {
+    id: "2",
+    name: "Stage 2 - CAD parsing resilience (ICOMM + KANCOMM)",
+    summary:
+      "Keep existing ICOMM behavior stable while adding robust parsing for KANCOMM and imperfect real-world email variance.",
+    steps: [
+      {
+        n: "2.1",
+        title: "Split initial-create vs update-incident parsing behaviors",
+        status: "New",
+        problem:
+          "Ingest currently runs one incident pipeline; create and update tolerance cannot be configured independently.",
+        why:
+          "Dispatch streams can differ between initial call emails and subsequent update emails.",
+        fix:
+          "Branch incident automation path in server/neris-proxy.mjs (cadIngestApplyIncidentAutomation, merge-key handling) and expose configuration in src/pages/DispatchParsingIncidentPanel.tsx.",
+        who: "Agent",
+        done:
+          "Departments can configure distinct create/update extraction behavior without breaking existing ingest.",
+      },
+      {
+        n: "2.2",
+        title: "Dispatch-center profile support (ICOMM and KANCOMM)",
+        status: "New",
+        problem:
+          "Current rule packs are ICOMM-oriented and require manual ad-hoc rewrites for other centers.",
+        why:
+          "Profile-driven setup reduces breakage and accelerates onboarding.",
+        fix:
+          "Add profile packs in src/cadDispatch/rulePresets.ts and profile selection wiring in Dispatch Parsing UI modules (message + incident panels). Keep tenant isolation in config persistence paths.",
+        who: "Agent",
+        done:
+          "Selectable profile presets exist for ICOMM and KANCOMM, and switching profiles does not affect other tenants.",
+      },
+      {
+        n: "2.3",
+        title: "Tolerant semicolon segmentation and malformed-email fallback",
+        status: "New",
+        problem:
+          "Rule engine supports regex extraction but lacks first-class fallback patterns for imperfect semicolon-delimited payloads.",
+        why:
+          "User-reported 5 percent format variance must not break incident creation updates.",
+        fix:
+          "Extend parser behavior in src/cadDispatch/ruleEngine.ts and mirrored server/cadDispatchRuleEngine.mjs, then surface diagnostics in parsing preview panels.",
+        who: "Agent",
+        done:
+          "KANCOMM sample parses successfully while existing ICOMM regression fixtures still pass.",
+      },
+      {
+        n: "2.4",
+        title: "Regression fixtures and parity tests",
+        status: "New",
+        problem:
+          "Preview and ingest can drift without targeted fixture coverage.",
+        why:
+          "Cross-center parsing updates are high-risk without deterministic tests.",
+        fix:
+          "Add/update tests in src/cadDispatch/ruleEngine.test.ts and src/cadDispatch/incidentMappingPreview.test.ts plus server-side ingest tests under server/cad.",
+        who: "Agent",
+        done:
+          "Tests prove ICOMM compatibility and KANCOMM support in both preview and ingest paths.",
+      },
+    ],
+  },
+  {
+    id: "3",
+    name: "Stage 3 - Calendar and events platform buildout",
+    summary:
+      "Move events from placeholder state into a first-class calendar module, and align display-board/event behavior with operations needs.",
+    steps: [
+      {
+        n: "3.1",
+        title: "Build Calendar > Events from placeholder to functional page",
+        status: "New",
+        problem:
+          "Calendar submenus are flagged not built and route resolver falls back to generic placeholder content.",
+        why:
+          "Standard users need event visibility and scheduling controls.",
+        fix:
+          "Enable and route new events page from src/appData.ts and src/App.tsx (placeholder fallback currently via src/SubmenuPlaceholderPage.tsx). Implement page/component modules under src/pages for event creation, multi-day spans, and recurrence UX.",
+        who: "Agent",
+        done:
+          "Calendar > Events is a real module accessible to standard users with multi-day and repeating event support.",
+      },
+      {
+        n: "3.2",
+        title: "Command-style calendar design spec and visual parity",
+        status: "Updated",
+        problem:
+          "Requested command-board month layout needs explicit structure before implementation.",
+        why:
+          "Another agent must build with minimal ambiguity.",
+        fix:
+          "Use Personnel Schedule month grid foundations (src/PersonnelSchedulePage.tsx) and define command board sections: per-day staffing, trades/OT badges, event overlays, and apparatus status chips. Style in src/App.css using existing neutral palette and dense table semantics.",
+        who: "Agent",
+        done:
+          "Design spec is approved and directly implementable in existing schedule layout architecture.",
+      },
+      {
+        n: "3.3",
+        title: "Display-board event rendering and day-window controls",
+        status: "New",
+        problem:
+          "No current event display surface supports configurable day windows or overflow auto-scroll.",
+        why:
+          "Stations need a glanceable rolling event board (today through N days).",
+        fix:
+          "Implement display-board event widget with default 3-day window, admin-configurable day count, and slow auto-scroll for overflow. Place controls in event/calendar admin settings, not hidden admin-only display silos.",
+        who: "Agent",
+        done:
+          "Display board shows event title plus smaller detail text, with configurable day window and graceful overflow behavior.",
+      },
+      {
+        n: "3.4",
+        title: "Future extension: groups/members event targeting with alerts",
+        status: "New",
+        problem:
+          "Group/member targeting for event alerts depends on unfinished group management modules.",
+        why:
+          "This should ship after base events are stable.",
+        fix:
+          "Defer until Manage Groups foundation is built (src/appData.ts admin-functions/manage-groups currently not built).",
+        who: "Agent later",
+        done:
+          "Event audience targeting launches in a separate follow-on stage after groups data model is available.",
+      },
+    ],
+  },
+  {
+    id: "4",
+    name: "Stage 4 - Mapping, takeover defaults, and out-of-service visibility",
+    summary:
+      "Build operational map-marker and apparatus status visibility across dashboard, calendar, and maintenance contexts.",
+    steps: [
+      {
+        n: "4.1",
+        title: "Map marker icon library and optional custom uploads",
+        status: "New",
+        problem:
+          "Incidents / Mapping marker management is placeholder-only; requested icon set is not available.",
+        why:
+          "Preplans and incident safety workflows need standardized visual symbols.",
+        fix:
+          "Implement /incidents-mapping/map-markers module from placeholder with built-in icon catalog (fire, hydrant, AED, Knox Box, hazard, electrical room, solar, standpipe, EV charger) and optional tenant upload support.",
+        who: "Agent",
+        done:
+          "Departments can select required built-in marker icons and optionally add custom marker assets safely per tenant.",
+      },
+      {
+        n: "4.2",
+        title: "Takeover map default: road vs satellite",
+        status: "New",
+        problem:
+          "No implemented takeover/map-view setting currently exists for default basemap mode.",
+        why:
+          "Operators need predictable map context for their department's use case.",
+        fix:
+          "Add department setting for map default mode and wire it into map/takeover screen initialization once /incidents-mapping/map-view is built.",
+        who: "Agent",
+        done:
+          "Admin can set default basemap, and takeover/map view opens in that mode consistently.",
+      },
+      {
+        n: "4.3",
+        title: "Apparatus out-of-service visibility across modules",
+        status: "New",
+        problem:
+          "No single clear out-of-service indicator exists in dashboard/calendar/maintenance surfaces.",
+        why:
+          "Units out for service must be visible to command planning at a glance.",
+        fix:
+          "Define one canonical out-of-service status model and render it in dashboard cards, schedule command calendar badges, and maintenance logs once maintenance module ships.",
+        who: "Agent",
+        done:
+          "Out-of-service status appears consistently in all selected operations surfaces and references one source of truth.",
+      },
+    ],
+  },
+  {
+    id: "5",
+    name: "Stage 5 - Apparatus inspections, inventory, and work-order lifecycle",
+    summary:
+      "This area is mostly unbuilt and should be treated as a module implementation stage, not a small patch stage.",
+    steps: [
+      {
+        n: "5.1",
+        title: "Equipment inventory model with compartments/subheaders",
+        status: "New",
+        problem:
+          "Apparatus equipment list, maintenance logs, and inspection workflows are placeholder entries.",
+        why:
+          "Requested compartment and checklist behavior requires structured inventory data.",
+        fix:
+          "Implement Apparatus > Equipment List and related admin config with compartment/subheader structure and item-level check states (OK, X, NA).",
+        who: "Agent (schema approval likely required)",
+        done:
+          "Admins can configure compartment/grouped inventory templates and crews can execute checks against them.",
+      },
+      {
+        n: "5.2",
+        title: "Inspection X-path quick triage and work-order creation",
+        status: "New",
+        problem:
+          "When X is selected, requested focused triage workflow and work-order stamping fields do not exist.",
+        why:
+          "Maintenance committee needs standardized defect intake with minimal user friction.",
+        fix:
+          "Build inspection-to-work-order flow that hides nonessential fields on X selection and captures submitter, open timestamp, and snapshot odometer/hours at creation.",
+        who: "Agent (schema approval likely required)",
+        done:
+          "X path opens concise triage form, creates work order with opening metrics and audit trail first comment.",
+      },
+      {
+        n: "5.3",
+        title: "Work-order completion gate fields and dual metric snapshots",
+        status: "New",
+        problem:
+          "Completion-only fields and open-vs-complete metrics are not currently represented.",
+        why:
+          "Downtime analytics requires both starting and completion metrics.",
+        fix:
+          "Add completion checkbox flow: reveal completion fields only when completing; preserve required completion mileage/engine/pump hours while storing opening snapshots.",
+        who: "Agent (schema approval likely required)",
+        done:
+          "Each work order records both opening and completion metrics and supports downstream analytics without manual reconstruction.",
+      },
+    ],
+  },
+  {
+    id: "6",
+    name: "Stage 6 - Low-risk corrections and copy cleanup",
+    summary:
+      "Small, isolated fixes that can ship independently once larger stage dependencies are settled.",
+    steps: [
+      {
+        n: "6.1",
+        title: "NERIS location typo correction: DETATCHED -> DETACHED",
+        status: "New",
+        problem:
+          "Primary location enum labels include misspelled values for detached residential options.",
+        why: "Terminology quality and reporting accuracy.",
+        fix:
+          "Correct values in src/nerisMetadata.ts and add compatibility handling so previously saved misspelled values still render safely.",
+        who: "Agent",
+        done:
+          "UI shows corrected spelling without breaking existing stored incident/report data.",
+      },
+      {
+        n: "6.2",
+        title: "Copy cleanup: Add Board wording",
+        status: "New",
+        problem:
+          "Requested wording change (remove Panels) must be applied in the eventual display-board UI surface.",
+        why: "Terminology consistency for operators.",
+        fix:
+          "Apply copy update in whichever display-board component owns Add Board controls once that module is identified or built.",
+        who: "Agent",
+        done:
+          "All Add Board surfaces use approved wording with no leftover Panels label.",
+      },
+    ],
+  },
+];
+
+const touchpoints = [
+  [
+    "Schedule month/command view",
+    "src/PersonnelSchedulePage.tsx; src/App.css; src/scheduleUtils.ts",
+    "Existing month/week toggles, day blocks, condensed display helpers already live here.",
+  ],
+  [
+    "Trades workflow and permissions",
+    "src/PersonnelTradesPage.tsx; server/neris-proxy.mjs (/api/trades); server/trades/applySchedule.mjs; server/trades/eligibility.mjs",
+    "All trade creation, approval, application, and cancellation logic is centralized here.",
+  ],
+  [
+    "Superadmin boundaries",
+    "server/auth/permissions.mjs; server/neris-proxy.mjs (/api/users, /api/account-audit, /api/users/:id/reset-password); src/App.tsx; src/RolePermissionsPanel.tsx",
+    "Backend deny checks exist; UI visibility and audit filtering need alignment.",
+  ],
+  [
+    "CAD parsing",
+    "src/pages/DispatchParsing*Panel.tsx; src/cadDispatch/ruleEngine.ts; src/cadDispatch/rulePresets.ts; server/neris-proxy.mjs CAD ingest; server/cadDispatchRuleEngine.mjs",
+    "Preview and ingest engines must stay behaviorally in sync.",
+  ],
+  [
+    "Calendar/events",
+    "src/appData.ts; src/App.tsx route resolver; src/SubmenuPlaceholderPage.tsx; new src/pages/CalendarEventsPage.tsx + server events endpoints",
+    "Calendar submenus are currently placeholder-routed.",
+  ],
+  [
+    "Map markers/takeover",
+    "src/appData.ts (incidents-mapping map-view/map-markers); src/App.tsx routing; src/HydrantsAdminPage.tsx placeholder map blocks",
+    "Map modules are scaffolded but not built.",
+  ],
+  [
+    "Apparatus inspections/inventory/maintenance",
+    "src/appData.ts (apparatus and fire-prevention placeholders) + new pages and APIs",
+    "Current entries are not built, so this is net-new module implementation.",
+  ],
+  [
+    "NERIS typo fix",
+    "src/nerisMetadata.ts",
+    "Misspelled values are declared in the metadata options list.",
+  ],
+];
+
+const decided = [
+  [
+    "Grouping strategy",
+    "Scheduling and trades fixes are Stage 0 (first ship target), split into focused substeps.",
+  ],
+  [
+    "Data integrity",
+    "No Prisma schema, migration, or auth-logic edits are implemented without explicit user approval.",
+  ],
+  [
+    "Tenant safety",
+    "All new reads/writes remain tenant-scoped; no cross-tenant shared state for events, markers, trades, or work orders.",
+  ],
+];
+
+const stillOpen = [
+  [
+    "Role policy",
+    "Should secretary remain a first-class default user type, and should custom roles become permission-bearing or stay label-only?",
+  ],
+  [
+    "Events storage strategy",
+    "Do we approve schema-backed event tables now, or ship a no-schema interim model first?",
+  ],
+  [
+    "Apparatus module data model",
+    "Approve schema expansion for inventory templates and maintenance work orders before Stage 5 implementation.",
+  ],
+  [
+    "Takeover screen source",
+    "Confirm which current or new route owns takeover map behavior before default basemap implementation.",
+  ],
+];
+
+function StepCard({ s }: { s: Step }) {
+  return (
+    <Card
+      collapsible
+      defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New"}
+    >
+      <CardHeader trailing={<Pill size="sm" active={s.status === "Next"}>{s.status ? `Step ${s.n} - ${s.status}` : `Step ${s.n}`}</Pill>}>
+        {s.title}
+      </CardHeader>
+      <CardBody>
+        <Stack gap={8}>
+          <Text size="small">
+            <Text as="span" weight="semibold">What is wrong: </Text>
+            {s.problem}
+          </Text>
+          <Text size="small">
+            <Text as="span" weight="semibold">Why it matters: </Text>
+            {s.why}
+          </Text>
+          <Text size="small">
+            <Text as="span" weight="semibold">Implementation path (with code touchpoints): </Text>
+            {s.fix}
+          </Text>
+          <Divider />
+          <Row gap={16} wrap>
+            <Text size="small" tone="secondary">
+              <Text as="span" weight="semibold">Who: </Text>
+              {s.who}
+            </Text>
+            <Text size="small" tone="secondary">
+              <Text as="span" weight="semibold">Done when: </Text>
+              {s.done}
+            </Text>
+          </Row>
+        </Stack>
+      </CardBody>
+    </Card>
+  );
+}
+
+function StartHere() {
+  return (
+    <Stack gap={14}>
+      <Callout tone="info" title="Planning scope for this canvas">
+        Planning-only pass. No implementation is included here. This plan is structured so another agent can execute with minimal ambiguity and minimal accidental regressions.
+      </Callout>
+      <Table
+        headers={["Stage", "Focus", "Main risk if skipped"]}
+        rows={[
+          ["Stage 0", "Scheduling/trades fixes on existing code", "Daily operations friction and inconsistent staffing visuals"],
+          ["Stage 1", "Superadmin boundaries and audit visibility", "Privilege confusion and policy mismatch"],
+          ["Stage 2", "CAD parsing hardening for ICOMM + KANCOMM", "Failed incident creation/update on malformed dispatch mail"],
+          ["Stage 3", "Calendar/events buildout + command calendar UX", "No shared events platform for standard users"],
+          ["Stage 4", "Mapping markers, takeover defaults, OOS visibility", "Operational map context remains placeholder-level"],
+          ["Stage 5", "Apparatus inspections/inventory/work orders", "No structured maintenance lifecycle or analytics"],
+          ["Stage 6", "Low-risk typo/copy cleanup", "Terminology and quality debt persists"],
+        ]}
+      />
+      <Callout tone="warning" title="Approval gates before coding starts">
+        Any Prisma schema changes, migrations, or authentication/authorization logic changes require explicit user approval before implementation.
+      </Callout>
+    </Stack>
+  );
+}
+
+function Touchpoints() {
+  return (
+    <Stack gap={12}>
+      <H2>Exact code touchpoints by area</H2>
+      <Table headers={["Area", "Primary files", "Why these files"]} rows={touchpoints} striped />
+    </Stack>
+  );
+}
+
+function Decisions() {
+  return (
+    <Stack gap={12}>
+      <H2>Decided</H2>
+      <Table headers={["Topic", "Decision"]} rows={decided} striped />
+      <H2>Still open</H2>
+      <Table headers={["Topic", "Question"]} rows={stillOpen} striped />
+    </Stack>
+  );
+}
+
+function Safety() {
+  return (
+    <Stack gap={12}>
+      <H2>Data safety and execution contract reminders</H2>
+      <Table
+        headers={["Rule", "Execution note"]}
+        rows={[
+          ["Tenant isolation", "Every query and write must remain tenant-scoped end-to-end."],
+          ["Auth and roles", "Do not alter auth or authorization behavior without explicit approval."],
+          ["Schema controls", "Do not modify Prisma schema or migrations without explicit approval."],
+          ["Secrets", "Do not store auth secrets in DepartmentDetails.payloadJson."],
+          ["Demo tenant policy", "Demo remains persistent; no automatic reset behavior."],
+          ["Time formatting", "All new and edited time input/output remains 24-hour format app-wide."],
+          ["Verification", "After each implementation batch: run npm run lint; if app/server code changed, run npm run build."],
+        ]}
+        striped
+      />
+    </Stack>
+  );
+}
+
+function NowVsLater() {
+  return (
+    <Stack gap={12}>
+      <H2>Now vs Later</H2>
+      <Table
+        headers={["Now (this plan execution sequence)", "Later (explicitly deferred)"]}
+        rows={[
+          ["Stage 0 scheduling/trades stabilization", "Event audience alerts tied to group membership (after groups module exists)"],
+          ["Stage 1 superadmin visibility/audit boundary alignment", "Any broader role-system redesign beyond requested policy decisions"],
+          ["Stage 2 CAD create/update + KANCOMM compatibility", "Schema-backed parsing profile catalog unless explicitly approved"],
+          ["Stage 3 events core and display board behavior", "Large display-board redesigns outside event/calendar scope"],
+          ["Stage 4 baseline markers/takeover defaults/OOS visibility", "Advanced GIS integrations and external map-service coupling"],
+          ["Stage 6 typo/copy corrections", "Additional unrelated copy cleanup outside requested backlog"],
+        ]}
+        striped
+      />
+    </Stack>
+  );
+}
+
+export default function Plan() {
+  const theme = useHostTheme();
+  const tabs = [
+    "Start here",
+    "Stage 0",
+    "Stage 1",
+    "Stage 2",
+    "Stage 3",
+    "Stage 4",
+    "Stage 5",
+    "Stage 6",
+    "Code touchpoints",
+    "Decisions",
+    "Data safety",
+    "Now vs Later",
+  ] as const;
+  type Tab = (typeof tabs)[number];
+  const [tab, setTab] = useState<Tab>("Start here");
+  const stageFor: Record<string, string> = {
+    "Stage 0": "0",
+    "Stage 1": "1",
+    "Stage 2": "2",
+    "Stage 3": "3",
+    "Stage 4": "4",
+    "Stage 5": "5",
+    "Stage 6": "6",
+  };
+  const stage = stages.find((s) => s.id === stageFor[tab]);
+
+  return (
+    <Stack
+      gap={18}
+      style={{
+        maxWidth: 1100,
+        margin: "0 auto",
+        padding: "28px 24px 64px",
+        background: theme.bg.editor,
+      }}
+    >
+      <Stack gap={6}>
+        <Text size="small" tone="tertiary">
+          Updated Dec 6, 2026 - planning-only handoff artifact for backlog integration
+        </Text>
+        <H1>Fire Ultimate - backlog integration execution plan</H1>
+      </Stack>
+
+      <Row gap={6} wrap>
+        {tabs.map((t) => (
+          <Pill key={t} active={t === tab} onClick={() => setTab(t)}>
+            {t}
+          </Pill>
+        ))}
+      </Row>
+      <Divider />
+
+      {tab === "Start here" && <StartHere />}
+      {stage ? (
+        <Stack gap={10}>
+          <H2>{stage.name}</H2>
+          <Text tone="secondary">{stage.summary}</Text>
+          {stage.steps.map((s) => (
+            <StepCard key={s.n} s={s} />
+          ))}
+        </Stack>
+      ) : null}
+      {tab === "Code touchpoints" && <Touchpoints />}
+      {tab === "Decisions" && <Decisions />}
+      {tab === "Data safety" && <Safety />}
+      {tab === "Now vs Later" && <NowVsLater />}
+    </Stack>
+  );
+}
