@@ -443,6 +443,7 @@ Use this section as the high-level backlog pointer. Track detailed deferred/futu
 - **Groups:** only admins create, rename, delete and set permissions on groups. Group Leaders only add and remove members.
 - **Messaging:** full group conversations; in-app alerts; email through Resend; texts through a Fire Ultimate Twilio account with one number per department, a monthly limit per department, and quiet hours.
 - **Personnel details table:** approved (phone, email, first and last name, personnel ID, EMS level and license).
+  - **2026-12-06 as built (Stage 1, `feature/demo-modules`):** table `PersonnelDetails`, migration `20261202100000_add_personnel_details` (not yet applied to staging). Routes in `server/modules/personnel.mjs`. The display full name in `userFullNames` stays the name the schedule and Kelly rotations use; first and last name fill it, and there is no backfill script (names are split when read). CSV import never renames an existing account. EMS charts get member names and levels only; license numbers go to `users.manage` or `ems.manage`. The audit log records which personnel fields changed, never the values.
 - **Schema:** five migrations are planned, one per stage. Each is shown to the user and applied to staging before its code merges.
 
 Primary routes to scope first:

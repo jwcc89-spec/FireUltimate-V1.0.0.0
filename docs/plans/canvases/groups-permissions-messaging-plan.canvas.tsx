@@ -31,14 +31,14 @@ const stages: StageDef[] = [
         who: "Agent (docs) and operator (vendor accounts).",
         agent: "Auto",
         done: "Done December 6, 2026. Operator finished the Twilio A2P campaign submission, Resend, and Render staging env vars. Public Privacy Policy, Terms & Conditions, and text alert sign-up pages are live on fireultimatehq.com (website/ folder, Cloudflare Pages) and on staging (public/)." },
-      { n: "1", title: "Personnel details: phone, email, names, IDs, EMS license", status: "Next",
+      { n: "1", title: "Personnel details: phone, email, names, IDs, EMS license", status: "Updated",
         problem: "The User table has only username, role, and password. Settings > Profile shows a made-up email and phone that are never saved.",
         why: "Email and text alerts need a real, confirmed address for each person. The operator already decided (2026-11-29) that person fields live in Personnel Management > Users.",
-        fix: "New PersonnelDetails table (userId unique, firstName, lastName, personnelId, email, phone in E.164, phoneVerifiedAt, emsLevel, emsLicenseNumber, emsLicenseExpiresOn, detailsJson). Migration 20261202100000_add_personnel_details. Routes GET /api/personnel and PATCH /api/personnel/:userId (users.manage), PATCH /api/personnel/me (own phone and email only). Backfill script splits userFullNames at the last space (safe to rerun, run by hand). CSV upload in Personnel Management: existing username updates, new rows open Multi-Add. EMS Crew Roster reads and writes the same level and license fields; license numbers only go to users.manage or ems.manage.",
-        files: ["prisma/schema.prisma", "prisma/migrations/20261202100000_add_personnel_details/", "server/modules/personnel.mjs (new) + registerModuleRoutes.mjs", "server/auth/permissions.mjs (route lines)", "src/pages/personnel/PersonnelDetailsPanel.tsx (new)", "src/App.tsx — DepartmentDetailsPage mode=personnelManagement, ProfileManagementPage", "scripts/personnel-backfill-names.ts (new)"],
-        who: "Agent; operator applies the migration to staging Neon after a backup.",
+        fix: "As built (December 6, commits f6e3c11, 738c931, c532058 on feature/demo-modules): new PersonnelDetails table (userId unique, firstName, lastName, personnelId, email, phone in E.164, phoneVerifiedAt, emsLevel, emsLicenseNumber, emsLicenseExpiresOn, detailsJson). Migration 20261202100000_add_personnel_details. Routes: GET /api/personnel (users.manage sees everything; ems.manage sees names and EMS fields only), GET/PATCH /api/personnel/me (own name, email, phone only), PATCH /api/personnel/:userId (users.manage), PATCH /api/personnel/:userId/ems (ems.manage), POST /api/personnel/import (users.manage, up to 500 rows). The audit log records which fields changed, never the values. Changing a phone clears its confirmation. No backfill script: first and last name are split from the full name when read and stored the next time someone saves. The full name stays the name the schedule and Kelly rotations use. The user form's First and Last Name fill it, so renames still go through the existing rename code. Personnel Management > Users: First/Last Name, Personnel ID, Email, Mobile Phone, EMS level, license number and expiration in the user form; Email and Mobile Phone columns; Upload CSV (template, preview, update existing, send new rows to Multi-Add). CSV import never renames an existing account. Settings > Profile saves real first/last name, email and mobile phone. EMS Settings > Crew Roster has a Department members table that edits the same EMS fields; charts fill the crew level from it (names and levels only, never license numbers).",
+        files: ["prisma/schema.prisma", "prisma/migrations/20261202100000_add_personnel_details/", "server/modules/personnel.mjs + personnel.test.mjs (new) + registerModuleRoutes.mjs", "server/modules/ems.mjs (memberLevels)", "server/auth/permissions.mjs (route lines)", "src/api/personnel.ts (new)", "src/pages/personnel/PersonnelDetailsFields.tsx, PersonnelCsvImport.tsx, personnelForm.ts (new)", "src/App.tsx — DepartmentDetailsPage mode=personnelManagement, ProfileManagementPage", "src/pages/ems/EmsSettingsPage.tsx, EmsFields.tsx, src/api/ems.ts"],
+        who: "Agent; operator applies the migration to staging Neon after a backup, then the agent merges into staging.",
         agent: "Claude Opus for schema, routes, backfill. Composer for the CSV upload and form UI.",
-        done: "Operator edits Tim's phone and email in Personnel Management, sees them on Settings > Profile, and Tim can change his own there." },
+        done: "Built and tested locally (fresh Postgres, migration applied, API and browser checks). Waiting on: operator backup + migration on staging Neon, merge into staging, operator click check. Done when the operator edits Tim's phone and email in Personnel Management, sees them on Settings > Profile, and Tim can change his own there." },
     ],
   },
   {
@@ -203,6 +203,10 @@ const decided: string[][] = [
   ["2026-11-30", "Alerts", "Quiet hours in version 1; urgent alerts can break through."],
   ["2026-12-05", "Branch", "Work on feature/demo-modules and merge each finished stage into submenu/neris-golive-cifpd for staging tests."],
   ["2026-11-30", "Plan choice", "A Group Leader cannot add members to a group whose permissions the Leader lacks."],
+  ["2026-12-06", "Personnel", "No name backfill script: first/last name are split from the full name when read and saved the next time someone saves. The full name stays the source of truth for the schedule."],
+  ["2026-12-06", "Personnel", "CSV upload fills only filled cells and never renames an existing account; new people go through Multi-Add."],
+  ["2026-12-06", "Personnel", "EMS charts get member names and levels only; license numbers go to users.manage or ems.manage."],
+  ["2026-12-06", "Branch", "Operator approved syncing the branches; staging and feature/demo-modules both matched at 6522f91 before Stage 1."],
   ["2026-12-05", "Texting", "Twilio brand is Wichtner Enterprises, LLC, doing business as Fire Ultimate. Business website fireultimatehq.com (website/ folder on Cloudflare Pages) hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stage 8 must use the exact consent text and HELP/STOP/START replies on sms-opt-in.html."],
   ["2026-11-30", "Plan choice", "Group conversations follow live membership. Staging stays in MESSAGING_MODE=log. Twilio webhooks are Later (no new public routes)."],
 ];
@@ -212,8 +216,8 @@ const stillOpen: string[][] = [
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
   ["Include the address in incident texts?", "Stage 9"],
-  ["Sync branches before Stage 1: staging has 13 commits feature/demo-modules lacks (scheduling, user delete, narrative fixes); feature/demo-modules has 5 (incident number format, plan docs). A test merge is clean. Operator yes needed.", "Before Stage 1"],
-  ["PR #51 (in-app copies of the legal pages) into main: merge now, or let it ride with the next staging release?", "Any time"],
+  ["Operator: back up staging Neon and apply migration 20261202100000 so Stage 1 can merge into staging.", "Stage 1"],
+  ["PR #51 is still open on GitHub, but its branch is deleted. Its in-app legal pages are on staging and reach main with the next staging release (fireultimatehq.com already serves the public copies). Close it?", "Any time"],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -273,7 +277,7 @@ function StartHere() {
       <Table
         headers={["Stages", "Area", "Main risk", "Best agent"]}
         rows={[
-          ["0–1", "Setup and personnel details", "Name backfill, license privacy", "Opus + Composer"],
+          ["0–1", "Setup and personnel details", "Full name stays the schedule's name, license privacy", "Opus + Composer"],
           ["2", "Access foundation", "Lockout or open data", "Opus"],
           ["3–6b", "Groups, Access page, Edit Access, gates, settings gears", "Missed gates", "Composer, Sonnet, Opus review"],
           ["7–9", "Notifications, texts, alert hooks", "Duplicate or surprise texts", "Opus + Composer"],
@@ -396,14 +400,14 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 0 done · Stage 1 is next</Text>
+        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 0 done · Stage 1 built, waiting on the staging migration</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
         Plan, docs, and handoff notes are on feature/demo-modules. The operator submitted the Twilio A2P campaign (brand Wichtner Enterprises, LLC, DBA Fire Ultimate) and set up Resend and Render. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stages 1 to 7 do not need Twilio approval, so work continues while it is reviewed.
       </Callout>
-      <Callout tone="warning" title="Branch check before Stage 1">
-        Staging (submenu/neris-golive-cifpd) has 13 commits that feature/demo-modules does not have (scheduling, user delete, narrative fixes), and feature/demo-modules has 5 that staging does not have (incident number format, plan docs). A test merge on December 6 was clean. Merge both ways, with the operator's yes, before Stage 1 edits src/App.tsx.
+      <Callout tone="warning" title="Stage 1 is built — staging migration first">
+        Personnel details are on feature/demo-modules. Order: operator backs up staging Neon → applies migration 20261202100000_add_personnel_details → agent merges into submenu/neris-golive-cifpd → operator click check. Stage 2 starts after the click check passes. The branches were synced (both at 6522f91) before Stage 1, and the three cursor/ branches are deleted.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
