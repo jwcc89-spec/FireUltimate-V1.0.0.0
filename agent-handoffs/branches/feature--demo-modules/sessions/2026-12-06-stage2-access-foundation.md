@@ -75,9 +75,10 @@
   - `server/modules/ems.test.mjs`
   - `server/modules/maintenance.test.mjs`
 
-## Operator follow-up before merge
-- Apply migration `20261203100000_add_groups_access` to staging Neon (SQL Editor) before merging code that depends on it.
-- Then run the staging click check focused on:
-  - existing permissions behavior unchanged for users/admin/subadmin/superadmin
-  - access catalog and grants routes
-  - Personnel/EMS/Dashboard/Permissions screens still honoring tenant isolation and expected visibility.
+## Final outcome (same session)
+- Operator applied migration `20261203100000_add_groups_access` in staging Neon SQL Editor.
+- PR #54 merged to `submenu/neris-golive-cifpd`.
+- Staging click checks passed:
+  - `/api/permissions` returns expected superadmin grants from the deployed Stage 2 code.
+  - `/api/access/catalog` and `/api/access/grants` are now available on staging after merge.
+- Process reminder for follow-up agents: provide beginner-friendly, click-by-click remote steps first (Neon/browser), and only include local-terminal steps when the operator asks for them.
