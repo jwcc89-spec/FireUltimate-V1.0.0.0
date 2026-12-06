@@ -13,6 +13,7 @@ import {
   type EmsListItemInput,
   type EmsLists,
 } from "../../api/ems";
+import { getPersonnel, savePersonnelEms, type PersonnelDetails } from "../../api/personnel";
 import { EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
@@ -284,12 +285,24 @@ export function EmsSettingsPage() {
   const year = String(new Date().getFullYear()).slice(-2);
   const capabilities = useMemo(() => fieldOptions({ key: "eResponse.07" }), []);
   const crewLevels = useMemo(() => fieldOptions({ key: "eCrew.02" }), []);
+  const [members, setMembers] = useState<PersonnelDetails[]>([]);
+  const [changedMemberIds, setChangedMemberIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     void getEmsSettings()
       .then((next) => setSettings({ ...next, hiddenFields: next.hiddenFields ?? [] }))
       .catch((loadError) => setError(errorText(loadError, "Could not load EMS settings.")));
+    void getPersonnel()
+      .then(setMembers)
+      .catch((loadError) => setError(errorText(loadError, "Could not load department members.")));
   }, []);
+
+  const changeMember = (userId: string, changes: Partial<PersonnelDetails>) => {
+    setMembers((previous) => previous.map((member) => (member.userId === userId ? { ...member, ...changes } : member)));
+    setChangedMemberIds((previous) => new Set(previous).add(userId));
+    setDirty(true);
+    setMessage("");
+  };
 
   const set = (changes: Partial<EmsAgencySettings>) => {
     setSettings((previous) => (previous ? { ...previous, ...changes } : previous));
@@ -302,6 +315,19 @@ export function EmsSettingsPage() {
     setSaving(true);
     setError("");
     try {
+      for (const member of members.filter((entry) => changedMemberIds.has(entry.userId))) {
+        const saved = await savePersonnelEms(member.userId, {
+          emsLevel: member.emsLevel ?? "",
+          emsLicenseNumber: member.emsLicenseNumber ?? "",
+          emsLicenseExpiresOn: member.emsLicenseExpiresOn ?? "",
+        });
+        setMembers((previous) => previous.map((entry) => (entry.userId === saved.userId ? saved : entry)));
+        setChangedMemberIds((previous) => {
+          const next = new Set(previous);
+          next.delete(saved.userId);
+          return next;
+        });
+      }
       setSettings(await saveEmsSettings(settings));
       setDirty(false);
       setMessage("Saved.");
@@ -435,7 +461,51 @@ export function EmsSettingsPage() {
           ) : null}
           {tab === "crew" ? (
             <div className="ems-settings-panel">
-              <p className="field-hint">Crew names offered on the Incident tab. License numbers are for the chart only; no passwords or secrets here.</p>
+              <h3>Department members</h3>
+              <p className="field-hint">
+                Everyone with an account. Level, license and expiration are the same fields shown in Admin Functions &gt; Personnel Management, and
+                the level fills in automatically when the member is added to a chart's crew.
+              </p>
+              <table className="ems-settings-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Level</th>
+                    <th>State License</th>
+                    <th>Expires</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="field-hint">No department members found.</td>
+                    </tr>
+                  ) : null}
+                  {members.map((member) => (
+                    <tr key={member.userId}>
+                      <td>{member.fullName || member.username}</td>
+                      <td>
+                        <select aria-label={`Level for ${member.fullName}`} value={member.emsLevel ?? ""} onChange={(event) => changeMember(member.userId, { emsLevel: event.target.value })}>
+                          <option value="">None</option>
+                          {crewLevels.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <input type="text" aria-label={`License for ${member.fullName}`} value={member.emsLicenseNumber ?? ""} maxLength={50} onChange={(event) => changeMember(member.userId, { emsLicenseNumber: event.target.value })} />
+                      </td>
+                      <td>
+                        <input type="date" aria-label={`License expiration for ${member.fullName}`} value={member.emsLicenseExpiresOn ?? ""} onChange={(event) => changeMember(member.userId, { emsLicenseExpiresOn: event.target.value })} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <h3>Other crew (no account)</h3>
+              <p className="field-hint">Mutual aid, students and others without an account. License numbers are for the chart only; no passwords or secrets here.</p>
               <table className="ems-settings-table">
                 <thead>
                   <tr>

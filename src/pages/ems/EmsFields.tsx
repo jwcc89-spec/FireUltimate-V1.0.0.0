@@ -425,7 +425,9 @@ export function CrewTable({ context }: { context: EmsFieldContext }) {
   const update = (id: string, changes: Partial<EmsRow>) =>
     write(rows.map((row) => (row.id === id ? ({ ...row, ...changes } as EmsRow) : row)));
   const pickPerson = (id: string, name: string) => {
-    const configured = context.settings?.crew.find((member) => member.name === name);
+    const configured =
+      context.settings?.crew.find((member) => member.name === name) ??
+      context.settings?.memberLevels?.find((member) => member.name === name);
     const row = rows.find((entry) => entry.id === id);
     update(id, {
       "eCrew.01": name,

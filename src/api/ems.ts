@@ -72,6 +72,8 @@ export interface EmsAgencySettings {
   reportNumberDigits: number;
   units: { unitId: string; callSign: string; capability: string }[];
   crew: { name: string; level: string; license: string }[];
+  /** Department members with an EMS level in Personnel Management (read-only; names and levels only). */
+  memberLevels?: { name: string; level: string }[];
   /** Optional fields the department turned off. Illinois-required fields always show. */
   hiddenFields: string[];
 }

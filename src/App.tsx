@@ -128,6 +128,25 @@ import {
 } from "./scheduleDomain";
 import { PersonnelTradesPage } from "./PersonnelTradesPage";
 import { MaintenancePage } from "./pages/maintenance/MaintenancePage";
+import { PersonnelDetailsFields } from "./pages/personnel/PersonnelDetailsFields";
+import {
+  EMPTY_PERSONNEL_DETAILS,
+  personnelDetailsProblem,
+  type PersonnelDetailsDraft,
+} from "./pages/personnel/personnelForm";
+import { PersonnelCsvImport } from "./pages/personnel/PersonnelCsvImport";
+import {
+  formatPhone,
+  getMyPersonnel,
+  getPersonnel,
+  importPersonnel,
+  joinName,
+  saveMyPersonnel,
+  savePersonnel,
+  splitFullName,
+  type PersonnelDetails,
+  type PersonnelImportRow,
+} from "./api/personnel";
 import { EquipmentListPage } from "./pages/maintenance/EquipmentListPage";
 import { ApparatusOverviewPage } from "./pages/maintenance/ApparatusOverviewPage";
 import { InspectionsPage } from "./pages/maintenance/InspectionsPage";
@@ -7073,6 +7092,10 @@ function DepartmentDetailsPage({
     username: "",
     password: "",
   });
+  const [userDetailsDraft, setUserDetailsDraft] = useState<PersonnelDetailsDraft>(EMPTY_PERSONNEL_DETAILS);
+  const [personnelDetailsByUserId, setPersonnelDetailsByUserId] = useState<Record<string, PersonnelDetails>>({});
+  const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
+  const [pendingCsvDetails, setPendingCsvDetails] = useState<PersonnelImportRow[]>([]);
   const [personnelEffectiveDate, setPersonnelEffectiveDate] = useState(() => toDateKey(new Date()));
   const [personnelBulkDraft, setPersonnelBulkDraft] = useState({
     shift: "",
@@ -7840,6 +7863,33 @@ function DepartmentDetailsPage({
   const isApparatusEditor = activeCollectionEditor === "apparatus";
   const isSchedulerApparatusEditor = activeCollectionEditor === "schedulerApparatus";
   const isUsersEditor = activeCollectionEditor === "personnel";
+  const loadPersonnelDetails = useCallback(async () => {
+    try {
+      const rows = await getPersonnel();
+      setPersonnelDetailsByUserId(Object.fromEntries(rows.map((row) => [row.userId, row])));
+    } catch {
+      setPersonnelDetailsByUserId({});
+    }
+  }, []);
+  useEffect(() => {
+    if (isUsersEditor) void loadPersonnelDetails();
+  }, [isUsersEditor, loadPersonnelDetails]);
+  const detailsDraftFor = (user: DepartmentUserRecord): PersonnelDetailsDraft => {
+    const saved = user.id ? personnelDetailsByUserId[user.id] : undefined;
+    const names = saved && joinName(saved.firstName, saved.lastName).toLowerCase() === user.name.trim().replace(/\s+/g, " ").toLowerCase()
+      ? { firstName: saved.firstName, lastName: saved.lastName }
+      : splitFullName(user.name);
+    return {
+      ...EMPTY_PERSONNEL_DETAILS,
+      ...names,
+      personnelId: saved?.personnelId ?? "",
+      email: saved?.email ?? "",
+      phone: formatPhone(saved?.phone),
+      emsLevel: saved?.emsLevel ?? "",
+      emsLicenseNumber: saved?.emsLicenseNumber ?? "",
+      emsLicenseExpiresOn: saved?.emsLicenseExpiresOn ?? "",
+    };
+  };
   const isSchedulerPersonnelEditor = activeCollectionEditor === "schedulerPersonnel";
   const personnelEditOriginal =
     isSchedulerPersonnelEditor && !isMultiEditMode && editingIndex !== null && editingIndex >= 0
@@ -8341,6 +8391,7 @@ function DepartmentDetailsPage({
         username: "",
         password: "",
       });
+      setUserDetailsDraft(EMPTY_PERSONNEL_DETAILS);
     }
     if (isSchedulerPersonnelEditor) {
       setPersonnelDraft({
@@ -8387,7 +8438,9 @@ function DepartmentDetailsPage({
         return;
       }
       if (isUsersEditor && userRecords[index]) {
-        setUserDraft(userRecords[index]!);
+        const user = userRecords[index]!;
+        setUserDraft(user);
+        setUserDetailsDraft(detailsDraftFor(user));
       }
       if (isSchedulerPersonnelEditor && personnelRecords[index]) {
         setPersonnelDraft(personnelRecords[index]!);
@@ -8632,7 +8685,13 @@ function DepartmentDetailsPage({
   const saveUserForm = async () => {
     const normalizedName = userDraft.name.trim();
     const normalizedUsername = userDraft.username.trim().toLowerCase();
-    if (!normalizedName) {
+    if (!normalizedName || !userDetailsDraft.firstName.trim()) {
+      setStatusMessage("First name is required.");
+      return;
+    }
+    const detailsProblem = personnelDetailsProblem(userDetailsDraft);
+    if (detailsProblem) {
+      setStatusMessage(detailsProblem);
       return;
     }
     const isNewUser = editingIndex === null;
@@ -8664,6 +8723,7 @@ function DepartmentDetailsPage({
     }
     const previousName = editingIndex !== null ? userRecords[editingIndex]?.name.trim() ?? "" : "";
     const userId = editingIndex !== null ? userRecords[editingIndex]?.id : undefined;
+    let savedUserId: string | undefined;
     try {
       if (isNewUser) {
         const res = await fetch("/api/users", {
@@ -8686,6 +8746,7 @@ function DepartmentDetailsPage({
           return;
         }
         const created = json.user!;
+        savedUserId = created.id;
         const nextUserRecords = [
           ...userRecords,
           {
@@ -8763,6 +8824,7 @@ function DepartmentDetailsPage({
           return;
         }
         const updated = json.user!;
+        savedUserId = updated.id;
         const nextUserRecords = userRecords.map((entry, index) =>
           index === editingIndex
             ? {
@@ -8815,6 +8877,22 @@ function DepartmentDetailsPage({
               entry.personnel.trim() === previousName ? { ...entry, personnel: normalizedName } : entry,
             ),
           );
+        }
+      }
+      if (savedUserId) {
+        try {
+          const saved = await savePersonnel(savedUserId, {
+            ...userDetailsDraft,
+            firstName: userDetailsDraft.firstName.trim(),
+            lastName: userDetailsDraft.lastName.trim(),
+          });
+          setPersonnelDetailsByUserId((previous) => ({ ...previous, [saved.userId]: saved }));
+        } catch (detailsError) {
+          setIsEntryFormOpen(false);
+          setStatusMessage(
+            `User saved, but the personnel details were not: ${detailsError instanceof Error ? detailsError.message : "network error"}`,
+          );
+          return;
         }
       }
       setIsEntryFormOpen(false);
@@ -9046,6 +9124,25 @@ function DepartmentDetailsPage({
       setMultiAddSuccess(`${createdRows.length} user(s) created.`);
       setStatusMessage(`${createdRows.length} user(s) created.`);
       setIsMultiAddOpen(false);
+    }
+    if (createdRows.length > 0 && pendingCsvDetails.length > 0) {
+      const createdNames = new Set(createdRows.map((row) => row.name.trim().toLowerCase()));
+      const rows = pendingCsvDetails
+        .filter((row) => createdNames.has(joinName(row.firstName ?? "", row.lastName ?? "").toLowerCase()))
+        .map((row) => ({ ...row, username: undefined }));
+      if (rows.length > 0) {
+        try {
+          const results = await importPersonnel(rows);
+          const saved = results.filter((result) => result.status === "updated").length;
+          setStatusMessage(`${createdRows.length} user(s) created. Details from the CSV saved for ${saved}.`);
+        } catch (importError) {
+          setStatusMessage(
+            `${createdRows.length} user(s) created, but the CSV details were not saved: ${importError instanceof Error ? importError.message : "network error"}`,
+          );
+        }
+        void loadPersonnelDetails();
+      }
+      if (failedRows.length === 0) setPendingCsvDetails([]);
     }
     setIsMultiAddingUsers(false);
   };
@@ -10090,6 +10187,15 @@ function DepartmentDetailsPage({
                       Multi-Add
                     </button>
                   ) : null}
+                  {isUsersEditor ? (
+                    <button
+                      type="button"
+                      className={`secondary-button compact-button ${isCsvImportOpen ? "department-toggle-active" : ""}`}
+                      onClick={() => setIsCsvImportOpen((previous) => !previous)}
+                    >
+                      Upload CSV
+                    </button>
+                  ) : null}
                   {isStationsEditor ? (
                     <button
                       type="button"
@@ -10108,6 +10214,26 @@ function DepartmentDetailsPage({
                 {isUsersEditor ? (
                   <div className="department-apparatus-list-wrapper">
                     {statusMessage ? <p className="save-message">{statusMessage}</p> : null}
+                    {isCsvImportOpen ? (
+                      <PersonnelCsvImport
+                        users={userRecords}
+                        onUpdated={() => void loadPersonnelDetails()}
+                        onNewRows={(rows) => {
+                          setPendingCsvDetails(rows);
+                          setMultiAddRows(
+                            rows.map((row) => ({
+                              firstName: row.firstName ?? "",
+                              lastName: row.lastName ?? "",
+                              userType: row.userType ?? "",
+                            })),
+                          );
+                          setMultiAddError("");
+                          setMultiAddSuccess("");
+                          setIsMultiAddOpen(true);
+                          setIsCsvImportOpen(false);
+                        }}
+                      />
+                    ) : null}
                     {isMultiAddOpen ? (
                       <div className="panel" style={{ marginBottom: "0.75rem" }}>
                         <div className="panel-header">
@@ -10329,6 +10455,8 @@ function DepartmentDetailsPage({
                           <col style={{ width: `${userTableColumnWidths.name}px` }} />
                           <col style={{ width: `${userTableColumnWidths.username}px` }} />
                           <col style={{ width: `${userTableColumnWidths.userType}px` }} />
+                          <col style={{ width: "220px" }} />
+                          <col style={{ width: "150px" }} />
                           <col style={{ width: "160px" }} />
                         </colgroup>
                         <thead>
@@ -10435,13 +10563,15 @@ function DepartmentDetailsPage({
                                 </span>
                               </div>
                             </th>
+                            <th>Email</th>
+                            <th>Mobile Phone</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
                           {sortedFilteredUserRows.length === 0 ? (
                             <tr>
-                              <td colSpan={4} className="department-apparatus-empty">
+                              <td colSpan={6} className="department-apparatus-empty">
                                 {userRecords.length === 0
                                   ? "No users. Click Add to create one."
                                   : "No users match the search."}
@@ -10470,6 +10600,16 @@ function DepartmentDetailsPage({
                                 </td>
                                 <td>
                                   <span className="department-apparatus-field">{user.userType || "—"}</span>
+                                </td>
+                                <td>
+                                  <span className="department-apparatus-field">
+                                    {(user.id && personnelDetailsByUserId[user.id]?.email) || "—"}
+                                  </span>
+                                </td>
+                                <td>
+                                  <span className="department-apparatus-field">
+                                    {(user.id && formatPhone(personnelDetailsByUserId[user.id]?.phone)) || "—"}
+                                  </span>
                                 </td>
                                 <td>
                                   <div className="department-editor-toolbar-actions">
@@ -13004,16 +13144,17 @@ function DepartmentDetailsPage({
             {isUsersEditor ? (
               <div className="department-edit-grid">
                 {statusMessage ? <p className="save-message">{statusMessage}</p> : null}
-                <label>
-                  User Full Name
-                  <input
-                    type="text"
-                    value={userDraft.name}
-                    onChange={(event) =>
-                      setUserDraft((previous) => ({ ...previous, name: event.target.value }))
+                <PersonnelDetailsFields
+                  part="names"
+                  draft={userDetailsDraft}
+                  onChange={(changes) => {
+                    const next = { ...userDetailsDraft, ...changes };
+                    setUserDetailsDraft(next);
+                    if (changes.firstName !== undefined || changes.lastName !== undefined) {
+                      setUserDraft((previous) => ({ ...previous, name: joinName(next.firstName, next.lastName) }));
                     }
-                  />
-                </label>
+                  }}
+                />
                 <label>
                   Username
                   <input
@@ -13059,6 +13200,11 @@ function DepartmentDetailsPage({
                     ))}
                   </select>
                 </label>
+                <PersonnelDetailsFields
+                  part="details"
+                  draft={userDetailsDraft}
+                  onChange={(changes) => setUserDetailsDraft((previous) => ({ ...previous, ...changes }))}
+                />
               </div>
             ) : null}
 
@@ -13940,9 +14086,13 @@ function CustomizationPage({
 function ProfileManagementPage({ username }: { username: string }) {
   const [accountUserId, setAccountUserId] = useState("");
   const [accountUsername, setAccountUsername] = useState(username);
-  const [fullName, setFullName] = useState("Command User");
-  const [email, setEmail] = useState("command@example.org");
-  const [phone, setPhone] = useState("(555) 555-0191");
+  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [savedPhone, setSavedPhone] = useState("");
+  const [phoneVerified, setPhoneVerified] = useState(false);
   const [message, setMessage] = useState("");
   const [profileError, setProfileError] = useState("");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -13977,9 +14127,21 @@ function ProfileManagementPage({ username }: { username: string }) {
         }
         setAccountUserId(matched.id);
         setAccountUsername(matched.username);
-        setFullName(String(matched.name ?? matched.username));
+        const accountName = String(matched.name ?? matched.username);
+        setFullName(accountName);
+        const names = splitFullName(accountName);
+        setFirstName(names.firstName);
+        setLastName(names.lastName);
+        const mine = await getMyPersonnel();
+        if (!isMounted) return;
+        setFirstName(mine.firstName);
+        setLastName(mine.lastName);
+        setEmail(mine.email ?? "");
+        setPhone(formatPhone(mine.phone));
+        setSavedPhone(mine.phone ?? "");
+        setPhoneVerified(Boolean(mine.phoneVerified));
       } catch {
-        // Keep defaults if profile lookup fails.
+        // Leave the fields blank if the profile lookup fails.
       }
     };
     void loadProfile();
@@ -13992,30 +14154,47 @@ function ProfileManagementPage({ username }: { username: string }) {
     event.preventDefault();
     setProfileError("");
     setMessage("");
-    const trimmedName = fullName.trim();
+    const trimmedName = joinName(firstName, lastName);
     if (!accountUserId) {
       setProfileError("Could not find the signed-in account. Log out and sign in again.");
       return;
     }
-    if (!trimmedName) {
-      setProfileError("Full Name is required.");
+    if (!firstName.trim()) {
+      setProfileError("First Name is required.");
+      return;
+    }
+    const detailsProblem = personnelDetailsProblem({ email, phone });
+    if (detailsProblem) {
+      setProfileError(detailsProblem);
       return;
     }
     setIsSavingProfile(true);
     try {
-      const response = await fetch(`/api/users/${accountUserId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmedName }),
-      });
-      const json = (await response.json()) as { ok?: boolean; message?: string };
-      if (!response.ok || !json?.ok) {
-        setProfileError(json?.message ?? "Unable to save profile.");
-        return;
+      if (trimmedName !== fullName.trim()) {
+        const response = await fetch(`/api/users/${accountUserId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: trimmedName }),
+        });
+        const json = (await response.json()) as { ok?: boolean; message?: string };
+        if (!response.ok || !json?.ok) {
+          setProfileError(json?.message ?? "Unable to save profile.");
+          return;
+        }
+        setFullName(trimmedName);
       }
+      const saved = await saveMyPersonnel({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+      });
+      setPhone(formatPhone(saved.phone));
+      setSavedPhone(saved.phone ?? "");
+      setPhoneVerified(Boolean(saved.phoneVerified));
       setMessage("Profile saved.");
-    } catch {
-      setProfileError("Unable to reach profile service.");
+    } catch (saveError) {
+      setProfileError(saveError instanceof Error ? saveError.message : "Unable to reach profile service.");
     } finally {
       setIsSavingProfile(false);
     }
@@ -14096,12 +14275,22 @@ function ProfileManagementPage({ username }: { username: string }) {
       <section className="panel-grid">
         <article className="panel">
           <form className="settings-form" onSubmit={handleSave}>
-            <label htmlFor="full-name">Full Name</label>
+            <label htmlFor="profile-first-name">First Name</label>
             <input
-              id="full-name"
+              id="profile-first-name"
               type="text"
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
+              maxLength={100}
+              value={firstName}
+              onChange={(event) => setFirstName(event.target.value)}
+            />
+
+            <label htmlFor="profile-last-name">Last Name</label>
+            <input
+              id="profile-last-name"
+              type="text"
+              maxLength={100}
+              value={lastName}
+              onChange={(event) => setLastName(event.target.value)}
             />
 
             <label htmlFor="profile-email">Email Address</label>
@@ -14112,13 +14301,22 @@ function ProfileManagementPage({ username }: { username: string }) {
               onChange={(event) => setEmail(event.target.value)}
             />
 
-            <label htmlFor="profile-phone">Phone Number</label>
+            <label htmlFor="profile-phone">Mobile Phone</label>
             <input
               id="profile-phone"
               type="tel"
+              maxLength={30}
+              placeholder="(815) 555-0142"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
             />
+            {savedPhone ? (
+              <small className="field-hint">
+                {phoneVerified
+                  ? "Confirmed for text alerts."
+                  : "Not confirmed yet. Text alerts (coming soon) will ask you to confirm this number with a code."}
+              </small>
+            ) : null}
 
             <button type="submit" className="primary-button" disabled={isSavingProfile}>
               {isSavingProfile ? "Saving..." : "Save Profile"}
