@@ -31,21 +31,21 @@ const stages: StageDef[] = [
         who: "Agent (docs) and operator (vendor accounts).",
         agent: "Auto",
         done: "Done December 6, 2026. Operator finished the Twilio A2P campaign submission, Resend, and Render staging env vars. Public Privacy Policy, Terms & Conditions, and text alert sign-up pages are live on fireultimatehq.com (website/ folder, Cloudflare Pages) and on staging (public/)." },
-      { n: "1", title: "Personnel details: phone, email, names, IDs, EMS license", status: "Updated",
+      { n: "1", title: "Personnel details: phone, email, names, IDs, EMS license", status: "Done",
         problem: "The User table has only username, role, and password. Settings > Profile shows a made-up email and phone that are never saved.",
         why: "Email and text alerts need a real, confirmed address for each person. The operator already decided (2026-11-29) that person fields live in Personnel Management > Users.",
         fix: "As built (December 6, commits f6e3c11, 738c931, c532058 on feature/demo-modules): new PersonnelDetails table (userId unique, firstName, lastName, personnelId, email, phone in E.164, phoneVerifiedAt, emsLevel, emsLicenseNumber, emsLicenseExpiresOn, detailsJson). Migration 20261202100000_add_personnel_details. Routes: GET /api/personnel (users.manage sees everything; ems.manage sees names and EMS fields only), GET/PATCH /api/personnel/me (own name, email, phone only), PATCH /api/personnel/:userId (users.manage), PATCH /api/personnel/:userId/ems (ems.manage), POST /api/personnel/import (users.manage, up to 500 rows). The audit log records which fields changed, never the values. Changing a phone clears its confirmation. No backfill script: first and last name are split from the full name when read and stored the next time someone saves. The full name stays the name the schedule and Kelly rotations use. The user form's First and Last Name fill it, so renames still go through the existing rename code. Personnel Management > Users: First/Last Name, Personnel ID, Email, Mobile Phone, EMS level, license number and expiration in the user form; Email and Mobile Phone columns; Upload CSV (template, preview, update existing, send new rows to Multi-Add). CSV import never renames an existing account. Settings > Profile saves real first/last name, email and mobile phone. EMS Settings > Crew Roster has a Department members table that edits the same EMS fields; charts fill the crew level from it (names and levels only, never license numbers).",
         files: ["prisma/schema.prisma", "prisma/migrations/20261202100000_add_personnel_details/", "server/modules/personnel.mjs + personnel.test.mjs (new) + registerModuleRoutes.mjs", "server/modules/ems.mjs (memberLevels)", "server/auth/permissions.mjs (route lines)", "src/api/personnel.ts (new)", "src/pages/personnel/PersonnelDetailsFields.tsx, PersonnelCsvImport.tsx, personnelForm.ts (new)", "src/App.tsx — DepartmentDetailsPage mode=personnelManagement, ProfileManagementPage", "src/pages/ems/EmsSettingsPage.tsx, EmsFields.tsx, src/api/ems.ts"],
         who: "Agent; operator applies the migration to staging Neon after a backup, then the agent merges into staging.",
         agent: "Claude Opus for schema, routes, backfill. Composer for the CSV upload and form UI.",
-        done: "Built and tested locally (fresh Postgres, migration applied, API and browser checks). Operator applied the migration to staging Neon (SQL Editor, after a backup branch) on December 6; merged into staging at d252a63. Click check round 1 found a rename bug (older than Stage 1), an empty Audit Logs page for accounts, and layout items; all fixed and merged (commits 0e29075, 8231fdc, no migration). Waiting on the operator's re-check. Done when the operator edits Tim's phone and email in Personnel Management, sees them on Settings > Profile, and Tim can change his own there." },
+        done: "Done December 6, 2026. Built and tested locally (fresh Postgres, migration applied, API and browser checks). Operator applied the migration to staging Neon (SQL Editor, after a backup branch); merged into staging at d252a63. Click check round 1 found a rename bug (older than Stage 1), an empty Audit Logs page for accounts, and layout items; all fixed and merged (commits 0e29075, 8231fdc, no migration). Re-check passed and the Kenny Baier repair flow completed on staging." },
     ],
   },
   {
     id: "access", name: "Access — groups, sectioned permissions, Edit Access mode, settings gears",
     summary: "Keep each permission's lowest role as the base, add Allow/Deny for groups and people, organize the Access page by section, and let a superadmin grant access right on the screen.",
     steps: [
-      { n: "2", title: "Access foundation on the server (riskiest stage)",
+      { n: "2", title: "Access foundation on the server (riskiest stage)", status: "Next",
         problem: "Every permission check compares a role against one minimum role. There is no way to grant a group or a single person.",
         why: "Groups need to carry admin powers for certain areas (for example the Maintenance group managing maintenance).",
         fix: "New server/auth/accessCatalog.mjs: every key with label, section, kind (page-view, page-edit, feature, action), minimumRole, optional inherits. The 33 existing keys keep their names so RolePermission rows still work. New server/auth/access.mjs: resolveAccess() cached on request.access, hasPermission(request, key). Order: superadmin → yes; person Deny → no; person Allow → yes; any group Deny → no; any group Allow → yes; else role vs minimum. Replace every minimumRoleFor + roleLevel pair (neris-proxy.mjs middleware, moduleHelpers.mjs canManage, policies.mjs, ems.mjs, dashboard.mjs). Migration 20261203100000_add_groups_access (Group, GroupMember, AccessGrant). Routes GET /api/access/catalog, GET/PUT /api/access/grants, GET /api/permissions returns effective grants + canEditAccess. Fix client roleFromServer so subadmin is kept. New src/access/AccessProvider.tsx; useMyPermissions keeps its signature.",
@@ -209,6 +209,8 @@ const decided: string[][] = [
   ["2026-12-06", "Personnel", "A display-name change renames the person in Schedule Settings, Kelly rotations and every saved schedule day (all dates), unless another account already has that name."],
   ["2026-12-06", "Personnel", "CSV rows whose Username and name point to different people are skipped as 'Fix needed'; a name shared by two accounts needs the Username."],
   ["2026-12-06", "Branch", "Operator approved syncing the branches; staging and feature/demo-modules both matched at 6522f91 before Stage 1."],
+  ["2026-12-06", "EMS", "Agency custom fields and crew-from-schedule are equal priority and can be built in the same wave."],
+  ["2026-12-06", "PR #51", "Close PR #51. (Its branch was already deleted; legal pages are already in staging and on fireultimatehq.com.)"],
   ["2026-12-05", "Texting", "Twilio brand is Wichtner Enterprises, LLC, doing business as Fire Ultimate. Business website fireultimatehq.com (website/ folder on Cloudflare Pages) hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stage 8 must use the exact consent text and HELP/STOP/START replies on sms-opt-in.html."],
   ["2026-11-30", "Plan choice", "Group conversations follow live membership. Staging stays in MESSAGING_MODE=log. Twilio webhooks are Later (no new public routes)."],
 ];
@@ -218,8 +220,6 @@ const stillOpen: string[][] = [
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
   ["Include the address in incident texts?", "Stage 9"],
-  ["Operator: re-check Stage 1 on staging after the December 6 fixes, and repair Kenny Baier's name (rename back, then forward).", "Stage 1"],
-  ["PR #51 is still open on GitHub, but its branch is deleted. Its in-app legal pages are on staging and reach main with the next staging release (fireultimatehq.com already serves the public copies). Close it?", "Any time"],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -402,14 +402,14 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 0 done · Stage 1 on staging with round-1 fixes, waiting on the re-check</Text>
+        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 1 passed on staging · Stage 2 is next</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
         Plan, docs, and handoff notes are on feature/demo-modules. The operator submitted the Twilio A2P campaign (brand Wichtner Enterprises, LLC, DBA Fire Ultimate) and set up Resend and Render. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stages 1 to 7 do not need Twilio approval, so work continues while it is reviewed.
       </Callout>
-      <Callout tone="warning" title="Stage 1 is on staging — re-check next">
-        Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) are on submenu/neris-golive-cifpd. Stage 2 starts after the operator's re-check passes. Production needs the same migration before this code reaches main.
+      <Callout tone="success" title="Stage 1 passed on staging">
+        Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) passed the re-check on submenu/neris-golive-cifpd. Stage 2 starts now. Production needs the same migration before this code reaches main.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
