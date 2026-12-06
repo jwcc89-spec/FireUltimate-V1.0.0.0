@@ -78,4 +78,4 @@
 - Stage 4: replace RolePermissionsPanel with sectioned Access settings UI + group/person drawer.
 
 ## Commit / push
-- Commit: _pending in this session note until commit step runs_
+- Commit: `6512808` (Stage 3 manage groups page and group access routes)
