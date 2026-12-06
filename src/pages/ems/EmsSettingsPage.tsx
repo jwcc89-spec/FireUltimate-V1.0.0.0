@@ -16,6 +16,7 @@ import {
 import { getPersonnel, savePersonnelEms, type PersonnelDetails } from "../../api/personnel";
 import { capabilityForUnitType, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
 import { useModuleLookups } from "../../moduleLookups";
+import { getNerisValueOptions } from "../../nerisMetadata";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
@@ -287,6 +288,10 @@ export function EmsSettingsPage() {
   const capabilities = useMemo(() => fieldOptions({ key: "eResponse.07" }), []);
   const crewLevels = useMemo(() => fieldOptions({ key: "eCrew.02" }), []);
   const lookups = useModuleLookups();
+  const unitTypeLabels = useMemo(
+    () => new Map(getNerisValueOptions("unit_type").map((option) => [option.value, option.label])),
+    [],
+  );
   const [members, setMembers] = useState<PersonnelDetails[]>([]);
   const [changedMemberIds, setChangedMemberIds] = useState<Set<string>>(() => new Set());
 
@@ -472,7 +477,7 @@ export function EmsSettingsPage() {
                         {row.unitId}
                         {row.removed ? <span className="ems-settings-tag">Not in Department Apparatus</span> : null}
                       </td>
-                      <td>{row.unitType || "—"}</td>
+                      <td>{unitTypeLabels.get(row.unitType) ?? (row.unitType || "—")}</td>
                       <td>
                         <input type="text" aria-label={`Call sign for ${row.unitId}`} value={row.callSign} maxLength={50} placeholder={row.unitId} onChange={(event) => changeUnit(row.unitId, { callSign: event.target.value })} />
                       </td>
