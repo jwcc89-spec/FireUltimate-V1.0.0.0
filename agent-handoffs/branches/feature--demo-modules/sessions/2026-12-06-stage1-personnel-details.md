@@ -32,5 +32,6 @@
 - Browser check (local): all eight steps passed (user form, columns, CSV preview/update/Multi-Add, Profile, EMS Crew Roster, regular user's Profile and access denied).
 
 ## Open
-- Operator: Neon backup, `migrate deploy` on staging, then the agent merges into staging and the operator runs the click check (in the chat reply).
+- Done: operator made backup branch `backup-2026-12-06-personnel-details` and applied the migration in the Neon SQL Editor (CREATE TABLE + `_prisma_migrations` insert with checksum `a34abb40…f419`, one transaction; tested locally first, `migrate status` then reports up to date). Agent fast-forwarded staging to `d252a63`.
+- Operator click check on staging (12 steps in the chat reply).
 - Cosmetic, existing before Stage 1: the user form's status message is green for errors too and sits inside the form grid.

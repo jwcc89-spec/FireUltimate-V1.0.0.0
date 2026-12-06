@@ -38,7 +38,7 @@ const stages: StageDef[] = [
         files: ["prisma/schema.prisma", "prisma/migrations/20261202100000_add_personnel_details/", "server/modules/personnel.mjs + personnel.test.mjs (new) + registerModuleRoutes.mjs", "server/modules/ems.mjs (memberLevels)", "server/auth/permissions.mjs (route lines)", "src/api/personnel.ts (new)", "src/pages/personnel/PersonnelDetailsFields.tsx, PersonnelCsvImport.tsx, personnelForm.ts (new)", "src/App.tsx — DepartmentDetailsPage mode=personnelManagement, ProfileManagementPage", "src/pages/ems/EmsSettingsPage.tsx, EmsFields.tsx, src/api/ems.ts"],
         who: "Agent; operator applies the migration to staging Neon after a backup, then the agent merges into staging.",
         agent: "Claude Opus for schema, routes, backfill. Composer for the CSV upload and form UI.",
-        done: "Built and tested locally (fresh Postgres, migration applied, API and browser checks). Waiting on: operator backup + migration on staging Neon, merge into staging, operator click check. Done when the operator edits Tim's phone and email in Personnel Management, sees them on Settings > Profile, and Tim can change his own there." },
+        done: "Built and tested locally (fresh Postgres, migration applied, API and browser checks). Operator applied the migration to staging Neon (SQL Editor, after a backup branch) on December 6; merged into staging at d252a63. Waiting on the operator click check. Done when the operator edits Tim's phone and email in Personnel Management, sees them on Settings > Profile, and Tim can change his own there." },
     ],
   },
   {
@@ -216,7 +216,7 @@ const stillOpen: string[][] = [
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
   ["Include the address in incident texts?", "Stage 9"],
-  ["Operator: back up staging Neon and apply migration 20261202100000 so Stage 1 can merge into staging.", "Stage 1"],
+  ["Operator: run the Stage 1 click check on staging (12 steps in the chat).", "Stage 1"],
   ["PR #51 is still open on GitHub, but its branch is deleted. Its in-app legal pages are on staging and reach main with the next staging release (fireultimatehq.com already serves the public copies). Close it?", "Any time"],
 ];
 
@@ -400,14 +400,14 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 0 done · Stage 1 built, waiting on the staging migration</Text>
+        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 0 done · Stage 1 on staging, waiting on the click check</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
         Plan, docs, and handoff notes are on feature/demo-modules. The operator submitted the Twilio A2P campaign (brand Wichtner Enterprises, LLC, DBA Fire Ultimate) and set up Resend and Render. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stages 1 to 7 do not need Twilio approval, so work continues while it is reviewed.
       </Callout>
-      <Callout tone="warning" title="Stage 1 is built — staging migration first">
-        Personnel details are on feature/demo-modules. Order: operator backs up staging Neon → applies migration 20261202100000_add_personnel_details → agent merges into submenu/neris-golive-cifpd → operator click check. Stage 2 starts after the click check passes. The branches were synced (both at 6522f91) before Stage 1, and the three cursor/ branches are deleted.
+      <Callout tone="warning" title="Stage 1 is on staging — click check next">
+        Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations) and Stage 1 is merged into submenu/neris-golive-cifpd (d252a63). Stage 2 starts after the operator's click check passes. Production needs the same migration before this code reaches main.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
