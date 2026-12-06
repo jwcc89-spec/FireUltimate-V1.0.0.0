@@ -3,7 +3,7 @@
  * Any signed-in member reads published policies. Acknowledging needs policies.acknowledge; writing,
  * publishing and assigning need policies.manage (permissionForRequest). Every query filters on request.tenant.id.
  */
-import { minimumRoleFor, roleLevel } from "../auth/permissions.mjs";
+import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { actorOf, formatDateOnly, fullNameFor, oneOf, parseDateOnly, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
 
@@ -30,8 +30,7 @@ function notFound(response, label) {
 }
 
 async function canManage(prisma, request) {
-  const minimum = await minimumRoleFor(prisma, request.tenant.id, "policies.manage");
-  return minimum != null && roleLevel(request.auth?.role) >= roleLevel(minimum);
+  return hasPermission(prisma, request, "policies.manage");
 }
 
 function userIdOf(request) {

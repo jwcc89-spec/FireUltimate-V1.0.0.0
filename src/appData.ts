@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { isAdminOrHigher } from "./roleHierarchy";
 
-export type UserRole = "superadmin" | "admin" | "user";
+export type UserRole = "superadmin" | "admin" | "subadmin" | "user";
 
 export type MainMenuId =
   | "dashboard"
