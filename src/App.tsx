@@ -2444,7 +2444,13 @@ function clearCachedDepartmentData(): void {
 
 function roleFromServer(role: string): UserRole {
   const normalized = role.trim().toLowerCase();
-  if (normalized === "superadmin" || normalized === "admin") return normalized;
+  if (
+    normalized === "superadmin" ||
+    normalized === "admin" ||
+    normalized === "subadmin"
+  ) {
+    return normalized;
+  }
   return "user";
 }
 
@@ -3611,7 +3617,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
               (submenu) =>
                 (isAdminOrHigher(session.role) || !submenu.adminOnly) &&
                 !(
-                  session.role === "user" &&
+                  !isAdminOrHigher(session.role) &&
                   !schedulerEnabled &&
                   submenu.path === "/personnel/schedule"
                 ),
@@ -3886,7 +3892,7 @@ function MenuDisplayCards({
         (submenu) =>
           (isAdminOrHigher(role) || !submenu.adminOnly) &&
           submenuVisibility[submenu.path] !== false &&
-          !(role === "user" && !schedulerEnabled && submenu.path === "/personnel/schedule"),
+          !(!isAdminOrHigher(role) && !schedulerEnabled && submenu.path === "/personnel/schedule"),
       ),
     [menu, role, schedulerEnabled, submenuVisibility],
   );
@@ -3899,7 +3905,7 @@ function MenuDisplayCards({
       getDisplayCardOptions(role).filter(
         (option) =>
           submenuVisibility[option.path] !== false &&
-          !(role === "user" && !schedulerEnabled && option.path === "/personnel/schedule"),
+          !(!isAdminOrHigher(role) && !schedulerEnabled && option.path === "/personnel/schedule"),
       ),
     [role, schedulerEnabled, submenuVisibility],
   );
@@ -14583,7 +14589,7 @@ function RouteResolver({
     (role !== "user" || readSchedulerEnabledFromDraft())
   ) {
     content = <Navigate to="/personnel/schedule" replace />;
-  } else if (role === "user" && isPathAdminOnly(path)) {
+  } else if (!isAdminOrHigher(role) && isPathAdminOnly(path)) {
     content = <Navigate to="/access-denied" replace />;
   } else if (path === "/dashboard") {
     content = <DashboardPage role={role} submenuVisibility={submenuVisibility} />;
@@ -14784,7 +14790,7 @@ function RouteResolver({
   } else if (path === "/admin-functions/personnel-management") {
     content = <DepartmentDetailsPage mode="personnelManagement" />;
   } else if (path === "/personnel/schedule") {
-    if (role === "user" && !readSchedulerEnabledFromDraft()) {
+    if (!isAdminOrHigher(role) && !readSchedulerEnabledFromDraft()) {
       content = <Navigate to="/dashboard" replace />;
     } else {
       content = <PersonnelSchedulePage />;

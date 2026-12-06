@@ -45,14 +45,14 @@ const stages: StageDef[] = [
     id: "access", name: "Access — groups, sectioned permissions, Edit Access mode, settings gears",
     summary: "Keep each permission's lowest role as the base, add Allow/Deny for groups and people, organize the Access page by section, and let a superadmin grant access right on the screen.",
     steps: [
-      { n: "2", title: "Access foundation on the server (riskiest stage)", status: "Next",
+      { n: "2", title: "Access foundation on the server (riskiest stage)", status: "Updated",
         problem: "Every permission check compares a role against one minimum role. There is no way to grant a group or a single person.",
         why: "Groups need to carry admin powers for certain areas (for example the Maintenance group managing maintenance).",
-        fix: "New server/auth/accessCatalog.mjs: every key with label, section, kind (page-view, page-edit, feature, action), minimumRole, optional inherits. The 33 existing keys keep their names so RolePermission rows still work. New server/auth/access.mjs: resolveAccess() cached on request.access, hasPermission(request, key). Order: superadmin → yes; person Deny → no; person Allow → yes; any group Deny → no; any group Allow → yes; else role vs minimum. Replace every minimumRoleFor + roleLevel pair (neris-proxy.mjs middleware, moduleHelpers.mjs canManage, policies.mjs, ems.mjs, dashboard.mjs). Migration 20261203100000_add_groups_access (Group, GroupMember, AccessGrant). Routes GET /api/access/catalog, GET/PUT /api/access/grants, GET /api/permissions returns effective grants + canEditAccess. Fix client roleFromServer so subadmin is kept. New src/access/AccessProvider.tsx; useMyPermissions keeps its signature.",
+        fix: "Built in this wave (December 6): new server/auth/accessCatalog.mjs with existing permission keys and metadata; new server/auth/access.mjs with resolveAccess() cached on request.access and hasPermission(). Precedence is superadmin → person deny → person allow → group deny → group allow → role minimum. Permission middleware and module permission checks now use hasPermission (neris-proxy.mjs, moduleHelpers.mjs, policies.mjs, ems.mjs, dashboard.mjs, personnel.mjs). Added routes GET /api/access/catalog, GET /api/access/grants, PUT /api/access/grants and updated GET /api/permissions to return effective grants + canEditAccess. Added migration 20261203100000_add_groups_access (Group, GroupMember, AccessGrant) and schema models. Added server/auth/access.test.mjs snapshot + precedence + tenant-isolation tests and wired it into npm test. Client roleFromServer now preserves subadmin and admin-only checks treat subadmin as non-admin.",
         files: ["server/auth/accessCatalog.mjs (new)", "server/auth/access.mjs (new)", "server/auth/access.test.mjs (new, add to npm test list)", "server/auth/permissions.mjs", "server/neris-proxy.mjs (permission middleware)", "server/modules/moduleHelpers.mjs, policies.mjs, ems.mjs, dashboard.mjs", "src/access/AccessProvider.tsx (new)", "src/useMyPermissions.ts", "src/App.tsx roleFromServer"],
         who: "Agent; operator applies the migration and runs the E2 click check.",
         agent: "Claude Opus (authorization — mistakes lock people out or open data).",
-        done: "Snapshot test proves every role has exactly today's access with no overrides. Staging behaves exactly as before." },
+        done: "Done when operator applies 20261203100000_add_groups_access to staging Neon, then staging click checks confirm behavior matches Stage 1 except new access endpoints." },
       { n: "3", title: "Manage Groups page",
         problem: "Admin Functions > Manage Groups is a placeholder (isBuilt: false).",
         why: "Groups organize members, receive alerts, join conversations, and can carry permissions.",
@@ -211,6 +211,7 @@ const decided: string[][] = [
   ["2026-12-06", "Branch", "Operator approved syncing the branches; staging and feature/demo-modules both matched at 6522f91 before Stage 1."],
   ["2026-12-06", "EMS", "Agency custom fields and crew-from-schedule are equal priority and can be built in the same wave."],
   ["2026-12-06", "PR #51", "Close PR #51. (Its branch was already deleted; legal pages are already in staging and on fireultimatehq.com.)"],
+  ["2026-12-06", "Access", "Stage 2 foundation implemented on feature/demo-modules (catalog/resolver/routes/migration/test). Operator applies migration 20261203100000_add_groups_access to staging Neon before merge."],
   ["2026-12-05", "Texting", "Twilio brand is Wichtner Enterprises, LLC, doing business as Fire Ultimate. Business website fireultimatehq.com (website/ folder on Cloudflare Pages) hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stage 8 must use the exact consent text and HELP/STOP/START replies on sms-opt-in.html."],
   ["2026-11-30", "Plan choice", "Group conversations follow live membership. Staging stays in MESSAGING_MODE=log. Twilio webhooks are Later (no new public routes)."],
 ];
@@ -402,7 +403,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 1 passed on staging · Stage 2 is next</Text>
+        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 1 passed on staging · Stage 2 foundation is in progress</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
@@ -410,6 +411,9 @@ export default function Plan() {
       </Callout>
       <Callout tone="success" title="Stage 1 passed on staging">
         Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) passed the re-check on submenu/neris-golive-cifpd. Stage 2 starts now. Production needs the same migration before this code reaches main.
+      </Callout>
+      <Callout tone="info" title="Stage 2 foundation implemented on feature branch">
+        Access catalog/resolver routes, Group/GroupMember/AccessGrant schema + migration 20261203100000_add_groups_access, and snapshot/precedence/tenant tests are in this branch. Before merge, the operator applies this migration to staging Neon and re-runs the click check.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

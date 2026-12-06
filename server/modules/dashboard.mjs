@@ -3,7 +3,7 @@
  * Any signed-in member saves or resets their own layout. Setting the department default needs
  * displays.manage (permissionForRequest). The summary only reads. Every query filters on request.tenant.id.
  */
-import { minimumRoleFor, roleLevel } from "../auth/permissions.mjs";
+import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { boardApparatus, boardDate, boardOnDuty } from "./displays.mjs";
 import { apparatusStatusFor, OPEN_STATUSES } from "./maintenance.mjs";
@@ -76,8 +76,7 @@ function storedLayout(row) {
 }
 
 async function canSetDefault(prisma, request) {
-  const minimum = await minimumRoleFor(prisma, request.tenant.id, "displays.manage");
-  return minimum != null && roleLevel(request.auth?.role) >= roleLevel(minimum);
+  return hasPermission(prisma, request, "displays.manage");
 }
 
 function userIdOf(request, response) {

@@ -4,7 +4,7 @@
  * Permissions are mapped in permissionForRequest: every /api/ems route needs ems.write; delete needs ems.review;
  * changing settings or lists needs ems.manage.
  */
-import { minimumRoleFor, roleLevel } from "../auth/permissions.mjs";
+import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
 import { buildNemsisXml } from "./emsNemsisXml.mjs";
@@ -263,8 +263,7 @@ async function reportNumberDigits(prisma, tenantId) {
 }
 
 async function canReview(prisma, request) {
-  const minimum = await minimumRoleFor(prisma, request.tenant.id, "ems.review");
-  return minimum != null && roleLevel(request.auth?.role) >= roleLevel(minimum);
+  return hasPermission(prisma, request, "ems.review");
 }
 
 async function logChange(prisma, tenantId, reportId, request, actor, fieldNames) {

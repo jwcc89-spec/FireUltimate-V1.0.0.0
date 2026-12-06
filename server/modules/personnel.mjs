@@ -9,7 +9,8 @@
  * - Each member: their own record; they may change only their own name, email and phone.
  * EMS charts get names and levels only (through /api/ems/settings), never license numbers.
  */
-import { minimumRoleFor, roleLevel, writeAccountAudit } from "../auth/permissions.mjs";
+import { hasPermission } from "../auth/access.mjs";
+import { writeAccountAudit } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { actorOf, formatDateOnly, parseDateOnly, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
 
@@ -149,8 +150,7 @@ async function fullNameMap(prisma, tenantId) {
 }
 
 async function holds(prisma, request, permission) {
-  const minimum = await minimumRoleFor(prisma, request.tenant.id, permission);
-  return minimum != null && roleLevel(request.auth?.role) >= roleLevel(minimum);
+  return hasPermission(prisma, request, permission);
 }
 
 async function readScope(prisma, request) {

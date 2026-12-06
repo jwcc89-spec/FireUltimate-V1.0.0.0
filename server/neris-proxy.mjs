@@ -69,8 +69,8 @@ import {
   PERMISSIONS,
   accountChangeError,
   canonicalRole,
-  isSelfNameOnlyUserPatch,
   loadPolicy,
+  isSelfNameOnlyUserPatch,
   minimumRoleFor,
   parseRole,
   permissionForRequest,
@@ -78,6 +78,8 @@ import {
   roleLevel,
   writeAccountAudit,
 } from "./auth/permissions.mjs";
+import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
+import { hasPermission, resolveAccess } from "./auth/access.mjs";
 import { tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
 import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
 import {
@@ -2041,9 +2043,7 @@ app.use(async (request, response, next) => {
       permission = null;
     }
     if (permission === "schedule.edit") {
-      const scheduleMinimum = await minimumRoleFor(prisma, request.tenant.id, permission);
-      const scheduleAllowed =
-        scheduleMinimum != null && roleLevel(request.auth.role) >= roleLevel(scheduleMinimum);
+      const scheduleAllowed = await hasPermission(prisma, request, permission);
       request.scheduleSelfServeOnly = !scheduleAllowed;
       next();
       return;
@@ -2052,8 +2052,7 @@ app.use(async (request, response, next) => {
       next();
       return;
     }
-    const minimumRole = await minimumRoleFor(prisma, request.tenant.id, permission);
-    const allowed = minimumRole != null && roleLevel(request.auth.role) >= roleLevel(minimumRole);
+    const allowed = await hasPermission(prisma, request, permission);
     if (!allowed) {
       response.status(403).json({
         ok: false,
@@ -2125,8 +2124,13 @@ app.get("/api/permissions", async (request, response) => {
       response.status(400).json({ ok: false, message: "Missing tenant context." });
       return;
     }
-    const { grants } = await loadPolicy(prisma, tenantId, request.auth.role);
-    response.json({ ok: true, role: canonicalRole(request.auth.role), grants });
+    const access = await resolveAccess(prisma, request);
+    response.json({
+      ok: true,
+      role: canonicalRole(request.auth.role),
+      grants: access.grants,
+      canEditAccess: access.canEditAccess,
+    });
   } catch (error) {
     response.status(500).json({
       ok: false,
@@ -2148,6 +2152,153 @@ app.get("/api/permissions/policy", async (request, response) => {
     response.status(500).json({
       ok: false,
       message: publicErrorMessage(error, "Could not load the permission list."),
+    });
+  }
+});
+
+app.get("/api/access/catalog", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const access = await resolveAccess(prisma, request);
+    response.json({
+      ok: true,
+      canEditAccess: access.canEditAccess,
+      data: ACCESS_CATALOG.map((item) => ({
+        key: item.key,
+        label: item.label,
+        section: item.section,
+        kind: item.kind,
+        inherits: item.inherits ?? "",
+        minimumRole: access.minimumRoles[item.key],
+        defaultMinimumRole: item.minimumRole,
+      })),
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not load access catalog."),
+    });
+  }
+});
+
+app.get("/api/access/grants", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const access = await resolveAccess(prisma, request);
+    if (!access.canEditAccess) {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can edit access grants." });
+      return;
+    }
+    const grants = await prisma.accessGrant.findMany({
+      where: { tenantId },
+      orderBy: [{ permission: "asc" }, { userId: "asc" }, { groupId: "asc" }],
+      select: { id: true, permission: true, effect: true, userId: true, groupId: true },
+    });
+    response.json({
+      ok: true,
+      data: grants.map((row) => ({
+        id: row.id,
+        permission: row.permission,
+        effect: row.effect,
+        userId: row.userId ?? "",
+        groupId: row.groupId ?? "",
+      })),
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not load access grants."),
+    });
+  }
+});
+
+app.put("/api/access/grants", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const access = await resolveAccess(prisma, request);
+    if (!access.canEditAccess) {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can edit access grants." });
+      return;
+    }
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const permission = trimValue(body.permission);
+    if (!ACCESS_CATALOG_BY_KEY.has(permission)) {
+      response.status(400).json({ ok: false, message: "Unknown permission." });
+      return;
+    }
+    const subjectType = trimValue(body.subjectType).toLowerCase();
+    const userId = subjectType === "user" ? trimValue(body.userId) : "";
+    const groupId = subjectType === "group" ? trimValue(body.groupId) : "";
+    if (!userId && !groupId) {
+      response.status(400).json({ ok: false, message: "Choose a person or a group." });
+      return;
+    }
+    if (userId && groupId) {
+      response.status(400).json({ ok: false, message: "Choose either a person or a group, not both." });
+      return;
+    }
+    if (userId) {
+      const user = await prisma.user.findFirst({ where: { id: userId, tenantId }, select: { id: true } });
+      if (!user) {
+        response.status(404).json({ ok: false, message: "That person was not found in this department." });
+        return;
+      }
+    }
+    if (groupId) {
+      const group = await prisma.group.findFirst({
+        where: { id: groupId, tenantId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!group) {
+        response.status(404).json({ ok: false, message: "That group was not found in this department." });
+        return;
+      }
+    }
+
+    const effect = trimValue(body.effect).toLowerCase();
+    if (!effect) {
+      await prisma.accessGrant.deleteMany({
+        where: { tenantId, permission, ...(userId ? { userId } : { groupId }) },
+      });
+      response.json({ ok: true, removed: true });
+      return;
+    }
+    if (effect !== "allow" && effect !== "deny") {
+      response.status(400).json({ ok: false, message: "Effect must be allow, deny, or blank to remove." });
+      return;
+    }
+
+    const actor = trimValue(request.auth?.username) || "system";
+    if (userId) {
+      await prisma.accessGrant.upsert({
+        where: { tenantId_permission_userId: { tenantId, permission, userId } },
+        update: { effect, updatedBy: actor },
+        create: { tenantId, permission, effect, userId, createdBy: actor, updatedBy: actor },
+      });
+    } else {
+      await prisma.accessGrant.upsert({
+        where: { tenantId_permission_groupId: { tenantId, permission, groupId } },
+        update: { effect, updatedBy: actor },
+        create: { tenantId, permission, effect, groupId, createdBy: actor, updatedBy: actor },
+      });
+    }
+    response.json({ ok: true });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not save the access grant."),
     });
   }
 });

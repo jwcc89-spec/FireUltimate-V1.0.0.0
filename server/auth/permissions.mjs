@@ -1,37 +1,11 @@
 /** Named actions and the lowest role allowed to do each one, until a department changes it. */
+import { ACCESS_CATALOG } from "./accessCatalog.mjs";
 
-export const PERMISSIONS = [
-  { key: "users.manage", label: "Manage accounts", minimumRole: "admin" },
-  { key: "settings.department", label: "Change department settings", minimumRole: "admin" },
-  { key: "incidents.view", label: "View incidents", minimumRole: "user" },
-  { key: "incidents.create", label: "Create or edit an incident by hand", minimumRole: "admin" },
-  { key: "incidents.delete", label: "Delete an incident", minimumRole: "admin" },
-  { key: "reports.edit", label: "Edit NERIS report drafts", minimumRole: "user" },
-  { key: "neris.export", label: "Send a NERIS report", minimumRole: "admin" },
-  { key: "neris.settings", label: "Change NERIS settings", minimumRole: "admin" },
-  { key: "neris.debug", label: "Use NERIS debug tools", minimumRole: "superadmin" },
-  { key: "billing.view", label: "View billing information", minimumRole: "admin" },
-  { key: "billing.submit", label: "Send a NERIS report for billing", minimumRole: "admin" },
-  { key: "billing.settings", label: "Change Fire Recovery settings", minimumRole: "admin" },
-  { key: "cad.rules", label: "Change CAD rules", minimumRole: "admin" },
-  { key: "cad.emails.view", label: "View CAD emails", minimumRole: "admin" },
-  { key: "schedule.edit", label: "Edit the schedule", minimumRole: "user" },
-  { key: "maintenance.submit", label: "Submit maintenance requests", minimumRole: "user" },
-  { key: "maintenance.manage", label: "Manage maintenance records, types and vendors", minimumRole: "admin" },
-  { key: "maps.manage", label: "Edit map markers and geofences", minimumRole: "admin" },
-  { key: "displays.manage", label: "Manage station displays and announcements", minimumRole: "admin" },
-  { key: "inventory.complete", label: "Complete checklists", minimumRole: "user" },
-  { key: "inventory.manage", label: "Build checklists and kits", minimumRole: "admin" },
-  { key: "policies.acknowledge", label: "Acknowledge policies and DTBs", minimumRole: "user" },
-  { key: "policies.manage", label: "Write, publish and assign policies", minimumRole: "admin" },
-  { key: "prevention.manage", label: "Manage properties, pre-plans and inspections", minimumRole: "admin" },
-  { key: "timesheets.submit", label: "Submit time entries", minimumRole: "user" },
-  { key: "timesheets.approve", label: "Approve timesheets", minimumRole: "admin" },
-  { key: "pay.view", label: "View wages and pay totals", minimumRole: "admin" },
-  { key: "ems.write", label: "View, create and edit EMS patient care reports", minimumRole: "user" },
-  { key: "ems.review", label: "Review, lock, unlock and delete EMS reports", minimumRole: "admin" },
-  { key: "ems.manage", label: "Change EMS settings and pick lists", minimumRole: "admin" },
-];
+export const PERMISSIONS = ACCESS_CATALOG.map((item) => ({
+  key: item.key,
+  label: item.label,
+  minimumRole: item.minimumRole,
+}));
 
 const PERMISSION_BY_KEY = new Map(PERMISSIONS.map((item) => [item.key, item]));
 
@@ -73,6 +47,8 @@ export function permissionForRequest(method, path, body) {
   if ((verb === "GET" || verb === "PUT") && route === "/api/permissions/policy") {
     return "settings.department";
   }
+  if (verb === "GET" && route === "/api/access/catalog") return "settings.department";
+  if ((verb === "GET" || verb === "PUT") && route === "/api/access/grants") return "settings.department";
   if (verb === "GET" && route === "/api/account-audit") return "users.manage";
 
   if (verb === "POST" && route === "/api/users") return "users.manage";

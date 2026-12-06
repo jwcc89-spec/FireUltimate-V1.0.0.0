@@ -1,5 +1,5 @@
 /** Small request and validation helpers shared by the maintenance, parts and inspection routes. */
-import { minimumRoleFor, roleLevel } from "../auth/permissions.mjs";
+import { hasPermission } from "../auth/access.mjs";
 import { PublicError, publicErrorMessage } from "../http/publicError.mjs";
 
 export function tenantIdOf(request, response) {
@@ -56,8 +56,7 @@ export function detailsOf(row) {
 }
 
 export async function canManage(prisma, request) {
-  const minimum = await minimumRoleFor(prisma, request.tenant.id, "maintenance.manage");
-  return minimum != null && roleLevel(request.auth?.role) >= roleLevel(minimum);
+  return hasPermission(prisma, request, "maintenance.manage");
 }
 
 export async function fullNameFor(prisma, tenantId, username) {
