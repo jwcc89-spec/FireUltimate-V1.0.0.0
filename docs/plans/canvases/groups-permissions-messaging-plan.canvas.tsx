@@ -30,7 +30,7 @@ const stages: StageDef[] = [
         files: ["docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx", "docs/plans/canvases/README.md", "docs/plans/task-2-multitenant-domain-plan.md", "docs/integrations.md", "docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md", ".env.server.example", "agent-handoffs/branches/feature--demo-modules/ACTIVE_CONTEXT.md + sessions/"],
         who: "Agent (docs) and operator (vendor accounts).",
         agent: "Auto",
-        done: "Agent part done December 5, 2026. Operator vendor sign-ups are in progress." },
+        done: "Done December 6, 2026. Operator finished the Twilio A2P campaign submission, Resend, and Render staging env vars. Public Privacy Policy, Terms & Conditions, and text alert sign-up pages are live on fireultimatehq.com (website/ folder, Cloudflare Pages) and on staging (public/)." },
       { n: "1", title: "Personnel details: phone, email, names, IDs, EMS license", status: "Next",
         problem: "The User table has only username, role, and password. Settings > Profile shows a made-up email and phone that are never saved.",
         why: "Email and text alerts need a real, confirmed address for each person. The operator already decided (2026-11-29) that person fields live in Personnel Management > Users.",
@@ -203,6 +203,7 @@ const decided: string[][] = [
   ["2026-11-30", "Alerts", "Quiet hours in version 1; urgent alerts can break through."],
   ["2026-12-05", "Branch", "Work on feature/demo-modules and merge each finished stage into submenu/neris-golive-cifpd for staging tests."],
   ["2026-11-30", "Plan choice", "A Group Leader cannot add members to a group whose permissions the Leader lacks."],
+  ["2026-12-05", "Texting", "Twilio brand is Wichtner Enterprises, LLC, doing business as Fire Ultimate. Business website fireultimatehq.com (website/ folder on Cloudflare Pages) hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stage 8 must use the exact consent text and HELP/STOP/START replies on sms-opt-in.html."],
   ["2026-11-30", "Plan choice", "Group conversations follow live membership. Staging stays in MESSAGING_MODE=log. Twilio webhooks are Later (no new public routes)."],
 ];
 
@@ -211,7 +212,8 @@ const stillOpen: string[][] = [
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
   ["Include the address in incident texts?", "Stage 9"],
-  ["feature/demo-modules is missing 13 scheduling commits that are on staging (Kelly trades, Schedule gear). Merge staging into feature/demo-modules before Stage 1?", "Before Stage 1"],
+  ["Sync branches before Stage 1: staging has 13 commits feature/demo-modules lacks (scheduling, user delete, narrative fixes); feature/demo-modules has 5 (incident number format, plan docs). A test merge is clean. Operator yes needed.", "Before Stage 1"],
+  ["PR #51 (in-app copies of the legal pages) into main: merge now, or let it ride with the next staging release?", "Any time"],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -394,14 +396,14 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 5, 2026 (Chicago) · Branch feature/demo-modules · Stage 0 done · Stage 1 is next</Text>
+        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 0 done · Stage 1 is next</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
-      <Callout tone="success" title="Stage 0 is done (December 5, 2026)">
-        The plan, docs, and handoff notes are on feature/demo-modules. The operator is starting the Twilio, Resend, and Render setup. Stage 1 (personnel details) is next and needs the operator's go-ahead.
+      <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
+        Plan, docs, and handoff notes are on feature/demo-modules. The operator submitted the Twilio A2P campaign (brand Wichtner Enterprises, LLC, DBA Fire Ultimate) and set up Resend and Render. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stages 1 to 7 do not need Twilio approval, so work continues while it is reviewed.
       </Callout>
       <Callout tone="warning" title="Branch check before Stage 1">
-        Staging (submenu/neris-golive-cifpd) has 13 scheduling commits that feature/demo-modules does not have, and feature/demo-modules has 3 incident-number commits that staging does not have. Bring them back in step before Stage 1 edits src/App.tsx.
+        Staging (submenu/neris-golive-cifpd) has 13 commits that feature/demo-modules does not have (scheduling, user delete, narrative fixes), and feature/demo-modules has 5 that staging does not have (incident number format, plan docs). A test merge on December 6 was clean. Merge both ways, with the operator's yes, before Stage 1 edits src/App.tsx.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
