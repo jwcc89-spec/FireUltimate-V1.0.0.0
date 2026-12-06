@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Text Alerts Sign-Up | Fire Ultimate</title>
+    <link rel="icon" type="image/png" href="/images/logo-icon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="/" aria-label="Fire Ultimate home">
+          <img class="icon" src="/images/logo-icon.png" alt="" />
+          <img class="wordmark" src="/images/logo-wordmark.png" alt="Fire Ultimate" />
+        </a>
+        <nav class="site-nav">
+          <a class="hide-sm" href="/#features">Features</a>
+          <a class="hide-sm" href="/#about">About</a>
+          <a class="hide-sm" href="/sms-opt-in.html">Text Alerts</a>
+          <a class="btn btn-primary" href="/#contact">Contact</a>
+        </nav>
+      </div>
+    </header>
+    <main class="page">
+      <h1>How members sign up for Fire Ultimate text alerts</h1>
+      <p>
+        Fire Ultimate sends account notification text messages only to fire department members who
+        have a Fire Ultimate user account and opt in inside the app. There is no keyword sign-up and no
+        public sign-up form; the opt-in screen is behind the member's sign-in, so it is shown below.
+      </p>
+
+      <h2>Opt-in steps</h2>
+      <ol>
+        <li>The member signs in to Fire Ultimate and opens <strong>Settings &gt; Notifications</strong>.</li>
+        <li>
+          The member enters their mobile number and selects <strong>Send confirmation code</strong>.
+          Fire Ultimate texts a 6-digit code; the member enters it and selects
+          <strong>Confirm number</strong>.
+        </li>
+        <li>The member checks <strong>Text</strong> next to each alert they want by text.</li>
+        <li>
+          The member checks the text message consent box (unchecked by default) and selects
+          <strong>Save notification settings</strong>.
+        </li>
+      </ol>
+
+      <img
+        class="screenshot"
+        src="/images/sms-opt-in-screenshot.png"
+        alt="Fire Ultimate Settings > Notifications screen with mobile number confirmation, alert choices, and text message consent checkbox"
+      />
+
+      <h2>Consent language shown next to the checkbox</h2>
+      <p>
+        "By checking this box, I agree to receive recurring automated account notification text
+        messages from Fire Ultimate at the mobile number above about my fire department's operations
+        (maintenance, apparatus status, inspections, incidents, shift trades, policies, and group
+        messages). Consent is not required to use Fire Ultimate. Message frequency varies. Message and
+        data rates may apply. Reply HELP for help or STOP to cancel at any time. See our Terms &amp;
+        Conditions and Privacy Policy."
+      </p>
+
+      <h2>Messages sent during sign-up and keyword replies</h2>
+      <div class="sms-thread">
+        <div class="sms-label">Phone confirmation</div>
+        <div class="sms from-brand">
+          Fire Ultimate: Your code to confirm this phone number is 482913. It expires in 10 minutes.
+          Msg &amp; data rates may apply. Reply STOP to opt out.
+        </div>
+
+        <div class="sms-label">After the member saves text alerts</div>
+        <div class="sms from-brand">
+          Fire Ultimate: You are signed up for account alerts from your fire department. Msg frequency
+          varies. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel.
+        </div>
+
+        <div class="sms-label">Example alert</div>
+        <div class="sms from-brand">
+          Fire Ultimate: Ladder 2 was placed OUT OF SERVICE by J. Smith. Reply STOP to opt out.
+        </div>
+
+        <div class="sms-label">Help</div>
+        <div class="sms from-member">HELP</div>
+        <div class="sms from-brand">
+          Fire Ultimate alerts: manage your text alerts in Settings &gt; Notifications in the Fire
+          Ultimate app, or email support@fireultimatehq.com. Msg &amp; data rates may apply. Reply STOP
+          to opt out.
+        </div>
+
+        <div class="sms-label">Opt out</div>
+        <div class="sms from-member">STOP</div>
+        <div class="sms from-brand">
+          Fire Ultimate: You are unsubscribed and will no longer receive text alerts. Reply START to
+          resubscribe.
+        </div>
+
+        <div class="sms-label">Opt back in</div>
+        <div class="sms from-member">START</div>
+        <div class="sms from-brand">
+          Fire Ultimate: You are resubscribed to account alerts. Msg frequency varies. Msg &amp; data
+          rates may apply. Reply HELP for help, STOP to cancel.
+        </div>
+      </div>
+
+      <p>
+        See the <a href="/terms.html">Terms &amp; Conditions</a> (SMS Terms section) and the
+        <a href="/privacy-policy.html">Privacy Policy</a>.
+      </p>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>&copy; 2026 Fire Ultimate. All rights reserved.</span>
+        <span>
+          <a href="/privacy-policy.html">Privacy Policy</a>
+          <a href="/terms.html">Terms &amp; Conditions</a>
+          <a href="/sms-opt-in.html">Text Alerts</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
