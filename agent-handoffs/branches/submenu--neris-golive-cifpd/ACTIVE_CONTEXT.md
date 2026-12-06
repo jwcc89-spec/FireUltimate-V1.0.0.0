@@ -2,6 +2,61 @@
 
 ## Current branch
 - `submenu/neris-golive-cifpd`
+- **Tip (2026-11-30):** `10abaaa` — fix(users): keep calendar data when deleting a sign-in
+
+## Schedule HIRE / HIRE on split OT seats (2026-11-30)
+- Bug: day-block split with OT on both empty segments showed calendar **OPEN** (red) instead of **HIRE / HIRE**.
+- Cause: calendar merge dropped empty OT placeholders and redrew one non-OT OPEN window.
+- Fix: `mergeDynamicHireSegments` keeps empty OT segments; tests in `src/scheduleDynamicHire.test.ts`. Commit `7290da3`.
+
+## Schedule seats batch (2026-12-01)
+- **HIRE / HIRE one line:** smaller split pill text/padding, flex basis with slack, day column 7.4rem.
+- **Default calendar view:** Schedule Setup → Default calendar view (Week/Month), payload key `scheduleDefaultCalendarView`, department-wide. A `?date=` link still opens week.
+- **Schedule Settings layout:** left menu (same classes as Setup/Configuration); Enable Schedule in the sidebar header; editor renders inline (portal into right pane). Other pages still use the modal.
+- **Seat field:** Personnel `seatRole` (`officer` / `driver` / `backstep`). Defaults place Officer seat 1, Driver seat 2, BackStep 3+; no seat = open seats in list order (`placePersonnelBySeatRole`).
+- **Effective Date:** editing shift/station/apparatus/seat on an existing person saves `assignmentHistory` (`withPersonnelEffectiveDate`); schedule defaults and Kelly use `personnelOnDate`. Saved days never change.
+- **No promotion:** removed reorder on day-block close, on load (`didPlaceQualifications`), and on drop; Kelly/leave leaves the seat empty instead of shifting people up.
+- **Qualification prompt:** drop/select now checks the actual seat (not "can this person fill any open requirement"). Root cause of the missing "Place in seat" prompt: with the lower seat split, crew-level check let a Lt OOR into the officer seat because he could fill the empty lower seat. Split-seat prompts now place into the exact timed piece.
+- **Populate Schedule:** button left of X/Undo (sub admin+). Copies apparatus seats, splits and timed pieces from one shift day to rest of month / through a date / picked days. Skips leave rows; anyone on leave/Kelly that day keeps an open seat; seats holding a trade are left alone; one Undo.
+- **Out of Rank (green):** operator chose to reuse the qualification override. A name placed through an approved override ("Place in seat") shows green on the calendar for everyone (`OUT_OF_RANK_STYLE`). Pending requests keep "(Pending)" until approved.
+- **Tests:** `src/schedulePersonnelSeats.test.ts`.
+
+## Trades / Kelly batch (2026-12-01)
+- **OT red:** any person in a segment with OT checked shows red text (no qualification color, no green/blue).
+- **Inline Schedule Settings tables:** Personnel / Apparatus / Qualifications tables have no 280px cap inside the inline editor.
+- **Kelly Rotation:** one rotation per member. Choosing a member who already has one loads it and the button becomes Update.
+- **Trade Requests:** Trade Type dropdown first (Hours / Kelly Days). Hours = old form plus **24 hour** checkbox (sends start = end = shift start; server allows equal times only with `fullShift: true`).
+- **Kelly day trades (no schema change):** marked by `tradeKind: "kelly"` on the first `historyJson` entry; `tradeDate` = requester's Kelly day, `paybackDate` = counterpart's Kelly day, times blank. Server checks setting `tradeKellyDayAllowed`, same shift, both dates are real Kelly days (`server/trades/kellyDays.mjs`, mirrors `src/kellyDays.ts`), within 365 days, no overlapping open Kelly trade. After the counterpart accepts it always goes to admin approval.
+- **Schedule effect (replaced 2026-12-01 round 2):** approval now writes both days (`applyKellyTrade` in `server/trades/applySchedule.mjs`): the person working goes back to their own Personnel seat, the person off goes to the Kelly row and leaves their seat. `scheduleChangeJson` saves the old days; cancel restores them. Trades accepted before this round have no `scheduleChangeJson` and cancel as status-only — operator should cancel and redo them.
+- **Blue:** every name in an in-effect trade on its trade date (and payback date) shows blue (`TRADE_STYLE`). Info row shows `WICJ KDT RITD` in blue on both Kelly days.
+- **Tests:** `server/trades/kellyDays.test.mjs` (server vs client Kelly math, swap rules).
+
+## Trades round 2 (2026-12-01)
+- **Unsaved days:** server trade checks and approval used to read only saved schedule rows ("not scheduled" until an admin re-placed names). `server/trades/scheduleDefaults.mjs` is a server copy of the page's default day (seat role, Personnel history, Kelly rotations + Kelly trades). `tradeScheduleRows` in `neris-proxy.mjs` fills missing days/units before eligibility and approval.
+- **Seat placement:** when the arriving person meets every seat the leaving person holds on that unit, they take that exact seat (`coverSeatDirectly`). Otherwise the old rank re-seat runs.
+- **Trade labels:** hours trades show `REQ TRD CP 07:00-19:00` (or `24 HR`) in the Trades row (Info row if Trades is hidden).
+- **Day block drag:** a single-name seat can be dragged to an open seat or onto another single-name apparatus seat (swap). Qualification checks run before anything is cleared.
+- **Split pills:** names show as `WICJ` (`formatScheduleSegmentToken`).
+- **Allow members to self schedule:** Schedule Settings checkbox `scheduleSelfScheduleAllowed` (default on). Off = regular users view only (no day block, no claiming); server refuses limited schedule saves with 403.
+- **Tests:** `server/trades/scheduleDefaults.test.mjs`.
+
+## Schedule round 3 (2026-12-01)
+- **Gear button** (admins only) next to X / Undo on the schedule header opens `/admin-functions/scheduler-settings`.
+- **Trade form:** Start Time, End Time and the 24 hour box sit on one line (`trade-request-time-row`).
+- **Kelly trade qualifications:** `applyKellyTrade` (with `payload`) only seats the returning person in an open seat they are qualified for (home seat first, then any open qualified seat on that unit). Otherwise they are left off the apparatus, the approval response carries a `message`, and the schedule page flags the day: red bold date chip, and the day block lists that person first with a red `!` until they are in a seat (`kellyTradeNeedsSeat`, derived — nothing extra stored).
+- **Populate Schedule redesigned:** dialog lists every apparatus with its seats, prefilled from Personnel (seat role placement, Kelly ignored). Admin sets the open seats (a name can only be used once; unqualified picks are red and block Populate). Fills every shift day from the start day to the end of that month; Kelly/leave people leave their seat open that day; trade seats untouched; splits and OT on overwritten seats are cleared. Undo restores.
+
+## Current focus (2026-11-30 — operator testing session)
+- **Mode:** Operator is click-testing on staging. Agent waits for feedback and applies fixes **one-by-one or in named batches**. Match existing UI/API style. Do not invent new work.
+- **Staging:** Render builds this branch. Test on `https://cifpdil.staging.fireultimate.app` (CIFPD / NERIS) and `https://kankdemo.staging.fireultimate.app` (demo modules / EMS). No local `npm run dev` unless unavoidable.
+- **Shipped this session:** Narrative Builder persistence hardened (round 2). Staging had not picked up round 1 yet (`index-Bqv8FWqG.js`). Round 2: Setup/Configuration POST **omits** narrative keys (never sends `[]`); server still preserves when omitted; after save re-GETs full payload into localStorage; Narrative Builder debounced auto-save on edits, local draft for in-progress new template, Done editing flushes save. UI name is **Admin Functions → Setup/Configuration** (code still says department-details).
+- **Demo modules (merged here):** W0–W7 (Maintenance, Maps, Displays, Checklists, Dashboard, Policies, Fire Prevention) + EMS E0–E7 + ESO feedback + click-check polish. Latest small ship: delete sign-in for personnel users without wiping calendar data (`34e6b33`, `10abaaa`).
+- **EMS next (after operator review):** NEMSIS XML nest/Not Values + TAC/Illinois validate; crew level/license from Personnel Management once design is approved. Plan: `docs/plans/ems-ehr-build-plan.md`.
+- **W8/W9 Payroll:** parked. Personnel fields live in Personnel Management → Users; ask before adding any person field.
+- **Open NERIS/priority items:** see `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md`. Waiting on click check: N6, N19, E2, C1/C3/C4/C7. Do not start until named.
+- **CAD Batches J/K:** still on hold until the operator lifts it.
+- **Fire Recovery email (A2–A6):** waiting on vendor reply; do not change mappings.
+- **Holds / hard rules:** tenant isolation; no secrets in `payloadJson`; no Prisma/migration/auth without explicit approval; 24-hour time; NERIS print + required-fields parity when form fields change.
 
 ## Current focus (2026-11-13 — evening review)
 - **Open work list:** `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` is the list to work from. Reorganized 2026-11-17 by topic. Do not start a new build until the operator names the item.

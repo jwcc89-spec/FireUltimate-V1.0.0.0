@@ -1,9 +1,10 @@
 /**
  * Admin UI for Narrative Builder templates (PRIORITY 11.1).
- * Templates are stored in Department Details payload (narrativeTemplates), tenant-scoped.
+ * Templates are stored in the department settings payload (narrativeTemplates), tenant-scoped.
+ * Screen path: Admin Functions → Reporting → Narrative Builder.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
 import type { NerisSectionId } from "../nerisMetadata";
 import {
@@ -16,6 +17,13 @@ import {
 } from "../narrativeBuilder";
 
 const DEPARTMENT_DETAILS_STORAGE_KEY = "fire-ultimate-department-details";
+const NARRATIVE_BUILDER_DRAFT_KEY = "fire-ultimate-narrative-builder-draft";
+const AUTOSAVE_DELAY_MS = 800;
+
+type InProgressDraft = {
+  name: string;
+  segments: NarrativeSegment[];
+};
 
 async function loadDepartmentDetails(): Promise<Record<string, unknown>> {
   const res = await fetch("/api/department-details");
@@ -33,6 +41,31 @@ async function saveDepartmentDetails(payload: Record<string, unknown>): Promise<
   if (!res.ok) throw new Error("Save failed");
   const updated = await loadDepartmentDetails();
   window.localStorage.setItem(DEPARTMENT_DETAILS_STORAGE_KEY, JSON.stringify(updated));
+}
+
+function readInProgressDraft(): InProgressDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(NARRATIVE_BUILDER_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<InProgressDraft>;
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      name: String(parsed.name ?? ""),
+      segments: Array.isArray(parsed.segments) ? (parsed.segments as NarrativeSegment[]) : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeInProgressDraft(draft: InProgressDraft | null): void {
+  if (typeof window === "undefined") return;
+  if (!draft || (!draft.name.trim() && draft.segments.length === 0)) {
+    window.localStorage.removeItem(NARRATIVE_BUILDER_DRAFT_KEY);
+    return;
+  }
+  window.localStorage.setItem(NARRATIVE_BUILDER_DRAFT_KEY, JSON.stringify(draft));
 }
 
 function generateId(): string {
@@ -76,6 +109,17 @@ export function NarrativeBuilderAdminPage() {
   const [addNewName, setAddNewName] = useState("");
   const [addNewSegments, setAddNewSegments] = useState<NarrativeSegment[]>([]);
   const [isAdding, setIsAdding] = useState(false);
+  const templatesRef = useRef<NarrativeTemplate[]>([]);
+  const enabledRef = useRef(false);
+  const autosaveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    templatesRef.current = templates;
+  }, [templates]);
+
+  useEffect(() => {
+    enabledRef.current = narrativeBuilderEnabled;
+  }, [narrativeBuilderEnabled]);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,8 +136,18 @@ export function NarrativeBuilderAdminPage() {
             }))
           : [];
         setTemplates(list);
+        templatesRef.current = list;
         const enabled = data.narrativeBuilderEnabled === true || data.narrativeBuilderEnabled === "true";
         setNarrativeBuilderEnabled(Boolean(enabled));
+        enabledRef.current = Boolean(enabled);
+        const draft = readInProgressDraft();
+        if (draft && (draft.name.trim() || draft.segments.length > 0)) {
+          setIsAdding(true);
+          setAddNewName(draft.name);
+          setAddNewSegments(draft.segments);
+          setEditingId(null);
+          setSaveStatus("Restored unsaved draft. Click Add template to save it to the department.");
+        }
         setLoadStatus("done");
       })
       .catch(() => {
@@ -101,25 +155,55 @@ export function NarrativeBuilderAdminPage() {
       });
     return () => {
       cancelled = true;
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+      }
     };
   }, []);
 
-  const save = useCallback(async () => {
-    setSaveStatus("Saving…");
-    try {
-      const data = await loadDepartmentDetails();
-      const payload = {
-        ...data,
-        narrativeTemplates: templates,
-        narrativeBuilderEnabled,
-      };
-      await saveDepartmentDetails(payload);
-      setSaveStatus("Saved.");
-      setTimeout(() => setSaveStatus(""), 2000);
-    } catch {
-      setSaveStatus("Save failed.");
-    }
-  }, [templates, narrativeBuilderEnabled]);
+  useEffect(() => {
+    if (!isAdding) return;
+    writeInProgressDraft({ name: addNewName, segments: addNewSegments });
+  }, [isAdding, addNewName, addNewSegments]);
+
+  const save = useCallback(
+    async (
+      templatesOverride?: NarrativeTemplate[],
+      enabledOverride?: boolean,
+    ) => {
+      const templatesToSave = templatesOverride ?? templatesRef.current;
+      const enabledToSave = enabledOverride ?? enabledRef.current;
+      setSaveStatus("Saving…");
+      try {
+        const data = await loadDepartmentDetails();
+        const payload = {
+          ...data,
+          narrativeTemplates: templatesToSave,
+          narrativeBuilderEnabled: enabledToSave,
+        };
+        await saveDepartmentDetails(payload);
+        setSaveStatus("Saved.");
+        setTimeout(() => setSaveStatus(""), 2000);
+      } catch {
+        setSaveStatus("Save failed. Stay on this page and click Save again.");
+      }
+    },
+    [],
+  );
+
+  const scheduleAutosave = useCallback(
+    (nextTemplates: NarrativeTemplate[]) => {
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+      }
+      setSaveStatus("Saving…");
+      autosaveTimerRef.current = window.setTimeout(() => {
+        autosaveTimerRef.current = null;
+        void save(nextTemplates);
+      }, AUTOSAVE_DELAY_MS);
+    },
+    [save],
+  );
 
   const startAdd = useCallback(() => {
     setIsAdding(true);
@@ -132,6 +216,7 @@ export function NarrativeBuilderAdminPage() {
     setIsAdding(false);
     setAddNewName("");
     setAddNewSegments([]);
+    writeInProgressDraft(null);
   }, []);
 
   const commitAdd = useCallback(() => {
@@ -143,19 +228,28 @@ export function NarrativeBuilderAdminPage() {
       segments: [...addNewSegments],
       createdAt: new Date().toISOString(),
     };
-    setTemplates((prev) => [...prev, t]);
+    const nextTemplates = [...templatesRef.current, t];
+    templatesRef.current = nextTemplates;
+    setTemplates(nextTemplates);
     setIsAdding(false);
     setAddNewName("");
     setAddNewSegments([]);
-    setSaveStatus("Add saved locally. Click Save to persist.");
-  }, [addNewName, addNewSegments]);
+    writeInProgressDraft(null);
+    setEditingId(t.id);
+    void save(nextTemplates);
+  }, [addNewName, addNewSegments, save]);
 
-  const deleteTemplate = useCallback((id: string) => {
-    if (!window.confirm("Delete this template?")) return;
-    setTemplates((prev) => prev.filter((t) => t.id !== id));
-    if (editingId === id) setEditingId(null);
-    setSaveStatus("Template removed. Click Save to persist.");
-  }, [editingId]);
+  const deleteTemplate = useCallback(
+    (id: string) => {
+      if (!window.confirm("Delete this template?")) return;
+      const nextTemplates = templatesRef.current.filter((t) => t.id !== id);
+      templatesRef.current = nextTemplates;
+      setTemplates(nextTemplates);
+      if (editingId === id) setEditingId(null);
+      void save(nextTemplates);
+    },
+    [editingId, save],
+  );
 
   const startEdit = useCallback((id: string) => {
     setEditingId(id);
@@ -164,12 +258,14 @@ export function NarrativeBuilderAdminPage() {
 
   const updateTemplateSegments = useCallback(
     (id: string, segments: NarrativeSegment[]) => {
-      setTemplates((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, segments } : t)),
+      const nextTemplates = templatesRef.current.map((t) =>
+        t.id === id ? { ...t, segments } : t,
       );
-      setSaveStatus("Updated. Click Save to persist.");
+      templatesRef.current = nextTemplates;
+      setTemplates(nextTemplates);
+      scheduleAutosave(nextTemplates);
     },
-    [],
+    [scheduleAutosave],
   );
 
   const moveSegment = useCallback(
@@ -216,8 +312,10 @@ export function NarrativeBuilderAdminPage() {
             type="checkbox"
             checked={narrativeBuilderEnabled}
             onChange={(e) => {
-              setNarrativeBuilderEnabled(e.target.checked);
-              setSaveStatus("Click Save to persist.");
+              const nextEnabled = e.target.checked;
+              enabledRef.current = nextEnabled;
+              setNarrativeBuilderEnabled(nextEnabled);
+              void save(undefined, nextEnabled);
             }}
             aria-label="Enable Narrative Builder in NERIS report form"
           />
@@ -233,11 +331,13 @@ export function NarrativeBuilderAdminPage() {
           <p>
             Create templates that combine fixed text, NERIS field values, and user-fillable slots.
             End users can pick a template in the NERIS report form to fill the narrative.
+            Edits auto-save to the department. A new template is kept as a local draft until you click
+            Add template.
           </p>
         </div>
         <div>
           {loadStatus === "done" && (
-            <button type="button" className="primary" onClick={save}>
+            <button type="button" className="primary-button" onClick={() => void save()}>
               Save
             </button>
           )}
@@ -253,7 +353,7 @@ export function NarrativeBuilderAdminPage() {
       {loadStatus === "done" && (
         <>
           <div className="narrative-builder-toolbar">
-            <button type="button" className="primary" onClick={startAdd}>
+            <button type="button" className="primary-button" onClick={startAdd}>
               Add new template
             </button>
           </div>
@@ -283,11 +383,15 @@ export function NarrativeBuilderAdminPage() {
                   ? "(Add segments below)"
                   : buildAdminPreview(addNewSegments)}
               </div>
+              <p className="muted">
+                Your work here is kept as a draft in this browser until you click Add template.
+                After that, edits auto-save to the department.
+              </p>
               <div className="narrative-builder-actions">
-                <button type="button" className="primary" onClick={commitAdd} disabled={!addNewName.trim()}>
+                <button type="button" className="primary-button" onClick={commitAdd} disabled={!addNewName.trim()}>
                   Add template
                 </button>
-                <button type="button" onClick={cancelAdd}>
+                <button type="button" className="secondary-button" onClick={cancelAdd}>
                   Cancel
                 </button>
               </div>
@@ -324,27 +428,36 @@ export function NarrativeBuilderAdminPage() {
                   <div className="narrative-builder-editor">
                     <SegmentBuilder
                       segments={t.segments}
-                      onAddSegment={(seg) =>
-                        updateTemplateSegments(t.id, [...t.segments, seg])
-                      }
-                      onRemoveSegment={(index) =>
+                      onAddSegment={(seg) => {
+                        const current =
+                          templatesRef.current.find((row) => row.id === t.id)?.segments ??
+                          t.segments;
+                        updateTemplateSegments(t.id, [...current, seg]);
+                      }}
+                      onRemoveSegment={(index) => {
+                        const current =
+                          templatesRef.current.find((row) => row.id === t.id)?.segments ??
+                          t.segments;
                         updateTemplateSegments(
                           t.id,
-                          t.segments.filter((_, i) => i !== index),
-                        )
-                      }
-                      onMoveSegment={(index, dir) =>
+                          current.filter((_, i) => i !== index),
+                        );
+                      }}
+                      onMoveSegment={(index, dir) => {
+                        const current =
+                          templatesRef.current.find((row) => row.id === t.id)?.segments ??
+                          t.segments;
+                        updateTemplateSegments(t.id, moveSegment(current, index, dir));
+                      }}
+                      onUpdateSegment={(index, seg) => {
+                        const current =
+                          templatesRef.current.find((row) => row.id === t.id)?.segments ??
+                          t.segments;
                         updateTemplateSegments(
                           t.id,
-                          moveSegment(t.segments, index, dir),
-                        )
-                      }
-                      onUpdateSegment={(index, seg) =>
-                        updateTemplateSegments(
-                          t.id,
-                          t.segments.map((s, i) => (i === index ? seg : s)),
-                        )
-                      }
+                          current.map((s, i) => (i === index ? seg : s)),
+                        );
+                      }}
                     />
                     <div className="narrative-builder-preview">
                       <strong>Preview:</strong>{" "}
@@ -354,8 +467,15 @@ export function NarrativeBuilderAdminPage() {
                     </div>
                     <button
                       type="button"
-                      className="secondary"
-                      onClick={() => setEditingId(null)}
+                      className="secondary-button"
+                      onClick={() => {
+                        if (autosaveTimerRef.current !== null) {
+                          window.clearTimeout(autosaveTimerRef.current);
+                          autosaveTimerRef.current = null;
+                        }
+                        void save(templatesRef.current);
+                        setEditingId(null);
+                      }}
                     >
                       Done editing
                     </button>
@@ -471,7 +591,7 @@ function SegmentBuilder({
               onChange={(e) => setFillableText(e.target.value)}
               placeholder="Fixed text"
             />
-            <button type="button" className="secondary" onClick={handleAddFillable} disabled={!fillableText.trim()}>
+            <button type="button" className="secondary-button" onClick={handleAddFillable} disabled={!fillableText.trim()}>
               Add
             </button>
           </>
@@ -504,7 +624,7 @@ function SegmentBuilder({
                 </option>
               ))}
             </select>
-            <button type="button" className="secondary" onClick={handleAddNeris} disabled={!nerisFieldId}>
+            <button type="button" className="secondary-button" onClick={handleAddNeris} disabled={!nerisFieldId}>
               Add
             </button>
           </>
@@ -517,7 +637,7 @@ function SegmentBuilder({
               onChange={(e) => setUserHint(e.target.value)}
               placeholder="Optional placeholder hint"
             />
-            <button type="button" className="secondary" onClick={handleAddUserFillable}>
+            <button type="button" className="secondary-button" onClick={handleAddUserFillable}>
               Add
             </button>
           </>
@@ -570,7 +690,7 @@ function SegmentBuilder({
               ))}
               <button
                 type="button"
-                className="secondary"
+                className="secondary-button"
                 onClick={() =>
                   setQuestionRows((prev) => [...prev, { answer: "", response: "" }])
                 }
@@ -580,7 +700,7 @@ function SegmentBuilder({
             </div>
             <button
               type="button"
-              className="secondary"
+              className="secondary-button"
               onClick={handleAddQuestion}
               disabled={
                 !questionText.trim() ||
@@ -752,7 +872,7 @@ function SegmentBuilder({
                     ))}
                     <button
                       type="button"
-                      className="secondary"
+                      className="secondary-button"
                       onClick={() =>
                         onUpdateSegment(index, {
                           type: "question",

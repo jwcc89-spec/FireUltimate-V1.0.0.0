@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ScheduleNoticeDialog } from "./ScheduleNoticeDialog";
+import { kellyDaysForPerson, type KellyRotationRule } from "./kellyDays";
 import { shiftOccursOnDate, toDateKey, type ScheduleShiftEntryLike } from "./scheduleUtils";
 
 type TradeStatus =
@@ -16,6 +17,7 @@ type TradeStatus =
 interface TradeRecord {
   id: string;
   shiftType: string;
+  kind?: "hours" | "kelly";
   requesterUsername: string;
   requesterName: string;
   counterpartUsername: string;
@@ -37,6 +39,9 @@ interface RosterEntry {
   shift: string;
 }
 
+type ShiftEntry = ScheduleShiftEntryLike & { shiftType: string; startTime: string };
+type TradeType = "" | "hours" | "kelly";
+
 const MY_TRADES_FILTER = "__mine__";
 const ALL_TRADES_FILTER = "__all__";
 
@@ -45,6 +50,7 @@ const EMPTY_DRAFT = {
   tradeDate: "",
   startTime: "",
   endTime: "",
+  fullShift: false,
   paybackRequired: false,
   paybackDate: "",
   reason: "",
@@ -171,7 +177,11 @@ export function PersonnelTradesPage() {
     adminApproval: false,
     paybackRequired: false,
     cancelApproval: false,
+    kellyDayAllowed: false,
   });
+  const [tradeType, setTradeType] = useState<TradeType>("");
+  const [shiftEntries, setShiftEntries] = useState<ShiftEntry[]>([]);
+  const [kellyRotations, setKellyRotations] = useState<KellyRotationRule[]>([]);
   const paybackDefaultApplied = useRef(false);
   const [filter, setFilter] = useState(ALL_TRADES_FILTER);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -281,8 +291,35 @@ export function PersonnelTradesPage() {
         adminApproval: data.tradeAdminApproval === true,
         paybackRequired: data.tradePaybackRequired === true,
         cancelApproval: data.tradeCancelApproval !== false,
+        kellyDayAllowed: data.tradeKellyDayAllowed === true,
       };
       setTradeSettings(nextSettings);
+      setKellyRotations(
+        (Array.isArray(data.kellyRotations) ? (data.kellyRotations as Array<Record<string, unknown>>) : [])
+          .map((rotation) => ({
+            personnel: String(rotation?.personnel ?? "").trim(),
+            repeatsEveryValue: Math.max(1, Math.floor(Number(rotation?.repeatsEveryValue) || 1)),
+            repeatsEveryUnit: String(rotation?.repeatsEveryUnit ?? "Shifts"),
+            startsOn: String(rotation?.startsOn ?? ""),
+          }))
+          .filter((rotation) => rotation.personnel && rotation.startsOn),
+      );
+      setShiftEntries(
+        (Array.isArray(data.shiftInformationEntries)
+          ? (data.shiftInformationEntries as Array<Record<string, unknown>>)
+          : []
+        ).map((entry) => ({
+          shiftType: String(entry.shiftType ?? "").trim(),
+          startTime: String(entry.startTime ?? ""),
+          recurrence: String(entry.recurrence ?? ""),
+          recurrenceCustomValue: String(entry.recurrenceCustomValue ?? ""),
+          recurrenceCustomMode: String(entry.recurrenceCustomMode ?? ""),
+          recurrenceWeekdays: Array.isArray(entry.recurrenceWeekdays)
+            ? entry.recurrenceWeekdays.map((day) => Math.floor(Number(day)))
+            : [],
+          rotationStartsOn: String(entry.rotationStartsOn ?? ""),
+        })),
+      );
       if (!paybackDefaultApplied.current) {
         paybackDefaultApplied.current = true;
         setDraft((prev) => ({ ...prev, paybackRequired: nextSettings.paybackRequired }));
@@ -337,6 +374,43 @@ export function PersonnelTradesPage() {
     return [...names].sort((a, b) => a.localeCompare(b));
   }, [roster, trades]);
 
+  const myShift = useMemo(
+    () => roster.find((entry) => entry.name.toLowerCase() === myName.trim().toLowerCase())?.shift ?? "",
+    [myName, roster],
+  );
+  const shiftEntryFor = useCallback(
+    (shift: string) =>
+      shiftEntries.find((entry) => entry.shiftType.toLowerCase() === shift.trim().toLowerCase()),
+    [shiftEntries],
+  );
+  const myShiftStart = normalizeTime24(shiftEntryFor(myShift)?.startTime ?? "") || "00:00";
+  const counterpartOptions = useMemo(
+    () =>
+      roster.filter(
+        (entry) =>
+          entry.name.toLowerCase() !== myName.toLowerCase() &&
+          (tradeType !== "kelly" || (myShift !== "" && entry.shift.toLowerCase() === myShift.toLowerCase())),
+      ),
+    [myName, myShift, roster, tradeType],
+  );
+  const myKellyDays = useMemo(
+    () =>
+      tradeType === "kelly"
+        ? kellyDaysForPerson(kellyRotations, myName, shiftEntryFor(myShift), new Date(), 365)
+        : [],
+    [kellyRotations, myName, myShift, shiftEntryFor, tradeType],
+  );
+  const counterpartKellyDays = useMemo(() => {
+    if (tradeType !== "kelly" || !draft.counterpartName) return [];
+    const shift = roster.find((entry) => entry.name === draft.counterpartName)?.shift ?? myShift;
+    return kellyDaysForPerson(kellyRotations, draft.counterpartName, shiftEntryFor(shift), new Date(), 365);
+  }, [draft.counterpartName, kellyRotations, myShift, roster, shiftEntryFor, tradeType]);
+
+  const chooseTradeType = (next: TradeType) => {
+    setTradeType(next);
+    setDraft({ ...EMPTY_DRAFT, paybackRequired: tradeSettings.paybackRequired });
+  };
+
   const visibleTrades = useMemo(() => {
     if (!canSeeAll || filter === ALL_TRADES_FILTER) return trades;
     if (filter === MY_TRADES_FILTER) {
@@ -347,9 +421,54 @@ export function PersonnelTradesPage() {
     return trades.filter((trade) => trade.shiftType === filter);
   }, [canSeeAll, filter, trades, username]);
 
+  const submitKellyRequest = async () => {
+    if (!draft.counterpartName) {
+      setNotice("Choose who you are trading with.");
+      return;
+    }
+    if (!draft.tradeDate) {
+      setNotice("Choose your Kelly day to trade.");
+      return;
+    }
+    if (!draft.paybackDate) {
+      setNotice(`Choose the ${draft.counterpartName} Kelly day you take off instead.`);
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const response = await fetch("/api/trades", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "kelly",
+          counterpartName: draft.counterpartName,
+          tradeDate: draft.tradeDate,
+          paybackDate: draft.paybackDate,
+          reason: draft.reason,
+        }),
+      });
+      const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+      if (!response.ok || !json?.ok) {
+        setNotice(json?.message || "The Kelly day trade request could not be sent.");
+        return;
+      }
+      setDraft({ ...EMPTY_DRAFT, paybackRequired: tradeSettings.paybackRequired });
+      await loadTrades();
+      setNotice(
+        `Kelly day trade request sent to ${draft.counterpartName}. After they accept, a shift commander must approve it.`,
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const submitRequest = async () => {
-    const startTime = normalizeTime24(draft.startTime);
-    const endTime = normalizeTime24(draft.endTime);
+    if (tradeType === "kelly") {
+      await submitKellyRequest();
+      return;
+    }
+    const startTime = draft.fullShift ? myShiftStart : normalizeTime24(draft.startTime);
+    const endTime = draft.fullShift ? myShiftStart : normalizeTime24(draft.endTime);
     if (!draft.counterpartName) {
       setNotice("Choose who you are trading with.");
       return;
@@ -360,6 +479,10 @@ export function PersonnelTradesPage() {
     }
     if (!startTime || !endTime) {
       setNotice("Enter start and end times in 24-hour format, for example 08:00 and 10:00.");
+      return;
+    }
+    if (startTime === endTime && !draft.fullShift) {
+      setNotice("Start and end times are the same. Check 24 hour to trade the whole shift.");
       return;
     }
     if (tradeSettings.paybackRequired && !draft.paybackDate) {
@@ -373,6 +496,7 @@ export function PersonnelTradesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...draft,
+          kind: "hours",
           startTime,
           endTime,
           paybackRequired: tradeSettings.paybackRequired,
@@ -429,8 +553,13 @@ export function PersonnelTradesPage() {
       return;
     }
     await loadTrades();
+    if (json.message) setNotice(json.message);
     if (json.trade?.status === "cancelled") {
-      setNotice("The trade is cancelled. Open Schedule and refresh it. Both days are back to how they were before the trade.");
+      setNotice(
+        json.trade.kind === "kelly"
+          ? "The Kelly day trade is cancelled. Both Kelly days are back to how they were."
+          : "The trade is cancelled. Open Schedule and refresh it. Both days are back to how they were before the trade.",
+      );
     }
   };
 
@@ -485,117 +614,228 @@ export function PersonnelTradesPage() {
       </header>
       <article className="panel">
         <h3>New Trade Request</h3>
-        <div className="trade-request-top-row">
+        <div className="trade-request-top-row trade-request-type-row">
           <label>
-            Trade With
-            <select
-              value={draft.counterpartName}
-              onChange={(event) => setDraft((prev) => ({ ...prev, counterpartName: event.target.value }))}
-            >
-              <option value="">Choose a person</option>
-              {roster
-                .filter((entry) => entry.name.toLowerCase() !== myName.toLowerCase())
-                .map((entry) => (
-                <option key={entry.name} value={entry.name}>
-                  {entry.name}
-                  {entry.shift ? ` (${entry.shift})` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Date
-            <input
-              type="date"
-              value={draft.tradeDate}
-              onChange={(event) => setDraft((prev) => ({ ...prev, tradeDate: event.target.value }))}
-            />
-          </label>
-          <label>
-            Select Scheduled Day
-            <select
-              value={scheduledDates.includes(draft.tradeDate) ? draft.tradeDate : ""}
-              onChange={(event) => setDraft((prev) => ({ ...prev, tradeDate: event.target.value }))}
-            >
-              <option value="">
-                {scheduledDates.length === 0 ? "No scheduled days yet" : "Choose a scheduled day"}
-              </option>
-              {scheduledDates.map((date) => (
-                <option key={date} value={date}>
-                  {formatScheduledDate(date)}
-                </option>
-              ))}
+            Trade Type
+            <select value={tradeType} onChange={(event) => chooseTradeType(event.target.value as TradeType)}>
+              <option value="">Choose Hours or Kelly Days</option>
+              <option value="hours">Hours</option>
+              {tradeSettings.kellyDayAllowed ? <option value="kelly">Kelly Days</option> : null}
             </select>
           </label>
         </div>
-        <div className="department-edit-grid">
-          <label>
-            Start Time
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="08:00"
-              value={draft.startTime}
-              onChange={(event) => setDraft((prev) => ({ ...prev, startTime: event.target.value }))}
-              onBlur={(event) => {
-                const value = normalizeTime24(event.target.value);
-                if (value) setDraft((prev) => ({ ...prev, startTime: value }));
-              }}
-            />
-          </label>
-          <label>
-            End Time
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="10:00"
-              value={draft.endTime}
-              onChange={(event) => setDraft((prev) => ({ ...prev, endTime: event.target.value }))}
-              onBlur={(event) => {
-                const value = normalizeTime24(event.target.value);
-                if (value) setDraft((prev) => ({ ...prev, endTime: value }));
-              }}
-            />
-          </label>
-          <label className={tradeSettings.paybackRequired ? undefined : "department-field-disabled"}>
-            Date You Work Instead
-            <input
-              type="date"
-              disabled={!tradeSettings.paybackRequired}
-              value={draft.paybackDate}
-              onChange={(event) => setDraft((prev) => ({ ...prev, paybackDate: event.target.value }))}
-            />
-          </label>
-          <label>
-            Reason
-            <input
-              type="text"
-              value={draft.reason}
-              onChange={(event) => setDraft((prev) => ({ ...prev, reason: event.target.value }))}
-            />
-          </label>
-        </div>
-        <p className="field-hint">
-          Type a date or choose one from Select Scheduled Day. Times use 24-hour format, such as 08:00.
-        </p>
-        {tradeSettings.adminApproval ? (
-          <p className="field-hint">
-            This department requires an administrator to approve a trade after the other person accepts.
-          </p>
+        {tradeType === "hours" ? (
+          <>
+            <div className="trade-request-top-row">
+              <label>
+                Trade With
+                <select
+                  value={draft.counterpartName}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, counterpartName: event.target.value }))}
+                >
+                  <option value="">Choose a person</option>
+                  {counterpartOptions.map((entry) => (
+                    <option key={entry.name} value={entry.name}>
+                      {entry.name}
+                      {entry.shift ? ` (${entry.shift})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Date
+                <input
+                  type="date"
+                  value={draft.tradeDate}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, tradeDate: event.target.value }))}
+                />
+              </label>
+              <label>
+                Select Scheduled Day
+                <select
+                  value={scheduledDates.includes(draft.tradeDate) ? draft.tradeDate : ""}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, tradeDate: event.target.value }))}
+                >
+                  <option value="">
+                    {scheduledDates.length === 0 ? "No scheduled days yet" : "Choose a scheduled day"}
+                  </option>
+                  {scheduledDates.map((date) => (
+                    <option key={date} value={date}>
+                      {formatScheduledDate(date)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="trade-request-top-row trade-request-time-row">
+              <label>
+                Start Time
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="08:00"
+                  disabled={draft.fullShift}
+                  value={draft.fullShift ? myShiftStart : draft.startTime}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, startTime: event.target.value }))}
+                  onBlur={(event) => {
+                    const value = normalizeTime24(event.target.value);
+                    if (value) setDraft((prev) => ({ ...prev, startTime: value }));
+                  }}
+                />
+              </label>
+              <label>
+                End Time
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="10:00"
+                  disabled={draft.fullShift}
+                  value={draft.fullShift ? myShiftStart : draft.endTime}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, endTime: event.target.value }))}
+                  onBlur={(event) => {
+                    const value = normalizeTime24(event.target.value);
+                    if (value) setDraft((prev) => ({ ...prev, endTime: value }));
+                  }}
+                />
+              </label>
+              <label className="additional-field-check trade-full-shift-check">
+                <input
+                  type="checkbox"
+                  checked={draft.fullShift}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, fullShift: event.target.checked }))}
+                />
+                24 hour (whole shift)
+              </label>
+            </div>
+            <div className="department-edit-grid">
+              <label className={tradeSettings.paybackRequired ? undefined : "department-field-disabled"}>
+                Date You Work Instead
+                <input
+                  type="date"
+                  disabled={!tradeSettings.paybackRequired}
+                  value={draft.paybackDate}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, paybackDate: event.target.value }))}
+                />
+              </label>
+              <label>
+                Reason
+                <input
+                  type="text"
+                  value={draft.reason}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, reason: event.target.value }))}
+                />
+              </label>
+            </div>
+            <p className="field-hint">
+              Type a date or choose one from Select Scheduled Day. Times use 24-hour format, such as 08:00.
+            </p>
+            {draft.fullShift ? (
+              <p className="field-hint">
+                24 hour trades the whole shift starting at {myShiftStart}.
+              </p>
+            ) : null}
+          </>
         ) : null}
-        {tradeSettings.cancelApproval ? (
-          <p className="field-hint">
-            Cancelling an accepted trade requires an administrator's approval before the schedule is changed back.
-          </p>
+        {tradeType === "kelly" ? (
+          <>
+            <div className="trade-request-top-row">
+              <label>
+                Trade With
+                <select
+                  value={draft.counterpartName}
+                  onChange={(event) =>
+                    setDraft((prev) => ({ ...prev, counterpartName: event.target.value, paybackDate: "" }))
+                  }
+                >
+                  <option value="">
+                    {counterpartOptions.length === 0 ? "No one else is on your shift" : "Choose a person"}
+                  </option>
+                  {counterpartOptions.map((entry) => (
+                    <option key={entry.name} value={entry.name}>
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Date to Trade (your Kelly day, you work it)
+                <select
+                  value={draft.tradeDate}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, tradeDate: event.target.value }))}
+                >
+                  <option value="">
+                    {myKellyDays.length === 0 ? "You have no Kelly days in the next 365 days" : "Choose your Kelly day"}
+                  </option>
+                  {myKellyDays.map((date) => (
+                    <option key={date} value={date}>
+                      {formatScheduledDate(date)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Their Kelly Day (you take it off instead)
+                <select
+                  value={draft.paybackDate}
+                  disabled={!draft.counterpartName}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, paybackDate: event.target.value }))}
+                >
+                  <option value="">
+                    {!draft.counterpartName
+                      ? "Choose a person first"
+                      : counterpartKellyDays.length === 0
+                        ? `${draft.counterpartName} has no Kelly days in the next 365 days`
+                        : `Choose ${draft.counterpartName}'s Kelly day`}
+                  </option>
+                  {counterpartKellyDays
+                    .filter((date) => date !== draft.tradeDate)
+                    .map((date) => (
+                      <option key={date} value={date}>
+                        {formatScheduledDate(date)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
+            <div className="department-edit-grid">
+              <label>
+                Reason
+                <input
+                  type="text"
+                  value={draft.reason}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, reason: event.target.value }))}
+                />
+              </label>
+            </div>
+            <p className="field-hint">
+              Kelly day trades are full days, so there are no times. On your Kelly day you work in{" "}
+              {draft.counterpartName || "the other person"}&apos;s seat and they are off. On their Kelly day they work in
+              your seat and you are off. After they accept, a shift commander must approve the trade.
+            </p>
+          </>
         ) : null}
-        <button
-          type="button"
-          className="primary-button compact-button"
-          disabled={isSaving}
-          onClick={() => void submitRequest()}
-        >
-          Submit Trade Request
-        </button>
+        {tradeType ? (
+          <>
+            {tradeSettings.adminApproval ? (
+              <p className="field-hint">
+                This department requires an administrator to approve a trade after the other person accepts.
+              </p>
+            ) : null}
+            {tradeSettings.cancelApproval ? (
+              <p className="field-hint">
+                Cancelling an accepted trade requires an administrator's approval before the schedule is changed back.
+              </p>
+            ) : null}
+            <button
+              type="button"
+              className="primary-button compact-button"
+              disabled={isSaving}
+              onClick={() => void submitRequest()}
+            >
+              Submit Trade Request
+            </button>
+          </>
+        ) : null}
       </article>
       <article className="panel" id="active-requests" ref={activeRequestsRef}>
         <div className="trades-active-header">
@@ -708,9 +948,19 @@ export function PersonnelTradesPage() {
                       <td>{trade.requesterName}</td>
                       <td>{trade.counterpartName}</td>
                       <td>
-                        {formatMonthDayYear(trade.tradeDate)} {trade.startTime}–{trade.endTime}
+                        {trade.kind === "kelly"
+                          ? `${formatMonthDayYear(trade.tradeDate)} Kelly day trade`
+                          : trade.startTime === trade.endTime
+                            ? `${formatMonthDayYear(trade.tradeDate)} 24 hours from ${trade.startTime}`
+                            : `${formatMonthDayYear(trade.tradeDate)} ${trade.startTime}–${trade.endTime}`}
                       </td>
-                      <td>{trade.paybackRequired ? formatMonthDayYear(trade.paybackDate) : "Not required"}</td>
+                      <td>
+                        {trade.kind === "kelly"
+                          ? `${formatMonthDayYear(trade.paybackDate)} (${trade.counterpartName}'s Kelly day)`
+                          : trade.paybackRequired
+                            ? formatMonthDayYear(trade.paybackDate)
+                            : "Not required"}
+                      </td>
                       <td>{trade.reason || "—"}</td>
                       <td>
                         {statusLabel(trade)}

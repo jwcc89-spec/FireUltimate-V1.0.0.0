@@ -79,7 +79,15 @@ import {
   writeAccountAudit,
 } from "./auth/permissions.mjs";
 import { tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
-import { applyAcceptedTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
+import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
+import {
+  apparatusUnits,
+  defaultSeats,
+  materializeDay,
+  shiftEntryFor,
+  shiftOccursOnDate,
+} from "./trades/scheduleDefaults.mjs";
+import { isKellyDayForPerson } from "./trades/kellyDays.mjs";
 import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
 
 let databaseUrl = trimValue(process.env.DATABASE_URL);
@@ -6139,6 +6147,19 @@ app.post("/api/department-details", async (request, response) => {
     ) {
       payloadToStore.sharedDepartmentSettings = existingPayload.sharedDepartmentSettings;
     }
+    // Narrative Builder lives on its own admin page; Department Details saves omit these keys.
+    if (
+      Array.isArray(existingPayload.narrativeTemplates) &&
+      payloadToStore.narrativeTemplates === undefined
+    ) {
+      payloadToStore.narrativeTemplates = existingPayload.narrativeTemplates;
+    }
+    if (
+      existingPayload.narrativeBuilderEnabled !== undefined &&
+      payloadToStore.narrativeBuilderEnabled === undefined
+    ) {
+      payloadToStore.narrativeBuilderEnabled = existingPayload.narrativeBuilderEnabled;
+    }
     await prisma.departmentDetails.upsert({
       where: { tenantId },
       update: {
@@ -6310,6 +6331,13 @@ app.post("/api/schedule-assignments", async (request, response) => {
       });
       const payloadRoot =
         details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
+      if (payloadRoot.scheduleSelfScheduleAllowed === false && !canSeeAllTrades(request.auth)) {
+        response.status(403).json({
+          ok: false,
+          message: "Your department does not allow members to schedule themselves. Ask a sub admin.",
+        });
+        return;
+      }
       const roster = new Set(
         (Array.isArray(payloadRoot.schedulerPersonnelRecords) ? payloadRoot.schedulerPersonnelRecords : [])
           .map((record) => trimValue(String(record?.name ?? "")).toLowerCase())
@@ -6538,7 +6566,77 @@ async function readTradeSettings(tenantId) {
     adminApproval: payload.tradeAdminApproval === true,
     paybackRequired: payload.tradePaybackRequired === true,
     cancelApproval: payload.tradeCancelApproval !== false,
+    kellyDayAllowed: payload.tradeKellyDayAllowed === true,
   };
+}
+
+/** Kelly day trades have no hours; they are marked on the first history entry. */
+function tradeKind(historyJson) {
+  const history = Array.isArray(historyJson) ? historyJson : [];
+  return history[0]?.tradeKind === "kelly" ? "kelly" : "hours";
+}
+
+/** Trades that still change the schedule: accepted, or accepted with a cancellation not yet finished. */
+const TRADE_IN_EFFECT_STATUSES = ["accepted", "cancel_requested", "cancel_awaiting_admin"];
+const TRADE_OPEN_STATUSES = ["requested", "awaiting_admin", ...TRADE_IN_EFFECT_STATUSES];
+
+function payloadShiftOf(payload, personName) {
+  const records = Array.isArray(payload?.schedulerPersonnelRecords) ? payload.schedulerPersonnelRecords : [];
+  const record = records.find(
+    (entry) => trimValue(String(entry?.name ?? "")).toLowerCase() === trimValue(personName).toLowerCase(),
+  );
+  return trimValue(String(record?.shift ?? "").split("|")[0]);
+}
+
+/**
+ * Saved schedule rows for these days, plus each listed shift day built the way the calendar shows it.
+ * Days nobody has edited are not saved, so without this a trade sees an empty day.
+ */
+async function tradeScheduleRows(tenantId, payload, specs) {
+  const wanted = new Map();
+  for (const spec of specs) {
+    const shiftType = trimValue(spec.shiftType);
+    if (!shiftType || !TRADE_DATE_PATTERN.test(spec.dateKey)) continue;
+    wanted.set(`${shiftType}::${spec.dateKey}`, { shiftType, dateKey: spec.dateKey });
+  }
+  const dateKeys = [...new Set([...wanted.values()].map((spec) => spec.dateKey))];
+  if (dateKeys.length === 0) return [];
+  const [stored, inEffect] = await Promise.all([
+    prisma.scheduleAssignments.findMany({
+      where: { tenantId, dateKey: { in: dateKeys } },
+      select: { shiftType: true, dateKey: true, assignmentsJson: true },
+    }),
+    prisma.tradeRequest.findMany({
+      where: {
+        tenantId,
+        status: { in: TRADE_IN_EFFECT_STATUSES },
+        OR: [{ tradeDate: { in: dateKeys } }, { paybackDate: { in: dateKeys } }],
+      },
+    }),
+  ]);
+  const rows = stored.map((row) => ({
+    shiftType: row.shiftType,
+    dateKey: row.dateKey,
+    assignmentsJson: structuredClone(row.assignmentsJson ?? {}),
+  }));
+  for (const spec of wanted.values()) {
+    const date = new Date(`${spec.dateKey}T00:00:00`);
+    if (!shiftOccursOnDate(shiftEntryFor(payload, spec.shiftType), date, spec.shiftType)) continue;
+    const kellyTrades = inEffect.filter(
+      (row) => tradeKind(row.historyJson) === "kelly" && row.shiftType === spec.shiftType,
+    );
+    const existing = rows.find((row) => row.shiftType === spec.shiftType && row.dateKey === spec.dateKey);
+    const assignmentsJson = materializeDay(
+      payload,
+      existing?.assignmentsJson,
+      spec.shiftType,
+      spec.dateKey,
+      kellyTrades,
+    );
+    if (existing) existing.assignmentsJson = assignmentsJson;
+    else rows.push({ shiftType: spec.shiftType, dateKey: spec.dateKey, assignmentsJson });
+  }
+  return rows;
 }
 
 async function loadTradeRoster(tenantId) {
@@ -6578,6 +6676,7 @@ function toTradeResponse(row) {
   return {
     id: row.id,
     shiftType: row.shiftType,
+    kind: tradeKind(row.historyJson),
     requesterUsername: row.requesterUsername,
     requesterName: row.requesterName,
     counterpartUsername: row.counterpartUsername,
@@ -6654,6 +6753,135 @@ app.get("/api/trades", async (request, response) => {
   }
 });
 
+app.get("/api/trades/schedule", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const rows = await prisma.tradeRequest.findMany({
+      where: { tenantId, status: { in: TRADE_IN_EFFECT_STATUSES } },
+      orderBy: { createdAt: "asc" },
+    });
+    response.json({
+      ok: true,
+      trades: rows.map((row) => ({
+        id: row.id,
+        kind: tradeKind(row.historyJson),
+        shiftType: row.shiftType,
+        requesterName: row.requesterName,
+        counterpartName: row.counterpartName,
+        tradeDate: row.tradeDate,
+        paybackRequired: row.paybackRequired,
+        paybackDate: row.paybackDate,
+        startTime: row.startTime,
+        endTime: row.endTime,
+      })),
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Unexpected trades read error."),
+    });
+  }
+});
+
+async function createKellyTrade({ tenantId, requesterUsername, requester, counterpart, body, response }) {
+  const tradeDate = trimValue(String(body.tradeDate ?? ""));
+  const paybackDate = trimValue(String(body.paybackDate ?? ""));
+  const reason = trimValue(String(body.reason ?? "")).slice(0, 500);
+  const settings = await readTradeSettings(tenantId);
+  if (!settings.kellyDayAllowed) {
+    response.status(400).json({ ok: false, message: "This department does not allow Kelly day trades." });
+    return;
+  }
+  if (!requester.shift || requester.shift.toLowerCase() !== counterpart.shift.toLowerCase()) {
+    response.status(400).json({
+      ok: false,
+      message: `${counterpart.name} is not on your shift. Kelly days can only be traded within a shift.`,
+    });
+    return;
+  }
+  if (!TRADE_DATE_PATTERN.test(tradeDate) || !TRADE_DATE_PATTERN.test(paybackDate)) {
+    response.status(400).json({ ok: false, message: "Choose your Kelly day and their Kelly day." });
+    return;
+  }
+  if (tradeDate === paybackDate) {
+    response.status(400).json({ ok: false, message: "Choose two different Kelly days." });
+    return;
+  }
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const limit = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 365);
+  const limitKey = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, "0")}-${String(limit.getDate()).padStart(2, "0")}`;
+  if ([tradeDate, paybackDate].some((dateKey) => dateKey < todayKey || dateKey > limitKey)) {
+    response.status(400).json({ ok: false, message: "Kelly days must be between today and 365 days out." });
+    return;
+  }
+  const details = await prisma.departmentDetails.findUnique({
+    where: { tenantId },
+    select: { payloadJson: true },
+  });
+  const payload =
+    details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
+  if (!isKellyDayForPerson(payload, requester.name, requester.shift, tradeDate)) {
+    response.status(400).json({ ok: false, message: "The date to trade is not one of your Kelly days." });
+    return;
+  }
+  if (!isKellyDayForPerson(payload, counterpart.name, counterpart.shift, paybackDate)) {
+    response.status(400).json({
+      ok: false,
+      message: `The day you take off instead is not one of ${counterpart.name}'s Kelly days.`,
+    });
+    return;
+  }
+  const openTrades = await prisma.tradeRequest.findMany({
+    where: {
+      tenantId,
+      status: { in: TRADE_OPEN_STATUSES },
+      OR: [
+        { tradeDate: { in: [tradeDate, paybackDate] } },
+        { paybackDate: { in: [tradeDate, paybackDate] } },
+      ],
+    },
+  });
+  const clash = openTrades.find((row) => {
+    if (tradeKind(row.historyJson) !== "kelly") return false;
+    const names = [row.requesterName, row.counterpartName].map((name) => name.toLowerCase());
+    return names.includes(requester.name.toLowerCase()) || names.includes(counterpart.name.toLowerCase());
+  });
+  if (clash) {
+    response.status(400).json({
+      ok: false,
+      message: "One of these Kelly days is already part of another open Kelly day trade.",
+    });
+    return;
+  }
+  const row = await prisma.tradeRequest.create({
+    data: {
+      tenantId,
+      shiftType: requester.shift,
+      requesterUsername,
+      requesterName: requester.name,
+      counterpartUsername: counterpart.username,
+      counterpartName: counterpart.name,
+      tradeDate,
+      startTime: "",
+      endTime: "",
+      paybackRequired: true,
+      paybackDate,
+      reason,
+      historyJson: appendTradeHistory([], {
+        by: requesterUsername,
+        action: "requested",
+        tradeKind: "kelly",
+      }),
+    },
+  });
+  response.json({ ok: true, trade: toTradeResponse(row) });
+}
+
 app.post("/api/trades", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;
@@ -6705,6 +6933,10 @@ app.post("/api/trades", async (request, response) => {
       response.status(400).json({ ok: false, message: "You cannot trade with yourself." });
       return;
     }
+    if (body.kind === "kelly") {
+      await createKellyTrade({ tenantId, requesterUsername, requester, counterpart, body, response });
+      return;
+    }
     if (!TRADE_DATE_PATTERN.test(tradeDate)) {
       response.status(400).json({ ok: false, message: "Enter your assigned date." });
       return;
@@ -6716,8 +6948,11 @@ app.post("/api/trades", async (request, response) => {
       });
       return;
     }
-    if (startTime === endTime) {
-      response.status(400).json({ ok: false, message: "Start and end times must differ." });
+    if (startTime === endTime && body.fullShift !== true) {
+      response.status(400).json({
+        ok: false,
+        message: "Start and end times must differ. Check 24 hour to trade the whole shift.",
+      });
       return;
     }
     if (paybackRequired && !TRADE_DATE_PATTERN.test(paybackDate)) {
@@ -6728,20 +6963,18 @@ app.post("/api/trades", async (request, response) => {
       return;
     }
 
-    const [tradeDetails, scheduleRows] = await Promise.all([
-      prisma.departmentDetails.findUnique({
-        where: { tenantId },
-        select: { payloadJson: true },
-      }),
-      prisma.scheduleAssignments.findMany({
-        where: { tenantId, dateKey: tradeDate },
-        select: { shiftType: true, dateKey: true, assignmentsJson: true },
-      }),
-    ]);
+    const tradeDetails = await prisma.departmentDetails.findUnique({
+      where: { tenantId },
+      select: { payloadJson: true },
+    });
     const tradePayload =
       tradeDetails?.payloadJson && typeof tradeDetails.payloadJson === "object"
         ? tradeDetails.payloadJson
         : {};
+    const scheduleRows = await tradeScheduleRows(tenantId, tradePayload, [
+      { shiftType: requester.shift, dateKey: tradeDate },
+      { shiftType: counterpart.shift, dateKey: tradeDate },
+    ]);
     const blockReason = tradeRequestBlockReasonFromStored({
       payload: tradePayload,
       rows: scheduleRows,
@@ -6783,21 +7016,48 @@ app.post("/api/trades", async (request, response) => {
 });
 
 async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
-  const dates = [existing.tradeDate];
-  if (existing.paybackRequired && existing.paybackDate) dates.push(existing.paybackDate);
-  const [details, scheduleRows] = await Promise.all([
-    prisma.departmentDetails.findUnique({
-      where: { tenantId },
-      select: { payloadJson: true },
-    }),
-    prisma.scheduleAssignments.findMany({
-      where: { tenantId, dateKey: { in: dates } },
-      select: { shiftType: true, dateKey: true, assignmentsJson: true },
-    }),
-  ]);
+  const details = await prisma.departmentDetails.findUnique({
+    where: { tenantId },
+    select: { payloadJson: true },
+  });
   const payload =
     details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
-  const applied = applyAcceptedTrade({ payload, rows: scheduleRows, trade: existing });
+  const isKelly = tradeKind(existing.historyJson) === "kelly";
+  const requesterShift = payloadShiftOf(payload, existing.requesterName) || existing.shiftType;
+  const counterpartShift = payloadShiftOf(payload, existing.counterpartName) || existing.shiftType;
+  const specs = isKelly
+    ? [
+        { shiftType: existing.shiftType, dateKey: existing.tradeDate },
+        { shiftType: existing.shiftType, dateKey: existing.paybackDate },
+      ]
+    : [
+        { shiftType: requesterShift, dateKey: existing.tradeDate },
+        { shiftType: counterpartShift, dateKey: existing.tradeDate },
+        ...(existing.paybackRequired && existing.paybackDate
+          ? [
+              { shiftType: counterpartShift, dateKey: existing.paybackDate },
+              { shiftType: requesterShift, dateKey: existing.paybackDate },
+            ]
+          : []),
+      ];
+  const scheduleRows = await tradeScheduleRows(tenantId, payload, specs);
+  const applied = isKelly
+    ? applyKellyTrade({
+        payload,
+        rows: scheduleRows,
+        trade: existing,
+        homeSeat: (name, dateKey) => {
+          const seats = defaultSeats(payload, existing.shiftType, dateKey);
+          for (const unit of apparatusUnits(payload)) {
+            const slotIndex = (seats[unit.unitId] ?? []).findIndex(
+              (value) => value.trim().toLowerCase() === name.trim().toLowerCase(),
+            );
+            if (slotIndex >= 0) return { unitId: unit.unitId, slotIndex, slotCount: unit.slotCount };
+          }
+          return null;
+        },
+      })
+    : applyAcceptedTrade({ payload, rows: scheduleRows, trade: existing });
   if (!applied.ok) return applied;
   const saved = await prisma.$transaction([
     ...applied.rows.map((row) =>
@@ -6831,10 +7091,29 @@ async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
       },
     }),
   ]);
-  return { ok: true, trade: toTradeResponse(saved[saved.length - 1]) };
+  const unplaced = Array.isArray(applied.unplaced) ? applied.unplaced : [];
+  const message = unplaced.length
+    ? unplaced
+        .map(
+          (entry) =>
+            `${entry.name} has no open seat they are qualified for on ${entry.dateKey}. That day is marked red on the schedule; open it and place them.`,
+        )
+        .join(" ")
+    : undefined;
+  return { ok: true, trade: toTradeResponse(saved[saved.length - 1]), ...(message ? { message } : {}) };
 }
 
 async function saveCancelledTrade(tenantId, existing, username, historyAction) {
+  if (tradeKind(existing.historyJson) === "kelly" && !existing.scheduleChangeJson) {
+    const row = await prisma.tradeRequest.update({
+      where: { id: existing.id },
+      data: {
+        status: "cancelled",
+        historyJson: appendTradeHistory(existing.historyJson, { by: username, action: historyAction }),
+      },
+    });
+    return { ok: true, trade: toTradeResponse(row) };
+  }
   const restored = rowsFromScheduleChange(existing.scheduleChangeJson);
   if (!restored.ok) return restored;
   const saved = await prisma.$transaction([
@@ -6909,8 +7188,9 @@ app.patch("/api/trades/:id", async (request, response) => {
         return;
       }
       const settings = action === "accept" ? await readTradeSettings(tenantId) : null;
-      const nextStatus =
-        action === "deny" ? "denied" : settings.adminApproval ? "awaiting_admin" : "accepted";
+      const needsAdmin =
+        settings && (settings.adminApproval || tradeKind(existing.historyJson) === "kelly");
+      const nextStatus = action === "deny" ? "denied" : needsAdmin ? "awaiting_admin" : "accepted";
       if (nextStatus === "accepted") {
         const saved = await saveAcceptedTrade(tenantId, existing, username, "accepted");
         if (!saved.ok) {

@@ -74,7 +74,7 @@ function storageDate(storageKey) {
   };
 }
 
-function bestRank(person, rankMap) {
+export function bestRank(person, rankMap) {
   if (!person || !Array.isArray(person.qualifications) || person.qualifications.length === 0) {
     return Number.POSITIVE_INFINITY;
   }
