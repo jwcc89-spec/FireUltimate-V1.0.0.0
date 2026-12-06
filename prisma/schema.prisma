@@ -37,6 +37,7 @@ model Tenant {
   accountAuditLogs            AccountAuditLog[]
   tradeRequests               TradeRequest[]
   qualificationOverrideRequests QualificationOverrideRequest[]
+  personnelDetails            PersonnelDetails[]
   comments                    Comment[]
   maintenanceRecords          MaintenanceRecord[]
   maintenanceTypes            MaintenanceType[]
@@ -1021,10 +1022,40 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  sessions Session[]
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessions         Session[]
+  personnelDetails PersonnelDetails?
 
   @@unique([tenantId, username])
+  @@index([tenantId])
+}
+
+/// One person's details from Personnel Management > Users. Never holds a password or secret.
+/// The display name still lives in DepartmentDetails.payloadJson.userFullNames; first and last name here split it.
+model PersonnelDetails {
+  id                  String    @id @default(cuid())
+  tenantId            String
+  userId              String    @unique
+  firstName           String    @default("")
+  lastName            String    @default("")
+  personnelId         String    @default("")
+  email               String    @default("")
+  /// E.164, for example +18155550142.
+  phone               String    @default("")
+  /// Cleared whenever the phone number changes.
+  phoneVerifiedAt     DateTime?
+  /// NEMSIS eCrew.02 code, shared with Reporting > EMS > EMS Settings > Crew Roster.
+  emsLevel            String    @default("")
+  emsLicenseNumber    String    @default("")
+  emsLicenseExpiresOn DateTime? @db.Date
+  detailsJson         Json      @default("{}")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  updatedBy           String    @default("")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([tenantId])
 }
 

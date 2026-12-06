@@ -11,6 +11,7 @@ import { register as registerInspections } from "./inspections.mjs";
 import { register as registerMaintenance } from "./maintenance.mjs";
 import { register as registerMaps } from "./maps.mjs";
 import { register as registerParts } from "./parts.mjs";
+import { register as registerPersonnel } from "./personnel.mjs";
 import { register as registerPolicies } from "./policies.mjs";
 import { register as registerPrevention } from "./prevention.mjs";
 import { register as registerPreventionImport } from "./preventionImport.mjs";
@@ -40,4 +41,5 @@ export function registerModuleRoutes(app, prisma) {
   registerPrePlans(app, prisma);
   registerFireInspections(app, prisma);
   registerEms(app, prisma);
+  registerPersonnel(app, prisma);
 }

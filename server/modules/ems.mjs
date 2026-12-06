@@ -8,6 +8,7 @@ import { minimumRoleFor, roleLevel } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
 import { buildNemsisXml } from "./emsNemsisXml.mjs";
+import { memberLevels } from "./personnel.mjs";
 import {
   actorOf,
   detailsOf,
@@ -757,7 +758,7 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       const row = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
-      response.json({ ok: true, data: cleanSettings(detailsOf(row)) });
+      response.json({ ok: true, data: { ...cleanSettings(detailsOf(row)), memberLevels: await memberLevels(prisma, tenantId) } });
     } catch (error) {
       sendError(response, error, "Could not load EMS settings.");
     }
@@ -774,7 +775,7 @@ export function register(app, prisma) {
         create: { tenantId, detailsJson, updatedBy },
         update: { detailsJson, updatedBy },
       });
-      response.json({ ok: true, data: cleanSettings(detailsOf(row)) });
+      response.json({ ok: true, data: { ...cleanSettings(detailsOf(row)), memberLevels: await memberLevels(prisma, tenantId) } });
     } catch (error) {
       sendError(response, error, "Could not save EMS settings.");
     }

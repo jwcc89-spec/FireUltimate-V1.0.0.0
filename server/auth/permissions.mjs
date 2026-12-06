@@ -80,6 +80,11 @@ export function permissionForRequest(method, path, body) {
   if (verb === "DELETE" && /^\/api\/users\/[^/]+$/.test(route)) return "users.manage";
   if (verb === "POST" && /^\/api\/users\/[^/]+\/reset-password$/.test(route)) return "users.manage";
 
+  // GET /api/personnel picks users.manage or ems.manage fields in the route; /api/personnel/me is each member's own record.
+  if (verb === "POST" && route === "/api/personnel/import") return "users.manage";
+  if (verb === "PATCH" && /^\/api\/personnel\/(?!me$)[^/]+\/ems$/.test(route)) return "ems.manage";
+  if (verb === "PATCH" && /^\/api\/personnel\/(?!me$)[^/]+$/.test(route)) return "users.manage";
+
   if (verb === "POST" && route === "/api/department-details") return "settings.department";
 
   if (verb === "GET" && (route === "/api/incidents" || /^\/api\/incidents\/[^/]+$/.test(route))) {

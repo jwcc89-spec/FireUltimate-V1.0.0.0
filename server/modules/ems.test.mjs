@@ -52,6 +52,7 @@ function createFakePrisma() {
     tables,
     departmentDetails: { findUnique: async () => ({ payloadJson: { userFullNames: { alice: "Alice Medic" } } }) },
     rolePermission: { findUnique: async () => null },
+    personnelDetails: { findMany: async () => [] },
   };
   for (const name of Object.keys(tables)) prisma[name] = model(name);
   return prisma;
