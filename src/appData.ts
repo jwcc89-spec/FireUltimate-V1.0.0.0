@@ -556,7 +556,7 @@ export const MAIN_MENUS: MainMenu[] = [
         label: "Manage Groups",
         path: "/admin-functions/manage-groups",
         summary: "Group setup and permission templates.",
-        isBuilt: false,
+        isBuilt: true,
         adminOnly: true,
       },
       {

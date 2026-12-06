@@ -50,6 +50,12 @@ export function permissionForRequest(method, path, body) {
   if (verb === "GET" && route === "/api/access/catalog") return "settings.department";
   if ((verb === "GET" || verb === "PUT") && route === "/api/access/grants") return "settings.department";
   if (verb === "GET" && route === "/api/account-audit") return "users.manage";
+  if (verb === "GET" && route === "/api/groups") return "groups.manage";
+  if (verb === "POST" && route === "/api/groups") return "groups.manage";
+  if (verb === "PATCH" && /^\/api\/groups\/[^/]+$/.test(route)) return "groups.manage";
+  if (verb === "DELETE" && /^\/api\/groups\/[^/]+$/.test(route)) return "groups.manage";
+  if (verb === "GET" && /^\/api\/groups\/[^/]+\/permissions$/.test(route)) return "groups.manage";
+  if (verb === "PUT" && /^\/api\/groups\/[^/]+\/permissions$/.test(route)) return "groups.manage";
 
   if (verb === "POST" && route === "/api/users") return "users.manage";
   if (verb === "PATCH" && /^\/api\/users\/[^/]+$/.test(route)) return "users.manage";

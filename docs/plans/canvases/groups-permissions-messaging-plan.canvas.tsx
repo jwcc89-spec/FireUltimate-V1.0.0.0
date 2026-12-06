@@ -53,15 +53,15 @@ const stages: StageDef[] = [
         who: "Agent; operator applies the migration and runs the E2 click check.",
         agent: "Claude Opus (authorization — mistakes lock people out or open data).",
         done: "Done December 6, 2026. Operator applied migration 20261203100000_add_groups_access in Neon SQL Editor, PR #54 merged into submenu/neris-golive-cifpd, and staging checks passed (superadmin permissions payload and new access endpoints available)." },
-      { n: "3", title: "Manage Groups page", status: "Next",
+      { n: "3", title: "Manage Groups page", status: "Done",
         problem: "Admin Functions > Manage Groups is a placeholder (isBuilt: false).",
         why: "Groups organize members, receive alerts, join conversations, and can carry permissions.",
-        fix: "Page /admin-functions/manage-groups with tabs Members (people picker + Leader checkbox), Permissions (group Allow/Deny by section), Notifications (read-only until Stage 7). Only admins create, rename, delete, or set permissions. Group Leaders see only 'My groups' and can only add or remove members — and only on groups whose permissions they hold themselves (no privilege escalation). Routes in server/modules/groups.mjs: GET/POST/PATCH/DELETE /api/groups (groups.manage), POST/DELETE /api/groups/:id/members, GET /api/groups/mine.",
-        files: ["src/appData.ts (isBuilt)", "src/App.tsx RouteResolver", "src/pages/groups/GroupsPage.tsx, GroupDetail.tsx (new)", "server/modules/groups.mjs + groups.test.mjs (new)", "server/auth/permissions.mjs route lines"],
+        fix: "Built on feature/demo-modules (December 6): real /admin-functions/manage-groups page with Members, Permissions and Notifications tabs. Members tab has person picker + Leader checkbox and enforces group-leader boundaries. Permissions tab sets group Allow/Deny/Inherit overrides by section. Notifications tab is read-only until Stage 7. Added server/modules/groups.mjs with tenant-scoped routes and leader safeguards: GET /api/groups (admin all), GET /api/groups/mine (leader-scoped), POST /api/groups, PATCH/DELETE /api/groups/:groupId, POST/DELETE /api/groups/:groupId/members, GET/PUT /api/groups/:groupId/permissions. Added no-privilege-escalation guard: leaders can only add/remove members for groups whose allowed permissions they already hold without that group's own grants.",
+        files: ["src/appData.ts (Manage Groups isBuilt)", "src/App.tsx RouteResolver", "src/api/groups.ts (new)", "src/pages/groups/GroupsPage.tsx (new)", "server/modules/groups.mjs + groups.test.mjs (new)", "server/modules/registerModuleRoutes.mjs", "server/auth/accessCatalog.mjs + access.test.mjs", "server/auth/permissions.mjs route lines", "package.json test list"],
         who: "Agent.",
         agent: "Auto, Grok, or Sonnet for UI; Claude Opus reviews the leader rule.",
-        done: "Operator creates 'Maintenance', adds Tim, names a Leader. The Leader is refused on a group that grants permissions the Leader lacks." },
-      { n: "4", title: "Access page organized into sections",
+        done: "Implemented with passing local checks: npm run lint, npm run build, targeted auth/groups tests, and full npm test with only the two known local Postgres failures (127.0.0.1:5432). Next operator check: on staging, create 'Maintenance', add Tim, mark Tim as Leader, then confirm Tim is refused when trying to add members to a group that grants a permission Tim does not hold." },
+      { n: "4", title: "Access page organized into sections", status: "Next",
         problem: "Admin Functions > Setup/Configuration > Access/Restrictions is one long list of 33 dropdowns.",
         why: "Admins need to find 'where do I grant access to edit maintenance records' quickly.",
         fix: "Rewrite RolePermissionsPanel into src/access/AccessSettingsPage.tsx: section list with search on the left, collapsible section cards, each row with description, role-minimum dropdown, and a 'Groups / People (n)' link opening the shared AccessGrantDrawer. Recent account changes move to a collapsible card. RolePermissionsPanel.tsx stays as a thin wrapper.",
@@ -403,17 +403,20 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 1 and Stage 2 passed on staging</Text>
+        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 3 built locally, awaiting staging merge + click check</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
         Plan, docs, and handoff notes are on feature/demo-modules. The operator submitted the Twilio A2P campaign (brand Wichtner Enterprises, LLC, DBA Fire Ultimate) and set up Resend and Render. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stages 1 to 7 do not need Twilio approval, so work continues while it is reviewed.
       </Callout>
       <Callout tone="success" title="Stage 1 passed on staging">
-        Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) passed the re-check on submenu/neris-golive-cifpd. Stage 2 starts now. Production needs the same migration before this code reaches main.
+        Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) passed the re-check on submenu/neris-golive-cifpd. Production needs the same migration before this code reaches main.
       </Callout>
       <Callout tone="success" title="Stage 2 passed on staging">
         Access catalog/resolver routes, Group/GroupMember/AccessGrant schema + migration 20261203100000_add_groups_access, and snapshot/precedence/tenant tests are merged to submenu/neris-golive-cifpd (PR #54). Operator applied the migration in staging Neon and confirmed the staging checks passed.
+      </Callout>
+      <Callout tone="warning" title="Stage 3 implemented on feature/demo-modules">
+        Manage Groups UI + groups API routes/tests are complete on this branch with tenant isolation and leader no-escalation checks. Next: merge this branch into submenu/neris-golive-cifpd and run the Stage 3 click checks on staging.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
