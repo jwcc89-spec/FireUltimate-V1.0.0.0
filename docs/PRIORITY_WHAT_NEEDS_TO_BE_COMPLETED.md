@@ -1,10 +1,105 @@
 # What needs to be completed
 
-**Updated:** 2026-11-25, afternoon America/Chicago (CAD repeat-email, blank-fill, and Raw Email notices waiting on click check).  
+**Updated:** 2026-12-06, afternoon America/Chicago (planning sync: backlog integration plan added at top; canvas + plans + completed-doc inventory refreshed).  
 **Branch:** `feature/demo-modules`. Staging still builds `submenu/neris-golive-cifpd`.  
 **How to use this file:** open work from the plan review, grouped by topic. Do not start coding an item until the operator names it. Each ID appears once. Rows marked **Waiting on click check** are listed with steps in `docs/click_by_click_checks.md`. Older incident and NERIS UX history (items 2–11) stays in `docs/completed/BACKLOG_INCIDENTS_NERIS_UX.md`.
 
-**Group order:** NERIS → Fire Recovery → Incidents and dashboard → UI and layout → Roles, admin, and security → Scheduling → CAD → Waiting on Fire Recovery → Much later → Not scheduled → Marked done.
+**Group order:** Backlog integration (new top priority) → Canvas open-item inventory → Open docs/plans inventory → Completed docs cross-reference → NERIS → Fire Recovery → Incidents and dashboard → UI and layout → Roles, admin, and security → Scheduling → CAD → Waiting on Fire Recovery → Much later → Not scheduled → Marked done.
+
+---
+
+## Top priority — backlog integration execution plan (planning handoff)
+
+Source of truth: `docs/plans/canvases/backlog-integration-plan.canvas.tsx` (canvas id `f0c37ac5-609e-4a27-af2b-c337ad901635`).
+
+| ID | Status | Area | Item |
+|----|--------|------|------|
+| BI-0.1 | Next | Scheduling / calendar | Command-style full month personnel calendar. |
+| BI-0.2 | New | Scheduling | Default schedule shift to signed-in member shift. |
+| BI-0.3 | New | Trades | Trade request day picker future-only. |
+| BI-0.4 | New | Scheduling drag/drop | Seat move behavior parity for qualification override prompts. |
+| BI-0.5 | New | Scheduling / trades display | Move accepted trade + Kelly lines into Trades bucket and unify condensed tokens. |
+| BI-0.6 | New | Scheduling display | Condensed segmented time labels (`7A`, `0730-1030`, `0730-11A`) in day cells. |
+| BI-0.7 | New | Trades workflow | Admin direct trade placement (when admin is not one of the two parties). |
+| BI-1.1 | New | Roles / account management | Hide or lock superadmin account targets from admin-level Personnel Management actions. |
+| BI-1.2 | New | Audit visibility | Keep superadmin actions logged but filter admin-visible account-audit results. |
+| BI-1.3 | Updated | Role policy | Decide secretary/custom-role policy (label-only vs permission-bearing). |
+| BI-2.1 | New | CAD parsing | Split initial-create vs update-incident parsing behaviors. |
+| BI-2.2 | New | CAD parsing | Dispatch-center profile support (ICOMM + KANCOMM presets). |
+| BI-2.3 | New | CAD parsing | Tolerant semicolon segmentation and malformed-email fallback behavior. |
+| BI-2.4 | New | CAD tests | Regression fixtures for preview + ingest parity (ICOMM stability + KANCOMM support). |
+| BI-3.1 | New | Calendar/events | Build Calendar > Events from placeholder to functional module. |
+| BI-3.2 | Updated | Calendar design | Command-style month calendar spec aligned to existing schedule architecture. |
+| BI-3.3 | New | Display board / events | Event rendering with day-window controls + overflow auto-scroll. |
+| BI-3.4 | New | Events future work | Group/member event-targeted alerts (deferred until groups module exists). |
+| BI-4.1 | New | Mapping | Map marker icon library (+ optional custom uploads). |
+| BI-4.2 | New | Mapping / takeover | Admin default basemap (road vs satellite) for takeover. |
+| BI-4.3 | New | Operations visibility | Apparatus out-of-service status across dashboard/calendar/maintenance surfaces. |
+| BI-5.1 | New | Apparatus inventory | Equipment inventory model with compartments/subheaders and item check states. |
+| BI-5.2 | New | Inspections/work orders | X-path quick triage and work-order creation with opening metric snapshots. |
+| BI-5.3 | New | Work-order lifecycle | Completion-gated fields + dual open/close metric snapshots. |
+| BI-6.1 | New | NERIS copy/data | Typo correction `DETATCHED` → `DETACHED` with compatibility handling. |
+| BI-6.2 | New | Display copy | Remove “Panels” wording in Add Board surfaces. |
+
+Primary touchpoints for BI items:
+- `src/PersonnelSchedulePage.tsx`, `src/PersonnelScheduleDayBlockModal.tsx`, `src/PersonnelTradesPage.tsx`, `src/scheduleUtils.ts`
+- `server/neris-proxy.mjs`, `server/trades/applySchedule.mjs`, `server/trades/eligibility.mjs`
+- `server/auth/permissions.mjs`, `src/RolePermissionsPanel.tsx`
+- `src/pages/DispatchParsing*`, `src/cadDispatch/*`, `server/cadDispatchRuleEngine.mjs`
+- `src/appData.ts`, `src/App.tsx`, `src/SubmenuPlaceholderPage.tsx`, `src/nerisMetadata.ts`
+
+---
+
+## Canvas open-item inventory (docs/plans/canvases)
+
+| Canvas file | Current state | Open items still to complete |
+|-------------|---------------|------------------------------|
+| `backlog-integration-plan.canvas.tsx` | Active planning-only handoff | BI-0.1 through BI-6.2 (all items listed in top-priority section above). |
+| `weekday-schedule-test-plan.canvas.tsx` | Active | Step 7 (Next): push and run Watseka staging trial (`watsekademo.staging.fireultimate.app`). |
+| `schedule-mobile-plan.canvas.tsx` | Parked (do not start until asked) | M1–M5 (all New): choose phone layout, then mobile header/day list/pickers/day-block modal sequence. |
+| `repair-plan.canvas.tsx` | Mixed historical plan (many done; remaining items still tracked) | 9C (New), 10/11/13/15/17/18/20/21/23/26/27/28 (Updated), 21A (New). |
+| `step-5-6-secure-sessions-design.canvas.tsx` | Older design reference | Design reference only; implementation status tracked in security/task plans and completed archive docs. |
+
+---
+
+## Open docs/plans inventory (what still needs completion in docs/plans)
+
+| Plan doc | Status now | Open work that remains |
+|----------|------------|------------------------|
+| `docs/plans/CAD_DISPATCH_PARSING_IMPLEMENTATION_PLAN.md` | In progress | Next is Batch J (split create vs update switches, needs schema approval), then Batch K (user-friendly rules library + no-JSON normal setup), plus later allowlist UI/retention/admin polish. |
+| `docs/plans/CONDITIONAL_REQUIRED_FIELDS_MULTI_LAYER_PLAN.md` | Execution plan ready | Phased implementation still pending; handoff checklist remains unchecked (`lint/build`, tenant isolation validation, deferred tracking). |
+| `docs/plans/FIRE_RECOVERY_INCIDENT_BILLING_UX_PLAN.md` | Product direction approved | Verify/finish any remaining queue send + list amount/tracking details that are still open in this priority file (see G9). |
+| `docs/plans/NERIS_N13_SCHEMA_VERSION_FINDINGS.md` | Findings only | Operator must choose which 1.5 additions to implement before form changes begin. |
+| `docs/plans/PHASE_C_FIRE_RECOVERY_PLAN.md` | Active until closeout | Wave 5b and vendor follow-ups (email items 5/6/8) remain open; archive only after those close and operator confirms. |
+| `docs/plans/ROLE_HIERARCHY_PHASE1_IMPLEMENTATION_GUIDE.md` | Partially implemented guide | Continue replacing direct `role === "admin"` patterns with level-threshold checks; run staged click checks. |
+| `docs/plans/SCHEDULE_OVERTIME_IMPLEMENTATION_SPEC.md` | Spec with partial build | Phase 1 UI completion and Phase 2 hour-accounting are still pending. |
+| `docs/plans/TENANT_ROLES_AND_PERMISSIONS_PLAN.md` | Long-term plan | Tenant-configurable hierarchy + capability UI/enforcement remains later-phase work. |
+| `docs/plans/security-remediation-plan.md` | Live open-work tracker | Deferred restrictions D1–D7 and open decisions (Fix 16 details, D2 rule, docs copy-forward choice) remain. |
+| `docs/plans/task-2-multitenant-domain-plan.md` | Core done + deferred backlog | Deferred hardening/later items remain (cross-device preferences, auth hardening, etc.) and should stay tracked here/later backlog. |
+
+---
+
+## Completed docs cross-reference (docs/completed) — keep tracked here
+
+Purpose: make sure every item in `docs/completed/` is represented in this priority tracker as completed/archive context.
+
+| Completed file | Priority-doc tracking note |
+|----------------|----------------------------|
+| `docs/completed/BACKLOG_INCIDENTS_NERIS_UX.md` | Already referenced in this file intro as historical completed items 2–11. |
+| `docs/completed/INCIDENT_NUMBERS_AND_API_PERSISTENCE_PLAN.md` | Completed reference; no open action. |
+| `docs/completed/INCIDENT_TABLE_PROPOSAL.md` | Completed reference; no open action. |
+| `docs/completed/NARRATIVE_BUILDER_AND_REPORTING_UI_PLAN.md` | Completed reference; no open action. |
+| `docs/completed/NERIS_CROSS_BROWSER_FINDINGS.md` | Completed findings reference; no open action. |
+| `docs/completed/NERIS_GO_LIVE_CIFPDIL_PLAN.md` | Completed release reference; no open action. |
+| `docs/completed/NERIS_QUEUE_STATUS_AND_ENTITY_ID_FINDINGS.md` | Completed findings reference; no open action. |
+| `docs/completed/NERIS_SUPPORT_EMAIL_EXPORT_AND_PRODUCTION.md` | Completed support/release reference; no open action. |
+| `docs/completed/NERIS_WAITING_AND_POST_SUPPORT_STEPS.md` | Completed follow-up reference; no open action. |
+| `docs/completed/PHASE_1_CIFPDIL_TENANT_LIVE.md` | Completed tenant go-live reference; no open action. |
+| `docs/completed/SECURITY_REMEDIATION_ARCHIVE_2026-11.md` | Active open security work points to this frozen archive; do not edit archive. |
+| `docs/completed/STAGING_TEST_STEPS_BEGINNER.md` | Completed operator-runbook reference; no open action. |
+| `docs/completed/wave-6-domain-routing-runbook.md` | Completed Wave 6 reference; keep as historical runbook. |
+| `docs/completed/schedule-visual-mockup-plan.canvas.tsx` | Marked complete and archived; mobile schedule remains separate parked plan (`docs/plans/canvases/schedule-mobile-plan.canvas.tsx`). |
+| `docs/completed/README.md` | Completed index reference for archive context. |
 
 ---
 
