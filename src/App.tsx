@@ -135,6 +135,8 @@ import {
   type PersonnelDetailsDraft,
 } from "./pages/personnel/personnelForm";
 import { PersonnelCsvImport } from "./pages/personnel/PersonnelCsvImport";
+import { AccountAuditLogPanel } from "./pages/audit/AccountAuditLogPanel";
+import { MessageDialog } from "./components/MessageDialog";
 import {
   formatPhone,
   getMyPersonnel,
@@ -6667,6 +6669,11 @@ const AUDIT_LOGS_ADMIN_MODULES = [
     label: "Incident Audit Log",
     path: "/admin-functions/audit-logs/incident-audit-log",
   },
+  {
+    id: "account-audit-log",
+    label: "Account Audit Log",
+    path: "/admin-functions/audit-logs/account-audit-log",
+  },
 ] as const;
 
 function IncidentAuditLogPanel({
@@ -6764,9 +6771,8 @@ function AuditLogsAdminPage({
   const location = useLocation();
   const navigate = useNavigate();
   const path = normalizePath(location.pathname);
-  const activeModuleId = path === "/admin-functions/audit-logs/incident-audit-log"
-    ? "incident-audit-log"
-    : AUDIT_LOGS_ADMIN_MODULES[0].id;
+  const activeModuleId =
+    AUDIT_LOGS_ADMIN_MODULES.find((mod) => mod.path === path)?.id ?? AUDIT_LOGS_ADMIN_MODULES[0].id;
   const deletedIncidentAuditEntries = useMemo(
     () =>
       incidentCalls
@@ -6797,10 +6803,14 @@ function AuditLogsAdminPage({
           </nav>
         </aside>
         <article className="panel neris-form-panel reporting-admin-content">
-          <IncidentAuditLogPanel
-            entries={deletedIncidentAuditEntries}
-            onRestoreIncidentCall={onRestoreIncidentCall}
-          />
+          {activeModuleId === "account-audit-log" ? (
+            <AccountAuditLogPanel />
+          ) : (
+            <IncidentAuditLogPanel
+              entries={deletedIncidentAuditEntries}
+              onRestoreIncidentCall={onRestoreIncidentCall}
+            />
+          )}
         </article>
       </section>
     </section>
@@ -7055,6 +7065,7 @@ function DepartmentDetailsPage({
   const [resetPasswordConfirmValue, setResetPasswordConfirmValue] = useState("");
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [pendingDeleteUserIndex, setPendingDeleteUserIndex] = useState<number | null>(null);
+  const [userFormError, setUserFormError] = useState("");
   const [isDeletingUser, setIsDeletingUser] = useState(false);
   const [resetPasswordError, setResetPasswordError] = useState("");
   const [resetPasswordSuccess, setResetPasswordSuccess] = useState("");
@@ -8686,29 +8697,29 @@ function DepartmentDetailsPage({
     const normalizedName = userDraft.name.trim();
     const normalizedUsername = userDraft.username.trim().toLowerCase();
     if (!normalizedName || !userDetailsDraft.firstName.trim()) {
-      setStatusMessage("First name is required.");
+      setUserFormError("First name is required.");
       return;
     }
     const detailsProblem = personnelDetailsProblem(userDetailsDraft);
     if (detailsProblem) {
-      setStatusMessage(detailsProblem);
+      setUserFormError(detailsProblem);
       return;
     }
     const isNewUser = editingIndex === null;
     if (!normalizedUsername || (isNewUser && !userDraft.password.trim())) {
-      setStatusMessage("Users require username and password.");
+      setUserFormError("Users require username and password.");
       return;
     }
     if (isNewUser) {
       const passwordError = validatePasswordPolicyClient(userDraft.password);
       if (passwordError) {
-        setStatusMessage(passwordError);
+        setUserFormError(passwordError);
         return;
       }
     } else if (userDraft.password.trim()) {
       const passwordError = validatePasswordPolicyClient(userDraft.password);
       if (passwordError) {
-        setStatusMessage(passwordError);
+        setUserFormError(passwordError);
         return;
       }
     }
@@ -8718,7 +8729,7 @@ function DepartmentDetailsPage({
         entry.username.trim().toLowerCase() === normalizedUsername,
     );
     if (duplicateUsernameIndex >= 0) {
-      setStatusMessage("Username already exists. Choose a different username.");
+      setUserFormError("Username already exists. Choose a different username.");
       return;
     }
     const previousName = editingIndex !== null ? userRecords[editingIndex]?.name.trim() ?? "" : "";
@@ -8742,7 +8753,7 @@ function DepartmentDetailsPage({
           message?: string;
         };
         if (!res.ok) {
-          setStatusMessage(json?.message ?? "Failed to create user.");
+          setUserFormError(json?.message ?? "Failed to create user.");
           return;
         }
         const created = json.user!;
@@ -8801,7 +8812,7 @@ function DepartmentDetailsPage({
           }
         }
         if (!targetId) {
-          setStatusMessage("Could not find user to update. Refresh the page and try again.");
+          setUserFormError("Could not find user to update. Refresh the page and try again.");
           return;
         }
         const res = await fetch(`/api/users/${targetId}`, {
@@ -8820,7 +8831,7 @@ function DepartmentDetailsPage({
           message?: string;
         };
         if (!res.ok) {
-          setStatusMessage(json?.message ?? "Failed to update user.");
+          setUserFormError(json?.message ?? "Failed to update user.");
           return;
         }
         const updated = json.user!;
@@ -8837,9 +8848,16 @@ function DepartmentDetailsPage({
             : entry,
         );
         setUserRecords(nextUserRecords);
+        const isRename =
+          Boolean(previousName) &&
+          Boolean(normalizedName) &&
+          previousName.localeCompare(normalizedName, undefined, { sensitivity: "base" }) !== 0;
         setPersonnelRecords((prev) => {
+          const carried = isRename
+            ? prev.map((entry) => (entry.name.trim() === previousName ? { ...entry, name: normalizedName } : entry))
+            : prev;
           const byName = new Map(
-            prev
+            carried
               .map((entry) => [entry.name.trim().toLocaleLowerCase(), entry] as const)
               .filter(([name]) => name.length > 0),
           );
@@ -8867,11 +8885,7 @@ function DepartmentDetailsPage({
             })
             .filter((entry) => entry.name.length > 0);
         });
-        if (
-          previousName &&
-          normalizedName &&
-          previousName.localeCompare(normalizedName, undefined, { sensitivity: "base" }) !== 0
-        ) {
+        if (isRename) {
           setKellyRotations((previous) =>
             previous.map((entry) =>
               entry.personnel.trim() === previousName ? { ...entry, personnel: normalizedName } : entry,
@@ -8889,7 +8903,7 @@ function DepartmentDetailsPage({
           setPersonnelDetailsByUserId((previous) => ({ ...previous, [saved.userId]: saved }));
         } catch (detailsError) {
           setIsEntryFormOpen(false);
-          setStatusMessage(
+          setUserFormError(
             `User saved, but the personnel details were not: ${detailsError instanceof Error ? detailsError.message : "network error"}`,
           );
           return;
@@ -8898,7 +8912,7 @@ function DepartmentDetailsPage({
       setIsEntryFormOpen(false);
       setStatusMessage("User saved.");
     } catch {
-      setStatusMessage("Network error saving user.");
+      setUserFormError("Network error saving user.");
     }
   };
 
@@ -10443,6 +10457,7 @@ function DepartmentDetailsPage({
                     <div className="department-editor-toolbar-actions" style={{ marginBottom: "0.5rem" }}>
                       <input
                         type="search"
+                        className="fu-search-input"
                         value={userSearchQuery}
                         onChange={(event) => setUserSearchQuery(event.target.value)}
                         placeholder="Search users by name, username, or user type..."
@@ -10929,6 +10944,7 @@ function DepartmentDetailsPage({
                       <div className="department-editor-toolbar-actions" style={{ marginBottom: "0.5rem" }}>
                         <input
                           type="search"
+                          className="fu-search-input"
                           value={personnelSearchQuery}
                           onChange={(event) => setPersonnelSearchQuery(event.target.value)}
                           placeholder="Search personnel by name, shift, apparatus, station, or qualification..."
@@ -11901,6 +11917,7 @@ function DepartmentDetailsPage({
                   <label className="trades-settings-select">
                     Default calendar view
                     <select
+                      className="fu-select"
                       value={scheduleDefaultCalendarView}
                       onChange={(event) => {
                         setScheduleDefaultCalendarView(parseDefaultCalendarView(event.target.value));
@@ -12927,6 +12944,9 @@ function DepartmentDetailsPage({
         )
       ) : null}
 
+      {userFormError ? (
+        <MessageDialog message={userFormError} onClose={() => setUserFormError("")} />
+      ) : null}
       {isEntryFormOpen ? (
         <div className="department-editor-backdrop" role="dialog" aria-modal="true">
           <article
@@ -13143,7 +13163,6 @@ function DepartmentDetailsPage({
 
             {isUsersEditor ? (
               <div className="department-edit-grid">
-                {statusMessage ? <p className="save-message">{statusMessage}</p> : null}
                 <PersonnelDetailsFields
                   part="names"
                   draft={userDetailsDraft}
@@ -14558,6 +14577,12 @@ function RouteResolver({
     content = <Navigate to="/incidents-mapping/map-view" replace />;
   } else if (path === "/incidents/hydrants") {
     content = <Navigate to="/admin-functions/hydrants" replace />;
+  } else if (
+    path === "/personnel" &&
+    submenuVisibility["/personnel/schedule"] !== false &&
+    (role !== "user" || readSchedulerEnabledFromDraft())
+  ) {
+    content = <Navigate to="/personnel/schedule" replace />;
   } else if (role === "user" && isPathAdminOnly(path)) {
     content = <Navigate to="/access-denied" replace />;
   } else if (path === "/dashboard") {
@@ -14742,7 +14767,10 @@ function RouteResolver({
     );
   } else if (path === "/admin-functions/audit-logs") {
     content = <Navigate to="/admin-functions/audit-logs/incident-audit-log" replace />;
-  } else if (path === "/admin-functions/audit-logs/incident-audit-log") {
+  } else if (
+    path === "/admin-functions/audit-logs/incident-audit-log" ||
+    path === "/admin-functions/audit-logs/account-audit-log"
+  ) {
     content = (
       <AuditLogsAdminPage
         incidentCalls={incidentCalls}

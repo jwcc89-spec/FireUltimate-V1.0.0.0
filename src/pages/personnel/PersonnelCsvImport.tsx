@@ -1,6 +1,6 @@
 import { useMemo, useState, type ChangeEvent } from "react";
 import { importPersonnel, joinName, type PersonnelImportResult, type PersonnelImportRow } from "../../api/personnel";
-import { parseCsv, useEmsLevelOptions } from "./personnelForm";
+import { matchCsvRow, parseCsv, previewPhone, useEmsLevelOptions, type CsvRowMatch } from "./personnelForm";
 
 const COLUMNS: { key: keyof PersonnelImportRow; header: string }[] = [
   { key: "username", header: "Username" },
@@ -38,7 +38,7 @@ function toDateOnly(value: string): string {
 
 interface PreviewRow {
   data: PersonnelImportRow;
-  matchUsername: string;
+  match: CsvRowMatch;
 }
 
 export function PersonnelCsvImport({
@@ -96,8 +96,6 @@ export function PersonnelCsvImport({
       setFileError(`Upload up to ${MAX_ROWS} people at a time.`);
       return;
     }
-    const byUsername = new Map(users.map((user) => [user.username.trim().toLowerCase(), user.username]));
-    const byName = new Map(users.map((user) => [user.name.trim().replace(/\s+/g, " ").toLowerCase(), user.username]));
     setRows(
       cells.slice(1).map((values) => {
         const data: PersonnelImportRow = {};
@@ -108,23 +106,20 @@ export function PersonnelCsvImport({
           else if (key === "emsLicenseExpiresOn") data.emsLicenseExpiresOn = toDateOnly(value);
           else data[key] = value;
         });
-        const typedName = joinName(data.firstName ?? "", data.lastName ?? "").toLowerCase();
-        const matchUsername = data.username
-          ? byUsername.get(data.username.toLowerCase()) ?? ""
-          : (typedName && byName.get(typedName)) || "";
-        return { data, matchUsername };
+        return { data, match: matchCsvRow(data, users) };
       }),
     );
   };
 
-  const updates = rows.filter((row) => row.matchUsername);
-  const newPeople = rows.filter((row) => !row.matchUsername);
+  const updates = rows.flatMap((row) => (row.match.kind === "update" ? [{ data: row.data, username: row.match.username }] : []));
+  const newPeople = rows.filter((row) => row.match.kind === "new");
+  const conflicts = rows.filter((row) => row.match.kind === "conflict").length;
 
   const applyUpdates = async () => {
     setIsSaving(true);
     setFileError("");
     try {
-      setResults(await importPersonnel(updates.map((row) => ({ ...row.data, username: row.matchUsername }))));
+      setResults(await importPersonnel(updates.map((row) => ({ ...row.data, username: row.username }))));
       onUpdated();
     } catch (error) {
       setFileError(error instanceof Error ? error.message : "Could not import the file.");
@@ -140,9 +135,10 @@ export function PersonnelCsvImport({
       </div>
       <div className="settings-form">
         <p className="field-hint">
-          Rows whose Username matches an account update that person's details (blank cells keep what is saved). Rows
-          without a matching account go to Multi-Add so you can create them; their details are saved after they are
-          created.
+          A row updates an existing person when its Username matches an account, or, with no Username, when its First and
+          Last Name match exactly one account. Blank cells keep what is saved. If the Username and the name point at
+          different people, the row is marked "Fix needed" and skipped. Rows with no matching account go to Multi-Add;
+          their details are saved after the accounts are created.
         </p>
         <div className="department-editor-toolbar-actions">
           <button type="button" className="secondary-button compact-button" onClick={downloadTemplate}>
@@ -169,19 +165,23 @@ export function PersonnelCsvImport({
                 </thead>
                 <tbody>
                   {rows.map((row, index) => {
-                    const result = results?.find((entry) => entry.username === row.matchUsername);
+                    const match = row.match;
+                    const matchUsername = match.kind === "update" ? match.username : "";
+                    const result = matchUsername ? results?.find((entry) => entry.username === matchUsername) : undefined;
                     return (
-                      <tr key={`csv-row-${index}`}>
+                      <tr key={`csv-row-${index}`} className={match.kind === "conflict" ? "csv-row-conflict" : undefined}>
                         <td>{joinName(row.data.firstName ?? "", row.data.lastName ?? "") || "—"}</td>
-                        <td>{row.data.username || row.matchUsername || "—"}</td>
+                        <td>{row.data.username || matchUsername || "—"}</td>
                         <td>{row.data.email || "—"}</td>
-                        <td>{row.data.phone || "—"}</td>
+                        <td>{previewPhone(row.data.phone) || "—"}</td>
                         <td>
-                          {result
-                            ? `${result.status === "updated" ? "Updated" : result.status === "unchanged" ? "No changes" : "Not saved"}${result.message ? ` — ${result.message}` : ""}`
-                            : row.matchUsername
-                              ? `Update ${row.matchUsername}`
-                              : "New person (Multi-Add)"}
+                          {match.kind === "conflict"
+                            ? `Fix needed — ${match.message}`
+                            : result
+                              ? `${result.status === "updated" ? "Updated" : result.status === "unchanged" ? "No changes" : "Not saved"}${result.message ? ` — ${result.message}` : ""}`
+                              : matchUsername
+                                ? `Update ${matchUsername}`
+                                : "New person (Multi-Add)"}
                         </td>
                       </tr>
                     );
@@ -189,6 +189,11 @@ export function PersonnelCsvImport({
                 </tbody>
               </table>
             </div>
+            {conflicts > 0 ? (
+              <p className="auth-error">
+                {conflicts} row{conflicts === 1 ? "" : "s"} need fixing and will be skipped. Fix the file and choose it again to include them.
+              </p>
+            ) : null}
             <div className="department-editor-toolbar-actions">
               <button
                 type="button"

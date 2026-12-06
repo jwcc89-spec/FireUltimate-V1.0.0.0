@@ -315,6 +315,8 @@ These tables follow the demo-plan rule: real columns for anything the app search
    - Billing export.
    - Cardiac monitor import (Zoll and LifePak).
    - Offline use on tablets.
+   - **Agency custom fields (operator asked 2026-12-06, not built):** EMS Settings tab where an admin adds the department's own fields (for example Kankakee: response district, which unit actually responded) with a type (text, number, date, pick list), a chart section and a required flag. Values save in the chart payload under `custom.<key>`, show on Review and the print, and feed later analytics. They are not NEMSIS elements, so they stay out of the XML. Likely no migration (definitions live in the EMS settings JSON); confirm at design time.
+   - **Crew from the schedule (operator asked 2026-12-06, not built):** when a unit is picked on the Incident tab, offer to fill the crew rows from Personnel > Schedule (the people on that apparatus for the chart's date and dispatch time), with each member's EMS level from Personnel Management. The crew stays editable. Needs a read of saved schedule days plus the Kelly/trade rules already used by the schedule page.
 6. **Pay link:** call pay (W9) can read EHR unit times as well as NERIS.
 
 ## Where this sits in the demo-week order

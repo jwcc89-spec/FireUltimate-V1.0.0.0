@@ -1,0 +1,105 @@
+/**
+ * When an account's display name changes, carry the new name into everything the schedule
+ * links by name: Schedule Settings personnel, Kelly rotations, and saved schedule days.
+ * Without this the person shows twice (old name on the schedule, a blank record under the new name).
+ */
+
+const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+
+/** Returns the payload with the name replaced, or null when nothing referenced the old name. */
+export function renameInDepartmentPayload(payload, oldName, newName) {
+  if (!payload || typeof payload !== "object") return null;
+  let changed = false;
+  const next = { ...payload };
+  if (Array.isArray(payload.schedulerPersonnelRecords)) {
+    next.schedulerPersonnelRecords = payload.schedulerPersonnelRecords.map((record) => {
+      if (record && typeof record === "object" && same(record.name, oldName)) {
+        changed = true;
+        return { ...record, name: newName };
+      }
+      return record;
+    });
+  }
+  if (Array.isArray(payload.kellyRotations)) {
+    next.kellyRotations = payload.kellyRotations.map((rotation) => {
+      if (rotation && typeof rotation === "object" && same(rotation.personnel, oldName)) {
+        changed = true;
+        return { ...rotation, personnel: newName };
+      }
+      return rotation;
+    });
+  }
+  return changed ? next : null;
+}
+
+/** Returns the assignmentsJson with the name replaced, or null when the day did not list the old name. */
+export function renameInScheduleDay(assignmentsJson, oldName, newName) {
+  if (!assignmentsJson || typeof assignmentsJson !== "object") return null;
+  let changed = false;
+  const next = { ...assignmentsJson };
+  const assignments = assignmentsJson.assignments;
+  if (assignments && typeof assignments === "object") {
+    next.assignments = Object.fromEntries(
+      Object.entries(assignments).map(([slot, names]) => [
+        slot,
+        Array.isArray(names)
+          ? names.map((name) => {
+              if (same(name, oldName)) {
+                changed = true;
+                return newName;
+              }
+              return name;
+            })
+          : names,
+      ]),
+    );
+  }
+  const slotSegments = assignmentsJson.slotSegments;
+  if (slotSegments && typeof slotSegments === "object") {
+    next.slotSegments = Object.fromEntries(
+      Object.entries(slotSegments).map(([slot, segments]) => [
+        slot,
+        Array.isArray(segments)
+          ? segments.map((segment) => {
+              if (segment && typeof segment === "object" && same(segment.personnelName, oldName)) {
+                changed = true;
+                return { ...segment, personnelName: newName };
+              }
+              return segment;
+            })
+          : segments,
+      ]),
+    );
+  }
+  return changed ? next : null;
+}
+
+/**
+ * Renames oldName to newName for one department. Skips when another account already uses
+ * newName, so two people are never merged. Returns the number of schedule days changed.
+ */
+export async function renamePersonnelEverywhere(prisma, tenantId, oldName, newName, otherAccountNames = []) {
+  const from = String(oldName ?? "").trim();
+  const to = String(newName ?? "").trim();
+  if (!tenantId || !from || !to || from === to) return 0;
+  if (otherAccountNames.some((name) => same(name, to))) return 0;
+
+  const details = await prisma.departmentDetails.findUnique({ where: { tenantId } });
+  const nextPayload = renameInDepartmentPayload(details?.payloadJson, from, to);
+  if (details && nextPayload) {
+    await prisma.departmentDetails.update({ where: { tenantId }, data: { payloadJson: nextPayload } });
+  }
+
+  const days = await prisma.scheduleAssignments.findMany({
+    where: { tenantId },
+    select: { id: true, assignmentsJson: true },
+  });
+  let changedDays = 0;
+  for (const day of days) {
+    const nextDay = renameInScheduleDay(day.assignmentsJson, from, to);
+    if (!nextDay) continue;
+    await prisma.scheduleAssignments.update({ where: { id: day.id }, data: { assignmentsJson: nextDay } });
+    changedDays += 1;
+  }
+  return changedDays;
+}

@@ -3168,6 +3168,7 @@ tbody tr:last-of-type td {
 
 .department-edit-grid label {
   display: grid;
+  align-content: start;
   gap: 0.2rem;
   font-size: 0.8rem;
   color: #334155;
@@ -13315,4 +13316,97 @@ body.ems-ehr-open .page-content {
 .personnel-schedule-needs-seat-mark {
   color: #dc2626;
   font-weight: 800;
+}
+
+/* Pop-up message (MessageDialog) */
+.message-dialog-backdrop {
+  z-index: 95;
+}
+
+.message-dialog {
+  width: min(420px, 92vw);
+  display: grid;
+  gap: 0.6rem;
+}
+
+.message-dialog h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.message-dialog p {
+  margin: 0;
+  color: #334155;
+  font-size: 0.88rem;
+}
+
+.message-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Shared search box and dropdown look (matches .settings-form inputs) */
+.fu-search-input,
+.fu-select,
+.ems-settings-form input:not([type="checkbox"]):not([type="radio"]),
+.ems-settings-form select,
+.ems-settings-table input:not([type="checkbox"]):not([type="radio"]),
+.ems-settings-table select {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background-color: #f8fafc;
+  color: #0f172a;
+  padding: 0.52rem 0.65rem;
+  font-size: 0.84rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.ems-settings-form input:not([type="checkbox"]):not([type="radio"]),
+.ems-settings-form select {
+  width: 100%;
+}
+
+.fu-search-input {
+  width: min(460px, 100%);
+  padding-left: 2.1rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 0.7rem center;
+}
+
+.fu-select,
+.ems-settings-form select,
+.ems-settings-table select {
+  appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  cursor: pointer;
+}
+
+.fu-search-input:focus,
+.fu-select:focus,
+.ems-settings-form input:not([type="checkbox"]):focus,
+.ems-settings-form select:focus,
+.ems-settings-table input:not([type="checkbox"]):focus,
+.ems-settings-table select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+  outline: none;
+  background-color: #ffffff;
+}
+
+.ems-settings-form label {
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.trades-settings-select .fu-select {
+  min-width: 160px;
+}
+
+.csv-row-conflict td {
+  background-color: #fef2f2;
+  color: #991b1b;
 }

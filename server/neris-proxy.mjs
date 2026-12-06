@@ -89,6 +89,7 @@ import {
 } from "./trades/scheduleDefaults.mjs";
 import { isKellyDayForPerson } from "./trades/kellyDays.mjs";
 import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
+import { renamePersonnelEverywhere } from "./personnelRename.mjs";
 
 let databaseUrl = trimValue(process.env.DATABASE_URL);
 
@@ -2198,10 +2199,11 @@ app.get("/api/account-audit", async (request, response) => {
       response.status(400).json({ ok: false, message: "Missing tenant context." });
       return;
     }
+    const requestedLimit = Number.parseInt(String(request.query?.limit ?? ""), 10);
     const entries = await prisma.accountAuditLog.findMany({
       where: { tenantId },
       orderBy: { createdAt: "desc" },
-      take: 50,
+      take: Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 500) : 50,
       select: {
         id: true,
         actorUsername: true,
@@ -8249,6 +8251,16 @@ app.patch("/api/users/:id", async (request, response) => {
       nextUserTypeLabel || roleToUserTypeLabel(user.role),
       trimValue(existing.username).toLowerCase(),
     );
+    if (body.name !== undefined && nextFullName && nextFullName !== existingFullName) {
+      const otherAccountNames = Object.entries(fullNameMap)
+        .filter(([username]) => username !== trimValue(existing.username).toLowerCase())
+        .map(([, name]) => name);
+      try {
+        await renamePersonnelEverywhere(prisma, tenantId, existingFullName, nextFullName, otherAccountNames);
+      } catch (renameError) {
+        console.error("[users] rename on schedule failed", { message: renameError?.message });
+      }
+    }
     const changes = [];
     if (updates.username) changes.push("Changed username.");
     if (updates.role) changes.push(`Changed role to ${canonicalRole(user.role)}.`);

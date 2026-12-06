@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
 import { permissionForRequest } from "../auth/permissions.mjs";
-import { importRowPatch, memberLevels, namesFor, normalizeEmail, normalizePhone, register, splitFullName } from "./personnel.mjs";
+import { csvNameMatches, importRowPatch, memberLevels, namesFor, normalizeEmail, normalizePhone, register, splitFullName } from "./personnel.mjs";
 
 const USERS = [
   { id: "u-tim", tenantId: "tenantA", username: "timj" },
@@ -223,14 +223,24 @@ test("CSV import matches by username, then by full name, and reports rows it cou
           { username: "nobody", email: "n@example.org" },
           { username: "bobb", email: "b@example.org" },
           { username: "annm", email: "bad" },
+          { username: "timj", firstName: "Tim", lastName: "Jonson", email: "x@example.org" },
         ],
       },
     });
     assert.equal(result.status, 200);
-    assert.deepEqual(result.json.data.map((row) => row.status), ["updated", "updated", "notFound", "notFound", "error"]);
+    assert.deepEqual(result.json.data.map((row) => row.status), ["updated", "updated", "notFound", "notFound", "error", "error"]);
     assert.equal(prisma.tables.personnelDetails.length, 2);
     assert.deepEqual(await memberLevels(prisma, "tenantA"), [{ name: "Tim Johnson", level: "9925005" }]);
   } finally {
     await close();
   }
+});
+
+test("CSV name cells must agree with the account a username points to", () => {
+  assert.equal(csvNameMatches("Mary Ann Miller", "", ""), true);
+  assert.equal(csvNameMatches("Mary Ann Miller", "Mary Ann", "Miller"), true);
+  assert.equal(csvNameMatches("Mary Ann Miller", "mary ann", ""), true);
+  assert.equal(csvNameMatches("Mary Ann Miller", "", "Miller"), true);
+  assert.equal(csvNameMatches("Mary Ann Miller", "Mary", "Smith"), false);
+  assert.equal(csvNameMatches("Mary Ann Miller", "", "Mill"), false);
 });

@@ -83,3 +83,64 @@ export function parseCsv(textValue: string): string[][] {
   }
   return rows.filter((cells) => cells.some((value) => value.trim() !== ""));
 }
+
+/** True when the name cells in a CSV row are blank or agree with the account's full name (same rule as the server). */
+export function csvNameMatches(fullName: string, firstName = "", lastName = ""): boolean {
+  const clean = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  const full = clean(fullName);
+  const first = clean(firstName);
+  const last = clean(lastName);
+  if (!first && !last) return true;
+  if (first && last) return `${first} ${last}` === full;
+  if (first) return full === first || full.startsWith(`${first} `);
+  return full === last || full.endsWith(` ${last}`);
+}
+
+export type CsvRowMatch =
+  | { kind: "update"; username: string }
+  | { kind: "new" }
+  | { kind: "conflict"; message: string };
+
+/**
+ * How one CSV row lines up with existing accounts. A username and a name that point at
+ * different people (or a name shared by two accounts) is a conflict to fix, never a guess.
+ */
+export function matchCsvRow(
+  row: { username?: string; firstName?: string; lastName?: string },
+  users: { username: string; name: string }[],
+): CsvRowMatch {
+  const clean = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  const typedName = clean(`${row.firstName ?? ""} ${row.lastName ?? ""}`);
+  const username = clean(row.username ?? "");
+  const nameMatches = typedName ? users.filter((user) => clean(user.name) === typedName) : [];
+  if (username) {
+    const account = users.find((user) => clean(user.username) === username);
+    if (account) {
+      return csvNameMatches(account.name, row.firstName, row.lastName)
+        ? { kind: "update", username: account.username }
+        : {
+            kind: "conflict",
+            message: `Username ${account.username} belongs to ${account.name}. Fix the name or the username, or leave the name blank.`,
+          };
+    }
+    if (nameMatches.length > 0) {
+      return {
+        kind: "conflict",
+        message: `${nameMatches[0]!.name} already has username ${nameMatches[0]!.username}. Fix the username, or leave it blank to update that person.`,
+      };
+    }
+    return { kind: "new" };
+  }
+  if (nameMatches.length > 1) return { kind: "conflict", message: "More than one account has this name. Add the Username." };
+  if (nameMatches.length === 1) return { kind: "update", username: nameMatches[0]!.username };
+  return { kind: "new" };
+}
+
+/** 8155550142 -> (815) 555-0142 for previews; anything else is shown as typed. */
+export function previewPhone(value: string | undefined): string {
+  const digits = (value ?? "").replace(/\D/g, "");
+  const local = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  return local.length === 10 && !(value ?? "").trim().startsWith("+")
+    ? `(${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6)}`
+    : value ?? "";
+}

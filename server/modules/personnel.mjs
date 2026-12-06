@@ -187,6 +187,17 @@ async function findTenantUser(prisma, tenantId, userId) {
   return prisma.user.findFirst({ where: { id, tenantId }, select: { id: true, username: true } });
 }
 
+/** True when the name cells in a CSV row are blank or agree with the account's full name. */
+export function csvNameMatches(fullName, firstName, lastName) {
+  const full = String(fullName ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const first = String(firstName ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const last = String(lastName ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  if (!first && !last) return true;
+  if (first && last) return `${first} ${last}` === full;
+  if (first) return full === first || full.startsWith(`${first} `);
+  return full === last || full.endsWith(` ${last}`);
+}
+
 /** One CSV row: blank cells leave the stored value alone. Names change only to fix how the display name was split. */
 export function importRowPatch(row, fullName) {
   const source = row && typeof row === "object" ? row : {};
@@ -290,17 +301,34 @@ export function register(app, prisma) {
       ]);
       const byUsername = new Map(users.map((user) => [user.username.toLowerCase(), user]));
       const byFullName = new Map();
+      const sharedNames = new Set();
       for (const user of users) {
         const fullName = (names[user.username.toLowerCase()] || "").toLowerCase();
-        if (fullName && !byFullName.has(fullName)) byFullName.set(fullName, user);
+        if (!fullName) continue;
+        if (byFullName.has(fullName)) sharedNames.add(fullName);
+        else byFullName.set(fullName, user);
       }
       const results = [];
       for (const [index, row] of rows.entries()) {
         const username = text(row?.username, 100).toLowerCase();
         const typedName = `${text(row?.firstName, NAME_MAX)} ${text(row?.lastName, NAME_MAX)}`.trim().replace(/\s+/g, " ").toLowerCase();
+        if (!username && typedName && sharedNames.has(typedName)) {
+          results.push({ row: index, status: "error", username, message: "More than one account has this name. Add the Username." });
+          continue;
+        }
         const user = (username && byUsername.get(username)) || (!username && typedName ? byFullName.get(typedName) : undefined);
         if (!user) {
           results.push({ row: index, status: "notFound", username, message: username ? "No account with this username." : "No account with this full name." });
+          continue;
+        }
+        const accountName = names[user.username.toLowerCase()] || user.username;
+        if (username && !csvNameMatches(accountName, row?.firstName, row?.lastName)) {
+          results.push({
+            row: index,
+            status: "error",
+            username: user.username,
+            message: `Username ${user.username} belongs to ${accountName}; the row's name does not match. Fix the row or leave the name blank.`,
+          });
           continue;
         }
         try {

@@ -14,7 +14,8 @@ import {
   type EmsLists,
 } from "../../api/ems";
 import { getPersonnel, savePersonnelEms, type PersonnelDetails } from "../../api/personnel";
-import { EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
+import { capabilityForUnitType, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
+import { useModuleLookups } from "../../moduleLookups";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
@@ -285,6 +286,7 @@ export function EmsSettingsPage() {
   const year = String(new Date().getFullYear()).slice(-2);
   const capabilities = useMemo(() => fieldOptions({ key: "eResponse.07" }), []);
   const crewLevels = useMemo(() => fieldOptions({ key: "eCrew.02" }), []);
+  const lookups = useModuleLookups();
   const [members, setMembers] = useState<PersonnelDetails[]>([]);
   const [changedMemberIds, setChangedMemberIds] = useState<Set<string>>(() => new Set());
 
@@ -296,6 +298,36 @@ export function EmsSettingsPage() {
       .then(setMembers)
       .catch((loadError) => setError(errorText(loadError, "Could not load department members.")));
   }, []);
+
+  const unitRows = useMemo(() => {
+    const saved = settings?.units ?? [];
+    const fromApparatus = lookups.apparatus.map((unit) => {
+      const stored = saved.find((entry) => entry.unitId === unit.unitId);
+      return {
+        unitId: unit.unitId,
+        unitType: unit.unitType,
+        callSign: stored?.callSign ?? "",
+        capability: stored?.capability ?? "",
+        suggested: capabilityForUnitType(unit.unitType),
+        removed: false,
+      };
+    });
+    const known = new Set(lookups.apparatus.map((unit) => unit.unitId));
+    const leftovers = saved
+      .filter((entry) => entry.unitId && !known.has(entry.unitId))
+      .map((entry) => ({ ...entry, unitType: "", suggested: "", removed: true }));
+    return [...fromApparatus, ...leftovers];
+  }, [lookups.apparatus, settings?.units]);
+
+  const changeUnit = (unitId: string, changes: { callSign?: string; capability?: string }) => {
+    if (!settings) return;
+    const exists = settings.units.some((unit) => unit.unitId === unitId);
+    set({
+      units: exists
+        ? settings.units.map((unit) => (unit.unitId === unitId ? { ...unit, ...changes } : unit))
+        : [...settings.units, { unitId, callSign: "", capability: "", ...changes }],
+    });
+  };
 
   const changeMember = (userId: string, changes: Partial<PersonnelDetails>) => {
     setMembers((previous) => previous.map((member) => (member.userId === userId ? { ...member, ...changes } : member)));
@@ -414,49 +446,57 @@ export function EmsSettingsPage() {
           ) : null}
           {tab === "units" ? (
             <div className="ems-settings-panel">
+              <p className="field-hint">
+                Units come from Admin Functions &gt; Setup/Configuration &gt; Department Apparatus. Set each unit&apos;s call sign and level of
+                care here; to add or rename a unit, change it in Department Apparatus.
+              </p>
               <table className="ems-settings-table">
                 <thead>
                   <tr>
                     <th>Unit</th>
+                    <th>Type</th>
                     <th>Call Sign</th>
                     <th>Level of Care</th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
-                  {settings.units.map((unit, index) => {
-                    const change = (changes: Partial<typeof unit>) => set({ units: settings.units.map((entry, at) => (at === index ? { ...entry, ...changes } : entry)) });
-                    return (
-                      <tr key={index}>
-                        <td>
-                          <input type="text" aria-label="Unit" value={unit.unitId} maxLength={50} onChange={(event) => change({ unitId: event.target.value })} />
-                        </td>
-                        <td>
-                          <input type="text" aria-label="Call sign" value={unit.callSign} maxLength={50} onChange={(event) => change({ callSign: event.target.value })} />
-                        </td>
-                        <td>
-                          <select aria-label="Level of care" value={unit.capability} onChange={(event) => change({ capability: event.target.value })}>
-                            <option value="">Pick one</option>
-                            {capabilities.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <button type="button" className="ems-icon-button" aria-label="Remove unit" onClick={() => set({ units: settings.units.filter((_, at) => at !== index) })}>
+                  {unitRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="field-hint">No apparatus yet. Add units in Department Apparatus first.</td>
+                    </tr>
+                  ) : null}
+                  {unitRows.map((row) => (
+                    <tr key={row.unitId}>
+                      <td>
+                        {row.unitId}
+                        {row.removed ? <span className="ems-settings-tag">Not in Department Apparatus</span> : null}
+                      </td>
+                      <td>{row.unitType || "—"}</td>
+                      <td>
+                        <input type="text" aria-label={`Call sign for ${row.unitId}`} value={row.callSign} maxLength={50} placeholder={row.unitId} onChange={(event) => changeUnit(row.unitId, { callSign: event.target.value })} />
+                      </td>
+                      <td>
+                        <select aria-label={`Level of care for ${row.unitId}`} value={row.capability} onChange={(event) => changeUnit(row.unitId, { capability: event.target.value })}>
+                          <option value="">{row.suggested ? `From unit type (${capabilities.find((option) => option.value === row.suggested)?.label ?? row.suggested})` : "Pick one"}</option>
+                          {capabilities.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        {row.removed ? (
+                          <button type="button" className="ems-icon-button" aria-label={`Remove ${row.unitId}`} onClick={() => set({ units: settings.units.filter((unit) => unit.unitId !== row.unitId) })}>
                             <Trash2 size={14} aria-hidden="true" />
                           </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-              <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => set({ units: [...settings.units, { unitId: "", callSign: "", capability: "" }] })}>
-                <Plus size={14} aria-hidden="true" /> Add Unit
-              </button>
             </div>
           ) : null}
           {tab === "crew" ? (
