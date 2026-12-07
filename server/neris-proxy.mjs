@@ -2618,6 +2618,7 @@ async function saveMatchedKancommIncident(tenantId, parsed, access) {
       occupancy: parsed.occupancy || "",
       receivedAt: parsed.receivedAt || "",
       dispatchInfo: "KANCOMM CAD email ingest",
+      dispatchNotes: parsed.notes ? parsed.notes : null,
     };
 
     if (existing) {
@@ -2637,7 +2638,6 @@ async function saveMatchedKancommIncident(tenantId, parsed, access) {
         assignedUnits: "",
         reportedBy: null,
         callbackNumber: null,
-        dispatchNotes: null,
         mapReference: null,
         ...fields,
       },

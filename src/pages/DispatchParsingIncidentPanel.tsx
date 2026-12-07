@@ -1174,6 +1174,10 @@ export function DispatchParsingIncidentPanel() {
                     <td>{kancommPreview.receivedAt}</td>
                   </tr>
                   <tr>
+                    <th scope="row">Notes</th>
+                    <td style={{ whiteSpace: "pre-wrap" }}>{kancommPreview.notes || "—"}</td>
+                  </tr>
+                  <tr>
                     <th scope="row">Call sign (match only)</th>
                     <td>{kancommPreview.callSign}</td>
                   </tr>

@@ -142,6 +142,16 @@ const stages: StageDef[] = [
         done: "Kankakee sample reduces to the two dispatch lines; Crescent text/plain tests unchanged.",
       },
       {
+        n: "D1c",
+        title: "Parse R&R bodies with dispatcher notes",
+        status: "Done",
+        problem: "Live emails can put note lines between the address and the [CAD KB211] line, so Preview stayed red.",
+        why: "Short two-line samples worked; longer Automatic R&R bodies did not.",
+        fix: "Find ALARM address line and KB211 bracket line separately; keep middle lines as notes; ignore ***date*** markers and trailing phone after the bracket.",
+        who: "Agent",
+        done: "Sherwin Williams sample parses; short Edison fixtures still pass.",
+      },
+      {
         n: "D2",
         title: "Operator click-check on shared staging",
         status: "Next",
@@ -164,10 +174,12 @@ const decided = [
   ["Schema for profile", "dispatchProfile stored in incidentNumberExtractJson — no CadParsingSettings column."],
   ["Crescent", "ICOMM path unchanged when profile is icomm/default."],
   ["HTML-only emails", "Use the text/html body only when no text/plain part exists, so Crescent's text/plain mail reads the same as before."],
+  ["Notes body", "Dispatcher lines between address and CAD bracket become dispatchNotes. Trailing phone after the bracket is ignored for now."],
 ];
 
 const stillOpen = [
-  ["Operator click-check", "After merge/deploy: select KANCOMM, allow @kankakeecountyil.gov, confirm one Draft for the three emails."],
+  ["Occupancy migration", "Apply 20261207180000_add_incident_occupancy on staging Neon if Incidents still shows Unexpected incidents list error."],
+  ["Operator click-check", "After merge/deploy: select KANCOMM, allow @kankakeecountyil.gov, confirm Preview and Draft for note-style emails."],
   ["Header label parsing", "Optional later: read 'Subject: Automatic R&R Notification:' and 'Date:' headers as labels. Not needed today; KANCOMM reads the body."],
 ];
 
@@ -201,7 +213,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated Dec 7, 2026 (America/Chicago) — HTML email clean-up added on cursor/kancomm-cad-b8ef</Text>
+        <Text size="small" tone="tertiary">Updated Dec 7, 2026 (America/Chicago) — notes-body parser on cursor/kancomm-notes-body-b8ef</Text>
         <H1>Fire Ultimate — KANCOMM CAD parsing plan</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -213,7 +225,7 @@ export default function Plan() {
       {tab === "Start here" ? (
         <Stack gap={12}>
           <Callout tone="info" title="Status">
-            Implementation is on branch cursor/kancomm-cad-b8ef. Occupancy field + KANCOMM profile/parser/ingest are built. Operator click-check remains.
+            Notes-body parser fix is on cursor/kancomm-notes-body-b8ef. Occupancy migration on staging Neon may still be needed for the Incidents list.
           </Callout>
           <Callout tone="warning" title="Hard constraints">
             Crescent/ICOMM unchanged. Migration required for occupancy before staging works.

@@ -4,6 +4,7 @@ import {
   KANCOMM_FIXTURE_DUPLICATE,
   KANCOMM_FIXTURE_JAMMED,
   KANCOMM_FIXTURE_SPACED,
+  KANCOMM_FIXTURE_WITH_NOTES,
 } from "./kancommFixtures.ts";
 import {
   kancommIncidentNumberFromCad,
@@ -70,5 +71,22 @@ describe("parseKancommDispatch", () => {
   it("rejects the wrong agency call sign", () => {
     const result = parseKancommDispatch(KANCOMM_FIXTURE_SPACED, { callSign: "OTHER1" });
     assert.equal(result.ok, false);
+  });
+
+  it("parses bodies with dispatcher notes between address and CAD bracket", () => {
+    const parsed = parseKancommDispatch(KANCOMM_FIXTURE_WITH_NOTES);
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    assert.equal(parsed.dispatchNumber, "2026-00007426");
+    assert.equal(parsed.incidentNumber, "26-00007426");
+    assert.equal(parsed.incidentType, "Fire");
+    assert.equal(parsed.address, "901 N GREENWOOD AVE, Kankakee");
+    assert.equal(parsed.occupancy, "SHERWIN WILLIAMS KANK");
+    assert.equal(parsed.receivedAt, "2026-12-07 11:54:43");
+    assert.equal(parsed.callSign, "KB211");
+    assert.equal(
+      parsed.notes,
+      "11:55:14 mfollowell - zone 993 general\n11:55:44 mfollowell - kh: 8155074944\n11:55:53 mfollowell - no contact made",
+    );
   });
 });

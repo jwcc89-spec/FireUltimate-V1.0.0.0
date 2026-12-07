@@ -19,12 +19,17 @@ export type KancommParseResult = {
   /** 24-hour local wall time as YYYY-MM-DD HH:MM:SS */
   receivedAt: string;
   alarmCode: string;
+  /** Dispatcher note lines between the address and the CAD bracket line. */
+  notes: string;
 } | {
   ok: false;
   error: string;
 };
 
 const DEFAULT_CALL_SIGN = "KB211";
+
+const BRACKET_LINE_RE =
+  /(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s*\[\s*([0-9-]+)\s+([A-Za-z0-9]+)\s*\]/i;
 
 /** Map ALARM:FIRE → Fire; other codes stay title-cased from the token after ALARM:. */
 export function kancommIncidentTypeFromAlarm(alarmCode: string): string {
@@ -80,9 +85,14 @@ function parseReceivedAt(datePart: string, timePart: string): string {
   return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
 }
 
+function isDateOnlyMarkerLine(line: string): boolean {
+  return /^\*{0,}\s*\d{1,2}\/\d{1,2}\/\d{4}\s*\*{0,}$/.test(line.trim());
+}
+
 /**
  * Parse KANCOMM R&R plain text (after HTML → text extraction).
- * Accepts jammed and spaced city/occupancy and bracket variants.
+ * Accepts short two-line bodies and longer bodies with dispatcher notes
+ * between the address line and the CAD bracket line.
  */
 export function parseKancommDispatch(
   plainText: string,
@@ -92,22 +102,61 @@ export function parseKancommDispatch(
   const plain = normalizeKancommPlain(plainText);
   if (!plain) return { ok: false, error: "The email had no dispatch text." };
 
-  const lineMatch = plain.match(
-    /ALARM:([A-Za-z0-9_-]+)\s+(.+?)\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s*\[\s*([0-9-]+)\s+([A-Za-z0-9]+)\s*\]/i,
-  );
-  if (!lineMatch) {
+  const lines = plain.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+  let alarmLineIndex = -1;
+  let alarmCode = "";
+  let addressBlock = "";
+  for (let i = 0; i < lines.length; i += 1) {
+    const alarmMatch = lines[i].match(/^ALARM:([A-Za-z0-9_-]+)\s+(.+)$/i);
+    if (!alarmMatch) continue;
+    alarmLineIndex = i;
+    alarmCode = alarmMatch[1].trim();
+    addressBlock = alarmMatch[2].trim();
+    break;
+  }
+  if (alarmLineIndex < 0 || !addressBlock) {
     return {
       ok: false,
       error: "This email is not a recognized KANCOMM Automatic R&R body.",
     };
   }
 
-  const alarmCode = lineMatch[1].trim();
-  const addressBlock = lineMatch[2].trim();
-  const datePart = lineMatch[3].trim();
-  const timePart = lineMatch[4].trim();
-  const dispatchNumber = lineMatch[5].trim();
-  const callSign = lineMatch[6].trim().toUpperCase();
+  let bracketLineIndex = -1;
+  let datePart = "";
+  let timePart = "";
+  let dispatchNumber = "";
+  let callSign = "";
+  for (let i = alarmLineIndex; i < lines.length; i += 1) {
+    const bracketMatch = lines[i].match(BRACKET_LINE_RE);
+    if (!bracketMatch) continue;
+    const sign = bracketMatch[4].trim().toUpperCase();
+    if (sign !== requiredSign) continue;
+    bracketLineIndex = i;
+    datePart = bracketMatch[1].trim();
+    timePart = bracketMatch[2].trim();
+    dispatchNumber = bracketMatch[3].trim();
+    callSign = sign;
+    break;
+  }
+  if (bracketLineIndex < 0) {
+    // Fall back: any agency bracket on/after the alarm line (then reject if sign mismatches).
+    for (let i = alarmLineIndex; i < lines.length; i += 1) {
+      const bracketMatch = lines[i].match(BRACKET_LINE_RE);
+      if (!bracketMatch) continue;
+      bracketLineIndex = i;
+      datePart = bracketMatch[1].trim();
+      timePart = bracketMatch[2].trim();
+      dispatchNumber = bracketMatch[3].trim();
+      callSign = bracketMatch[4].trim().toUpperCase();
+      break;
+    }
+  }
+  if (bracketLineIndex < 0) {
+    return {
+      ok: false,
+      error: "This email is not a recognized KANCOMM Automatic R&R body.",
+    };
+  }
 
   if (callSign !== requiredSign) {
     return {
@@ -136,6 +185,11 @@ export function parseKancommDispatch(
     return { ok: false, error: "The call date/time could not be read." };
   }
 
+  const noteLines = lines
+    .slice(alarmLineIndex + 1, bracketLineIndex)
+    .filter((line) => !isDateOnlyMarkerLine(line));
+  const notes = noteLines.join("\n");
+
   return {
     ok: true,
     dispatchNumber,
@@ -146,6 +200,7 @@ export function parseKancommDispatch(
     address,
     occupancy,
     receivedAt,
+    notes,
   };
 }
 
