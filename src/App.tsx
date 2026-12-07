@@ -7889,7 +7889,7 @@ function DepartmentDetailsPage({
       userType: userTableColumnWidths.userType ?? fitUserTableColumnWidth(userRecords.map((user) => user.userType), "User Type", 44),
       email: fitUserTableColumnWidth(emails, "Email"),
       phone: fitUserTableColumnWidth(phones, "Mobile Phone"),
-      actions: 196,
+      actions: 214,
     };
   }, [personnelDetailsByUserId, userRecords, userTableColumnWidths]);
   const userTableTotalWidth = Object.values(userTableDisplayWidths).reduce((sum, width) => sum + width, 0);
