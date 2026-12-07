@@ -13758,3 +13758,8 @@ body.ems-ehr-open .page-content {
   color: #991b1b;
   background-color: #fee2e2;
 }
+
+.access-who-row strong {
+  font-size: 0.88rem;
+  font-weight: 600;
+}

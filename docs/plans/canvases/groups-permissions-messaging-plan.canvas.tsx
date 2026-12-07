@@ -61,23 +61,23 @@ const stages: StageDef[] = [
         who: "Agent.",
         agent: "Auto, Grok, or Sonnet for UI; Claude Opus reviews the leader rule.",
         done: "Merged to staging via PR #57 (commit 4dba6d5). Click check round 1 (December 7): Tim, a standard user and Leader of Maintenance, could not see Admin Functions, so he could not reach Manage Groups. Fixed in e99858d (UI only): non-admin group leaders now see Admin Functions with only Manage Groups. Merged as ca5ebcc (PR #58). Operator re-check passed December 7, 2026." },
-      { n: "4", title: "Access page organized into sections", status: "Updated",
+      { n: "4", title: "Access page organized into sections", status: "Done",
         problem: "Admin Functions > Setup/Configuration > Access/Restrictions is one long list of 33 dropdowns.",
         why: "Admins need to find 'where do I grant access to edit maintenance records' quickly.",
         fix: "As built (December 7, commit 00b009a, UI only, no schema/migration/server/auth change): src/access/AccessSettingsPage.tsx has a section list with search on the left (chips when the column is narrow) and collapsible section cards. Each row shows the label, a kind chip, help text, Builds on / Default hints, the role-minimum dropdown, and a 'Groups / People (n)' link that opens AccessGrantDrawer. Group overrides save through PUT /api/groups/:id/permissions (only what you hold); person overrides save through PUT /api/access/grants (superadmin only; admins see 'Groups (n)'). Recent account changes is a collapsible card. Help text lives in src/access/accessDescriptions.ts. RolePermissionsPanel.tsx is a thin wrapper.",
         files: ["src/RolePermissionsPanel.tsx", "src/access/AccessSettingsPage.tsx (new)", "src/access/AccessGrantDrawer.tsx (new)", "src/access/accessDescriptions.ts (new)", "src/api/access.ts (new)", "src/App.css (access-* styles)"],
         who: "Agent.",
         agent: "Composer",
-        done: "Two clicks: Apparatus & Maintenance → Maintenance Logs – Edit. Built and checked in a mocked browser run (lint, build, npm test 177/179). Next: operator staging click check." },
-      { n: "5", title: "Edit Access mode (department superadmins only)", status: "Next",
+        done: "Two clicks: Apparatus & Maintenance → Maintenance Logs – Edit. Merged to staging as PR #59; operator said Stage 4 is complete (December 7)." },
+      { n: "5", title: "Edit Access mode (department superadmins only)", status: "Updated",
         problem: "Permissions can only be changed from the admin list, far from the button they control.",
         why: "A superadmin looking at Reporting > NERIS should be able to click the Fire Recovery button's lock and restrict it on the spot.",
-        fix: "'Edit Access' toggle in the ShellLayout top bar (only when canEditAccess). New AccessGate component: normal mode hides children without the grant; edit mode outlines them and adds a lock badge that opens the drawer (role minimum, group overrides, person overrides, 'Who has access now' from GET /api/access/who). Page-level gate shows View and Edit rows.",
-        files: ["src/App.tsx ShellLayout top bar", "src/access/AccessGate.tsx (new)", "src/access/AccessGrantDrawer.tsx", "server access routes"],
+        fix: "'Edit Access' toggle in the ShellLayout top bar (only when canEditAccess). New AccessGate component: normal mode hides children without the grant; edit mode outlines them and adds a lock badge that opens the drawer (role minimum, group overrides, person overrides, 'Who has access now' from GET /api/access/who). Page-level gate shows View and Edit rows. As built (December 7, no schema/migration/sign-in change): whoHasAccess() in server/auth/access.mjs uses the same precedence as resolveAccess (a test checks they agree for every person) and GET /api/access/who?permission= is superadmin only and tenant-scoped. AccessEditProvider wraps the shell; EditAccessToggle sits in the top bar; AccessGate and AccessPageBar live in src/access/AccessGate.tsx. The drawer has an editable role minimum in edit mode and 'Who has access now' for superadmins. First gates: Fire Recovery buttons (billing.view), Not sent / Preview & Send / Update billing status (billing.submit), page bar on the Fire Recovery page. Same batch: grant and group-permission changes write AccountAuditLog rows; maintenance.manage now covers the Parts Log and preventive maintenance logging (server enforced); User Type moved to Personnel Management, which now has the Setup/Configuration side bar layout.",
+        files: ["src/App.tsx ShellLayout top bar", "src/access/AccessGate.tsx (new)", "src/access/AccessEditProvider.tsx (new)", "src/access/accessEditContext.ts (new)", "src/access/AccessGrantDrawer.tsx", "server/auth/access.mjs + access.test.mjs", "server/neris-proxy.mjs (GET /api/access/who, grant audit)", "server/modules/groups.mjs (group permission audit)"],
         who: "Agent.",
         agent: "Claude Opus or Sonnet",
-        done: "Superadmin denies Tim on the Fire Recovery button. Tim no longer sees it and the server refuses the action." },
-      { n: "6", title: "Gate every page, menu item, and key button",
+        done: "Superadmin denies Tim on the Fire Recovery button. Tim no longer sees it and the server refuses the action. Passed in a mocked browser run (lint, build, npm test 178/180); operator staging click check next." },
+      { n: "6", title: "Gate every page, menu item, and key button", status: "Next",
         problem: "Menus and pages use adminOnly and a few scattered grant checks.",
         why: "Edit Access only works where an AccessGate exists. Granted admin pages must open for non-admins.",
         fix: "accessKey on each NavSubmenu; getVisibleMenus and isPathAdminOnly use page.<id>.view; RouteResolver sends blocked people to /access-denied. Wrap existing checks in NerisReportFormPage, FireRecovery*, maintenance, checklists, policies, prevention, ems, maps, displays, dashboard, PersonnelSchedulePage. Checklist file docs/plans/access-gates-checklist.md. scripts/check-access-keys.mjs fails on unknown keys (added to npm test).",
@@ -204,6 +204,9 @@ const decided: string[][] = [
   ["2026-12-05", "Branch", "Work on feature/demo-modules and merge each finished stage into submenu/neris-golive-cifpd for staging tests."],
   ["2026-11-30", "Plan choice", "A Group Leader cannot add members to a group whose permissions the Leader lacks."],
   ["2026-12-07", "Groups", "Group Leaders may mark other members as Leader. Stage 3 click check passed on staging."],
+  ["2026-12-07", "Maintenance", "'Manage maintenance records, types, vendors, parts and preventive maintenance' covers the Parts Log and logging PM (Log Oil Change, PM Work Order, PM tasks on a ticket). Using parts on your own ticket stays with submit."],
+  ["2026-12-07", "Personnel", "User Types move from Access/Restrictions to Personnel Management, which uses the Setup/Configuration side bar layout."],
+  ["2026-12-07", "Access", "Operator approved writing grant and group-permission changes to AccountAuditLog (small server change to the access routes)."],
   ["2026-12-06", "Personnel", "No name backfill script: first/last name are split from the full name when read and saved the next time someone saves. The full name stays the source of truth for the schedule."],
   ["2026-12-06", "Personnel", "CSV upload fills only filled cells and never renames an existing account; new people go through Multi-Add."],
   ["2026-12-06", "Personnel", "EMS charts get member names and levels only; license numbers go to users.manage or ems.manage."],
@@ -218,7 +221,7 @@ const decided: string[][] = [
 ];
 
 const stillOpen: string[][] = [
-  ["Write grant and group-permission changes to AccountAuditLog (Data safety rule; small server change to the access routes, needs OK)", "Before Stage 5"],
+  ["Audit rows for group create/rename/delete and membership changes", "Later"],
   ["Rename 'Access/Restrictions' to 'Access/Permissions'?", "Stage 4"],
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
@@ -405,7 +408,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Stage 3 passed; Stage 4 built, staging check pending</Text>
+        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Stage 4 done; Stage 5 built, staging check pending; Stage 6 next</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
