@@ -12,3 +12,14 @@ export const KANCOMM_FIXTURE_SPACED = `ALARM:FIRE 1991 E MAPLE ST, Kankakee  EDI
 
 /** Same content as jammed, used to prove multi-email merge (different Message-ID in ingest tests). */
 export const KANCOMM_FIXTURE_DUPLICATE = KANCOMM_FIXTURE_JAMMED;
+
+/**
+ * Longer R&R body with dispatcher notes and a callback after the bracket
+ * (live shape from 2026-00007426).
+ */
+export const KANCOMM_FIXTURE_WITH_NOTES = `ALARM:FIRE 901 N GREENWOOD AVE, KankakeeSHERWIN WILLIAMS KANK
+***12/7/2026***
+11:55:14 mfollowell - zone 993 general
+11:55:44 mfollowell - kh: 8155074944
+11:55:53 mfollowell - no contact made
+12/7/2026 11:54:43[2026-00007426 KB211],(877) 206-9141`;
