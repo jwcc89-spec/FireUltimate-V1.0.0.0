@@ -1215,6 +1215,8 @@ model Incident {
   incidentType   String    @default("")
   priority       String    @default("")
   address        String    @default("")
+  /// Place / occupancy name from CAD (for example EDISON SCHOOL). Not the street address.
+  occupancy      String    @default("")
   stillDistrict  String    @default("")
   assignedUnits  String    @default("")
   reportedBy     String?

@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  KANCOMM_FIXTURE_DUPLICATE,
+  KANCOMM_FIXTURE_JAMMED,
+  KANCOMM_FIXTURE_SPACED,
+} from "./kancommFixtures.ts";
+import {
+  kancommIncidentNumberFromCad,
+  kancommIncidentTypeFromAlarm,
+  parseKancommDispatch,
+} from "./kancommParse.ts";
+
+describe("kancommIncidentNumberFromCad", () => {
+  it("maps YYYY-######## to yy-########", () => {
+    assert.equal(kancommIncidentNumberFromCad("2026-00007418"), "26-00007418");
+  });
+
+  it("rejects bad shapes", () => {
+    assert.equal(kancommIncidentNumberFromCad("26-00007418"), "");
+    assert.equal(kancommIncidentNumberFromCad("2026-7418"), "");
+  });
+});
+
+describe("kancommIncidentTypeFromAlarm", () => {
+  it("treats FIRE as Fire", () => {
+    assert.equal(kancommIncidentTypeFromAlarm("FIRE"), "Fire");
+  });
+});
+
+describe("parseKancommDispatch", () => {
+  it("parses jammed and spaced bodies the same", () => {
+    const jammed = parseKancommDispatch(KANCOMM_FIXTURE_JAMMED);
+    const spaced = parseKancommDispatch(KANCOMM_FIXTURE_SPACED);
+    const duplicate = parseKancommDispatch(KANCOMM_FIXTURE_DUPLICATE);
+    assert.equal(jammed.ok, true);
+    assert.equal(spaced.ok, true);
+    assert.equal(duplicate.ok, true);
+    if (!jammed.ok || !spaced.ok || !duplicate.ok) return;
+    assert.equal(jammed.dispatchNumber, "2026-00007418");
+    assert.equal(jammed.incidentNumber, "26-00007418");
+    assert.equal(jammed.incidentType, "Fire");
+    assert.equal(jammed.address, "1991 E MAPLE ST, Kankakee");
+    assert.equal(jammed.occupancy, "EDISON SCHOOL");
+    assert.equal(jammed.receivedAt, "2026-12-07 04:12:32");
+    assert.equal(jammed.callSign, "KB211");
+    assert.deepEqual(
+      {
+        dispatchNumber: spaced.dispatchNumber,
+        incidentNumber: spaced.incidentNumber,
+        incidentType: spaced.incidentType,
+        address: spaced.address,
+        occupancy: spaced.occupancy,
+        receivedAt: spaced.receivedAt,
+        callSign: spaced.callSign,
+      },
+      {
+        dispatchNumber: jammed.dispatchNumber,
+        incidentNumber: jammed.incidentNumber,
+        incidentType: jammed.incidentType,
+        address: jammed.address,
+        occupancy: jammed.occupancy,
+        receivedAt: jammed.receivedAt,
+        callSign: jammed.callSign,
+      },
+    );
+    assert.equal(duplicate.dispatchNumber, jammed.dispatchNumber);
+  });
+
+  it("rejects the wrong agency call sign", () => {
+    const result = parseKancommDispatch(KANCOMM_FIXTURE_SPACED, { callSign: "OTHER1" });
+    assert.equal(result.ok, false);
+  });
+});

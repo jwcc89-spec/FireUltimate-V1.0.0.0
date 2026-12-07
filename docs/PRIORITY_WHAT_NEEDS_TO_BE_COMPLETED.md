@@ -24,10 +24,10 @@ Source of truth: `docs/plans/canvases/backlog-integration-plan.canvas.tsx` (canv
 | BI-1.1 | New | Roles / account management | Hide or lock superadmin account targets from admin-level Personnel Management actions. |
 | BI-1.2 | New | Audit visibility | Keep superadmin actions logged but filter admin-visible account-audit results. |
 | BI-1.3 | Updated | Role policy | Decide secretary/custom-role policy (label-only vs permission-bearing). |
-| BI-2.1 | New | CAD parsing | Split initial-create vs update-incident parsing behaviors. |
-| BI-2.2 | New | CAD parsing | Dispatch-center profile support (ICOMM + KANCOMM presets). |
-| BI-2.3 | New | CAD parsing | Tolerant semicolon segmentation and malformed-email fallback behavior. |
-| BI-2.4 | New | CAD tests | Regression fixtures for preview + ingest parity (ICOMM stability + KANCOMM support). |
+| BI-2.1 | New | CAD parsing | Split initial-create vs update-incident parsing behaviors. Detailed execution: `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx` (branch `cursor/kancomm-cad-b8ef`). |
+| BI-2.2 | New | CAD parsing | Dispatch-center profile support (ICOMM + KANCOMM presets). See KANCOMM plan Stages B–C. |
+| BI-2.3 | New | CAD parsing | Tolerant KANCOMM jammed/spaced R&R bodies (and related malformed-email fallback). See KANCOMM plan Stage B2. |
+| BI-2.4 | New | CAD tests | Regression fixtures for preview + ingest parity (ICOMM stability + KANCOMM support). See KANCOMM plan Stage D. |
 | BI-3.1 | New | Calendar/events | Build Calendar > Events from placeholder to functional module. |
 | BI-3.2 | Updated | Calendar design | Command-style month calendar spec aligned to existing schedule architecture. |
 | BI-3.3 | New | Display board / events | Event rendering with day-window controls + overflow auto-scroll. |

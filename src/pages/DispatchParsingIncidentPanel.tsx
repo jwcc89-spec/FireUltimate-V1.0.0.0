@@ -49,9 +49,33 @@ import {
   type CadTimeMap,
 } from "../cadDispatch/incidentLabelMap.ts";
 import { parseCadRulesJson } from "../cadDispatch/ruleEngine.ts";
+import {
+  KANCOMM_DEFAULT_CALL_SIGN,
+  parseKancommDispatch,
+} from "../cadDispatch/kancommParse.ts";
 
 const CHART_EMAIL_PAGE = 200;
 const CHART_EMAIL_CAP = 1000;
+
+type DispatchCenterProfile = "icomm" | "kancomm";
+
+function profileFromExtract(raw: unknown): DispatchCenterProfile {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const value = String((raw as { dispatchProfile?: unknown }).dispatchProfile ?? "")
+      .trim()
+      .toLowerCase();
+    if (value === "kancomm") return "kancomm";
+  }
+  return "icomm";
+}
+
+function callSignFromExtract(raw: unknown): string {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const value = String((raw as { kancommCallSign?: unknown }).kancommCallSign ?? "").trim();
+    if (value) return value.toUpperCase();
+  }
+  return KANCOMM_DEFAULT_CALL_SIGN;
+}
 
 async function loadStoredCadEmails(): Promise<CadEmailIngestRow[]> {
   const all: CadEmailIngestRow[] = [];
@@ -111,6 +135,8 @@ export function DispatchParsingIncidentPanel() {
 
   const [enableIncidentCreation, setEnableIncidentCreation] = useState(false);
   const [enableIncidentUpdate, setEnableIncidentUpdate] = useState(false);
+  const [dispatchProfile, setDispatchProfile] = useState<DispatchCenterProfile>("icomm");
+  const [kancommCallSign, setKancommCallSign] = useState(KANCOMM_DEFAULT_CALL_SIGN);
   const [timeMap, setTimeMap] = useState<CadTimeMap>({ ...DEFAULT_CAD_TIME_MAP });
   const [choices, setChoices] = useState(emptyIncidentLabels);
   const [separator, setSeparator] = useState(";");
@@ -152,6 +178,8 @@ export function DispatchParsingIncidentPanel() {
         setEnableIncidentUpdate(
           typeof cfg.enableIncidentUpdate === "boolean" ? cfg.enableIncidentUpdate : cfg.enableIncidentCreation,
         );
+        setDispatchProfile(profileFromExtract(cfg.incidentNumberExtract));
+        setKancommCallSign(callSignFromExtract(cfg.incidentNumberExtract));
         setTimeMap(timeMapFromExtract(cfg.incidentNumberExtract));
         setSavedOverrides(incidentNumberOverridesFromExtract(cfg.incidentNumberExtract));
         let parsedRules: unknown = cfg.incidentRules ?? [];
@@ -640,7 +668,11 @@ export function DispatchParsingIncidentPanel() {
         enableIncidentUpdate,
         incidentRules: built.rules,
         incidentFieldMap: built.fieldMap,
-        incidentNumberExtract: built.incidentNumberExtract,
+        incidentNumberExtract: {
+          ...built.incidentNumberExtract,
+          dispatchProfile,
+          kancommCallSign: kancommCallSign.trim().toUpperCase() || KANCOMM_DEFAULT_CALL_SIGN,
+        },
       });
       setCustomRulesPresent(false);
       setSaveOkAt(Date.now());
@@ -652,6 +684,8 @@ export function DispatchParsingIncidentPanel() {
   }, [
     enableIncidentCreation,
     enableIncidentUpdate,
+    dispatchProfile,
+    kancommCallSign,
     timeMap,
     savedOverrides,
     choices,
@@ -665,6 +699,10 @@ export function DispatchParsingIncidentPanel() {
   ]);
 
   const sections = splitDispatchParts(sampleText, activeSeparator);
+  const kancommPreview = useMemo(
+    () => parseKancommDispatch(sampleText, { callSign: kancommCallSign }),
+    [sampleText, kancommCallSign],
+  );
 
   if (loading) {
     return (
@@ -701,15 +739,74 @@ export function DispatchParsingIncidentPanel() {
           <h1>Incident Parsing</h1>
           <p>
             This page is where extracted email text goes into the incident: incident number, dispatch number, incident
-            type, initial dispatch code, priority, still district, reported by, assigned units, address, callback
-            number, and dispatch notes. <strong>Message Parsing</strong> is separate. That text is what will show on
-            the dashboard, and later on the incident widget. It does not fill these fields. New CAD incidents start
-            with status <strong>Draft</strong>.
+            type, occupancy, initial dispatch code, priority, still district, reported by, assigned units, address,
+            callback number, and dispatch notes. <strong>Message Parsing</strong> is separate. That text is what will
+            show on the dashboard, and later on the incident widget. It does not fill these fields. New CAD incidents
+            start with status <strong>Draft</strong>.
           </p>
         </div>
       </header>
 
       <section className="cad-dispatch-h-top">
+        <article className="panel cad-dispatch-incident-card">
+          <div className="panel-header">
+            <h2>Dispatch center profile</h2>
+          </div>
+          <div className="collapsible-panel-body">
+            <p>
+              Choose <strong>ICOMM</strong> for Crescent-style semicolon emails (current setup). Choose{" "}
+              <strong>KANCOMM</strong> for Kankakee Automatic R&amp;R emails. Switching profiles does not change other
+              departments.
+            </p>
+            <div className="header-actions" style={{ gap: "0.75rem", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className={dispatchProfile === "icomm" ? "primary-button" : "secondary-button"}
+                onClick={() => setDispatchProfile("icomm")}
+              >
+                ICOMM
+              </button>
+              <button
+                type="button"
+                className={dispatchProfile === "kancomm" ? "primary-button" : "secondary-button"}
+                onClick={() => setDispatchProfile("kancomm")}
+              >
+                KANCOMM
+              </button>
+            </div>
+            {dispatchProfile === "kancomm" ? (
+              <label className="cad-allowlist-field" style={{ marginTop: "0.75rem", display: "block" }}>
+                Department call sign in brackets (for example KB211)
+                <input
+                  className="cad-dispatch-merge-key-input"
+                  type="text"
+                  value={kancommCallSign}
+                  aria-label="KANCOMM department call sign"
+                  onChange={(event) => setKancommCallSign(event.target.value.toUpperCase())}
+                />
+              </label>
+            ) : null}
+            <div className="header-actions" style={{ marginTop: "0.75rem" }}>
+              <button
+                type="button"
+                className="primary-button"
+                disabled={saveBusy}
+                onClick={() => void handleSave("setup")}
+              >
+                Save profile
+              </button>
+              {savedSection === "setup" && saveOkAt ? <span className="field-hint">Saved.</span> : null}
+            </div>
+            {dispatchProfile === "kancomm" ? (
+              <p className="field-hint" style={{ marginTop: "0.75rem" }}>
+                KANCOMM uses the Automatic R&amp;R body parser. Incident number is yy-######## from the CAD number.
+                The call sign is required to identify this department&apos;s line and is not stored as a unit or note.
+                Occupancy is filled from the place name (for example EDISON SCHOOL). Type ALARM:FIRE becomes Fire.
+              </p>
+            ) : null}
+          </div>
+        </article>
+
         <CollapsibleSetupSection title="Incident number setup">
           <div className="cad-setup-field-row">
             <label className="cad-allowlist-field">
@@ -1030,6 +1127,43 @@ export function DispatchParsingIncidentPanel() {
               This email is excluded. It does not create or update an incident, and it is left out of the incident
               number table.
             </p>
+          ) : dispatchProfile === "kancomm" ? (
+            kancommPreview.ok ? (
+              <table className="cad-incident-slot-table">
+                <tbody>
+                  <tr>
+                    <th scope="row">Dispatch number</th>
+                    <td>{kancommPreview.dispatchNumber}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Incident number</th>
+                    <td>{kancommPreview.incidentNumber}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Incident type</th>
+                    <td>{kancommPreview.incidentType}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Address</th>
+                    <td>{kancommPreview.address}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Occupancy</th>
+                    <td>{kancommPreview.occupancy || "—"}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Call created</th>
+                    <td>{kancommPreview.receivedAt}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Call sign (match only)</th>
+                    <td>{kancommPreview.callSign}</td>
+                  </tr>
+                </tbody>
+              </table>
+            ) : (
+              <p className="field-error">{kancommPreview.error}</p>
+            )
           ) : preview && !preview.ok ? (
             <p className="field-error">{preview.error}</p>
           ) : preview && preview.ok ? (
