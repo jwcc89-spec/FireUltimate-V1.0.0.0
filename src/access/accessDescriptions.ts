@@ -18,8 +18,9 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "cad.rules": "Change Dispatch Parsing Settings and CAD automation rules.",
   "cad.emails.view": "Read the raw CAD dispatch emails the department receives.",
   "schedule.edit": "Change shift assignments on the personnel schedule.",
-  "maintenance.submit": "Report a problem or submit a maintenance request for apparatus or equipment.",
-  "maintenance.manage": "Edit Maintenance Logs and Equipment Maintenance records, maintenance types, vendors, and PM schedules.",
+  "maintenance.submit": "Report a problem or submit a maintenance request for apparatus or equipment, and use parts on your own tickets.",
+  "maintenance.manage":
+    "Close and edit any Maintenance Logs or Equipment Maintenance record; manage types, vendors, and the Parts Log (add parts, edit, receive stock); set up preventive maintenance tasks and log them (Log Oil Change, PM Work Order, PM tasks on a ticket).",
   "maps.manage": "Add and edit map markers and geofences.",
   "displays.manage": "Manage station TV display boards, announcements, and call takeover settings.",
   "inventory.complete": "Fill out and submit assigned checklists.",

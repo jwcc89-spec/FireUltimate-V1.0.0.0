@@ -246,7 +246,7 @@ export function MaintenanceRecordForm({
   /** Picking the oil change category also checks the unit's oil change PM tasks, so completing the ticket resets them. */
   const selectType = (typeId: string) => {
     setForm((previous) => {
-      if (!isOilChangeType(types.find((type) => type.id === typeId)?.name)) return { ...previous, typeId };
+      if (!canManage || !isOilChangeType(types.find((type) => type.id === typeId)?.name)) return { ...previous, typeId };
       const unitRef = previous.assets[0]?.ref ?? "";
       const checked = new Set(previous.pmPerformed.map((entry) => entry.scheduleId));
       const oilTasks = schedules.filter(
@@ -757,7 +757,7 @@ export function MaintenanceRecordForm({
               readings={pmReadings}
               value={form.pmPerformed}
               completed={savedStatus === "Completed"}
-              disabled={!canEdit}
+              disabled={!canEdit || !canManage}
               onChange={(next) => update("pmPerformed", next)}
             />
           ) : null}

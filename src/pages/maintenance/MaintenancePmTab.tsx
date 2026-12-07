@@ -55,7 +55,6 @@ export function MaintenancePmTab({
   assetKind,
   assetOptions,
   canManage,
-  canSubmit,
   onChanged,
   onCreateWorkOrder,
   onOpenRecord,
@@ -67,7 +66,6 @@ export function MaintenancePmTab({
   assetKind: MaintenanceAssetKind;
   assetOptions: NerisValueOption[];
   canManage: boolean;
-  canSubmit: boolean;
   onChanged: () => void;
   onCreateWorkOrder: (schedule: PmSchedule) => void;
   onOpenRecord: (recordId: string) => void;
@@ -156,7 +154,7 @@ export function MaintenancePmTab({
           <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => setHistoryFor(row.schedule)}>
             <History size={13} aria-hidden="true" /> History
           </button>
-          {canSubmit ? (
+          {canManage ? (
             <button
               type="button"
               className="primary-button compact-button maintenance-icon-button"
@@ -426,7 +424,7 @@ export function MaintenancePmTab({
                 Log Oil Change opens a new Oil and Filter Change ticket with this task checked. Completing it resets this task and
                 fills Last Service Mileage and Engine Hours on the next inspection.
               </span>
-              {draft.id && canSubmit ? (
+              {draft.id && canManage ? (
                 <button
                   type="button"
                   className="primary-button compact-button maintenance-icon-button"

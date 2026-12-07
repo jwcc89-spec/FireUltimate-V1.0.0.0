@@ -244,7 +244,7 @@ test("parts stock goes up when received and down when used on a record", async (
 });
 
 test("inspection and parts routes map to the right permissions", () => {
-  assert.equal(permissionForRequest("POST", "/api/maintenance/parts"), "maintenance.submit");
+  assert.equal(permissionForRequest("POST", "/api/maintenance/parts"), "maintenance.manage");
   assert.equal(permissionForRequest("PATCH", "/api/maintenance/parts/abc"), "maintenance.manage");
   assert.equal(permissionForRequest("POST", "/api/maintenance/parts/abc/stock"), "maintenance.manage");
   assert.equal(permissionForRequest("GET", "/api/maintenance/parts/transactions"), null);

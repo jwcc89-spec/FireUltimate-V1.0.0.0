@@ -140,7 +140,7 @@ export function permissionForRequest(method, path, body) {
   ) {
     return "maintenance.manage";
   }
-  if (verb === "POST" && route === "/api/maintenance/parts") return "maintenance.submit";
+  if (verb === "POST" && route === "/api/maintenance/parts") return "maintenance.manage";
   if (verb !== "GET" && /^\/api\/maintenance\/parts\/[^/]+(\/stock)?$/.test(route)) return "maintenance.manage";
   if (verb === "POST" && route === "/api/inspections") return "maintenance.submit";
   if (verb === "PATCH" && /^\/api\/inspections\/[^/]+$/.test(route)) return "maintenance.submit";
