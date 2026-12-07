@@ -24,6 +24,7 @@ function createFakePrisma() {
     accessGrants: [],
     rolePermissions: [],
     departmentDetails: [],
+    accountAuditLogs: [],
   };
   let nextId = 1;
   const next = (prefix) => `${prefix}${nextId++}`;
@@ -261,7 +262,14 @@ function createFakePrisma() {
         return { count: removed };
       },
     },
+    accountAuditLog: {
+      async create({ data }) {
+        tables.accountAuditLogs.push({ ...data });
+        return data;
+      },
+    },
   };
+  prisma.tables = tables;
 
   prisma.seed = ({ users = [], groups = [], members = [], grants = [], rolePermissions = [], namesByUsername = {} }) => {
     tables.users.push(...users.map((row) => ({ ...row })));
@@ -401,7 +409,7 @@ test("group leader cannot add members when the group grants permissions they do 
 });
 
 test("admins can set only permissions they already hold (superadmin bypasses)", async () => {
-  const { call, close } = await startServer({
+  const { prisma, call, close } = await startServer({
     users: [
       { id: "user_admin", tenantId: "tenantA", username: "adminA", role: "admin" },
       { id: "user_super", tenantId: "tenantA", username: "rootA", role: "superadmin" },
@@ -424,6 +432,25 @@ test("admins can set only permissions they already hold (superadmin bypasses)", 
       body: { permission: "neris.debug", effect: "allow" },
     });
     assert.equal(allowed.status, 200);
+
+    const removed = await call("PUT", "/api/groups/group_main/permissions", {
+      role: "superadmin",
+      userId: "user_super",
+      username: "rootA",
+      body: { permission: "neris.debug", effect: "" },
+    });
+    assert.equal(removed.status, 200);
+    const audit = prisma.tables.accountAuditLogs;
+    assert.equal(audit.length, 2, "the refused change is not audited");
+    assert.deepEqual(
+      audit.map((entry) => [entry.tenantId, entry.actorUsername, entry.action, entry.targetUsername]),
+      [
+        ["tenantA", "rootA", "access", "Group: Maintenance"],
+        ["tenantA", "rootA", "access", "Group: Maintenance"],
+      ],
+    );
+    assert.match(audit[0].detail, /Use NERIS debug tools" to Allow/);
+    assert.match(audit[1].detail, /Removed override/);
   } finally {
     await close();
   }

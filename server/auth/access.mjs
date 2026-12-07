@@ -157,6 +157,65 @@ export async function resolveAccess(prisma, request) {
   });
 }
 
+/**
+ * Everyone in one department and whether they hold one permission, with the rule that decided it.
+ * Must follow the same precedence as resolveAccess (access.test.mjs checks they agree).
+ */
+export async function whoHasAccess(prisma, tenantId, permission) {
+  const key = String(permission ?? "").trim();
+  const item = ACCESS_CATALOG_BY_KEY.get(key);
+  if (!tenantId || !item) return [];
+  const [override, users, groups, memberships, grantRows] = await Promise.all([
+    prisma.rolePermission.findUnique({
+      where: { tenantId_permission: { tenantId, permission: key } },
+      select: { minimumRole: true },
+    }),
+    prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true, role: true } }),
+    prisma.group.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, name: true } }),
+    prisma.groupMember.findMany({
+      where: { tenantId, group: { tenantId, deletedAt: null } },
+      select: { userId: true, groupId: true },
+    }),
+    prisma.accessGrant.findMany({
+      where: { tenantId, permission: key },
+      select: { effect: true, userId: true, groupId: true },
+    }),
+  ]);
+  const minimumRole = parseRole(override?.minimumRole) ?? item.minimumRole;
+  const groupNames = new Map(groups.map((group) => [group.id, group.name]));
+  const groupsByUser = new Map();
+  for (const row of memberships) {
+    if (!groupNames.has(row.groupId)) continue;
+    const bucket = groupsByUser.get(row.userId) ?? [];
+    bucket.push(row.groupId);
+    groupsByUser.set(row.userId, bucket);
+  }
+  const personEffects = new Map();
+  const groupEffects = new Map();
+  for (const row of grantRows) {
+    const effect = normalizeEffect(row.effect);
+    if (row.userId) personEffects.set(row.userId, effect);
+    else if (row.groupId) groupEffects.set(row.groupId, effect);
+  }
+
+  return users.map((user) => {
+    const role = canonicalRole(user.role);
+    const base = { userId: user.id, username: user.username, role };
+    if (role === "superadmin") return { ...base, hasAccess: true, reason: "Superadmin" };
+    const person = personEffects.get(user.id);
+    if (person) {
+      return { ...base, hasAccess: person === "allow", reason: person === "allow" ? "Person Allow" : "Person Deny" };
+    }
+    const userGroups = groupsByUser.get(user.id) ?? [];
+    const denyGroup = userGroups.find((groupId) => groupEffects.get(groupId) === "deny");
+    if (denyGroup) return { ...base, hasAccess: false, reason: `Group Deny: ${groupNames.get(denyGroup)}` };
+    const allowGroup = userGroups.find((groupId) => groupEffects.get(groupId) === "allow");
+    if (allowGroup) return { ...base, hasAccess: true, reason: `Group Allow: ${groupNames.get(allowGroup)}` };
+    const allowed = roleLevel(role) >= roleLevel(minimumRole);
+    return { ...base, hasAccess: allowed, reason: allowed ? "Role" : "Role too low" };
+  });
+}
+
 export async function hasPermission(prisma, request, permission) {
   const key = String(permission ?? "").trim();
   if (!ACCESS_CATALOG_BY_KEY.has(key)) return false;

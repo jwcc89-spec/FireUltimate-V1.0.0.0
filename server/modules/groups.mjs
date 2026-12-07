@@ -5,11 +5,26 @@
  * granted by that group (excluding that same group's grants to prevent privilege escalation).
  */
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY, ACCESS_KEYS } from "../auth/accessCatalog.mjs";
-import { canonicalRole, parseRole, roleLevel } from "../auth/permissions.mjs";
+import { canonicalRole, parseRole, roleLevel, writeAccountAudit } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { actorOf, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
 
 const ADMIN_LEVEL = roleLevel("admin");
+
+/** effect "" means the override was removed. */
+async function auditGroupPermission(prisma, request, tenantId, group, permission, effect) {
+  const label = ACCESS_CATALOG_BY_KEY.get(permission)?.label ?? permission;
+  await writeAccountAudit(prisma, {
+    tenantId,
+    actorUserId: request.auth?.userId ?? null,
+    actorUsername: request.auth?.username ?? "",
+    action: "access",
+    targetUsername: `Group: ${group.name}`,
+    detail: effect
+      ? `Set "${label}" to ${effect === "allow" ? "Allow" : "Deny"}.`
+      : `Removed override for "${label}".`,
+  });
+}
 
 function forbidden(response, message) {
   response.status(403).json({ ok: false, code: "FORBIDDEN", message });
@@ -552,9 +567,12 @@ export function register(app, prisma) {
         }
       }
       if (!effect) {
-        await prisma.accessGrant.deleteMany({
+        const removed = await prisma.accessGrant.deleteMany({
           where: { tenantId, groupId: group.id, permission },
         });
+        if (removed.count > 0) {
+          await auditGroupPermission(prisma, request, tenantId, group, permission, "");
+        }
         response.json({ ok: true, removed: true });
         return;
       }
@@ -570,6 +588,7 @@ export function register(app, prisma) {
           updatedBy: actorOf(request) || "system",
         },
       });
+      await auditGroupPermission(prisma, request, tenantId, group, permission, effect);
       response.json({ ok: true });
     } catch (error) {
       sendError(response, error, "Could not save this group permission.");

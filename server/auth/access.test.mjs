@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ACCESS_KEYS } from "./accessCatalog.mjs";
-import { hasPermission, resolveAccess } from "./access.mjs";
+import { hasPermission, resolveAccess, whoHasAccess } from "./access.mjs";
 
 function createPrismaMock({ rolePermissions = [], groupMembers = [], accessGrants = [] } = {}) {
   const calls = {
@@ -215,4 +215,123 @@ test("tenant isolation: resolver queries are tenant-scoped and ignore foreign gr
   assert.equal(prisma.__calls.rolePermission[0].where.tenantId, "tenant-a");
   assert.equal(prisma.__calls.groupMember[0].where.tenantId, "tenant-a");
   assert.equal(prisma.__calls.accessGrant[0].where.tenantId, "tenant-a");
+});
+
+function createTablePrisma(tables) {
+  const groupOk = (groupId, where) => {
+    const group = tables.groups.find((row) => row.id === groupId);
+    return Boolean(group && group.tenantId === where.group.tenantId && group.deletedAt === where.group.deletedAt);
+  };
+  return {
+    rolePermission: {
+      async findMany({ where }) {
+        return tables.rolePermissions.filter((row) => row.tenantId === where.tenantId);
+      },
+      async findUnique({ where }) {
+        const { tenantId, permission } = where.tenantId_permission;
+        return tables.rolePermissions.find((row) => row.tenantId === tenantId && row.permission === permission) ?? null;
+      },
+    },
+    user: {
+      async findMany({ where }) {
+        return tables.users.filter((row) => row.tenantId === where.tenantId);
+      },
+    },
+    group: {
+      async findMany({ where }) {
+        return tables.groups.filter((row) => row.tenantId === where.tenantId && row.deletedAt === where.deletedAt);
+      },
+    },
+    groupMember: {
+      async findMany({ where }) {
+        return tables.groupMembers.filter(
+          (row) =>
+            row.tenantId === where.tenantId &&
+            (!where.userId || row.userId === where.userId) &&
+            groupOk(row.groupId, where),
+        );
+      },
+    },
+    accessGrant: {
+      async findMany({ where }) {
+        return tables.accessGrants.filter((row) => {
+          if (row.tenantId !== where.tenantId) return false;
+          if (typeof where.permission === "string" && row.permission !== where.permission) return false;
+          if (where.permission?.in && !where.permission.in.includes(row.permission)) return false;
+          if (!where.OR) return true;
+          return where.OR.some((clause) =>
+            clause.userId ? row.userId === clause.userId : clause.groupId.in.includes(row.groupId),
+          );
+        });
+      },
+    },
+  };
+}
+
+test("whoHasAccess agrees with resolveAccess for every person and stays in one department", async () => {
+  const tables = {
+    rolePermissions: [{ tenantId: "tenant-a", permission: "maintenance.manage", minimumRole: "subadmin" }],
+    users: [
+      { id: "super", tenantId: "tenant-a", username: "super", role: "superadmin" },
+      { id: "admin", tenantId: "tenant-a", username: "admin", role: "admin" },
+      { id: "sub", tenantId: "tenant-a", username: "sub", role: "subadmin" },
+      { id: "maint", tenantId: "tenant-a", username: "maint", role: "user" },
+      { id: "both", tenantId: "tenant-a", username: "both", role: "user" },
+      { id: "personAllow", tenantId: "tenant-a", username: "pa", role: "user" },
+      { id: "personDeny", tenantId: "tenant-a", username: "pd", role: "admin" },
+      { id: "oldGroup", tenantId: "tenant-a", username: "old", role: "user" },
+      { id: "other", tenantId: "tenant-b", username: "other", role: "user" },
+    ],
+    groups: [
+      { id: "g-maint", tenantId: "tenant-a", name: "Maintenance", deletedAt: null },
+      { id: "g-ems", tenantId: "tenant-a", name: "EMS", deletedAt: null },
+      { id: "g-old", tenantId: "tenant-a", name: "Old", deletedAt: new Date(0) },
+      { id: "g-b", tenantId: "tenant-b", name: "B", deletedAt: null },
+    ],
+    groupMembers: [
+      { tenantId: "tenant-a", userId: "maint", groupId: "g-maint" },
+      { tenantId: "tenant-a", userId: "both", groupId: "g-maint" },
+      { tenantId: "tenant-a", userId: "both", groupId: "g-ems" },
+      { tenantId: "tenant-a", userId: "personDeny", groupId: "g-maint" },
+      { tenantId: "tenant-a", userId: "oldGroup", groupId: "g-old" },
+      { tenantId: "tenant-b", userId: "other", groupId: "g-b" },
+    ],
+    accessGrants: [
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "allow", groupId: "g-maint", userId: null },
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "deny", groupId: "g-ems", userId: null },
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "allow", groupId: "g-old", userId: null },
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "allow", userId: "personAllow", groupId: null },
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "deny", userId: "personDeny", groupId: null },
+      { tenantId: "tenant-a", permission: "users.manage", effect: "allow", groupId: "g-ems", userId: null },
+      { tenantId: "tenant-b", permission: "maintenance.manage", effect: "allow", groupId: "g-b", userId: null },
+    ],
+  };
+  const prisma = createTablePrisma(tables);
+  for (const permission of ["maintenance.manage", "users.manage", "incidents.view"]) {
+    const rows = await whoHasAccess(prisma, "tenant-a", permission);
+    assert.deepEqual(
+      rows.map((row) => row.userId).sort(),
+      tables.users.filter((user) => user.tenantId === "tenant-a").map((user) => user.id).sort(),
+      "only this department's people are listed",
+    );
+    for (const row of rows) {
+      const user = tables.users.find((entry) => entry.id === row.userId);
+      const access = await resolveAccess(prisma, makeRequest({ tenantId: "tenant-a", role: user.role, userId: user.id }));
+      assert.equal(row.hasAccess, access.grants[permission], `${permission} for ${user.id} (${row.reason})`);
+    }
+  }
+  const reasons = Object.fromEntries(
+    (await whoHasAccess(prisma, "tenant-a", "maintenance.manage")).map((row) => [row.userId, row.reason]),
+  );
+  assert.deepEqual(reasons, {
+    super: "Superadmin",
+    admin: "Role",
+    sub: "Role",
+    maint: "Group Allow: Maintenance",
+    both: "Group Deny: EMS",
+    personAllow: "Person Allow",
+    personDeny: "Person Deny",
+    oldGroup: "Role too low",
+  });
+  assert.deepEqual(await whoHasAccess(prisma, "tenant-a", "not.a.key"), []);
 });

@@ -20,7 +20,7 @@ export const ACCESS_CATALOG = [
   { key: "cad.emails.view", label: "View CAD emails", section: "CAD", kind: "page-view", minimumRole: "admin", inherits: "cad.rules" },
   { key: "schedule.edit", label: "Edit the schedule", section: "Scheduling", kind: "page-edit", minimumRole: "user" },
   { key: "maintenance.submit", label: "Submit maintenance requests", section: "Apparatus & Maintenance", kind: "action", minimumRole: "user" },
-  { key: "maintenance.manage", label: "Manage maintenance records, types and vendors", section: "Apparatus & Maintenance", kind: "page-edit", minimumRole: "admin", inherits: "maintenance.submit" },
+  { key: "maintenance.manage", label: "Manage maintenance records, types, vendors, parts and preventive maintenance", section: "Apparatus & Maintenance", kind: "page-edit", minimumRole: "admin", inherits: "maintenance.submit" },
   { key: "maps.manage", label: "Edit map markers and geofences", section: "Mapping", kind: "page-edit", minimumRole: "admin" },
   { key: "displays.manage", label: "Manage station displays and announcements", section: "Displays", kind: "page-edit", minimumRole: "admin" },
   { key: "inventory.complete", label: "Complete checklists", section: "Inventory", kind: "action", minimumRole: "user" },

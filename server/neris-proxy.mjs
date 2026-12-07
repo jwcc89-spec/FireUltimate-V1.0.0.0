@@ -79,7 +79,7 @@ import {
   writeAccountAudit,
 } from "./auth/permissions.mjs";
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
-import { hasPermission, resolveAccess } from "./auth/access.mjs";
+import { hasPermission, resolveAccess, whoHasAccess } from "./auth/access.mjs";
 import { tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
 import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
 import {
@@ -2220,6 +2220,41 @@ app.get("/api/access/grants", async (request, response) => {
   }
 });
 
+app.get("/api/access/who", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const access = await resolveAccess(prisma, request);
+    if (!access.canEditAccess) {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can see who has access." });
+      return;
+    }
+    const permission = trimValue(request.query?.permission);
+    if (!ACCESS_CATALOG_BY_KEY.has(permission)) {
+      response.status(400).json({ ok: false, message: "Unknown permission." });
+      return;
+    }
+    const [rows, fullNames] = await Promise.all([
+      whoHasAccess(prisma, tenantId, permission),
+      getTenantUserFullNameMap(tenantId),
+    ]);
+    response.json({
+      ok: true,
+      data: rows
+        .map((row) => ({ ...row, fullName: fullNames[row.username.toLowerCase()] || row.username }))
+        .sort((left, right) => left.fullName.localeCompare(right.fullName, undefined, { sensitivity: "base" })),
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not load who has access."),
+    });
+  }
+});
+
 app.put("/api/access/grants", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;
@@ -2249,29 +2284,36 @@ app.put("/api/access/grants", async (request, response) => {
       response.status(400).json({ ok: false, message: "Choose either a person or a group, not both." });
       return;
     }
+    let auditTarget = "";
     if (userId) {
-      const user = await prisma.user.findFirst({ where: { id: userId, tenantId }, select: { id: true } });
+      const user = await prisma.user.findFirst({ where: { id: userId, tenantId }, select: { id: true, username: true } });
       if (!user) {
         response.status(404).json({ ok: false, message: "That person was not found in this department." });
         return;
       }
+      auditTarget = user.username;
     }
     if (groupId) {
       const group = await prisma.group.findFirst({
         where: { id: groupId, tenantId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, name: true },
       });
       if (!group) {
         response.status(404).json({ ok: false, message: "That group was not found in this department." });
         return;
       }
+      auditTarget = `Group: ${group.name}`;
     }
+    const permissionLabel = ACCESS_CATALOG_BY_KEY.get(permission)?.label ?? permission;
 
     const effect = trimValue(body.effect).toLowerCase();
     if (!effect) {
-      await prisma.accessGrant.deleteMany({
+      const removed = await prisma.accessGrant.deleteMany({
         where: { tenantId, permission, ...(userId ? { userId } : { groupId }) },
       });
+      if (removed.count > 0) {
+        await auditAccountChange(tenantId, request.auth, "access", auditTarget, `Removed override for "${permissionLabel}".`);
+      }
       response.json({ ok: true, removed: true });
       return;
     }
@@ -2294,6 +2336,13 @@ app.put("/api/access/grants", async (request, response) => {
         create: { tenantId, permission, effect, groupId, createdBy: actor, updatedBy: actor },
       });
     }
+    await auditAccountChange(
+      tenantId,
+      request.auth,
+      "access",
+      auditTarget,
+      `Set "${permissionLabel}" to ${effect === "allow" ? "Allow" : "Deny"}.`,
+    );
     response.json({ ok: true });
   } catch (error) {
     response.status(500).json({

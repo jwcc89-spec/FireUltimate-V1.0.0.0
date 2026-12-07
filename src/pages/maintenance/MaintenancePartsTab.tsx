@@ -127,7 +127,6 @@ export function MaintenancePartsTab({
   records,
   assetLabel,
   canManage,
-  canSubmit,
   onChanged,
   onOpenRecord,
 }: {
@@ -136,7 +135,6 @@ export function MaintenancePartsTab({
   records: MaintenanceRecordSummary[];
   assetLabel: string;
   canManage: boolean;
-  canSubmit: boolean;
   onChanged: () => void;
   onOpenRecord: (recordId: string) => void;
 }) {
@@ -323,7 +321,7 @@ export function MaintenancePartsTab({
 
       <div className="department-editor-toolbar">
         <p className="field-hint">Using a part on a maintenance ticket takes it out of stock. Receiving stock adds to it.</p>
-        {canSubmit ? (
+        {canManage ? (
           <button
             type="button"
             className="primary-button compact-button maintenance-icon-button"

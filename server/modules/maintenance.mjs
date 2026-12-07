@@ -46,6 +46,8 @@ function addFrequency(date, frequency) {
   return next;
 }
 
+const PM_FORBIDDEN_MESSAGE = "Only people who manage maintenance can log preventive maintenance tasks on a ticket.";
+
 /** PM tasks the person completing a ticket checked as done: [{ scheduleId, reading }]. */
 function cleanPmPerformed(raw) {
   if (!Array.isArray(raw)) return [];
@@ -469,6 +471,10 @@ function registerRecordRoutes(app, prisma) {
         response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only people who manage maintenance can close a record." });
         return;
       }
+      if (cleanPmPerformed(body.pmPerformed).length > 0 && !(await canManage(prisma, request))) {
+        response.status(403).json({ ok: false, code: "FORBIDDEN", message: PM_FORBIDDEN_MESSAGE });
+        return;
+      }
       const typeId = text(body.typeId, 60) || null;
       const vendorId = text(body.vendorId, 60) || null;
       await assertBelongsToTenant(prisma, "maintenanceType", typeId, tenantId, "The category");
@@ -620,7 +626,15 @@ function registerRecordRoutes(app, prisma) {
       }
       if (has("assignedTo")) nextDetails.assignedTo = text(body.assignedTo, 200);
       if (has("readings")) nextDetails.readings = cleanReadings(body.readings);
-      if (has("pmPerformed")) nextDetails.pmPerformed = cleanPmPerformed(body.pmPerformed);
+      if (has("pmPerformed")) {
+        const nextPm = cleanPmPerformed(body.pmPerformed);
+        const pmChanged = JSON.stringify(nextPm) !== JSON.stringify(cleanPmPerformed(previousDetails.pmPerformed));
+        if (pmChanged && !(await canManage(prisma, request))) {
+          response.status(403).json({ ok: false, code: "FORBIDDEN", message: PM_FORBIDDEN_MESSAGE });
+          return;
+        }
+        nextDetails.pmPerformed = nextPm;
+      }
       if (has("oilChange")) nextDetails.oilChange = cleanOilChange(body.oilChange);
       if (completingNow) {
         const readingsError = missingReadingsError(existing.assetKind, readingsOf(nextDetails));
