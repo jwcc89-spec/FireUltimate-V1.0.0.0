@@ -7,7 +7,7 @@ import {
 } from "../../api/maintenance";
 import type { NerisValueOption } from "../../nerisMetadata";
 
-export type Tone = "positive" | "warning" | "critical" | "neutral";
+export type Tone = "positive" | "warning" | "critical" | "neutral" | "info";
 
 export function todayKey(): string {
   const now = new Date();
@@ -179,6 +179,7 @@ export function isOverdue(record: MaintenanceRecordSummary, today = todayKey()):
 
 export function statusTone(status: string): Tone {
   if (status === "Completed") return "positive";
+  if (status === "Scheduled") return "info";
   if (status === "Cancelled") return "neutral";
   if (status === "In Progress" || status === "Assigned" || status === "Parts Ordered") return "warning";
   return "critical";

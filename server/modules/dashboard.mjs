@@ -143,11 +143,16 @@ export async function maintenanceSummary(prisma, tenantId, todayKey) {
     },
   });
   const overdue = rows.filter((row) => row.dueDate && formatDateOnly(row.dueDate) < todayKey).length;
+  const scheduled = rows
+    .filter((row) => row.status === "Scheduled")
+    .sort((left, right) => formatDateOnly(left.dueDate).localeCompare(formatDateOnly(right.dueDate)));
+  const ordered = [...scheduled, ...rows.filter((row) => row.status !== "Scheduled")];
   return {
     open: rows.length,
+    scheduled: scheduled.length,
     overdue,
     outOfService: rows.filter((row) => row.outOfService).length,
-    recent: rows.slice(0, RECENT_OPEN_RECORDS).map((row) => ({
+    recent: ordered.slice(0, RECENT_OPEN_RECORDS).map((row) => ({
       id: row.id,
       recordNumber: row.recordNumber,
       description: row.description ?? "",

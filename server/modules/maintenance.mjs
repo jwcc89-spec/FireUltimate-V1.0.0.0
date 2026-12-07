@@ -23,7 +23,7 @@ import {
 } from "./moduleHelpers.mjs";
 import { cleanPartsUsed, loadRecordParts, replaceRecordParts } from "./parts.mjs";
 
-export const OPEN_STATUSES = ["Open", "Assigned", "In Progress", "Parts Ordered"];
+export const OPEN_STATUSES = ["Scheduled", "Open", "Assigned", "In Progress", "Parts Ordered"];
 const CLOSED_STATUSES = ["Completed", "Cancelled"];
 const RECORD_STATUSES = [...OPEN_STATUSES, ...CLOSED_STATUSES];
 const PRIORITIES = ["Low", "Medium", "High", "Urgent"];
@@ -123,6 +123,30 @@ function cleanReadings(raw) {
 
 export function readingsOf(details) {
   return cleanReadings(details.readings);
+}
+
+export const LABOR_TYPES = ["Comp Time", "Overtime", "On Shift"];
+
+/** Hours people spent on a ticket, by pay type, for the cost and down time report. */
+export function cleanLaborHours(raw) {
+  if (!Array.isArray(raw)) return [];
+  const lines = [];
+  for (const entry of raw.slice(0, 50)) {
+    const hours = Number(entry?.hours);
+    if (!Number.isFinite(hours) || hours <= 0) continue;
+    if (hours > 1000) throw new PublicError("Labor hours must be 1000 or less per line.");
+    lines.push({
+      personName: text(entry?.personName, 200),
+      hours: Math.round(hours * 100) / 100,
+      laborType: LABOR_TYPES.includes(entry?.laborType) ? entry.laborType : "On Shift",
+    });
+  }
+  return lines;
+}
+
+function scheduledDueDateError(status, dueDate) {
+  if (status === "Scheduled" && !dueDate) return "Enter a Due Date to schedule this record.";
+  return null;
 }
 
 function missingReadingsError(assetKind, readings) {
@@ -237,6 +261,7 @@ function serializeRecord(row, { includeDetail = false } = {}) {
     oilChange: cleanOilChange(details.oilChange),
     location: text(details.location, 200),
     locationDetails: text(details.locationDetails, 300),
+    laborHours: cleanLaborHours(details.laborHours),
     costTotal: costs.reduce((sum, cost) => sum + Number(cost.amount), 0),
     costLines: costs.map((cost) => ({ amount: Number(cost.amount), vendorId: cost.vendorId ?? "" })),
     attachmentCount: attachments.length,
@@ -487,6 +512,9 @@ function registerRecordRoutes(app, prisma) {
       const performedByName = text(body.performedByName, 200);
       const closeError = closeRequirementsError(status, performedByKind, performedByName, vendorId);
       if (closeError) throw new PublicError(closeError);
+      const dueDate = parseDateOnly(body.dueDate, "Due Date");
+      const scheduleError = scheduledDueDateError(status, dueDate);
+      if (scheduleError) throw new PublicError(scheduleError);
       const completing = status === "Completed";
       const readings = cleanReadings(body.readings);
       const readingsError = completing ? missingReadingsError(assetKind, readings) : null;
@@ -505,6 +533,7 @@ function registerRecordRoutes(app, prisma) {
         completedAt: completing ? new Date().toISOString() : "",
         location: text(body.location, 200),
         locationDetails: text(body.locationDetails, 300),
+        laborHours: cleanLaborHours(body.laborHours),
         attachments: cleanAttachments(body.attachments, [], actor),
       };
 
@@ -523,7 +552,7 @@ function registerRecordRoutes(app, prisma) {
               description: text(body.description, 4000),
               status,
               priority: oneOf(body.priority, PRIORITIES, "Medium"),
-              dueDate: parseDateOnly(body.dueDate, "Due Date"),
+              dueDate,
               completedDate,
               performedByKind,
               performedByName,
@@ -655,6 +684,7 @@ function registerRecordRoutes(app, prisma) {
       }
       if (has("location")) nextDetails.location = text(body.location, 200);
       if (has("locationDetails")) nextDetails.locationDetails = text(body.locationDetails, 300);
+      if (has("laborHours")) nextDetails.laborHours = cleanLaborHours(body.laborHours);
       if (has("attachments")) {
         const previousAttachments = Array.isArray(previousDetails.attachments) ? previousDetails.attachments : [];
         nextDetails.attachments = cleanAttachments(body.attachments, previousAttachments, actor);
@@ -668,6 +698,8 @@ function registerRecordRoutes(app, prisma) {
         data.vendorId === undefined ? existing.vendorId : data.vendorId,
       );
       if (closeError) throw new PublicError(closeError);
+      const scheduleError = scheduledDueDateError(status, has("dueDate") ? data.dueDate : existing.dueDate);
+      if (scheduleError) throw new PublicError(scheduleError);
 
       const partsUsed = cleanPartsUsed(body.parts);
       const costs = cleanCosts(body.costs);

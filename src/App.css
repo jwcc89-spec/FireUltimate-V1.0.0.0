@@ -6188,6 +6188,11 @@ body.printing-neris .neris-print-root {
   color: #334155;
 }
 
+.tone-info {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
 /* Personnel Schedule (Personnel > Schedule) */
 .personnel-schedule-page .page-header {
   flex-wrap: wrap;
@@ -9561,6 +9566,10 @@ button.personnel-schedule-open-token-claim {
 .dashboard-stats.compact {
   flex: none;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dashboard-stats.compact.two-by-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .dashboard-stat {
@@ -13783,4 +13792,54 @@ body.ems-ehr-open .page-content {
 .access-who-row strong {
   font-size: 0.88rem;
   font-weight: 600;
+}
+
+.maintenance-completion-section {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #dbe2ec;
+  border-radius: 12px;
+  background-color: #f8fafc;
+}
+
+.maintenance-completion-section h4 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #0f172a;
+}
+
+.maintenance-completion-hint {
+  margin: 0.6rem 0 0;
+}
+
+.maintenance-field-required input {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px #f59e0b;
+}
+
+.maintenance-labor {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.maintenance-labor-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.maintenance-labor-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 90px auto auto;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+@media (max-width: 760px) {
+  .maintenance-labor-row {
+    grid-template-columns: minmax(0, 1fr) 90px;
+  }
 }

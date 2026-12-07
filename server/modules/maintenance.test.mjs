@@ -460,3 +460,45 @@ test("maintenance routes map to the right permissions", () => {
   assert.equal(permissionForRequest("POST", "/api/equipment"), "maintenance.manage");
   assert.equal(permissionForRequest("GET", "/api/equipment"), null);
 });
+
+test("Scheduled needs a Due Date and labor hours are kept by pay type", async () => {
+  const { call, close } = await startServer();
+  try {
+    const noDate = await call("POST", "/api/maintenance/records", {
+      body: { assetKind: "apparatus", description: "Oil change due", status: "Scheduled" },
+    });
+    assert.equal(noDate.status, 400);
+    assert.match(noDate.json.message, /Due Date/);
+
+    const scheduled = await call("POST", "/api/maintenance/records", {
+      body: { assetKind: "apparatus", description: "Oil change due", status: "Scheduled", dueDate: "2026-12-20" },
+    });
+    assert.equal(scheduled.status, 201);
+    assert.equal(scheduled.json.data.status, "Scheduled");
+    const id = scheduled.json.data.id;
+
+    const cleared = await call("PATCH", `/api/maintenance/records/${id}`, { body: { dueDate: "" } });
+    assert.equal(cleared.status, 400, "a Scheduled record cannot lose its Due Date");
+
+    const labor = await call("PATCH", `/api/maintenance/records/${id}`, {
+      body: {
+        laborHours: [
+          { personName: "Alice", hours: 1.5, laborType: "Overtime" },
+          { personName: "Bob", hours: 2, laborType: "Comp Time" },
+          { personName: "", hours: 0, laborType: "On Shift" },
+          { personName: "Cy", hours: 1, laborType: "Made Up" },
+        ],
+      },
+    });
+    assert.equal(labor.status, 200);
+    assert.deepEqual(labor.json.data.laborHours, [
+      { personName: "Alice", hours: 1.5, laborType: "Overtime" },
+      { personName: "Bob", hours: 2, laborType: "Comp Time" },
+      { personName: "Cy", hours: 1, laborType: "On Shift" },
+    ]);
+    const listed = await call("GET", "/api/maintenance/records?assetKind=apparatus");
+    assert.equal(listed.json.data.find((row) => row.id === id).laborHours.length, 3);
+  } finally {
+    await close();
+  }
+});
