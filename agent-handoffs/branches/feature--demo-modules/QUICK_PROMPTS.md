@@ -1,38 +1,48 @@
 # Quick prompts — feature/demo-modules
 
-## Start prompt (paste into a new agent chat)
-
-Copy everything below the line. Full copy with context also lives in `sessions/2026-12-07-session-end-wrap.md`.
+Optional paste template. The operator usually asks the ending agent for a fresh start prompt; keep those short like the block below.
 
 ---
 
-Which branch am I working on? **feature/demo-modules**. After lint/build/test pass, commit and push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch into it (FF if possible), and **push staging yourself** so the operator does not merge a PR. No PR unless asked. Schema/migration/auth still need explicit approval first.
+## Start prompt (cheap default)
 
-You are continuing Fire Ultimate Groups / Permissions / Messaging. Prefer plain language like the Claude W0/W1 work. End every response with **Agent used for this response:** Claude Opus 5.5 (unless the operator named a different agent).
+```text
+Branch: feature/demo-modules. After lint/build/test: commit + push this branch, then fetch/merge/push submenu/neris-golive-cifpd (FF if possible). No PR unless asked. No schema/migration/auth without my OK.
 
-### Read first (in order)
-1. `cursoragent-context.md`, `.cursor/project-context.md`, `docs/agent-execution-contract.md`
-2. `agent-handoffs/branches/feature--demo-modules/ACTIVE_CONTEXT.md`
-3. Latest session notes: `sessions/2026-12-07-session-end-wrap.md`, then `sessions/2026-12-07-stage6-page-access.md`
-4. User summary: `conversations/2026-12-07-session-summary.md`
-5. Active plan canvas (repo copy is source of truth): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` — step marked **Next** is Stage 6b. Also `docs/plans/canvases/README.md`, `docs/plans/task-2-multitenant-domain-plan.md`, `docs/plans/access-gates-checklist.md`
-6. Data safety: never change NERIS export / NerisDraft / sign-in; preserve tenant isolation; 24-hour time; no secrets in `payloadJson`; keep demo tenant persistent.
+Read only:
+1) agent-handoffs/branches/feature--demo-modules/ACTIVE_CONTEXT.md
+2) The Stage marked Next in docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx
+Do not read ACTIVE_CONTEXT_ARCHIVE.md unless you need older history.
 
-### Current state (do not re-do)
-- Stages 0–5 done and validated or merged on staging.
-- Stage 6 page access is built and pushed to staging; operator click check may still be pending. Keys live in `server/auth/accessCatalog.mjs`; menu wiring in `src/appData.ts`; gates in `src/access/AccessGate.tsx` and ShellLayout.
-- Maintenance Scheduled / labor hours / Performed By default / Add Vendor partial match are done.
-- Another agent may push KANCOMM CAD work to `submenu/neris-golive-cifpd` — always fetch staging before merging.
+Hard rules: staging-only click tests on https://cifpdil.staging.fireultimate.app; tenant isolation; 24h time; no secrets in payloadJson; demo tenant stays.
 
-### Your next work
-1. Confirm branch and tip commits, then restate **Stage 6b** from the canvas (settings gear on module pages + sidebar menus, `ModuleSettingsGear` / drawer / map, `settings.<module>` keys inheriting manage keys so defaults do not change). List files, risks, and whether any schema is needed (expect none).
-2. **Wait for me to say go** before editing, unless I already told you to complete Stage 6b in the same message.
-3. After building: lint, build, tests (2 known local-Postgres failures OK), update ACTIVE_CONTEXT + one session note + canvas repo copy, push feature branch then staging.
+Do: confirm branch + restate the Next stage (files, risks, schema?). Wait for “go” before edits unless this message already said to build it.
 
-### Hard rules
-- Operator tests only on `https://cifpdil.staging.fireultimate.app`. Numbered click checks with exact paths. No local `npm run dev` unless there is no other way.
-- No Prisma schema / migration / auth changes without explicit approval.
-- Work in small batches. Match page-section / panel / ModuleTable / AccessGate patterns.
-- When ending a session: one sessions note, one conversations summary, ACTIVE_CONTEXT, commit, push feature + staging.
+Prefer Claude Sonnet 5.5 + medium effort unless I say Opus. End with Agent used for this response: <model actually used>.
+```
 
-Start by confirming the branch, the Stage 6 tip, and a Stage 6b plan with Now vs Later. Do not edit until I say go (unless this message already said to complete Stage 6b).
+---
+
+## When to use Opus instead
+- Architecture / access design across many modules
+- Nasty tenant/auth bugs
+- Conflicting requirements that need a careful plan
+
+Otherwise Sonnet + medium for implement / click-check fixes / canvas updates.
+
+---
+
+## End-session prompt (paste when wrapping up)
+
+```text
+This session is coming to an end.
+
+Do only:
+1) Update ACTIVE_CONTEXT.md — keep it short (tip, Next, hard rules, open decisions). Move any long finished history to ACTIVE_CONTEXT_ARCHIVE.md. Do not re-append full stage logs.
+2) One new sessions/ note for this work.
+3) Update the canvas repo copy only if a stage status/decision changed.
+4) Commit + push feature branch, then merge/push staging if code landed (per branch rules).
+5) Give me a short start prompt for the next agent: branch + push rules, read ACTIVE_CONTEXT + Next canvas step only, wait for go, prefer Sonnet + medium unless I say Opus, end with Agent used: <model actually used> (never hardcode Opus).
+
+Do not: re-read the archive, rewrite task-2, paste long file lists, or write a multi-page start prompt.
+```

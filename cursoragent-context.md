@@ -122,17 +122,19 @@
 
 ## 10) Session handoff workflow
 45. At session start, read:
-    - this file
+    - this file (or rely on `.cursor/rules/` when already loaded)
     - `.cursor/project-context.md` (when present — project-level constraints)
-    - `agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md`
-    - latest note in `agent-handoffs/branches/<branch-slug>/sessions/`
+    - `agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md` (**required; keep this the main handoff**)
+    - only if needed for the current step: latest note in `agent-handoffs/branches/<branch-slug>/sessions/`
     - When touching architecture, data, or integrations: `docs/system_architecture.md`, `docs/data_model.md`, `docs/agent-execution-contract.md`; for incident/report/export flow: `docs/incident-lifecycle.md`; for external systems: `docs/integrations.md`.
+    - Do **not** read `ACTIVE_CONTEXT_ARCHIVE.md` at session start unless the task needs older history.
 46. Before ending session:
-    - update branch `ACTIVE_CONTEXT.md`
-    - add a new timestamped session note in that same branch folder
-47. Standard startup/continuation prompts are in `agent-handoffs/QUICK_PROMPTS.md`:
-    - Prompt #2 = new agent bootstrap flow
-    - Prompt #3 = cloud continuation flow after Cursor work
+    - update branch `ACTIVE_CONTEXT.md` and **keep it short** (cost control, decided 2026-12-07): tip, Next step, hard rules, do-not-re-do, open decisions only
+    - move finished long history into `ACTIVE_CONTEXT_ARCHIVE.md` (create if missing); do not re-grow ACTIVE_CONTEXT with full stage logs
+    - add a new timestamped session note in that same branch folder for detail
+47. Standard startup/continuation prompts are in `agent-handoffs/QUICK_PROMPTS.md` or the branch `QUICK_PROMPTS.md`:
+    - Keep start prompts short: ACTIVE_CONTEXT + Next plan/canvas step
+    - When naming the agent footer, write **model actually used** — never hardcode Opus (or any model) into the next start prompt
 48. Include branch, commit hash, blockers, and exact next actions in every handoff.
 49. Always give clear direction: say what to **do now** vs what can be **done later**; use step-by-step instructions and **Now vs Later** callouts so the next agent (or user) knows the path.
 
