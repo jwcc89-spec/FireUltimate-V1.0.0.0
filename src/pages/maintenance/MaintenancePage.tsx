@@ -394,7 +394,6 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
           records={records}
           assetLabel={assetLabel}
           canManage={canManage}
-          canSubmit={canSubmit}
           onChanged={() => reload(loadParts)}
           onOpenRecord={(id) => setEditing({ id })}
         />
@@ -408,7 +407,6 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
           assetKind={assetKind}
           assetOptions={assetOptions}
           canManage={canManage}
-          canSubmit={canSubmit}
           onChanged={() => reload(loadSchedules)}
           onOpenRecord={(id) => setEditing({ id })}
           onCreateWorkOrder={(schedule) => {

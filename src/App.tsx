@@ -200,6 +200,8 @@ import {
 import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
 import { onSessionExpired } from "./api/http";
 import { RolePermissionsPanel } from "./RolePermissionsPanel";
+import { AccessEditProvider } from "./access/AccessEditProvider";
+import { AccessGate, EditAccessToggle } from "./access/AccessGate";
 import { useMyPermissions } from "./useMyPermissions";
 
 interface SessionState {
@@ -3775,6 +3777,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
         onPointerDown={startSidebarResize}
       />
 
+      <AccessEditProvider>
       <div className="main-shell">
         <header className="topbar">
           <div className="topbar-left">
@@ -3851,6 +3854,8 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
               <Bell size={16} />
             </button>
 
+            <EditAccessToggle />
+
             <span className={`role-badge role-${session.role}`}>
               {isSuperadmin(session.role)
                 ? "Super Admin"
@@ -3910,6 +3915,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
           <Outlet />
         </main>
       </div>
+      </AccessEditProvider>
     </div>
   );
 }
@@ -5746,12 +5752,14 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
         </div>
         <div className="header-actions">
           {canViewBilling ? (
-            <NavLink
-              className="secondary-button button-link compact-button"
-              to="/reporting/neris/fire-recovery"
-            >
-              Fire Recovery
-            </NavLink>
+            <AccessGate permission="billing.view" label="Fire Recovery">
+              <NavLink
+                className="secondary-button button-link compact-button"
+                to="/reporting/neris/fire-recovery"
+              >
+                Fire Recovery
+              </NavLink>
+            </AccessGate>
           ) : null}
           {canViewExports ? (
             <NavLink className="secondary-button button-link compact-button" to="/reporting/neris/exports">
@@ -5948,12 +5956,14 @@ function NerisExportsPage({ incidentCalls, exportHistory = [] }: NerisExportsPag
         </div>
         <div className="header-actions">
           {canViewBilling ? (
-            <NavLink
-              className="secondary-button button-link compact-button"
-              to="/reporting/neris/fire-recovery"
-            >
-              Fire Recovery
-            </NavLink>
+            <AccessGate permission="billing.view" label="Fire Recovery">
+              <NavLink
+                className="secondary-button button-link compact-button"
+                to="/reporting/neris/fire-recovery"
+              >
+                Fire Recovery
+              </NavLink>
+            </AccessGate>
           ) : null}
           <NavLink className="secondary-button button-link compact-button" to="/reporting/neris">
             Back to NERIS Queue
@@ -6036,13 +6046,15 @@ function NerisExportsPage({ incidentCalls, exportHistory = [] }: NerisExportsPag
                               —
                             </span>
                           ) : fireRecoveryStatusLabel(fr) === "Not sent" && canSubmitBilling ? (
-                            <button
-                              type="button"
-                              className="neris-status-pill tone tone-neutral fire-recovery-not-sent-button"
-                              onClick={() => setPreviewCallNumber(call.callNumber)}
-                            >
-                              Not sent
-                            </button>
+                            <AccessGate permission="billing.submit" label="Send for billing">
+                              <button
+                                type="button"
+                                className="neris-status-pill tone tone-neutral fire-recovery-not-sent-button"
+                                onClick={() => setPreviewCallNumber(call.callNumber)}
+                              >
+                                Not sent
+                              </button>
+                            </AccessGate>
                           ) : (
                             <span className={`neris-status-pill ${fireRecoveryStatusTone(fireRecoveryStatusLabel(fr))}`}>
                               {fireRecoveryStatusLabel(fr)}
@@ -7845,10 +7857,7 @@ function DepartmentDetailsPage({
   const resourceCards = DEPARTMENT_COLLECTION_DEFINITIONS.filter(
     (definition) => definition.key === "mutualAidDepartments",
   );
-  const accessCards = DEPARTMENT_COLLECTION_DEFINITIONS.filter(
-    (definition) => definition.key === "userType",
-  );
-  const personnelManagementCardOrder: DepartmentCollectionKey[] = ["personnel"];
+  const personnelManagementCardOrder: DepartmentCollectionKey[] = ["personnel", "userType"];
   const personnelManagementCards = personnelManagementCardOrder
     .map((key) =>
       DEPARTMENT_COLLECTION_DEFINITIONS.find((definition) => definition.key === key),
@@ -8403,27 +8412,25 @@ function DepartmentDetailsPage({
     }
   };
 
-  const firstSchedulerSettingsKey = schedulerSettingsCards[0]?.key ?? null;
-  const schedulerSettingsEditorOpen = schedulerSettingsCards.some(
+  // Schedule Settings and Personnel Management show their editors inline next to a side bar.
+  const inlineEditorCards = showSchedulerSettingsSection
+    ? schedulerEnabled
+      ? schedulerSettingsCards
+      : []
+    : showPersonnelManagementSection
+      ? personnelManagementCards
+      : [];
+  const firstInlineEditorKey = inlineEditorCards[0]?.key ?? null;
+  const inlineEditorOpen = inlineEditorCards.some(
     (definition) => definition.key === activeCollectionEditor,
   );
   useEffect(() => {
-    if (!showSchedulerSettingsSection || !schedulerEnabled || !firstSchedulerSettingsKey) return;
-    if (schedulerSettingsEditorOpen) return;
-    setActiveCollectionEditor(firstSchedulerSettingsKey);
-  }, [
-    firstSchedulerSettingsKey,
-    schedulerEnabled,
-    schedulerSettingsEditorOpen,
-    showSchedulerSettingsSection,
-  ]);
-  const showSchedulerEditorInline =
-    showSchedulerSettingsSection &&
-    schedulerEnabled &&
-    schedulerEditorHost !== null &&
-    schedulerSettingsEditorOpen;
+    if (!firstInlineEditorKey || inlineEditorOpen) return;
+    setActiveCollectionEditor(firstInlineEditorKey);
+  }, [firstInlineEditorKey, inlineEditorOpen]);
+  const showSchedulerEditorInline = schedulerEditorHost !== null && inlineEditorOpen;
   const renderCollectionEditorShell = (editor: ReactNode) =>
-    showSchedulerSettingsSection && schedulerSettingsEditorOpen ? (
+    inlineEditorOpen ? (
       schedulerEditorHost ? createPortal(editor, schedulerEditorHost) : null
     ) : (
       <div className="department-editor-backdrop" role="dialog" aria-modal="true">
@@ -10110,19 +10117,6 @@ function DepartmentDetailsPage({
                     <h2>Access / Restrictions</h2>
                   </div>
                   <RolePermissionsPanel />
-                  <div className="department-collection-grid">
-                    {accessCards.map((definition) => (
-                      <div key={definition.key} className="department-collection-card">
-                        <div className="department-collection-card-header">
-                          <h3>{definition.label}</h3>
-                          <button type="button" className="rl-box-button" onClick={() => openCollectionEditor(definition.key)}>
-                            {definition.editButtonLabel}
-                          </button>
-                        </div>
-                        <p className="field-hint">Total User Types: {userTypeValues.length}</p>
-                      </div>
-                    ))}
-                  </div>
                 </article>
               ) : null}
               {showNerisConfigurationModule ? (
@@ -10159,33 +10153,33 @@ function DepartmentDetailsPage({
           </section>
         ) : null}
 
-        <article
-          className="panel"
-          style={{ display: showPersonnelManagementSection ? undefined : "none" }}
-        >
-          <div className="panel-header">
-            <h2>Personnel Management</h2>
-          </div>
-          <div className="department-collection-grid">
-            {personnelManagementCards.map((definition) => (
-              <div key={definition.key} className="department-collection-card">
-                <div className="department-collection-card-header">
-                  <h3>{definition.label}</h3>
-                  <button
-                    type="button"
-                    className="rl-box-button"
-                    onClick={() => openCollectionEditor(definition.key)}
-                  >
-                    {definition.editButtonLabel}
-                  </button>
-                </div>
-                <p className="field-hint">Total Users: {userRecords.length}</p>
-              </div>
-            ))}
-          </div>
-        </article>
-
       </form>
+
+      {showPersonnelManagementSection ? (
+        <section className="neris-report-layout reporting-admin-layout">
+          <aside className="panel neris-sidebar reporting-admin-sidebar">
+            <div className="neris-sidebar-header">
+              <h2>Personnel Management</h2>
+              <p>Users: {userRecords.length} · User Types: {userTypeValues.length}</p>
+            </div>
+            <nav className="neris-section-nav" aria-label="Personnel management navigation">
+              {personnelManagementCards.map((definition) => (
+                <button
+                  key={definition.key}
+                  type="button"
+                  className={definition.key === activeCollectionEditor ? "active" : ""}
+                  onClick={() => openCollectionEditor(definition.key)}
+                >
+                  {definition.label}
+                </button>
+              ))}
+            </nav>
+          </aside>
+          <article className="panel neris-form-panel reporting-admin-content">
+            <div ref={setSchedulerEditorHost} />
+          </article>
+        </section>
+      ) : null}
 
       {showSchedulerSettingsSection ? (
         <section className="neris-report-layout reporting-admin-layout">

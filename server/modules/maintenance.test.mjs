@@ -353,7 +353,17 @@ test("PM tasks track by hours or date and reset when the ticket is completed", a
       body: { name: "Other", assetRef: "E1", trackingBasis: "mileage", intervalValue: 5000, lastServiceReading: 10 },
     });
 
+    const userPm = await call("POST", "/api/maintenance/records", {
+      body: {
+        assets: [{ ref: "E1", label: "Engine 1" }],
+        description: "Service",
+        pmPerformed: [{ scheduleId: oil.json.data.id }],
+      },
+    });
+    assert.equal(userPm.status, 403, "only maintenance managers log PM tasks");
+
     const record = await call("POST", "/api/maintenance/records", {
+      role: "admin",
       body: {
         assets: [{ ref: "E1", label: "Engine 1" }],
         description: "Service",

@@ -15,6 +15,7 @@ import {
 import type { UserRole } from "../appData";
 import { isAdminOrHigher } from "../roleHierarchy";
 import { useMyPermissions } from "../useMyPermissions";
+import { AccessGate } from "../access/AccessGate";
 
 function previewIncidentType(value: string | undefined): string {
   const raw = String(value ?? "").trim();
@@ -385,14 +386,18 @@ export function FireRecoveryExportPanel({
       {message ? <p role="status">{message}</p> : null}
       <div className="header-actions">
         {canSubmitBilling ? (
-          <button type="button" className="primary-button compact-button" disabled={sending} onClick={openPreview}>
-            {sending && !preview ? "Preparing…" : "Preview & Send"}
-          </button>
+          <AccessGate permission="billing.submit" label="Preview & Send">
+            <button type="button" className="primary-button compact-button" disabled={sending} onClick={openPreview}>
+              {sending && !preview ? "Preparing…" : "Preview & Send"}
+            </button>
+          </AccessGate>
         ) : null}
         {canSubmitBilling ? (
-          <button type="button" className="secondary-button compact-button" disabled={updating || !row?.trackingId} onClick={updateStatus}>
-            {updating ? "Updating…" : "Update billing status"}
-          </button>
+          <AccessGate permission="billing.submit" label="Update billing status">
+            <button type="button" className="secondary-button compact-button" disabled={updating || !row?.trackingId} onClick={updateStatus}>
+              {updating ? "Updating…" : "Update billing status"}
+            </button>
+          </AccessGate>
         ) : null}
         {isAdminOrHigher(role) && row?.submitStatus === "needs_review" ? (
           <button type="button" className="secondary-button compact-button" onClick={() => setResolveOpen(true)}>

@@ -80,3 +80,15 @@ export const getAccessGrants = () => apiJson<PersonGrant[]>("/api/access/grants"
 
 export const savePersonGrant = (permission: string, userId: string, effect: "" | "allow" | "deny") =>
   apiJson<void>("/api/access/grants", send("PUT", { permission, subjectType: "user", userId, effect }));
+
+export interface WhoHasAccessRow {
+  userId: string;
+  username: string;
+  fullName: string;
+  role: string;
+  hasAccess: boolean;
+  reason: string;
+}
+
+export const getWhoHasAccess = (permission: string) =>
+  apiJson<WhoHasAccessRow[]>(`/api/access/who?permission=${encodeURIComponent(permission)}`);
