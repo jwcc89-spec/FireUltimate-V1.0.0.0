@@ -53,23 +53,23 @@ const stages: StageDef[] = [
         who: "Agent; operator applies the migration and runs the E2 click check.",
         agent: "Claude Opus (authorization — mistakes lock people out or open data).",
         done: "Done December 6, 2026. Operator applied migration 20261203100000_add_groups_access in Neon SQL Editor, PR #54 merged into submenu/neris-golive-cifpd, and staging checks passed (superadmin permissions payload and new access endpoints available)." },
-      { n: "3", title: "Manage Groups page", status: "Updated",
+      { n: "3", title: "Manage Groups page", status: "Done",
         problem: "Admin Functions > Manage Groups is a placeholder (isBuilt: false).",
         why: "Groups organize members, receive alerts, join conversations, and can carry permissions.",
         fix: "Built on feature/demo-modules (December 6) and merged to submenu/neris-golive-cifpd by PR #57 (December 7): real /admin-functions/manage-groups page with Members, Permissions and Notifications tabs. Members tab has person picker + Leader checkbox and enforces group-leader boundaries. Permissions tab sets group Allow/Deny/Inherit overrides by section. Notifications tab is read-only until Stage 7. Added server/modules/groups.mjs with tenant-scoped routes and leader safeguards: GET /api/groups (admin all), GET /api/groups/mine (leader-scoped), POST /api/groups, PATCH/DELETE /api/groups/:groupId, POST/DELETE /api/groups/:groupId/members, GET/PUT /api/groups/:groupId/permissions. Added no-privilege-escalation guard: leaders can only add/remove members for groups whose allowed permissions they already hold without that group's own grants.",
         files: ["src/appData.ts (Manage Groups isBuilt)", "src/App.tsx RouteResolver", "src/api/groups.ts (new)", "src/pages/groups/GroupsPage.tsx (new)", "server/modules/groups.mjs + groups.test.mjs (new)", "server/modules/registerModuleRoutes.mjs", "server/auth/accessCatalog.mjs + access.test.mjs", "server/auth/permissions.mjs route lines", "package.json test list"],
         who: "Agent.",
         agent: "Auto, Grok, or Sonnet for UI; Claude Opus reviews the leader rule.",
-        done: "Merged to staging via PR #57 (commit 4dba6d5). Click check round 1 (December 7): Tim, a standard user and Leader of Maintenance, could not see Admin Functions, so he could not reach Manage Groups. Fixed in e99858d (UI only): non-admin group leaders now see Admin Functions with only Manage Groups. Next: merge the fix, then Tim signs out and back in, opens Admin Functions > Manage Groups, adds and removes a member, and is refused on a group that grants a permission he does not hold." },
-      { n: "4", title: "Access page organized into sections", status: "Next",
+        done: "Merged to staging via PR #57 (commit 4dba6d5). Click check round 1 (December 7): Tim, a standard user and Leader of Maintenance, could not see Admin Functions, so he could not reach Manage Groups. Fixed in e99858d (UI only): non-admin group leaders now see Admin Functions with only Manage Groups. Merged as ca5ebcc (PR #58). Operator re-check passed December 7, 2026." },
+      { n: "4", title: "Access page organized into sections", status: "Updated",
         problem: "Admin Functions > Setup/Configuration > Access/Restrictions is one long list of 33 dropdowns.",
         why: "Admins need to find 'where do I grant access to edit maintenance records' quickly.",
-        fix: "Rewrite RolePermissionsPanel into src/access/AccessSettingsPage.tsx: section list with search on the left, collapsible section cards, each row with description, role-minimum dropdown, and a 'Groups / People (n)' link opening the shared AccessGrantDrawer. Recent account changes move to a collapsible card. RolePermissionsPanel.tsx stays as a thin wrapper.",
-        files: ["src/RolePermissionsPanel.tsx", "src/access/AccessSettingsPage.tsx (new)", "src/access/AccessGrantDrawer.tsx (new)"],
+        fix: "As built (December 7, commit 00b009a, UI only, no schema/migration/server/auth change): src/access/AccessSettingsPage.tsx has a section list with search on the left (chips when the column is narrow) and collapsible section cards. Each row shows the label, a kind chip, help text, Builds on / Default hints, the role-minimum dropdown, and a 'Groups / People (n)' link that opens AccessGrantDrawer. Group overrides save through PUT /api/groups/:id/permissions (only what you hold); person overrides save through PUT /api/access/grants (superadmin only; admins see 'Groups (n)'). Recent account changes is a collapsible card. Help text lives in src/access/accessDescriptions.ts. RolePermissionsPanel.tsx is a thin wrapper.",
+        files: ["src/RolePermissionsPanel.tsx", "src/access/AccessSettingsPage.tsx (new)", "src/access/AccessGrantDrawer.tsx (new)", "src/access/accessDescriptions.ts (new)", "src/api/access.ts (new)", "src/App.css (access-* styles)"],
         who: "Agent.",
         agent: "Composer",
-        done: "Two clicks: Apparatus & Maintenance → Maintenance Logs – Edit." },
-      { n: "5", title: "Edit Access mode (department superadmins only)",
+        done: "Two clicks: Apparatus & Maintenance → Maintenance Logs – Edit. Built and checked in a mocked browser run (lint, build, npm test 177/179). Next: operator staging click check." },
+      { n: "5", title: "Edit Access mode (department superadmins only)", status: "Next",
         problem: "Permissions can only be changed from the admin list, far from the button they control.",
         why: "A superadmin looking at Reporting > NERIS should be able to click the Fire Recovery button's lock and restrict it on the spot.",
         fix: "'Edit Access' toggle in the ShellLayout top bar (only when canEditAccess). New AccessGate component: normal mode hides children without the grant; edit mode outlines them and adds a lock badge that opens the drawer (role minimum, group overrides, person overrides, 'Who has access now' from GET /api/access/who). Page-level gate shows View and Edit rows.",
@@ -203,6 +203,7 @@ const decided: string[][] = [
   ["2026-11-30", "Alerts", "Quiet hours in version 1; urgent alerts can break through."],
   ["2026-12-05", "Branch", "Work on feature/demo-modules and merge each finished stage into submenu/neris-golive-cifpd for staging tests."],
   ["2026-11-30", "Plan choice", "A Group Leader cannot add members to a group whose permissions the Leader lacks."],
+  ["2026-12-07", "Groups", "Group Leaders may mark other members as Leader. Stage 3 click check passed on staging."],
   ["2026-12-06", "Personnel", "No name backfill script: first/last name are split from the full name when read and saved the next time someone saves. The full name stays the source of truth for the schedule."],
   ["2026-12-06", "Personnel", "CSV upload fills only filled cells and never renames an existing account; new people go through Multi-Add."],
   ["2026-12-06", "Personnel", "EMS charts get member names and levels only; license numbers go to users.manage or ems.manage."],
@@ -217,7 +218,7 @@ const decided: string[][] = [
 ];
 
 const stillOpen: string[][] = [
-  ["Can a Group Leader mark other members as Leader? (Today the page allows it.)", "Stage 3 re-check"],
+  ["Write grant and group-permission changes to AccountAuditLog (Data safety rule; small server change to the access routes, needs OK)", "Before Stage 5"],
   ["Rename 'Access/Restrictions' to 'Access/Permissions'?", "Stage 4"],
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
@@ -404,7 +405,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Stage 3 leader-menu fix ready to merge, re-check pending</Text>
+        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Stage 3 passed; Stage 4 built, staging check pending</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
@@ -416,8 +417,8 @@ export default function Plan() {
       <Callout tone="success" title="Stage 2 passed on staging">
         Access catalog/resolver routes, Group/GroupMember/AccessGrant schema + migration 20261203100000_add_groups_access, and snapshot/precedence/tenant tests are merged to submenu/neris-golive-cifpd (PR #54). Operator applied the migration in staging Neon and confirmed the staging checks passed.
       </Callout>
-      <Callout tone="success" title="Stage 3 merged to staging">
-        PR #57 merged Stage 3 into submenu/neris-golive-cifpd (commit 4dba6d5). Manage Groups UI + groups API routes/tests are on staging with tenant isolation and leader no-escalation checks. Click check round 1 found that non-admin leaders had no menu link to Manage Groups; fixed in e99858d. Next: merge the fix and re-run the Stage 3 click check.
+      <Callout tone="success" title="Stage 3 passed on staging">
+        PR #57 merged Stage 3 into submenu/neris-golive-cifpd (commit 4dba6d5). Manage Groups UI + groups API routes/tests are on staging with tenant isolation and leader no-escalation checks. Click check round 1 found that non-admin leaders had no menu link to Manage Groups; fixed in e99858d (PR #58) and the re-check passed. Stage 4 (sectioned Access page) is built on feature/demo-modules; next is its staging click check.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
