@@ -132,6 +132,16 @@ const stages: StageDef[] = [
         done: "KANCOMM + ICOMM unit tests green.",
       },
       {
+        n: "D1b",
+        title: "Clean sample text for HTML-only emails",
+        status: "Done",
+        problem: "Kankakee sends a single text/html quoted-printable body, so Incident Parsing showed the whole raw email.",
+        why: "Admins could not see or check the dispatch lines.",
+        fix: "Client and server extractors fall back to the text/html part (decoded, tags stripped) only when no text/plain part exists. KANCOMM profile hides the semicolon mapper and shows the clean dispatch text.",
+        who: "Agent",
+        done: "Kankakee sample reduces to the two dispatch lines; Crescent text/plain tests unchanged.",
+      },
+      {
         n: "D2",
         title: "Operator click-check on shared staging",
         status: "Next",
@@ -153,10 +163,12 @@ const decided = [
   ["Staging", "No separate kankakee host; PR to submenu/neris-golive-cifpd; operator click-checks."],
   ["Schema for profile", "dispatchProfile stored in incidentNumberExtractJson — no CadParsingSettings column."],
   ["Crescent", "ICOMM path unchanged when profile is icomm/default."],
+  ["HTML-only emails", "Use the text/html body only when no text/plain part exists, so Crescent's text/plain mail reads the same as before."],
 ];
 
 const stillOpen = [
   ["Operator click-check", "After merge/deploy: select KANCOMM, allow @kankakeecountyil.gov, confirm one Draft for the three emails."],
+  ["Header label parsing", "Optional later: read 'Subject: Automatic R&R Notification:' and 'Date:' headers as labels. Not needed today; KANCOMM reads the body."],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -189,7 +201,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated Dec 7, 2026 (America/Chicago) — implementation on cursor/kancomm-cad-b8ef</Text>
+        <Text size="small" tone="tertiary">Updated Dec 7, 2026 (America/Chicago) — HTML email clean-up added on cursor/kancomm-cad-b8ef</Text>
         <H1>Fire Ultimate — KANCOMM CAD parsing plan</H1>
       </Stack>
       <Row gap={6} wrap>
