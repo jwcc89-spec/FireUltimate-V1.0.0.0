@@ -115,6 +115,40 @@ function decodeTextPlainPart(partHeaders: string, partBody: string): string | nu
   return body.trimEnd();
 }
 
+/** Turn a dispatch HTML body into one line per block (div, p, br, tr). */
+export function htmlToDispatchText(html: string): string {
+  const text = String(html || "")
+    .replace(/<(style|script|head)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(div|p|tr|li|h[1-6])>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/gi, "&");
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter((line) => line.length > 0)
+    .join("\n");
+}
+
+/** Decode a text/html part and reduce it to dispatch lines. Used only when no text/plain part exists. */
+function decodeTextHtmlPart(partHeaders: string, partBody: string): string | null {
+  const ct = getHeader(partHeaders, "Content-Type");
+  if (!ct || !/text\/html/i.test(ct)) return null;
+  const charset = parseCharset(ct);
+  const cte = (getHeader(partHeaders, "Content-Transfer-Encoding") || "7bit").toLowerCase();
+  let html: string | null = partBody;
+  if (cte.includes("quoted-printable")) html = decodeQuotedPrintableBody(partBody, charset);
+  else if (cte.includes("base64")) html = decodeBase64Body(partBody, charset);
+  if (html == null) return null;
+  const text = htmlToDispatchText(html);
+  return text.length ? text : null;
+}
+
 /** Split multipart body into part strings (each part: headers + blank line + body). Preamble before first boundary is ignored. */
 function splitMultipartParts(body: string, boundary: string): string[] {
   const lines = body.split(/\r?\n/);
@@ -156,12 +190,22 @@ export function extractPlainTextFromDecodedMime(decodedMime: string): string | n
         const plain = decodeTextPlainPart(headers, body);
         if (plain != null && plain.trim().length) return plain.trim();
       }
+      for (const part of parts) {
+        const { headers, body } = splitHeadersAndBody(part);
+        const fromHtml = decodeTextHtmlPart(headers, body);
+        if (fromHtml) return fromHtml;
+      }
     }
   }
 
   if (/text\/plain/i.test(topCt)) {
     const plain = decodeTextPlainPart(top.headers, top.body);
     if (plain != null && plain.trim().length) return plain.trim();
+  }
+
+  if (/text\/html/i.test(topCt)) {
+    const fromHtml = decodeTextHtmlPart(top.headers, top.body);
+    if (fromHtml) return fromHtml;
   }
 
   return null;
