@@ -202,6 +202,9 @@ const decided: string[][] = [
   ["2026-11-30", "Personnel", "Full Personnel details table approved."],
   ["2026-11-30", "Alerts", "Quiet hours in version 1; urgent alerts can break through."],
   ["2026-12-05", "Branch", "Work on feature/demo-modules and merge each finished stage into submenu/neris-golive-cifpd for staging tests."],
+  ["2026-12-07", "Maintenance", "New status Scheduled counts as open, needs a Due Date, sorts to the top of the table and the dashboard widget, and has its own count."],
+  ["2026-12-07", "Maintenance", "Readings, location, performed by, and labor hours (On Shift / Overtime / Comp Time) show only when the status is Completed; labor hours feed Analytics > Cost and Downtime."],
+  ["2026-12-07", "Audit", "Admins and below no longer see account audit rows where a superadmin is the actor or the target."],
   ["2026-11-30", "Plan choice", "A Group Leader cannot add members to a group whose permissions the Leader lacks."],
   ["2026-12-07", "Groups", "Group Leaders may mark other members as Leader. Stage 3 click check passed on staging."],
   ["2026-12-07", "Maintenance", "'Manage maintenance records, types, vendors, parts and preventive maintenance' covers the Parts Log and logging PM (Log Oil Change, PM Work Order, PM tasks on a ticket). Using parts on your own ticket stays with submit."],
@@ -226,6 +229,7 @@ const stillOpen: string[][] = [
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
   ["Include the address in incident texts?", "Stage 9"],
+  ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead? Operator is deciding.", "Backlog"],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -408,7 +412,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Stage 4 done; Stage 5 built, staging check pending; Stage 6 next</Text>
+        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Stage 5 merged; UI and maintenance follow-ups built (staging check pending); Stage 6 next</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">

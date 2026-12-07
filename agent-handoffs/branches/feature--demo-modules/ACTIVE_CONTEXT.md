@@ -3,7 +3,7 @@
 ## Current branch
 - `feature/demo-modules`, created 2026-11-25 from `submenu/neris-golive-cifpd` at `18a3567`.
 - Each finished step is merged into `submenu/neris-golive-cifpd` (the staging branch) after lint and build pass.
-- **Staging tip (2026-12-07):** PR #59 merged (Stage 4 Access page sections). Stage 5 batch is on `feature/demo-modules`, PR into `submenu/neris-golive-cifpd` open.
+- **Staging tip (2026-12-07):** PR #60 (Stage 5) and PR #61 (KANCOMM CAD parsing, other branch) merged. UI/maintenance follow-up batch is on `feature/demo-modules`, PR into `submenu/neris-golive-cifpd` open.
 
 ## Plans
 - **Demo week plan (work from this):** `docs/plans/demo-week-build-plan.md`. Read "Handoff for the next agent" first, then the step marked next. Each finished step has an "as built" note that overrides the plan text.
@@ -107,6 +107,7 @@
   - **Audit:** `PUT /api/access/grants` and `PUT /api/groups/:id/permissions` write `AccountAuditLog` rows (action `access`, target is the username or `Group: <name>`, detail names the permission label and Allow/Deny/Removed).
   - **Edit Access mode:** `whoHasAccess()` in `server/auth/access.mjs` (same precedence as `resolveAccess`, test checks they agree) and `GET /api/access/who?permission=` (superadmin only, one department). Client: `src/access/accessEditContext.ts`, `AccessEditProvider.tsx` (wraps the shell, holds the mode and the drawer), `AccessGate.tsx` (`AccessGate`, `AccessPageBar`, `EditAccessToggle`). The drawer now has an editable role minimum (edit mode) and "Who has access now" (superadmins). First gates: the Fire Recovery buttons on Reporting > NERIS and View Exports (`billing.view`), Not sent / Preview & Send / Update billing status (`billing.submit`), and the page bar on the Fire Recovery page.
   - Session note `sessions/2026-12-07-stage5-edit-access.md`.
+- **Stage 5 merged (PR #60). UI and maintenance follow-ups built (2026-12-07, no schema/migration/auth change):** Admin Functions side box (`src/components/AdminSideLayout.tsx`, 25% narrower, rounded) on Customization, Hydrants, Displays, Manage Groups and placeholder pages; main sidebar default 269px; Maintenance status **Scheduled** (Due Date required, pinned to the top, dashboard widget count); completion fields and new **Labor Hours** (On Shift / Overtime / Comp Time, in `detailsJson.laborHours`) only when Completed, reported in Analytics > Cost and Downtime; Users table columns fit content (preference key `userTableColumnWidthsV2`); Account Audit Log hides superadmin rows from viewers below superadmin. **Backlog (operator deciding):** custom user types in Access/Restrictions vs Groups. Session note `sessions/2026-12-07-ui-maintenance-scheduled.md`.
 
 ## Rules that matter here
 - **The operator tests on staging, not locally.** Click checks target `https://cifpdil.staging.fireultimate.app` after a merge into `submenu/neris-golive-cifpd` and a Render redeploy. Don't ask for `npm run dev` or `localhost` unless there is no other way.
