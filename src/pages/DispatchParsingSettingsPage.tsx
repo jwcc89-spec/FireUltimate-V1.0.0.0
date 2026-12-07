@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { cadEmailIngestNotice, getCadEmails, type CadEmailIngestRow } from "../api/cadEmails";
+import {
+  cadEmailIngestNotice,
+  getCadEmails,
+  reprocessCadEmail,
+  type CadEmailIngestRow,
+} from "../api/cadEmails";
 import {
   getDispatchPlainTextFromRawBody,
   tryDecodeRawBody,
@@ -69,8 +74,16 @@ function buildCadInboundReplayJson(row: CadEmailIngestRow): string {
   );
 }
 
-function RawEmailExpandedBody({ row }: { row: CadEmailIngestRow }) {
+function RawEmailExpandedBody({
+  row,
+  onReprocessed,
+}: {
+  row: CadEmailIngestRow;
+  onReprocessed: (next: CadEmailIngestRow, status: string, message: string) => void;
+}) {
   const [copyHint, setCopyHint] = useState<string | null>(null);
+  const [reprocessBusy, setReprocessBusy] = useState(false);
+  const [reprocessError, setReprocessError] = useState<string | null>(null);
 
   const flash = useCallback((msg: string) => {
     setCopyHint(msg);
@@ -88,6 +101,26 @@ function RawEmailExpandedBody({ row }: { row: CadEmailIngestRow }) {
     },
     [flash],
   );
+
+  const handleReprocess = useCallback(async () => {
+    setReprocessBusy(true);
+    setReprocessError(null);
+    try {
+      const result = await reprocessCadEmail(row.id);
+      onReprocessed(result.row, result.status, result.message);
+      flash(
+        result.status === "failed"
+          ? "Reprocessed. The notice below still shows a problem."
+          : result.message
+            ? `Reprocessed. ${result.message}`
+            : "Reprocessed with the current parsing rules.",
+      );
+    } catch (err) {
+      setReprocessError(err instanceof Error ? err.message : "Reprocess failed.");
+    } finally {
+      setReprocessBusy(false);
+    }
+  }, [flash, onReprocessed, row.id]);
 
   const decoded = tryDecodeRawBody(row.rawBody ?? "");
   const plainText =
@@ -136,12 +169,21 @@ function RawEmailExpandedBody({ row }: { row: CadEmailIngestRow }) {
           >
             Copy raw (base64)
           </button>
+          <button
+            type="button"
+            className="primary-button"
+            disabled={reprocessBusy}
+            onClick={() => void handleReprocess()}
+          >
+            {reprocessBusy ? "Reprocessing…" : "Reprocess with current rules"}
+          </button>
         </div>
         {copyHint ? (
           <p className="cad-dispatch-save-ok" role="status">
             {copyHint}
           </p>
         ) : null}
+        {reprocessError ? <p className="field-error">{reprocessError}</p> : null}
       </div>
 
       {decoded !== null ? (
@@ -249,12 +291,18 @@ function DispatchParsingRawEmailPanel() {
                   </button>
                   {notice?.message ? (
                     <p className={notice.status === "failed" ? "field-error cad-email-notice" : "cad-email-notice"}>
+                      <strong>Saved result from when this email was processed: </strong>
                       {notice.message}
                     </p>
                   ) : null}
                   {expandedId === row.id ? (
                     <div className="cad-email-body-panel">
-                      <RawEmailExpandedBody row={row} />
+                      <RawEmailExpandedBody
+                        row={row}
+                        onReprocessed={(next) => {
+                          setEmails((current) => current.map((item) => (item.id === next.id ? next : item)));
+                        }}
+                      />
                     </div>
                   ) : null}
                 </div>
