@@ -5,6 +5,7 @@
 
 export const CAD_INCIDENT_FIELD_OPTIONS = [
   { value: "address", label: "Address" },
+  { value: "occupancy", label: "Occupancy" },
   { value: "incidentType", label: "Incident type" },
   { value: "priority", label: "Priority" },
   { value: "stillDistrict", label: "Still district" },

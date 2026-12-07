@@ -278,6 +278,7 @@ export type IncidentLabelFieldId =
   | "reportedBy"
   | "assignedUnits"
   | "address"
+  | "occupancy"
   | "callbackNumber"
   | "dispatchNotes"
   | "incidentInformation";
@@ -353,6 +354,12 @@ export const INCIDENT_LABEL_FIELDS: readonly IncidentLabelField[] = [
     hint: "Choose the part that holds the street address.",
   },
   {
+    id: "occupancy",
+    label: "Occupancy",
+    target: "occupancy",
+    hint: "Choose the place or occupancy name (for example a school or business).",
+  },
+  {
     id: "callbackNumber",
     label: "Callback number",
     target: "callbackNumber",
@@ -395,6 +402,7 @@ export function emptyIncidentLabels(): Record<IncidentLabelFieldId, IncidentPart
     reportedBy: null,
     assignedUnits: null,
     address: null,
+    occupancy: null,
     callbackNumber: null,
     dispatchNotes: null,
     incidentInformation: null,

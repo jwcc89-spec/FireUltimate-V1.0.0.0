@@ -24,6 +24,10 @@ import {
   fillBlankIncidentFields,
 } from "./cadIngestSafety.mjs";
 import {
+  KANCOMM_DEFAULT_CALL_SIGN,
+  parseKancommDispatch,
+} from "./kancommParse.mjs";
+import {
   buildFireRecoveryPayload,
   isMotorVehicleIncident,
   missingFireRecoveryFields,
@@ -2501,6 +2505,7 @@ async function cadIngestApplyMessagePipeline(tenantId, rawBody, emailRowId) {
 
 const CAD_INCIDENT_FIELD_MAP_TARGETS = new Set([
   "address",
+  "occupancy",
   "incidentType",
   "priority",
   "stillDistrict",
@@ -2514,6 +2519,98 @@ const CAD_INCIDENT_FIELD_MAP_TARGETS = new Set([
   "dispatchInfo",
   "receivedAt",
 ]);
+
+function cadDispatchProfileFromSettings(settings) {
+  const extract = settings?.incidentNumberExtractJson;
+  if (extract && typeof extract === "object" && !Array.isArray(extract)) {
+    const profile = trimValue(String(extract.dispatchProfile || "")).toLowerCase();
+    if (profile === "kancomm") return "kancomm";
+  }
+  return "icomm";
+}
+
+function kancommCallSignFromSettings(settings) {
+  const extract = settings?.incidentNumberExtractJson;
+  if (extract && typeof extract === "object" && !Array.isArray(extract)) {
+    const sign = trimValue(String(extract.kancommCallSign || ""));
+    if (sign) return sign.toUpperCase();
+  }
+  return KANCOMM_DEFAULT_CALL_SIGN;
+}
+
+async function saveMatchedKancommIncident(tenantId, parsed, access) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "CadParsingSettings" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
+    const existing = await tx.incident.findFirst({
+      where: { tenantId, dispatchNumber: parsed.dispatchNumber, deletedAt: null },
+    });
+    if (existing && !access.allowUpdate) return { incidentId: "", created: false };
+    if (!existing && !access.allowCreate) return { incidentId: "", created: false };
+
+    const fields = {
+      dispatchNumber: parsed.dispatchNumber,
+      incidentNumber: parsed.incidentNumber,
+      incidentType: parsed.incidentType || "",
+      address: parsed.address || "",
+      occupancy: parsed.occupancy || "",
+      receivedAt: parsed.receivedAt || "",
+      dispatchInfo: "KANCOMM CAD email ingest",
+    };
+
+    if (existing) {
+      await tx.incident.update({
+        where: { id: existing.id },
+        data: fields,
+      });
+      return { incidentId: existing.id, created: false };
+    }
+
+    const created = await tx.incident.create({
+      data: {
+        tenantId,
+        currentState: "Draft",
+        priority: "",
+        stillDistrict: "",
+        assignedUnits: "",
+        reportedBy: null,
+        callbackNumber: null,
+        dispatchNotes: null,
+        mapReference: null,
+        ...fields,
+      },
+    });
+    return { incidentId: created.id, created: true };
+  });
+}
+
+async function cadIngestApplyKancommIncident(tenantId, plain, settings, access) {
+  const parsed = parseKancommDispatch(plain, {
+    callSign: kancommCallSignFromSettings(settings),
+  });
+  if (!parsed.ok) {
+    return { status: "failed", message: parsed.error };
+  }
+  const existing = await findIncidentForCadDispatch(tenantId, parsed.dispatchNumber);
+  if (!existing && (await findDeletedIncidentForCadDispatch(tenantId, parsed.dispatchNumber))) {
+    return {
+      status: "warning",
+      message: "This dispatch number was deleted. The email was saved and did not create a new incident.",
+    };
+  }
+  if (await cadReportIsLocked(tenantId, existing)) {
+    return { status: "warning", message: "This report is In Review or Exported, so the email did not change it." };
+  }
+  const result = await saveMatchedKancommIncident(tenantId, parsed, access);
+  if (!result.incidentId) {
+    return { status: "stored", message: "This email matched a call, and create or update is turned off." };
+  }
+  return {
+    status: "stored",
+    message: result.created
+      ? `Created Draft incident ${parsed.incidentNumber}.`
+      : `Updated Draft incident ${parsed.incidentNumber}.`,
+  };
+}
 
 function extractCadIncidentMergeKey(slots, incidentNumberExtract) {
   if (
@@ -3296,6 +3393,9 @@ async function cadIngestApplyIncidentAutomation(tenantId, rawBody, accessOverrid
   const apparatusRecords = await departmentApparatusRecords(tenantId);
   const timeMap = timeMapFromSettings(settings);
   const access = { allowCreate, allowUpdate };
+  if (cadDispatchProfileFromSettings(settings) === "kancomm") {
+    return cadIngestApplyKancommIncident(tenantId, plain, settings, access);
+  }
   const followUpNumber = cadFollowUpCallNumber(plain);
   if (followUpNumber) {
     return cadIngestApplyFollowUpIncident(
@@ -4157,6 +4257,7 @@ function incidentRowToApi(row) {
     incidentType: row.incidentType ?? "",
     priority: row.priority ?? "",
     address: row.address ?? "",
+    occupancy: row.occupancy ?? "",
     stillDistrict: row.stillDistrict ?? "",
     assignedUnits: row.assignedUnits ?? "",
     reportedBy: row.reportedBy ?? "",
@@ -4249,6 +4350,7 @@ app.post("/api/incidents", async (request, response) => {
         incidentType: trimValue(body.incidentType) || "",
         priority: trimValue(body.priority) || "",
         address: trimValue(body.address) || "",
+        occupancy: trimValue(body.occupancy) || "",
         stillDistrict: trimValue(body.stillDistrict) || "",
         assignedUnits: trimValue(body.assignedUnits) || "",
         reportedBy: trimValue(body.reportedBy) || null,
@@ -4322,6 +4424,7 @@ app.patch("/api/incidents/:id", async (request, response) => {
     if (body.incidentType !== undefined) update.incidentType = trimValue(body.incidentType) || "";
     if (body.priority !== undefined) update.priority = trimValue(body.priority) || "";
     if (body.address !== undefined) update.address = trimValue(body.address) || "";
+    if (body.occupancy !== undefined) update.occupancy = trimValue(body.occupancy) || "";
     if (body.stillDistrict !== undefined) update.stillDistrict = trimValue(body.stillDistrict) || "";
     if (body.assignedUnits !== undefined) update.assignedUnits = trimValue(body.assignedUnits) || "";
     if (body.reportedBy !== undefined) update.reportedBy = trimValue(body.reportedBy) || null;

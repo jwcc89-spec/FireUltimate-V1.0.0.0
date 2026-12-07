@@ -100,6 +100,8 @@ export interface IncidentCallSummary {
   incidentType: string;
   priority: string;
   address: string;
+  /** Place / occupancy name (for example EDISON SCHOOL). */
+  occupancy?: string;
   stillDistrict: string;
   assignedUnits: string;
   reportedBy?: string;

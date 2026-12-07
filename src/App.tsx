@@ -233,6 +233,7 @@ interface IncidentCreatePayload {
   reportedBy: string;
   assignedUnits: string[];
   address: string;
+  occupancy: string;
   callbackNumber: string;
   dispatchNotes: string;
   /** YYYY-MM-DD — maps to NERIS Incident Onset Date + receivedAt */
@@ -1180,6 +1181,7 @@ type IncidentSetupRequiredFieldKey =
   | "reportedBy"
   | "assignedUnits"
   | "address"
+  | "occupancy"
   | "callbackNumber"
   | "incidentNumber"
   | "dispatchNumber"
@@ -1221,6 +1223,7 @@ const DEFAULT_INCIDENTS_SETUP_CONFIG: IncidentsSetupConfig = {
     reportedBy: false,
     assignedUnits: false,
     address: false,
+    occupancy: false,
     callbackNumber: false,
     incidentNumber: false,
     dispatchNumber: false,
@@ -1234,6 +1237,7 @@ const DEFAULT_INCIDENTS_SETUP_CONFIG: IncidentsSetupConfig = {
     reportedBy: true,
     assignedUnits: true,
     address: true,
+    occupancy: true,
     callbackNumber: true,
     incidentNumber: true,
     dispatchNumber: true,
@@ -1249,6 +1253,7 @@ const INCIDENTS_REQUIRED_FIELD_ORDER: IncidentSetupRequiredFieldKey[] = [
   "reportedBy",
   "assignedUnits",
   "address",
+  "occupancy",
   "callbackNumber",
   "incidentNumber",
   "dispatchNumber",
@@ -1263,6 +1268,7 @@ const INCIDENTS_SETUP_FIELD_LABELS: Record<IncidentSetupRequiredFieldKey, string
   reportedBy: "Reported By",
   assignedUnits: "Assigned Units",
   address: "Address",
+  occupancy: "Occupancy",
   callbackNumber: "Callback Number",
   incidentNumber: "Incident Number",
   dispatchNumber: "Dispatch Number",
@@ -1290,6 +1296,7 @@ const INCIDENTS_SETUP_FIELD_CARDS: IncidentSetupFieldCardDefinition[] = [
   { key: "reportedBy", editButtonLabel: "Edit Reported By", optionsKey: "reportedByOptions" },
   { key: "assignedUnits" },
   { key: "address" },
+  { key: "occupancy" },
   { key: "callbackNumber" },
   { key: "incidentNumber" },
   { key: "dispatchNumber" },
@@ -2614,6 +2621,7 @@ function normalizeIncidentSummary(candidate: unknown): IncidentCallSummary | nul
     nerisPrimaryIncidentType: String(source.nerisPrimaryIncidentType ?? "").trim() || undefined,
     priority: String(source.priority ?? "").trim() || "3",
     address: String(source.address ?? "").trim() || "Unknown",
+    occupancy: String(source.occupancy ?? "").trim(),
     stillDistrict: String(source.stillDistrict ?? "").trim() || "Unknown",
     assignedUnits: String(source.assignedUnits ?? "").trim(),
     reportedBy: String(source.reportedBy ?? "").trim() || undefined,
@@ -4247,6 +4255,7 @@ function IncidentsListPage({
     reportedBy: "",
     assignedUnits: [],
     address: "",
+    occupancy: "",
     callbackNumber: "",
     dispatchNotes: "",
     incidentOnsetDate: getDefaultIncidentOnsetDate(),
@@ -4324,6 +4333,7 @@ function IncidentsListPage({
       reportedBy: "",
       assignedUnits: [],
       address: "",
+      occupancy: "",
       callbackNumber: "",
       dispatchNotes: "",
       incidentOnsetDate: getDefaultIncidentOnsetDate(),
@@ -5029,6 +5039,21 @@ function IncidentsListPage({
                 />
               </label>
               ) : null}
+              {isIncidentFieldVisible("occupancy") ? (
+              <label>
+                Occupancy
+                <input
+                  type="text"
+                  value={createIncidentDraft.occupancy}
+                  onChange={(event) =>
+                    setCreateIncidentDraft((previous) => ({
+                      ...previous,
+                      occupancy: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              ) : null}
               {isIncidentFieldVisible("callbackNumber") ? (
               <label>
                 Callback Number
@@ -5112,6 +5137,7 @@ function IncidentCallDetailPage({
     reportedBy: String(detail?.reportedBy ?? "").trim(),
     assignedUnits: dedupeAndCleanStrings(String(detail?.assignedUnits ?? "").split(",")),
     address: String(detail?.address ?? "").trim(),
+    occupancy: String(detail?.occupancy ?? "").trim(),
     callbackNumber: String(detail?.callbackNumber ?? "").trim(),
     dispatchNotes: String(detail?.dispatchNotes ?? detail?.dispatchInfo ?? "").trim(),
     incidentOnsetDate: "",
@@ -5254,6 +5280,7 @@ function IncidentCallDetailPage({
       reportedBy: draft.reportedBy.trim(),
       assignedUnits: draft.assignedUnits.join(", "),
       address: draft.address.trim(),
+      occupancy: draft.occupancy.trim(),
       callbackNumber: draft.callbackNumber.trim(),
       dispatchNotes: draft.dispatchNotes.trim(),
       initialDispatchCode: draft.initialDispatchCode.trim(),
@@ -5490,6 +5517,19 @@ function IncidentCallDetailPage({
                   readOnly={isIncidentLockedByNeris}
                   onChange={(event) =>
                     setDraft((previous) => ({ ...previous, address: event.target.value }))
+                  }
+                />
+              </label>
+              ) : null}
+              {isIncidentFieldVisible("occupancy") ? (
+              <label>
+                Occupancy
+                <input
+                  type="text"
+                  value={draft.occupancy}
+                  readOnly={isIncidentLockedByNeris}
+                  onChange={(event) =>
+                    setDraft((previous) => ({ ...previous, occupancy: event.target.value }))
                   }
                 />
               </label>
@@ -15200,6 +15240,7 @@ function App() {
       incidentType: payload.incidentType.trim() || "New Incident",
       priority: payload.priority.trim() || "3",
       address: payload.address.trim() || "Update address",
+      occupancy: payload.occupancy.trim() || undefined,
       stillDistrict: payload.stillDistrict.trim() || "Update district",
       assignedUnits: payload.assignedUnits.join(", "),
       reportedBy: payload.reportedBy.trim() || undefined,
@@ -15231,6 +15272,7 @@ function App() {
         incidentType: patch.incidentType,
         priority: patch.priority,
         address: patch.address,
+        occupancy: patch.occupancy,
         stillDistrict: patch.stillDistrict,
         assignedUnits: patch.assignedUnits,
         reportedBy: patch.reportedBy,
