@@ -158,6 +158,7 @@ import { PoliciesHomePage } from "./pages/policies/PoliciesHomePage";
 import { PolicyBuilderPage } from "./pages/policies/PolicyBuilderPage";
 import { PolicyLibraryPage } from "./pages/policies/PolicyLibraryPage";
 import { GroupsPage } from "./pages/groups/GroupsPage";
+import { getMyGroups } from "./api/groups";
 import { InspectionsPage as FireInspectionsPage } from "./pages/prevention/InspectionsPage";
 import { PrePlansPage } from "./pages/prevention/PrePlansPage";
 import { EmsReportsPage } from "./pages/ems/EmsReportsPage";
@@ -730,6 +731,7 @@ interface DepartmentCollectionDefinition {
 }
 
 const SESSION_STORAGE_KEY = "fire-ultimate-session";
+const MANAGE_GROUPS_PATH = "/admin-functions/manage-groups";
 const DISPLAY_CARD_STORAGE_KEY = "fire-ultimate-display-cards";
 const WORKFLOW_STATE_STORAGE_KEY = "fire-ultimate-workflow-states";
 const INCIDENT_DISPLAY_STORAGE_KEY = "fire-ultimate-incident-display";
@@ -3431,13 +3433,47 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const permissionGrants = useMyPermissions();
+  const [leadsAnyGroup, setLeadsAnyGroup] = useState(false);
+  useEffect(() => {
+    if (isAdminOrHigher(session.role)) return;
+    let active = true;
+    getMyGroups()
+      .then((payload) => {
+        if (active) setLeadsAnyGroup(payload.groups.some((group) => group.mine.isLeader));
+      })
+      .catch(() => {
+        if (active) setLeadsAnyGroup(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [session.role, session.username]);
   const visibleMenus = useMemo(() => {
-    const menus = getVisibleMenus(session.role);
+    let menus = getVisibleMenus(session.role);
     if (permissionGrants && permissionGrants["incidents.view"] === false) {
-      return menus.filter((menu) => menu.id !== "incidentsMapping");
+      menus = menus.filter((menu) => menu.id !== "incidentsMapping");
+    }
+    if (leadsAnyGroup && !isAdminOrHigher(session.role)) {
+      // Group leaders who are not admins get Admin Functions with only Manage Groups.
+      // The menu header points at Manage Groups because /admin-functions itself is admin-only.
+      const adminMenu = getMainMenuById("adminFunctions");
+      const groupsSubmenu = adminMenu?.submenus.find((submenu) => submenu.path === MANAGE_GROUPS_PATH);
+      if (adminMenu && groupsSubmenu) {
+        const leaderMenu: MainMenu = {
+          ...adminMenu,
+          path: MANAGE_GROUPS_PATH,
+          adminOnly: false,
+          submenus: [{ ...groupsSubmenu, adminOnly: false }],
+        };
+        const adminIndex = MAIN_MENUS.findIndex((menu) => menu.id === "adminFunctions");
+        const insertAt = menus.findIndex(
+          (menu) => MAIN_MENUS.findIndex((entry) => entry.id === menu.id) > adminIndex,
+        );
+        menus = insertAt === -1 ? [...menus, leaderMenu] : [...menus.slice(0, insertAt), leaderMenu, ...menus.slice(insertAt)];
+      }
     }
     return menus;
-  }, [permissionGrants, session.role]);
+  }, [leadsAnyGroup, permissionGrants, session.role]);
   const activeMenu = useMemo(
     () => getMainMenuByPath(location.pathname),
     [location.pathname],
@@ -14590,7 +14626,7 @@ function RouteResolver({
     (role !== "user" || readSchedulerEnabledFromDraft())
   ) {
     content = <Navigate to="/personnel/schedule" replace />;
-  } else if (!isAdminOrHigher(role) && path !== "/admin-functions/manage-groups" && isPathAdminOnly(path)) {
+  } else if (!isAdminOrHigher(role) && path !== MANAGE_GROUPS_PATH && isPathAdminOnly(path)) {
     content = <Navigate to="/access-denied" replace />;
   } else if (path === "/dashboard") {
     content = <DashboardPage role={role} submenuVisibility={submenuVisibility} />;
@@ -14790,7 +14826,7 @@ function RouteResolver({
     content = <DepartmentDetailsPage mode="schedulerSettings" />;
   } else if (path === "/admin-functions/personnel-management") {
     content = <DepartmentDetailsPage mode="personnelManagement" />;
-  } else if (path === "/admin-functions/manage-groups") {
+  } else if (path === MANAGE_GROUPS_PATH) {
     content = <GroupsPage role={role} />;
   } else if (path === "/personnel/schedule") {
     if (!isAdminOrHigher(role) && !readSchedulerEnabledFromDraft()) {
