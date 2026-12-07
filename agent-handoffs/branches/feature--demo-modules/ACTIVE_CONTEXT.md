@@ -3,7 +3,7 @@
 ## Current branch
 - `feature/demo-modules`, created 2026-11-25 from `submenu/neris-golive-cifpd` at `18a3567`.
 - Each finished step is merged into `submenu/neris-golive-cifpd` (the staging branch) after lint and build pass.
-- **Staging tip (2026-12-07):** PR #60 (Stage 5) and PR #61 (KANCOMM CAD parsing, other branch) merged. PR #63 (UI/maintenance follow-ups) merged; Stage 6 is pushed straight to staging.
+- **Staging tip (2026-12-07, America/Chicago):** Stage 6 page access + Maintenance polish are on `feature/demo-modules` and pushed to `submenu/neris-golive-cifpd` (push-straight-to-staging rule). Staging also has later KANCOMM merges (PR #62/#64). **Next: Stage 6b settings gears.** Operator Stage 6 click check may still be pending after Render redeploy. Wrap: `sessions/2026-12-07-session-end-wrap.md`, user summary `conversations/2026-12-07-session-summary.md`.
 
 ## Plans
 - **Demo week plan (work from this):** `docs/plans/demo-week-build-plan.md`. Read "Handoff for the next agent" first, then the step marked next. Each finished step has an "as built" note that overrides the plan text.
@@ -118,7 +118,7 @@
 - Never change the NERIS export or the `NerisDraft` payload. Never change sign-in or session code. Every query filters by `request.tenant.id`.
 - Do **not** modify Prisma schema / migrations / auth without explicit approval. Apply migrations to staging **before** merging code that needs them.
 - The local `.env.server` points at the Neon staging database. Do not run migrations or test writes from a local server unless the user asks. Load it with `node --env-file=.env.server ./node_modules/prisma/build/index.js …` (do not `source` the file; it can fail to parse).
-- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail without local Postgres; the other **178** pass (as of the 2026-12-07 Stage 5 batch).
+- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail without local Postgres; the other tests pass (as of Stage 6: 189/191; only those 2 fail without local Postgres).
 - Never add per-column filter boxes back to `ModuleTable`; the operator doesn't want them. Pass filter chips through its `toolbarStart` prop.
 - Reuse `src/components/ModuleTable.tsx` for module lists and `useModuleLookups()` (`src/moduleLookups.ts`) for apparatus, stations and personnel.
 - Match Claude W0/W1 style: page-section, panel, EditDialog, useDialogSave, ModuleTable, maintenance-tabs, lucide icons.
