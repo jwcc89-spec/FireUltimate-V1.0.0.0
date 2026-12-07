@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, ExternalLink, LayoutGrid, Megaphone, Monitor, Plus } from "lucide-react";
+import { ExternalLink, LayoutGrid, Plus } from "lucide-react";
 import {
   BOARD_PANELS,
   createAnnouncement,
@@ -30,13 +30,14 @@ import { errorText, formatTimestamp24, isoToLocalParts, localPartsToIso, normali
 import { useDialogSave } from "../maintenance/useDialogSave";
 import { kindLabel } from "../maps/mapUtils";
 import { BoardLayoutEditor } from "./BoardLayoutEditor";
+import { AdminSideLayout } from "../../components/AdminSideLayout";
 
 type PageTab = "boards" | "messages" | "events";
 
-const PAGE_TABS: { id: PageTab; label: string; Icon: typeof Monitor }[] = [
-  { id: "boards", label: "Boards", Icon: Monitor },
-  { id: "messages", label: "Messages", Icon: Megaphone },
-  { id: "events", label: "Events", Icon: CalendarDays },
+const PAGE_TABS: { id: PageTab; label: string }[] = [
+  { id: "boards", label: "Boards" },
+  { id: "messages", label: "Messages" },
+  { id: "events", label: "Events" },
 ];
 
 const CALL_FILTER_OPTIONS = [
@@ -357,18 +358,14 @@ export function DisplaysAdminPage() {
         ) : null}
       </header>
 
-      <nav className="department-editor-toolbar-actions maintenance-tabs" aria-label="Displays sections">
-        {PAGE_TABS.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={`secondary-button compact-button ${tab === id ? "department-toggle-active" : ""}`}
-            onClick={() => setTab(id)}
-          >
-            <Icon size={14} aria-hidden="true" /> {label}
-          </button>
-        ))}
-      </nav>
+      <AdminSideLayout
+        title="Displays"
+        subtitle={`Boards: ${boards.length} · Messages: ${messages.length} · Events: ${events.length}`}
+        navLabel="Displays sections"
+        items={PAGE_TABS}
+        activeId={tab}
+        onSelect={(id) => setTab(id as PageTab)}
+      >
 
       {error ? <p className="field-error">{error}</p> : null}
       {loading ? <p className="field-hint">Loading...</p> : null}
@@ -480,6 +477,7 @@ export function DisplaysAdminPage() {
           />
         </article>
       ) : null}
+      </AdminSideLayout>
 
       {boardDraft ? (
         <EditDialog

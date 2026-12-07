@@ -28,6 +28,8 @@ interface ModuleTableProps<T> {
   defaultSort?: { id: string; direction: "asc" | "desc" };
   /** Shown on the left of the Edit Columns row, for example filter chips. */
   toolbarStart?: ReactNode;
+  /** Rows that stay above the rest whatever the sort; pinned rows keep the sort among themselves. */
+  pinTop?: (row: T) => boolean;
 }
 
 interface StoredLayout {
@@ -64,6 +66,7 @@ export function ModuleTable<T>({
   emptyText,
   defaultSort,
   toolbarStart,
+  pinTop,
 }: ModuleTableProps<T>) {
   const [layout, setLayout] = useState<StoredLayout>(() => readLayout(tableId));
   const [sort, setSort] = useState<{ id: string; direction: "asc" | "desc" } | null>(defaultSort ?? null);
@@ -140,17 +143,19 @@ export function ModuleTable<T>({
   };
 
   const visibleRows = useMemo(() => {
-    if (!sort) return rows;
-    const column = columns.find((entry) => entry.id === sort.id);
-    if (!column?.value) return rows;
-    const factor = sort.direction === "asc" ? 1 : -1;
-    return [...rows].sort((a, b) => {
-      const left = column.value!(a);
-      const right = column.value!(b);
-      if (typeof left === "number" && typeof right === "number") return (left - right) * factor;
-      return String(left).localeCompare(String(right), undefined, { numeric: true }) * factor;
-    });
-  }, [columns, rows, sort]);
+    const column = sort ? columns.find((entry) => entry.id === sort.id) : undefined;
+    const sorted = !sort || !column?.value
+      ? rows
+      : [...rows].sort((a, b) => {
+          const factor = sort.direction === "asc" ? 1 : -1;
+          const left = column.value!(a);
+          const right = column.value!(b);
+          if (typeof left === "number" && typeof right === "number") return (left - right) * factor;
+          return String(left).localeCompare(String(right), undefined, { numeric: true }) * factor;
+        });
+    if (!pinTop) return sorted;
+    return [...sorted.filter((row) => pinTop(row)), ...sorted.filter((row) => !pinTop(row))];
+  }, [columns, pinTop, rows, sort]);
 
   return (
     <div className="module-table">

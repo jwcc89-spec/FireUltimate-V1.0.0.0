@@ -1,9 +1,17 @@
 import { type FormEvent, useState } from "react";
 import { HYDRANT_ADMIN_TABLE_ROWS } from "./appData";
+import { AdminSideLayout } from "./components/AdminSideLayout";
+
+const HYDRANT_SECTIONS = [
+  { id: "records", label: "Hydrant Records" },
+  { id: "upload", label: "CSV Upload" },
+  { id: "map", label: "Hydrant Map Editing" },
+];
 
 export function HydrantsAdminPage() {
   const [fileName, setFileName] = useState("No file selected");
   const [statusMessage, setStatusMessage] = useState("");
+  const [section, setSection] = useState("records");
 
   const handleUpload = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -22,7 +30,15 @@ export function HydrantsAdminPage() {
         </div>
       </header>
 
-      <section className="panel-grid two-column">
+      <AdminSideLayout
+        title="Hydrants"
+        subtitle={`Hydrants: ${HYDRANT_ADMIN_TABLE_ROWS.length}`}
+        navLabel="Hydrants navigation"
+        items={HYDRANT_SECTIONS}
+        activeId={section}
+        onSelect={setSection}
+      >
+      {section === "upload" ? (
         <article className="panel">
           <div className="panel-header">
             <h2>CSV Upload</h2>
@@ -44,7 +60,9 @@ export function HydrantsAdminPage() {
             {statusMessage ? <p className="save-message">{statusMessage}</p> : null}
           </form>
         </article>
+      ) : null}
 
+      {section === "map" ? (
         <article className="panel">
           <div className="panel-header">
             <h2>Hydrant Map Editing</h2>
@@ -61,9 +79,9 @@ export function HydrantsAdminPage() {
             </ul>
           </div>
         </article>
-      </section>
+      ) : null}
 
-      <section className="panel-grid">
+      {section === "records" ? (
         <article className="panel">
           <div className="panel-header">
             <h2>Hydrant Records</h2>
@@ -93,7 +111,8 @@ export function HydrantsAdminPage() {
             </table>
           </div>
         </article>
-      </section>
+      ) : null}
+      </AdminSideLayout>
     </section>
   );
 }

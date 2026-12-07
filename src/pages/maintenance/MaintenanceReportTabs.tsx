@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock, DollarSign, Wrench } from "lucide-react";
 import {
+  MAINTENANCE_LABOR_TYPES,
   MAINTENANCE_PRIORITIES,
   MAINTENANCE_STATUSES,
   type MaintenanceRecordSummary,
@@ -232,6 +233,8 @@ export function MaintenanceComplianceTab({
 
 // ----- Cost and downtime breakdown -----
 
+const laborText = (hours: number) => `${Math.round(hours * 100) / 100} h`;
+
 type CostPeriod = "month" | "year" | "all";
 
 const COST_PERIODS: { id: CostPeriod; label: string }[] = [
@@ -310,6 +313,8 @@ function MaintenanceCostBreakdown({
     const downtimeRows: { record: MaintenanceRecordSummary; hours: number }[] = [];
     let totalCost = 0;
     let totalDowntime = 0;
+    const laborByType = new Map<string, number>(MAINTENANCE_LABOR_TYPES.map((type) => [type, 0]));
+    const laborByPerson = new Map<string, Map<string, number>>();
 
     for (const record of records) {
       const assetName = assetsText(record) || `No ${assetLabel.toLowerCase()}`;
@@ -322,6 +327,13 @@ function MaintenanceCostBreakdown({
           addTo(byVendor, vendorId || "__none__", vendorName, line.amount, 0, record.id, seenVendor);
           totalCost += line.amount;
         }
+        for (const line of record.laborHours ?? []) {
+          laborByType.set(line.laborType, (laborByType.get(line.laborType) ?? 0) + line.hours);
+          const person = line.personName || "No person";
+          const byType = laborByPerson.get(person) ?? new Map<string, number>();
+          byType.set(line.laborType, (byType.get(line.laborType) ?? 0) + line.hours);
+          laborByPerson.set(person, byType);
+        }
       }
       const cost = inCostPeriod ? record.costTotal : 0;
       if (cost > 0 || hours > 0) addTo(byAsset, assetName, assetName, cost, hours, record.id, seenAsset);
@@ -333,7 +345,24 @@ function MaintenanceCostBreakdown({
     const sortRows = (map: Map<string, BreakdownRow>) =>
       Array.from(map.values()).sort((a, b) => b.cost - a.cost || b.downtime - a.downtime);
     downtimeRows.sort((a, b) => b.hours - a.hours);
-    return { vendorRows: sortRows(byVendor), assetRows: sortRows(byAsset), downtimeRows, totalCost, totalDowntime };
+    const laborTotal = Array.from(laborByType.values()).reduce((sum, hours) => sum + hours, 0);
+    const laborRows = Array.from(laborByPerson.entries())
+      .map(([person, byType]) => ({
+        person,
+        byType,
+        total: Array.from(byType.values()).reduce((sum, hours) => sum + hours, 0),
+      }))
+      .sort((a, b) => b.total - a.total);
+    return {
+      vendorRows: sortRows(byVendor),
+      assetRows: sortRows(byAsset),
+      downtimeRows,
+      totalCost,
+      totalDowntime,
+      laborByType,
+      laborTotal,
+      laborRows,
+    };
   }, [assetLabel, period, records, vendors]);
 
   const periodLabel = COST_PERIODS.find((entry) => entry.id === period)?.label ?? "";
@@ -372,6 +401,15 @@ function MaintenanceCostBreakdown({
           </p>
           <strong>{formatHours(data.totalDowntime)}</strong>
           <p>From Taken Out of Service to Completed</p>
+        </article>
+        <article className="stat-card">
+          <p>
+            <Clock size={14} aria-hidden="true" /> Labor Hours, {periodLabel}
+          </p>
+          <strong>{laborText(data.laborTotal)}</strong>
+          <p>
+            {MAINTENANCE_LABOR_TYPES.map((type) => `${type} ${laborText(data.laborByType.get(type) ?? 0)}`).join(" · ")}
+          </p>
         </article>
       </div>
       <section className="panel-grid two-column">
@@ -422,6 +460,35 @@ function MaintenanceCostBreakdown({
           </table>
         </article>
       </section>
+      <article className="panel">
+        <h3>Labor Hours by Person</h3>
+        {data.laborRows.length === 0 ? (
+          <p className="field-hint">No labor hours entered in this period. Add them in a ticket's Completion section.</p>
+        ) : (
+          <table className="module-table-grid">
+            <thead>
+              <tr>
+                <th>Person</th>
+                {MAINTENANCE_LABOR_TYPES.map((type) => (
+                  <th key={type}>{type}</th>
+                ))}
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.laborRows.map((row) => (
+                <tr key={row.person}>
+                  <td>{row.person}</td>
+                  {MAINTENANCE_LABOR_TYPES.map((type) => (
+                    <td key={type}>{laborText(row.byType.get(type) ?? 0)}</td>
+                  ))}
+                  <td>{laborText(row.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </article>
       <article className="panel">
         <h3>Down Time by Record</h3>
         {data.downtimeRows.length === 0 ? (

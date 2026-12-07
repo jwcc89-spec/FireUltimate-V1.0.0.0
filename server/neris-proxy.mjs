@@ -2404,8 +2404,22 @@ app.get("/api/account-audit", async (request, response) => {
       return;
     }
     const requestedLimit = Number.parseInt(String(request.query?.limit ?? ""), 10);
+    const where = { tenantId };
+    if (canonicalRole(request.auth?.role) !== "superadmin") {
+      const tenantUsers = await prisma.user.findMany({ where: { tenantId }, select: { username: true, role: true } });
+      const superadminNames = [
+        ...new Set(
+          tenantUsers
+            .filter((user) => canonicalRole(user.role) === "superadmin")
+            .flatMap((user) => [user.username, user.username.toLowerCase()]),
+        ),
+      ];
+      if (superadminNames.length > 0) {
+        where.NOT = [{ actorUsername: { in: superadminNames } }, { targetUsername: { in: superadminNames } }];
+      }
+    }
     const entries = await prisma.accountAuditLog.findMany({
-      where: { tenantId },
+      where,
       orderBy: { createdAt: "desc" },
       take: Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 500) : 50,
       select: {

@@ -268,15 +268,16 @@ function ApparatusWidget() {
 function MaintenanceWidget() {
   const { data, error } = useShared("summary");
   if (!data) return <Loading error={error} />;
-  const { open, overdue, outOfService, recent } = data.maintenance;
+  const { open, scheduled = 0, overdue, outOfService, recent } = data.maintenance;
   const counts = [
+    { label: "Scheduled", value: scheduled, to: "/apparatus/maintenance-logs?filter=scheduled" },
     { label: "Open", value: open, to: "/apparatus/maintenance-logs?filter=open" },
     { label: "Overdue", value: overdue, to: "/apparatus/maintenance-logs?filter=overdue" },
     { label: "Out of Service", value: outOfService, to: "/apparatus/maintenance-logs?filter=outOfService" },
   ];
   return (
     <>
-      <div className="dashboard-stats compact">
+      <div className="dashboard-stats compact two-by-two">
         {counts.map((count) => (
           <Link key={count.label} to={count.to} className="dashboard-stat">
             <span>{count.label}</span>
@@ -295,9 +296,14 @@ function MaintenanceWidget() {
               >
                 <span className="dashboard-list-main">
                   <strong>{`${record.recordNumber} ${record.assetRef}`.trim()}</strong>
-                  <small>{record.description || record.status}</small>
+                  <small>
+                    {record.status === "Scheduled" && record.dueDate ? `Due ${record.dueDate} · ` : ""}
+                    {record.description || record.status}
+                  </small>
                 </span>
-                <span className={`tone ${record.outOfService ? "tone-critical" : "tone-neutral"}`}>
+                <span
+                  className={`tone ${record.outOfService ? "tone-critical" : record.status === "Scheduled" ? "tone-info" : "tone-neutral"}`}
+                >
                   {record.outOfService ? "OOS" : record.status}
                 </span>
               </Link>

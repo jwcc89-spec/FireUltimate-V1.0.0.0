@@ -280,7 +280,7 @@
 .shell-layout {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: var(--shell-sidebar-width, 316px) 8px minmax(0, 1fr);
+  grid-template-columns: var(--shell-sidebar-width, 269px) 8px minmax(0, 1fr);
   background-color: #edf2f8;
 }
 
@@ -4535,6 +4535,27 @@ body.resource-personnel-modal-open {
 .reporting-admin-layout {
   flex: 1;
   min-height: 0;
+  grid-template-columns: minmax(158px, 195px) minmax(0, 1fr);
+}
+
+.reporting-admin-sidebar {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.reporting-admin-content {
+  border-radius: 16px;
+}
+
+.reporting-admin-content > article.panel {
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.reporting-admin-sidebar .admin-side-empty {
+  margin: 0;
+  padding: 0.62rem 0.78rem;
 }
 .reporting-admin-content {
   overflow-x: hidden;
@@ -6165,6 +6186,11 @@ body.printing-neris .neris-print-root {
 .tone-neutral {
   background-color: #e2e8f0;
   color: #334155;
+}
+
+.tone-info {
+  background-color: #dbeafe;
+  color: #1e40af;
 }
 
 /* Personnel Schedule (Personnel > Schedule) */
@@ -9540,6 +9566,10 @@ button.personnel-schedule-open-token-claim {
 .dashboard-stats.compact {
   flex: none;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dashboard-stats.compact.two-by-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .dashboard-stat {
@@ -13762,4 +13792,54 @@ body.ems-ehr-open .page-content {
 .access-who-row strong {
   font-size: 0.88rem;
   font-weight: 600;
+}
+
+.maintenance-completion-section {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #dbe2ec;
+  border-radius: 12px;
+  background-color: #f8fafc;
+}
+
+.maintenance-completion-section h4 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #0f172a;
+}
+
+.maintenance-completion-hint {
+  margin: 0.6rem 0 0;
+}
+
+.maintenance-field-required input {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px #f59e0b;
+}
+
+.maintenance-labor {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.maintenance-labor-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.maintenance-labor-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 90px auto auto;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+@media (max-width: 760px) {
+  .maintenance-labor-row {
+    grid-template-columns: minmax(0, 1fr) 90px;
+  }
 }

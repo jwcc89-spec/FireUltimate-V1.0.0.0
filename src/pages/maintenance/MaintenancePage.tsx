@@ -39,7 +39,7 @@ import {
 } from "./maintenanceUtils";
 
 type PageTab = "records" | "types" | "vendors" | "parts" | "schedules" | "compliance" | "analytics";
-type RecordFilter = "myOpen" | "open" | "overdue" | "outOfService" | "complete" | "all";
+type RecordFilter = "myOpen" | "open" | "scheduled" | "overdue" | "outOfService" | "complete" | "all";
 
 const PAGE_TABS: { id: PageTab; label: string; Icon: typeof Wrench }[] = [
   { id: "records", label: "Maintenance", Icon: Wrench },
@@ -54,6 +54,7 @@ const PAGE_TABS: { id: PageTab; label: string; Icon: typeof Wrench }[] = [
 const RECORD_FILTERS: { id: RecordFilter; label: string }[] = [
   { id: "myOpen", label: "My Open" },
   { id: "open", label: "Open" },
+  { id: "scheduled", label: "Scheduled" },
   { id: "overdue", label: "Overdue" },
   { id: "outOfService", label: "Out of Service" },
   { id: "complete", label: "Complete" },
@@ -186,6 +187,7 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
           );
         }
         if (filter === "open") return isOpenStatus(record.status);
+        if (filter === "scheduled") return record.status === "Scheduled";
         if (filter === "overdue") return isOverdue(record, today);
         if (filter === "outOfService") return record.outOfService && isOpenStatus(record.status);
         if (filter === "complete") return record.status === "Completed";
@@ -206,6 +208,7 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
   }, [records]);
 
   const assetLabel = assetKind === "apparatus" ? "Apparatus" : "Equipment";
+  const pinScheduled = (row: MaintenanceRecordSummary) => row.status === "Scheduled";
   const columns: ModuleTableColumn<MaintenanceRecordSummary>[] = [
     {
       id: "recordNumber",
@@ -376,6 +379,7 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
               onRowClick={(row) => setEditing({ id: row.id })}
               emptyText="No maintenance records match this filter."
               defaultSort={{ id: "recordNumber", direction: "desc" }}
+              pinTop={pinScheduled}
             />
           </article>
         </section>
