@@ -1047,6 +1047,22 @@ export function DispatchParsingIncidentPanel() {
             </label>
           ) : null}
 
+          {dispatchProfile === "kancomm" ? (
+            <>
+              <p className="panel-description">
+                KANCOMM fills these fields for you: incident type after <strong>ALARM:</strong>, the address up to the
+                city, occupancy after the city, the call time, and the incident number from the bracket that holds
+                your call sign. There is nothing to match here. Check the result under Preview below.
+              </p>
+              {sampleText ? (
+                <>
+                  <p className="cad-incident-section-label">Dispatch text from this email</p>
+                  <pre className="cad-dispatch-preview-pre cad-incident-sample-text">{sampleText}</pre>
+                </>
+              ) : null}
+            </>
+          ) : (
+          <>
           {followUpCallNumber(sampleText) ? (
             <p className="panel-description">
               This sample is a follow-up. It updates call <strong>{followUpCallNumber(sampleText)}</strong>. The
@@ -1117,6 +1133,8 @@ export function DispatchParsingIncidentPanel() {
               Saved. The next dispatch email uses these sections.
             </p>
           ) : null}
+          </>
+          )}
         </CollapsibleSetupSection>
 
         <CollapsibleSetupSection title="Preview from the sample email" defaultOpen>
