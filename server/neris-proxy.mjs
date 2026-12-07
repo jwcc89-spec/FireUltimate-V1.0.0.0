@@ -2249,29 +2249,36 @@ app.put("/api/access/grants", async (request, response) => {
       response.status(400).json({ ok: false, message: "Choose either a person or a group, not both." });
       return;
     }
+    let auditTarget = "";
     if (userId) {
-      const user = await prisma.user.findFirst({ where: { id: userId, tenantId }, select: { id: true } });
+      const user = await prisma.user.findFirst({ where: { id: userId, tenantId }, select: { id: true, username: true } });
       if (!user) {
         response.status(404).json({ ok: false, message: "That person was not found in this department." });
         return;
       }
+      auditTarget = user.username;
     }
     if (groupId) {
       const group = await prisma.group.findFirst({
         where: { id: groupId, tenantId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, name: true },
       });
       if (!group) {
         response.status(404).json({ ok: false, message: "That group was not found in this department." });
         return;
       }
+      auditTarget = `Group: ${group.name}`;
     }
+    const permissionLabel = ACCESS_CATALOG_BY_KEY.get(permission)?.label ?? permission;
 
     const effect = trimValue(body.effect).toLowerCase();
     if (!effect) {
-      await prisma.accessGrant.deleteMany({
+      const removed = await prisma.accessGrant.deleteMany({
         where: { tenantId, permission, ...(userId ? { userId } : { groupId }) },
       });
+      if (removed.count > 0) {
+        await auditAccountChange(tenantId, request.auth, "access", auditTarget, `Removed override for "${permissionLabel}".`);
+      }
       response.json({ ok: true, removed: true });
       return;
     }
@@ -2294,6 +2301,13 @@ app.put("/api/access/grants", async (request, response) => {
         create: { tenantId, permission, effect, groupId, createdBy: actor, updatedBy: actor },
       });
     }
+    await auditAccountChange(
+      tenantId,
+      request.auth,
+      "access",
+      auditTarget,
+      `Set "${permissionLabel}" to ${effect === "allow" ? "Allow" : "Deny"}.`,
+    );
     response.json({ ok: true });
   } catch (error) {
     response.status(500).json({
