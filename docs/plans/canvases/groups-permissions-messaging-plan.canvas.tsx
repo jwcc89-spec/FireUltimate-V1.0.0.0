@@ -84,22 +84,22 @@ const stages: StageDef[] = [
         files: ["src/appData.ts", "src/App.tsx RouteResolver", "src/pages/** (about 25 files)", "docs/plans/access-gates-checklist.md (new)", "scripts/check-access-keys.mjs (new)"],
         who: "Agent.",
         agent: "Composer (mechanical, many files)",
-        done: "Built December 7, 2026 and pushed straight to staging. As built: 48 page.<id>.view keys (Incidents uses incidents.view) with defaults equal to the old admin-only flags (access.test.mjs checks every page); accessKey/editKey on each NavSubmenu; getVisibleMenus, getDisplayCardOptions, canOpenSubmenu, canOpenPath drive the sidebar, menu cards and page guard (/access-denied, 'Checking access...' while grants load); Edit Access locks on every sidebar item, a View/Edit bar on every menu page, and locks on key buttons (docs/plans/access-gates-checklist.md); scripts/check-access-keys.mjs runs first in npm test. View keys are browser-side only; saves stay enforced by module keys on the server (GET mapping is Later). Staging click check pending." },
-      { n: "6b", title: "Settings gear on every module page and sidebar menu", status: "Next",
+        done: "Built December 7, 2026 and pushed straight to staging. As built: 48 page.<id>.view keys (Incidents uses incidents.view) with defaults equal to the old admin-only flags (access.test.mjs checks every page); accessKey/editKey on each NavSubmenu; getVisibleMenus, getDisplayCardOptions, canOpenSubmenu, canOpenPath drive the sidebar, menu cards and page guard (/access-denied, 'Checking access...' while grants load); Edit Access locks on every sidebar item, a View/Edit bar on every menu page, and locks on key buttons (docs/plans/access-gates-checklist.md); scripts/check-access-keys.mjs runs first in npm test. View keys are browser-side only; saves stay enforced by module keys on the server (GET mapping is Later). Operator click check passed on staging December 7, 2026." },
+      { n: "6b", title: "Settings gear on every module page and sidebar menu", status: "Done",
         problem: "Module settings live in Admin Functions, far from the module. Only the Schedule page has a gear today (on staging, commit f3c5c66, class personnel-schedule-settings-button).",
         why: "Admins and anyone granted a module's settings can edit them right where they work.",
         fix: "Shared ModuleSettingsGear (same look as the Schedule gear) wrapped in AccessGate feature=settings.<module>; ModuleSettingsDrawer shows the module's existing settings screens or links to the full page; moduleSettingsMap.ts maps each module. Sidebar main-menu heading shows a gear on hover. Each settings.<module> key inherits its manage key, so default access does not change. After Stage 7 each drawer gets an 'Alerts' tab. Server checks are unchanged.",
         files: ["src/access/ModuleSettingsGear.tsx (new)", "src/access/ModuleSettingsDrawer.tsx (new)", "src/access/moduleSettingsMap.ts (new)", "src/App.tsx ShellLayout sidebar", "module pages listed in the Module map tab"],
         who: "Agent.",
         agent: "Composer for the map and wiring; Sonnet or Opus for the drawer.",
-        done: "A non-admin granted settings.maintenance adds a vendor from the Maintenance Logs gear and still cannot open other Admin Functions pages." },
+        done: "Built December 7, 2026 and pushed straight to staging; click check pending. As built: no new settings.<module> keys. A new key would not let anyone save, because the server checks the manage keys, so each gear follows the manage key the Module map tab already lists (no server or auth change). Gear sits after the page name in the top bar (one place in ShellLayout, not on each page) and on hover on sidebar menu headings. A link shows only if the person holds its key and may open its page; one link goes straight there, more open a drawer (Edit Access mode always opens the drawer, with locks). useTabParam lets ?tab= switch tabs on Maintenance, Checklists, Fire Prevention Inspections and Policy Builder. src/access/moduleSettingsMap.test.ts checks pages, links and admin-only defaults; check-access-keys covers map keys. Done when: a non-admin granted maintenance.manage opens Types/Vendors from the Maintenance Logs gear and still cannot open Admin Functions pages." },
     ],
   },
   {
     id: "notify", name: "Notifications — bell, email, text, and automatic alerts",
     summary: "Admins turn an alert on for groups; each member picks in-app, email, and text in Settings > Notifications. Sending happens in the background so saves never slow down or fail.",
     steps: [
-      { n: "7", title: "Notifications core (in-app and email)",
+      { n: "7", title: "Notifications core (in-app and email)", status: "Next",
         problem: "Nothing in the app sends email or keeps per-person alerts.",
         why: "Example: an admin turns on 'New Maintenance' for the Maintenance group, so Tim sees it in his settings and checks Email.",
         fix: "Migration 20261204100000_add_notifications (NotificationRule, NotificationRuleTarget, NotificationPreference, NotificationSettings, Notification, OutboundMessage). server/notifications/events.mjs (event list), dispatch.mjs notifyEvent() called after the save commits, inside try/catch, recipients = rule groups + direct people minus the actor. outboxWorker.mjs every 15 s with FOR UPDATE SKIP LOCKED, 3 tries. emailProvider.mjs calls Resend with fetch. MESSAGING_MODE=log only records. Bell in the top bar (60 s refresh). New page Settings > Notifications (/settings/notifications): only alerts the person can receive, In-app/Email/Text checkboxes, 'Not a replacement for dispatch paging'. New admin module Notifications (rules per event, target groups, allow during quiet hours).",
@@ -165,18 +165,18 @@ const events: string[][] = [
 
 const moduleMap: string[][] = [
   ["Apparatus > Maintenance Logs / Equipment Maintenance", "Types, Vendors, PM Schedules (MaintenanceSetupTabs.tsx, MaintenancePmTab.tsx)", "maintenance.manage"],
-  ["Apparatus > Inspections", "Inspection templates", "maintenance.manage"],
+  ["Apparatus > Inspections", "Later: no template editor on screen yet, so no gear", "maintenance.manage"],
   ["File Center > Checklists", "Templates, Assignments, Kits (ChecklistsPage.tsx manageOnly tabs)", "inventory.manage"],
   ["Reporting > NERIS", "Link: Admin Functions > NERIS Reporting and NERIS Configuration", "neris.settings"],
   ["Reporting > EMS", "EmsSettingsPage (/reporting/ems/settings)", "ems.manage"],
   ["Personnel > Schedule and Trades", "Link: Schedule Settings (gear already exists on staging)", "settings.department"],
   ["Incidents / Mapping > Incidents", "Links: Incidents Setup, Dispatch Parsing Settings", "settings.department, cad.rules"],
-  ["Fire Recovery screens", "Link: Setup/Configuration > Fire Recovery", "billing.settings"],
-  ["Map View / Map Markers", "Marker types", "maps.manage"],
-  ["Displays", "Link: /admin-functions/displays", "displays.manage"],
-  ["Policies", "Categories, templates, random rules", "policies.manage"],
+  ["Fire Recovery screens (under Reporting > NERIS)", "Link: Setup/Configuration > Fire Recovery (in the NERIS gear)", "billing.settings"],
+  ["Map View / Map Markers", "Links: Map Markers, Hydrants", "maps.manage"],
+  ["Displays", "Later: no module page outside Admin Functions > Displays", "displays.manage"],
+  ["Policies (all Policies pages)", "Policy Builder tabs: Chapters, Templates, Random Rules", "policies.manage"],
   ["Fire Prevention > Inspections", "Templates and Settings tabs (prevention/InspectionsPage.tsx)", "prevention.manage"],
-  ["Messaging", "Group and notification settings", "groups.manage, notifications.manage"],
+  ["Messaging", "Manage Groups now; notification settings after Stage 7", "groups.manage (notifications.manage after Stage 7)"],
 ];
 
 const tables: string[][] = [
@@ -208,6 +208,9 @@ const decided: string[][] = [
   ["2026-12-07", "Delivery", "Agents merge finished, verified work into submenu/neris-golive-cifpd and push it themselves; no PR unless the operator asks."],
   ["2026-12-07", "Maintenance", "Performed By defaults to the signed-in member when the work is done by personnel; '+ Add Vendor' and '+ Add Part' show whenever the typed name is not an exact match."],
   ["2026-12-07", "Access", "Stage 6: page View keys default to the old admin-only flags and are checked in the browser; saving stays enforced by module keys on the server."],
+  ["2026-12-07", "Access", "Stage 6 click check passed. Access/Restrictions moves from Setup/Configuration to Personnel Management (side bar: Users, User Type, Access/Restrictions); the old address redirects."],
+  ["2026-12-07", "Settings", "Stage 6b gears follow each module's existing manage key; no separate settings.<module> keys for now, so no server change."],
+  ["2026-12-07", "Maintenance", "'+ Add Vendor' also shows in the Add Part dialog's Vendor search (from a ticket and from the Parts Log), for people with maintenance.manage."],
   ["2026-11-30", "Plan choice", "A Group Leader cannot add members to a group whose permissions the Leader lacks."],
   ["2026-12-07", "Groups", "Group Leaders may mark other members as Leader. Stage 3 click check passed on staging."],
   ["2026-12-07", "Maintenance", "'Manage maintenance records, types, vendors, parts and preventive maintenance' covers the Parts Log and logging PM (Log Oil Change, PM Work Order, PM tasks on a ticket). Using parts on your own ticket stays with submit."],
@@ -229,6 +232,8 @@ const decided: string[][] = [
 const stillOpen: string[][] = [
   ["Audit rows for group create/rename/delete and membership changes", "Later"],
   ["Rename 'Access/Restrictions' to 'Access/Permissions'?", "Stage 4"],
+  ["Separate settings.<module> keys, so someone can change a module's settings without managing its records? Needs a server permission change (approval).", "Later"],
+  ["The Schedule page keeps its own gear next to the new top-bar gear. Remove the page gear?", "Operator"],
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
   ["Include the address in incident texts?", "Stage 9"],
@@ -415,7 +420,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Session wrap Dec 7 evening Chicago · Stages 0–6 on staging (Stage 6 click check may still be pending); Stage 6b next</Text>
+        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Dec 7 late Chicago · Stages 0–6 passed on staging; Stage 6b built and on staging (click check pending); Stage 7 next</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">

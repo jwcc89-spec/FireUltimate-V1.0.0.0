@@ -22,6 +22,7 @@ import {
   type Kit,
 } from "../../api/checklists";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
+import { useTabParam } from "../../useTabParam";
 import { fullNameForUsername, useModuleLookups } from "../../moduleLookups";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { useMyPermissions } from "../../useMyPermissions";
@@ -67,6 +68,10 @@ export function ChecklistsPage({ username }: { username: string }) {
   const lookups = useModuleLookups();
   const myName = fullNameForUsername(lookups, username);
   const [tab, setTab] = useState<Tab>("checklists");
+  useTabParam(
+    TABS.filter((entry) => canManage || !entry.manageOnly).map((entry) => entry.id),
+    setTab,
+  );
   const [view, setView] = useState<View>({ kind: "list" });
   const [templates, setTemplates] = useState<ChecklistTemplate[]>([]);
   const [assignments, setAssignments] = useState<ChecklistAssignment[]>([]);

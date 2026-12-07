@@ -13843,3 +13843,63 @@ body.ems-ehr-open .page-content {
     grid-template-columns: minmax(0, 1fr) 90px;
   }
 }
+
+/* Module settings gear (top bar next to the page name, and on sidebar menu headings) */
+.module-settings-gear {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  padding: 0.3rem 0.45rem;
+}
+
+.nav-module-header {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.nav-module-settings {
+  margin-right: 0;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.nav-module-header:hover .nav-module-settings,
+.nav-module-header:focus-within .nav-module-settings {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .nav-module-settings {
+    opacity: 1;
+  }
+}
+
+.module-settings-links {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.module-settings-links .access-gate {
+  display: block;
+}
+
+.module-settings-link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d5dce6;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.module-settings-link:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}

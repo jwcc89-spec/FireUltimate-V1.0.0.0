@@ -14,6 +14,7 @@ import {
   type InspectionSummary,
 } from "../../api/fireInspections";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
+import { useTabParam } from "../../useTabParam";
 import { useMyPermissions } from "../../useMyPermissions";
 import { ChecklistTemplateBuilder, type TemplateApi } from "../checklists/ChecklistTemplateBuilder";
 import { errorText, formatDateKey, formatTimestamp24, todayKey } from "../maintenance/maintenanceUtils";
@@ -127,6 +128,10 @@ export function InspectionsPage() {
   const grants = useMyPermissions();
   const canManage = grants?.["prevention.manage"] === true;
   const [tab, setTab] = useState<Tab>("inspections");
+  useTabParam(
+    TABS.filter((entry) => canManage || !entry.manageOnly).map((entry) => entry.id),
+    setTab,
+  );
   const [chip, setChip] = useState<Chip>("all");
   const [view, setView] = useState<"list" | "calendar">("list");
   const [search, setSearch] = useState("");

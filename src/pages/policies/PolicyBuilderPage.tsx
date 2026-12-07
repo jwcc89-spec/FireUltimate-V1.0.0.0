@@ -13,6 +13,7 @@ import {
   type PolicySummary,
 } from "../../api/policies";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
+import { useTabParam } from "../../useTabParam";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
@@ -49,6 +50,10 @@ export function PolicyBuilderPage() {
   const editingId = searchParams.get("policy");
   const creatingKind = searchParams.get("new") as PolicyKind | null;
   const [tab, setTab] = useState<Tab>("policies");
+  useTabParam(
+    TABS.map((entry) => entry.id),
+    setTab,
+  );
   const [policies, setPolicies] = useState<PolicySummary[]>([]);
   const [categories, setCategories] = useState<PolicyCategory[]>([]);
   const [canManage, setCanManage] = useState(true);

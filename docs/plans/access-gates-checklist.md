@@ -2,7 +2,7 @@
 
 Every menu page has a **View** key in `server/auth/accessCatalog.mjs` (`page.<id>.view`, or `incidents.view` for Incidents). The key decides whether the page shows in the sidebar, in the menu overview cards and on the Edit My Display cards, and whether the page opens. A blocked person who types the address lands on `/access-denied`.
 
-Defaults match the old admin-only flags (`server/auth/access.test.mjs` checks it), so nobody gained or lost a page when this shipped. A department changes them on Access/Restrictions or with Edit Access mode.
+Defaults match the old admin-only flags (`server/auth/access.test.mjs` checks it), so nobody gained or lost a page when this shipped. A department changes them on Admin Functions > Personnel Management > Access/Restrictions (moved from Setup/Configuration on 2026-12-07; the old address redirects) or with Edit Access mode.
 
 **What the View key does not do:** it is checked in the browser only. Saving still needs the module's own key, and the server enforces that one (for example `maintenance.manage`). Someone granted an admin page without its Edit key can open it, but their saves are refused. Mapping each page's data reads (GET routes) to its View key on the server is listed under Later.
 
@@ -32,6 +32,12 @@ Defaults match the old admin-only flags (`server/auth/access.test.mjs` checks it
 | Admin Functions > Displays | Add board / message / event | `displays.manage` |
 | Reporting > EMS | EMS Settings | `ems.manage` |
 | Reporting > NERIS, View Exports, Fire Recovery (Stage 5) | Fire Recovery buttons and page bar | `billing.view`, `billing.submit` |
+
+## Settings gears (Stage 6b)
+
+`src/access/moduleSettingsMap.ts` lists each module's settings screens and the key each one needs (the module's existing manage key). `ModuleSettingsGear` shows after the page name in the top bar and on hover on sidebar menu headings, only when the person holds a link's key and may open its page. One link goes straight there; more open `ModuleSettingsDrawer` (Edit Access mode always opens the drawer, with a lock per link). Links with `?tab=` work on pages that call `useTabParam` (`src/useTabParam.ts`). `src/access/moduleSettingsMap.test.ts` checks the pages, links and admin-only defaults.
+
+To add a gear: add an entry to the map (pages, links with `path` and `permission`), call `useTabParam` on the target page if a link uses `?tab=`, and run `npm test`.
 
 ## Adding a page or button later
 

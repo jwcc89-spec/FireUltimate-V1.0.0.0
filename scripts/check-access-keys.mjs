@@ -15,6 +15,8 @@ const PATTERNS = [
   /\b(?:accessKey|editKey):\s*"([^"]+)"/g,
   /\bgrants\??\.?\[\s*"([^"]+)"\s*\]/g,
   /\bopenAccessDrawer\(\s*"([^"]+)"\s*\)/g,
+  /\bpath:[^\n]*?,\s*permission:\s*"([^"]+)"/g,
+  // Keep last: only checked in accessDescriptions.ts.
   /^\s*"([a-z]+(?:\.[A-Za-z]+)+)":/gm,
 ];
 

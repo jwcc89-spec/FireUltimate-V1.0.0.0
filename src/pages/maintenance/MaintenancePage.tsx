@@ -38,6 +38,7 @@ import {
   todayKey,
 } from "./maintenanceUtils";
 import { AccessGate } from "../../access/AccessGate";
+import { useTabParam } from "../../useTabParam";
 
 type PageTab = "records" | "types" | "vendors" | "parts" | "schedules" | "compliance" | "analytics";
 type RecordFilter = "myOpen" | "open" | "scheduled" | "overdue" | "outOfService" | "complete" | "all";
@@ -99,6 +100,13 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
   const [typeFilter, setTypeFilter] = useState<string>(linkParams.typeFilter);
   const [editing, setEditing] = useState<{ id: string | null; prefill?: Partial<MaintenanceRecordInput> } | null>(
     linkParams.editing,
+  );
+  useTabParam(
+    PAGE_TABS.map((entry) => entry.id),
+    (next) => {
+      setEditing(null);
+      setTab(next);
+    },
   );
   const [readingsByUnit, setReadingsByUnit] = useState<Map<string, MaintenanceReadings>>(new Map());
   const [records, setRecords] = useState<MaintenanceRecordSummary[]>([]);

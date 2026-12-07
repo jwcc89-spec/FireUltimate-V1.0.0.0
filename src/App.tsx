@@ -203,6 +203,8 @@ import { onSessionExpired } from "./api/http";
 import { RolePermissionsPanel } from "./RolePermissionsPanel";
 import { AccessEditProvider } from "./access/AccessEditProvider";
 import { AccessGate, AccessPageBar, EditAccessToggle } from "./access/AccessGate";
+import { ModuleSettingsGear } from "./access/ModuleSettingsGear";
+import { moduleSettingsForMenu, moduleSettingsForPath } from "./access/moduleSettingsMap";
 import { AdminSideLayout } from "./components/AdminSideLayout";
 import { useMyPermissions } from "./useMyPermissions";
 
@@ -3451,6 +3453,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const permissionGrants = useMyPermissions();
+  const pageModuleSettings = moduleSettingsForPath(normalizePath(location.pathname));
   const [leadsAnyGroup, setLeadsAnyGroup] = useState(false);
   useEffect(() => {
     if (isAdminOrHigher(session.role)) return;
@@ -3708,6 +3711,12 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                     <span>{menu.title}</span>
                   </NavLink>
 
+                  <ModuleSettingsGear
+                    modules={moduleSettingsForMenu(menuRootPath)}
+                    title={`${menu.title} settings`}
+                    className="module-toggle nav-module-settings"
+                  />
+
                   {hasSubmenus ? (
                     <button
                       type="button"
@@ -3853,6 +3862,9 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                 </>
               ) : null}
             </div>
+            {pageModuleSettings ? (
+              <ModuleSettingsGear modules={[pageModuleSettings]} title={`${pageModuleSettings.title} settings`} />
+            ) : null}
           </div>
 
           <div className="topbar-right">
