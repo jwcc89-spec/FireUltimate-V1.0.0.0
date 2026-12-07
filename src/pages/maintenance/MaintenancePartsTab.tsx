@@ -14,7 +14,7 @@ import {
 } from "../../api/maintenance";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
-import { EditDialog } from "./MaintenanceSetupTabs";
+import { AddVendorDialog, EditDialog } from "./MaintenanceSetupTabs";
 import { assetsText, errorText, formatMoney, formatTimestamp24, partLabel, todayKey } from "./maintenanceUtils";
 import { useDialogSave } from "./useDialogSave";
 
@@ -30,11 +30,14 @@ function PartFields({
   draft,
   vendors,
   onChange,
+  onAddVendor,
   disabled,
 }: {
   draft: PartInput;
   vendors: Vendor[];
   onChange: (next: PartInput) => void;
+  /** Offers "+ Add Vendor" in the vendor search. Leave out for people without maintenance.manage. */
+  onAddVendor?: (name: string) => void;
   disabled?: boolean;
 }) {
   return (
@@ -57,6 +60,8 @@ function PartFields({
           value={draft.vendorId}
           options={vendors.map((vendor) => ({ value: vendor.id, label: vendor.name }))}
           placeholder="Select vendor..."
+          searchPlaceholder="Search vendors..."
+          createOption={onAddVendor ? { label: "Add Vendor", onCreate: onAddVendor } : undefined}
           onChange={(value) => onChange({ ...draft, vendorId: value })}
         />
       </label>
@@ -99,13 +104,18 @@ export function AddPartDialog({
   vendors,
   onCancel,
   onSaved,
+  onVendorCreated,
 }: {
   initialText: string;
   vendors: Vendor[];
   onCancel: () => void;
   onSaved: (part: Part) => void;
+  onVendorCreated?: (vendor: Vendor) => void;
 }) {
   const [draft, setDraft] = useState<PartInput>({ ...EMPTY_PART, partNumber: initialText });
+  const [vendorPrompt, setVendorPrompt] = useState<string | null>(null);
+  const [addedVendors, setAddedVendors] = useState<Vendor[]>([]);
+  const vendorChoices = useMemo(() => withAddedVendors(vendors, addedVendors), [vendors, addedVendors]);
   const dialog = useDialogSave();
   const save = async () => {
     let created: Part | null = null;
@@ -115,10 +125,35 @@ export function AddPartDialog({
     if (ok && created) onSaved(created);
   };
   return (
-    <EditDialog title="Add Part" error={dialog.error} saving={dialog.saving} onSave={() => void save()} onCancel={onCancel}>
-      <PartFields draft={draft} vendors={vendors} onChange={setDraft} />
-    </EditDialog>
+    <>
+      <EditDialog title="Add Part" error={dialog.error} saving={dialog.saving} onSave={() => void save()} onCancel={onCancel}>
+        <PartFields
+          draft={draft}
+          vendors={vendorChoices}
+          onChange={setDraft}
+          onAddVendor={onVendorCreated ? (name) => setVendorPrompt(name) : undefined}
+        />
+      </EditDialog>
+      {vendorPrompt !== null ? (
+        <AddVendorDialog
+          initialName={vendorPrompt}
+          onCancel={() => setVendorPrompt(null)}
+          onSaved={(vendor) => {
+            setAddedVendors((previous) => [...previous, vendor]);
+            onVendorCreated?.(vendor);
+            setDraft((previous) => ({ ...previous, vendorId: vendor.id }));
+            setVendorPrompt(null);
+          }}
+        />
+      ) : null}
+    </>
   );
+}
+
+/** Keeps a vendor added from a popup selectable before the parent's vendor list reloads. */
+function withAddedVendors(vendors: Vendor[], added: Vendor[]): Vendor[] {
+  const known = new Set(vendors.map((vendor) => vendor.id));
+  return [...vendors, ...added.filter((vendor) => !known.has(vendor.id))].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function MaintenancePartsTab({
@@ -129,6 +164,7 @@ export function MaintenancePartsTab({
   canManage,
   onChanged,
   onOpenRecord,
+  onVendorCreated,
 }: {
   parts: Part[];
   vendors: Vendor[];
@@ -137,8 +173,12 @@ export function MaintenancePartsTab({
   canManage: boolean;
   onChanged: () => void;
   onOpenRecord: (recordId: string) => void;
+  onVendorCreated?: (vendor: Vendor) => void;
 }) {
   const [draft, setDraft] = useState<(PartInput & { id: string | null }) | null>(null);
+  const [vendorPrompt, setVendorPrompt] = useState<string | null>(null);
+  const [addedVendors, setAddedVendors] = useState<Vendor[]>([]);
+  const vendorChoices = useMemo(() => withAddedVendors(vendors, addedVendors), [vendors, addedVendors]);
   const [stockFor, setStockFor] = useState<{ part: Part; kind: "received" | "adjusted"; quantity: string; unitCost: string; note: string } | null>(
     null,
   );
@@ -458,8 +498,26 @@ export function MaintenancePartsTab({
           onCancel={() => setDraft(null)}
           onDelete={draft.id ? () => void removeDraft() : undefined}
         >
-          <PartFields draft={draft} vendors={vendors} disabled={Boolean(draft.id) && !canManage} onChange={(next) => setDraft({ ...draft, ...next })} />
+          <PartFields
+            draft={draft}
+            vendors={vendorChoices}
+            disabled={Boolean(draft.id) && !canManage}
+            onChange={(next) => setDraft({ ...draft, ...next })}
+            onAddVendor={canManage ? (name) => setVendorPrompt(name) : undefined}
+          />
         </EditDialog>
+      ) : null}
+      {draft && vendorPrompt !== null ? (
+        <AddVendorDialog
+          initialName={vendorPrompt}
+          onCancel={() => setVendorPrompt(null)}
+          onSaved={(vendor) => {
+            setAddedVendors((previous) => [...previous, vendor]);
+            onVendorCreated?.(vendor);
+            setDraft((previous) => (previous ? { ...previous, vendorId: vendor.id } : previous));
+            setVendorPrompt(null);
+          }}
+        />
       ) : null}
 
       {stockFor ? (

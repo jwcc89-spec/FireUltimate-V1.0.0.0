@@ -737,6 +737,8 @@ interface DepartmentCollectionDefinition {
 
 const SESSION_STORAGE_KEY = "fire-ultimate-session";
 const MANAGE_GROUPS_PATH = "/admin-functions/manage-groups";
+const PERSONNEL_MANAGEMENT_PATH = "/admin-functions/personnel-management";
+const PERSONNEL_ACCESS_PATH = `${PERSONNEL_MANAGEMENT_PATH}/access-restrictions`;
 const DISPLAY_CARD_STORAGE_KEY = "fire-ultimate-display-cards";
 const WORKFLOW_STATE_STORAGE_KEY = "fire-ultimate-workflow-states";
 const INCIDENT_DISPLAY_STORAGE_KEY = "fire-ultimate-incident-display";
@@ -6532,7 +6534,6 @@ type DepartmentDetailsAdminModuleId =
   | "operational-details"
   | "incidents-setup"
   | "department-resources"
-  | "department-access"
   | "neris-configuration"
   | "fire-recovery";
 type UserSortColumn = "name" | "username" | "userType";
@@ -6765,11 +6766,6 @@ const DEPARTMENT_DETAILS_ADMIN_MODULES: Array<{
     path: "/admin-functions/department-details/department-resources",
   },
   {
-    id: "department-access",
-    label: "Access/Restrictions",
-    path: "/admin-functions/department-details/department-access",
-  },
-  {
     id: "neris-configuration",
     label: "NERIS Configuration",
     path: "/admin-functions/department-details/neris-configuration",
@@ -6937,6 +6933,8 @@ function AuditLogsAdminPage({
 interface DepartmentDetailsPageProps {
   mode?: DepartmentDetailsPageMode;
   adminModuleId?: DepartmentDetailsAdminModuleId;
+  /** Personnel Management only: show Access/Restrictions instead of the Users / User Type editors. */
+  showAccessPanel?: boolean;
   nerisExportSettings?: NerisExportSettings;
   onSaveNerisExportSettings?: (nextSettings: NerisExportSettings) => void;
 }
@@ -6973,6 +6971,7 @@ function mergeSchedulerPersonnelWithUsers(
 function DepartmentDetailsPage({
   mode = "departmentDetails",
   adminModuleId = "department-profile",
+  showAccessPanel = false,
   nerisExportSettings,
   onSaveNerisExportSettings,
 }: DepartmentDetailsPageProps) {
@@ -7967,8 +7966,6 @@ function DepartmentDetailsPage({
     showDepartmentDetailsSection && adminModuleId === "incidents-setup";
   const showDepartmentResourcesModule =
     showDepartmentDetailsSection && adminModuleId === "department-resources";
-  const showDepartmentAccessModule =
-    showDepartmentDetailsSection && adminModuleId === "department-access";
   const showNerisConfigurationModule =
     showDepartmentDetailsSection && adminModuleId === "neris-configuration";
   const showFireRecoveryModule =
@@ -8446,11 +8443,12 @@ function DepartmentDetailsPage({
   };
 
   // Schedule Settings and Personnel Management show their editors inline next to a side bar.
+  const showPersonnelAccess = showPersonnelManagementSection && showAccessPanel;
   const inlineEditorCards = showSchedulerSettingsSection
     ? schedulerEnabled
       ? schedulerSettingsCards
       : []
-    : showPersonnelManagementSection
+    : showPersonnelManagementSection && !showPersonnelAccess
       ? personnelManagementCards
       : [];
   const firstInlineEditorKey = inlineEditorCards[0]?.key ?? null;
@@ -10144,14 +10142,6 @@ function DepartmentDetailsPage({
                   </div>
                 </article>
               ) : null}
-              {showDepartmentAccessModule ? (
-                <article className="panel">
-                  <div className="panel-header">
-                    <h2>Access / Restrictions</h2>
-                  </div>
-                  <RolePermissionsPanel />
-                </article>
-              ) : null}
               {showNerisConfigurationModule ? (
                 <article className="panel">
                   <h2>Person affiliation</h2>
@@ -10200,16 +10190,38 @@ function DepartmentDetailsPage({
                 <button
                   key={definition.key}
                   type="button"
-                  className={definition.key === activeCollectionEditor ? "active" : ""}
-                  onClick={() => openCollectionEditor(definition.key)}
+                  className={!showPersonnelAccess && definition.key === activeCollectionEditor ? "active" : ""}
+                  onClick={() => {
+                    if (showPersonnelAccess) navigate(PERSONNEL_MANAGEMENT_PATH);
+                    openCollectionEditor(definition.key);
+                  }}
                 >
                   {definition.label}
                 </button>
               ))}
+              <button
+                type="button"
+                className={showPersonnelAccess ? "active" : ""}
+                onClick={() => {
+                  closeCollectionEditor();
+                  navigate(PERSONNEL_ACCESS_PATH);
+                }}
+              >
+                Access/Restrictions
+              </button>
             </nav>
           </aside>
           <article className="panel neris-form-panel reporting-admin-content">
-            <div ref={setSchedulerEditorHost} />
+            {showPersonnelAccess ? (
+              <>
+                <div className="panel-header">
+                  <h2>Access / Restrictions</h2>
+                </div>
+                <RolePermissionsPanel />
+              </>
+            ) : (
+              <div ref={setSchedulerEditorHost} />
+            )}
           </article>
         </section>
       ) : null}
@@ -14884,14 +14896,7 @@ function RouteResolver({
       />
     );
   } else if (path === "/admin-functions/department-details/department-access") {
-    content = (
-      <DepartmentDetailsPage
-        mode="departmentDetails"
-        adminModuleId="department-access"
-        nerisExportSettings={nerisExportSettings}
-        onSaveNerisExportSettings={onSaveNerisExportSettings}
-      />
-    );
+    content = <Navigate to={PERSONNEL_ACCESS_PATH} replace />;
   } else if (path === "/admin-functions/department-details/neris-configuration") {
     content = (
       <DepartmentDetailsPage
@@ -14926,8 +14931,8 @@ function RouteResolver({
     );
   } else if (path === "/admin-functions/scheduler-settings") {
     content = <DepartmentDetailsPage mode="schedulerSettings" />;
-  } else if (path === "/admin-functions/personnel-management") {
-    content = <DepartmentDetailsPage mode="personnelManagement" />;
+  } else if (path === PERSONNEL_MANAGEMENT_PATH || path === PERSONNEL_ACCESS_PATH) {
+    content = <DepartmentDetailsPage mode="personnelManagement" showAccessPanel={path === PERSONNEL_ACCESS_PATH} />;
   } else if (path === MANAGE_GROUPS_PATH) {
     content = <GroupsPage role={role} />;
   } else if (path === "/personnel/schedule") {

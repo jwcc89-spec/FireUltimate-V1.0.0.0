@@ -1074,6 +1074,7 @@ export function MaintenanceRecordForm({
         <AddPartDialog
           initialText={partPrompt.text}
           vendors={vendors}
+          onVendorCreated={canManage ? onVendorCreated : undefined}
           onCancel={() => setPartPrompt(null)}
           onSaved={(part) => {
             onPartCreated?.(part);

@@ -404,6 +404,9 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
           canManage={canManage}
           onChanged={() => reload(loadParts)}
           onOpenRecord={(id) => setEditing({ id })}
+          onVendorCreated={(vendor) =>
+            setVendors((previous) => [...previous, vendor].sort((a, b) => a.name.localeCompare(b.name)))
+          }
         />
       ) : null}
       {!loading && tab === "schedules" ? (
