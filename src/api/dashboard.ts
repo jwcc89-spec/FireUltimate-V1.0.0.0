@@ -49,7 +49,13 @@ export interface DashboardSummary {
   serverTime: string;
   apparatus: BoardApparatus[];
   onDuty: BoardFeed["onDuty"];
-  maintenance: { open: number; overdue: number; outOfService: number; recent: DashboardMaintenanceRecord[] };
+  maintenance: {
+    open: number;
+    scheduled?: number;
+    overdue: number;
+    outOfService: number;
+    recent: DashboardMaintenanceRecord[];
+  };
 }
 
 const layoutBody = (items: DashboardItem[]) => ({ items: items.map(({ i, x, y, w, h }) => ({ i, x, y, w, h })) });

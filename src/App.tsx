@@ -202,6 +202,7 @@ import { onSessionExpired } from "./api/http";
 import { RolePermissionsPanel } from "./RolePermissionsPanel";
 import { AccessEditProvider } from "./access/AccessEditProvider";
 import { AccessGate, EditAccessToggle } from "./access/AccessGate";
+import { AdminSideLayout } from "./components/AdminSideLayout";
 import { useMyPermissions } from "./useMyPermissions";
 
 interface SessionState {
@@ -845,7 +846,7 @@ const VALID_CALL_FIELD_IDS = new Set<IncidentCallFieldId>(
 );
 const MIN_CALL_FIELD_WIDTH = 100;
 const MAX_CALL_FIELD_WIDTH = 560;
-const DEFAULT_SHELL_SIDEBAR_WIDTH = 316;
+const DEFAULT_SHELL_SIDEBAR_WIDTH = 269;
 const MIN_SHELL_SIDEBAR_WIDTH = 220;
 const MAX_SHELL_SIDEBAR_WIDTH = 520;
 const DEFAULT_CALL_FIELD_WIDTHS: Record<IncidentCallFieldId, number> = {
@@ -909,13 +910,16 @@ const DEFAULT_SCHEDULER_PERSONNEL_FIELD_WIDTHS: Record<SchedulerPersonnelGridFie
   station: 120,
   qualifications: 210,
 };
-const MIN_USER_TABLE_COLUMN_WIDTH = 120;
+const MIN_USER_TABLE_COLUMN_WIDTH = 80;
 const MAX_USER_TABLE_COLUMN_WIDTH = 440;
-const DEFAULT_USER_TABLE_COLUMN_WIDTHS: Record<UserTableColumnId, number> = {
-  name: 240,
-  username: 200,
-  userType: 180,
-};
+const USER_TABLE_COLUMN_IDS: UserTableColumnId[] = ["name", "username", "userType"];
+
+/** Width that just fits the longest value or header (about 7.4 px per character at the table font size). */
+function fitUserTableColumnWidth(values: string[], header: string, headerExtra = 34): number {
+  const longestValue = values.reduce((longest, value) => Math.max(longest, value.length), 0);
+  const width = Math.max(Math.ceil(longestValue * 7.4) + 26, Math.ceil(header.length * 7.4) + headerExtra);
+  return Math.min(MAX_USER_TABLE_COLUMN_WIDTH, Math.max(MIN_USER_TABLE_COLUMN_WIDTH, width));
+}
 const DEFAULT_ADDITIONAL_FIELDS: AdditionalFieldRecord[] = [
   { id: "support-info", fieldName: "Info", numberOfSlots: 12, rowsVisible: 1, maximumRows: 12, valueMode: "text", personnelOverride: false, segmentedModeEnabled: false, hidden: false, segmentDisplayIn: "none" },
   { id: "support-chief-on-call", fieldName: "Chief on Call", numberOfSlots: 12, rowsVisible: 1, maximumRows: 12, valueMode: "personnel", personnelOverride: true, segmentedModeEnabled: false, hidden: false, segmentDisplayIn: "none" },
@@ -1036,14 +1040,15 @@ function normalizeSchedulerPersonnelFieldWidths(
   return next;
 }
 
+/** Only widths a person dragged; other columns fit their content. */
 function normalizeUserTableColumnWidths(
   raw: unknown,
-): Record<UserTableColumnId, number> {
+): Partial<Record<UserTableColumnId, number>> {
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const next = { ...DEFAULT_USER_TABLE_COLUMN_WIDTHS };
-  (Object.keys(DEFAULT_USER_TABLE_COLUMN_WIDTHS) as UserTableColumnId[]).forEach((columnId) => {
+  const next: Partial<Record<UserTableColumnId, number>> = {};
+  USER_TABLE_COLUMN_IDS.forEach((columnId) => {
     const candidate = Number(source[columnId]);
-    if (Number.isFinite(candidate)) {
+    if (source[columnId] !== undefined && Number.isFinite(candidate)) {
       next[columnId] = Math.min(
         MAX_USER_TABLE_COLUMN_WIDTH,
         Math.max(MIN_USER_TABLE_COLUMN_WIDTH, candidate),
@@ -7252,10 +7257,10 @@ function DepartmentDetailsPage({
     ),
   );
   const [userTableColumnWidths, setUserTableColumnWidths] = useState<
-    Record<UserTableColumnId, number>
+    Partial<Record<UserTableColumnId, number>>
   >(() =>
     normalizeUserTableColumnWidths(
-      initialUserUiPreferences.userTableColumnWidths,
+      initialUserUiPreferences.userTableColumnWidthsV2,
     ),
   );
   const [apparatusFieldWidths, setApparatusFieldWidths] = useState<Record<ApparatusGridFieldId, number>>(
@@ -7558,9 +7563,7 @@ function DepartmentDetailsPage({
     activeUserTableResizeField.current = {
       fieldId,
       startX: event.clientX,
-      startWidth:
-        userTableColumnWidths[fieldId] ??
-        DEFAULT_USER_TABLE_COLUMN_WIDTHS[fieldId],
+      startWidth: userTableDisplayWidths[fieldId],
     };
     document.body.classList.add("resizing-dispatch-columns");
   };
@@ -7877,6 +7880,19 @@ function DepartmentDetailsPage({
       return fields.some((value) => value.includes(query));
     });
   }, [userRecords, userSearchQuery]);
+  const userTableDisplayWidths = useMemo(() => {
+    const emails = userRecords.map((user) => (user.id && personnelDetailsByUserId[user.id]?.email) || "—");
+    const phones = userRecords.map((user) => (user.id && formatPhone(personnelDetailsByUserId[user.id]?.phone)) || "—");
+    return {
+      name: userTableColumnWidths.name ?? fitUserTableColumnWidth(userRecords.map((user) => user.name), "Name", 44),
+      username: userTableColumnWidths.username ?? fitUserTableColumnWidth(userRecords.map((user) => user.username), "Username", 44),
+      userType: userTableColumnWidths.userType ?? fitUserTableColumnWidth(userRecords.map((user) => user.userType), "User Type", 44),
+      email: fitUserTableColumnWidth(emails, "Email"),
+      phone: fitUserTableColumnWidth(phones, "Mobile Phone"),
+      actions: 214,
+    };
+  }, [personnelDetailsByUserId, userRecords, userTableColumnWidths]);
+  const userTableTotalWidth = Object.values(userTableDisplayWidths).reduce((sum, width) => sum + width, 0);
   const sortedFilteredUserRows = useMemo(() => {
     const rows = [...filteredUserRows];
     rows.sort((left, right) => {
@@ -8206,7 +8222,7 @@ function DepartmentDetailsPage({
         );
         setUserTableColumnWidths(
           normalizeUserTableColumnWidths(
-            apiUserUiPreferences.userTableColumnWidths,
+            apiUserUiPreferences.userTableColumnWidthsV2,
           ),
         );
         setStationRecords(
@@ -9648,7 +9664,7 @@ function DepartmentDetailsPage({
         apparatusFieldOrder,
         schedulerApparatusFieldWidths,
         schedulerPersonnelFieldWidths,
-        userTableColumnWidths,
+        userTableColumnWidthsV2: userTableColumnWidths,
       },
     };
     // Omit userRecords from payload: auth lives in User table only (Wave 3), not in DepartmentDetails.payloadJson.
@@ -10542,14 +10558,14 @@ function DepartmentDetailsPage({
                       />
                     </div>
                     <div className="table-wrapper">
-                      <table className="user-edit-table">
+                      <table className="user-edit-table" style={{ width: `${userTableTotalWidth}px` }}>
                         <colgroup>
-                          <col style={{ width: `${userTableColumnWidths.name}px` }} />
-                          <col style={{ width: `${userTableColumnWidths.username}px` }} />
-                          <col style={{ width: `${userTableColumnWidths.userType}px` }} />
-                          <col style={{ width: "200px" }} />
-                          <col style={{ width: "130px" }} />
-                          <col style={{ width: "160px" }} />
+                          <col style={{ width: `${userTableDisplayWidths.name}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.username}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.userType}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.email}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.phone}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.actions}px` }} />
                         </colgroup>
                         <thead>
                           <tr>
@@ -13853,6 +13869,13 @@ function CustomizationSection({
   );
 }
 
+const CUSTOMIZATION_SECTIONS = [
+  { id: "workflow", label: "Dispatch Workflow States" },
+  { id: "incident-stats", label: "Incidents Display Settings" },
+  { id: "call-fields", label: "Incident Call Field Visibility & Row Order" },
+  { id: "submenus", label: "Submenu Display Settings" },
+];
+
 function CustomizationPage({
   workflowStates,
   onSaveWorkflowStates,
@@ -13870,6 +13893,7 @@ function CustomizationPage({
     }));
   const [submenuVisibilityDraft, setSubmenuVisibilityDraft] =
     useState<SubmenuVisibilityMap>(() => ({ ...submenuVisibility }));
+  const [customizationSection, setCustomizationSection] = useState("workflow");
   const [savedMessage, setSavedMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -14029,8 +14053,18 @@ function CustomizationPage({
           </div>
         </header>
 
+        <AdminSideLayout
+          title="Customization"
+          subtitle="Save applies to every section."
+          navLabel="Customization navigation"
+          items={CUSTOMIZATION_SECTIONS}
+          activeId={customizationSection}
+          onSelect={setCustomizationSection}
+        >
+        {customizationSection === "workflow" ? (
         <CustomizationSection
           title="Dispatch Workflow States"
+          defaultOpen
           action={
             <button type="button" className="link-button" onClick={resetWorkflowStates}>
               Reset to default
@@ -14076,8 +14110,10 @@ function CustomizationPage({
             </small>
           </div>
         </CustomizationSection>
+        ) : null}
 
-        <CustomizationSection title="Incidents Display Settings">
+        {customizationSection === "incident-stats" ? (
+        <CustomizationSection title="Incidents Display Settings" defaultOpen>
           <div className="settings-form">
             <label>Incident stat boxes (show/hide)</label>
             <ul className="settings-list">
@@ -14099,8 +14135,10 @@ function CustomizationPage({
             </ul>
           </div>
         </CustomizationSection>
+        ) : null}
 
-        <CustomizationSection title="Incident Call Field Visibility & Row Order">
+        {customizationSection === "call-fields" ? (
+        <CustomizationSection title="Incident Call Field Visibility & Row Order" defaultOpen>
           <div className="settings-form">
             <ul className="settings-list field-order-list">
               {INCIDENT_CALL_FIELD_OPTIONS.map((field) => {
@@ -14146,8 +14184,10 @@ function CustomizationPage({
             </ul>
           </div>
         </CustomizationSection>
+        ) : null}
 
-        <CustomizationSection title="Submenu Display Settings">
+        {customizationSection === "submenus" ? (
+        <CustomizationSection title="Submenu Display Settings" defaultOpen>
           <div className="settings-form">
             <p className="field-hint">
               Each submenu has a visibility setting to control whether it appears
@@ -14174,6 +14214,8 @@ function CustomizationPage({
             ))}
           </div>
         </CustomizationSection>
+        ) : null}
+        </AdminSideLayout>
       </form>
     </section>
   );

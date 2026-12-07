@@ -3,6 +3,7 @@ import { MessageSquare, Package, Plus, Trash2 } from "lucide-react";
 import {
   EMPTY_OIL_CHANGE,
   EMPTY_READINGS,
+  MAINTENANCE_LABOR_TYPES,
   MAINTENANCE_PRIORITIES,
   MAINTENANCE_STATUSES,
   addMaintenanceComment,
@@ -12,6 +13,7 @@ import {
   updateMaintenanceRecord,
   type MaintenanceAssetKind,
   type MaintenanceComment,
+  type MaintenanceLaborLine,
   type MaintenanceReadings,
   type MaintenanceRecordInput,
   type MaintenanceType,
@@ -86,12 +88,101 @@ function emptyInput(assetKind: MaintenanceAssetKind): MaintenanceRecordInput {
     oilChange: { ...EMPTY_OIL_CHANGE },
     location: "",
     locationDetails: "",
+    laborHours: [],
     costs: [],
     attachments: [],
   };
 }
 
 type FormTab = "details" | "costs" | "parts" | "attachments";
+
+function LaborHoursEditor({
+  lines,
+  personnel,
+  disabled,
+  onChange,
+}: {
+  lines: MaintenanceLaborLine[];
+  personnel: string[];
+  disabled: boolean;
+  onChange: (next: MaintenanceLaborLine[]) => void;
+}) {
+  const setLine = (index: number, patch: Partial<MaintenanceLaborLine>) =>
+    onChange(lines.map((line, lineIndex) => (lineIndex === index ? { ...line, ...patch } : line)));
+  const totals = MAINTENANCE_LABOR_TYPES.map((type) => ({
+    type,
+    hours: lines.filter((line) => line.laborType === type).reduce((sum, line) => sum + (Number(line.hours) || 0), 0),
+  })).filter((entry) => entry.hours > 0);
+  const personOptions = (current: string) => toOptions(Array.from(new Set([...personnel, ...(current ? [current] : [])])));
+  return (
+    <div className="maintenance-labor">
+      <div className="maintenance-labor-header">
+        <span className="maintenance-field-label">Labor Hours</span>
+        <span className="field-hint">
+          {totals.length ? totals.map((entry) => `${entry.type} ${entry.hours}`).join(" · ") : "Hours worked on this ticket, by pay type"}
+        </span>
+      </div>
+      {lines.map((line, index) => (
+        <div key={index} className="maintenance-labor-row">
+          <NerisFlatSingleOptionSelect
+            inputId={`maintenance-labor-person-${index}`}
+            usePortal
+            value={line.personName}
+            options={personOptions(line.personName)}
+            placeholder="Person (optional)"
+            allowClear
+            disabled={disabled}
+            onChange={(value) => setLine(index, { personName: value })}
+          />
+          <input
+            type="number"
+            min={0}
+            step={0.25}
+            placeholder="Hours"
+            aria-label="Hours"
+            value={line.hours || ""}
+            disabled={disabled}
+            onChange={(event) => setLine(index, { hours: Number(event.target.value) || 0 })}
+          />
+          <div className="department-editor-toolbar-actions" role="group" aria-label="Pay type">
+            {MAINTENANCE_LABOR_TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                disabled={disabled}
+                className={`secondary-button compact-button ${line.laborType === type ? "department-toggle-active" : ""}`}
+                onClick={() => setLine(index, { laborType: type })}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+          {!disabled ? (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Remove labor line"
+              onClick={() => onChange(lines.filter((_, lineIndex) => lineIndex !== index))}
+            >
+              <Trash2 size={15} />
+            </button>
+          ) : null}
+        </div>
+      ))}
+      {!disabled ? (
+        <div>
+          <button
+            type="button"
+            className="secondary-button compact-button maintenance-icon-button"
+            onClick={() => onChange([...lines, { personName: "", hours: 0, laborType: "On Shift" }])}
+          >
+            <Plus size={14} aria-hidden="true" /> Add Labor Hours
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function MaintenanceRecordForm({
   recordId,
@@ -158,6 +249,7 @@ export function MaintenanceRecordForm({
           oilChange: record.oilChange ?? { ...EMPTY_OIL_CHANGE },
           location: record.location,
           locationDetails: record.locationDetails,
+          laborHours: record.laborHours ?? [],
           costs: record.costs,
           attachments: record.attachments,
         });
@@ -295,6 +387,10 @@ export function MaintenanceRecordForm({
   };
 
   const save = async () => {
+    if (form.status === "Scheduled" && !form.dueDate) {
+      setError("Enter a Due Date to schedule this record.");
+      return;
+    }
     setSaving(true);
     setError("");
     setNotice("");
@@ -303,6 +399,7 @@ export function MaintenanceRecordForm({
         ...form,
         completedDate: form.status === "Completed" && !form.completedDate ? todayKey() : form.completedDate,
         costs: form.costs.map((cost) => ({ ...cost, amount: Number(cost.amount) || 0 })),
+        laborHours: form.laborHours.filter((line) => line.hours > 0),
         ...(partsChanged
           ? { parts: partLines.filter((line) => line.partId).map((line) => ({ partId: line.partId, quantity: Math.max(1, Math.round(line.quantity)) })) }
           : {}),
@@ -495,9 +592,14 @@ export function MaintenanceRecordForm({
                       disabled={!canEdit}
                     />
                   </label>
-                  <label>
-                    Due Date
-                    <input type="date" value={form.dueDate} onChange={(event) => update("dueDate", event.target.value)} />
+                  <label className={form.status === "Scheduled" && !form.dueDate ? "maintenance-field-required" : undefined}>
+                    Due Date{form.status === "Scheduled" ? " (required to schedule)" : ""}
+                    <input
+                      type="date"
+                      value={form.dueDate}
+                      required={form.status === "Scheduled"}
+                      onChange={(event) => update("dueDate", event.target.value)}
+                    />
                   </label>
                   <label className="maintenance-checkbox-label">
                     Out of Service
@@ -543,6 +645,11 @@ export function MaintenanceRecordForm({
                   ) : (
                     <div />
                   )}
+                </div>
+                {form.status === "Completed" ? (
+                  <div className="maintenance-completion-section">
+                    <h4>Completion</h4>
+                    <div className="department-edit-grid">
                   {assetKind === "apparatus" ? (
                     <>
                       {(
@@ -581,7 +688,6 @@ export function MaintenanceRecordForm({
                           : "Stamped automatically when saved as Completed"}
                     </span>
                   </div>
-                  {assetKind === "apparatus" ? null : <div />}
                   <label>
                     Location
                     <NerisFlatSingleOptionSelect
@@ -651,7 +757,19 @@ export function MaintenanceRecordForm({
                       />
                     )}
                   </label>
-                </div>
+                    </div>
+                    <LaborHoursEditor
+                      lines={form.laborHours}
+                      personnel={personnel}
+                      disabled={!canEdit}
+                      onChange={(next) => update("laborHours", next)}
+                    />
+                  </div>
+                ) : (
+                  <p className="field-hint maintenance-completion-hint">
+                    Mileage, hours, location, who performed the work and labor hours appear when the status is Completed.
+                  </p>
+                )}
                 <label className="maintenance-textarea-label">
                   Describe The Issue
                   <textarea

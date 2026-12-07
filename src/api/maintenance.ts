@@ -2,7 +2,14 @@
 
 export type MaintenanceAssetKind = "apparatus" | "equipment";
 
-export const OPEN_MAINTENANCE_STATUSES = ["Open", "Assigned", "In Progress", "Parts Ordered"] as const;
+export const OPEN_MAINTENANCE_STATUSES = ["Scheduled", "Open", "Assigned", "In Progress", "Parts Ordered"] as const;
+export const MAINTENANCE_LABOR_TYPES = ["On Shift", "Overtime", "Comp Time"] as const;
+
+export interface MaintenanceLaborLine {
+  personName: string;
+  hours: number;
+  laborType: string;
+}
 export const MAINTENANCE_STATUSES = [...OPEN_MAINTENANCE_STATUSES, "Completed", "Cancelled"] as const;
 export const MAINTENANCE_PRIORITIES = ["Low", "Medium", "High", "Urgent"] as const;
 export const MAINTENANCE_FREQUENCIES = ["Weekly", "Monthly", "Quarterly", "Semi-Annual", "Annual", "5 Years"] as const;
@@ -96,6 +103,7 @@ export interface MaintenanceRecordSummary {
   oilChange: OilChangeDetails;
   location: string;
   locationDetails: string;
+  laborHours: MaintenanceLaborLine[];
   costTotal: number;
   costLines: { amount: number; vendorId: string }[];
   attachmentCount: number;
@@ -167,6 +175,7 @@ export interface MaintenanceRecordInput {
   oilChange: OilChangeDetails;
   location: string;
   locationDetails: string;
+  laborHours: MaintenanceLaborLine[];
   costs: MaintenanceCostLine[];
   attachments: MaintenanceAttachment[];
   /** Sent only when the parts list changed; replaces the record's parts. */
