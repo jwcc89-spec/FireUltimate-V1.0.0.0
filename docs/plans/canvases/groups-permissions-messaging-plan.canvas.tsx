@@ -56,11 +56,11 @@ const stages: StageDef[] = [
       { n: "3", title: "Manage Groups page", status: "Done",
         problem: "Admin Functions > Manage Groups is a placeholder (isBuilt: false).",
         why: "Groups organize members, receive alerts, join conversations, and can carry permissions.",
-        fix: "Built on feature/demo-modules (December 6): real /admin-functions/manage-groups page with Members, Permissions and Notifications tabs. Members tab has person picker + Leader checkbox and enforces group-leader boundaries. Permissions tab sets group Allow/Deny/Inherit overrides by section. Notifications tab is read-only until Stage 7. Added server/modules/groups.mjs with tenant-scoped routes and leader safeguards: GET /api/groups (admin all), GET /api/groups/mine (leader-scoped), POST /api/groups, PATCH/DELETE /api/groups/:groupId, POST/DELETE /api/groups/:groupId/members, GET/PUT /api/groups/:groupId/permissions. Added no-privilege-escalation guard: leaders can only add/remove members for groups whose allowed permissions they already hold without that group's own grants.",
+        fix: "Built on feature/demo-modules (December 6) and merged to submenu/neris-golive-cifpd by PR #57 (December 7): real /admin-functions/manage-groups page with Members, Permissions and Notifications tabs. Members tab has person picker + Leader checkbox and enforces group-leader boundaries. Permissions tab sets group Allow/Deny/Inherit overrides by section. Notifications tab is read-only until Stage 7. Added server/modules/groups.mjs with tenant-scoped routes and leader safeguards: GET /api/groups (admin all), GET /api/groups/mine (leader-scoped), POST /api/groups, PATCH/DELETE /api/groups/:groupId, POST/DELETE /api/groups/:groupId/members, GET/PUT /api/groups/:groupId/permissions. Added no-privilege-escalation guard: leaders can only add/remove members for groups whose allowed permissions they already hold without that group's own grants.",
         files: ["src/appData.ts (Manage Groups isBuilt)", "src/App.tsx RouteResolver", "src/api/groups.ts (new)", "src/pages/groups/GroupsPage.tsx (new)", "server/modules/groups.mjs + groups.test.mjs (new)", "server/modules/registerModuleRoutes.mjs", "server/auth/accessCatalog.mjs + access.test.mjs", "server/auth/permissions.mjs route lines", "package.json test list"],
         who: "Agent.",
         agent: "Auto, Grok, or Sonnet for UI; Claude Opus reviews the leader rule.",
-        done: "Implemented with passing local checks: npm run lint, npm run build, targeted auth/groups tests, and full npm test with only the two known local Postgres failures (127.0.0.1:5432). Next operator check: on staging, create 'Maintenance', add Tim, mark Tim as Leader, then confirm Tim is refused when trying to add members to a group that grants a permission Tim does not hold." },
+        done: "Merged to staging via PR #57 (commit 4dba6d5). Local checks passed: npm run lint, npm run build, targeted auth/groups tests, and full npm test with only the two known local Postgres failures (127.0.0.1:5432). Next operator check: on staging, create 'Maintenance', add Tim, mark Tim as Leader, then confirm Tim is refused when trying to add members to a group that grants a permission Tim does not hold." },
       { n: "4", title: "Access page organized into sections", status: "Next",
         problem: "Admin Functions > Setup/Configuration > Access/Restrictions is one long list of 33 dropdowns.",
         why: "Admins need to find 'where do I grant access to edit maintenance records' quickly.",
@@ -403,7 +403,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 3 built locally, awaiting staging merge + click check</Text>
+        <Text size="small" tone="tertiary">Updated December 6, 2026 (Chicago) · Branch feature/demo-modules · Stage 3 merged to staging, click check pending</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
@@ -415,8 +415,8 @@ export default function Plan() {
       <Callout tone="success" title="Stage 2 passed on staging">
         Access catalog/resolver routes, Group/GroupMember/AccessGrant schema + migration 20261203100000_add_groups_access, and snapshot/precedence/tenant tests are merged to submenu/neris-golive-cifpd (PR #54). Operator applied the migration in staging Neon and confirmed the staging checks passed.
       </Callout>
-      <Callout tone="warning" title="Stage 3 implemented on feature/demo-modules">
-        Manage Groups UI + groups API routes/tests are complete on this branch with tenant isolation and leader no-escalation checks. Next: merge this branch into submenu/neris-golive-cifpd and run the Stage 3 click checks on staging.
+      <Callout tone="success" title="Stage 3 merged to staging">
+        PR #57 merged Stage 3 into submenu/neris-golive-cifpd (commit 4dba6d5). Manage Groups UI + groups API routes/tests are on staging with tenant isolation and leader no-escalation checks. Next: run the Stage 3 click checks on staging.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
