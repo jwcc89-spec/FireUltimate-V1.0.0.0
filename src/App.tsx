@@ -200,6 +200,8 @@ import {
 import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
 import { onSessionExpired } from "./api/http";
 import { RolePermissionsPanel } from "./RolePermissionsPanel";
+import { AccessEditProvider } from "./access/AccessEditProvider";
+import { AccessGate, EditAccessToggle } from "./access/AccessGate";
 import { useMyPermissions } from "./useMyPermissions";
 
 interface SessionState {
@@ -3767,6 +3769,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
         onPointerDown={startSidebarResize}
       />
 
+      <AccessEditProvider>
       <div className="main-shell">
         <header className="topbar">
           <div className="topbar-left">
@@ -3843,6 +3846,8 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
               <Bell size={16} />
             </button>
 
+            <EditAccessToggle />
+
             <span className={`role-badge role-${session.role}`}>
               {isSuperadmin(session.role)
                 ? "Super Admin"
@@ -3902,6 +3907,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
           <Outlet />
         </main>
       </div>
+      </AccessEditProvider>
     </div>
   );
 }
@@ -5706,12 +5712,14 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
         </div>
         <div className="header-actions">
           {canViewBilling ? (
-            <NavLink
-              className="secondary-button button-link compact-button"
-              to="/reporting/neris/fire-recovery"
-            >
-              Fire Recovery
-            </NavLink>
+            <AccessGate permission="billing.view" label="Fire Recovery">
+              <NavLink
+                className="secondary-button button-link compact-button"
+                to="/reporting/neris/fire-recovery"
+              >
+                Fire Recovery
+              </NavLink>
+            </AccessGate>
           ) : null}
           {canViewExports ? (
             <NavLink className="secondary-button button-link compact-button" to="/reporting/neris/exports">
@@ -5908,12 +5916,14 @@ function NerisExportsPage({ incidentCalls, exportHistory = [] }: NerisExportsPag
         </div>
         <div className="header-actions">
           {canViewBilling ? (
-            <NavLink
-              className="secondary-button button-link compact-button"
-              to="/reporting/neris/fire-recovery"
-            >
-              Fire Recovery
-            </NavLink>
+            <AccessGate permission="billing.view" label="Fire Recovery">
+              <NavLink
+                className="secondary-button button-link compact-button"
+                to="/reporting/neris/fire-recovery"
+              >
+                Fire Recovery
+              </NavLink>
+            </AccessGate>
           ) : null}
           <NavLink className="secondary-button button-link compact-button" to="/reporting/neris">
             Back to NERIS Queue
@@ -5996,13 +6006,15 @@ function NerisExportsPage({ incidentCalls, exportHistory = [] }: NerisExportsPag
                               —
                             </span>
                           ) : fireRecoveryStatusLabel(fr) === "Not sent" && canSubmitBilling ? (
-                            <button
-                              type="button"
-                              className="neris-status-pill tone tone-neutral fire-recovery-not-sent-button"
-                              onClick={() => setPreviewCallNumber(call.callNumber)}
-                            >
-                              Not sent
-                            </button>
+                            <AccessGate permission="billing.submit" label="Send for billing">
+                              <button
+                                type="button"
+                                className="neris-status-pill tone tone-neutral fire-recovery-not-sent-button"
+                                onClick={() => setPreviewCallNumber(call.callNumber)}
+                              >
+                                Not sent
+                              </button>
+                            </AccessGate>
                           ) : (
                             <span className={`neris-status-pill ${fireRecoveryStatusTone(fireRecoveryStatusLabel(fr))}`}>
                               {fireRecoveryStatusLabel(fr)}

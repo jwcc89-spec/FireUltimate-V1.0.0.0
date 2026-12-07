@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { NerisFlatSingleOptionSelect } from "../NerisFlatSelects";
 import { saveGroupPermission, type GroupPerson, type GroupRecord } from "../api/groups";
-import { savePersonGrant, type AccessCatalogRow, type PersonGrant } from "../api/access";
+import {
+  getWhoHasAccess,
+  savePersonGrant,
+  type AccessCatalogRow,
+  type PersonGrant,
+  type WhoHasAccessRow,
+} from "../api/access";
 import { errorText } from "../pages/maintenance/maintenanceUtils";
 import { ACCESS_DESCRIPTIONS, ROLE_LABELS, asEffect, groupEffectFor, type Effect } from "./accessDescriptions";
 
@@ -12,6 +18,16 @@ const EFFECT_OPTIONS = [
   { value: "deny", label: "Deny" },
 ];
 const ADD_EFFECT_OPTIONS = EFFECT_OPTIONS.slice(1);
+const ROLE_MINIMUM_OPTIONS = ["user", "subadmin", "admin", "superadmin"].map((value) => ({
+  value,
+  label: ROLE_LABELS[value] ?? value,
+}));
+
+function whoReason(row: WhoHasAccessRow, minimumRole: string): string {
+  if (row.reason === "Role") return `${ROLE_LABELS[row.role] ?? row.role} role`;
+  if (row.reason === "Role too low") return `Below ${ROLE_LABELS[minimumRole] ?? minimumRole}`;
+  return row.reason;
+}
 
 export function AccessGrantDrawer({
   row,
@@ -21,6 +37,7 @@ export function AccessGrantDrawer({
   canGrantGroups,
   onClose,
   onChanged,
+  onSaveRoleMinimum,
 }: {
   row: AccessCatalogRow;
   /** null when this account cannot open Manage Groups. */
@@ -31,11 +48,39 @@ export function AccessGrantDrawer({
   canGrantGroups: boolean;
   onClose: () => void;
   onChanged: () => Promise<void>;
+  /** When set, the role minimum can be changed from the drawer. */
+  onSaveRoleMinimum?: (minimumRole: string) => Promise<void>;
 }) {
   const [savingKey, setSavingKey] = useState("");
   const [error, setError] = useState("");
   const [newPersonId, setNewPersonId] = useState("");
   const [newPersonEffect, setNewPersonEffect] = useState<Effect>("allow");
+  const [whoVersion, setWhoVersion] = useState(0);
+  const [who, setWho] = useState<{ key: string; rows: WhoHasAccessRow[] | null; error: string }>({
+    key: "",
+    rows: null,
+    error: "",
+  });
+  const showWho = personGrants !== null;
+
+  useEffect(() => {
+    if (!showWho) return;
+    let active = true;
+    getWhoHasAccess(row.key)
+      .then((rows) => {
+        if (active) setWho({ key: row.key, rows, error: "" });
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setWho({ key: row.key, rows: null, error: errorText(loadError, "Could not load who has access.") });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [row.key, showWho, whoVersion]);
+  const whoCurrent = who.key === row.key ? who : null;
+  const whoAllowed = whoCurrent?.rows?.filter((entry) => entry.hasAccess).length ?? 0;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -68,6 +113,7 @@ export function AccessGrantDrawer({
     setError("");
     void action()
       .then(onChanged)
+      .then(() => setWhoVersion((version) => version + 1))
       .catch((saveError) => setError(errorText(saveError, fallback)))
       .finally(() => setSavingKey(""));
   };
@@ -106,6 +152,20 @@ export function AccessGrantDrawer({
         <div className="ems-drawer-body">
           <section className="ems-drawer-section">
             <h3>Role minimum</h3>
+            {onSaveRoleMinimum ? (
+              <NerisFlatSingleOptionSelect
+                inputId={`access-drawer-role-${row.key}`}
+                value={row.minimumRole}
+                options={ROLE_MINIMUM_OPTIONS}
+                usePortal
+                disabled={savingKey !== ""}
+                onChange={(next) =>
+                  next && next !== row.minimumRole
+                    ? run("role", () => onSaveRoleMinimum(next), "Could not save the role minimum.")
+                    : undefined
+                }
+              />
+            ) : null}
             <p className="field-hint">
               {ROLE_LABELS[row.minimumRole] ?? row.minimumRole} and above, unless a group or person override below
               says otherwise. Person overrides win over group overrides; a group Deny wins over a group Allow.
@@ -213,6 +273,35 @@ export function AccessGrantDrawer({
               </>
             )}
           </section>
+          {showWho ? (
+            <section className="ems-drawer-section">
+              <h3>Who has access now</h3>
+              {!whoCurrent ? (
+                <p className="field-hint">Loading...</p>
+              ) : whoCurrent.error ? (
+                <p className="field-error">{whoCurrent.error}</p>
+              ) : (
+                <>
+                  <p className="field-hint">
+                    {whoAllowed} of {whoCurrent.rows?.length ?? 0} people have access.
+                  </p>
+                  <div className="access-who-list">
+                    {(whoCurrent.rows ?? []).map((entry) => (
+                      <div key={entry.userId} className="access-who-row">
+                        <div>
+                          <strong>{entry.fullName}</strong>
+                          <span className="field-hint">{whoReason(entry, row.minimumRole)}</span>
+                        </div>
+                        <span className={`access-who-chip ${entry.hasAccess ? "is-allowed" : "is-blocked"}`}>
+                          {entry.hasAccess ? "Has access" : "No access"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          ) : null}
           {error ? <p className="field-error">{error}</p> : null}
         </div>
         <footer className="ems-drawer-footer">

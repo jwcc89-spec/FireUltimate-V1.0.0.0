@@ -79,7 +79,7 @@ import {
   writeAccountAudit,
 } from "./auth/permissions.mjs";
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
-import { hasPermission, resolveAccess } from "./auth/access.mjs";
+import { hasPermission, resolveAccess, whoHasAccess } from "./auth/access.mjs";
 import { tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
 import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
 import {
@@ -2216,6 +2216,41 @@ app.get("/api/access/grants", async (request, response) => {
     response.status(500).json({
       ok: false,
       message: publicErrorMessage(error, "Could not load access grants."),
+    });
+  }
+});
+
+app.get("/api/access/who", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const access = await resolveAccess(prisma, request);
+    if (!access.canEditAccess) {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can see who has access." });
+      return;
+    }
+    const permission = trimValue(request.query?.permission);
+    if (!ACCESS_CATALOG_BY_KEY.has(permission)) {
+      response.status(400).json({ ok: false, message: "Unknown permission." });
+      return;
+    }
+    const [rows, fullNames] = await Promise.all([
+      whoHasAccess(prisma, tenantId, permission),
+      getTenantUserFullNameMap(tenantId),
+    ]);
+    response.json({
+      ok: true,
+      data: rows
+        .map((row) => ({ ...row, fullName: fullNames[row.username.toLowerCase()] || row.username }))
+        .sort((left, right) => left.fullName.localeCompare(right.fullName, undefined, { sensitivity: "base" })),
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not load who has access."),
     });
   }
 });

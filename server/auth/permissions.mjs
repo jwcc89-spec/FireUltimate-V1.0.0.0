@@ -49,6 +49,7 @@ export function permissionForRequest(method, path, body) {
   }
   if (verb === "GET" && route === "/api/access/catalog") return "settings.department";
   if ((verb === "GET" || verb === "PUT") && route === "/api/access/grants") return "settings.department";
+  if (verb === "GET" && route === "/api/access/who") return "settings.department";
   if (verb === "GET" && route === "/api/account-audit") return "users.manage";
   if (verb === "GET" && route === "/api/groups") return "groups.manage";
   if (verb === "POST" && route === "/api/groups") return "groups.manage";
