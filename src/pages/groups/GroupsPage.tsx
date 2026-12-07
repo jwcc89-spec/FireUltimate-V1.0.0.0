@@ -14,7 +14,7 @@ import {
   type GroupPerson,
   type GroupRecord,
 } from "../../api/groups";
-import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
+import { AdminSideLayout } from "../../components/AdminSideLayout";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import type { UserRole } from "../../appData";
 import { isAdminOrHigher } from "../../roleHierarchy";
@@ -131,30 +131,16 @@ export function GroupsPage({ role }: { role: UserRole }) {
 
   const canManageMembers = admin || selectedGroup?.mine.isLeader === true;
 
-  const groupColumns: ModuleTableColumn<GroupRecord>[] = [
-    { id: "name", label: "Group", width: 240, value: (row) => row.name, render: (row) => <strong>{row.name}</strong> },
-    {
-      id: "leaders",
-      label: "Leaders",
-      width: 110,
-      value: (row) => row.members.filter((member) => member.isLeader).length,
-      render: (row) => row.members.filter((member) => member.isLeader).length,
-    },
-    {
-      id: "members",
-      label: "Members",
-      width: 110,
-      value: (row) => row.members.length,
-      render: (row) => row.members.length,
-    },
-    {
-      id: "grants",
-      label: "Permissions",
-      width: 130,
-      value: (row) => row.grants.length,
-      render: (row) => row.grants.length,
-    },
-  ];
+  const groupNavItems = [...groups]
+    .sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: "base" }))
+    .map((group) => {
+      const leaders = group.members.filter((member) => member.isLeader).length;
+      return {
+        id: group.id,
+        label: group.name,
+        hint: `${group.members.length} ${group.members.length === 1 ? "member" : "members"} · ${leaders} ${leaders === 1 ? "leader" : "leaders"} · ${group.grants.length} permissions`,
+      };
+    });
 
   const saveGroupDialog = () => {
     if (!groupDraft) return;
@@ -257,26 +243,18 @@ export function GroupsPage({ role }: { role: UserRole }) {
       {error ? <p className="field-error">{error}</p> : null}
       {loading ? <p className="field-hint">Loading groups...</p> : null}
 
-      <div className="panel-grid">
-        <article className="panel">
-          <div className="panel-header">
-            <h3>{mode === "mine" ? "My groups" : "Groups"}</h3>
-          </div>
-          <ModuleTable
-            tableId="groups-list"
-            columns={groupColumns}
-            rows={groups}
-            rowKey={(row) => row.id}
-            emptyText={mode === "mine" ? "You do not lead any groups yet." : "No groups yet."}
-            defaultSort={{ id: "name", direction: "asc" }}
-            onRowClick={(row) => {
-              setSelectedGroupId(row.id);
-              setTab("members");
-            }}
-          />
-        </article>
-
-        <article className="panel">
+      <AdminSideLayout
+        title={mode === "mine" ? "My groups" : "Groups"}
+        subtitle={`Groups: ${groups.length}`}
+        navLabel="Groups navigation"
+        items={groupNavItems}
+        activeId={selectedGroupId}
+        onSelect={(groupId) => {
+          setSelectedGroupId(groupId);
+          setTab("members");
+        }}
+        emptyText={mode === "mine" ? "You do not lead any groups yet." : "No groups yet."}
+      >
           {!selectedGroup ? (
             <p className="field-hint">Choose a group to edit members and permissions.</p>
           ) : (
@@ -461,8 +439,7 @@ export function GroupsPage({ role }: { role: UserRole }) {
               ) : null}
             </>
           )}
-        </article>
-      </div>
+      </AdminSideLayout>
 
       {dialog.error ? <p className="field-error">{dialog.error}</p> : null}
 

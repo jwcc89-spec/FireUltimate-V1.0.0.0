@@ -202,6 +202,7 @@ import { onSessionExpired } from "./api/http";
 import { RolePermissionsPanel } from "./RolePermissionsPanel";
 import { AccessEditProvider } from "./access/AccessEditProvider";
 import { AccessGate, EditAccessToggle } from "./access/AccessGate";
+import { AdminSideLayout } from "./components/AdminSideLayout";
 import { useMyPermissions } from "./useMyPermissions";
 
 interface SessionState {
@@ -845,7 +846,7 @@ const VALID_CALL_FIELD_IDS = new Set<IncidentCallFieldId>(
 );
 const MIN_CALL_FIELD_WIDTH = 100;
 const MAX_CALL_FIELD_WIDTH = 560;
-const DEFAULT_SHELL_SIDEBAR_WIDTH = 316;
+const DEFAULT_SHELL_SIDEBAR_WIDTH = 269;
 const MIN_SHELL_SIDEBAR_WIDTH = 220;
 const MAX_SHELL_SIDEBAR_WIDTH = 520;
 const DEFAULT_CALL_FIELD_WIDTHS: Record<IncidentCallFieldId, number> = {
@@ -13853,6 +13854,13 @@ function CustomizationSection({
   );
 }
 
+const CUSTOMIZATION_SECTIONS = [
+  { id: "workflow", label: "Dispatch Workflow States" },
+  { id: "incident-stats", label: "Incidents Display Settings" },
+  { id: "call-fields", label: "Incident Call Field Visibility & Row Order" },
+  { id: "submenus", label: "Submenu Display Settings" },
+];
+
 function CustomizationPage({
   workflowStates,
   onSaveWorkflowStates,
@@ -13870,6 +13878,7 @@ function CustomizationPage({
     }));
   const [submenuVisibilityDraft, setSubmenuVisibilityDraft] =
     useState<SubmenuVisibilityMap>(() => ({ ...submenuVisibility }));
+  const [customizationSection, setCustomizationSection] = useState("workflow");
   const [savedMessage, setSavedMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -14029,8 +14038,18 @@ function CustomizationPage({
           </div>
         </header>
 
+        <AdminSideLayout
+          title="Customization"
+          subtitle="Save applies to every section."
+          navLabel="Customization navigation"
+          items={CUSTOMIZATION_SECTIONS}
+          activeId={customizationSection}
+          onSelect={setCustomizationSection}
+        >
+        {customizationSection === "workflow" ? (
         <CustomizationSection
           title="Dispatch Workflow States"
+          defaultOpen
           action={
             <button type="button" className="link-button" onClick={resetWorkflowStates}>
               Reset to default
@@ -14076,8 +14095,10 @@ function CustomizationPage({
             </small>
           </div>
         </CustomizationSection>
+        ) : null}
 
-        <CustomizationSection title="Incidents Display Settings">
+        {customizationSection === "incident-stats" ? (
+        <CustomizationSection title="Incidents Display Settings" defaultOpen>
           <div className="settings-form">
             <label>Incident stat boxes (show/hide)</label>
             <ul className="settings-list">
@@ -14099,8 +14120,10 @@ function CustomizationPage({
             </ul>
           </div>
         </CustomizationSection>
+        ) : null}
 
-        <CustomizationSection title="Incident Call Field Visibility & Row Order">
+        {customizationSection === "call-fields" ? (
+        <CustomizationSection title="Incident Call Field Visibility & Row Order" defaultOpen>
           <div className="settings-form">
             <ul className="settings-list field-order-list">
               {INCIDENT_CALL_FIELD_OPTIONS.map((field) => {
@@ -14146,8 +14169,10 @@ function CustomizationPage({
             </ul>
           </div>
         </CustomizationSection>
+        ) : null}
 
-        <CustomizationSection title="Submenu Display Settings">
+        {customizationSection === "submenus" ? (
+        <CustomizationSection title="Submenu Display Settings" defaultOpen>
           <div className="settings-form">
             <p className="field-hint">
               Each submenu has a visibility setting to control whether it appears
@@ -14174,6 +14199,8 @@ function CustomizationPage({
             ))}
           </div>
         </CustomizationSection>
+        ) : null}
+        </AdminSideLayout>
       </form>
     </section>
   );

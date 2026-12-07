@@ -280,7 +280,7 @@
 .shell-layout {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: var(--shell-sidebar-width, 316px) 8px minmax(0, 1fr);
+  grid-template-columns: var(--shell-sidebar-width, 269px) 8px minmax(0, 1fr);
   background-color: #edf2f8;
 }
 
@@ -4535,6 +4535,27 @@ body.resource-personnel-modal-open {
 .reporting-admin-layout {
   flex: 1;
   min-height: 0;
+  grid-template-columns: minmax(158px, 195px) minmax(0, 1fr);
+}
+
+.reporting-admin-sidebar {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.reporting-admin-content {
+  border-radius: 16px;
+}
+
+.reporting-admin-content > article.panel {
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.reporting-admin-sidebar .admin-side-empty {
+  margin: 0;
+  padding: 0.62rem 0.78rem;
 }
 .reporting-admin-content {
   overflow-x: hidden;
