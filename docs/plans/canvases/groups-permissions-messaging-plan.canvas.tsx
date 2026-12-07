@@ -69,7 +69,7 @@ const stages: StageDef[] = [
         who: "Agent.",
         agent: "Composer",
         done: "Two clicks: Apparatus & Maintenance → Maintenance Logs – Edit. Merged to staging as PR #59; operator said Stage 4 is complete (December 7)." },
-      { n: "5", title: "Edit Access mode (department superadmins only)", status: "Updated",
+      { n: "5", title: "Edit Access mode (department superadmins only)", status: "Done",
         problem: "Permissions can only be changed from the admin list, far from the button they control.",
         why: "A superadmin looking at Reporting > NERIS should be able to click the Fire Recovery button's lock and restrict it on the spot.",
         fix: "'Edit Access' toggle in the ShellLayout top bar (only when canEditAccess). New AccessGate component: normal mode hides children without the grant; edit mode outlines them and adds a lock badge that opens the drawer (role minimum, group overrides, person overrides, 'Who has access now' from GET /api/access/who). Page-level gate shows View and Edit rows. As built (December 7, no schema/migration/sign-in change): whoHasAccess() in server/auth/access.mjs uses the same precedence as resolveAccess (a test checks they agree for every person) and GET /api/access/who?permission= is superadmin only and tenant-scoped. AccessEditProvider wraps the shell; EditAccessToggle sits in the top bar; AccessGate and AccessPageBar live in src/access/AccessGate.tsx. The drawer has an editable role minimum in edit mode and 'Who has access now' for superadmins. First gates: Fire Recovery buttons (billing.view), Not sent / Preview & Send / Update billing status (billing.submit), page bar on the Fire Recovery page. Same batch: grant and group-permission changes write AccountAuditLog rows; maintenance.manage now covers the Parts Log and preventive maintenance logging (server enforced); User Type moved to Personnel Management, which now has the Setup/Configuration side bar layout.",
@@ -77,15 +77,15 @@ const stages: StageDef[] = [
         who: "Agent.",
         agent: "Claude Opus or Sonnet",
         done: "Superadmin denies Tim on the Fire Recovery button. Tim no longer sees it and the server refuses the action. Passed in a mocked browser run (lint, build, npm test 178/180); operator staging click check next." },
-      { n: "6", title: "Gate every page, menu item, and key button", status: "Next",
+      { n: "6", title: "Gate every page, menu item, and key button", status: "Done",
         problem: "Menus and pages use adminOnly and a few scattered grant checks.",
         why: "Edit Access only works where an AccessGate exists. Granted admin pages must open for non-admins.",
         fix: "accessKey on each NavSubmenu; getVisibleMenus and isPathAdminOnly use page.<id>.view; RouteResolver sends blocked people to /access-denied. Wrap existing checks in NerisReportFormPage, FireRecovery*, maintenance, checklists, policies, prevention, ems, maps, displays, dashboard, PersonnelSchedulePage. Checklist file docs/plans/access-gates-checklist.md. scripts/check-access-keys.mjs fails on unknown keys (added to npm test).",
         files: ["src/appData.ts", "src/App.tsx RouteResolver", "src/pages/** (about 25 files)", "docs/plans/access-gates-checklist.md (new)", "scripts/check-access-keys.mjs (new)"],
         who: "Agent.",
         agent: "Composer (mechanical, many files)",
-        done: "Every row in the checklist is gated and the key check passes." },
-      { n: "6b", title: "Settings gear on every module page and sidebar menu", status: "New",
+        done: "Built December 7, 2026 and pushed straight to staging. As built: 48 page.<id>.view keys (Incidents uses incidents.view) with defaults equal to the old admin-only flags (access.test.mjs checks every page); accessKey/editKey on each NavSubmenu; getVisibleMenus, getDisplayCardOptions, canOpenSubmenu, canOpenPath drive the sidebar, menu cards and page guard (/access-denied, 'Checking access...' while grants load); Edit Access locks on every sidebar item, a View/Edit bar on every menu page, and locks on key buttons (docs/plans/access-gates-checklist.md); scripts/check-access-keys.mjs runs first in npm test. View keys are browser-side only; saves stay enforced by module keys on the server (GET mapping is Later). Staging click check pending." },
+      { n: "6b", title: "Settings gear on every module page and sidebar menu", status: "Next",
         problem: "Module settings live in Admin Functions, far from the module. Only the Schedule page has a gear today (on staging, commit f3c5c66, class personnel-schedule-settings-button).",
         why: "Admins and anyone granted a module's settings can edit them right where they work.",
         fix: "Shared ModuleSettingsGear (same look as the Schedule gear) wrapped in AccessGate feature=settings.<module>; ModuleSettingsDrawer shows the module's existing settings screens or links to the full page; moduleSettingsMap.ts maps each module. Sidebar main-menu heading shows a gear on hover. Each settings.<module> key inherits its manage key, so default access does not change. After Stage 7 each drawer gets an 'Alerts' tab. Server checks are unchanged.",
@@ -205,6 +205,9 @@ const decided: string[][] = [
   ["2026-12-07", "Maintenance", "New status Scheduled counts as open, needs a Due Date, sorts to the top of the table and the dashboard widget, and has its own count."],
   ["2026-12-07", "Maintenance", "Readings, location, performed by, and labor hours (On Shift / Overtime / Comp Time) show only when the status is Completed; labor hours feed Analytics > Cost and Downtime."],
   ["2026-12-07", "Audit", "Admins and below no longer see account audit rows where a superadmin is the actor or the target."],
+  ["2026-12-07", "Delivery", "Agents merge finished, verified work into submenu/neris-golive-cifpd and push it themselves; no PR unless the operator asks."],
+  ["2026-12-07", "Maintenance", "Performed By defaults to the signed-in member when the work is done by personnel; '+ Add Vendor' and '+ Add Part' show whenever the typed name is not an exact match."],
+  ["2026-12-07", "Access", "Stage 6: page View keys default to the old admin-only flags and are checked in the browser; saving stays enforced by module keys on the server."],
   ["2026-11-30", "Plan choice", "A Group Leader cannot add members to a group whose permissions the Leader lacks."],
   ["2026-12-07", "Groups", "Group Leaders may mark other members as Leader. Stage 3 click check passed on staging."],
   ["2026-12-07", "Maintenance", "'Manage maintenance records, types, vendors, parts and preventive maintenance' covers the Parts Log and logging PM (Log Oil Change, PM Work Order, PM tasks on a ticket). Using parts on your own ticket stays with submit."],
@@ -412,7 +415,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Stage 5 merged; UI and maintenance follow-ups built (staging check pending); Stage 6 next</Text>
+        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Stages 0–5 done; Stage 6 on staging (click check pending); Stage 6b next</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
