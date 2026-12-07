@@ -84,8 +84,8 @@
 - **Personnel Management additions: waiting on operator.** Decided fields are in `docs/agent-execution-contract.md` § 4.2 and the 2026-11-29 personnel bullet in `docs/plans/task-2-multitenant-domain-plan.md`. Still needs the operator's yes on the new personnel details table (schema change) and on who can read license numbers through the API.
 
 ### Next
-0. Operator: run Stage 3 staging click checks (create group, add leader, verify leader no-escalation guard).
-1. If Stage 3 click checks pass, start Stage 4 from the groups-permissions canvas (`Access page organized into sections`).
+0. Operator: merge the Stage 3 leader-menu fix (`e99858d`, PR from `feature/demo-modules` into `submenu/neris-golive-cifpd`), wait for Render, then re-run the Stage 3 click check as Tim (sign out and back in): Admin Functions > Manage Groups shows only Maintenance, Add member / Remove work, and the no-escalation guard refuses a group that grants a permission Tim lacks.
+1. If the re-check passes, start Stage 4 from the groups-permissions canvas (`Access page organized into sections`).
 2. Keep EMS E0–E2 staging migration/check flow and remaining E3+ work queued behind Stage 4 unless the operator reprioritizes.
 
 ### Groups, Permissions & Messaging (plan started 2026-12-05)
@@ -99,6 +99,7 @@
 - **Stage 2 on staging 2026-12-06 (commit `3aa9bfb`, PR #54):** `server/auth/accessCatalog.mjs`, `server/auth/access.mjs`, migration `20261203100000_add_groups_access`, `/api/access/catalog`, `/api/access/grants`, and `server/auth/access.test.mjs` are merged into `submenu/neris-golive-cifpd`. Operator applied the migration in staging Neon SQL Editor, merged PR #54, and confirmed the staging checks passed (`/api/permissions` returns superadmin grants; new access endpoints are live). Session note: `sessions/2026-12-06-stage2-access-foundation.md`.
 - **Stage 3 merged to staging (2026-12-07, PR #57):** Manage Groups is live on `submenu/neris-golive-cifpd` via merge commit `4dba6d5`. Built files: `src/pages/groups/GroupsPage.tsx`, `src/api/groups.ts`, route wiring in `src/App.tsx`, and `src/appData.ts` (`isBuilt: true`). Server: `server/modules/groups.mjs` + `groups.test.mjs`, route registration, `groups.manage` access key, and permission mapping lines. Leader no-escalation guard remains: leaders can only add/remove members on groups whose allowed permissions they already hold without that group's own grants. Next required check is operator staging click-through.
 - **Wrap-up note:** `sessions/2026-12-07-pr57-merge-wrap.md` (includes copy/paste start prompt for next agent).
+- **Stage 3 click check round 1 (2026-12-07): failed, fixed in `e99858d`.** Tim (standard user, Leader of Maintenance) had no way to open Manage Groups: the sidebar hid the whole admin-only Admin Functions menu. The route itself already allowed non-admins. Fix (UI only, no server/auth change): `ShellLayout` calls `GET /api/groups/mine` for non-admins; if they lead a group, the sidebar shows Admin Functions with only Manage Groups, and the header link goes straight to `/admin-functions/manage-groups` (bare `/admin-functions` stays admin-only). Re-check pending. Session note `sessions/2026-12-07-stage3-leader-menu-fix.md`.
 
 ## Rules that matter here
 - **The operator tests on staging, not locally.** Click checks target `https://cifpdil.staging.fireultimate.app` after a merge into `submenu/neris-golive-cifpd` and a Render redeploy. Don't ask for `npm run dev` or `localhost` unless there is no other way.
