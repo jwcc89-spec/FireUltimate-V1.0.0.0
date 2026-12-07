@@ -84,11 +84,10 @@
 - **Personnel Management additions: waiting on operator.** Decided fields are in `docs/agent-execution-contract.md` § 4.2 and the 2026-11-29 personnel bullet in `docs/plans/task-2-multitenant-domain-plan.md`. Still needs the operator's yes on the new personnel details table (schema change) and on who can read license numbers through the API.
 
 ### Next
-0. Finish the CAD Worker production check (above), then merge this branch into staging so staging gets PR #48/#49.
-1. Operator: apply migration 27, merge, click-test E0–E2 on staging.
-2. **E3** Vitals and Assessments (EMS plan).
-3. **W8** Personnel Management + per-module settings (includes editable inspection types / occupancy lists).
-4. W6 follow-up changes when the operator lists them.
+0. Merge this branch into `submenu/neris-golive-cifpd` so staging gets Stage 3 Manage Groups.
+1. Operator: run Stage 3 staging click checks (create group, add leader, verify leader no-escalation guard).
+2. Start Stage 4 from the groups-permissions canvas (`Access page organized into sections`).
+3. Keep EMS E0–E2 staging migration/check flow and remaining E3+ work queued behind Stage 4 unless the operator reprioritizes.
 
 ### Groups, Permissions & Messaging (plan started 2026-12-05)
 - **Plan (live canvas):** [Groups, Permissions & Messaging](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130). Repo copy: `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`. Each stage card lists the files, the "done when" check and the best agent for the job.
@@ -99,15 +98,16 @@
 - **Stage 1 on staging 2026-12-06 (commits `f6e3c11`, `738c931`, `c532058`).** Operator applied migration `20261202100000_add_personnel_details` to staging Neon through the SQL Editor (table + `_prisma_migrations` row, same checksum, after backup branch `backup-2026-12-06-personnel-details`); staging has **28**. Merged (fast-forward) into `submenu/neris-golive-cifpd` at `d252a63`. Click checks passed (including the Kenny Baier repair flow). Production needs the migration before this reaches `main`. Session note `sessions/2026-12-06-stage1-personnel-details.md` has the details and click-check record.
 - **Stage 1 click check round 1 (2026-12-06):** operator feedback fixed in `0e29075` + `8231fdc` and merged to staging (no migration): rename now follows the schedule (`server/personnelRename.mjs`), Account Audit Log page, User Entry pop-ups/layout, Personnel menu opens Schedule, modern search/select styles, CSV conflict rows, EMS Units from Department Apparatus. Details and the Kenny Baier repair steps: `sessions/2026-12-06-stage1-personnel-details.md`. Re-check is complete and passed.
 - **Stage 2 on staging 2026-12-06 (commit `3aa9bfb`, PR #54):** `server/auth/accessCatalog.mjs`, `server/auth/access.mjs`, migration `20261203100000_add_groups_access`, `/api/access/catalog`, `/api/access/grants`, and `server/auth/access.test.mjs` are merged into `submenu/neris-golive-cifpd`. Operator applied the migration in staging Neon SQL Editor, merged PR #54, and confirmed the staging checks passed (`/api/permissions` returns superadmin grants; new access endpoints are live). Session note: `sessions/2026-12-06-stage2-access-foundation.md`.
+- **Stage 3 built on `feature/demo-modules` (2026-12-06, not merged to staging yet):** Manage Groups is now built (`src/appData.ts` isBuilt true; `src/App.tsx` route wired; `src/pages/groups/GroupsPage.tsx`; `src/api/groups.ts`). New server module and tests: `server/modules/groups.mjs`, `server/modules/groups.test.mjs`, registered in `registerModuleRoutes.mjs`. Added `groups.manage` to access catalog and permission mapping lines for group routes. Membership routes allow admins or group leaders, with a no-escalation guard: leaders can only add/remove members on groups whose allowed permissions they already hold without that group's own grants. Local checks: lint/build pass; targeted groups/auth tests pass; full `npm test` has only the two known local Postgres failures.
 
 ## Rules that matter here
 - **The operator tests on staging, not locally.** Click checks target `https://cifpdil.staging.fireultimate.app` after a merge into `submenu/neris-golive-cifpd` and a Render redeploy. Don't ask for `npm run dev` or `localhost` unless there is no other way.
 - **The operator is often remote and Neon-only.** For migration or verification instructions, default to beginner-friendly, click-by-click steps that can be done in Neon or the browser only; do not require local terminal access unless the operator asks for terminal steps.
-- Demo menu items keep `isBuilt: false` until their real page lands. Only superadmins can click those items, so CIFPD users on staging never see blank pages.
+- Keep demo menu items at `isBuilt: false` until their real page lands (Manage Groups is now built and should stay true).
 - Never change the NERIS export or the `NerisDraft` payload. Never change sign-in or session code. Every query filters by `request.tenant.id`.
 - Do **not** modify Prisma schema / migrations / auth without explicit approval. Apply migrations to staging **before** merging code that needs them.
 - The local `.env.server` points at the Neon staging database. Do not run migrations or test writes from a local server unless the user asks. Load it with `node --env-file=.env.server ./node_modules/prisma/build/index.js …` (do not `source` the file; it can fail to parse).
-- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail on a Mac without it; the other **131** pass (as of the 2026-11-29 E3–E7 batch).
+- `npm test` has two tests that need a local Postgres on 127.0.0.1:5432 (`server sign-in passes`, `fake vendor proves one bill per incident`). They fail without local Postgres; the other **177** pass (as of the 2026-12-06 Stage 3 batch).
 - Never add per-column filter boxes back to `ModuleTable`; the operator doesn't want them. Pass filter chips through its `toolbarStart` prop.
 - Reuse `src/components/ModuleTable.tsx` for module lists and `useModuleLookups()` (`src/moduleLookups.ts`) for apparatus, stations and personnel.
 - Match Claude W0/W1 style: page-section, panel, EditDialog, useDialogSave, ModuleTable, maintenance-tabs, lucide icons.

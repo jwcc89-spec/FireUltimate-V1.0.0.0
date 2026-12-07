@@ -5,6 +5,7 @@
 export const ACCESS_CATALOG = [
   { key: "users.manage", label: "Manage accounts", section: "Accounts", kind: "action", minimumRole: "admin" },
   { key: "settings.department", label: "Change department settings", section: "Department Setup", kind: "page-edit", minimumRole: "admin" },
+  { key: "groups.manage", label: "Manage groups and group permissions", section: "Department Setup", kind: "page-edit", minimumRole: "admin" },
   { key: "incidents.view", label: "View incidents", section: "Incidents", kind: "page-view", minimumRole: "user" },
   { key: "incidents.create", label: "Create or edit an incident by hand", section: "Incidents", kind: "page-edit", minimumRole: "admin" },
   { key: "incidents.delete", label: "Delete an incident", section: "Incidents", kind: "action", minimumRole: "admin" },

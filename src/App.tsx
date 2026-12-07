@@ -157,6 +157,7 @@ import { DashboardPage as ModuleDashboardPage } from "./pages/dashboard/Dashboar
 import { PoliciesHomePage } from "./pages/policies/PoliciesHomePage";
 import { PolicyBuilderPage } from "./pages/policies/PolicyBuilderPage";
 import { PolicyLibraryPage } from "./pages/policies/PolicyLibraryPage";
+import { GroupsPage } from "./pages/groups/GroupsPage";
 import { InspectionsPage as FireInspectionsPage } from "./pages/prevention/InspectionsPage";
 import { PrePlansPage } from "./pages/prevention/PrePlansPage";
 import { EmsReportsPage } from "./pages/ems/EmsReportsPage";
@@ -14589,7 +14590,7 @@ function RouteResolver({
     (role !== "user" || readSchedulerEnabledFromDraft())
   ) {
     content = <Navigate to="/personnel/schedule" replace />;
-  } else if (!isAdminOrHigher(role) && isPathAdminOnly(path)) {
+  } else if (!isAdminOrHigher(role) && path !== "/admin-functions/manage-groups" && isPathAdminOnly(path)) {
     content = <Navigate to="/access-denied" replace />;
   } else if (path === "/dashboard") {
     content = <DashboardPage role={role} submenuVisibility={submenuVisibility} />;
@@ -14789,6 +14790,8 @@ function RouteResolver({
     content = <DepartmentDetailsPage mode="schedulerSettings" />;
   } else if (path === "/admin-functions/personnel-management") {
     content = <DepartmentDetailsPage mode="personnelManagement" />;
+  } else if (path === "/admin-functions/manage-groups") {
+    content = <GroupsPage role={role} />;
   } else if (path === "/personnel/schedule") {
     if (!isAdminOrHigher(role) && !readSchedulerEnabledFromDraft()) {
       content = <Navigate to="/dashboard" replace />;
