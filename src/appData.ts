@@ -71,6 +71,10 @@ export interface NavSubmenu {
   summary: string;
   isBuilt: boolean;
   adminOnly?: boolean;
+  /** Page View key from server/auth/accessCatalog.mjs: who sees this page in the menu and can open it. */
+  accessKey?: string;
+  /** The module key that allows saving on this page; shown next to View in Edit Access mode. */
+  editKey?: string;
 }
 
 export interface MainMenu {
@@ -207,6 +211,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Incidents",
         path: "/incidents-mapping/incidents",
+        accessKey: "incidents.view",
+        editKey: "incidents.create",
         summary:
           "Call queue with clickable call records opening incident detail screens.",
         isBuilt: true,
@@ -214,12 +220,16 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Map View",
         path: "/incidents-mapping/map-view",
+        accessKey: "page.mapView.view",
+        editKey: "maps.manage",
         summary: "Live operational map for incidents and unit positioning.",
         isBuilt: true,
       },
       {
         label: "Map Markers",
         path: "/incidents-mapping/map-markers",
+        accessKey: "page.mapMarkers.view",
+        editKey: "maps.manage",
         summary:
           "Overlay marker management for zones, hazards, and response layers.",
         isBuilt: true,
@@ -236,12 +246,16 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "NERIS",
         path: "/reporting/neris",
+        accessKey: "page.neris.view",
+        editKey: "reports.edit",
         summary: "Incident reporting aligned to NERIS data structure.",
         isBuilt: true,
       },
       {
         label: "EMS",
         path: "/reporting/ems",
+        accessKey: "page.ems.view",
+        editKey: "ems.write",
         summary: "EMS patient care reports (EHR).",
         isBuilt: true,
       },
@@ -257,18 +271,22 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Schedule",
         path: "/personnel/schedule",
+        accessKey: "page.schedule.view",
+        editKey: "schedule.edit",
         summary: "Shift scheduling, swaps, and staffing assignment workflows.",
         isBuilt: true,
       },
       {
         label: "Certifications",
         path: "/personnel/certifications",
+        accessKey: "page.certifications.view",
         summary: "Personnel certification status and expiration tracking.",
         isBuilt: false,
       },
       {
         label: "Trades",
         path: "/personnel/trades",
+        accessKey: "page.trades.view",
         summary: "Shift trade request, response, and captain approval workflow.",
         isBuilt: true,
       },
@@ -284,42 +302,53 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Inspections",
         path: "/apparatus/inspections",
+        accessKey: "page.apparatusInspections.view",
+        editKey: "maintenance.submit",
         summary: "Apparatus inspections with deficiencies sent to maintenance.",
         isBuilt: true,
       },
       {
         label: "Maintenance Logs",
         path: "/apparatus/maintenance-logs",
+        accessKey: "page.maintenanceLogs.view",
+        editKey: "maintenance.manage",
         summary: "Maintenance records and service history tracking.",
         isBuilt: true,
       },
       {
         label: "Equipment List",
         path: "/apparatus/equipment-list",
+        accessKey: "page.equipmentList.view",
+        editKey: "maintenance.manage",
         summary: "Equipment inventory by unit and station.",
         isBuilt: true,
       },
       {
         label: "Equipment Maintenance",
         path: "/apparatus/equipment-maintenance",
+        accessKey: "page.equipmentMaintenance.view",
+        editKey: "maintenance.manage",
         summary: "Maintenance records, schedules, and compliance for equipment.",
         isBuilt: true,
       },
       {
         label: "Units",
         path: "/apparatus/units",
+        accessKey: "page.units.view",
         summary: "Unit roster with operational status and assignment views.",
         isBuilt: false,
       },
       {
         label: "Fuel Logs",
         path: "/apparatus/fuel-logs",
+        accessKey: "page.fuelLogs.view",
         summary: "Fuel usage and accountability logs.",
         isBuilt: false,
       },
       {
         label: "Mileage Logs",
         path: "/apparatus/mileage-logs",
+        accessKey: "page.mileageLogs.view",
         summary: "Mileage monitoring and utilization reporting.",
         isBuilt: false,
       },
@@ -335,12 +364,14 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Events",
         path: "/calendar/events",
+        accessKey: "page.events.view",
         summary: "Department events and community activity planning.",
         isBuilt: false,
       },
       {
         label: "Meetings",
         path: "/calendar/meetings",
+        accessKey: "page.meetings.view",
         summary: "Meeting schedule, agendas, and minutes tracking.",
         isBuilt: false,
       },
@@ -356,42 +387,50 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Checklists",
         path: "/file-center/checklists",
+        accessKey: "page.checklists.view",
+        editKey: "inventory.manage",
         summary: "Checklist templates and operational checklist instances.",
         isBuilt: true,
       },
       {
         label: "Daily Logs",
         path: "/file-center/daily-logs",
+        accessKey: "page.dailyLogs.view",
         summary: "Shift logs and station daily documentation.",
         isBuilt: false,
       },
       {
         label: "E-Forms",
         path: "/file-center/e-forms",
+        accessKey: "page.eForms.view",
         summary: "Digital operational forms and completion records.",
         isBuilt: false,
       },
       {
         label: "Medical Supplies",
         path: "/file-center/medical-supplies",
+        accessKey: "page.medicalSupplies.view",
         summary: "Medical supply inventory and replenishment records.",
         isBuilt: false,
       },
       {
         label: "Water Logs",
         path: "/file-center/water-logs",
+        accessKey: "page.waterLogs.view",
         summary: "Water usage and refill documentation.",
         isBuilt: false,
       },
       {
         label: "Vendors",
         path: "/file-center/vendors",
+        accessKey: "page.vendors.view",
         summary: "Vendor directory and service references.",
         isBuilt: false,
       },
       {
         label: "Resources",
         path: "/file-center/resources",
+        accessKey: "page.resources.view",
         summary: "Training and operational resources repository.",
         isBuilt: false,
       },
@@ -407,36 +446,45 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Properties",
         path: "/fire-prevention/properties",
+        accessKey: "page.properties.view",
+        editKey: "prevention.manage",
         summary: "Property profiles and hazard details.",
         isBuilt: true,
       },
       {
         label: "Pre-Plans",
         path: "/fire-prevention/pre-plans",
+        accessKey: "page.prePlans.view",
+        editKey: "prevention.manage",
         summary: "Pre-plan creation, updates, and mapping references.",
         isBuilt: true,
       },
       {
         label: "Inspections",
         path: "/fire-prevention/inspections",
+        accessKey: "page.preventionInspections.view",
+        editKey: "prevention.manage",
         summary: "Inspection scheduling and completion workflows.",
         isBuilt: true,
       },
       {
         label: "Smoke Alarms",
         path: "/fire-prevention/smoke-alarms",
+        accessKey: "page.smokeAlarms.view",
         summary: "Smoke alarm requests and installation tracking.",
         isBuilt: false,
       },
       {
         label: "Permits",
         path: "/fire-prevention/permits",
+        accessKey: "page.permits.view",
         summary: "Permit requests, reviews, and approvals.",
         isBuilt: false,
       },
       {
         label: "Fire Investigations",
         path: "/fire-prevention/fire-investigations",
+        accessKey: "page.fireInvestigations.view",
         summary: "Investigation case tracking and outcomes.",
         isBuilt: false,
       },
@@ -452,18 +500,24 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Manual",
         path: "/policies/manual",
+        accessKey: "page.policyManual.view",
+        editKey: "policies.manage",
         summary: "Published department policies by category and chapter.",
         isBuilt: true,
       },
       {
         label: "DTB's",
         path: "/policies/dtbs",
+        accessKey: "page.dtbs.view",
+        editKey: "policies.manage",
         summary: "Daily Training Bulletins assigned to you for review and acknowledgment.",
         isBuilt: true,
       },
       {
         label: "Policy Builder",
         path: "/policies/builder",
+        accessKey: "page.policyBuilder.view",
+        editKey: "policies.manage",
         summary: "Write, publish, and assign policies and DTBs.",
         isBuilt: true,
         adminOnly: true,
@@ -489,6 +543,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Setup/Configuration",
         path: "/admin-functions/department-details",
+        accessKey: "page.setup.view",
+        editKey: "settings.department",
         summary:
           "Department profile, contacts, resources, NERIS export options, and Fire Recovery billing identifiers.",
         isBuilt: true,
@@ -497,6 +553,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Personnel Management",
         path: "/admin-functions/personnel-management",
+        accessKey: "page.personnelManagement.view",
+        editKey: "users.manage",
         summary: "Manage accounts, permissions, and personnel settings.",
         isBuilt: true,
         adminOnly: true,
@@ -504,6 +562,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Schedule Settings",
         path: "/admin-functions/scheduler-settings",
+        accessKey: "page.scheduleSettings.view",
+        editKey: "settings.department",
         summary:
           "Configure scheduler shift rules, apparatus settings, additional fields, and qualifications.",
         isBuilt: true,
@@ -512,6 +572,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "NERIS Reporting",
         path: "/admin-functions/reporting",
+        accessKey: "page.nerisReporting.view",
+        editKey: "neris.settings",
         summary: "NERIS required fields and narrative builder.",
         isBuilt: true,
         adminOnly: true,
@@ -519,6 +581,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Hydrants",
         path: "/admin-functions/hydrants",
+        accessKey: "page.hydrants.view",
+        editKey: "maps.manage",
         summary:
           "Mass upload hydrants with CSV and edit hydrant positions on the map.",
         isBuilt: true,
@@ -527,6 +591,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Customization",
         path: "/admin-functions/customization",
+        accessKey: "page.customization.view",
+        editKey: "settings.department",
         summary:
           "Upload logo, choose colors, and define dispatch workflow states.",
         isBuilt: true,
@@ -535,6 +601,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Dispatch Parsing Settings",
         path: "/admin-functions/dispatch-parsing-settings",
+        accessKey: "page.dispatchParsing.view",
+        editKey: "cad.rules",
         summary:
           "View incoming CAD dispatch emails and configure parsing (future).",
         isBuilt: true,
@@ -543,6 +611,7 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Overtime Hiring",
         path: "/admin-functions/overtime-hiring",
+        accessKey: "page.overtimeHiring.view",
         summary: "Overtime posting and selection workflows.",
         isBuilt: false,
         adminOnly: true,
@@ -550,6 +619,7 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Point Tracker",
         path: "/admin-functions/point-tracker",
+        accessKey: "page.pointTracker.view",
         summary: "Policy-based point tracking and visibility.",
         isBuilt: false,
         adminOnly: true,
@@ -557,6 +627,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Manage Groups",
         path: "/admin-functions/manage-groups",
+        accessKey: "page.manageGroups.view",
+        editKey: "groups.manage",
         summary: "Group setup and permission templates.",
         isBuilt: true,
         adminOnly: true,
@@ -564,6 +636,7 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Expiration Tracker",
         path: "/admin-functions/expiration-tracker",
+        accessKey: "page.expirationTracker.view",
         summary: "Track and alert on expiring records.",
         isBuilt: false,
         adminOnly: true,
@@ -571,6 +644,7 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Reports",
         path: "/admin-functions/reports",
+        accessKey: "page.adminReports.view",
         summary: "Administrative reports and exports.",
         isBuilt: false,
         adminOnly: true,
@@ -578,6 +652,7 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Audit Logs",
         path: "/admin-functions/audit-logs",
+        accessKey: "page.auditLogs.view",
         summary: "Incident and system audit log views.",
         isBuilt: true,
         adminOnly: true,
@@ -585,6 +660,8 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Displays",
         path: "/admin-functions/displays",
+        accessKey: "page.displaysAdmin.view",
+        editKey: "displays.manage",
         summary: "Station TV display boards, announcements, and emergency call takeover.",
         isBuilt: true,
         adminOnly: true,
@@ -601,12 +678,14 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "View Messages",
         path: "/messaging/view-messages",
+        accessKey: "page.viewMessages.view",
         summary: "Read and manage existing message threads.",
         isBuilt: false,
       },
       {
         label: "Create Message",
         path: "/messaging/create-message",
+        accessKey: "page.createMessage.view",
         summary: "Compose and send messages to members or groups.",
         isBuilt: false,
       },
@@ -1102,11 +1181,41 @@ const DISPLAY_CARDS: DisplayCardOption[] = MAIN_MENUS.flatMap((menu) =>
 
 export const ALL_SUBMENU_PATHS = DISPLAY_CARDS.map((submenu) => submenu.path);
 
-export function getVisibleMenus(role: UserRole): MainMenu[] {
-  if (isAdminOrHigher(role)) {
-    return MAIN_MENUS;
+/** The signed-in person's grants from GET /api/permissions; null or missing keys fall back to role rules. */
+export type AccessGrants = Record<string, boolean> | null | undefined;
+
+export function canOpenSubmenu(
+  submenu: NavSubmenu,
+  parentMenu: MainMenu | undefined,
+  role: UserRole,
+  grants?: AccessGrants,
+): boolean {
+  if (grants && submenu.accessKey && submenu.accessKey in grants) {
+    return grants[submenu.accessKey] === true;
   }
-  return MAIN_MENUS.filter((menu) => !menu.adminOnly);
+  if (isAdminOrHigher(role)) return true;
+  return !submenu.adminOnly && !parentMenu?.adminOnly;
+}
+
+/** Menus with only the pages this person may open. A menu whose pages are all hidden is left out. */
+export function getVisibleMenus(role: UserRole, grants?: AccessGrants): MainMenu[] {
+  const menus: MainMenu[] = [];
+  for (const menu of MAIN_MENUS) {
+    if (menu.submenus.length === 0) {
+      if (!menu.adminOnly || isAdminOrHigher(role)) menus.push(menu);
+      continue;
+    }
+    const submenus = menu.submenus.filter((submenu) => canOpenSubmenu(submenu, menu, role, grants));
+    if (submenus.length === 0) continue;
+    if (submenus.length === menu.submenus.length && (!menu.adminOnly || isAdminOrHigher(role))) {
+      menus.push(menu);
+      continue;
+    }
+    // An admin-only overview page stays admin-only, so the header opens the first allowed page instead.
+    const headerPath = menu.adminOnly && !isAdminOrHigher(role) ? submenus[0].path : menu.path;
+    menus.push({ ...menu, path: headerPath, submenus });
+  }
+  return menus;
 }
 
 export function getMainMenuById(menuId: MainMenuId): MainMenu | undefined {
@@ -1138,17 +1247,22 @@ export function getSubmenuForPath(pathname: string): NavSubmenu | undefined {
   );
 }
 
-export function getDisplayCardOptions(role: UserRole): DisplayCardOption[] {
-  if (isAdminOrHigher(role)) {
-    return DISPLAY_CARDS;
+export function getDisplayCardOptions(role: UserRole, grants?: AccessGrants): DisplayCardOption[] {
+  return DISPLAY_CARDS.filter((card) =>
+    canOpenSubmenu(card, getMainMenuById(card.parentMenuId), role, grants),
+  );
+}
+
+/** Whether this person may open a path: its page's View key, or the role rules for paths outside the menus. */
+export function canOpenPath(pathname: string, role: UserRole, grants?: AccessGrants): boolean {
+  const normalizedPath = normalizePath(pathname);
+  const submenu = DISPLAY_CARDS.filter(
+    (card) => normalizedPath === card.path || normalizedPath.startsWith(`${card.path}/`),
+  ).sort((left, right) => right.path.length - left.path.length)[0];
+  if (submenu) {
+    return canOpenSubmenu(submenu, getMainMenuById(submenu.parentMenuId), role, grants);
   }
-  return DISPLAY_CARDS.filter((card) => {
-    if (card.adminOnly) {
-      return false;
-    }
-    const parentMenu = getMainMenuById(card.parentMenuId);
-    return !parentMenu?.adminOnly;
-  });
+  return !isPathAdminOnly(normalizedPath) || isAdminOrHigher(role);
 }
 
 export function isPathAdminOnly(pathname: string): boolean {

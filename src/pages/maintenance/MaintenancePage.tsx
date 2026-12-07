@@ -37,6 +37,7 @@ import {
   statusTone,
   todayKey,
 } from "./maintenanceUtils";
+import { AccessGate } from "../../access/AccessGate";
 
 type PageTab = "records" | "types" | "vendors" | "parts" | "schedules" | "compliance" | "analytics";
 type RecordFilter = "myOpen" | "open" | "scheduled" | "overdue" | "outOfService" | "complete" | "all";
@@ -311,11 +312,13 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
               : "Track maintenance and NFPA testing for SCBA, hose, ladders and other equipment."}
           </p>
         </div>
+        <AccessGate permission="maintenance.submit" label="New Maintenance">
         {canSubmit ? (
           <button type="button" className="primary-button maintenance-icon-button" onClick={() => setEditing({ id: null })}>
             <Plus size={15} aria-hidden="true" /> New Maintenance
           </button>
         ) : null}
+        </AccessGate>
       </header>
 
       <nav className="department-editor-toolbar-actions maintenance-tabs" aria-label={`${title} sections`}>

@@ -133,8 +133,31 @@ test("baseline access snapshot matches current role policy with no grants", asyn
     const prisma = createPrismaMock();
     const request = makeRequest({ role });
     const access = await resolveAccess(prisma, request);
-    assert.deepEqual(sortedAllowed(access.grants), expectedByRole[role], `${role} baseline changed`);
+    const moduleKeys = sortedAllowed(access.grants).filter((key) => !key.startsWith("page."));
+    const expected = role === "superadmin" ? expectedByRole[role] : expectedByRole[role].filter((key) => !key.startsWith("page."));
+    assert.deepEqual(role === "superadmin" ? sortedAllowed(access.grants) : moduleKeys, expected, `${role} baseline changed`);
   }
+});
+
+test("each menu page has a View key whose default matches its old admin-only flag", async () => {
+  const { MAIN_MENUS } = await import("../../src/appData.ts");
+  const pageKeys = ACCESS_KEYS.filter((key) => key.startsWith("page."));
+  const used = new Set();
+  for (const menu of MAIN_MENUS) {
+    for (const submenu of menu.submenus) {
+      assert.ok(submenu.accessKey, `${submenu.path} has no accessKey`);
+      assert.ok(ACCESS_KEYS.includes(submenu.accessKey), `${submenu.path} uses unknown key ${submenu.accessKey}`);
+      if (submenu.editKey) assert.ok(ACCESS_KEYS.includes(submenu.editKey), `${submenu.path} uses unknown edit key ${submenu.editKey}`);
+      used.add(submenu.accessKey);
+      const wasAdminOnly = Boolean(menu.adminOnly || submenu.adminOnly);
+      for (const role of ["user", "subadmin", "admin"]) {
+        const access = await resolveAccess(createPrismaMock(), makeRequest({ role }));
+        const couldOpenBefore = role === "admin" || !wasAdminOnly;
+        assert.equal(access.grants[submenu.accessKey], couldOpenBefore, `${role} on ${submenu.path} changed`);
+      }
+    }
+  }
+  assert.deepEqual(pageKeys.filter((key) => !used.has(key)), [], "page keys with no menu page");
 });
 
 test("role minimum override still controls baseline when no access grants exist", async () => {

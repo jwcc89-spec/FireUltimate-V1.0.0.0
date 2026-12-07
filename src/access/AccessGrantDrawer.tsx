@@ -10,7 +10,7 @@ import {
   type WhoHasAccessRow,
 } from "../api/access";
 import { errorText } from "../pages/maintenance/maintenanceUtils";
-import { ACCESS_DESCRIPTIONS, ROLE_LABELS, asEffect, groupEffectFor, type Effect } from "./accessDescriptions";
+import { ROLE_LABELS, accessDescription, asEffect, groupEffectFor, type Effect } from "./accessDescriptions";
 
 const EFFECT_OPTIONS = [
   { value: "", label: "Inherited" },
@@ -143,7 +143,7 @@ export function AccessGrantDrawer({
         <header className="ems-drawer-header">
           <div>
             <h2>{row.label}</h2>
-            <p>{ACCESS_DESCRIPTIONS[row.key] ?? row.section}</p>
+            <p>{accessDescription(row.key) || row.section}</p>
           </div>
           <button type="button" className="ems-icon-button" aria-label="Close" onClick={onClose}>
             <X size={18} aria-hidden="true" />

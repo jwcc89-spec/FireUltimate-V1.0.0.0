@@ -31,6 +31,7 @@ import { useDialogSave } from "../maintenance/useDialogSave";
 import { kindLabel } from "../maps/mapUtils";
 import { BoardLayoutEditor } from "./BoardLayoutEditor";
 import { AdminSideLayout } from "../../components/AdminSideLayout";
+import { AccessGate } from "../../access/AccessGate";
 
 type PageTab = "boards" | "messages" | "events";
 
@@ -351,11 +352,13 @@ export function DisplaysAdminPage() {
           <h1>Displays</h1>
           <p>Station TV boards, the messages they show, and upcoming events. Open a board on the station TV and leave it running.</p>
         </div>
+        <AccessGate permission="displays.manage" label="Add board, message or event">
         {canManage ? (
           <button type="button" className="primary-button maintenance-icon-button" onClick={addButton.onClick}>
             <Plus size={15} aria-hidden="true" /> {addButton.label}
           </button>
         ) : null}
+        </AccessGate>
       </header>
 
       <AdminSideLayout

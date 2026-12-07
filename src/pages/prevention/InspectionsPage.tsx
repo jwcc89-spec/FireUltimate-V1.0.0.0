@@ -20,6 +20,7 @@ import { errorText, formatDateKey, formatTimestamp24, todayKey } from "../mainte
 import { InspectionScreen } from "./InspectionScreen";
 import { scheduledText } from "./preventionUtils";
 import { ScheduleInspectionDialog } from "./ScheduleInspectionDialog";
+import { AccessGate } from "../../access/AccessGate";
 
 type Tab = "inspections" | "templates" | "schedules" | "settings";
 type Chip = "week" | "mine" | "all" | "Scheduled" | "In Progress" | "Passed" | "Failed" | "Pending Reinspection" | "Cancelled";
@@ -317,21 +318,27 @@ export function InspectionsPage() {
           <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => setTab("schedules")}>
             <CalendarDays size={14} aria-hidden="true" /> View Schedule
           </button>
+          <AccessGate permission="prevention.manage" label="Schedule Inspection">
           {canManage ? (
             <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => setDialog("schedule")}>
               <CalendarDays size={14} aria-hidden="true" /> Schedule Inspection
             </button>
           ) : null}
+          </AccessGate>
+          <AccessGate permission="prevention.manage" label="New Inspection">
           {canManage ? (
             <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={() => setDialog("new")}>
               <Plus size={14} aria-hidden="true" /> New Inspection
             </button>
           ) : null}
+          </AccessGate>
+          <AccessGate permission="prevention.manage" label="New Template">
           {tab === "templates" && canManage ? (
             <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={() => setBuilder({ template: null })}>
               <Plus size={14} aria-hidden="true" /> New Template
             </button>
           ) : null}
+          </AccessGate>
         </div>
       </header>
       <nav className="department-editor-toolbar-actions maintenance-tabs" aria-label="Inspection sections">

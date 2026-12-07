@@ -16,6 +16,7 @@ import { fullNameForUsername, useModuleLookups } from "../../moduleLookups";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText, formatDateKey } from "../maintenance/maintenanceUtils";
 import { useMyPermissions } from "../../useMyPermissions";
+import { AccessGate } from "../../access/AccessGate";
 
 type ListFilter = "mine" | "Draft" | "In Review" | "Locked" | "all";
 
@@ -256,11 +257,13 @@ export function EmsReportsPage() {
           <p>Patient care reports. Each EHR can be linked to an incident.</p>
         </div>
         <div className="header-actions">
+          <AccessGate permission="ems.manage" label="EMS Settings">
           {grants?.["ems.manage"] === true ? (
             <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => navigate("/reporting/ems/settings")}>
               <Settings size={14} aria-hidden="true" /> EMS Settings
             </button>
           ) : null}
+          </AccessGate>
           <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={() => setCreating(true)}>
             <Plus size={14} aria-hidden="true" /> New EHR
           </button>

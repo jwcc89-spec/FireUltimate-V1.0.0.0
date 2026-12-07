@@ -31,6 +31,7 @@ import { useDialogSave } from "../maintenance/useDialogSave";
 import { ChecklistReport, ChecklistRun, type RunTarget } from "./ChecklistRun";
 import { ChecklistTemplateBuilder } from "./ChecklistTemplateBuilder";
 import { frequencyLabel, isOpen, statusTone, targetText } from "./checklistUtils";
+import { AccessGate } from "../../access/AccessGate";
 
 type Tab = "checklists" | "templates" | "assignments" | "kits";
 type View =
@@ -295,11 +296,14 @@ export function ChecklistsPage({ username }: { username: string }) {
               <Play size={15} aria-hidden="true" /> Start Checklist
             </button>
           ) : null}
+          <AccessGate permission="inventory.manage" label="New Template">
           {tab === "templates" && canManage ? (
             <button type="button" className="primary-button maintenance-icon-button" onClick={() => setView({ kind: "builder", template: null })}>
               <Plus size={15} aria-hidden="true" /> New Template
             </button>
           ) : null}
+          </AccessGate>
+          <AccessGate permission="inventory.manage" label="Add Assignment">
           {tab === "assignments" && canManage ? (
             <button
               type="button"
@@ -312,6 +316,8 @@ export function ChecklistsPage({ username }: { username: string }) {
               <Plus size={15} aria-hidden="true" /> Add Assignment
             </button>
           ) : null}
+          </AccessGate>
+          <AccessGate permission="inventory.manage" label="Add Kit">
           {tab === "kits" && canManage ? (
             <button
               type="button"
@@ -324,6 +330,7 @@ export function ChecklistsPage({ username }: { username: string }) {
               <Plus size={15} aria-hidden="true" /> Add Kit
             </button>
           ) : null}
+          </AccessGate>
         </div>
       </header>
 

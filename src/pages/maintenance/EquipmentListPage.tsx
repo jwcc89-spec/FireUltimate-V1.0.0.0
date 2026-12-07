@@ -13,6 +13,7 @@ import { useModuleLookups } from "../../moduleLookups";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { useMyPermissions } from "../../useMyPermissions";
 import { errorText, toOptions } from "./maintenanceUtils";
+import { AccessGate } from "../../access/AccessGate";
 
 type EquipmentDraft = Omit<EquipmentItem, "id"> & { id: string | null };
 
@@ -130,6 +131,7 @@ export function EquipmentListPage() {
           <h1>Equipment List</h1>
           <p>SCBA, hose, ladders, extinguishers and other equipment. These items can be picked in Equipment Maintenance.</p>
         </div>
+        <AccessGate permission="maintenance.manage" label="Add Equipment">
         {canManage ? (
           <button
             type="button"
@@ -142,6 +144,7 @@ export function EquipmentListPage() {
             <Plus size={15} aria-hidden="true" /> Add Equipment
           </button>
         ) : null}
+        </AccessGate>
       </header>
       {error ? <p className="field-error">{error}</p> : null}
       <article className="panel">

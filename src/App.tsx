@@ -85,7 +85,8 @@ import {
   getSubmenuForPath,
   getVisibleMenus,
   getIncidentDisplayNumber,
-  isPathAdminOnly,
+  canOpenPath,
+  canOpenSubmenu,
   type DisplayCardOption,
   type IncidentCallSummary,
   type IncidentCallFieldId,
@@ -201,7 +202,7 @@ import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
 import { onSessionExpired } from "./api/http";
 import { RolePermissionsPanel } from "./RolePermissionsPanel";
 import { AccessEditProvider } from "./access/AccessEditProvider";
-import { AccessGate, EditAccessToggle } from "./access/AccessGate";
+import { AccessGate, AccessPageBar, EditAccessToggle } from "./access/AccessGate";
 import { AdminSideLayout } from "./components/AdminSideLayout";
 import { useMyPermissions } from "./useMyPermissions";
 
@@ -3464,7 +3465,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
     };
   }, [session.role, session.username]);
   const visibleMenus = useMemo(() => {
-    let menus = getVisibleMenus(session.role);
+    let menus = getVisibleMenus(session.role, permissionGrants);
     if (permissionGrants && permissionGrants["incidents.view"] === false) {
       menus = menus.filter((menu) => menu.id !== "incidentsMapping");
     }
@@ -3473,7 +3474,12 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
       // The menu header points at Manage Groups because /admin-functions itself is admin-only.
       const adminMenu = getMainMenuById("adminFunctions");
       const groupsSubmenu = adminMenu?.submenus.find((submenu) => submenu.path === MANAGE_GROUPS_PATH);
-      if (adminMenu && groupsSubmenu) {
+      const shownAdminMenu = menus.find((menu) => menu.id === "adminFunctions");
+      if (shownAdminMenu && groupsSubmenu && !shownAdminMenu.submenus.some((submenu) => submenu.path === MANAGE_GROUPS_PATH)) {
+        menus = menus.map((menu) =>
+          menu === shownAdminMenu ? { ...menu, submenus: [...menu.submenus, { ...groupsSubmenu, adminOnly: false }] } : menu,
+        );
+      } else if (adminMenu && groupsSubmenu && !shownAdminMenu) {
         const leaderMenu: MainMenu = {
           ...adminMenu,
           path: MANAGE_GROUPS_PATH,
@@ -3627,6 +3633,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   } as CSSProperties;
 
   return (
+    <AccessEditProvider>
     <div
       className={`shell-layout${sidebarHidden ? " sidebar-hidden" : ""}`}
       style={shellLayoutStyle}
@@ -3662,12 +3669,12 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
         <nav className="nav-groups">
           {visibleMenus.map((menu) => {
             const Icon = menu.icon;
+            const menuRootPath = getMainMenuById(menu.id)?.path ?? menu.path;
             const isMenuRoute =
-              location.pathname === menu.path ||
-              location.pathname.startsWith(`${menu.path}/`);
+              location.pathname === menuRootPath ||
+              location.pathname.startsWith(`${menuRootPath}/`);
             const visibleSubmenus = menu.submenus.filter(
               (submenu) =>
-                (isAdminOrHigher(session.role) || !submenu.adminOnly) &&
                 !(
                   !isAdminOrHigher(session.role) &&
                   !schedulerEnabled &&
@@ -3750,7 +3757,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                           </span>
                         );
                       }
-                      return (
+                      const link = (
                         <NavLink
                           key={submenu.path}
                           to={submenu.path}
@@ -3764,6 +3771,13 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                         >
                           {submenu.label}
                         </NavLink>
+                      );
+                      return submenu.accessKey ? (
+                        <AccessGate key={submenu.path} permission={submenu.accessKey} label={`${submenu.label} page`}>
+                          {link}
+                        </AccessGate>
+                      ) : (
+                        link
                       );
                     })}
                   </div>
@@ -3782,7 +3796,6 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
         onPointerDown={startSidebarResize}
       />
 
-      <AccessEditProvider>
       <div className="main-shell">
         <header className="topbar">
           <div className="topbar-left">
@@ -3917,11 +3930,14 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
         </header>
 
         <main className="page-content">
+          {activeSubmenu?.accessKey && normalizePath(location.pathname) === activeSubmenu.path ? (
+            <AccessPageBar view={activeSubmenu.accessKey} edit={activeSubmenu.editKey} />
+          ) : null}
           <Outlet />
         </main>
       </div>
-      </AccessEditProvider>
     </div>
+    </AccessEditProvider>
   );
 }
 
@@ -3930,6 +3946,7 @@ function MenuDisplayCards({
   role,
   submenuVisibility,
 }: MenuDisplayCardsProps) {
+  const permissionGrants = useMyPermissions();
   const schedulerEnabled = readSchedulerEnabledFromDraft();
   const [editorOpen, setEditorOpen] = useState(false);
   const [displayConfig, setDisplayConfig] = useState<DisplayCardConfig>(() =>
@@ -3946,11 +3963,11 @@ function MenuDisplayCards({
     () =>
       menu.submenus.filter(
         (submenu) =>
-          (isAdminOrHigher(role) || !submenu.adminOnly) &&
+          canOpenSubmenu(submenu, menu, role, permissionGrants) &&
           submenuVisibility[submenu.path] !== false &&
           !(!isAdminOrHigher(role) && !schedulerEnabled && submenu.path === "/personnel/schedule"),
       ),
-    [menu, role, schedulerEnabled, submenuVisibility],
+    [menu, permissionGrants, role, schedulerEnabled, submenuVisibility],
   );
   const defaultPathSet = useMemo(
     () => new Set<string>(defaultCards.map((submenu) => submenu.path)),
@@ -3958,12 +3975,12 @@ function MenuDisplayCards({
   );
   const selectableOptions = useMemo(
     () =>
-      getDisplayCardOptions(role).filter(
+      getDisplayCardOptions(role, permissionGrants).filter(
         (option) =>
           submenuVisibility[option.path] !== false &&
           !(!isAdminOrHigher(role) && !schedulerEnabled && option.path === "/personnel/schedule"),
       ),
-    [role, schedulerEnabled, submenuVisibility],
+    [permissionGrants, role, schedulerEnabled, submenuVisibility],
   );
   const selectableMap = useMemo(
     () =>
@@ -14677,6 +14694,7 @@ function RouteResolver({
 }: RouteResolverProps) {
   const location = useLocation();
   const path = normalizePath(location.pathname);
+  const permissionGrants = useMyPermissions();
 
   let content: React.ReactNode;
 
@@ -14702,8 +14720,16 @@ function RouteResolver({
     (role !== "user" || readSchedulerEnabledFromDraft())
   ) {
     content = <Navigate to="/personnel/schedule" replace />;
-  } else if (!isAdminOrHigher(role) && path !== MANAGE_GROUPS_PATH && isPathAdminOnly(path)) {
-    content = <Navigate to="/access-denied" replace />;
+  } else if (path !== MANAGE_GROUPS_PATH && !canOpenPath(path, role, permissionGrants)) {
+    // Until /api/permissions answers, only the role rules are known; wait instead of bouncing someone
+    // who was granted this page.
+    content = permissionGrants === null ? (
+      <section className="page-section">
+        <p className="field-hint">Checking access...</p>
+      </section>
+    ) : (
+      <Navigate to="/access-denied" replace />
+    );
   } else if (path === "/dashboard") {
     content = <DashboardPage role={role} submenuVisibility={submenuVisibility} />;
   } else if (path === "/incidents-mapping/incidents") {

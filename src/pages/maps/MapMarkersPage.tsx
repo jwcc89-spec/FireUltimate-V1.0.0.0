@@ -16,6 +16,7 @@ import { kindLabel } from "./mapUtils";
 import { MapCanvas, type MapFocus } from "./MapCanvas";
 import { MapPin } from "./MapPin";
 import { useMapLibrary } from "./useMapLibrary";
+import { AccessGate } from "../../access/AccessGate";
 
 interface TypeDraft {
   id: string | null;
@@ -105,6 +106,7 @@ export function MapMarkersPage() {
       <article className="panel">
         <div className="panel-header">
           <h3>Marker types</h3>
+          <AccessGate permission="maps.manage" label="Add marker type">
           {canManage ? (
             <button
               type="button"
@@ -117,6 +119,7 @@ export function MapMarkersPage() {
               <Plus size={15} aria-hidden="true" /> Add type
             </button>
           ) : null}
+          </AccessGate>
         </div>
         <ModuleTable
           tableId="map-marker-types"

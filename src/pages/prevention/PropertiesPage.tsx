@@ -18,6 +18,7 @@ import { PrePlanScreen } from "./PrePlanScreen";
 import { PropertyImportDialog } from "./PropertyImportDialog";
 import { PropertyScreen, type PropertyTab } from "./PropertyScreen";
 import { formatSquareFeet } from "./preventionUtils";
+import { AccessGate } from "../../access/AccessGate";
 
 type TypeFilter = "all" | "residential" | "commercial";
 
@@ -289,16 +290,20 @@ export function PropertiesPage() {
               <MapIcon size={14} aria-hidden="true" /> Map
             </button>
           </div>
+          <AccessGate permission="prevention.manage" label="Import properties">
           {canManage ? (
             <button type="button" className="secondary-button maintenance-icon-button" onClick={() => setImporting(true)}>
               <Upload size={15} aria-hidden="true" /> Import
             </button>
           ) : null}
+          </AccessGate>
+          <AccessGate permission="prevention.manage" label="Add Property">
           {canManage ? (
             <button type="button" className="primary-button maintenance-icon-button" onClick={() => go({ new: "1" })}>
               <Plus size={15} aria-hidden="true" /> Add Property
             </button>
           ) : null}
+          </AccessGate>
         </div>
       </header>
       {error ? <p className="field-error">{error}</p> : null}

@@ -17,7 +17,7 @@ import {
   type PersonGrant,
 } from "../api/access";
 import { errorText } from "../pages/maintenance/maintenanceUtils";
-import { ACCESS_DESCRIPTIONS, ACCESS_KIND_LABELS, ROLE_LABELS, groupEffectFor } from "./accessDescriptions";
+import { ACCESS_KIND_LABELS, accessDescription, ROLE_LABELS, groupEffectFor } from "./accessDescriptions";
 import { AccessGrantDrawer } from "./AccessGrantDrawer";
 
 const ROLE_ORDER = ["user", "subadmin", "admin", "superadmin"];
@@ -42,7 +42,7 @@ function sectionId(section: string): string {
 
 function matchesSearch(row: AccessCatalogRow, term: string): boolean {
   if (!term) return true;
-  const haystack = [row.label, row.key, row.section, ACCESS_DESCRIPTIONS[row.key] ?? ""].join(" ").toLowerCase();
+  const haystack = [row.label, row.key, row.section, accessDescription(row.key)].join(" ").toLowerCase();
   return term
     .split(/\s+/)
     .filter(Boolean)
@@ -244,8 +244,8 @@ export function AccessSettingsPage() {
                               <strong>{row.label}</strong>
                               <span className="access-kind-chip">{ACCESS_KIND_LABELS[row.kind] ?? row.kind}</span>
                             </div>
-                            {ACCESS_DESCRIPTIONS[row.key] ? (
-                              <span className="field-hint">{ACCESS_DESCRIPTIONS[row.key]}</span>
+                            {accessDescription(row.key) ? (
+                              <span className="field-hint">{accessDescription(row.key)}</span>
                             ) : null}
                             {buildsOn || row.minimumRole !== row.defaultMinimumRole ? (
                               <span className="access-row-meta">

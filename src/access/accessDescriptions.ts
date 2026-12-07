@@ -36,6 +36,15 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "ems.manage": "Change EMS settings, pick lists, and the crew roster.",
 };
 
+const PAGE_VIEW_DESCRIPTION =
+  "Shows this page in the menu and lets the person open it. Saving on the page still needs that module's own permission.";
+
+/** Help text for one permission; page View keys (page.<id>.view) share one sentence. */
+export function accessDescription(key: string): string {
+  if (ACCESS_DESCRIPTIONS[key]) return ACCESS_DESCRIPTIONS[key];
+  return /^page\.[A-Za-z]+\.view$/.test(key) ? PAGE_VIEW_DESCRIPTION : "";
+}
+
 export const ROLE_LABELS: Record<string, string> = {
   user: "User",
   subadmin: "Subadmin",

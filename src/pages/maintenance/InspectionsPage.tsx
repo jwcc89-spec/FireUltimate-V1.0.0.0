@@ -37,6 +37,7 @@ import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { useMyPermissions } from "../../useMyPermissions";
 import { MaintenanceRecordForm } from "./MaintenanceRecordForm";
 import { errorText, formatDateKey, formatReading, isOilChangeType, toOptions, todayKey } from "./maintenanceUtils";
+import { AccessGate } from "../../access/AccessGate";
 
 const MAINTENANCE_PATH = "/apparatus/maintenance-logs";
 const EQUIPMENT_MAINTENANCE_PATH = "/apparatus/equipment-maintenance";
@@ -315,11 +316,13 @@ export function InspectionsPage({ username }: { username: string }) {
             maintenance record for the unit.
           </p>
         </div>
+        <AccessGate permission="maintenance.submit" label="New Inspection">
         {canSubmit ? (
           <button type="button" className="primary-button maintenance-icon-button" onClick={() => go({ kind: "new" })}>
             <Plus size={15} aria-hidden="true" /> New Inspection
           </button>
         ) : null}
+        </AccessGate>
       </header>
       {error ? <p className="field-error">{error}</p> : null}
       {loading ? <p className="field-hint">Loading...</p> : null}
