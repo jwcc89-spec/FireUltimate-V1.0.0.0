@@ -58,6 +58,8 @@ interface MaintenanceRecordFormProps {
   canManage: boolean;
   types: MaintenanceType[];
   vendors: Vendor[];
+  /** Signed-in member's full name; fills Performed By when the work is done by personnel. */
+  myName?: string;
   assetOptions: NerisValueOption[];
   stations: string[];
   personnel: string[];
@@ -199,6 +201,7 @@ export function MaintenanceRecordForm({
   assetOptions,
   stations,
   personnel,
+  myName = "",
   onVendorCreated,
   onClose,
   onSaved,
@@ -330,6 +333,19 @@ export function MaintenanceRecordForm({
 
   const update = <K extends keyof MaintenanceRecordInput>(key: K, value: MaintenanceRecordInput[K]) => {
     setForm((previous) => ({ ...previous, [key]: value }));
+    setNotice("");
+  };
+
+  const withDefaultPerformer = (next: MaintenanceRecordInput): MaintenanceRecordInput =>
+    next.status === "Completed" && next.performedByKind === "personnel" && !next.performedByName && myName
+      ? { ...next, performedByName: myName }
+      : next;
+  const changeStatus = (status: string) => {
+    setForm((previous) => withDefaultPerformer({ ...previous, status }));
+    setNotice("");
+  };
+  const changePerformedByKind = (kind: MaintenanceRecordInput["performedByKind"]) => {
+    setForm((previous) => withDefaultPerformer({ ...previous, performedByKind: kind }));
     setNotice("");
   };
 
@@ -563,7 +579,7 @@ export function MaintenanceRecordForm({
                       usePortal
                       value={form.status}
                       options={statusOptions}
-                      onChange={(value) => update("status", value || "Open")}
+                      onChange={(value) => changeStatus(value || "Open")}
                       isOptionDisabled={(value) => !canManage && !isOpenStatus(value)}
                       disabled={!canEdit}
                     />
@@ -718,7 +734,7 @@ export function MaintenanceRecordForm({
                           key={kind}
                           type="button"
                           className={`secondary-button compact-button ${form.performedByKind === kind ? "department-toggle-active" : ""}`}
-                          onClick={() => update("performedByKind", kind)}
+                          onClick={() => changePerformedByKind(kind)}
                         >
                           {kind === "personnel" ? "Personnel" : "Vendor"}
                         </button>
@@ -991,7 +1007,7 @@ export function MaintenanceRecordForm({
                     placeholder="Search part number or description..."
                     searchPlaceholder="Search parts..."
                     disabled={!canEdit}
-                    createOption={{ label: "Add Part", onCreate: (text) => setPartPrompt({ lineIndex: index, text }) }}
+                    createOption={canManage ? { label: "Add Part", onCreate: (text) => setPartPrompt({ lineIndex: index, text }) } : undefined}
                     onChange={(value) => {
                       const picked = parts.find((entry) => entry.id === value);
                       setPartLine(index, {

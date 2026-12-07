@@ -288,6 +288,7 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
         assetOptions={assetOptions}
         stations={lookups.stations}
         personnel={lookups.personnel}
+        myName={lookups.userFullNames[username.trim().toLowerCase()] ?? ""}
         onVendorCreated={(vendor) =>
           setVendors((previous) => [...previous, vendor].sort((a, b) => a.name.localeCompare(b.name)))
         }

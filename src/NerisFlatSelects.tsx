@@ -407,27 +407,30 @@ export function NerisFlatSingleOptionSelect({
     options.find((option) => option.value === value) ??
     options.find((option) => option.value === normalizedValue);
   const normalizedSearch = searchTerm.trim().toLowerCase();
-  const emptyState =
+  const createButton =
     createOption && searchTerm.trim() ? (
-      <div className="neris-single-select-create-row">
-        <p className="neris-incident-type-empty">No options match your search.</p>
-        <button
-          type="button"
-          className="secondary-button compact-button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            const typed = searchTerm.trim();
-            setIsOpen(false);
-            setSearchTerm("");
-            createOption.onCreate(typed);
-          }}
-        >
-          + {createOption.label} "{searchTerm.trim()}"
-        </button>
-      </div>
-    ) : (
+      <button
+        type="button"
+        className="secondary-button compact-button"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          const typed = searchTerm.trim();
+          setIsOpen(false);
+          setSearchTerm("");
+          createOption.onCreate(typed);
+        }}
+      >
+        + {createOption.label} "{searchTerm.trim()}"
+      </button>
+    ) : null;
+  const emptyState = createButton ? (
+    <div className="neris-single-select-create-row">
       <p className="neris-incident-type-empty">No options match your search.</p>
-    );
+      {createButton}
+    </div>
+  ) : (
+    <p className="neris-incident-type-empty">No options match your search.</p>
+  );
   const filteredOptions = normalizedSearch
     ? options.filter(
         (option) =>
@@ -435,6 +438,10 @@ export function NerisFlatSingleOptionSelect({
           option.value.toLowerCase().includes(normalizedSearch),
       )
     : options;
+  const createAfterMatches =
+    createButton && !options.some((option) => option.label.trim().toLowerCase() === normalizedSearch) ? (
+      <div className="neris-single-select-create-row">{createButton}</div>
+    ) : null;
 
   useLayoutEffect(() => {
     if (!isOpen || !usePortal) return;
@@ -603,6 +610,7 @@ export function NerisFlatSingleOptionSelect({
                         </button>
                       );
                     })}
+                    {createAfterMatches}
                   </div>
                 ) : (
                   emptyState
@@ -684,6 +692,7 @@ export function NerisFlatSingleOptionSelect({
                       </button>
                     );
                   })}
+                  {createAfterMatches}
                 </div>
               ) : (
                 emptyState
