@@ -910,13 +910,16 @@ const DEFAULT_SCHEDULER_PERSONNEL_FIELD_WIDTHS: Record<SchedulerPersonnelGridFie
   station: 120,
   qualifications: 210,
 };
-const MIN_USER_TABLE_COLUMN_WIDTH = 120;
+const MIN_USER_TABLE_COLUMN_WIDTH = 80;
 const MAX_USER_TABLE_COLUMN_WIDTH = 440;
-const DEFAULT_USER_TABLE_COLUMN_WIDTHS: Record<UserTableColumnId, number> = {
-  name: 240,
-  username: 200,
-  userType: 180,
-};
+const USER_TABLE_COLUMN_IDS: UserTableColumnId[] = ["name", "username", "userType"];
+
+/** Width that just fits the longest value or header (about 7.4 px per character at the table font size). */
+function fitUserTableColumnWidth(values: string[], header: string, headerExtra = 34): number {
+  const longestValue = values.reduce((longest, value) => Math.max(longest, value.length), 0);
+  const width = Math.max(Math.ceil(longestValue * 7.4) + 26, Math.ceil(header.length * 7.4) + headerExtra);
+  return Math.min(MAX_USER_TABLE_COLUMN_WIDTH, Math.max(MIN_USER_TABLE_COLUMN_WIDTH, width));
+}
 const DEFAULT_ADDITIONAL_FIELDS: AdditionalFieldRecord[] = [
   { id: "support-info", fieldName: "Info", numberOfSlots: 12, rowsVisible: 1, maximumRows: 12, valueMode: "text", personnelOverride: false, segmentedModeEnabled: false, hidden: false, segmentDisplayIn: "none" },
   { id: "support-chief-on-call", fieldName: "Chief on Call", numberOfSlots: 12, rowsVisible: 1, maximumRows: 12, valueMode: "personnel", personnelOverride: true, segmentedModeEnabled: false, hidden: false, segmentDisplayIn: "none" },
@@ -1037,14 +1040,15 @@ function normalizeSchedulerPersonnelFieldWidths(
   return next;
 }
 
+/** Only widths a person dragged; other columns fit their content. */
 function normalizeUserTableColumnWidths(
   raw: unknown,
-): Record<UserTableColumnId, number> {
+): Partial<Record<UserTableColumnId, number>> {
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const next = { ...DEFAULT_USER_TABLE_COLUMN_WIDTHS };
-  (Object.keys(DEFAULT_USER_TABLE_COLUMN_WIDTHS) as UserTableColumnId[]).forEach((columnId) => {
+  const next: Partial<Record<UserTableColumnId, number>> = {};
+  USER_TABLE_COLUMN_IDS.forEach((columnId) => {
     const candidate = Number(source[columnId]);
-    if (Number.isFinite(candidate)) {
+    if (source[columnId] !== undefined && Number.isFinite(candidate)) {
       next[columnId] = Math.min(
         MAX_USER_TABLE_COLUMN_WIDTH,
         Math.max(MIN_USER_TABLE_COLUMN_WIDTH, candidate),
@@ -7253,10 +7257,10 @@ function DepartmentDetailsPage({
     ),
   );
   const [userTableColumnWidths, setUserTableColumnWidths] = useState<
-    Record<UserTableColumnId, number>
+    Partial<Record<UserTableColumnId, number>>
   >(() =>
     normalizeUserTableColumnWidths(
-      initialUserUiPreferences.userTableColumnWidths,
+      initialUserUiPreferences.userTableColumnWidthsV2,
     ),
   );
   const [apparatusFieldWidths, setApparatusFieldWidths] = useState<Record<ApparatusGridFieldId, number>>(
@@ -7559,9 +7563,7 @@ function DepartmentDetailsPage({
     activeUserTableResizeField.current = {
       fieldId,
       startX: event.clientX,
-      startWidth:
-        userTableColumnWidths[fieldId] ??
-        DEFAULT_USER_TABLE_COLUMN_WIDTHS[fieldId],
+      startWidth: userTableDisplayWidths[fieldId],
     };
     document.body.classList.add("resizing-dispatch-columns");
   };
@@ -7878,6 +7880,19 @@ function DepartmentDetailsPage({
       return fields.some((value) => value.includes(query));
     });
   }, [userRecords, userSearchQuery]);
+  const userTableDisplayWidths = useMemo(() => {
+    const emails = userRecords.map((user) => (user.id && personnelDetailsByUserId[user.id]?.email) || "—");
+    const phones = userRecords.map((user) => (user.id && formatPhone(personnelDetailsByUserId[user.id]?.phone)) || "—");
+    return {
+      name: userTableColumnWidths.name ?? fitUserTableColumnWidth(userRecords.map((user) => user.name), "Name", 44),
+      username: userTableColumnWidths.username ?? fitUserTableColumnWidth(userRecords.map((user) => user.username), "Username", 44),
+      userType: userTableColumnWidths.userType ?? fitUserTableColumnWidth(userRecords.map((user) => user.userType), "User Type", 44),
+      email: fitUserTableColumnWidth(emails, "Email"),
+      phone: fitUserTableColumnWidth(phones, "Mobile Phone"),
+      actions: 196,
+    };
+  }, [personnelDetailsByUserId, userRecords, userTableColumnWidths]);
+  const userTableTotalWidth = Object.values(userTableDisplayWidths).reduce((sum, width) => sum + width, 0);
   const sortedFilteredUserRows = useMemo(() => {
     const rows = [...filteredUserRows];
     rows.sort((left, right) => {
@@ -8207,7 +8222,7 @@ function DepartmentDetailsPage({
         );
         setUserTableColumnWidths(
           normalizeUserTableColumnWidths(
-            apiUserUiPreferences.userTableColumnWidths,
+            apiUserUiPreferences.userTableColumnWidthsV2,
           ),
         );
         setStationRecords(
@@ -9649,7 +9664,7 @@ function DepartmentDetailsPage({
         apparatusFieldOrder,
         schedulerApparatusFieldWidths,
         schedulerPersonnelFieldWidths,
-        userTableColumnWidths,
+        userTableColumnWidthsV2: userTableColumnWidths,
       },
     };
     // Omit userRecords from payload: auth lives in User table only (Wave 3), not in DepartmentDetails.payloadJson.
@@ -10543,14 +10558,14 @@ function DepartmentDetailsPage({
                       />
                     </div>
                     <div className="table-wrapper">
-                      <table className="user-edit-table">
+                      <table className="user-edit-table" style={{ width: `${userTableTotalWidth}px` }}>
                         <colgroup>
-                          <col style={{ width: `${userTableColumnWidths.name}px` }} />
-                          <col style={{ width: `${userTableColumnWidths.username}px` }} />
-                          <col style={{ width: `${userTableColumnWidths.userType}px` }} />
-                          <col style={{ width: "200px" }} />
-                          <col style={{ width: "130px" }} />
-                          <col style={{ width: "160px" }} />
+                          <col style={{ width: `${userTableDisplayWidths.name}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.username}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.userType}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.email}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.phone}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.actions}px` }} />
                         </colgroup>
                         <thead>
                           <tr>
