@@ -1,0 +1,60 @@
+import type { GroupRecord } from "../api/groups";
+
+/** Plain-language help text shown under each permission on the Access page. Keys match server/auth/accessCatalog.mjs. */
+export const ACCESS_DESCRIPTIONS: Record<string, string> = {
+  "users.manage": "Add, edit, and remove user accounts in Personnel Management, and see the account audit log.",
+  "settings.department": "Save department settings (Setup/Configuration and other Admin Functions screens) and open this Access page.",
+  "groups.manage": "Create, rename, and delete groups, and set what each group is allowed or denied.",
+  "incidents.view": "Open Incidents / Mapping and see incident lists and details.",
+  "incidents.create": "Create a new incident by hand or edit an existing incident's details.",
+  "incidents.delete": "Delete an incident permanently.",
+  "reports.edit": "Fill in and save NERIS report drafts.",
+  "neris.export": "Send a finished NERIS report to the national NERIS system.",
+  "neris.settings": "Change NERIS Reporting and NERIS Configuration settings.",
+  "neris.debug": "Use the NERIS debug and test tools.",
+  "billing.view": "See Fire Recovery billing screens and statuses.",
+  "billing.submit": "Send a NERIS report to Fire Recovery for billing.",
+  "billing.settings": "Change Fire Recovery billing identifiers and rules.",
+  "cad.rules": "Change Dispatch Parsing Settings and CAD automation rules.",
+  "cad.emails.view": "Read the raw CAD dispatch emails the department receives.",
+  "schedule.edit": "Change shift assignments on the personnel schedule.",
+  "maintenance.submit": "Report a problem or submit a maintenance request for apparatus or equipment.",
+  "maintenance.manage": "Edit Maintenance Logs and Equipment Maintenance records, maintenance types, vendors, and PM schedules.",
+  "maps.manage": "Add and edit map markers and geofences.",
+  "displays.manage": "Manage station TV display boards, announcements, and call takeover settings.",
+  "inventory.complete": "Fill out and submit assigned checklists.",
+  "inventory.manage": "Build checklist templates, assignments, and kits.",
+  "policies.acknowledge": "Read and acknowledge assigned policies and DTBs.",
+  "policies.manage": "Write, publish, and assign policies and DTBs.",
+  "prevention.manage": "Add and edit properties, pre-plans, and fire prevention inspections.",
+  "timesheets.submit": "Enter and submit time entries.",
+  "timesheets.approve": "Approve or return submitted timesheets.",
+  "pay.view": "See wages and pay totals.",
+  "ems.write": "Open, create, and edit EMS patient care reports.",
+  "ems.review": "Review, lock, unlock, and delete EMS reports.",
+  "ems.manage": "Change EMS settings, pick lists, and the crew roster.",
+};
+
+export const ROLE_LABELS: Record<string, string> = {
+  user: "User",
+  subadmin: "Subadmin",
+  admin: "Admin",
+  superadmin: "Superadmin",
+};
+
+export type Effect = "" | "allow" | "deny";
+
+export function asEffect(value: string): Effect {
+  return value === "allow" || value === "deny" ? value : "";
+}
+
+export function groupEffectFor(group: GroupRecord, permission: string): Effect {
+  return asEffect(group.grants.find((grant) => grant.permission === permission)?.effect ?? "");
+}
+
+export const ACCESS_KIND_LABELS: Record<string, string> = {
+  "page-view": "Page – View",
+  "page-edit": "Page – Edit",
+  action: "Action",
+  feature: "Feature",
+};
