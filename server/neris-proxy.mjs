@@ -3727,6 +3727,99 @@ app.get("/api/cad/emails", async (request, response) => {
   }
 });
 
+// Re-run message + incident parsing for one stored email and refresh the Raw Email notice.
+app.post("/api/cad/emails/:id/reprocess", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(401).json({ ok: false, message: "Tenant required." });
+      return;
+    }
+    const id = trimValue(request.params?.id);
+    if (!id) {
+      response.status(400).json({ ok: false, message: "Email id is required." });
+      return;
+    }
+    const row = await prisma.cadEmailIngest.findFirst({
+      where: { id, tenantId },
+      select: {
+        id: true,
+        fromAddress: true,
+        toAddress: true,
+        rawBody: true,
+        headersJson: true,
+        parsedMessageText: true,
+        createdAt: true,
+      },
+    });
+    if (!row) {
+      response.status(404).json({ ok: false, message: "That CAD email was not found." });
+      return;
+    }
+
+    let ingestResult = { status: "stored", message: "" };
+    try {
+      await cadIngestApplyMessagePipeline(tenantId, row.rawBody, row.id);
+    } catch (msgErr) {
+      console.error("[CAD reprocess] message pipeline error:", msgErr);
+      ingestResult = {
+        status: "failed",
+        message: publicErrorMessage(msgErr, "The email was saved but the message could not be read."),
+      };
+    }
+    try {
+      const auto = await cadIngestApplyIncidentAutomation(tenantId, row.rawBody);
+      if (auto?.status === "failed" || (auto?.status === "warning" && ingestResult.status !== "failed")) {
+        ingestResult = auto;
+      } else if (auto?.message && !ingestResult.message) {
+        ingestResult = auto;
+      }
+    } catch (autoErr) {
+      console.error("[CAD reprocess] incident automation error:", autoErr);
+      ingestResult = {
+        status: "failed",
+        message: publicErrorMessage(autoErr, "The email was saved but the incident was not updated."),
+      };
+    }
+    await stampCadIngestResult(row.id, ingestResult.status, ingestResult.message);
+
+    const updated = await prisma.cadEmailIngest.findFirst({
+      where: { id: row.id, tenantId },
+      select: {
+        id: true,
+        fromAddress: true,
+        toAddress: true,
+        rawBody: true,
+        headersJson: true,
+        parsedMessageText: true,
+        createdAt: true,
+      },
+    });
+    response.json({
+      ok: true,
+      data: {
+        id: updated.id,
+        fromAddress: updated.fromAddress ?? "",
+        toAddress: updated.toAddress ?? "",
+        rawBody: updated.rawBody ?? "",
+        headersJson: updated.headersJson ?? null,
+        parsedMessageText: updated.parsedMessageText ?? "",
+        createdAt:
+          updated.createdAt instanceof Date
+            ? updated.createdAt.toISOString()
+            : String(updated.createdAt ?? ""),
+      },
+      message: ingestResult.message || "",
+      status: ingestResult.status || "stored",
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Failed to reprocess CAD email."),
+    });
+  }
+});
+
 app.post("/api/cad/incident-number-chart/apply", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;
