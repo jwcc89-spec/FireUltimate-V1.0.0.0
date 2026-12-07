@@ -1,0 +1,227 @@
+import { useEffect, useMemo, useState } from "react";
+import { X } from "lucide-react";
+import { NerisFlatSingleOptionSelect } from "../NerisFlatSelects";
+import { saveGroupPermission, type GroupPerson, type GroupRecord } from "../api/groups";
+import { savePersonGrant, type AccessCatalogRow, type PersonGrant } from "../api/access";
+import { errorText } from "../pages/maintenance/maintenanceUtils";
+import { ACCESS_DESCRIPTIONS, ROLE_LABELS, asEffect, groupEffectFor, type Effect } from "./accessDescriptions";
+
+const EFFECT_OPTIONS = [
+  { value: "", label: "Inherited" },
+  { value: "allow", label: "Allow" },
+  { value: "deny", label: "Deny" },
+];
+const ADD_EFFECT_OPTIONS = EFFECT_OPTIONS.slice(1);
+
+export function AccessGrantDrawer({
+  row,
+  groups,
+  people,
+  personGrants,
+  canGrantGroups,
+  onClose,
+  onChanged,
+}: {
+  row: AccessCatalogRow;
+  /** null when this account cannot open Manage Groups. */
+  groups: GroupRecord[] | null;
+  people: GroupPerson[];
+  /** null when this account is not a department superadmin. */
+  personGrants: PersonGrant[] | null;
+  canGrantGroups: boolean;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+}) {
+  const [savingKey, setSavingKey] = useState("");
+  const [error, setError] = useState("");
+  const [newPersonId, setNewPersonId] = useState("");
+  const [newPersonEffect, setNewPersonEffect] = useState<Effect>("allow");
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const peopleById = useMemo(() => new Map(people.map((person) => [person.userId, person])), [people]);
+  const personRows = useMemo(
+    () =>
+      (personGrants ?? [])
+        .filter((grant) => grant.permission === row.key && grant.userId)
+        .map((grant) => ({ grant, person: peopleById.get(grant.userId) }))
+        .sort((left, right) =>
+          (left.person?.fullName ?? "").localeCompare(right.person?.fullName ?? "", undefined, { sensitivity: "base" }),
+        ),
+    [peopleById, personGrants, row.key],
+  );
+  const personOptions = useMemo(() => {
+    const taken = new Set(personRows.map((entry) => entry.grant.userId));
+    return people
+      .filter((person) => !taken.has(person.userId))
+      .map((person) => ({ value: person.userId, label: `${person.fullName} (${person.username})` }));
+  }, [people, personRows]);
+
+  const run = (key: string, action: () => Promise<void>, fallback: string) => {
+    setSavingKey(key);
+    setError("");
+    void action()
+      .then(onChanged)
+      .catch((saveError) => setError(errorText(saveError, fallback)))
+      .finally(() => setSavingKey(""));
+  };
+
+  const setGroupEffect = (group: GroupRecord, effect: string) =>
+    run(`group-${group.id}`, () => saveGroupPermission(group.id, row.key, asEffect(effect)), "Could not save this group override.");
+
+  const setPersonEffect = (userId: string, effect: Effect) =>
+    run(`person-${userId}`, () => savePersonGrant(row.key, userId, effect), "Could not save this person override.");
+
+  const addPerson = () => {
+    if (!newPersonId) return;
+    const userId = newPersonId;
+    run(
+      "person-new",
+      async () => {
+        await savePersonGrant(row.key, userId, newPersonEffect);
+        setNewPersonId("");
+      },
+      "Could not add this person override.",
+    );
+  };
+
+  return (
+    <div className="ems-drawer-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <aside className="ems-drawer" role="dialog" aria-label={`Groups and people for ${row.label}`}>
+        <header className="ems-drawer-header">
+          <div>
+            <h2>{row.label}</h2>
+            <p>{ACCESS_DESCRIPTIONS[row.key] ?? row.section}</p>
+          </div>
+          <button type="button" className="ems-icon-button" aria-label="Close" onClick={onClose}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="ems-drawer-body">
+          <section className="ems-drawer-section">
+            <h3>Role minimum</h3>
+            <p className="field-hint">
+              {ROLE_LABELS[row.minimumRole] ?? row.minimumRole} and above, unless a group or person override below
+              says otherwise. Person overrides win over group overrides; a group Deny wins over a group Allow.
+              Superadmins always have access.
+            </p>
+          </section>
+
+          <section className="ems-drawer-section">
+            <h3>Group overrides</h3>
+            {groups === null ? (
+              <p className="field-hint">You do not have access to Manage Groups.</p>
+            ) : groups.length === 0 ? (
+              <p className="field-hint">No groups yet. Create groups in Admin Functions &gt; Manage Groups.</p>
+            ) : (
+              <>
+                {!canGrantGroups ? (
+                  <p className="field-hint">You can only set group overrides for permissions you hold yourself.</p>
+                ) : null}
+                <div className="access-grant-list">
+                  {groups.map((group) => (
+                    <div key={group.id} className="access-grant-row">
+                      <div>
+                        <strong>{group.name}</strong>
+                        <span className="field-hint">
+                          {group.members.length} {group.members.length === 1 ? "member" : "members"}
+                        </span>
+                      </div>
+                      <NerisFlatSingleOptionSelect
+                        inputId={`access-group-${row.key}-${group.id}`}
+                        value={groupEffectFor(group, row.key)}
+                        options={EFFECT_OPTIONS}
+                        usePortal
+                        disabled={!canGrantGroups || savingKey !== ""}
+                        onChange={(next) => setGroupEffect(group, next)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+
+          <section className="ems-drawer-section">
+            <h3>Person overrides</h3>
+            {personGrants === null ? (
+              <p className="field-hint">Only a department superadmin can set overrides for a single person.</p>
+            ) : (
+              <>
+                {personRows.length === 0 ? <p className="field-hint">No person overrides.</p> : null}
+                <div className="access-grant-list">
+                  {personRows.map(({ grant, person }) => (
+                    <div key={grant.id} className="access-grant-row">
+                      <div>
+                        <strong>{person?.fullName ?? "Unknown account"}</strong>
+                        <span className="field-hint">{person?.username ?? grant.userId}</span>
+                      </div>
+                      <div className="access-grant-row-actions">
+                        <NerisFlatSingleOptionSelect
+                          inputId={`access-person-${row.key}-${grant.userId}`}
+                          value={grant.effect}
+                          options={ADD_EFFECT_OPTIONS}
+                          usePortal
+                          disabled={savingKey !== ""}
+                          onChange={(next) => setPersonEffect(grant.userId, asEffect(next))}
+                        />
+                        <button
+                          type="button"
+                          className="secondary-button compact-button"
+                          disabled={savingKey !== ""}
+                          onClick={() => setPersonEffect(grant.userId, "")}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="access-grant-add">
+                  <NerisFlatSingleOptionSelect
+                    inputId={`access-person-new-${row.key}`}
+                    value={newPersonId}
+                    options={personOptions}
+                    placeholder={personOptions.length ? "Select a person" : "Everyone already has an override"}
+                    usePortal
+                    disabled={savingKey !== ""}
+                    onChange={setNewPersonId}
+                  />
+                  <NerisFlatSingleOptionSelect
+                    inputId={`access-person-new-effect-${row.key}`}
+                    value={newPersonEffect}
+                    options={ADD_EFFECT_OPTIONS}
+                    usePortal
+                    disabled={savingKey !== ""}
+                    onChange={(next) => setNewPersonEffect(asEffect(next) || "allow")}
+                  />
+                  <button
+                    type="button"
+                    className="primary-button compact-button"
+                    disabled={!newPersonId || savingKey !== ""}
+                    onClick={addPerson}
+                  >
+                    Add
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+          {error ? <p className="field-error">{error}</p> : null}
+        </div>
+        <footer className="ems-drawer-footer">
+          <span className="field-hint">{savingKey ? "Saving..." : "Changes save right away."}</span>
+          <button type="button" className="secondary-button compact-button" onClick={onClose}>
+            Close
+          </button>
+        </footer>
+      </aside>
+    </div>
+  );
+}

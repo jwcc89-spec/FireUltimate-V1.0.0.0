@@ -13410,3 +13410,255 @@ body.ems-ehr-open .page-content {
   background-color: #fef2f2;
   color: #991b1b;
 }
+
+/* Access page (Stage 4): section list on the left, collapsible section cards on the right. */
+.access-settings {
+  display: grid;
+  gap: 0.75rem;
+  container-type: inline-size;
+}
+
+.access-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.access-nav {
+  position: sticky;
+  top: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.access-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.access-search {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background-color: #f8fafc;
+  padding: 0 0.6rem;
+  color: #64748b;
+}
+
+.access-search:focus-within {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+  background-color: #ffffff;
+}
+
+.settings-form .access-search input {
+  border: 0;
+  background: transparent;
+  padding: 0.5rem 0;
+  box-shadow: none;
+}
+
+.access-nav-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+  text-align: left;
+  cursor: pointer;
+}
+
+.access-nav-item:hover:not(:disabled) {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.access-nav-item.active {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.access-nav-item:disabled {
+  color: #94a3b8;
+  cursor: default;
+}
+
+.access-nav-count {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+  background-color: #f1f5f9;
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+}
+
+.access-cards {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.access-section-card {
+  border: 1px solid #d5dce6;
+  border-radius: 12px;
+  background-color: #ffffff;
+  scroll-margin-top: 0.75rem;
+}
+
+.access-section-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  padding: 0.7rem 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.access-section-header:hover {
+  background-color: #f8fafc;
+}
+
+.access-section-rows {
+  display: grid;
+  border-top: 1px solid #eef1f5;
+  padding: 0.25rem 0.85rem 0.6rem;
+}
+
+.access-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.access-row:last-child {
+  border-bottom: 0;
+}
+
+.access-row-text {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.84rem;
+  color: #0f172a;
+}
+
+.access-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.access-kind-chip {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #475569;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+}
+
+.access-row-meta {
+  font-size: 0.72rem;
+  color: #92400e;
+}
+
+.access-row-controls {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: stretch;
+}
+
+.access-grants-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.access-grant-list {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+
+.access-grant-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 220px);
+  gap: 0.6rem;
+  align-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.84rem;
+}
+
+.access-grant-row > div:first-child {
+  display: grid;
+}
+
+.access-grant-row-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.access-grant-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+@container (max-width: 820px) {
+  .access-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .access-nav {
+    position: static;
+  }
+
+  .access-nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .access-nav-item {
+    width: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: 0.25rem 0.6rem;
+  }
+}
+
+@container (max-width: 560px) {
+  .access-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
