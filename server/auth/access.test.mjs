@@ -115,6 +115,7 @@ test("baseline access snapshot matches current role policy with no grants", asyn
       "maps.manage",
       "neris.export",
       "neris.settings",
+      "notifications.manage",
       "pay.view",
       "policies.acknowledge",
       "policies.manage",

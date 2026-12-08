@@ -159,6 +159,9 @@ import { PoliciesHomePage } from "./pages/policies/PoliciesHomePage";
 import { PolicyBuilderPage } from "./pages/policies/PolicyBuilderPage";
 import { PolicyLibraryPage } from "./pages/policies/PolicyLibraryPage";
 import { GroupsPage } from "./pages/groups/GroupsPage";
+import { NotificationBell } from "./pages/notifications/NotificationBell";
+import { NotificationRulesPage } from "./pages/notifications/NotificationRulesPage";
+import { NotificationSettingsPage } from "./pages/notifications/NotificationSettingsPage";
 import { getMyGroups } from "./api/groups";
 import { InspectionsPage as FireInspectionsPage } from "./pages/prevention/InspectionsPage";
 import { PrePlansPage } from "./pages/prevention/PrePlansPage";
@@ -739,6 +742,7 @@ interface DepartmentCollectionDefinition {
 
 const SESSION_STORAGE_KEY = "fire-ultimate-session";
 const MANAGE_GROUPS_PATH = "/admin-functions/manage-groups";
+const NOTIFICATION_RULES_PATH = "/admin-functions/notifications";
 const PERSONNEL_MANAGEMENT_PATH = "/admin-functions/personnel-management";
 const PERSONNEL_ACCESS_PATH = `${PERSONNEL_MANAGEMENT_PATH}/access-restrictions`;
 const DISPLAY_CARD_STORAGE_KEY = "fire-ultimate-display-cards";
@@ -3516,6 +3520,9 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
     if (path === "/settings/profile") {
       return { primary: "Settings", secondary: "Profile Management" };
     }
+    if (path === "/settings/notifications") {
+      return { primary: "Settings", secondary: "Notifications" };
+    }
     if (path === "/settings/display") {
       return { primary: "Settings", secondary: "Edit My Display" };
     }
@@ -3868,11 +3875,8 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
           </div>
 
           <div className="topbar-right">
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Alerts"
-              onClick={() => {
+            <NotificationBell
+              onOpenDashboardAlerts={() => {
                 if (normalizePath(location.pathname) === "/dashboard") {
                   document.getElementById("dashboard-alerts")?.scrollIntoView({
                     behavior: "smooth",
@@ -3882,9 +3886,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                 }
                 navigate("/dashboard", { state: { focusAlerts: true } });
               }}
-            >
-              <Bell size={16} />
-            </button>
+            />
 
             <EditAccessToggle />
 
@@ -3920,6 +3922,14 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                   >
                     <UserRound size={15} />
                     <span>Profile Management</span>
+                  </NavLink>
+                  <NavLink
+                    to="/settings/notifications"
+                    className="settings-dropdown-item"
+                    onClick={() => setSettingsOpen(false)}
+                  >
+                    <Bell size={15} />
+                    <span>Notifications</span>
                   </NavLink>
                   <NavLink
                     to="/settings/display"
@@ -14726,6 +14736,8 @@ function RouteResolver({
     content = <Navigate to="/dashboard" replace />;
   } else if (path === "/settings/profile") {
     content = <ProfileManagementPage username={username} />;
+  } else if (path === "/settings/notifications") {
+    content = <NotificationSettingsPage />;
   } else if (path === "/settings/display") {
     content = <EditDisplayPage />;
   } else if (path === "/access-denied") {
@@ -14947,6 +14959,8 @@ function RouteResolver({
     content = <DepartmentDetailsPage mode="personnelManagement" showAccessPanel={path === PERSONNEL_ACCESS_PATH} />;
   } else if (path === MANAGE_GROUPS_PATH) {
     content = <GroupsPage role={role} />;
+  } else if (path === NOTIFICATION_RULES_PATH) {
+    content = <NotificationRulesPage />;
   } else if (path === "/personnel/schedule") {
     if (!isAdminOrHigher(role) && !readSchedulerEnabledFromDraft()) {
       content = <Navigate to="/dashboard" replace />;

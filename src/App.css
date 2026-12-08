@@ -13903,3 +13903,30 @@ body.ems-ehr-open .page-content {
   background: #f1f5f9;
   border-color: #94a3b8;
 }
+
+/* Notifications bell (Stage 7) */
+.icon-button { position: relative; }
+.notification-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.68rem;
+  line-height: 16px;
+  text-align: center;
+}
+.notification-dropdown {
+  width: min(360px, 90vw);
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.notification-item { text-align: left; }
+.notification-unread { background: #eff6ff; }
+.notification-body { display: block; white-space: pre-line; color: #64748b; }
+.notification-empty { padding: 0.5rem 0.75rem; }
+.notification-footer { display: grid; border-top: 1px solid #e2e8f0; padding-top: 0.2rem; }

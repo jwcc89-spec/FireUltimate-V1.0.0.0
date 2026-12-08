@@ -5,6 +5,7 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "users.manage": "Add, edit, and remove user accounts in Personnel Management, and see the account audit log.",
   "settings.department": "Save department settings (Setup/Configuration and other Admin Functions screens) and open this Access page.",
   "groups.manage": "Create, rename, and delete groups, and set what each group is allowed or denied.",
+  "notifications.manage": "Choose which groups get each alert, set quiet hours, and see the outgoing message list.",
   "incidents.view": "Open Incidents / Mapping and see incident lists and details.",
   "incidents.create": "Create a new incident by hand or edit an existing incident's details.",
   "incidents.delete": "Delete an incident permanently.",

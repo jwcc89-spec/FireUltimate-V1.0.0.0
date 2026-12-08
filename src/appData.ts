@@ -634,6 +634,15 @@ export const MAIN_MENUS: MainMenu[] = [
         adminOnly: true,
       },
       {
+        label: "Notifications",
+        path: "/admin-functions/notifications",
+        accessKey: "page.notificationRules.view",
+        editKey: "notifications.manage",
+        summary: "Turn alerts on for groups and set quiet hours.",
+        isBuilt: true,
+        adminOnly: true,
+      },
+      {
         label: "Expiration Tracker",
         path: "/admin-functions/expiration-tracker",
         accessKey: "page.expirationTracker.view",

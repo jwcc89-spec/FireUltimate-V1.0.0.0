@@ -96,6 +96,7 @@ import {
 import { isKellyDayForPerson } from "./trades/kellyDays.mjs";
 import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
 import { renamePersonnelEverywhere } from "./personnelRename.mjs";
+import { startOutboxWorker } from "./notifications/outboxWorker.mjs";
 
 let databaseUrl = trimValue(process.env.DATABASE_URL);
 
@@ -9645,6 +9646,7 @@ app.use((error, request, response, next) => {
 });
 
 if (invokedDirectly) {
+  startOutboxWorker(prisma);
   app.listen(config.proxyPort, () => {
     console.log(`NERIS proxy listening on http://localhost:${config.proxyPort}`);
     console.log(`NERIS base URL: ${config.baseUrl}`);

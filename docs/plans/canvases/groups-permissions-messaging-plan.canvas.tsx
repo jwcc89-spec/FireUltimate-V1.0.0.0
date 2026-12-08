@@ -99,10 +99,10 @@ const stages: StageDef[] = [
     id: "notify", name: "Notifications — bell, email, text, and automatic alerts",
     summary: "Admins turn an alert on for groups; each member picks in-app, email, and text in Settings > Notifications. Sending happens in the background so saves never slow down or fail.",
     steps: [
-      { n: "7", title: "Notifications core (in-app and email)", status: "Next",
+      { n: "7", title: "Notifications core (in-app and email)", status: "Updated",
         problem: "Nothing in the app sends email or keeps per-person alerts.",
         why: "Example: an admin turns on 'New Maintenance' for the Maintenance group, so Tim sees it in his settings and checks Email.",
-        fix: "Migration 20261204100000_add_notifications (NotificationRule, NotificationRuleTarget, NotificationPreference, NotificationSettings, Notification, OutboundMessage). server/notifications/events.mjs (event list), dispatch.mjs notifyEvent() called after the save commits, inside try/catch, recipients = rule groups + direct people minus the actor. outboxWorker.mjs every 15 s with FOR UPDATE SKIP LOCKED, 3 tries. emailProvider.mjs calls Resend with fetch. MESSAGING_MODE=log only records. Bell in the top bar (60 s refresh). New page Settings > Notifications (/settings/notifications): only alerts the person can receive, In-app/Email/Text checkboxes, 'Not a replacement for dispatch paging'. New admin module Notifications (rules per event, target groups, allow during quiet hours).",
+        fix: "As built Dec 7 night: migration renamed 20261207220000_add_notifications so it sorts after the latest deployed migration. Maintenance alerts are live (new, Out of Service, completed, assigned); the other events in the list below arrive with their own modules. Text is shown but disabled until Stage 8; MESSAGING_MODE defaults to log. Admin page: Admin Functions > Notifications. Planned: Migration 20261204100000_add_notifications (NotificationRule, NotificationRuleTarget, NotificationPreference, NotificationSettings, Notification, OutboundMessage). server/notifications/events.mjs (event list), dispatch.mjs notifyEvent() called after the save commits, inside try/catch, recipients = rule groups + direct people minus the actor. outboxWorker.mjs every 15 s with FOR UPDATE SKIP LOCKED, 3 tries. emailProvider.mjs calls Resend with fetch. MESSAGING_MODE=log only records. Bell in the top bar (60 s refresh). New page Settings > Notifications (/settings/notifications): only alerts the person can receive, In-app/Email/Text checkboxes, 'Not a replacement for dispatch paging'. New admin module Notifications (rules per event, target groups, allow during quiet hours).",
         files: ["prisma/schema.prisma + migration", "server/notifications/*.mjs (new) + tests", "server/modules/notifications.mjs (new)", "server/neris-proxy.mjs (start worker next to app.listen)", "src/App.tsx ShellLayout bell, top-bar menu link", "src/pages/notifications/NotificationRulesPage.tsx, NotificationSettingsPage.tsx (new)"],
         who: "Agent; operator applies the migration.",
         agent: "Claude Opus for dispatcher, worker, outbox. Composer for bell and pages.",
@@ -182,7 +182,7 @@ const moduleMap: string[][] = [
 const tables: string[][] = [
   ["20261202100000_add_personnel_details", "PersonnelDetails", "Stage 1"],
   ["20261203100000_add_groups_access", "Group, GroupMember, AccessGrant", "Stage 2"],
-  ["20261204100000_add_notifications", "NotificationRule, NotificationRuleTarget, NotificationPreference, NotificationSettings, Notification, OutboundMessage", "Stage 7"],
+  ["20261207220000_add_notifications", "NotificationRule, NotificationRuleTarget, NotificationPreference, NotificationSettings, Notification, OutboundMessage", "Stage 7"],
   ["20261205100000_add_messaging_settings", "TenantMessagingSettings, PhoneVerification", "Stage 8"],
   ["20261206100000_add_conversations", "Conversation, ConversationGroup, ConversationParticipant, ConversationMessage", "Stage 10"],
 ];
@@ -233,7 +233,6 @@ const stillOpen: string[][] = [
   ["Audit rows for group create/rename/delete and membership changes", "Later"],
   ["Rename 'Access/Restrictions' to 'Access/Permissions'?", "Stage 4"],
   ["Separate settings.<module> keys, so someone can change a module's settings without managing its records? Needs a server permission change (approval).", "Later"],
-  ["The Schedule page keeps its own gear next to the new top-bar gear. Remove the page gear?", "Operator"],
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
   ["Include the address in incident texts?", "Stage 9"],
@@ -420,7 +419,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Dec 7 night Chicago · Stages 0–6b passed on staging; Stage 7 next (migration approval first)</Text>
+        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Dec 7 night Chicago · Stages 0–6b passed on staging; Stage 7 built, staging click check next (apply migration 20261207220000_add_notifications first)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">

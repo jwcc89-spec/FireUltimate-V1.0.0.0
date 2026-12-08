@@ -3,6 +3,7 @@
  * Reads are open to any signed-in member of the department. Writes are mapped in permissionForRequest;
  * closing, reopening or changing someone else's record also needs maintenance.manage (checked here).
  */
+import { notifyMaintenanceSaved } from "../notifications/maintenanceAlerts.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_MAINTENANCE_TYPES } from "./maintenanceDefaults.mjs";
 import {
@@ -595,6 +596,7 @@ function registerRecordRoutes(app, prisma) {
           if (!isUniqueViolation(error) || attempt === 2) throw error;
         }
       }
+      await notifyMaintenanceSaved(prisma, request, { before: null, after: created });
       const parts = await loadRecordParts(prisma, tenantId, created.id);
       response.status(201).json({ ok: true, data: { ...serializeRecord(created, { includeDetail: true }), comments: [], parts } });
     } catch (error) {
@@ -747,6 +749,7 @@ function registerRecordRoutes(app, prisma) {
         });
         return tx.maintenanceRecord.findFirst({ where: { id: existing.id, tenantId }, include: RECORD_INCLUDE });
       });
+      await notifyMaintenanceSaved(prisma, request, { before: existing, after: updated });
       const comments = await loadCommentsFor(prisma, tenantId, existing.id);
       const parts = await loadRecordParts(prisma, tenantId, existing.id);
       response.json({ ok: true, data: { ...serializeRecord(updated, { includeDetail: true }), comments, parts } });

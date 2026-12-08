@@ -41,6 +41,12 @@ model Tenant {
   groups                      Group[]
   groupMembers                GroupMember[]
   accessGrants                AccessGrant[]
+  notificationRules           NotificationRule[]
+  notificationRuleTargets     NotificationRuleTarget[]
+  notificationPreferences     NotificationPreference[]
+  notificationSettings        NotificationSettings?
+  notifications               Notification[]
+  outboundMessages            OutboundMessage[]
   comments                    Comment[]
   maintenanceRecords          MaintenanceRecord[]
   maintenanceTypes            MaintenanceType[]
@@ -1030,6 +1036,8 @@ model User {
   personnelDetails PersonnelDetails?
   groupMembers     GroupMember[]
   accessGrants     AccessGrant[]
+  notificationPreferences NotificationPreference[]
+  notifications    Notification[]
 
   @@unique([tenantId, username])
   @@index([tenantId])
@@ -1050,6 +1058,7 @@ model Group {
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   members      GroupMember[]
   accessGrants AccessGrant[]
+  notificationTargets NotificationRuleTarget[]
 
   @@index([tenantId])
   @@index([tenantId, name])
@@ -1441,4 +1450,112 @@ model EmsAgencySettings {
   updatedBy   String   @default("")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+/// Which groups or people get an alert for one event. One rule per (tenant, event).
+model NotificationRule {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  eventKey              String
+  enabled               Boolean  @default(true)
+  allowDuringQuietHours Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  createdBy             String   @default("")
+  updatedBy             String   @default("")
+
+  tenant  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  targets NotificationRuleTarget[]
+
+  @@unique([tenantId, eventKey])
+  @@index([tenantId])
+}
+
+/// A group (or one person) a rule sends to. Exactly one of groupId or userId is set.
+model NotificationRuleTarget {
+  id       String  @id @default(cuid())
+  tenantId String
+  ruleId   String
+  groupId  String?
+  userId   String?
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rule   NotificationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  group  Group?           @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([ruleId])
+}
+
+/// One person's channel choices for one event. No row means the default (in-app and email on, text off).
+model NotificationPreference {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  eventKey  String
+  inApp     Boolean  @default(true)
+  email     Boolean  @default(true)
+  sms       Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId, eventKey])
+  @@index([tenantId])
+}
+
+/// Department-wide notification options. Times are 24-hour HH:MM in the department time zone.
+model NotificationSettings {
+  id              String   @id @default(cuid())
+  tenantId        String   @unique
+  quietHoursOn    Boolean  @default(false)
+  quietHoursStart String   @default("22:00")
+  quietHoursEnd   String   @default("06:00")
+  timeZone        String   @default("America/Chicago")
+  updatedAt       DateTime @updatedAt
+  updatedBy       String   @default("")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+/// The bell list. One row per person per alert.
+model Notification {
+  id        String    @id @default(cuid())
+  tenantId  String
+  userId    String
+  eventKey  String
+  title     String
+  body      String    @default("")
+  linkPath  String    @default("")
+  urgent    Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, createdAt])
+}
+
+/// Email (and later text) waiting to be sent. Never holds a password or secret.
+model OutboundMessage {
+  id            String    @id @default(cuid())
+  tenantId      String
+  userId        String?
+  channel       String
+  toAddress     String
+  subject       String    @default("")
+  body          String    @default("")
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  lastError     String    @default("")
+  nextAttemptAt DateTime  @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([status, nextAttemptAt])
 }

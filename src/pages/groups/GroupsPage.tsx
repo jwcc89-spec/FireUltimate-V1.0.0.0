@@ -434,7 +434,7 @@ export function GroupsPage({ role }: { role: UserRole }) {
 
               {tab === "notifications" ? (
                 <p className="field-hint">
-                  Notifications are read-only in Stage 3. Stage 7 adds per-group alert rules and channel settings.
+                  Choose which alerts this group receives in Admin Functions &gt; Notifications. Each member picks In-app and Email in Settings &gt; Notifications.
                 </p>
               ) : null}
             </>

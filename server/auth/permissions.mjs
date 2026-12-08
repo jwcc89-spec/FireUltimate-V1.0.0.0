@@ -51,6 +51,8 @@ export function permissionForRequest(method, path, body) {
   if ((verb === "GET" || verb === "PUT") && route === "/api/access/grants") return "settings.department";
   if (verb === "GET" && route === "/api/access/who") return "settings.department";
   if (verb === "GET" && route === "/api/account-audit") return "users.manage";
+  // The bell and each person's own channel choices are open to any signed-in member (filtered to that person).
+  if (/^\/api\/notifications\/(rules(\/[^/]+)?|settings|outbox)$/.test(route)) return "notifications.manage";
   if (verb === "GET" && route === "/api/groups") return "groups.manage";
   if (verb === "POST" && route === "/api/groups") return "groups.manage";
   if (verb === "PATCH" && /^\/api\/groups\/[^/]+$/.test(route)) return "groups.manage";

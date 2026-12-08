@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-07 night (America/Chicago) — Stage 6b click check passed.
+Updated: 2026-12-07 night (America/Chicago) — Stage 7 built; staging click check next.
 
 ---
 
@@ -14,7 +14,8 @@ Updated: 2026-12-07 night (America/Chicago) — Stage 6b click check passed.
 
 ## Staging tip
 - Stages 0–6b are on staging. Operator confirmed the Stage 6b click check (2026-12-07 night).
-- **Next:** Stage 7 notifications. Do not start the migration until the operator approves it. Migration `20261204100000_add_notifications` must be applied in staging Neon before that code is merged.
+- **Next:** Stage 7 staging click check. Operator must apply migration `20261207220000_add_notifications` (renamed from 20261204100000) in staging Neon BEFORE the Render deploy of this code. Then Stage 8 (texting).
+- Stage 7 built: maintenance alerts live (new, Out of Service, completed, assigned); bell, Settings > Notifications, Admin Functions > Notifications. Schedule page gear removed. Session note: `sessions/2026-12-07-stage7-notifications.md`.
 - Session note: `sessions/2026-12-07-stage6b-settings-gears.md`. Close-out: `sessions/2026-12-07-stage6b-click-check-passed.md`.
 
 ## Active plan
@@ -46,8 +47,7 @@ Updated: 2026-12-07 night (America/Chicago) — Stage 6b click check passed.
 - UI pattern dictionary / NERIS form patterns: `cursoragent-context.md` §6 when changing those controls.
 
 ## Open decisions / Later
-- Stage 7 notifications (migration approval).
-- Remove Schedule page's own gear now that the top bar has one? (operator).
+- Other alert events (inspection, checklist, incident, trades, policy, message, PM due) wire in with their modules.
 - Custom user types: Access/Restrictions vs Groups (operator).
 - EMS E0–E2 migration + remaining EHR work: queued behind groups plan unless reprioritized (see archive).
 - Parked schema items (Units profile, etc.): see archive.
