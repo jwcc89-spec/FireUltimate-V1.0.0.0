@@ -4,6 +4,7 @@ import {
   KANCOMM_FIXTURE_DUPLICATE,
   KANCOMM_FIXTURE_JAMMED,
   KANCOMM_FIXTURE_SPACED,
+  KANCOMM_FIXTURE_SUBTYPE,
   KANCOMM_FIXTURE_WITH_NOTES,
 } from "./kancommFixtures.ts";
 import {
@@ -89,4 +90,22 @@ describe("parseKancommDispatch", () => {
       "11:55:14 mfollowell - zone 993 general\n11:55:44 mfollowell - kh: 8155074944\n11:55:53 mfollowell - no contact made",
     );
   });
+});
+
+describe("parseKancommDispatch alarm subtype", () => {
+  for (const [label, text] of [
+    ["without ALARM:", KANCOMM_FIXTURE_SUBTYPE],
+    ["with ALARM:", `ALARM:${KANCOMM_FIXTURE_SUBTYPE}`],
+  ] as const) {
+    it(`parses FIRE:STRUCTURE ${label}`, () => {
+      const r = parseKancommDispatch(text);
+      assert.equal(r.ok, true);
+      if (!r.ok) return;
+      assert.equal(r.incidentNumber, "26-00007430");
+      assert.equal(r.incidentType, "Fire");
+      assert.equal(r.address, "751 N 5TH AVE 6, Kankakee");
+      assert.equal(r.occupancy, "6");
+      assert.equal(r.receivedAt, "2026-12-07 21:42:53");
+    });
+  }
 });

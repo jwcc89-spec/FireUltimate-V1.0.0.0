@@ -23,3 +23,10 @@ export const KANCOMM_FIXTURE_WITH_NOTES = `ALARM:FIRE 901 N GREENWOOD AVE, Kanka
 11:55:44 mfollowell - kh: 8155074944
 11:55:53 mfollowell - no contact made
 12/7/2026 11:54:43[2026-00007426 KB211],(877) 206-9141`;
+
+/** Subtype in the alarm code, no space after city (live 2026-00007430). */
+export const KANCOMM_FIXTURE_SUBTYPE = `FIRE:STRUCTURE 751 N 5TH AVE 6, Kankakee6
+***12/7/2026***
+21:43:10 kbuente - wires by the stove are on fire
+21:43:33 kbuente - can see flames
+12/7/2026 21:42:53[2026-00007430 KB211], [2026-00000470 KB223], [2026-00004413 KB143],(815) 955-9368`;

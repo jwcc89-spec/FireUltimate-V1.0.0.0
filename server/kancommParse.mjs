@@ -4,6 +4,13 @@
 
 const DEFAULT_CALL_SIGN = "KB211";
 
+/**
+ * "ALARM:FIRE 1991 E MAPLE ST, ..." or "ALARM:FIRE:STRUCTURE 751 N 5TH AVE 6, ..."
+ * (ALARM: prefix optional; code may have :SUBTYPE parts; address starts with a digit).
+ */
+const ALARM_LINE_RE =
+  /^(?:ALARM\s*:\s*)?([A-Za-z][A-Za-z0-9_-]*(?::[A-Za-z0-9_ -]+?)*)\s+(\d.*,.*)$/i;
+
 const BRACKET_LINE_RE =
   /(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s*\[\s*([0-9-]+)\s+([A-Za-z0-9]+)\s*\]/i;
 
@@ -76,7 +83,7 @@ export function parseKancommDispatch(plainText, options = {}) {
   let alarmCode = "";
   let addressBlock = "";
   for (let i = 0; i < lines.length; i += 1) {
-    const alarmMatch = lines[i].match(/^ALARM:([A-Za-z0-9_-]+)\s+(.+)$/i);
+    const alarmMatch = lines[i].match(ALARM_LINE_RE);
     if (!alarmMatch) continue;
     alarmLineIndex = i;
     alarmCode = alarmMatch[1].trim();
@@ -164,7 +171,7 @@ export function parseKancommDispatch(plainText, options = {}) {
     incidentNumber,
     callSign,
     alarmCode: alarmCode.toUpperCase(),
-    incidentType: kancommIncidentTypeFromAlarm(alarmCode),
+    incidentType: kancommIncidentTypeFromAlarm(alarmCode.split(":")[0]),
     address,
     occupancy,
     receivedAt,
