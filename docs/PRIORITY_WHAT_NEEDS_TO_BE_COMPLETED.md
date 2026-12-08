@@ -1,6 +1,6 @@
 # What needs to be completed
 
-**Updated:** 2026-12-06, afternoon America/Chicago (planning sync: backlog integration plan added at top; canvas + plans + completed-doc inventory refreshed).  
+**Updated:** 2026-12-07, evening America/Chicago (KANCOMM CAD session end: BI-2 built on staging, click-check and occupancy migration still open).  
 **Branch:** `feature/demo-modules`. Staging still builds `submenu/neris-golive-cifpd`.  
 **How to use this file:** open work from the plan review, grouped by topic. Do not start coding an item until the operator names it. Each ID appears once. Rows marked **Waiting on click check** are listed with steps in `docs/click_by_click_checks.md`. Older incident and NERIS UX history (items 2–11) stays in `docs/completed/BACKLOG_INCIDENTS_NERIS_UX.md`.
 
@@ -24,10 +24,10 @@ Source of truth: `docs/plans/canvases/backlog-integration-plan.canvas.tsx` (canv
 | BI-1.1 | New | Roles / account management | Hide or lock superadmin account targets from admin-level Personnel Management actions. |
 | BI-1.2 | New | Audit visibility | Keep superadmin actions logged but filter admin-visible account-audit results. |
 | BI-1.3 | Updated | Role policy | Decide secretary/custom-role policy (label-only vs permission-bearing). |
-| BI-2.1 | New | CAD parsing | Split initial-create vs update-incident parsing behaviors. Detailed execution: `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx` (branch `cursor/kancomm-cad-b8ef`). |
-| BI-2.2 | New | CAD parsing | Dispatch-center profile support (ICOMM + KANCOMM presets). See KANCOMM plan Stages B–C. |
-| BI-2.3 | New | CAD parsing | Tolerant KANCOMM jammed/spaced R&R bodies (and related malformed-email fallback). See KANCOMM plan Stage B2. |
-| BI-2.4 | New | CAD tests | Regression fixtures for preview + ingest parity (ICOMM stability + KANCOMM support). See KANCOMM plan Stage D. |
+| BI-2.1 | Waiting on click check | CAD parsing | KANCOMM creates or updates one Draft by dispatch number. Plan: `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx`. Merged through PR #65. |
+| BI-2.2 | Waiting on click check | CAD parsing | ICOMM / KANCOMM profile on Incident Parsing. Crescent stays ICOMM. |
+| BI-2.3 | Waiting on click check | CAD parsing | HTML-only bodies, jammed/spaced city+occupancy, and dispatcher notes between the address and the CAD bracket. |
+| BI-2.4 | Waiting on click check | CAD tests | Unit fixtures cover short and notes bodies. Operator still confirms Preview, Raw Email Reprocess, and the occupancy column on staging. |
 | BI-3.1 | New | Calendar/events | Build Calendar > Events from placeholder to functional module. |
 | BI-3.2 | Updated | Calendar design | Command-style month calendar spec aligned to existing schedule architecture. |
 | BI-3.3 | New | Display board / events | Event rendering with day-window controls + overflow auto-scroll. |

@@ -110,7 +110,7 @@ const stages: StageDef[] = [
         status: "Done",
         problem: "Nothing must stay locked for KANCOMM updates.",
         why: "Duplicate/later R&R should refresh Draft fields.",
-        fix: "KANCOMM update writes address, occupancy, type, receivedAt, numbers. KB211 not stored in units/notes.",
+        fix: "KANCOMM update writes address, occupancy, type, receivedAt, numbers, and dispatcher notes. KB211 is not stored as a unit.",
         who: "Agent",
         done: "Update path implemented in saveMatchedKancommIncident.",
       },
@@ -152,6 +152,16 @@ const stages: StageDef[] = [
         done: "Sherwin Williams sample parses; short Edison fixtures still pass.",
       },
       {
+        n: "D1d",
+        title: "Raw Email saved notice vs live parse",
+        status: "Done",
+        problem: "Raw Email kept the old red failure after Incident Parsing Preview was already correct.",
+        why: "That line is the result stamped when the email first arrived.",
+        fix: "Label it as the saved result. POST /api/cad/emails/:id/reprocess plus a Reprocess button refreshes it.",
+        who: "Agent",
+        done: "Merged as PR #65. Operator still clicks Reprocess on old rows.",
+      },
+      {
         n: "D2",
         title: "Operator click-check on shared staging",
         status: "Next",
@@ -175,12 +185,14 @@ const decided = [
   ["Crescent", "ICOMM path unchanged when profile is icomm/default."],
   ["HTML-only emails", "Use the text/html body only when no text/plain part exists, so Crescent's text/plain mail reads the same as before."],
   ["Notes body", "Dispatcher lines between address and CAD bracket become dispatchNotes. Trailing phone after the bracket is ignored for now."],
+  ["Raw Email notice", "headersJson._fuIngest is the saved ingest result. Reprocess updates it. Preview does not."],
 ];
 
 const stillOpen = [
-  ["Occupancy migration", "Apply 20261207180000_add_incident_occupancy on staging Neon if Incidents still shows Unexpected incidents list error."],
-  ["Operator click-check", "After merge/deploy: select KANCOMM, allow @kankakeecountyil.gov, confirm Preview and Draft for note-style emails."],
-  ["Header label parsing", "Optional later: read 'Subject: Automatic R&R Notification:' and 'Date:' headers as labels. Not needed today; KANCOMM reads the body."],
+  ["Occupancy migration", "Apply 20261207180000 on staging Neon if Incidents still shows Unexpected incidents list error."],
+  ["Operator click-check", "Hard-refresh staging, confirm Preview, then Reprocess old Raw Email rows and confirm one Draft per dispatch number."],
+  ["Callback phone", "Trailing phone after the CAD bracket, such as (877) 206-9141, is ignored. Map it to callback later if wanted."],
+  ["Header label parsing", "Optional later: Subject and Date headers. KANCOMM already reads the body."],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -213,7 +225,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated Dec 7, 2026 (America/Chicago) — notes-body parser on cursor/kancomm-notes-body-b8ef</Text>
+        <Text size="small" tone="tertiary">Updated Dec 7, 2026 evening (America/Chicago) — session end. PRs #61–#65 merged to submenu/neris-golive-cifpd.</Text>
         <H1>Fire Ultimate — KANCOMM CAD parsing plan</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -225,7 +237,7 @@ export default function Plan() {
       {tab === "Start here" ? (
         <Stack gap={12}>
           <Callout tone="info" title="Status">
-            Notes-body parser fix is on cursor/kancomm-notes-body-b8ef. Occupancy migration on staging Neon may still be needed for the Incidents list.
+            Parser, HTML cleanup, notes bodies, and Raw Email reprocess are merged. Next is the operator click-check, including Reprocess on old emails. Apply the occupancy migration if the Incidents list is still red.
           </Callout>
           <Callout tone="warning" title="Hard constraints">
             Crescent/ICOMM unchanged. Migration required for occupancy before staging works.
