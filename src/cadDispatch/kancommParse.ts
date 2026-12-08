@@ -33,22 +33,14 @@ const DEFAULT_CALL_SIGN = "KB211";
  * (ALARM: prefix optional; code may have :SUBTYPE parts; address starts with a digit).
  */
 const ALARM_LINE_RE =
-  /^(?:ALARM\s*:\s*)?([A-Za-z][A-Za-z0-9_-]*(?::[A-Za-z0-9_ -]+?)*)\s+(\d.*,.*)$/i;
+  /^((?:ALARM\s*:\s*)?[A-Za-z][A-Za-z0-9_-]*(?::[A-Za-z0-9_ -]+?)*)\s+(\d.*,.*)$/i;
 
 const BRACKET_LINE_RE =
   /(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s*\[\s*([0-9-]+)\s+([A-Za-z0-9]+)\s*\]/i;
 
-/** Map ALARM:FIRE → Fire; other codes stay title-cased from the token after ALARM:. */
+/** Incident type is shown exactly as it comes in the email (FIRE:STRUCTURE, ALARM:STILL, ...). */
 export function kancommIncidentTypeFromAlarm(alarmCode: string): string {
-  const parts = String(alarmCode || "")
-    .split(":")
-    .map((part) => part.trim().toUpperCase())
-    .filter(Boolean);
-  if (parts.length === 0) return "";
-  // FIRE:STRUCTURE -> STRUCTURE:FIRE so the specific kind comes first and nothing is dropped.
-  if (parts.length > 1) return parts.reverse().join(":");
-  const code = parts[0];
-  return code === "FIRE" ? "Fire" : code.charAt(0) + code.slice(1).toLowerCase();
+  return String(alarmCode || "").replace(/\s*:\s*/g, ":").trim().toUpperCase();
 }
 
 /** 2026-00007418 → 26-00007418 (yy + 8-digit sequence). */

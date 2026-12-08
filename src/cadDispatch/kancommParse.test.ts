@@ -26,7 +26,7 @@ describe("kancommIncidentNumberFromCad", () => {
 
 describe("kancommIncidentTypeFromAlarm", () => {
   it("treats FIRE as Fire", () => {
-    assert.equal(kancommIncidentTypeFromAlarm("FIRE"), "Fire");
+    assert.equal(kancommIncidentTypeFromAlarm("FIRE"), "FIRE");
   });
 });
 
@@ -41,7 +41,7 @@ describe("parseKancommDispatch", () => {
     if (!jammed.ok || !spaced.ok || !duplicate.ok) return;
     assert.equal(jammed.dispatchNumber, "2026-00007418");
     assert.equal(jammed.incidentNumber, "26-00007418");
-    assert.equal(jammed.incidentType, "Fire");
+    assert.equal(jammed.incidentType, "ALARM:FIRE");
     assert.equal(jammed.address, "1991 E MAPLE ST, Kankakee");
     assert.equal(jammed.occupancy, "EDISON SCHOOL");
     assert.equal(jammed.receivedAt, "2026-12-07 04:12:32");
@@ -80,7 +80,7 @@ describe("parseKancommDispatch", () => {
     if (!parsed.ok) return;
     assert.equal(parsed.dispatchNumber, "2026-00007426");
     assert.equal(parsed.incidentNumber, "26-00007426");
-    assert.equal(parsed.incidentType, "Fire");
+    assert.equal(parsed.incidentType, "ALARM:FIRE");
     assert.equal(parsed.address, "901 N GREENWOOD AVE, Kankakee");
     assert.equal(parsed.occupancy, "SHERWIN WILLIAMS KANK");
     assert.equal(parsed.receivedAt, "2026-12-07 11:54:43");
@@ -102,7 +102,7 @@ describe("parseKancommDispatch alarm subtype", () => {
       assert.equal(r.ok, true);
       if (!r.ok) return;
       assert.equal(r.incidentNumber, "26-00007430");
-      assert.equal(r.incidentType, "STRUCTURE:FIRE");
+      assert.equal(r.incidentType, label === "with ALARM:" ? "ALARM:FIRE:STRUCTURE" : "FIRE:STRUCTURE");
       assert.equal(r.address, "751 N 5TH AVE 6, Kankakee");
       assert.equal(r.occupancy, "6");
       assert.equal(r.receivedAt, "2026-12-07 21:42:53");
@@ -112,7 +112,7 @@ describe("parseKancommDispatch alarm subtype", () => {
 
 describe("kancommIncidentTypeFromAlarm subtype", () => {
   it("puts the subtype first", () => {
-    assert.equal(kancommIncidentTypeFromAlarm("FIRE:VEHICLE"), "VEHICLE:FIRE");
-    assert.equal(kancommIncidentTypeFromAlarm("FIRE:STRUCTURE"), "STRUCTURE:FIRE");
+    assert.equal(kancommIncidentTypeFromAlarm("FIRE:VEHICLE"), "FIRE:VEHICLE");
+    assert.equal(kancommIncidentTypeFromAlarm("ALARM:STILL"), "ALARM:STILL");
   });
 });
