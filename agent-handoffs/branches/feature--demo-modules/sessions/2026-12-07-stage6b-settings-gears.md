@@ -38,7 +38,9 @@ Site: `https://cifpdil.staging.fireultimate.app` after Render redeploys `submenu
 8. Give that user a Person override Allow on "Manage maintenance records, types, vendors, parts and preventive maintenance". As the user: the Maintenance Logs gear shows; Vendors opens and adding a vendor works; Admin Functions pages still say Access denied. Remove the override.
 9. As superadmin with Edit Access on: the Schedule gear opens a drawer with a lock on Schedule Settings.
 
+## Click check
+Operator confirmed every check above on staging, 2026-12-07 night. Close-out: `sessions/2026-12-07-stage6b-click-check-passed.md`.
+
 ## Next
-- Operator: run the click check above.
 - Stage 7 notifications (migration `20261204100000_add_notifications` needs approval and a Neon apply first).
 - Operator decision: remove the Schedule page's own gear now that the top bar has one?

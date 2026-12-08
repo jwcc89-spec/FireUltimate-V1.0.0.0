@@ -92,7 +92,7 @@ const stages: StageDef[] = [
         files: ["src/access/ModuleSettingsGear.tsx (new)", "src/access/ModuleSettingsDrawer.tsx (new)", "src/access/moduleSettingsMap.ts (new)", "src/App.tsx ShellLayout sidebar", "module pages listed in the Module map tab"],
         who: "Agent.",
         agent: "Composer for the map and wiring; Sonnet or Opus for the drawer.",
-        done: "Built December 7, 2026 and pushed straight to staging; click check pending. As built: no new settings.<module> keys. A new key would not let anyone save, because the server checks the manage keys, so each gear follows the manage key the Module map tab already lists (no server or auth change). Gear sits after the page name in the top bar (one place in ShellLayout, not on each page) and on hover on sidebar menu headings. A link shows only if the person holds its key and may open its page; one link goes straight there, more open a drawer (Edit Access mode always opens the drawer, with locks). useTabParam lets ?tab= switch tabs on Maintenance, Checklists, Fire Prevention Inspections and Policy Builder. src/access/moduleSettingsMap.test.ts checks pages, links and admin-only defaults; check-access-keys covers map keys. Done when: a non-admin granted maintenance.manage opens Types/Vendors from the Maintenance Logs gear and still cannot open Admin Functions pages." },
+        done: "Built December 7, 2026, pushed straight to staging, and the operator confirmed every click check the same night. As built: no new settings.<module> keys. A new key would not let anyone save, because the server checks the manage keys, so each gear follows the manage key the Module map tab already lists (no server or auth change). Gear sits after the page name in the top bar (one place in ShellLayout, not on each page) and on hover on sidebar menu headings. A link shows only if the person holds its key and may open its page; one link goes straight there, more open a drawer (Edit Access mode always opens the drawer, with locks). useTabParam lets ?tab= switch tabs on Maintenance, Checklists, Fire Prevention Inspections and Policy Builder. src/access/moduleSettingsMap.test.ts checks pages, links and admin-only defaults; check-access-keys covers map keys. Done when: a non-admin granted maintenance.manage opens Types/Vendors from the Maintenance Logs gear and still cannot open Admin Functions pages." },
     ],
   },
   {
@@ -209,7 +209,7 @@ const decided: string[][] = [
   ["2026-12-07", "Maintenance", "Performed By defaults to the signed-in member when the work is done by personnel; '+ Add Vendor' and '+ Add Part' show whenever the typed name is not an exact match."],
   ["2026-12-07", "Access", "Stage 6: page View keys default to the old admin-only flags and are checked in the browser; saving stays enforced by module keys on the server."],
   ["2026-12-07", "Access", "Stage 6 click check passed. Access/Restrictions moves from Setup/Configuration to Personnel Management (side bar: Users, User Type, Access/Restrictions); the old address redirects."],
-  ["2026-12-07", "Settings", "Stage 6b gears follow each module's existing manage key; no separate settings.<module> keys for now, so no server change."],
+  ["2026-12-07", "Settings", "Stage 6b gears follow each module's existing manage key; no separate settings.<module> keys for now, so no server change. Operator confirmed the click check the same night."],
   ["2026-12-07", "Maintenance", "'+ Add Vendor' also shows in the Add Part dialog's Vendor search (from a ticket and from the Parts Log), for people with maintenance.manage."],
   ["2026-11-30", "Plan choice", "A Group Leader cannot add members to a group whose permissions the Leader lacks."],
   ["2026-12-07", "Groups", "Group Leaders may mark other members as Leader. Stage 3 click check passed on staging."],
@@ -420,7 +420,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Dec 7 late Chicago · Stages 0–6 passed on staging; Stage 6b built and on staging (click check pending); Stage 7 next</Text>
+        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Dec 7 night Chicago · Stages 0–6b passed on staging; Stage 7 next (migration approval first)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">

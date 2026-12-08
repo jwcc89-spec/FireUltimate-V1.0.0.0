@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-07 (America/Chicago) — slimmed for cost control.
+Updated: 2026-12-07 night (America/Chicago) — Stage 6b click check passed.
 
 ---
 
@@ -13,15 +13,14 @@ Updated: 2026-12-07 (America/Chicago) — slimmed for cost control.
 - After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- Stage 6 click check **passed**.
-- Stage 6b (settings gears), `+ Add Vendor` in Add Part, and Access/Restrictions under Personnel Management are on this branch and pushed to staging.
-- **Next operator action:** Stage 6b click check in `sessions/2026-12-07-stage6b-settings-gears.md`.
-- **Next build (after 6b passes):** Stage 7 notifications — needs **migration approval** + Neon apply first (`20261204100000_add_notifications`).
+- Stages 0–6b are on staging. Operator confirmed the Stage 6b click check (2026-12-07 night).
+- **Next:** Stage 7 notifications. Do not start the migration until the operator approves it. Migration `20261204100000_add_notifications` must be applied in staging Neon before that code is merged.
+- Session note: `sessions/2026-12-07-stage6b-settings-gears.md`. Close-out: `sessions/2026-12-07-stage6b-click-check-passed.md`.
 
 ## Active plan
 - Canvas (repo copy is source of truth): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
 - Live link: [Groups, Permissions & Messaging](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130)
-- Stages 0–6 done/validated on staging; 6b built, click check pending.
+- Stages 0–6b done and confirmed on staging. Canvas Next is Stage 7.
 - Detail log for Stages 0–6b: `ACTIVE_CONTEXT_ARCHIVE.md` (groups section) + matching `sessions/` notes.
 
 ## Do not re-do
