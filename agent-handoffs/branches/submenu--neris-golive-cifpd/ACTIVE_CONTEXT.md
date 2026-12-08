@@ -1,5 +1,14 @@
 # Active Context Snapshot (submenu/neris-golive-cifpd)
 
+## Current focus (2026-12-07 evening, America/Chicago — KANCOMM session end)
+- **Tip:** `3fae252` — Merge pull request #65 (Raw Email reprocess). KANCOMM work is on this branch through PRs **#61, #62, #64, #65**.
+- **Built:** ICOMM/KANCOMM profile, `Incident.occupancy`, HTML-only email text, notes between the address and the CAD bracket, Raw Email **Reprocess with current rules**.
+- **Crescent:** stays on ICOMM. Do not change that path unless asked.
+- **Operator still:** (1) apply migration `20261207180000_add_incident_occupancy` on staging Neon if Incidents shows “Unexpected incidents list error”; (2) hard-refresh `https://kankakee.staging.fireultimate.app`, confirm Preview, then Reprocess old Raw Email rows; (3) confirm one Draft per dispatch number.
+- **Later, not now:** map the trailing callback phone; optional Subject/Date header labels.
+- **Read next:** `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-12-07-kancomm-cad-session-end.md` and `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx`.
+- Older sections below are history. Do not treat the November tip as current.
+
 ## Current branch
 - `submenu/neris-golive-cifpd`
 - **Tip (2026-11-30):** `10abaaa` — fix(users): keep calendar data when deleting a sign-in
