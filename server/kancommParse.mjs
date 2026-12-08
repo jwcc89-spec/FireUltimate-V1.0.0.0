@@ -15,10 +15,15 @@ const BRACKET_LINE_RE =
   /(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s*\[\s*([0-9-]+)\s+([A-Za-z0-9]+)\s*\]/i;
 
 export function kancommIncidentTypeFromAlarm(alarmCode) {
-  const code = String(alarmCode || "").trim().toUpperCase();
-  if (code === "FIRE") return "Fire";
-  if (!code) return "";
-  return code.charAt(0) + code.slice(1).toLowerCase();
+  const parts = String(alarmCode || "")
+    .split(":")
+    .map((part) => part.trim().toUpperCase())
+    .filter(Boolean);
+  if (parts.length === 0) return "";
+  // FIRE:STRUCTURE -> STRUCTURE:FIRE so the specific kind comes first and nothing is dropped.
+  if (parts.length > 1) return parts.reverse().join(":");
+  const code = parts[0];
+  return code === "FIRE" ? "Fire" : code.charAt(0) + code.slice(1).toLowerCase();
 }
 
 export function kancommIncidentNumberFromCad(cadNumber) {
@@ -171,7 +176,7 @@ export function parseKancommDispatch(plainText, options = {}) {
     incidentNumber,
     callSign,
     alarmCode: alarmCode.toUpperCase(),
-    incidentType: kancommIncidentTypeFromAlarm(alarmCode.split(":")[0]),
+    incidentType: kancommIncidentTypeFromAlarm(alarmCode),
     address,
     occupancy,
     receivedAt,

@@ -40,10 +40,15 @@ const BRACKET_LINE_RE =
 
 /** Map ALARM:FIRE → Fire; other codes stay title-cased from the token after ALARM:. */
 export function kancommIncidentTypeFromAlarm(alarmCode: string): string {
-  const code = String(alarmCode || "").trim().toUpperCase();
-  if (code === "FIRE") return "Fire";
-  if (!code) return "";
-  return code.charAt(0) + code.slice(1).toLowerCase();
+  const parts = String(alarmCode || "")
+    .split(":")
+    .map((part) => part.trim().toUpperCase())
+    .filter(Boolean);
+  if (parts.length === 0) return "";
+  // FIRE:STRUCTURE -> STRUCTURE:FIRE so the specific kind comes first and nothing is dropped.
+  if (parts.length > 1) return parts.reverse().join(":");
+  const code = parts[0];
+  return code === "FIRE" ? "Fire" : code.charAt(0) + code.slice(1).toLowerCase();
 }
 
 /** 2026-00007418 → 26-00007418 (yy + 8-digit sequence). */
@@ -203,7 +208,7 @@ export function parseKancommDispatch(
     incidentNumber,
     callSign,
     alarmCode: alarmCode.toUpperCase(),
-    incidentType: kancommIncidentTypeFromAlarm(alarmCode.split(":")[0]),
+    incidentType: kancommIncidentTypeFromAlarm(alarmCode),
     address,
     occupancy,
     receivedAt,

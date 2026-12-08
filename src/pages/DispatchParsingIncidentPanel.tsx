@@ -801,7 +801,7 @@ export function DispatchParsingIncidentPanel() {
               <p className="field-hint" style={{ marginTop: "0.75rem" }}>
                 KANCOMM uses the Automatic R&amp;R body parser. Incident number is yy-######## from the CAD number.
                 The call sign is required to identify this department&apos;s line and is not stored as a unit or note.
-                Occupancy is filled from the place name (for example EDISON SCHOOL). Type ALARM:FIRE becomes Fire.
+                Occupancy is filled from the place name (for example EDISON SCHOOL). Type FIRE:STRUCTURE becomes STRUCTURE:FIRE; plain FIRE stays Fire.
               </p>
             ) : null}
           </div>

@@ -102,10 +102,17 @@ describe("parseKancommDispatch alarm subtype", () => {
       assert.equal(r.ok, true);
       if (!r.ok) return;
       assert.equal(r.incidentNumber, "26-00007430");
-      assert.equal(r.incidentType, "Fire");
+      assert.equal(r.incidentType, "STRUCTURE:FIRE");
       assert.equal(r.address, "751 N 5TH AVE 6, Kankakee");
       assert.equal(r.occupancy, "6");
       assert.equal(r.receivedAt, "2026-12-07 21:42:53");
     });
   }
+});
+
+describe("kancommIncidentTypeFromAlarm subtype", () => {
+  it("puts the subtype first", () => {
+    assert.equal(kancommIncidentTypeFromAlarm("FIRE:VEHICLE"), "VEHICLE:FIRE");
+    assert.equal(kancommIncidentTypeFromAlarm("FIRE:STRUCTURE"), "STRUCTURE:FIRE");
+  });
 });
