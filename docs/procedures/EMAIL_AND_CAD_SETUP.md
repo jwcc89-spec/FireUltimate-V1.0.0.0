@@ -275,6 +275,8 @@ See **`docs/plans/CAD_DISPATCH_PARSING_IMPLEMENTATION_PLAN.md`**.
 
 **Automatic incidents (Batch G):** After a CAD email is stored in **`CadEmailIngest`**, the API may run **incident rules** from **`CadParsingSettings`** and create or update an **`Incident`** when **`enableIncidentCreation`** is true. Merge key comes from rules (slots), e.g. **`incidentNumberExtractJson`** `{ "slot": "cfs" }` or default slots **`cfs`** / **`incidentNumber`**. Configure rules and toggle in **Admin Functions → Dispatch Parsing Settings → Incident Parsing**. Parse/automation errors are logged; **`POST /api/cad/inbound-email`** still returns **`{ ok: true }`** if the email row was saved.
 
+**KANCOMM (Kankakee), added 2026-12-07:** Incident Parsing has a **Dispatch center profile**. **ICOMM** keeps the Crescent semicolon path. **KANCOMM** reads Automatic R&R HTML bodies: type after `ALARM:`, address and occupancy, 24-hour call time, incident number `yy-########` from the CAD number, and dispatcher lines between the address and the `[CAD call-sign]` line as notes. The call sign (default `KB211`) only picks the department’s line. Profile and call sign are stored inside `incidentNumberExtractJson` (`dispatchProfile`, `kancommCallSign`). Place names need the `Incident.occupancy` column (`prisma/migrations/20261207180000_add_incident_occupancy`). Apply that migration on each database before the Incidents list will load. **Raw Email** red text is the result saved when the mail arrived (`headersJson._fuIngest`), not a live parse. Expand the row and click **Reprocess with current rules** (`POST /api/cad/emails/:id/reprocess`) after a parser fix. Plan: `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx`.
+
 ---
 
 ## B7. Connect the custom address to the Worker
