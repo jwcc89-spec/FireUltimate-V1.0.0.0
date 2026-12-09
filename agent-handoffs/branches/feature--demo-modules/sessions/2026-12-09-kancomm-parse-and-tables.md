@@ -13,4 +13,4 @@ Branch: `feature/demo-modules` → merged/pushed `submenu/neris-golive-cifpd`.
 - `85af940` MENTAL CASE + ModuleTable; `064af15` / staging `15627f7` intersection BATTERY.
 
 ## Next
-- Wait for operator go. Groups Stage 7 notifications click check (apply `20261207220000_add_notifications` on staging Neon first if needed).
+- Wait for operator go on Stage 8 (texting). Stage 7 already passed on staging.
