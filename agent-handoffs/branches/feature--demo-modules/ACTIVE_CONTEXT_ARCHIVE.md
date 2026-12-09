@@ -105,3 +105,9 @@ Archived from `ACTIVE_CONTEXT.md` on 2026-12-07 (cost-control slim). Agents stil
 - **Stage 5 merged (PR #60). UI and maintenance follow-ups:** AdminSideLayout, Maintenance status Scheduled + Labor Hours, Users table widths, Account Audit Log hides superadmin rows from lower viewers. Session note `sessions/2026-12-07-ui-maintenance-scheduled.md`.
 - **Stage 6 page access (2026-12-07):** `page.<id>.view` keys, sidebar/menu/page gates, Edit Access locks. Checklist `docs/plans/access-gates-checklist.md`; `scripts/check-access-keys.mjs` in `npm test`. Performed By default; `+ Add Vendor/Part` on partial matches. Session note `sessions/2026-12-07-stage6-page-access.md`. **Operator click check passed.**
 - **Stage 6b (2026-12-07 late):** settings gears (`ModuleSettingsGear`, drawer, `moduleSettingsMap`), `?tab=` helper, `+ Add Vendor` in Add Part dialog, Access/Restrictions under Personnel Management. Session note `sessions/2026-12-07-stage6b-settings-gears.md`. **Operator confirmed the Stage 6b click check on 2026-12-07 night.** Close-out note `sessions/2026-12-07-stage6b-click-check-passed.md`.
+
+## KANCOMM CAD (2026-12-09) — finished
+- Parser hardening + Initial Dispatch Code label + Incidents/NERIS ModuleTable merged to staging.
+- Operator click-check passed on kankakee.staging (Preview/Reprocess; MENTAL CASE; multi-bracket; intersection BATTERY).
+- Detail: `sessions/2026-12-09-kancomm-parse-and-tables.md`. Do not re-open unless new live email shapes fail.
+

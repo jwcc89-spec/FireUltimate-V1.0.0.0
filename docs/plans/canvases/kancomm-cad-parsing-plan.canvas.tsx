@@ -164,12 +164,22 @@ const stages: StageDef[] = [
       {
         n: "D2",
         title: "Operator click-check on shared staging",
-        status: "Next",
+        status: "Done",
         problem: "No separate Kankakee staging host.",
         why: "Operator merges/pushes and verifies on staging.",
-        fix: "PR into submenu/neris-golive-cifpd with click-by-click steps in PR body.",
+        fix: "Merged to submenu/neris-golive-cifpd; Preview + Reprocess verified on kankakee.staging (2026-12-09), including MENTAL CASE, multi-bracket KB211, and intersection BATTERY.",
         who: "Operator",
         done: "Checklist passed on staging for kankakee tenant.",
+      },
+      {
+        n: "D3",
+        title: "Live variance follow-ups after click-check",
+        status: "Done",
+        problem: "Real emails used FIRE:STRUCTURE, MENTAL CASE, and intersection addresses the first parser shapes missed.",
+        why: "Unrecognized body blocked Reprocess and incident create.",
+        fix: "Exact Initial Dispatch Code; multi-word codes; pick KB211 when not first bracket; intersection lines with no house number.",
+        who: "Agent + Operator",
+        done: "Unit fixtures + staging Reprocess green for the sample set.",
       },
     ],
   },
@@ -179,18 +189,19 @@ const decided = [
   ["Occupancy", "New Incident.occupancy column (migration 20261207180000). Edison School goes here."],
   ["Incident number", "26-00007418 (yy-########) from 2026-00007418."],
   ["KB211", "Match-only agency call sign. Not apparatus, not notes."],
-  ["Type", "ALARM:FIRE → Fire."],
+  ["Initial Dispatch Code", "Shown exactly as in the email (FIRE:STRUCTURE, MENTAL CASE, BATTERY, ALARM:FIRE)."],
   ["Staging", "No separate kankakee host; PR to submenu/neris-golive-cifpd; operator click-checks."],
   ["Schema for profile", "dispatchProfile stored in incidentNumberExtractJson — no CadParsingSettings column."],
   ["Crescent", "ICOMM path unchanged when profile is icomm/default."],
   ["HTML-only emails", "Use the text/html body only when no text/plain part exists, so Crescent's text/plain mail reads the same as before."],
   ["Notes body", "Dispatcher lines between address and CAD bracket become dispatchNotes. Trailing phone after the bracket is ignored for now."],
   ["Raw Email notice", "headersJson._fuIngest is the saved ingest result. Reprocess updates it. Preview does not."],
+  ["Multi-word / intersection", "MENTAL CASE and no-house-number intersections (BATTERY E COURT ST @ …) are valid first lines. Prefer KB211 bracket when several agencies share the line."],
+  ["Incidents table", "CAD code column is Initial Dispatch Code. NERIS queue keeps Incident Type as the NERIS primary type."],
 ];
 
 const stillOpen = [
   ["Occupancy migration", "Apply 20261207180000 on staging Neon if Incidents still shows Unexpected incidents list error."],
-  ["Operator click-check", "Hard-refresh staging, confirm Preview, then Reprocess old Raw Email rows and confirm one Draft per dispatch number."],
   ["Callback phone", "Trailing phone after the CAD bracket, such as (877) 206-9141, is ignored. Map it to callback later if wanted."],
   ["Header label parsing", "Optional later: Subject and Date headers. KANCOMM already reads the body."],
 ];
@@ -225,7 +236,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated Dec 7, 2026 evening (America/Chicago) — session end. PRs #61–#65 merged to submenu/neris-golive-cifpd.</Text>
+        <Text size="small" tone="tertiary">Updated Dec 9, 2026 (America/Chicago) — Stage D click-check passed on kankakee.staging; live variance fixes merged.</Text>
         <H1>Fire Ultimate — KANCOMM CAD parsing plan</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -237,7 +248,7 @@ export default function Plan() {
       {tab === "Start here" ? (
         <Stack gap={12}>
           <Callout tone="info" title="Status">
-            Parser, HTML cleanup, notes bodies, and Raw Email reprocess are merged. Next is the operator click-check, including Reprocess on old emails. Apply the occupancy migration if the Incidents list is still red.
+            Stage D complete. Preview, Reprocess, Initial Dispatch Code, and Incidents/NERIS ModuleTable verified on kankakee.staging. Apply occupancy migration only if Incidents is still red. Parked: callback phone after the CAD bracket.
           </Callout>
           <Callout tone="warning" title="Hard constraints">
             Crescent/ICOMM unchanged. Migration required for occupancy before staging works.
