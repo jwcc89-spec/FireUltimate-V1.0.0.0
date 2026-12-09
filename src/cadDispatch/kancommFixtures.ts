@@ -40,3 +40,12 @@ export const KANCOMM_FIXTURE_MENTAL_CASE = `MENTAL CASE 155 W MERTENS ST 224, Ka
 19:03:57 sholmes - caller riverside pshyciatrict associates
 19:04:36 sholmes - dr iyi-ojo req check on pt
 12/8/2026 19:03:14 [2026-00059437 IL0460200], [2026-00007445 KB211],(815) 937-1237`;
+
+/**
+ * Intersection address with no house number (live shape from 2026-00007444).
+ */
+export const KANCOMM_FIXTURE_INTERSECTION = `BATTERY E COURT ST @ N WILDWOOD AVE, Kankakee
+***12/8/2026***
+18:09:06 maleman - male half yelling
+18:12:16 kbuente - k11 req ems for eval
+12/8/2026 18:07:51[2026-00059432 IL0460200], [2026-00006343 PA02], [2026-00007444 KB211],(224) 457-4945`;
