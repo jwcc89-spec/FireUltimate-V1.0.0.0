@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` (if present) unless you need older history.** Keep this file short; long finished history goes to the archive.
 
-Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; Stage 6b (ciems department) added. Stages 0.1-0.3 done. Next: Stage 0.4.
+Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; Stage 6b (ciems department) added. Stage 0 done (0.1-0.4). Next: Stage 1.1.
 
 ---
 
@@ -12,7 +12,7 @@ Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; S
 - Other agents push staging in parallel: always pull right before merging; never force-push; stop and ask on conflicts in files you did not touch. No PR unless asked.
 
 ## Tip
-- Staging includes this branch through Stage 0.3 (packages + compiled Schematron; no app code yet). Also committed the previously stray `website/` compliance page files.
+- Staging includes this branch through Stage 0.4 (packages, compiled Schematron, coverage report; no app code yet). Also committed the previously stray `website/` compliance page files.
 - **Worktree:** `NEMSIS/compliance` is checked out in `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (the main folder is on `feature/demo-modules` — never edit that branch). Work in the worktree.
 
 ## Active plan
@@ -21,7 +21,8 @@ Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; S
 - 0.2 DONE: public IDPH files in `docs/ems/illinois/`. Newest IL Schematron is 3.5.0 (20231120); no public IL StateDataSet or 3.5.1 IL Schematron. OPERATOR to ask Kelly (agent cannot contact her).
 - 0.3 DONE: `xmllint-wasm`, `saxon-js` (deps), `xslt3` (dev) installed. `npm run ems:compile-schematron` -> committed `server/nemsis/schematron/*.sef.json` (national EMS/DEM/State + Illinois 3.5.0). `npm run ems:smoke-xml` passes. Details in `docs/ems/README.md` (XML tools).
 - **Finding:** Illinois 3.5.0 Schematron raises XPTY0004 (matches() on a repeating element) on some files; Stage 1.1 must catch per file and report. Tell Kelly.
-- **Next: Stage 0.4** — gap report (extend `scripts/ems/build-field-map.mts` to read pre-test XML, write `docs/ems/pretest-coverage.md`). Then Stage 1.1 (`server/modules/emsNemsisValidate.mjs`).
+- 0.4 DONE: `docs/ems/pretest-coverage.md` (regenerate: `npx tsx scripts/ems/build-field-map.mts`). EMS cases use 396 elements: 254 on form, 7 auto, 135 missing (126 -> Stage 5, 9 -> Stage 3). DEM uses 150: 147 missing -> Stage 4. Only 20 missing EMS elements are on the Illinois list (mostly eOutcome).
+- **Next: Stage 1.1** — `server/modules/emsNemsisValidate.mjs`: XSD (xmllint-wasm), national Schematron, Illinois Schematron (saxon-js, `server/nemsis/schematron/*.sef.json`); returns `{level, element, message}` + raw diagnostic. Catch the Illinois XPTY0004 per file. Done when pre-test full/national files pass and each xml/fail file fails with its expected rule; covered by `npm test` (add the test file to the `test` script). Then 1.2 (Validate button).
 - Pre-Testing Package: `docs/ems/nemsis-pretesting/`. Draft export `server/modules/emsNemsisXml.mjs` is NOT validated.
 - Background only if needed: `docs/plans/ems-ehr-build-plan.md` ("Later" §), `docs/ems/README.md`.
 
