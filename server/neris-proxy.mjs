@@ -2611,10 +2611,13 @@ async function saveMatchedKancommIncident(tenantId, parsed, access) {
     if (existing && !access.allowUpdate) return { incidentId: "", created: false };
     if (!existing && !access.allowCreate) return { incidentId: "", created: false };
 
+    const initialDispatchCode = parsed.incidentType || "";
     const fields = {
       dispatchNumber: parsed.dispatchNumber,
       incidentNumber: parsed.incidentNumber,
-      incidentType: parsed.incidentType || "",
+      // Keep incidentType filled for older table rows; mapReference is Initial Dispatch Code.
+      incidentType: initialDispatchCode,
+      mapReference: initialDispatchCode || null,
       address: parsed.address || "",
       occupancy: parsed.occupancy || "",
       receivedAt: parsed.receivedAt || "",
@@ -2639,7 +2642,6 @@ async function saveMatchedKancommIncident(tenantId, parsed, access) {
         assignedUnits: "",
         reportedBy: null,
         callbackNumber: null,
-        mapReference: null,
         ...fields,
       },
     });

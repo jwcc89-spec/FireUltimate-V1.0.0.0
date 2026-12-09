@@ -30,3 +30,13 @@ export const KANCOMM_FIXTURE_SUBTYPE = `FIRE:STRUCTURE 751 N 5TH AVE 6, Kankakee
 21:43:10 kbuente - wires by the stove are on fire
 21:43:33 kbuente - can see flames
 12/7/2026 21:42:53[2026-00007430 KB211], [2026-00000470 KB223], [2026-00004413 KB143],(815) 955-9368`;
+
+/**
+ * Multi-word code + this department's CAD is not the first bracket
+ * (live shape from 2026-00007445).
+ */
+export const KANCOMM_FIXTURE_MENTAL_CASE = `MENTAL CASE 155 W MERTENS ST 224, Kankakee 224 KANKAKEE KOMMONS
+***12/8/2026***
+19:03:57 sholmes - caller riverside pshyciatrict associates
+19:04:36 sholmes - dr iyi-ojo req check on pt
+12/8/2026 19:03:14 [2026-00059437 IL0460200], [2026-00007445 KB211],(815) 937-1237`;
