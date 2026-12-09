@@ -97,6 +97,7 @@ import { isKellyDayForPerson } from "./trades/kellyDays.mjs";
 import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
 import { renamePersonnelEverywhere } from "./personnelRename.mjs";
 import { startOutboxWorker } from "./notifications/outboxWorker.mjs";
+import { notifyIncidentCreated, tradeAlertMiddleware } from "./notifications/moduleAlerts.mjs";
 
 let databaseUrl = trimValue(process.env.DATABASE_URL);
 
@@ -2709,6 +2710,12 @@ async function cadIngestApplyKancommIncident(tenantId, plain, settings, access) 
   if (!result.incidentId) {
     return { status: "stored", message: "This email matched a call, and create or update is turned off." };
   }
+  if (result.created) {
+    await notifyIncidentCreated(prisma, {
+      tenantId,
+      incident: { incidentNumber: parsed.incidentNumber, dispatchNumber: parsed.dispatchNumber, address: parsed.address, incidentType: parsed.incidentType },
+    });
+  }
   return {
     status: "stored",
     message: result.created
@@ -3243,6 +3250,25 @@ async function renumberDraftIncidentsByDispatchOrder(tx, tenantId, pattern, rese
 }
 
 async function saveMatchedCadIncident(tenantId, cadNumber, reset, pattern, updateFields, createFields, access) {
+  let createdNew = false;
+  const incidentId = await saveMatchedCadIncidentTx(tenantId, cadNumber, reset, pattern, updateFields, createFields, access, () => {
+    createdNew = true;
+  });
+  if (createdNew && incidentId) {
+    await notifyIncidentCreated(prisma, {
+      tenantId,
+      incident: {
+        incidentNumber: createFields?.incidentNumber,
+        dispatchNumber: cadNumber,
+        address: createFields?.address,
+        incidentType: createFields?.incidentType,
+      },
+    });
+  }
+  return incidentId;
+}
+
+async function saveMatchedCadIncidentTx(tenantId, cadNumber, reset, pattern, updateFields, createFields, access, markCreated) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "CadParsingSettings" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
     const byDispatch = await tx.incident.findFirst({
@@ -3283,6 +3309,7 @@ async function saveMatchedCadIncident(tenantId, cadNumber, reset, pattern, updat
         },
       });
       incidentId = created.id;
+      markCreated();
     }
     await renumberDraftIncidentsByDispatchOrder(tx, tenantId, pattern, reset);
     return incidentId;
@@ -4567,6 +4594,7 @@ app.post("/api/incidents", async (request, response) => {
               : null,
       },
     });
+    await notifyIncidentCreated(prisma, { tenantId, actorUserId: String(request.auth?.userId ?? ""), incident });
     response.status(201).json({ ok: true, data: incidentRowToApi(incident) });
   } catch (error) {
     response.status(500).json({
@@ -7336,6 +7364,7 @@ async function createKellyTrade({ tenantId, requesterUsername, requester, counte
   response.json({ ok: true, trade: toTradeResponse(row) });
 }
 
+app.post("/api/trades", tradeAlertMiddleware(prisma));
 app.post("/api/trades", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;
@@ -7603,6 +7632,7 @@ async function saveCancelledTrade(tenantId, existing, username, historyAction) {
   return { ok: true, trade: toTradeResponse(saved[saved.length - 1]) };
 }
 
+app.patch("/api/trades/:id", tradeAlertMiddleware(prisma));
 app.patch("/api/trades/:id", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;

@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-09 (America/Chicago) — Stage 8 click check passed; Stage 9 next.
+Updated: 2026-12-09 (America/Chicago) — Stage 9 built (click check pending); Stage 10 next.
 
 ---
 
@@ -15,11 +15,11 @@ Updated: 2026-12-09 (America/Chicago) — Stage 8 click check passed; Stage 9 ne
 ## Staging tip
 - Stages 0–8 done on staging. Stage 8 (texting) click check passed on kankakee.staging (steps 1–22, log mode). Migration `20261209100000_add_messaging_settings` applied.
 - Staging tip at session end: see `git log -1 origin/submenu/neris-golive-cifpd` (other agents push NEMSIS/KANCOMM). Quote the commit when asking the operator to wait for a deploy.
-- **Next:** Stage 9 (automatic alert hooks). Wait for operator go. Not yet tested: live texting (needs Render env `MESSAGING_MODE=live`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`, plus a real department number via `PUT /api/admin/tenants/<slug>/messaging`).
+- **Stage 9 (alert hooks) built, no schema change; operator click check on cifpdil pending** (see `sessions/2026-12-09-stage9-alert-hooks.md`). **Next after it passes:** Stage 10 (group conversations; adds migration, needs approval). Not yet tested: live texting (needs Render env `MESSAGING_MODE=live`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`, plus a real department number via `PUT /api/admin/tenants/<slug>/messaging`).
 - Session note: `sessions/2026-12-09-stage8-texting.md`; click-check close-out: `sessions/2026-12-09-stage8-click-check-passed.md`.
 
 ## Active plan
-- Groups canvas (Next = Stage 9): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
+- Groups canvas (Next = Stage 10): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
 - Live link: [Groups, Permissions & Messaging](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130)
 - Detail log: `ACTIVE_CONTEXT_ARCHIVE.md` + `sessions/` notes.
 

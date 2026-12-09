@@ -8,6 +8,7 @@
  * subjectKind "checklist".
  */
 import { PublicError } from "../http/publicError.mjs";
+import { notifyChecklistSubmitted } from "../notifications/moduleAlerts.mjs";
 import {
   actorOf,
   detailsOf,
@@ -676,6 +677,7 @@ export function register(app, prisma) {
           data: { lastCompletedOn: completedOn, updatedBy: actor },
         });
       }
+      await notifyChecklistSubmitted(prisma, request, { after: created });
       response.status(201).json({ ok: true, data: serializeSubmission(created, { includeDetail: true }) });
     } catch (error) {
       sendError(response, error, "Could not save the checklist.");
