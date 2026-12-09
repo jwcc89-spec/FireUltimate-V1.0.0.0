@@ -141,6 +141,25 @@ export async function downloadNemsisXml(id: string, reportNumber: string): Promi
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export interface NemsisIssue {
+  level: "error" | "warning" | "info";
+  /** xsd = file format, national / illinois = rule sets, app = our own check */
+  source: "xsd" | "national" | "illinois" | "pretest" | "app";
+  element: string;
+  message: string;
+  location: string;
+}
+export interface NemsisCheckResult {
+  valid: boolean;
+  counts: { error: number; warning: number; info: number };
+  skipped: string[];
+  issues: NemsisIssue[];
+  truncated: boolean;
+  checkedAt: string;
+}
+/** Builds this report's NEMSIS file on the server and checks it. Nothing is stored or sent anywhere. */
+export const checkEmsReportNemsis = (id: string) => apiJson<NemsisCheckResult>(`${reportUrl(id)}/validate`, send("POST", {}));
+
 export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/settings");
 export const saveEmsSettings = (settings: EmsAgencySettings) => apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", settings));
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, ChevronRight, Printer } from "lucide-react";
 import {
   addEmsComment,
+  checkEmsReportNemsis,
   emsStatusTone,
   getEmsComments,
   type EmsAgencySettings,
@@ -9,6 +10,8 @@ import {
   type EmsPayload,
   type EmsReportDetail,
   type EmsStatusAction,
+  type NemsisCheckResult,
+  type NemsisIssue,
 } from "../../api/ems";
 import {
   CREW_GROUP,
@@ -24,6 +27,7 @@ import {
   fieldApplies,
   fieldLabel,
   fieldOptions,
+  nemsisElement,
   optionLabel,
   rowsOf,
 } from "../../ems/emsForm";
@@ -64,6 +68,134 @@ export function MissingPanel({ missing, onJump }: { missing: MissingItem[]; onJu
           </ul>
         </div>
       ))}
+    </div>
+  );
+}
+
+const ROW_PANEL_BY_PREFIX: Record<string, string> = {
+  eVitals: "vitals",
+  eMedications: "medications",
+  eProcedures: "procedures",
+  eOther: "signatures",
+  eCrew: "crew",
+};
+
+/** Where on the chart an element lives, so a result can link to it. */
+function locateElement(elementId: string): { sectionId: string; groupId: string } | null {
+  for (const section of EMS_SECTIONS) {
+    for (const group of section.groups) {
+      if (group.fields?.some((field) => field.key === elementId)) return { sectionId: section.id, groupId: group.id };
+    }
+  }
+  const panel = ROW_PANEL_BY_PREFIX[elementId.split(".")[0]];
+  if (!panel) return null;
+  for (const section of EMS_SECTIONS) {
+    for (const group of section.groups) {
+      if (group.custom === panel || (panel === "crew" && group.table === "crew")) return { sectionId: section.id, groupId: group.id };
+    }
+  }
+  return null;
+}
+
+const SOURCE_LABEL: Record<NemsisIssue["source"], string> = {
+  xsd: "File format",
+  national: "National rule",
+  illinois: "Illinois rule",
+  pretest: "Test rule",
+  app: "FireUltimate check",
+};
+
+export function NemsisCheckPanel({
+  reportId,
+  saveFirst,
+  onJump,
+}: {
+  reportId: string;
+  saveFirst: () => Promise<boolean>;
+  onJump: (sectionId: string, groupId: string) => void;
+}) {
+  const [result, setResult] = useState<NemsisCheckResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const run = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      if (!(await saveFirst())) return;
+      setResult(await checkEmsReportNemsis(reportId));
+    } catch (checkError) {
+      setError(errorText(checkError, "Could not check the NEMSIS file."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const groups: { level: NemsisIssue["level"]; title: string }[] = [
+    { level: "error", title: "Errors (these block a clean file)" },
+    { level: "warning", title: "Warnings" },
+    { level: "info", title: "Notes" },
+  ];
+
+  return (
+    <div className="ems-panel">
+      <p className="field-hint">
+        Builds this report's NEMSIS 3.5.1 file on the server and checks it against the national and Illinois rules. Nothing is sent or stored. Save happens first.
+      </p>
+      <div className="ems-summary-actions">
+        <button type="button" className="primary-button compact-button" disabled={busy} onClick={() => void run()}>
+          {busy ? "Checking..." : result ? "Check again" : "Check NEMSIS file"}
+        </button>
+      </div>
+      {error ? <p className="field-error">{error}</p> : null}
+      {result ? (
+        <div className="ems-nemsis-check">
+          <p className={result.valid ? "ems-all-clear" : "field-hint"}>
+            {result.valid ? <CheckCircle2 size={18} aria-hidden="true" /> : null}{" "}
+            {result.valid ? "No errors." : `${result.counts.error} error${result.counts.error === 1 ? "" : "s"}.`} {result.counts.warning} warning
+            {result.counts.warning === 1 ? "" : "s"}. Checked {formatTimestamp24(result.checkedAt)}.
+            {result.skipped.length > 0 ? ` Skipped: ${result.skipped.join(", ")} (fix the file format errors first).` : ""}
+          </p>
+          {groups.map(({ level, title }) => {
+            const items = result.issues.filter((issue) => issue.level === level);
+            if (items.length === 0) return null;
+            return (
+              <div key={level} className="ems-missing-section">
+                <h4>
+                  {title} <small>{items.length}</small>
+                </h4>
+                <ul>
+                  {items.map((issue, index) => {
+                    const place = locateElement(issue.element);
+                    const name = nemsisElement(issue.element)?.name;
+                    const body = (
+                      <span>
+                        <strong>{issue.element ? `${issue.element}${name ? ` ${name}` : ""}` : "Report"}</strong>
+                        <small className="ems-nemsis-source"> {SOURCE_LABEL[issue.source]}</small>
+                        <br />
+                        {issue.message}
+                      </span>
+                    );
+                    return (
+                      <li key={`${issue.source}-${issue.element}-${index}`}>
+                        {place ? (
+                          <button type="button" onClick={() => onJump(place.sectionId, place.groupId)}>
+                            {body}
+                            <ChevronRight size={14} aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <div className="ems-nemsis-issue">{body}</div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+          {result.truncated ? <p className="field-hint">Only the first {result.issues.length} results are shown.</p> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

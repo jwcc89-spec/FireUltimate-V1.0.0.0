@@ -104,6 +104,7 @@ export type EmsCustomPanel =
   | "race"
   | "signatures"
   | "missing"
+  | "nemsis"
   | "status"
   | "comments"
   | "print";
@@ -974,6 +975,7 @@ export const EMS_SECTIONS: EmsSection[] = [
     helper: "Check what's missing, send the report for review, and print.",
     groups: [
       { id: "missing", label: "Missing Required Fields", icon: "checklist", custom: "missing" },
+      { id: "nemsis", label: "NEMSIS File Check", icon: "checklist", custom: "nemsis" },
       { id: "status", label: "Status", icon: "status", custom: "status" },
       { id: "comments", label: "Reviewer Comments", icon: "comments", custom: "comments" },
       { id: "print", label: "Print", icon: "print", custom: "print" },

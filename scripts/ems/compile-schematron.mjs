@@ -27,6 +27,9 @@ const outDir = path.join(root, "server/nemsis/schematron");
 const SOURCES = {
   "nemsis-ems": "docs/ems/nemsis-3.5.1/schematron/rules/EMSDataSet.sch",
   "nemsis-dem": "docs/ems/nemsis-3.5.1/schematron/rules/DEMDataSet.sch",
+  // NEMSIS TAC compliance pre-testing rules (2026). Used by Stage 6 testing, not by IDPH.
+  "pretest-ems": "docs/ems/nemsis-pretesting/schematron/EMSDataSet.sch",
+  "pretest-dem": "docs/ems/nemsis-pretesting/schematron/DEMDataSet.sch",
   "nemsis-state": "docs/ems/nemsis-3.5.1/schematron/rules/StateDataSet.sch",
   // Newest public Illinois file is 3.5.0 (see docs/ems/README.md).
   "illinois-ems": "docs/ems/illinois/IL_v3.5.0_20231120.sch",

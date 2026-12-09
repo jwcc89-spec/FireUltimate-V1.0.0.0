@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { buildNemsisXml, cityProblems, gnisForCity, reportUuid, withOffset } from "./emsNemsisXml.mjs";
+import { validateNemsisXml } from "./emsNemsisValidate.mjs";
+
+const STRUCTURE = JSON.parse(readFileSync(new URL("../nemsis/emsStructure.generated.json", import.meta.url), "utf8"));
+const CASES = [
+  "2026-EMS-1-RespiratoryTransfer_v351.xml",
+  "2026-EMS-2-Drowning_v351.xml",
+  "2026-EMS-3-Fire_v351.xml",
+  "2026-EMS-4-CanceledStandby_v351.xml",
+  "2026-EMS-5-Evacuation_v351.xml",
+];
+
+/** Reads XML into a tree that keeps text and attributes. */
+function parseWithText(xml) {
+  const clean = xml.replace(/<\?[\s\S]*?\?>/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const token = /<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
+  const root = { name: "#root", attrs: {}, children: [], text: "" };
+  const stack = [root];
+  for (const match of clean.matchAll(token)) {
+    if (match[5] !== undefined) {
+      stack.at(-1).text += match[5];
+      continue;
+    }
+    if (match[1]) {
+      stack.pop();
+      continue;
+    }
+    const attrs = {};
+    for (const a of match[3].matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = a[2] ?? a[3];
+    const node = { name: match[2], attrs, children: [], text: "" };
+    stack.at(-1).children.push(node);
+    if (!match[4]) stack.push(node);
+  }
+  return root.children[0];
+}
+
+const unescape = (text) => text.trim().replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+
+/** Turns one XML group into the flat-by-element-ID payload the app stores (rows for repeating groups). */
+function addToScope(scope, node, def) {
+  if (def.k) {
+    const inner = {};
+    for (const child of node.children) {
+      const childDef = def.k.find((candidate) => candidate.n === child.name);
+      if (childDef) addToScope(inner, child, childDef);
+    }
+    if (def.max === "unbounded" || def.max > 1) {
+      (scope[def.n] ??= []).push({ id: `row${(scope[def.n]?.length ?? 0) + 1}`, ...inner });
+    } else {
+      Object.assign(scope, inner);
+    }
+    return;
+  }
+  // The app stores one value per field: the text, or the NV / PN code when the element is empty (nil).
+  const value = unescape(node.text) || node.attrs.PN || node.attrs.NV || "";
+  if (def.max === "unbounded" || def.max > 1) (scope[def.n] ??= []).push(value);
+  else scope[def.n] = value;
+}
+
+function payloadFrom(xml) {
+  const root = parseWithText(xml);
+  const header = root.children[0];
+  const pcr = header.children.find((child) => child.name === "PatientCareReport");
+  const pcrDef = STRUCTURE.header.k.find((child) => child.n === "PatientCareReport");
+  const payload = {};
+  for (const section of pcr.children) {
+    const def = pcrDef.k.find((candidate) => candidate.n === section.name);
+    if (def) addToScope(payload, section, def);
+  }
+  const demographic = Object.fromEntries(
+    header.children.find((child) => child.name === "DemographicGroup").children.map((child) => [child.name, unescape(child.text)]),
+  );
+  return { payload, demographic };
+}
+
+for (const name of CASES) {
+  test(`${name}: re-exporting its data gives XML with no XSD or national errors`, async () => {
+    const source = readFileSync(new URL(`../../docs/ems/nemsis-pretesting/xml/full/${name}`, import.meta.url), "utf8");
+    const { payload, demographic } = payloadFrom(source);
+    const xml = buildNemsisXml(
+      { id: "case", tenantId: "t", reportNumber: payload["eRecord.01"] },
+      payload,
+      { agencyStateId: demographic["dAgency.01"], agencyNumber: demographic["dAgency.02"], agencyState: demographic["dAgency.04"], agencyName: payload["eResponse.02"] },
+    );
+    const result = await validateNemsisXml(xml, { illinois: false, pretest: true });
+    assert.deepEqual(result.issues.filter((issue) => issue.level === "error"), []);
+  });
+}
+
+test("a nearly empty chart exports XSD-valid XML (required elements become Not Recorded)", async () => {
+  // Mandatory elements cannot be Not Recorded, so a chart must hold real values for them. Take a set from a test case.
+  const source = readFileSync(new URL(`../../docs/ems/nemsis-pretesting/xml/full/${CASES[0]}`, import.meta.url), "utf8");
+  const full = payloadFrom(source).payload;
+  const mandatory = ["eResponse.05", "eResponse.07", "eResponse.13", "eResponse.14", "eResponse.23", "eDispatch.01", "eTimes.03", "eTimes.13", "eDisposition.27"];
+  const payload = { "ePatient.02": "Doe" };
+  for (const key of mandatory) {
+    const value = full[key] ?? Object.values(full).flatMap((v) => (Array.isArray(v) ? v : [])).filter((row) => row && typeof row === "object").map((row) => row[key]).find(Boolean);
+    if (value) payload[key] = value;
+  }
+  const xml = buildNemsisXml({ id: "r1", tenantId: "t1", reportNumber: "26-0001" }, payload, { agencyStateId: "1234", agencyNumber: "1234", agencyState: "IL", agencyName: "Test EMS" });
+  assert.match(xml, /<ePatient\.02>Doe<\/ePatient\.02>/);
+  assert.match(xml, /<eVitals\.06 xsi:nil="true" NV="7701003"\/>/);
+  const result = await validateNemsisXml(xml, { illinois: false });
+  const xsd = result.issues.filter((issue) => issue.source === "xsd");
+  assert.deepEqual(xsd, [], JSON.stringify(xsd.slice(0, 5)));
+});
+
+test("stored Not Value and pertinent negative codes become NV and PN attributes", () => {
+  const xml = buildNemsisXml(
+    { id: "r1", tenantId: "t1", reportNumber: "26-0001" },
+    { "ePatient.13": "7701001", "eVitals.VitalGroup": [{ id: "v1", "eVitals.06": "8801023", "eVitals.10": "72" }] },
+    {},
+  );
+  assert.match(xml, /<ePatient\.13 xsi:nil="true" NV="7701001"\/>/);
+  assert.match(xml, /<eVitals\.06 xsi:nil="true" PN="8801023"\/>/);
+  assert.match(xml, /<eVitals\.10>72<\/eVitals\.10>/);
+});
+
+test("groups nest the way the XSD says and elements follow XSD order", () => {
+  const xml = buildNemsisXml(
+    { id: "r1", tenantId: "t1", reportNumber: "26-0001" },
+    { "eVitals.VitalGroup": [{ id: "v1", "eVitals.06": "120", "eVitals.07": "80", "custom.tempF": "98.6" }] },
+    {},
+  );
+  assert.match(xml, /<eVitals\.BloodPressureGroup>\s*<eVitals\.06>120<\/eVitals\.06>\s*<eVitals\.07>80<\/eVitals\.07>/);
+  assert.ok(!xml.includes("custom."));
+  assert.ok(xml.indexOf("<eRecord>") < xml.indexOf("<eTimes>") && xml.indexOf("<eTimes>") < xml.indexOf("<ePatient>"));
+});
+
+test("report UUIDs are stable, valid, and differ by tenant", () => {
+  const a = reportUuid({ id: "abc", tenantId: "t1" });
+  assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(a, reportUuid({ id: "abc", tenantId: "t1" }));
+  assert.notEqual(a, reportUuid({ id: "abc", tenantId: "t2" }));
+});
+
+test("local times get the department's UTC offset for the season", () => {
+  assert.equal(withOffset("2026-01-15T08:00:00"), "2026-01-15T08:00:00-06:00");
+  assert.equal(withOffset("2026-07-15T08:00"), "2026-07-15T08:00:00-05:00");
+});
+
+test("city names become GNIS codes; unknown cities are left out and reported", () => {
+  assert.equal(gnisForCity("Kankakee", "17"), "2395489");
+  assert.equal(gnisForCity("city of kankakee", "17"), "2395489");
+  assert.equal(gnisForCity("Bourbonnais", "17"), "2398154");
+  assert.equal(gnisForCity("St. Anne", "17") === gnisForCity("Saint Anne", "17"), true);
+  assert.equal(gnisForCity("2395489", "17"), "2395489");
+  assert.equal(gnisForCity("Nowhereville", "17"), "");
+  const settings = { agencyState: "IL" };
+  const xml = buildNemsisXml({ id: "r", tenantId: "t", reportNumber: "26-1" }, { "eScene.17": "Kankakee", "ePatient.06": "Nowhereville" }, settings);
+  assert.match(xml, /<eScene\.17>2395489<\/eScene\.17>/);
+  assert.ok(!xml.includes("Nowhereville") && !xml.includes("<ePatient.06"), "an unmatched optional city is left out, never sent as text");
+  const problems = cityProblems({ "ePatient.06": "Nowhereville", "eScene.17": "Kankakee" }, settings);
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].element, "ePatient.06");
+});

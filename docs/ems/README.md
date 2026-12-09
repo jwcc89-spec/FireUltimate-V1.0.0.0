@@ -44,3 +44,9 @@ What FireUltimate's EHR is built against. The build plan is [../plans/ems-ehr-bu
 
 ## Pre-test coverage report (Stage 0.4)
 `pretest-coverage.md` lists every numbered element the pre-test cases use and whether the chart has a place for it (ON FORM / AUTO / MISSING, with the plan stage that fills each gap). Regenerate with `npx tsx scripts/ems/build-field-map.mts` (also rewrites `illinois-351-field-map.md`). Re-run after any change to the chart screens.
+
+## XML export and checks (Stages 1 and 2, built 2026-12-09)
+- `server/modules/emsNemsisXml.mjs` writes the EMSDataSet by walking `server/nemsis/emsStructure.generated.json` (rebuild with `node scripts/ems/build-nemsis-structure.mjs` if the XSDs change). Empty Required elements become Not Recorded (`7701003`); stored `77xxxxx` / `88xxxxx` codes become NV / PN attributes; local times get the UTC offset; city names become GNIS codes.
+- `server/nemsis/gnis-cities.generated.json` comes from `node scripts/ems/build-gnis-cities.mjs` (Census 2023 Gazetteer, public domain).
+- `server/modules/emsNemsisValidate.mjs` checks XML (XSD, national Schematron, Illinois Schematron, optional pre-test rules) in a short-lived child process. Tests: `emsNemsisValidate.test.mjs` (all pre-test files) and `emsNemsisXml.test.mjs` (round trip of the 5 EMS cases).
+- `POST /api/ems/reports/:id/validate` feeds the Review tab "NEMSIS File Check".

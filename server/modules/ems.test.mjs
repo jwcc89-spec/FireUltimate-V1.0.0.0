@@ -423,7 +423,7 @@ test("hidden fields are saved as a clean list of field keys", async () => {
 test("the NEMSIS XML export holds the report's elements and stays inside the department", async () => {
   const { call, close } = await startServer();
   try {
-    await call("PUT", "/api/ems/settings", { role: "admin", body: { agencyStateId: "IL-123", agencyNumber: "KFD", agencyState: "IL" } });
+    await call("PUT", "/api/ems/settings", { role: "admin", body: { agencyStateId: "1234", agencyNumber: "1234", agencyState: "IL", agencyName: "Test EMS" } });
     const report = (
       await call("POST", "/api/ems/reports", {
         body: {
@@ -440,15 +440,35 @@ test("the NEMSIS XML export holds the report's elements and stays inside the dep
     const xml = await call("GET", `/api/ems/reports/${report.id}/nemsis.xml`);
     assert.equal(xml.status, 200);
     assert.match(xml.headers.get("content-disposition"), /NEMSIS-/);
-    assert.match(xml.text, /<dAgency\.01>IL-123<\/dAgency\.01>/);
+    assert.match(xml.text, /<dAgency\.01>1234<\/dAgency\.01>/);
     assert.match(xml.text, /<dAgency\.04>17<\/dAgency\.04>/);
     assert.match(xml.text, /<ePatient\.02>Test &amp; Sons<\/ePatient\.02>/);
     assert.match(xml.text, /<eTimes\.03>2026-07-04T13:05:00-05:00<\/eTimes\.03>/);
     assert.equal((xml.text.match(/<eHistory\.06>/g) ?? []).length, 2);
-    assert.match(xml.text, /<eVitals\.VitalGroup>\s*<eVitals\.06>120<\/eVitals\.06>\s*<\/eVitals\.VitalGroup>/);
+    assert.match(xml.text, /<eVitals\.BloodPressureGroup>\s*<eVitals\.06>120<\/eVitals\.06>/);
+    assert.match(xml.text, /<PatientCareReport UUID="[0-9a-f-]{36}">/);
     assert.ok(!xml.text.includes("custom."));
     assert.ok(xml.text.indexOf("<eRecord>") < xml.text.indexOf("<eTimes>") && xml.text.indexOf("<eTimes>") < xml.text.indexOf("<ePatient>"));
     assert.equal((await call("GET", `/api/ems/reports/${report.id}/nemsis.xml`, { tenant: "tenantB" })).status, 404);
+  } finally {
+    await close();
+  }
+});
+
+test("the Validate check lists NEMSIS problems for the report and stays inside the department", async () => {
+  const { call, close } = await startServer();
+  try {
+    await call("PUT", "/api/ems/settings", { role: "admin", body: { agencyStateId: "1234", agencyNumber: "1234", agencyState: "IL", agencyName: "Test EMS" } });
+    const report = (await call("POST", "/api/ems/reports", { body: { payload: { "ePatient.02": "Doe", "eScene.17": "Nowhereville" } } })).json.data;
+    const checked = await call("POST", `/api/ems/reports/${report.id}/validate`, { body: {} });
+    assert.equal(checked.status, 200);
+    const data = checked.json.data;
+    assert.equal(data.valid, false, "a nearly empty chart is missing mandatory elements");
+    assert.ok(data.counts.error > 0);
+    assert.ok(data.issues.some((issue) => issue.source === "xsd" && /eResponse\.05|eDispatch\.01|eTimes\.03/.test(`${issue.element} ${issue.message}`)));
+    assert.ok(data.issues.some((issue) => issue.source === "app" && issue.element === "eScene.17"), "an unknown city is reported");
+    assert.equal((await call("POST", `/api/ems/reports/${report.id}/validate`, { tenant: "tenantB", body: {} })).status, 404);
+    assert.equal((await call("POST", "/api/ems/reports/nope/validate", { body: {} })).status, 404);
   } finally {
     await close();
   }

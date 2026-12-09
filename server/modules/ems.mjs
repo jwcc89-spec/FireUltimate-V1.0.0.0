@@ -7,7 +7,8 @@
 import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
-import { buildNemsisXml } from "./emsNemsisXml.mjs";
+import { buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
+import { validateNemsisXml } from "./emsNemsisValidate.mjs";
 import { memberLevels } from "./personnel.mjs";
 import {
   actorOf,
@@ -28,6 +29,7 @@ const MAX_PAYLOAD_CHARS = 1_500_000;
 const MAX_KEYS = 600;
 const MAX_ROWS = 200;
 const MAX_LIST_RESULTS = 500;
+const MAX_VALIDATION_ISSUES = 300;
 /** Longer limits than the 4,000-character default: the narrative, and the signature image (a PNG data URL). */
 const LONG_TEXT_LIMITS = { "eNarrative.01": 50_000, "eOther.18": 200_000 };
 const REPORT_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]{0,29}$/;
@@ -749,6 +751,39 @@ export function register(app, prisma) {
       response.send(xml);
     } catch (error) {
       sendError(response, error, "Could not build the NEMSIS file.");
+    }
+  });
+
+  /** Builds the report's NEMSIS XML and checks it (XSD, national and Illinois rules). Nothing is stored or sent anywhere. */
+  app.post("/api/ems/reports/:id/validate", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const settings = cleanSettings(detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } })));
+      const payload = payloadOf(row);
+      const xml = buildNemsisXml(row, payload, settings);
+      const result = await validateNemsisXml(xml, { dataset: "EMS", illinois: true });
+      const issues = [...cityProblems(payload, settings), ...result.issues];
+      const counts = { error: 0, warning: 0, info: 0 };
+      for (const issue of issues) counts[issue.level] += 1;
+      response.json({
+        ok: true,
+        data: {
+          valid: counts.error === 0,
+          counts,
+          skipped: result.skipped,
+          issues: issues.slice(0, MAX_VALIDATION_ISSUES),
+          truncated: issues.length > MAX_VALIDATION_ISSUES,
+          checkedAt: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      sendError(response, error, "Could not check the NEMSIS file.");
     }
   });
 

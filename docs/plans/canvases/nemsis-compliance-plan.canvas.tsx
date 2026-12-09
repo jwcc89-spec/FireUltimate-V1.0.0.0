@@ -99,7 +99,7 @@ const stages: StageDef[] = [
       {
         n: "1.1",
         title: "Validation engine",
-        status: "Next",
+        status: "Done",
         problem: "Nothing checks our XML today; the draft export has never been validated.",
         why: "Every later stage depends on a trustworthy pass or fail.",
         fix:
@@ -111,6 +111,7 @@ const stages: StageDef[] = [
       {
         n: "1.2",
         title: "Validate button on the chart and in EMS Settings",
+        status: "Updated",
         problem: "Crews and reviewers need to see problems before a report is locked or sent.",
         why: "Plain-language errors with links are faster than reading XML.",
         fix:
@@ -128,6 +129,7 @@ const stages: StageDef[] = [
       {
         n: "2.1",
         title: "Build the XML from the XSD structure",
+        status: "Done",
         problem:
           "server/modules/emsNemsisXml.mjs (135 lines) writes groups flat. Blood pressure, GCS, patient name and other sub-groups must be nested, and element order must follow the XSD.",
         why: "Any order or nesting error fails the XSD before Schematron even runs.",
@@ -139,6 +141,7 @@ const stages: StageDef[] = [
       {
         n: "2.2",
         title: "Not Values, pertinent negatives, and code mapping",
+        status: "Done",
         problem:
           "Blank required elements need Not Values (Not Recorded / Not Applicable). Cities must be GNIS codes, counties FIPS codes, and times need the UTC offset.",
         why: "These are the most common national Schematron failures.",
@@ -399,6 +402,10 @@ const decided = [
   ["Plan model", "Opus designed this plan. Build stages default to Sonnet + medium unless the operator says Opus."],
   ["Formal TAC application", "Not submitted until Stage 6 passes (90-day clock)."],
   ["XML packages", "Approved and installed (2026-12-09): xmllint-wasm, saxon-js (runtime), xslt3 (dev). Compiled Schematron (.sef.json, 15 MB, 0.5 MB gzipped) is committed in server/nemsis/schematron/; saxon-js licence allows our own server use, not redistribution."],
+  ["Validator runs in a child process (1.1)", "Each check forks a short-lived process (about 0.5 s) so the Saxon engine's ~100 MB per rule file is freed; the web server stays near 50 MB."],
+  ["Export rebuilt from the XSD (2.1)", "server/nemsis/emsStructure.generated.json is built from the XSDs by scripts/ems/build-nemsis-structure.mjs. The writer walks it, so order and nesting follow the XSD. Round trip of all 5 pre-test EMS cases passes XSD + national + pre-test rules."],
+  ["City codes (2.2)", "City names become GNIS codes from the Census 2023 Gazetteer (IL, IN, IA, MI, MO, WI; townships for IL) in server/nemsis/gnis-cities.generated.json. Unmatched cities are left out and shown as a warning. States and counties were already FIPS codes."],
+  ["Report UUID (2.1)", "PatientCareReport/@UUID is derived (SHA-1) from tenant + report id, so no schema change is needed."],
   ["Department", "Crescent-Iroquois EMS is its own department: ciems.staging.fireultimate.app, then ciems.fireultimate.app (Stage 6b)."],
   ["Staging rule", "Every response with changes: commit + push NEMSIS/compliance, then pull/merge/push submenu/neris-golive-cifpd."],
 ];
@@ -409,6 +416,8 @@ const stillOpen = [
   ["IDPH details", "Waiting on Kelly: web service endpoint, test credentials. Also ask her (operator sends): is there an Illinois Schematron for 3.5.1 (public one is 3.5.0, 20231120) and an Illinois StateDataSet XML? Not on the public IDPH page."],
   ["NEMSIS login", "Waiting on Okta/CTA vendor account."],
   ["Gap report result (0.4)", "135 EMS elements missing: 126 go to Stage 5, 9 to Stage 3 (state custom elements). 147 DEM elements missing go to Stage 4. Only 20 of the missing EMS elements are on the Illinois list: eOutcome (11 of them, hospital outcome), eMedications.10, eProcedures.10, eSituation.20, eVitals.31, plus custom results. 'On form' means a field exists, not that export or code lists are correct. Elements missing from the dictionary (235 rows) show '(not in dictionary)' for the name."],
+  ["Mandatory elements (found 2.1)", "Mandatory elements (eResponse.05/.07/.13/.14/.23, eDispatch.01, eTimes.03/.13, eDisposition.27) cannot be sent as Not Recorded. If a chart leaves them empty the check shows an error. Not a bug; the crew must fill them."],
+  ["Pertinent negatives on non-nil elements (found 2.1)", "The chart stores a pertinent negative instead of a value. Some elements (for example eExam.07) are not nillable, so a PN there is dropped on export. Decide in Stage 5 whether to store PN beside the value."],
   ["Illinois rule bug (found 0.3)", "The Illinois 3.5.0 Schematron has a rule that calls matches() on a repeating element, so Saxon raises XPTY0004 on some files (example: values BS and DO). Stage 1.1 catches it per file and reports it; tell Kelly when asking for the 3.5.1 file."],
   ["Software identity", "Typical: Creator = the company's legal name (as on the NEMSIS vendor account), Name = product name, Version = release number. Recommended: Creator = your legal business name (operator to confirm), Name = FireUltimate, Version = a real release number (package.json says 0.0.0). Needed by Stage 2.1."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
@@ -462,7 +471,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 9, 2026 (America/Chicago) — XML packages installed (0.3 done); Illinois rule bug found. Stage 0 done (0.1 to 0.4); gap report written. Next: Stage 1.1. Branch NEMSIS/compliance.
+          Updated Dec 9, 2026 (America/Chicago) — XML packages installed (0.3 done); Illinois rule bug found. Stages 0, 1 and 2 built (validator, Review tab check, rebuilt XML export). Next: operator click test of 1.2 on staging, then Stage 3.1 (needs your storage OK). Decided: no migration so far. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
