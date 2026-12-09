@@ -1,39 +1,33 @@
 /**
- * Draft NEMSIS 3.5.1 EMSDataSet XML for one EMS report. Not validated against the XSD or the Illinois
- * schematron yet: nested groups inside sections (blood pressure, GCS, patient name...) are written flat, and
- * empty required elements are left out instead of carrying Not Values. App-only keys (custom.*) are skipped.
+ * NEMSIS 3.5.1 EMSDataSet XML for one EMS report.
+ *
+ * The writer walks server/nemsis/emsStructure.generated.json (built from the official XSDs by
+ * scripts/ems/build-nemsis-structure.mjs), so element order and group nesting always follow the XSD.
+ * Report fields are stored flat by element ID (rows for repeating groups); the XSD decides where each goes.
+ *
+ * Rules (Stage 2):
+ * - Required elements with no value are written as Not Recorded (xsi:nil + NV="7701003").
+ * - A stored Not Value code (77xxxxx) or pertinent negative code (88xxxxx) is written as the NV / PN attribute.
+ * - Optional groups with no values are left out. App-only keys (custom.*) are never written.
+ * - Local times (2026-11-28T14:05) get the department's UTC offset for that date.
+ * - City names (eScene.17, ePatient.06, eDisposition.04) become GNIS codes using server/nemsis/gnis-cities.generated.json.
+ *   A city that cannot be matched is left out (Not Recorded when the element is required) and reported by cityProblems().
+ * - PatientCareReport/@UUID is a stable UUID derived from the tenant and report ID (no schema change needed).
  */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
-const SECTION_ORDER = [
-  "eRecord",
-  "eResponse",
-  "eDispatch",
-  "eCrew",
-  "eTimes",
-  "ePatient",
-  "ePayment",
-  "eScene",
-  "eSituation",
-  "eInjury",
-  "eArrest",
-  "eHistory",
-  "eNarrative",
-  "eVitals",
-  "eLabs",
-  "eExam",
-  "eProtocols",
-  "eMedications",
-  "eProcedures",
-  "eAirway",
-  "eDevice",
-  "eDisposition",
-  "eOutcome",
-  "eOther",
-];
-
+const STRUCTURE = JSON.parse(readFileSync(new URL("../nemsis/emsStructure.generated.json", import.meta.url), "utf8"));
+const GNIS = JSON.parse(readFileSync(new URL("../nemsis/gnis-cities.generated.json", import.meta.url), "utf8")).states;
+const SCHEMA_VERSION = STRUCTURE.version;
 const STATE_FIPS = { IL: "17", IN: "18", WI: "55", IA: "19", MO: "29" };
 const LOCAL_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 const TIME_ZONE = "America/Chicago";
+const NOT_RECORDED = "7701003";
+const NV_CODE = /^77\d{5}$/;
+const PN_CODE = /^88\d{5}$/;
+
+export const SOFTWARE = { creator: "FireUltimate", name: "FireUltimate EMS", version: "1.0" };
 
 export function escapeXml(value) {
   return String(value)
@@ -59,74 +53,186 @@ export function withOffset(stamp, timeZone = TIME_ZONE) {
   return `${full}${offset}`;
 }
 
-function valueText(key, value) {
-  const text = String(value ?? "").trim();
+/** A stable RFC 4122 (version 5 style) UUID from the tenant and report ID. */
+export function reportUuid(report) {
+  const hash = createHash("sha1").update(`fireultimate-ems:${report.tenantId ?? ""}:${report.id}`).digest();
+  hash[6] = (hash[6] & 0x0f) | 0x50;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+  const hex = hash.subarray(0, 16).toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** City element -> the state element beside it. */
+const CITY_FIELDS = { "eScene.17": "eScene.18", "ePatient.06": "ePatient.08", "eDisposition.04": "eDisposition.05" };
+
+function normalizeCity(name) {
+  return String(name)
+    .toLowerCase()
+    .replace(/^(city|village|town|township) of\s+/, "")
+    .replace(/\s+(city|village|town|township|twp)\.?$/, "")
+    .replace(/^(saint|st\.?)\s+/, "st ")
+    .replace(/[^a-z0-9 ]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const cityIndex = new Map();
+function citiesFor(stateFips) {
+  if (!cityIndex.has(stateFips)) {
+    const map = new Map();
+    for (const [name, gnis, rank] of GNIS[stateFips] ?? []) {
+      const key = normalizeCity(name);
+      const current = map.get(key);
+      if (!current || rank < current.rank) map.set(key, { gnis, rank });
+    }
+    cityIndex.set(stateFips, map);
+  }
+  return cityIndex.get(stateFips);
+}
+
+/** GNIS code for a city name in a state (FIPS), or "" when it cannot be matched. Numbers pass through. */
+export function gnisForCity(name, stateFips) {
+  const text = String(name ?? "").trim();
+  if (!text) return "";
+  if (/^\d+$/.test(text)) return text;
+  return String(citiesFor(stateFips).get(normalizeCity(text))?.gnis ?? "");
+}
+
+function stateFipsOf(settings) {
+  const state = String(settings?.agencyState ?? "").toUpperCase();
+  return STATE_FIPS[state] ?? "17";
+}
+
+/** Replaces city names with GNIS codes (or "" when unmatched). Returns the new payload and the cities it could not match. */
+export function resolveCities(payload, settings) {
+  const next = { ...payload };
+  const unmatched = [];
+  for (const [cityKey, stateKey] of Object.entries(CITY_FIELDS)) {
+    const value = String(payload[cityKey] ?? "").trim();
+    if (!value || /^\d+$/.test(value) || /^77\d{5}$/.test(value)) continue;
+    const stateFips = String(payload[stateKey] ?? "") || stateFipsOf(settings);
+    const code = gnisForCity(value, stateFips);
+    if (code) next[cityKey] = code;
+    else {
+      next[cityKey] = "";
+      unmatched.push({ key: cityKey, value });
+    }
+  }
+  return { payload: next, unmatched };
+}
+
+/** Messages for the Validate button: city names the export could not turn into GNIS codes. */
+export function cityProblems(payload, settings) {
+  return resolveCities(payload, settings).unmatched.map(({ key, value }) => ({
+    level: "warning",
+    source: "app",
+    element: key,
+    message: `The city "${value}" was not found in the GNIS city list, so it is left out of the file. Check the spelling and the state.`,
+    location: "",
+  }));
+}
+
+function textOf(key, value) {
+  if (value === null || value === undefined || value === false) return "";
+  const text = String(value).trim();
   if (!text) return "";
   if (key === "eOther.18") return text.replace(/^data:[^,]*,/, "");
   return LOCAL_STAMP.test(text) ? withOffset(text) : text;
 }
 
-function elementLines(key, value, indent) {
-  const values = Array.isArray(value) ? value : [value];
-  return values
-    .map((entry) => valueText(key, entry))
-    .filter(Boolean)
-    .map((entry) => `${indent}<${key}>${escapeXml(entry)}</${key}>`);
+function isRepeating(node) {
+  return node.max === "unbounded" || node.max > 1;
 }
 
-function isElementKey(key) {
-  return /^e[A-Z][A-Za-z]+\.\d{2}$/.test(key);
+function needsNotValue(node) {
+  return Boolean(node.nil) && (node.min >= 1 || node.u === "Required" || node.u === "Mandatory");
 }
 
-function sectionLines(section, payload, indent) {
+/** Lines for one leaf element. `hasValue` is true when real data (not a Not Value filler) was written. */
+function leafLines(node, scope, indent) {
+  const raw = scope[node.n];
+  const entries = (Array.isArray(raw) ? raw : [raw]).map((entry) => textOf(node.n, entry)).filter(Boolean);
+  const wanted = isRepeating(node) ? entries : entries.slice(0, 1);
   const lines = [];
-  const keys = Object.keys(payload)
-    .filter((key) => key.startsWith(`${section}.`))
-    .sort();
-  for (const key of keys) {
-    const value = payload[key];
-    if (isElementKey(key)) {
-      lines.push(...elementLines(key, value, `${indent}  `));
-    } else if (key.endsWith("Group") && Array.isArray(value)) {
-      for (const row of value) {
-        if (!row || typeof row !== "object") continue;
-        const inner = Object.keys(row)
-          .filter((rowKey) => isElementKey(rowKey) && rowKey.startsWith(`${section}.`))
-          .sort()
-          .flatMap((rowKey) => elementLines(rowKey, row[rowKey], `${indent}    `));
-        if (inner.length) lines.push(`${indent}  <${key}>`, ...inner, `${indent}  </${key}>`);
-      }
+  for (const entry of wanted) {
+    if (node.pn && PN_CODE.test(entry)) {
+      // A pertinent negative replaces the value, so it only fits elements that can be nil.
+      if (node.nil) lines.push(`${indent}<${node.n} xsi:nil="true" PN="${entry}"/>`);
+    } else if (node.nv && node.nil && NV_CODE.test(entry)) {
+      lines.push(`${indent}<${node.n} xsi:nil="true" NV="${entry}"/>`);
+    } else {
+      lines.push(`${indent}<${node.n}>${escapeXml(entry)}</${node.n}>`);
     }
   }
-  return lines.length ? [`${indent}<${section}>`, ...lines, `${indent}</${section}>`] : [];
+  if (lines.length > 0) return { lines, hasValue: true };
+  if (needsNotValue(node)) {
+    const attribute = node.nv ? ` NV="${NOT_RECORDED}"` : "";
+    return { lines: [`${indent}<${node.n} xsi:nil="true"${attribute}/>`], hasValue: false };
+  }
+  return { lines: [], hasValue: false };
+}
+
+function groupInstances(node, scope) {
+  const stored = scope[node.n];
+  if (Array.isArray(stored)) {
+    const rows = stored.filter((row) => row && typeof row === "object" && !Array.isArray(row));
+    if (rows.length > 0) return rows;
+    return node.min >= 1 ? [{}] : [];
+  }
+  return [scope];
+}
+
+function nodeLines(node, scope, indent) {
+  if (!node.k) return [leafLines(node, scope, indent)];
+  const results = [];
+  for (const instance of groupInstances(node, scope)) {
+    const children = node.k.flatMap((child) => nodeLines(child, instance, `${indent}  `));
+    const lines = children.flatMap((child) => child.lines);
+    const hasValue = children.some((child) => child.hasValue);
+    if (!hasValue && node.min === 0) continue;
+    if (lines.length === 0 && node.min === 0) continue;
+    results.push({ lines: [`${indent}<${node.n}>`, ...lines, `${indent}</${node.n}>`], hasValue });
+  }
+  return results.length > 0 ? results : [{ lines: [], hasValue: false }];
+}
+
+function structureNode(path) {
+  let node = STRUCTURE.header;
+  for (const name of path) node = node.k.find((child) => child.n === name);
+  return node;
 }
 
 /** The XML text for one report. `settings` is the department's EMS settings (agency IDs). */
 export function buildNemsisXml(report, payload, settings) {
+  const state = String(settings?.agencyState ?? "").toUpperCase();
+  const agencyNumber = settings?.agencyNumber ?? "";
   const data = {
     "eRecord.01": report.reportNumber,
-    "eRecord.02": "FireUltimate",
-    "eRecord.03": "FireUltimate EMS",
-    "eRecord.04": "1.0",
-    ...payload,
+    "eRecord.02": SOFTWARE.creator,
+    "eRecord.03": SOFTWARE.name,
+    "eRecord.04": SOFTWARE.version,
+    "eResponse.01": agencyNumber,
+    "eResponse.02": settings?.agencyName ?? "",
+    ...resolveCities(payload, settings).payload,
   };
-  const state = String(settings?.agencyState ?? "").toUpperCase();
-  const agency = [
-    ...elementLines("dAgency.01", settings?.agencyStateId ?? "", "      "),
-    ...elementLines("dAgency.02", settings?.agencyNumber ?? "", "      "),
-    ...elementLines("dAgency.04", STATE_FIPS[state] ?? state, "      "),
-  ];
-  const body = SECTION_ORDER.flatMap((section) => sectionLines(section, data, "      "));
+  const demographic = {
+    "dAgency.01": settings?.agencyStateId ?? "",
+    "dAgency.02": agencyNumber,
+    "dAgency.04": STATE_FIPS[state] ?? state,
+  };
+  const demographicNode = structureNode(["DemographicGroup"]);
+  const pcrNode = structureNode(["PatientCareReport"]);
+  const demographicLines = demographicNode.k.flatMap((child) => nodeLines(child, demographic, "      ")).flatMap((r) => r.lines);
+  const sectionLines = pcrNode.k.flatMap((child) => nodeLines(child, data, "      ")).flatMap((r) => r.lines);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    "<!-- Draft export: not yet validated against the NEMSIS 3.5.1 XSD or Illinois rules. -->",
-    '<EMSDataSet xmlns="http://www.nemsis.org" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.nemsis.org https://nemsis.org/media/nemsis_v3/3.5.1.250403CP1/XSDs/NEMSIS_XSDs/EMSDataSet_v3.xsd">',
+    `<EMSDataSet xmlns="http://www.nemsis.org" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.nemsis.org https://nemsis.org/media/nemsis_v3/${SCHEMA_VERSION}/XSDs/NEMSIS_XSDs/EMSDataSet_v3.xsd">`,
     "  <Header>",
     "    <DemographicGroup>",
-    ...agency,
+    ...demographicLines,
     "    </DemographicGroup>",
-    `    <PatientCareReport UUID="${escapeXml(report.id)}">`,
-    ...body,
+    `    <PatientCareReport UUID="${reportUuid(report)}">`,
+    ...sectionLines,
     "    </PatientCareReport>",
     "  </Header>",
     "</EMSDataSet>",

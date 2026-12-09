@@ -12225,6 +12225,24 @@ body.ems-ehr-open .page-content {
   background: var(--ems-accent-soft);
 }
 
+.ems-nemsis-check {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 0.6rem;
+}
+
+.ems-nemsis-issue {
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-size: 0.85rem;
+}
+
+.ems-nemsis-source {
+  margin-left: 0.3rem;
+  color: #64748b;
+}
+
 .ems-status-line {
   display: flex;
   align-items: center;

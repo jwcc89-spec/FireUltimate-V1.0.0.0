@@ -100,7 +100,7 @@ import { CopySceneAddress, FireIncidentCard, MileageSummary, PatientLookupCard, 
 import { CincinnatiPanel, ExamRegion, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
 import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
 import { SepsisPanel, SuppliesPanel } from "./EmsForms";
-import { CommentsPanel, EmsPrintView, MissingPanel, PrintPanel, StatusPanel } from "./EmsReview";
+import { CommentsPanel, EmsPrintView, MissingPanel, NemsisCheckPanel, PrintPanel, StatusPanel } from "./EmsReview";
 import { SignaturesPanel } from "./EmsSignatures";
 
 type Icon = ComponentType<LucideProps>;
@@ -773,6 +773,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.custom === "race" ? <RacePanel context={context} /> : null}
                     {group.custom === "signatures" ? <SignaturesPanel context={context} /> : null}
                     {group.custom === "missing" ? <MissingPanel missing={missing} onJump={jumpTo} /> : null}
+                    {group.custom === "nemsis" ? <NemsisCheckPanel reportId={report.id} saveFirst={saveFirst} onJump={jumpTo} /> : null}
                     {group.custom === "status" ? (
                       <StatusPanel
                         key={report.reportNumber}
