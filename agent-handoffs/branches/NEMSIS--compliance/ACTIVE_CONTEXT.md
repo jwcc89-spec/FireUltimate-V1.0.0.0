@@ -23,7 +23,9 @@ Updated: 2026-12-09 (America/Chicago) — Branch created from `origin/submenu/ne
 - Detail log: `sessions/` notes.
 - Background (read only when planning needs it): `docs/plans/ems-ehr-build-plan.md` ("Later" §), `docs/ems/README.md`, `docs/integrations.md` NEMSIS section, kickoff note `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-12-09-nemsis-compliance-kickoff.md`.
 - Current state: demo EHR on staging (made-up patients only); draft `GET /api/ems/reports/:id/nemsis.xml` (`server/modules/emsNemsisXml.mjs`) is NOT validated; no DEM export; no IDPH submit.
-- External: NEMSIS TAC vendor account requested (Okta/CTA pending); IDPH contact Kelly Vrablic emailed (pilot: Crescent-Iroquois EMS). **Do not** submit the formal NEMSIS Compliance Application (starts a 90-day clock) until pre-testing passes. Do not call NEMSIS/IDPH services without approval.
+- Pre-Testing Package (2026, v3.5.1) is in the repo: `docs/ems/nemsis-pretesting/` (`html/` case sheets, `xml/full|national|fail/`, `schematron/`). The `.sch` files hold only the 2 pre-test rules each (XSLT 2.0); the official XSDs + full national Schematron (`3.5.1.251001CP2`) and the Illinois Schematron are NOT included yet.
+- Pilot: **Crescent-Iroquois EMS, IDPH agency ID 6773.** No contract yet; they will sign and go live once IDPH approves us.
+- External: NEMSIS TAC vendor account requested (Okta/CTA pending); IDPH contact Kelly Vrablic emailed 2026-12-09, **no reply yet**. **Do not** submit the formal NEMSIS Compliance Application (starts a 90-day clock) until pre-testing passes. Do not call NEMSIS/IDPH services without approval.
 
 ## Do not re-do
 - Always fetch staging (`submenu/neris-golive-cifpd`) before merging (parallel agents).

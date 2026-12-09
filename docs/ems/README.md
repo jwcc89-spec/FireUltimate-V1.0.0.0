@@ -26,6 +26,7 @@ What FireUltimate's EHR is built against. The build plan is [../plans/ems-ehr-bu
 ## Files here
 - `illinois-351-elements.json`: the 189 elements Illinois collects, with IDPH usage, from the PDF plus the 2026-06-03 memo. Seven names wrap onto two lines in the PDF and were added by hand (all Required): eSituation.20, eMedications.02, eProcedures.02, eDisposition.25, eDisposition.32, eOutcome.19, eOutcome.18.
 - `illinois-351-field-map.md`: every Illinois element and where it is on the EHR form. Regenerate with `npx tsx scripts/ems/build-field-map.mts`.
+- `nemsis-pretesting/`: the NEMSIS 2026 v3.5.1 Compliance Pre-Testing Package (made-up test patients). `html/` case sheets, `xml/full` and `xml/national` expected files, `xml/fail` files that must fail the XSD or Schematron, `schematron/` pre-test rules only (the official XSDs and full national Schematron are separate downloads).
 
 ## Regenerating the NEMSIS dictionary
 `node scripts/ems/build-nemsis-elements.mjs` downloads each element in `illinois-351-elements.json` (plus a short extra list in the script) and rewrites `src/ems/nemsisElements.generated.ts`. nemsis.org answers 403 for element numbers that don't exist in 3.5.1.
