@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   KANCOMM_FIXTURE_DUPLICATE,
+  KANCOMM_FIXTURE_INTERSECTION,
   KANCOMM_FIXTURE_JAMMED,
   KANCOMM_FIXTURE_MENTAL_CASE,
   KANCOMM_FIXTURE_SPACED,
@@ -130,6 +131,21 @@ describe("parseKancommDispatch multi-word code and multi-bracket line", () => {
     assert.equal(r.address, "155 W MERTENS ST 224, Kankakee");
     assert.equal(r.occupancy, "224 KANKAKEE KOMMONS");
     assert.equal(r.receivedAt, "2026-12-08 19:03:14");
+    assert.equal(r.callSign, "KB211");
+  });
+});
+
+describe("parseKancommDispatch intersection address", () => {
+  it("parses BATTERY with no house number", () => {
+    const r = parseKancommDispatch(KANCOMM_FIXTURE_INTERSECTION);
+    assert.equal(r.ok, true);
+    if (!r.ok) return;
+    assert.equal(r.dispatchNumber, "2026-00007444");
+    assert.equal(r.incidentNumber, "26-00007444");
+    assert.equal(r.incidentType, "BATTERY");
+    assert.equal(r.address, "E COURT ST @ N WILDWOOD AVE, Kankakee");
+    assert.equal(r.occupancy, "");
+    assert.equal(r.receivedAt, "2026-12-08 18:07:51");
     assert.equal(r.callSign, "KB211");
   });
 });

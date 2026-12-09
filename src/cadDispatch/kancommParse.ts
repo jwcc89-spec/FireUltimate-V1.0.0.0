@@ -30,11 +30,19 @@ export type KancommParseResult = {
 const DEFAULT_CALL_SIGN = "KB211";
 
 /**
- * First line: dispatch code (optional ALARM:, colon subtypes, or multi-word like MENTAL CASE)
- * then a street that starts with a digit and includes a city comma.
+ * Preferred first line: dispatch code then a house-number street with a city comma.
+ * Example: MENTAL CASE 155 W MERTENS ST 224, Kankakee …
  */
-const ALARM_LINE_RE =
+const ALARM_LINE_WITH_NUMBER_RE =
   /^([A-Za-z][A-Za-z0-9_ :./-]*?)\s+(\d+\b.*,.+)$/i;
+
+/**
+ * Intersection / no house number: single code token (BATTERY, ALARM:FIRE, FIRE:STRUCTURE)
+ * then a letter-starting street that still has a city comma.
+ * Example: BATTERY E COURT ST @ N WILDWOOD AVE, Kankakee
+ */
+const ALARM_LINE_INTERSECTION_RE =
+  /^([A-Za-z][A-Za-z0-9_.:/-]*)\s+([A-Za-z].*,.+)$/i;
 
 /** Date + time at the start of the CAD bracket line. */
 const BRACKET_LINE_PREFIX_RE =
@@ -150,7 +158,8 @@ export function parseKancommDispatch(
   let alarmCode = "";
   let addressBlock = "";
   for (let i = 0; i < lines.length; i += 1) {
-    const alarmMatch = lines[i].match(ALARM_LINE_RE);
+    const withNumber = lines[i].match(ALARM_LINE_WITH_NUMBER_RE);
+    const alarmMatch = withNumber ?? lines[i].match(ALARM_LINE_INTERSECTION_RE);
     if (!alarmMatch) continue;
     alarmLineIndex = i;
     alarmCode = alarmMatch[1].trim();
