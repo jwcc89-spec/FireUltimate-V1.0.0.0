@@ -41,3 +41,6 @@ What FireUltimate's EHR is built against. The build plan is [../plans/ems-ehr-bu
 - `npm run ems:compile-schematron` writes `server/nemsis/schematron/*.sef.json` (national EMS/DEM/State and Illinois 3.5.0, about 15 MB, 0.5 MB gzipped; committed so Render needs no compile step). Rerun it whenever a `.sch` file changes.
 - `npm run ems:smoke-xml` checks both engines against the public pre-test files.
 - **Finding:** the Illinois 3.5.0 Schematron has a rule that calls `matches()` on an element that can repeat (for example two values `BS` and `DO`), and Saxon raises XPTY0004 on some 3.5.1 files. Stage 1.1 must catch this per file and report it as an Illinois-rule problem instead of failing the whole check. Worth telling IDPH (Kelly) when she sends the 3.5.1 file.
+
+## Pre-test coverage report (Stage 0.4)
+`pretest-coverage.md` lists every numbered element the pre-test cases use and whether the chart has a place for it (ON FORM / AUTO / MISSING, with the plan stage that fills each gap). Regenerate with `npx tsx scripts/ems/build-field-map.mts` (also rewrites `illinois-351-field-map.md`). Re-run after any change to the chart screens.

@@ -79,9 +79,9 @@ const stages: StageDef[] = [
       {
         n: "0.4",
         title: "Gap report: test-case elements vs the chart",
-        status: "Next",
+        status: "Done",
         problem:
-          "Quick count on 2026-12-09: the 5 EMS test cases use 396 elements and the chart captures 267. The DEM test case uses 153 agency elements and almost none have a screen.",
+          "Result (docs/ems/pretest-coverage.md, 2026-12-09): the 5 EMS test cases use 396 elements. 254 have a place on the chart, 7 are written by the software, 135 are missing. The DEM case uses 150 more agency elements; none have a screen yet except dAgency.01/.02 on EMS Settings (counted in the EMS rows).",
         why: "TAC testing means entering these cases through our screens, so every element must have a place to go.",
         fix:
           "Extend scripts/ems/build-field-map.mts to also read the pre-test XML and write docs/ems/pretest-coverage.md (element, case, where it lives, or MISSING / AUTO).",
@@ -99,6 +99,7 @@ const stages: StageDef[] = [
       {
         n: "1.1",
         title: "Validation engine",
+        status: "Next",
         problem: "Nothing checks our XML today; the draft export has never been validated.",
         why: "Every later stage depends on a trustworthy pass or fail.",
         fix:
@@ -407,6 +408,7 @@ const stillOpen = [
   ["Migrations", "EmsSubmission (8.1) and EmsAccessLog (9.2) need approval when reached."],
   ["IDPH details", "Waiting on Kelly: web service endpoint, test credentials. Also ask her (operator sends): is there an Illinois Schematron for 3.5.1 (public one is 3.5.0, 20231120) and an Illinois StateDataSet XML? Not on the public IDPH page."],
   ["NEMSIS login", "Waiting on Okta/CTA vendor account."],
+  ["Gap report result (0.4)", "135 EMS elements missing: 126 go to Stage 5, 9 to Stage 3 (state custom elements). 147 DEM elements missing go to Stage 4. Only 20 of the missing EMS elements are on the Illinois list: eOutcome (11 of them, hospital outcome), eMedications.10, eProcedures.10, eSituation.20, eVitals.31, plus custom results. 'On form' means a field exists, not that export or code lists are correct. Elements missing from the dictionary (235 rows) show '(not in dictionary)' for the name."],
   ["Illinois rule bug (found 0.3)", "The Illinois 3.5.0 Schematron has a rule that calls matches() on a repeating element, so Saxon raises XPTY0004 on some files (example: values BS and DO). Stage 1.1 catches it per file and reports it; tell Kelly when asking for the 3.5.1 file."],
   ["Software identity", "Typical: Creator = the company's legal name (as on the NEMSIS vendor account), Name = product name, Version = release number. Recommended: Creator = your legal business name (operator to confirm), Name = FireUltimate, Version = a real release number (package.json says 0.0.0). Needed by Stage 2.1."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
@@ -460,7 +462,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 9, 2026 (America/Chicago) — XML packages installed (0.3 done); Illinois rule bug found. Stages 0.1 to 0.3 done. Next: Stage 0.4. Branch NEMSIS/compliance.
+          Updated Dec 9, 2026 (America/Chicago) — XML packages installed (0.3 done); Illinois rule bug found. Stage 0 done (0.1 to 0.4); gap report written. Next: Stage 1.1. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
