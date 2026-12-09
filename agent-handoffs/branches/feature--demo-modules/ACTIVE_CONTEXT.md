@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-08 night (America/Chicago) — Stage 7 click check passed.
+Updated: 2026-12-09 (America/Chicago) — Stage 7 + KANCOMM click-checks passed; session end.
 
 ---
 
@@ -13,25 +13,24 @@ Updated: 2026-12-08 night (America/Chicago) — Stage 7 click check passed.
 - After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- Stages 0–7 are on staging. Operator confirmed Stage 7 click checks (Access-style Notifications UI, channel defaults, person remove-from-rule). Migration `20261207220000_add_notifications` is applied in staging Neon.
-- **Next:** Stage 8 (text messages, phone confirmation, quiet hours already partially in Stage 7, monthly limit). Do not start schema/migration until the operator approves it.
-- Parallel KANCOMM CAD may still land on staging — always fetch staging before merging. Session note: `sessions/2026-12-08-stage7-click-check-passed.md`.
+- Stages 0–7 on staging. Stage 7 click check passed; migration `20261207220000_add_notifications` applied in staging Neon. Session: `sessions/2026-12-08-stage7-click-check-passed.md`.
+- **KANCOMM Stage D click-check passed** (2026-12-09) on kankakee.staging (Preview/Reprocess; MENTAL CASE; multi-bracket KB211; intersection BATTERY). Session: `sessions/2026-12-09-kancomm-parse-and-tables.md`.
+- **Next:** Stage 8 (texting / phone confirmation / monthly limit). Wait for operator go. Do not start schema/migration until approved. Always fetch staging before merging.
 
 ## Active plan
-- Canvas (repo copy is source of truth): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
-- Live link: [Groups, Permissions & Messaging](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130)
-- Stages 0–7 done and confirmed on staging. Canvas Next is Stage 8.
-- Detail log for finished stages: `ACTIVE_CONTEXT_ARCHIVE.md` (groups section) + matching `sessions/` notes.
+- Groups canvas (Next = Stage 8): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
+- KANCOMM plan: Stage D **Done** — `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx`
+- Detail log: `ACTIVE_CONTEXT_ARCHIVE.md` + `sessions/` notes.
 
 ## Do not re-do
 - Stages 0–7 (page access / gears / notifications core).
-- Maintenance Scheduled, labor hours, Performed By default, Add Vendor flows.
-- Access/Restrictions under Admin Functions > Personnel Management (not Setup/Configuration).
+- KANCOMM shapes already covered (notes, subtypes, multi-word, multi-bracket, intersections).
+- Access/Restrictions under Admin Functions > Personnel Management.
 - Schedule page gear next to Undo (removed; top-bar gear stays).
-- Another agent may push KANCOMM CAD to staging — always fetch staging before merging.
+- Always fetch staging before merging (parallel agents).
 
 ## Hard rules
-- Operator tests only on `https://cifpdil.staging.fireultimate.app`. Numbered click checks. No local `npm run dev` unless there is no other way.
+- Operator tests on staging hosts (`cifpdil` for groups; `kankakee` for KANCOMM CAD). Numbered click checks. No local `npm run dev` unless there is no other way.
 - No Prisma schema / migration / auth / sign-in changes without explicit approval. Apply migrations to staging **before** merging code that needs them.
 - Never change NERIS export or `NerisDraft`. Preserve tenant isolation (`request.tenant.id`). 24-hour time. No secrets in `payloadJson`. Keep demo tenant persistent.
 - `npm test`: 2 known local-Postgres failures OK; rest must pass.
@@ -41,17 +40,15 @@ Updated: 2026-12-08 night (America/Chicago) — Stage 7 click check passed.
 
 ## Read only when needed
 - Always: this file + the canvas card for the Next stage.
-- Session detail: latest note under `sessions/` for that stage.
-- Standing product rules already load from `.cursor/rules/` and `.cursor/project-context.md`.
+- Session detail: latest note under `sessions/` for that work.
 - Do **not** read at every start: `ACTIVE_CONTEXT_ARCHIVE.md`, full `task-2-multitenant-domain-plan.md`, canvas README, old conversation summaries — only if the task needs them.
-- UI pattern dictionary / NERIS form patterns: `cursoragent-context.md` §6 when changing those controls.
 
 ## Open decisions / Later
 - Stage 8 texting / phone confirmation / monthly limit (migration approval).
-- Other alert events (inspection, checklist, incident, trades, policy, message, PM due) wire in with their modules.
+- Callback phone after CAD bracket (ignored for now).
+- Other alert events wire in with their modules.
 - Custom user types: Access/Restrictions vs Groups (operator).
-- EMS E0–E2 migration + remaining EHR work: queued behind groups plan unless reprioritized (see archive).
-- Parked schema items (Units profile, etc.): see archive.
+- EMS E0–E2 / parked schema: see archive.
 
 ## Session end checklist (agents)
 1. Update this file (tip, Next, blockers) — keep it short.
