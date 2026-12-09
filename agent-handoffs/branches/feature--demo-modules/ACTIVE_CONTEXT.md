@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-09 (America/Chicago) — Stage 8 built; staging click check next.
+Updated: 2026-12-09 (America/Chicago) — Stage 8 click check passed; Stage 9 next.
 
 ---
 
@@ -13,19 +13,18 @@ Updated: 2026-12-09 (America/Chicago) — Stage 8 built; staging click check nex
 - After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- Stages 0–7 on staging; Stage 7 click check passed and migration applied.
-- Stage 8 (texting) built 2026-12-09, pushed to staging. Operator must apply migration `20261209100000_add_messaging_settings` in staging Neon BEFORE the Render deploy, then click-check (log mode is fine; live needs Twilio env vars).
-- **Next after Stage 8 check:** Stage 9 (automatic alert hooks). Session note: `sessions/2026-12-09-stage8-texting.md`.
+- Stages 0–8 done on staging. Stage 8 (texting) click check passed on kankakee.staging (steps 1–22, log mode). Migration `20261209100000_add_messaging_settings` applied.
+- Staging tip at session end: see `git log -1 origin/submenu/neris-golive-cifpd` (other agents push NEMSIS/KANCOMM). Quote the commit when asking the operator to wait for a deploy.
+- **Next:** Stage 9 (automatic alert hooks). Wait for operator go. Not yet tested: live texting (needs Render env `MESSAGING_MODE=live`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`, plus a real department number via `PUT /api/admin/tenants/<slug>/messaging`).
+- Session note: `sessions/2026-12-09-stage8-texting.md`; click-check close-out: `sessions/2026-12-09-stage8-click-check-passed.md`.
 
 ## Active plan
-- Canvas (repo copy is source of truth): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
+- Groups canvas (Next = Stage 9): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
 - Live link: [Groups, Permissions & Messaging](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130)
-- Stages 0–7 done. Canvas Next is Stage 9 (Stage 8 awaiting click check).
-- KANCOMM plan: Stage D **Done** (click-check passed 2026-12-09) — `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx`.
 - Detail log: `ACTIVE_CONTEXT_ARCHIVE.md` + `sessions/` notes.
 
 ## Do not re-do
-- Stages 0–7 (page access / gears / notifications core).
+- Stages 0–8 (page access / gears / notifications core / texting).
 - KANCOMM shapes already covered (notes, subtypes, multi-word, multi-bracket, intersections).
 - Access/Restrictions under Admin Functions > Personnel Management.
 - Schedule page gear next to Undo (removed; top-bar gear stays).
@@ -46,6 +45,9 @@ Updated: 2026-12-09 (America/Chicago) — Stage 8 built; staging click check nex
 - Do **not** read at every start: `ACTIVE_CONTEXT_ARCHIVE.md`, full `task-2-multitenant-domain-plan.md`, canvas README, old conversation summaries — only if the task needs them.
 
 ## Open decisions / Later
+- Live Twilio test with a real phone + real department number (operator, when ready).
+- Migrations: run with `export DATABASE_URL="$(grep '^DATABASE_URL=' .env.server | cut -d= -f2-)"` then `npx prisma migrate deploy` (never `source .env.server`; the URL has `&`). Backup first; confirm host is staging.
+- Tenant slugs: `kankakee` (main test site) and `cifpdil`; settings like texting are per tenant, so name the slug the operator tests on.
 - Stage 8 texting / phone confirmation / monthly limit (migration approval).
 - Callback phone after CAD bracket (ignored for now).
 - Other alert events wire in with their modules.
