@@ -221,10 +221,26 @@ export function NotificationRulesPage() {
             </section>
           ) : null}
 
+          {data ? (
+            <section className="panel-grid">
+              <article className="panel">
+                <h3>Text messages</h3>
+                {data.texts.enabled ? (
+                  <p>
+                    Texts this month: <strong>{data.texts.usedThisMonth} / {data.texts.monthlyLimit}</strong>
+                  </p>
+                ) : (
+                  <p className="field-hint">Text messaging is not turned on for your department yet. Contact Fire Ultimate to set it up.</p>
+                )}
+                <p className="field-hint">At the limit, texts pause until next month and admins get one warning. Email and bell alerts keep working.</p>
+              </article>
+            </section>
+          ) : null}
+
           <section className="panel-grid">
             <article className="panel">
               <div className="panel-header">
-                <h3>Recent outgoing email</h3>
+                <h3>Recent outgoing email and text</h3>
                 <button type="button" className="secondary-button compact-button" onClick={() => void load()}>
                   Refresh
                 </button>
@@ -237,6 +253,7 @@ export function NotificationRulesPage() {
                   <table className="data-table">
                     <thead>
                       <tr>
+                        <th>Type</th>
                         <th>To</th>
                         <th>Subject</th>
                         <th>Status</th>
@@ -246,6 +263,7 @@ export function NotificationRulesPage() {
                     <tbody>
                       {outbox.map((row) => (
                         <tr key={row.id}>
+                          <td>{row.channel === "sms" ? "Text" : "Email"}</td>
                           <td>{row.toAddress}</td>
                           <td>{row.subject}</td>
                           <td>{row.status}{row.lastError ? ` (${row.lastError})` : ""}</td>

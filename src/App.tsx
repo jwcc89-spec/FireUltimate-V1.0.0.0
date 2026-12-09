@@ -145,6 +145,8 @@ import {
   importPersonnel,
   joinName,
   saveMyPersonnel,
+  sendMyPhoneCode,
+  verifyMyPhoneCode,
   savePersonnel,
   splitFullName,
   type PersonnelDetails,
@@ -14285,6 +14287,11 @@ function ProfileManagementPage({ username }: { username: string }) {
   const [message, setMessage] = useState("");
   const [profileError, setProfileError] = useState("");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [phoneCode, setPhoneCode] = useState("");
+  const [phoneCodeSent, setPhoneCodeSent] = useState(false);
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phoneNote, setPhoneNote] = useState("");
+  const [phoneProblem, setPhoneProblem] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
@@ -14381,11 +14388,47 @@ function ProfileManagementPage({ username }: { username: string }) {
       setPhone(formatPhone(saved.phone));
       setSavedPhone(saved.phone ?? "");
       setPhoneVerified(Boolean(saved.phoneVerified));
+      if (!saved.phoneVerified) {
+        setPhoneCodeSent(false);
+        setPhoneCode("");
+      }
       setMessage("Profile saved.");
     } catch (saveError) {
       setProfileError(saveError instanceof Error ? saveError.message : "Unable to reach profile service.");
     } finally {
       setIsSavingProfile(false);
+    }
+  };
+
+  const handleSendPhoneCode = async () => {
+    setPhoneNote("");
+    setPhoneProblem("");
+    setPhoneBusy(true);
+    try {
+      const result = await sendMyPhoneCode();
+      setPhoneCodeSent(true);
+      setPhoneNote(`Code sent. It expires in ${result.expiresInMinutes} minutes.`);
+    } catch (sendError) {
+      setPhoneProblem(sendError instanceof Error ? sendError.message : "Could not send the code.");
+    } finally {
+      setPhoneBusy(false);
+    }
+  };
+
+  const handleVerifyPhoneCode = async () => {
+    setPhoneNote("");
+    setPhoneProblem("");
+    setPhoneBusy(true);
+    try {
+      await verifyMyPhoneCode(phoneCode.trim());
+      setPhoneVerified(true);
+      setPhoneCodeSent(false);
+      setPhoneCode("");
+      setPhoneNote("Phone confirmed.");
+    } catch (verifyError) {
+      setPhoneProblem(verifyError instanceof Error ? verifyError.message : "Could not check the code.");
+    } finally {
+      setPhoneBusy(false);
     }
   };
 
@@ -14503,9 +14546,41 @@ function ProfileManagementPage({ username }: { username: string }) {
               <small className="field-hint">
                 {phoneVerified
                   ? "Confirmed for text alerts."
-                  : "Not confirmed yet. Text alerts (coming soon) will ask you to confirm this number with a code."}
+                  : "Not confirmed yet. To get text alerts, save your profile, then send a code to this number."}
               </small>
             ) : null}
+            {savedPhone && !phoneVerified ? (
+              <div className="settings-form-row">
+                <button type="button" className="secondary-button" disabled={phoneBusy} onClick={() => void handleSendPhoneCode()}>
+                  {phoneCodeSent ? "Send a new code" : "Send code"}
+                </button>
+                {phoneCodeSent ? (
+                  <>
+                    <input
+                      id="profile-phone-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="6-digit code"
+                      aria-label="Phone confirmation code"
+                      value={phoneCode}
+                      onChange={(event) => setPhoneCode(event.target.value.replace(/\D/g, ""))}
+                    />
+                    <button
+                      type="button"
+                      className="primary-button"
+                      disabled={phoneBusy || phoneCode.length !== 6}
+                      onClick={() => void handleVerifyPhoneCode()}
+                    >
+                      Confirm
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+            {phoneProblem ? <p className="auth-error">{phoneProblem}</p> : null}
+            {phoneNote ? <p className="save-message">{phoneNote}</p> : null}
 
             <button type="submit" className="primary-button" disabled={isSavingProfile}>
               {isSavingProfile ? "Saving..." : "Save Profile"}

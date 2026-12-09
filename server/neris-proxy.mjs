@@ -1874,6 +1874,45 @@ app.post("/api/admin/tenants", async (request, response) => {
   }
 });
 
+/** Platform admin only (x-platform-admin-key): set a department's sending number and monthly text limit. :slug may also be the tenant id. */
+app.put("/api/admin/tenants/:slug/messaging", async (request, response) => {
+  try {
+    const key = trimValue(request.params.slug);
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const tenant = await prisma.tenant.findFirst({ where: { OR: [{ slug: key.toLowerCase() }, { id: key }] }, select: { id: true, slug: true } });
+    if (!tenant) {
+      response.status(404).json({ ok: false, message: "Tenant not found." });
+      return;
+    }
+    const data = {};
+    if (body.smsFromNumber !== undefined) {
+      const number = trimValue(body.smsFromNumber);
+      if (number && !/^\+[1-9]\d{7,14}$/.test(number)) {
+        response.status(400).json({ ok: false, message: "smsFromNumber must be E.164, like +18155550100, or empty to turn texting off." });
+        return;
+      }
+      data.smsFromNumber = number;
+    }
+    if (body.monthlyTextLimit !== undefined) {
+      const limit = Number(body.monthlyTextLimit);
+      if (!Number.isInteger(limit) || limit < 0 || limit > 1_000_000) {
+        response.status(400).json({ ok: false, message: "monthlyTextLimit must be a whole number from 0 to 1000000." });
+        return;
+      }
+      data.monthlyTextLimit = limit;
+    }
+    const row = await prisma.tenantMessagingSettings.upsert({
+      where: { tenantId: tenant.id },
+      create: { tenantId: tenant.id, ...data },
+      update: data,
+    });
+    response.json({ ok: true, data: { slug: tenant.slug, smsFromNumber: row.smsFromNumber, monthlyTextLimit: row.monthlyTextLimit } });
+  } catch (error) {
+    console.error("[admin] messaging settings failed:", error?.message ?? error);
+    response.status(500).json({ ok: false, message: "Could not save messaging settings." });
+  }
+});
+
 app.post("/api/admin/tenants/:tenantId/domains", async (request, response) => {
   try {
     const tenantId = trimValue(request.params.tenantId);

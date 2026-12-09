@@ -45,6 +45,8 @@ model Tenant {
   notificationRuleTargets     NotificationRuleTarget[]
   notificationPreferences     NotificationPreference[]
   notificationSettings        NotificationSettings?
+  messagingSettings           TenantMessagingSettings?
+  phoneVerifications          PhoneVerification[]
   notifications               Notification[]
   outboundMessages            OutboundMessage[]
   comments                    Comment[]
@@ -1124,6 +1126,8 @@ model PersonnelDetails {
   phone               String    @default("")
   /// Cleared whenever the phone number changes.
   phoneVerifiedAt     DateTime?
+  /// Set when the carrier reports the person opted out (Twilio error 21610). Cleared when the phone is confirmed again.
+  smsDisabledAt       DateTime?
   /// NEMSIS eCrew.02 code, shared with Reporting > EMS > EMS Settings > Crew Roster.
   emsLevel            String    @default("")
   emsLicenseNumber    String    @default("")
@@ -1558,4 +1562,34 @@ model OutboundMessage {
 
   @@index([tenantId])
   @@index([status, nextAttemptAt])
+}
+
+/// Text-message settings for one department. Set by the platform admin; credentials stay in server env vars.
+model TenantMessagingSettings {
+  id               String   @id @default(cuid())
+  tenantId         String   @unique
+  /// The department's own sending number in E.164. Empty means texting is not set up for this department.
+  smsFromNumber    String   @default("")
+  monthlyTextLimit Int      @default(500)
+  /// YYYY-MM of the last month the admins were warned that the limit was reached.
+  limitWarnedMonth String   @default("")
+  updatedAt        DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+/// A 6-digit phone confirmation code. Only a bcrypt hash is stored; it expires after 10 minutes and allows 5 tries.
+model PhoneVerification {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String   @unique
+  phone     String
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }

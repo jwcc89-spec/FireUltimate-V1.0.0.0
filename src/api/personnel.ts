@@ -74,3 +74,7 @@ export function formatPhone(phone: string | undefined): string {
   const match = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(phone ?? "");
   return match ? `(${match[1]}) ${match[2]}-${match[3]}` : phone ?? "";
 }
+export const sendMyPhoneCode = () =>
+  apiJson<{ sent: boolean; expiresInMinutes: number }>("/api/personnel/me/phone/send-code", send("POST", {}));
+export const verifyMyPhoneCode = (code: string) =>
+  apiJson<{ verified: boolean }>("/api/personnel/me/phone/verify", send("POST", { code }));

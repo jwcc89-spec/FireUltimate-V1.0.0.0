@@ -12,6 +12,7 @@
 import { hasPermission } from "../auth/access.mjs";
 import { writeAccountAudit } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
+import { checkPhoneCode, sendPhoneCode } from "../notifications/phoneVerify.mjs";
 import { actorOf, formatDateOnly, parseDateOnly, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
 
 const NAME_MAX = 100;
@@ -285,6 +286,31 @@ export function register(app, prisma) {
       response.json({ ok: true, data: serializePersonnel(user, row, names[user.username.toLowerCase()] || user.username, "all") });
     } catch (error) {
       sendError(response, error, "Could not save your profile.");
+    }
+  });
+
+  // Phone confirmation for text alerts: each member confirms only their own number.
+  app.post("/api/personnel/me/phone/send-code", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const user = await findTenantUser(prisma, tenantId, request.auth?.userId);
+      if (!user) throw new PublicError("Could not find your account. Sign out and sign in again.");
+      response.json({ ok: true, data: await sendPhoneCode(prisma, { tenantId, userId: user.id }) });
+    } catch (error) {
+      sendError(response, error, "Could not send the code.");
+    }
+  });
+
+  app.post("/api/personnel/me/phone/verify", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const user = await findTenantUser(prisma, tenantId, request.auth?.userId);
+      if (!user) throw new PublicError("Could not find your account. Sign out and sign in again.");
+      response.json({ ok: true, data: await checkPhoneCode(prisma, { tenantId, userId: user.id, code: request.body?.code }) });
+    } catch (error) {
+      sendError(response, error, "Could not check the code.");
     }
   });
 

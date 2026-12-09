@@ -7,6 +7,7 @@ import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_CHANNELS, NOTIFICATION_EVENTS, NOTIFICATION_EVENT_BY_KEY } from "../notifications/events.mjs";
 import { applicableUserIds } from "../notifications/dispatch.mjs";
 import { isHhmm } from "../notifications/quietHours.mjs";
+import { textsUsedThisMonth } from "../notifications/textLimit.mjs";
 import { actorOf, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
 
 function userIdOf(request) {
@@ -69,9 +70,11 @@ export function register(app, prisma) {
     try {
       const userId = userIdOf(request);
       const access = await resolveAccess(prisma, request);
-      const [rules, prefs] = await Promise.all([
+      const [rules, prefs, messaging, mine] = await Promise.all([
         prisma.notificationRule.findMany({ where: { tenantId }, include: { targets: true } }),
         prisma.notificationPreference.findMany({ where: { tenantId, userId } }),
+        prisma.tenantMessagingSettings.findUnique({ where: { tenantId } }),
+        prisma.personnelDetails.findFirst({ where: { tenantId, userId }, select: { phone: true, phoneVerifiedAt: true, smsDisabledAt: true } }),
       ]);
       const ruleByKey = new Map(rules.map((rule) => [rule.eventKey, rule]));
       const prefByKey = new Map(prefs.map((pref) => [pref.eventKey, pref]));
@@ -90,10 +93,22 @@ export function register(app, prisma) {
           urgent: event.urgent,
           inApp: pref.inApp,
           email: pref.email,
-          sms: false,
+          sms: pref.sms === true,
         });
       }
-      response.json({ ok: true, data: { items } });
+      const phoneConfirmed = Boolean(mine?.phone && mine.phoneVerifiedAt);
+      response.json({
+        ok: true,
+        data: {
+          items,
+          text: {
+            departmentEnabled: Boolean(messaging?.smsFromNumber),
+            hasPhone: Boolean(mine?.phone),
+            phoneConfirmed,
+            optedOut: Boolean(mine?.smsDisabledAt),
+          },
+        },
+      });
     } catch (error) {
       sendError(response, error, "Could not load your notification settings.");
     }
@@ -107,7 +122,17 @@ export function register(app, prisma) {
       const body = request.body ?? {};
       const eventKey = text(body.eventKey, 80);
       if (!NOTIFICATION_EVENT_BY_KEY.get(eventKey)?.live) throw new PublicError("That alert does not exist.");
-      const data = { inApp: body.inApp !== false, email: body.email !== false, sms: false };
+      let sms = body.sms === true;
+      if (sms) {
+        const [messaging, mine] = await Promise.all([
+          prisma.tenantMessagingSettings.findUnique({ where: { tenantId } }),
+          prisma.personnelDetails.findFirst({ where: { tenantId, userId }, select: { phone: true, phoneVerifiedAt: true, smsDisabledAt: true } }),
+        ]);
+        if (!messaging?.smsFromNumber) throw new PublicError("Text messaging is not turned on for your department yet.");
+        if (!mine?.phone || !mine.phoneVerifiedAt) throw new PublicError("Confirm your mobile phone on your profile before turning on text alerts.");
+        if (mine.smsDisabledAt) sms = false;
+      }
+      const data = { inApp: body.inApp !== false, email: body.email !== false, sms };
       await prisma.notificationPreference.upsert({
         where: { tenantId_userId_eventKey: { tenantId, userId, eventKey } },
         create: { tenantId, userId, eventKey, ...data },
@@ -123,11 +148,13 @@ export function register(app, prisma) {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const [rules, groups, users, settings] = await Promise.all([
+      const [rules, groups, users, settings, messaging, textsUsed] = await Promise.all([
         prisma.notificationRule.findMany({ where: { tenantId }, include: { targets: true } }),
         prisma.group.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
         prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true }, orderBy: { username: "asc" } }),
         prisma.notificationSettings.findUnique({ where: { tenantId } }),
+        prisma.tenantMessagingSettings.findUnique({ where: { tenantId } }),
+        textsUsedThisMonth(prisma, tenantId),
       ]);
       const ruleByKey = new Map(rules.map((rule) => [rule.eventKey, rule]));
       const events = NOTIFICATION_EVENTS.filter((event) => event.live).map((event) => {
@@ -155,6 +182,11 @@ export function register(app, prisma) {
             quietHoursStart: settings?.quietHoursStart ?? "22:00",
             quietHoursEnd: settings?.quietHoursEnd ?? "06:00",
             timeZone: settings?.timeZone ?? "America/Chicago",
+          },
+          texts: {
+            enabled: Boolean(messaging?.smsFromNumber),
+            usedThisMonth: textsUsed,
+            monthlyLimit: messaging?.monthlyTextLimit ?? 0,
           },
         },
       });

@@ -50,17 +50,20 @@ async function dispatch(prisma, { tenantId, eventKey, actorUserId = "", title, b
   const recipients = [...wanted].filter((userId) => allowed.has(userId));
   if (recipients.length === 0) return { notified: 0 };
 
-  const [prefs, details, settings] = await Promise.all([
+  const [prefs, details, settings, messaging] = await Promise.all([
     prisma.notificationPreference.findMany({ where: { tenantId, eventKey, userId: { in: recipients } } }),
-    prisma.personnelDetails.findMany({ where: { tenantId, userId: { in: recipients } }, select: { userId: true, email: true } }),
+    prisma.personnelDetails.findMany({ where: { tenantId, userId: { in: recipients } }, select: { userId: true, email: true, phone: true, phoneVerifiedAt: true, smsDisabledAt: true } }),
     prisma.notificationSettings.findUnique({ where: { tenantId } }),
+    prisma.tenantMessagingSettings.findUnique({ where: { tenantId } }),
   ]);
   const prefByUser = new Map(prefs.map((pref) => [pref.userId, pref]));
+  const detailByUser = new Map(details.map((row) => [row.userId, row]));
   const emailByUser = new Map(details.map((row) => [row.userId, String(row.email ?? "").trim()]));
   const holdUntil = event.urgent || rule?.allowDuringQuietHours ? null : quietHoursResumeAt(settings, now);
 
   const inApp = [];
   const emails = [];
+  const texts = [];
   for (const userId of recipients) {
     const pref = prefByUser.get(userId) ?? DEFAULT_CHANNELS;
     if (pref.inApp) inApp.push({ tenantId, userId, eventKey, title, body, linkPath, urgent: event.urgent });
@@ -76,8 +79,22 @@ async function dispatch(prisma, { tenantId, eventKey, actorUserId = "", title, b
         ...(holdUntil ? { nextAttemptAt: holdUntil } : {}),
       });
     }
+    // Text only goes to people who confirmed their phone, have not opted out, in a department with texting set up.
+    const person = detailByUser.get(userId);
+    if (pref.sms && messaging?.smsFromNumber && person?.phone && person.phoneVerifiedAt && !person.smsDisabledAt) {
+      texts.push({
+        tenantId,
+        userId,
+        channel: "sms",
+        toAddress: person.phone,
+        subject: title,
+        body: `${title}${body ? `: ${body}` : ""}`.slice(0, 300),
+        ...(holdUntil ? { nextAttemptAt: holdUntil } : {}),
+      });
+    }
   }
   if (inApp.length > 0) await prisma.notification.createMany({ data: inApp });
-  if (emails.length > 0) await prisma.outboundMessage.createMany({ data: emails });
+  const outgoing = [...emails, ...texts];
+  if (outgoing.length > 0) await prisma.outboundMessage.createMany({ data: outgoing });
   return { notified: recipients.length };
 }

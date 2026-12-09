@@ -50,6 +50,14 @@ export interface NotificationRulesPayload {
   groups: Array<{ id: string; name: string }>;
   people: Array<{ userId: string; username: string }>;
   settings: NotificationQuietHours;
+  texts: { enabled: boolean; usedThisMonth: number; monthlyLimit: number };
+}
+
+export interface NotificationTextStatus {
+  departmentEnabled: boolean;
+  hasPhone: boolean;
+  phoneConfirmed: boolean;
+  optedOut: boolean;
 }
 
 export interface OutboxRow {
@@ -67,8 +75,8 @@ export const getNotifications = () => apiJson<NotificationList>("/api/notificati
 export const markNotificationsRead = (body: { ids?: string[]; all?: boolean }) =>
   apiJson<{ done: boolean }>("/api/notifications/read", send("POST", body));
 export const getNotificationPreferences = () =>
-  apiJson<{ items: NotificationPreferenceRow[] }>("/api/notifications/preferences");
-export const saveNotificationPreference = (body: { eventKey: string; inApp: boolean; email: boolean }) =>
+  apiJson<{ items: NotificationPreferenceRow[]; text: NotificationTextStatus }>("/api/notifications/preferences");
+export const saveNotificationPreference = (body: { eventKey: string; inApp: boolean; email: boolean; sms: boolean }) =>
   apiJson<unknown>("/api/notifications/preferences", send("PUT", body));
 export const getNotificationRules = () => apiJson<NotificationRulesPayload>("/api/notifications/rules");
 export const saveNotificationRule = (

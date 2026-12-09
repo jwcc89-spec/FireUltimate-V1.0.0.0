@@ -2,16 +2,52 @@
  * Sends waiting email every 15 seconds. Claims rows with FOR UPDATE SKIP LOCKED so two servers never send the same one.
  * A claimed row is pushed 5 minutes ahead and counted as a try; after 3 tries it is marked failed.
  */
+import { whoHasAccess } from "../auth/access.mjs";
 import { sendEmail } from "./emailProvider.mjs";
+import { SMS_OPTED_OUT_CODE, sendSms } from "./smsProvider.mjs";
+import { monthKey, textsUsedThisMonth } from "./textLimit.mjs";
 
 const MAX_TRIES = 3;
 const BATCH = 20;
 
-export async function processOutboxOnce(prisma, { send = sendEmail, now = new Date() } = {}) {
+/**
+ * Before a text goes out: is texting set up, and is the department under its monthly limit?
+ * At the limit the text is skipped, and the admins get one in-app warning per month.
+ */
+async function textAllowed(prisma, message, now) {
+  const settings = await prisma.tenantMessagingSettings.findUnique({ where: { tenantId: message.tenantId } });
+  if (!settings?.smsFromNumber) return { ok: false, reason: "Texting is not set up for this department.", from: "" };
+  const used = await textsUsedThisMonth(prisma, message.tenantId, now);
+  if (used < settings.monthlyTextLimit) return { ok: true, from: settings.smsFromNumber };
+  const month = monthKey(now);
+  if (settings.limitWarnedMonth !== month) {
+    await prisma.tenantMessagingSettings.update({ where: { tenantId: message.tenantId }, data: { limitWarnedMonth: month } });
+    try {
+      const access = await whoHasAccess(prisma, message.tenantId, "notifications.manage");
+      const rows = access
+        .filter((entry) => entry.hasAccess)
+        .map((entry) => ({
+          tenantId: message.tenantId,
+          userId: entry.userId,
+          eventKey: "messaging.textLimit",
+          title: "Monthly text limit reached",
+          body: `Your department used all ${settings.monthlyTextLimit} texts for this month. Texts are paused until next month; in-app and email alerts continue.`,
+          linkPath: "/admin-functions/notifications",
+          urgent: true,
+        }));
+      if (rows.length > 0) await prisma.notification.createMany({ data: rows });
+    } catch (error) {
+      console.error("[notifications] could not warn about the text limit:", error?.message ?? error);
+    }
+  }
+  return { ok: false, reason: "Monthly text limit reached.", from: settings.smsFromNumber };
+}
+
+export async function processOutboxOnce(prisma, { send = sendEmail, sendText = sendSms, now = new Date() } = {}) {
   const claimed = await prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw`
       SELECT "id" FROM "OutboundMessage"
-      WHERE "status" = 'pending' AND "channel" = 'email' AND "nextAttemptAt" <= ${now}
+      WHERE "status" = 'pending' AND "channel" IN ('email', 'sms') AND "nextAttemptAt" <= ${now}
       ORDER BY "nextAttemptAt" ASC
       LIMIT ${BATCH}
       FOR UPDATE SKIP LOCKED`;
@@ -28,9 +64,32 @@ export async function processOutboxOnce(prisma, { send = sendEmail, now = new Da
   for (const message of claimed) {
     let result;
     try {
-      result = await send({ to: message.toAddress, subject: message.subject, body: message.body });
+      if (message.channel === "sms") {
+        const gate = await textAllowed(prisma, message, now);
+        if (!gate.ok) {
+          await prisma.outboundMessage.update({ where: { id: message.id }, data: { status: "skipped", lastError: gate.reason } });
+          continue;
+        }
+        result = await sendText({ to: message.toAddress, body: message.body, from: gate.from });
+      } else {
+        result = await send({ to: message.toAddress, subject: message.subject, body: message.body });
+      }
     } catch (error) {
       result = { ok: false, error: error?.message ?? "Send failed." };
+    }
+    if (!result.ok && result.code === SMS_OPTED_OUT_CODE) {
+      // The person replied STOP. Turn texting off for them and do not retry.
+      await prisma.outboundMessage.update({
+        where: { id: message.id },
+        data: { status: "failed", lastError: "This person opted out of texts." },
+      });
+      if (message.userId) {
+        await prisma.personnelDetails.updateMany({
+          where: { tenantId: message.tenantId, userId: message.userId },
+          data: { smsDisabledAt: new Date() },
+        });
+      }
+      continue;
     }
     if (result.ok) {
       await prisma.outboundMessage.update({
