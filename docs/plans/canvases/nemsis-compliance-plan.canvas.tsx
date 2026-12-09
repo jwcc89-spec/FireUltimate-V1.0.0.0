@@ -1,0 +1,487 @@
+import {
+  Callout,
+  Card,
+  CardBody,
+  CardHeader,
+  Divider,
+  H1,
+  H2,
+  Pill,
+  Row,
+  Stack,
+  Table,
+  Text,
+  useHostTheme,
+  useState,
+} from "cursor/canvas";
+
+interface Step {
+  n: string;
+  title: string;
+  status?: "Done" | "Next" | "Updated" | "New";
+  problem: string;
+  why: string;
+  fix: string;
+  who: string;
+  done: string;
+}
+
+interface StageDef {
+  id: string;
+  name: string;
+  summary: string;
+  steps: Step[];
+}
+
+const stages: StageDef[] = [
+  {
+    id: "0",
+    name: "Stage 0 — Groundwork: official files, tools, and a gap list",
+    summary:
+      "Get every official NEMSIS and Illinois file into the repo, approve the XML tools, and measure exactly what the chart cannot capture yet. No app changes.",
+    steps: [
+      {
+        n: "0.1",
+        title: "Save the official NEMSIS 3.5.1 files in the repo",
+        status: "Next",
+        problem:
+          "The pre-testing package has the test cases but only 2 pre-test rules per dataset. The official XSD files and the full national Schematron (version 3.5.1.251001CP2) are separate downloads.",
+        why: "Everything we build is checked against these files. Without them we are guessing.",
+        fix:
+          "Download the 3.5.1.251001CP2 XSDs and national Schematron from nemsis.org into docs/ems/nemsis-3.5.1/ (xsd/, schematron/). Record the source URL and date in docs/ems/README.md.",
+        who: "Agent (operator only if a download needs the vendor login)",
+        done: "XSDs and national Schematron are in the repo with their version number.",
+      },
+      {
+        n: "0.2",
+        title: "Get the Illinois Schematron and Illinois state data set",
+        problem:
+          "IDPH publishes its own rules (Schematron) and a StateDataSet file (agency, facility, and code lists). We do not have either in the repo.",
+        why: "IDPH validation runs the Illinois rules. The state data set fills agency and hospital lists.",
+        fix:
+          "Download from the IDPH Illinois NEMSIS Specifications page into docs/ems/illinois/. If a file is not public, ask Kelly Vrablic in the same reply thread.",
+        who: "Agent; operator if IDPH must send it",
+        done: "Illinois Schematron and StateDataSet saved, or the request to Kelly is logged in Still open.",
+      },
+      {
+        n: "0.3",
+        title: "Approve the XML tools (new packages)",
+        problem:
+          "The server runs on Node only (no Java on Render). NEMSIS Schematron uses XSLT 2.0, which needs a real XSLT 2.0 engine.",
+        why: "Decided: validation runs inside FireUltimate on the server.",
+        fix:
+          "Proposed: xmllint-wasm (XSD check, no native build) and saxon-js + xslt3 (Schematron, compiled to a .sef file by a script). Agent confirms licences and bundle size, then waits for your OK.",
+        who: "Operator approves; agent installs",
+        done: "Packages approved and added; build still passes on Render.",
+      },
+      {
+        n: "0.4",
+        title: "Gap report: test-case elements vs the chart",
+        problem:
+          "Quick count on 2026-12-09: the 5 EMS test cases use 396 elements and the chart captures 267. The DEM test case uses 153 agency elements and almost none have a screen.",
+        why: "TAC testing means entering these cases through our screens, so every element must have a place to go.",
+        fix:
+          "Extend scripts/ems/build-field-map.mts to also read the pre-test XML and write docs/ems/pretest-coverage.md (element, case, where it lives, or MISSING / AUTO).",
+        who: "Agent",
+        done: "Coverage report committed; Stage 4 and 5 lists come from it.",
+      },
+    ],
+  },
+  {
+    id: "1",
+    name: "Stage 1 — Validator on the server",
+    summary:
+      "FireUltimate checks any NEMSIS file against the XSD, the national Schematron, and the Illinois Schematron, and explains errors in plain language.",
+    steps: [
+      {
+        n: "1.1",
+        title: "Validation engine",
+        problem: "Nothing checks our XML today; the draft export has never been validated.",
+        why: "Every later stage depends on a trustworthy pass or fail.",
+        fix:
+          "server/modules/emsNemsisValidate.mjs: XSD check, then national Schematron, then Illinois Schematron. Returns a list of {level, element, message} and the raw NEMSIS diagnostic.",
+        who: "Agent",
+        done:
+          "Pre-test files in xml/full and xml/national pass; each file in xml/fail fails with the expected rule. Covered by npm test.",
+      },
+      {
+        n: "1.2",
+        title: "Validate button on the chart and in EMS Settings",
+        problem: "Crews and reviewers need to see problems before a report is locked or sent.",
+        why: "Plain-language errors with links are faster than reading XML.",
+        fix:
+          "POST /api/ems/reports/:id/validate (ems.write, same tenant only). Review tab lists errors and warnings with jump links, like the existing missing-field list.",
+        who: "Agent",
+        done: "On staging, a made-up chart shows its NEMSIS errors on the Review tab.",
+      },
+    ],
+  },
+  {
+    id: "2",
+    name: "Stage 2 — Correct patient care report XML (EMSDataSet)",
+    summary: "Rebuild the draft export so it matches the official structure exactly.",
+    steps: [
+      {
+        n: "2.1",
+        title: "Build the XML from the XSD structure",
+        problem:
+          "server/modules/emsNemsisXml.mjs (135 lines) writes groups flat. Blood pressure, GCS, patient name and other sub-groups must be nested, and element order must follow the XSD.",
+        why: "Any order or nesting error fails the XSD before Schematron even runs.",
+        fix:
+          "Generate a structure map from the XSDs (script, like build-nemsis-elements.mjs) and write the XML by walking that map. Add PatientCareReport UUIDs, the Header DemographicGroup, software name and version.",
+        who: "Agent",
+        done: "A full made-up chart exports XSD-valid XML.",
+      },
+      {
+        n: "2.2",
+        title: "Not Values, pertinent negatives, and code mapping",
+        problem:
+          "Blank required elements need Not Values (Not Recorded / Not Applicable). Cities must be GNIS codes, counties FIPS codes, and times need the UTC offset.",
+        why: "These are the most common national Schematron failures.",
+        fix:
+          "Fill Not Values by element rules from the dictionary; map city names to GNIS and counties to FIPS (from the state data set); keep the America/Chicago offset already added.",
+        who: "Agent",
+        done: "National Schematron has no errors on a full made-up chart.",
+      },
+    ],
+  },
+  {
+    id: "3",
+    name: "Stage 3 — State data set import and custom elements",
+    summary:
+      "Import a NEMSIS StateDataSet (STATE-1 for testing, Illinois for real) and show the state's custom elements in the chart.",
+    steps: [
+      {
+        n: "3.1",
+        title: "Import a StateDataSet file",
+        problem:
+          "The pre-test includes 2026-STATE-1 (3 custom elements, certification levels, permitted procedures, medications, protocols, agencies, facilities). Software must load it.",
+        why: "TAC testing checks import. Illinois lists (agencies, hospitals) come from the same format.",
+        fix:
+          "Upload on EMS Settings (ems.manage). Parse and store per department. Storage choice needs your OK: EmsAgencySettings JSON (no migration) or a new table (migration).",
+        who: "Agent; operator approves storage",
+        done: "STATE-1 imports; its agencies, facilities, and levels appear in pick lists for that department only.",
+      },
+      {
+        n: "3.2",
+        title: "Custom elements in the chart and the export",
+        problem: "STATE-1 adds eHistory.904 Recent International Travel and extends eDisposition.21 and dFacility.01.",
+        why: "Custom results must export as eCustomResults / dCustomResults.",
+        fix: "Render imported custom elements in the matching chart section; export them in the custom results groups.",
+        who: "Agent",
+        done: "EMS-1 to EMS-5 cases can record the STATE-1 custom values and they export correctly.",
+      },
+    ],
+  },
+  {
+    id: "4",
+    name: "Stage 4 — Agency demographics (DEMDataSet)",
+    summary:
+      "Illinois requires a DEM file. Build the admin screens for agency, contacts, configuration, stations, vehicles, personnel, devices and facilities, plus its XML.",
+    steps: [
+      {
+        n: "4.1",
+        title: "Agency demographics screens",
+        problem: "The DEM test case has 153 elements across dAgency, dContact, dConfiguration, dLocation, dVehicle, dPersonnel, dDevice, dFacility.",
+        why: "No DEM file means no IDPH submission and no TAC pass.",
+        fix:
+          "New tabs on EMS Settings. Reuse what exists: vehicles from Apparatus, people from Personnel Management (EMS level/license already there), facilities from the destination list. Any new person field needs your OK first.",
+        who: "Agent; operator approves storage and person fields",
+        done: "DEM-1 test case can be fully entered on staging in a test department.",
+      },
+      {
+        n: "4.2",
+        title: "DEM XML export and validation",
+        problem: "Nothing writes DEMDataSet today.",
+        why: "Sent with the EMS data and tested by TAC.",
+        fix: "GET /api/ems/dem.xml (ems.manage), same structure-map writer as Stage 2, validated by Stage 1.",
+        who: "Agent",
+        done: "Exported DEM-1 passes XSD and national Schematron.",
+      },
+    ],
+  },
+  {
+    id: "5",
+    name: "Stage 5 — Fill the chart gaps from the test cases",
+    summary: "Add the patient care report fields the test cases use but the chart cannot capture yet.",
+    steps: [
+      {
+        n: "5.1",
+        title: "Add missing EMS elements",
+        problem:
+          "About 110 to 130 EMS elements (count from 0.4) such as eOutcome, eLabs, eDevice, parts of eHistory, ePayment, eScene, eDispatch, eDisposition, eTimes, eSituation.",
+        why: "Each test case must be entered through the screens.",
+        fix:
+          "Add them to emsForm.ts in the right ESO-style tab, keyed by element ID. Software and agency elements (eRecord, eResponse.01/02) fill automatically.",
+        who: "Agent",
+        done: "Coverage report shows no MISSING rows for EMS-1 to EMS-5.",
+      },
+    ],
+  },
+  {
+    id: "6",
+    name: "Stage 6 — Pre-test rehearsal on staging",
+    summary: "Enter every test case on staging, export, validate, and compare with the expected files.",
+    steps: [
+      {
+        n: "6.1",
+        title: "Test department and comparison script",
+        problem: "We need proof that what crews type produces what NEMSIS expects.",
+        why: "This is what the TAC web meeting checks.",
+        fix:
+          "A staging test department (not demo, not cifpdil) loaded with STATE-1. Script compares our export with xml/full, ignoring the [Your ...] placeholders (UUIDs, timestamps, report numbers).",
+        who: "Agent builds; operator enters cases on staging",
+        done: "DEM-1 and EMS-1 to EMS-5 match and pass all validators; fail files fail.",
+      },
+    ],
+  },
+  {
+    id: "7",
+    name: "Stage 7 — NEMSIS TAC Collect Data compliance",
+    summary: "Formal testing with NEMSIS. Starts only after Stage 6 is green and the vendor login works.",
+    steps: [
+      {
+        n: "7.1",
+        title: "Apply and test with NEMSIS TAC",
+        problem: "The formal application starts a 90-day clock.",
+        why: "Required before IDPH validation.",
+        fix:
+          "When the Okta/CTA login works and Stage 6 passes: submit the compliance application, run the test cases, attend the web meeting.",
+        who: "Operator (agent prepares the files and a checklist)",
+        done: "FireUltimate listed as NEMSIS 3.5.1 Collect Data compliant.",
+      },
+    ],
+  },
+  {
+    id: "8",
+    name: "Stage 8 — IDPH validation and automatic submission",
+    summary: "Send reports to IDPH automatically, keep a history, and catch up monthly.",
+    steps: [
+      {
+        n: "8.1",
+        title: "Submission history table",
+        problem: "We must know what was sent, when, and IDPH's answer for every report.",
+        why: "Illinois requires at least monthly submission; failures must be retried.",
+        fix:
+          "New EmsSubmission table (tenant, report or DEM, file hash, status, IDPH response, attempts). Needs migration approval and a Neon backup first.",
+        who: "Agent; operator approves migration",
+        done: "Migration applied on staging before the code merge.",
+      },
+      {
+        n: "8.2",
+        title: "IDPH web service client",
+        problem: "Endpoint, method, and credential format come from IDPH (no reply yet).",
+        why: "Decided: automatic submission.",
+        fix:
+          "Client for the NEMSIS V3 web service (SubmitData, then status checks) once IDPH confirms. Credentials only in server environment variables or an encrypted store you approve, never in payloadJson or the browser.",
+        who: "Agent; operator gets credentials",
+        done: "Test submissions to the IDPH test service succeed for Crescent-Iroquois EMS (agency 6773).",
+      },
+      {
+        n: "8.3",
+        title: "Submit on lock, monthly catch-up, and a status screen",
+        problem: "Reports must not be missed.",
+        why: "Rule 77 Ill. Adm. Code 515.350.",
+        fix:
+          "Send when a report is locked; a monthly job sends anything unsent or failed; EMS Settings shows the submission history (like NerisExportHistory).",
+        who: "Agent",
+        done: "IDPH one-time validation passed and live credentials issued.",
+      },
+    ],
+  },
+  {
+    id: "9",
+    name: "Stage 9 — HIPAA readiness (runs alongside Stages 1 to 8)",
+    summary: "Required before any real patient data. Several steps are business steps, not code.",
+    steps: [
+      {
+        n: "9.1",
+        title: "Vendor agreements (BAAs)",
+        problem: "Not started. Patient data will sit with Neon (database), Render (server), and Cloudflare.",
+        why: "HIPAA requires a BAA with every vendor that stores or handles patient data.",
+        fix:
+          "Agent lists which plan of each vendor offers a BAA and the cost. Operator signs or chooses a different host. Start now; this can take weeks.",
+        who: "Operator (agent researches)",
+        done: "Signed BAAs on file for every vendor that touches patient data.",
+      },
+      {
+        n: "9.2",
+        title: "Who-viewed-what log and session timeout",
+        problem: "No record of who opened each patient chart; shared station computers stay signed in.",
+        why: "HIPAA access logging and safeguards.",
+        fix:
+          "EmsAccessLog table (migration approval) written on every chart read and export; shorter idle timeout on EMS pages. Any sign-in or session change needs your approval.",
+        who: "Agent; operator approves migration and session change",
+        done: "Reviewer can see the access history for a chart on staging.",
+      },
+      {
+        n: "9.3",
+        title: "Data handling review",
+        problem: "Charts can hold SSN (ePatient.12), signatures, and other sensitive data.",
+        why: "Minimum necessary, encryption, and no patient data in texts, emails, or logs.",
+        fix:
+          "Check logs and alerts for patient data; field encryption for SSN if needed; written policies and risk assessment (operator).",
+        who: "Agent + operator",
+        done: "Checklist signed off; demo banner removed only for the live agency.",
+      },
+    ],
+  },
+  {
+    id: "10",
+    name: "Stage 10 — Go live with Crescent-Iroquois EMS",
+    summary: "First real agency once IDPH approves.",
+    steps: [
+      {
+        n: "10.1",
+        title: "Contract, setup, first live month",
+        problem: "No contract yet; they sign once the state approves.",
+        why: "Real reports and real submissions.",
+        fix:
+          "Contract signed; department set up (agency 6773, DEM entered, Illinois state data set loaded); live IDPH credentials; HIPAA checklist done; crew training.",
+        who: "Operator + agency; agent supports",
+        done: "First month of reports accepted by IDPH.",
+      },
+    ],
+  },
+];
+
+const timeline = [
+  ["Stages 0 to 2", "Agent work", "Aim: by about Dec 16"],
+  ["Stages 3 to 6", "Agent work + operator data entry on staging", "Aim: by Dec 24 (the software target)"],
+  ["Stage 7", "Waits on NEMSIS vendor login, then up to 90 days", "Depends on NEMSIS"],
+  ["Stage 8", "Waits on Kelly / IDPH reply and test credentials", "Depends on IDPH"],
+  ["Stage 9", "BAAs start now; code parts fit between stages", "Depends on vendors"],
+  ["Stage 10", "After IDPH approval and HIPAA sign-off", "After approvals"],
+];
+
+const decided = [
+  ["Scope", "Full path: valid XML, validation, NEMSIS TAC, IDPH validation, live monthly submission, and HIPAA (2026-12-09)."],
+  ["Validation", "Inside FireUltimate on the server, with plain-language errors on the chart (2026-12-09)."],
+  ["Submission", "Automatic IDPH web service submission, monthly catch-up job, and submission history (2026-12-09)."],
+  ["Pilot / test agency", "Crescent-Iroquois EMS, IDPH agency ID 6773. Kankakee FD ID unknown; not needed now."],
+  ["NEMSIS version", "3.5.1 only (Illinois since 2026-09-01). Files version 3.5.1.251001CP2."],
+  ["Target", "Software ready by 2026-12-24; approvals depend on NEMSIS and IDPH replies."],
+  ["Plan model", "Opus designed this plan. Build stages default to Sonnet + medium unless the operator says Opus."],
+  ["Formal TAC application", "Not submitted until Stage 6 passes (90-day clock)."],
+  ["Staging rule", "Every response with changes: commit + push NEMSIS/compliance, then pull/merge/push submenu/neris-golive-cifpd."],
+];
+
+const stillOpen = [
+  ["XML packages", "Approve xmllint-wasm + saxon-js/xslt3 (Stage 0.3), or name another approach."],
+  ["Which department", "Is Crescent-Iroquois EMS its own department in FireUltimate, or part of cifpdil? Needed by Stage 10; test department for Stage 6."],
+  ["State data storage", "EmsAgencySettings JSON (no migration) or a new table (Stage 3.1)."],
+  ["Migrations", "EmsSubmission (8.1) and EmsAccessLog (9.2) need approval when reached."],
+  ["IDPH details", "Waiting on Kelly: web service endpoint, test credentials, Illinois Schematron / state data set if not public."],
+  ["NEMSIS login", "Waiting on Okta/CTA vendor account."],
+  ["Software identity", "Values for Software Creator / Name / Version (for example: your company name, FireUltimate, app version)."],
+  ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
+];
+
+const safety = [
+  ["Patient data", "Made-up patients only until Stage 9 is signed off. NEMSIS test cases are made up and are fine to store."],
+  ["Demo banner", "Stays on every department until HIPAA sign-off, then removed only for the live agency."],
+  ["Outside services", "No calls to NEMSIS or IDPH services until credentials exist and the operator approves."],
+  ["Secrets", "IDPH credentials never in payloadJson, the browser, or the repo."],
+  ["Tenant isolation", "Every EMS read, write, export, validation and submission is scoped to request.tenant.id; tests prove a second department is blocked."],
+  ["Database", "No schema, migration, auth, or session change without approval. Neon backup, then migration on staging, then merge."],
+  ["NERIS", "Never change the NERIS export or NerisDraft."],
+  ["Demo tenant", "Stays as is; do not reset."],
+];
+
+const parked = [
+  ["Kankakee FD", "Second agency once its IDPH agency ID is known."],
+  ["Workflow", "CAD automatic drafts, monitor import (Zoll / LifePak), billing export, hospital hand-off, offline tablets."],
+  ["Agency custom fields", "Department-defined fields (custom.*), outside the NEMSIS XML."],
+  ["Crew from schedule", "Fill crew rows from Personnel > Schedule."],
+  ["Recertification", "NEMSIS Collect Data testing repeats every two years; future NEMSIS versions."],
+];
+
+function StepCard({ s }: { s: Step }) {
+  return (
+    <Card>
+      <CardHeader trailing={s.status ? <Pill active={s.status === "Next"}>{s.status}</Pill> : null}>
+        {s.n}. {s.title}
+      </CardHeader>
+      <CardBody>
+        <Stack gap={8}>
+          <Text size="small"><Text as="span" weight="semibold">What is wrong: </Text>{s.problem}</Text>
+          <Text size="small"><Text as="span" weight="semibold">Why it matters: </Text>{s.why}</Text>
+          <Text size="small"><Text as="span" weight="semibold">Fix: </Text>{s.fix}</Text>
+          <Text size="small" tone="secondary"><Text as="span" weight="semibold">Who: </Text>{s.who}</Text>
+          <Text size="small" tone="secondary"><Text as="span" weight="semibold">Done when: </Text>{s.done}</Text>
+        </Stack>
+      </CardBody>
+    </Card>
+  );
+}
+
+export default function Plan() {
+  const theme = useHostTheme();
+  const tabs = ["Start here", ...stages.map((s) => `Stage ${s.id}`), "Decisions", "Data safety", "Parked & future"];
+  const [tab, setTab] = useState<string>("Start here");
+  const stage = stages.find((s) => `Stage ${s.id}` === tab);
+
+  return (
+    <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
+      <Stack gap={6}>
+        <Text size="small" tone="tertiary">
+          Updated Dec 9, 2026 (America/Chicago) — plan created. Next: Stage 0.1. Branch NEMSIS/compliance.
+        </Text>
+        <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
+      </Stack>
+      <Row gap={6} wrap>
+        {tabs.map((t) => (
+          <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>
+        ))}
+      </Row>
+      <Divider />
+      {tab === "Start here" ? (
+        <Stack gap={12}>
+          <Callout tone="info" title="Goal">
+            Make the FireUltimate EMS chart a certified NEMSIS 3.5.1 Collect Data product, pass IDPH validation, and send
+            reports to IDPH automatically, so Crescent-Iroquois EMS (agency 6773) can go live.
+          </Callout>
+          <Callout tone="warning" title="Honest timeline">
+            Dec 24 is realistic for the software (Stages 0 to 6). Certification and live submission depend on the NEMSIS
+            vendor login, the IDPH reply, and vendor BAAs, so they will likely land after Dec 24.
+          </Callout>
+          <H2>Where we start</H2>
+          <Text size="small">
+            Demo EHR on staging with made-up patients. A draft XML download exists but has never been validated. No DEM file,
+            no state data set import, no IDPH submission, no HIPAA work. The 2026 pre-testing package is in
+            docs/ems/nemsis-pretesting/.
+          </Text>
+          <H2>Timeline</H2>
+          <Table headers={["Stages", "Kind of work", "When"]} rows={timeline} striped />
+        </Stack>
+      ) : null}
+      {stage ? (
+        <Stack gap={10}>
+          <H2>{stage.name}</H2>
+          <Text tone="secondary">{stage.summary}</Text>
+          {stage.steps.map((s) => <StepCard key={s.n} s={s} />)}
+        </Stack>
+      ) : null}
+      {tab === "Decisions" ? (
+        <Stack gap={12}>
+          <H2>Decided</H2>
+          <Table headers={["Topic", "Decision"]} rows={decided} striped />
+          <H2>Still open</H2>
+          <Table headers={["Topic", "Question"]} rows={stillOpen} striped />
+        </Stack>
+      ) : null}
+      {tab === "Data safety" ? (
+        <Stack gap={12}>
+          <H2>Data safety rules</H2>
+          <Table headers={["Area", "Rule"]} rows={safety} striped />
+        </Stack>
+      ) : null}
+      {tab === "Parked & future" ? (
+        <Stack gap={12}>
+          <H2>Parked and future</H2>
+          <Table headers={["Item", "Notes"]} rows={parked} striped />
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+}

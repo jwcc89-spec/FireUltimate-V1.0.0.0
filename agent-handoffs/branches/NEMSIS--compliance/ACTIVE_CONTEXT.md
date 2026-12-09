@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-09 (America/Chicago) — Branch created from `origin/submenu/neris-golive-cifpd` (`df81769`); ready to start NEMSIS compliance planning phase.
+Updated: 2026-12-09 (America/Chicago) — NEMSIS compliance canvas plan created (Opus). Next: Stage 0.1.
 
 ---
 
@@ -16,10 +16,11 @@ Updated: 2026-12-09 (America/Chicago) — Branch created from `origin/submenu/ne
 
 ## Staging tip
 - Branched from `origin/submenu/neris-golive-cifpd` (`df81769`) on 2026-12-09.
-- **Next:** Start planning phase and create the NEMSIS compliance canvas plan (`docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` + entry in `docs/plans/canvases/README.md`).
+- **Next:** Stage 0.1 of the canvas plan (save official NEMSIS 3.5.1.251001CP2 XSDs + national Schematron into `docs/ems/nemsis-3.5.1/`). Stage 0.3 needs operator approval of new packages (xmllint-wasm, saxon-js/xslt3) before install.
 
 ## Active plan
-- Canvas: *TBD — to be created in the planning phase* (`docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`).
+- Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` (local canvas: `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx`). Stages 0–10; Decisions / Data safety / Parked tabs.
+- Decided 2026-12-09: full path incl. HIPAA; validation on our server; automatic IDPH web service submission + monthly catch-up + history; test agency Crescent-Iroquois EMS (6773); software target 2026-12-24 (approvals depend on NEMSIS/IDPH); BAAs not started.
 - Detail log: `sessions/` notes.
 - Background (read only when planning needs it): `docs/plans/ems-ehr-build-plan.md` ("Later" §), `docs/ems/README.md`, `docs/integrations.md` NEMSIS section, kickoff note `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-12-09-nemsis-compliance-kickoff.md`.
 - Current state: demo EHR on staging (made-up patients only); draft `GET /api/ems/reports/:id/nemsis.xml` (`server/modules/emsNemsisXml.mjs`) is NOT validated; no DEM export; no IDPH submit.
@@ -45,7 +46,7 @@ Updated: 2026-12-09 (America/Chicago) — Branch created from `origin/submenu/ne
 - Do **not** read at every start: `ACTIVE_CONTEXT_ARCHIVE.md`, full `task-2-multitenant-domain-plan.md`, canvas README, old conversation summaries — only if the task needs them.
 
 ## Open decisions / Later
-- NEMSIS compliance scope, target NEMSIS version (e.g., 3.5.x), state/agency requirements, and phased rollout — to be defined in planning phase.
+- See canvas Decisions > Still open: XML packages, which department hosts Crescent-Iroquois EMS, state-data storage, migrations (EmsSubmission, EmsAccessLog), IDPH endpoint/credentials, software identity values, BAAs.
 
 ## Session end checklist (agents)
 1. Update this file (tip, Next, blockers) — keep it short.
