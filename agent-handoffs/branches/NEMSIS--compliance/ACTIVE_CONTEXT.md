@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` (if present) unless you need older history.** Keep this file short; long finished history goes to the archive.
 
-Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; Stage 6b (ciems department) added. Next: Stage 0.1.
+Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; Stage 6b (ciems department) added. Stage 0.1 done. Next: Stage 0.2.
 
 ---
 
@@ -16,7 +16,8 @@ Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; S
 
 ## Active plan
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
-- **Next: Stage 0.1** — save official NEMSIS 3.5.1.251001CP2 XSDs + national Schematron into `docs/ems/nemsis-3.5.1/`. Then 0.2 (Illinois Schematron + StateDataSet), 0.3 (install approved packages), 0.4 (coverage report).
+- 0.1 DONE: official XSDs + national Schematron in `docs/ems/nemsis-3.5.1/` (public downloads, no login).
+- **Next: Stage 0.2** — Illinois Schematron + StateDataSet into `docs/ems/illinois/` (ask Kelly if not public). Then 0.3 (install approved packages), 0.4 (coverage report).
 - Pre-Testing Package: `docs/ems/nemsis-pretesting/`. Draft export `server/modules/emsNemsisXml.mjs` is NOT validated.
 - Background only if needed: `docs/plans/ems-ehr-build-plan.md` ("Later" §), `docs/ems/README.md`.
 
@@ -28,6 +29,7 @@ Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; S
 - Do **not** submit the formal NEMSIS Compliance Application (90-day clock) until Stage 6 passes. No calls to NEMSIS/IDPH services without approval.
 
 ## Hard rules
+- **Never end a session with uncommitted files** (a prior session left website files uncommitted). Run `git status`; commit everything or ask the operator.
 - Staging-only click tests with numbered steps. No local `npm run dev` unless there is no other way.
 - No Prisma schema / migration / auth / sign-in changes without explicit approval; apply migrations to staging before merging code that needs them.
 - Never change NERIS export or `NerisDraft`. Tenant isolation (`request.tenant.id`). 24-hour time. No secrets in `payloadJson`. Demo tenant stays. Made-up patients only until HIPAA sign-off.

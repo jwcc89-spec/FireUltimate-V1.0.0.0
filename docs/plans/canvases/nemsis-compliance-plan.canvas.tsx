@@ -43,7 +43,7 @@ const stages: StageDef[] = [
       {
         n: "0.1",
         title: "Save the official NEMSIS 3.5.1 files in the repo",
-        status: "Next",
+        status: "Done",
         problem:
           "The pre-testing package has the test cases but only 2 pre-test rules per dataset. The official XSD files and the full national Schematron (version 3.5.1.251001CP2) are separate downloads.",
         why: "Everything we build is checked against these files. Without them we are guessing.",
@@ -55,6 +55,7 @@ const stages: StageDef[] = [
       {
         n: "0.2",
         title: "Get the Illinois Schematron and Illinois state data set",
+        status: "Next",
         problem:
           "IDPH publishes its own rules (Schematron) and a StateDataSet file (agency, facility, and code lists). We do not have either in the repo.",
         why: "IDPH validation runs the Illinois rules. The state data set fills agency and hospital lists.",
@@ -457,7 +458,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 9, 2026 (America/Chicago) — XML packages approved; Stage 6b (ciems department) added. Next: Stage 0.1. Branch NEMSIS/compliance.
+          Updated Dec 9, 2026 (America/Chicago) — XML packages approved; Stage 6b (ciems department) added. Stage 0.1 done. Next: Stage 0.2. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
