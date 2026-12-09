@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { X } from "lucide-react";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import type { NotificationRuleRow, NotificationRulesPayload } from "../../api/notifications";
@@ -26,7 +26,6 @@ export function NotificationRuleDrawer({
   onChange: (next: NotificationRuleRow) => void;
   onClose: () => void;
 }) {
-  const [newPersonId, setNewPersonId] = useState("");
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -36,11 +35,7 @@ export function NotificationRuleDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const peopleById = useMemo(() => new Map(people.map((person) => [person.userId, person])), [people]);
-  const personOptions = useMemo(
-    () => people.filter((person) => !rule.userIds.includes(person.userId)).map((person) => ({ value: person.userId, label: person.username })),
-    [people, rule.userIds],
-  );
+  const enabledUsers = useMemo(() => new Set(rule.userIds), [rule.userIds]);
 
   const setGroup = (groupId: string, value: string) =>
     onChange({
@@ -128,45 +123,27 @@ export function NotificationRuleDrawer({
 
               <section className="ems-drawer-section">
                 <h3>Person settings</h3>
-                {rule.userIds.length === 0 ? <p className="field-hint">No people added.</p> : null}
-                <div className="access-grant-list">
-                  {rule.userIds.map((userId) => (
-                    <div key={userId} className="access-grant-row">
+                <p className="field-hint">
+                  {rule.userIds.length} of {people.length} {people.length === 1 ? "person" : "people"} enabled directly.
+                  People in an enabled group get the alert too.
+                </p>
+                <div className="access-grant-list is-scroll">
+                  {people.map((person) => (
+                    <div key={person.userId} className="access-grant-row">
                       <div>
-                        <strong>{peopleById.get(userId)?.username ?? "Unknown account"}</strong>
+                        <strong>{person.fullName}</strong>
+                        <span className="field-hint">{person.username}</span>
                       </div>
                       <NerisFlatSingleOptionSelect
-                        inputId={`notify-person-${rule.eventKey}-${userId}`}
-                        value="enabled"
+                        inputId={`notify-person-${rule.eventKey}-${person.userId}`}
+                        value={enabledUsers.has(person.userId) ? "enabled" : "disabled"}
                         options={ENABLE_OPTIONS}
                         usePortal
                         disabled={saving}
-                        onChange={(next) => setPerson(userId, next)}
+                        onChange={(next) => setPerson(person.userId, next)}
                       />
                     </div>
                   ))}
-                </div>
-                <div className="access-grant-add">
-                  <NerisFlatSingleOptionSelect
-                    inputId={`notify-person-new-${rule.eventKey}`}
-                    value={newPersonId}
-                    options={personOptions}
-                    placeholder={personOptions.length ? "Select a person" : "Everyone is already added"}
-                    usePortal
-                    disabled={saving}
-                    onChange={setNewPersonId}
-                  />
-                  <button
-                    type="button"
-                    className="primary-button compact-button"
-                    disabled={!newPersonId || saving}
-                    onClick={() => {
-                      setPerson(newPersonId, "enabled");
-                      setNewPersonId("");
-                    }}
-                  >
-                    Add
-                  </button>
                 </div>
               </section>
             </>

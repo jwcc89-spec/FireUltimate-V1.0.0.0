@@ -421,7 +421,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 9, 2026 (Chicago) · Branch feature/demo-modules · Stages 0–8 passed on staging; Stage 9 built (staging click check pending); Stage 10 next</Text>
+        <Text size="small" tone="tertiary">Updated December 9, 2026 (Chicago) · Branch feature/demo-modules · Stages 0–8 passed on staging; Stages 0–9 passed on staging (Stage 9 follow-up fixes pushed); Stage 10 next (migration approval first)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">

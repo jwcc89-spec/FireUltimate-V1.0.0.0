@@ -139,14 +139,20 @@ export function register(app, prisma) {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const [rules, groups, users, settings, messaging, textsUsed] = await Promise.all([
+      const [rules, groups, users, settings, messaging, textsUsed, department] = await Promise.all([
         prisma.notificationRule.findMany({ where: { tenantId }, include: { targets: true } }),
         prisma.group.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
         prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true }, orderBy: { username: "asc" } }),
         prisma.notificationSettings.findUnique({ where: { tenantId } }),
         prisma.tenantMessagingSettings.findUnique({ where: { tenantId } }),
         textsUsedThisMonth(prisma, tenantId),
+        prisma.departmentDetails.findUnique({ where: { tenantId }, select: { payloadJson: true } }),
       ]);
+      const names = department?.payloadJson?.userFullNames;
+      const fullNameOf = (username) => {
+        const raw = names && typeof names === "object" ? names[username] ?? names[username.toLowerCase()] : "";
+        return text(raw, 200) || username;
+      };
       const ruleByKey = new Map(rules.map((rule) => [rule.eventKey, rule]));
       const events = NOTIFICATION_EVENTS.map((event) => {
         const rule = ruleByKey.get(event.key);
@@ -169,7 +175,9 @@ export function register(app, prisma) {
         data: {
           events,
           groups,
-          people: users.map((user) => ({ userId: user.id, username: user.username })),
+          people: users
+            .map((user) => ({ userId: user.id, username: user.username, fullName: fullNameOf(user.username) }))
+            .sort((left, right) => left.fullName.localeCompare(right.fullName, undefined, { sensitivity: "base" })),
           settings: {
             quietHoursOn: settings?.quietHoursOn ?? false,
             quietHoursStart: settings?.quietHoursStart ?? "22:00",

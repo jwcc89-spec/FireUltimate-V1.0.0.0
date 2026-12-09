@@ -32,7 +32,7 @@ export interface ApparatusStatus {
   outOfServiceReason: string;
   openRecords: number;
   openDeficiencies: number;
-  readings: MaintenanceReadings & { recordedAt: string };
+  readings: MaintenanceReadings & { generatorHours?: number | null; recordedAt: string };
 }
 
 export interface MaintenanceAsset {

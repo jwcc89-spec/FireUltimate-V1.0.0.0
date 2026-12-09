@@ -375,13 +375,14 @@ export async function apparatusStatusFor(prisma, tenantId) {
         outOfServiceReason: "",
         openRecords: 0,
         openDeficiencies: 0,
-        readings: { mileage: null, engineHours: null, pumpHours: null, recordedAt: "" },
+        readings: { mileage: null, engineHours: null, pumpHours: null, generatorHours: null, recordedAt: "" },
       });
     }
     return units.get(ref);
   };
   const applyReadings = (unit, readings, readAt) => {
-    for (const key of ["mileage", "engineHours", "pumpHours"]) {
+    for (const key of ["mileage", "engineHours", "pumpHours", "generatorHours"]) {
+      if (readings[key] === undefined) continue;
       const timeKey = `${key}At`;
       if (readings[key] !== null && readAt >= (unit.readings[timeKey] ?? "")) {
         unit.readings[key] = readings[key];
@@ -416,12 +417,18 @@ export async function apparatusStatusFor(prisma, tenantId) {
     }
   }
   const inspections = await prisma.checklistSubmission.findMany({
-    where: { tenantId, deletedAt: null, subjectKind: "apparatus" },
+    where: { tenantId, deletedAt: null, subjectKind: "apparatus", status: { not: "Draft" } },
     select: { subjectRef: true, detailsJson: true, createdAt: true },
   });
   for (const inspection of inspections) {
     const ref = text(inspection.subjectRef, 200);
-    if (ref) applyReadings(unitFor(ref), readingsOf(detailsOf(inspection)), inspection.createdAt.toISOString());
+    const details = detailsOf(inspection);
+    const generator = Number(details.readings?.generatorHours);
+    const readings = {
+      ...readingsOf(details),
+      generatorHours: details.readings?.generatorHours != null && Number.isFinite(generator) ? generator : null,
+    };
+    if (ref) applyReadings(unitFor(ref), readings, inspection.createdAt.toISOString());
   }
   return Array.from(units.values()).map((unit) => ({
     ...unit,
@@ -429,6 +436,7 @@ export async function apparatusStatusFor(prisma, tenantId) {
       mileage: unit.readings.mileage,
       engineHours: unit.readings.engineHours,
       pumpHours: unit.readings.pumpHours,
+      generatorHours: unit.readings.generatorHours,
       recordedAt: unit.readings.recordedAt,
     },
   }));
