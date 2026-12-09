@@ -1050,10 +1050,10 @@ export function DispatchParsingIncidentPanel() {
           {dispatchProfile === "kancomm" ? (
             <>
               <p className="panel-description">
-                KANCOMM fills these fields for you: initial dispatch code (the words before the street number), the
-                address up to the city, occupancy after the city, the call time, and the incident number from the
-                bracket that holds your call sign (even when other agencies are listed first). There is nothing to
-                match here. Check the result under Preview below.
+                KANCOMM fills these fields for you: initial dispatch code (the words before the street), the address
+                up to the city (house number or intersection), occupancy after the city, the call time, and the
+                incident number from the bracket that holds your call sign (even when other agencies are listed
+                first). There is nothing to match here. Check the result under Preview below.
               </p>
               {sampleText ? (
                 <>
