@@ -32,3 +32,12 @@ What FireUltimate's EHR is built against. The build plan is [../plans/ems-ehr-bu
 
 ## Regenerating the NEMSIS dictionary
 `node scripts/ems/build-nemsis-elements.mjs` downloads each element in `illinois-351-elements.json` (plus a short extra list in the script) and rewrites `src/ems/nemsisElements.generated.ts`. nemsis.org answers 403 for element numbers that don't exist in 3.5.1.
+
+## XML tools (Stage 0.3, installed 2026-12-09)
+- `xmllint-wasm` 5.x (MIT, runtime dependency): XSD check, no native build.
+- `saxon-js` 2.7 (Saxonica licence, runtime dependency): runs the compiled Schematron. The licence allows use in our own application and server; it does **not** allow copying the software to a site whose main purpose is to hand it to third parties. Keep `saxon-js` out of anything we redistribute.
+- `xslt3` 2.7 (same licence, **devDependency**): compile step only.
+- `tools/schematron/`: ISO Schematron XSLT 2.0 pipeline (MIT, from github.com/Schematron/schematron), used by the compile script.
+- `npm run ems:compile-schematron` writes `server/nemsis/schematron/*.sef.json` (national EMS/DEM/State and Illinois 3.5.0, about 15 MB, 0.5 MB gzipped; committed so Render needs no compile step). Rerun it whenever a `.sch` file changes.
+- `npm run ems:smoke-xml` checks both engines against the public pre-test files.
+- **Finding:** the Illinois 3.5.0 Schematron has a rule that calls `matches()` on an element that can repeat (for example two values `BS` and `DO`), and Saxon raises XPTY0004 on some 3.5.1 files. Stage 1.1 must catch this per file and report it as an Illinois-rule problem instead of failing the whole check. Worth telling IDPH (Kelly) when she sends the 3.5.1 file.
