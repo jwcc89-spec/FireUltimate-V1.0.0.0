@@ -28,6 +28,8 @@ export interface NotificationPreferenceRow {
 
 export interface NotificationRuleRow {
   eventKey: string;
+  section: string;
+  live: boolean;
   label: string;
   description: string;
   urgent: boolean;
@@ -68,7 +70,7 @@ export const markNotificationsRead = (body: { ids?: string[]; all?: boolean }) =
   apiJson<{ done: boolean }>("/api/notifications/read", send("POST", body));
 export const getNotificationPreferences = () =>
   apiJson<{ items: NotificationPreferenceRow[] }>("/api/notifications/preferences");
-export const saveNotificationPreference = (body: { eventKey: string; inApp: boolean; email: boolean }) =>
+export const saveNotificationPreference = (body: { eventKey: string; inApp: boolean; email: boolean; sms: boolean }) =>
   apiJson<unknown>("/api/notifications/preferences", send("PUT", body));
 export const getNotificationRules = () => apiJson<NotificationRulesPayload>("/api/notifications/rules");
 export const saveNotificationRule = (

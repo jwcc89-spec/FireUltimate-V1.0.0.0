@@ -90,7 +90,7 @@ export function register(app, prisma) {
           urgent: event.urgent,
           inApp: pref.inApp,
           email: pref.email,
-          sms: false,
+          sms: pref.sms,
         });
       }
       response.json({ ok: true, data: { items } });
@@ -107,7 +107,7 @@ export function register(app, prisma) {
       const body = request.body ?? {};
       const eventKey = text(body.eventKey, 80);
       if (!NOTIFICATION_EVENT_BY_KEY.get(eventKey)?.live) throw new PublicError("That alert does not exist.");
-      const data = { inApp: body.inApp !== false, email: body.email !== false, sms: false };
+      const data = { inApp: body.inApp !== false, email: body.email !== false, sms: body.sms !== false };
       await prisma.notificationPreference.upsert({
         where: { tenantId_userId_eventKey: { tenantId, userId, eventKey } },
         create: { tenantId, userId, eventKey, ...data },
@@ -130,10 +130,12 @@ export function register(app, prisma) {
         prisma.notificationSettings.findUnique({ where: { tenantId } }),
       ]);
       const ruleByKey = new Map(rules.map((rule) => [rule.eventKey, rule]));
-      const events = NOTIFICATION_EVENTS.filter((event) => event.live).map((event) => {
+      const events = NOTIFICATION_EVENTS.map((event) => {
         const rule = ruleByKey.get(event.key);
         return {
           eventKey: event.key,
+          section: event.section,
+          live: event.live,
           label: event.label,
           description: event.description,
           urgent: event.urgent,

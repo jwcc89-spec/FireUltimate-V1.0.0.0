@@ -8,3 +8,9 @@
 - Removed the Schedule page's own gear (top-bar gear stays).
 - Not done: other events, text (Stage 8).
 - Another agent had uncommitted KANCOMM edits in the same working tree; they were not committed with this work.
+
+## Follow-up (operator feedback)
+- Admin Functions > Notifications now matches Access/Restrictions: area list on the left (Maintenance, Inspections, Checklists, Incidents, Trades, Policies, Messaging, Quiet hours, Outgoing email), collapsible cards, and a Groups / People drawer with Enabled / Disabled in place of Inherited / Allow / Deny.
+- Alerts that are not wired yet show "Coming soon" and are disabled. Only the four maintenance alerts send.
+- Enabling an alert for a group or person starts them with In-app, Email and Text all on (DEFAULT_CHANNELS). Text is stored, not sent, until Stage 8.
+- Person Disabled removes them from the rule (no schema change; a per-person opt-out would need a new column).

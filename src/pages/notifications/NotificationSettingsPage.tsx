@@ -21,12 +21,12 @@ export function NotificationSettingsPage() {
     };
   }, []);
 
-  const change = async (row: NotificationPreferenceRow, patch: { inApp?: boolean; email?: boolean }) => {
+  const change = async (row: NotificationPreferenceRow, patch: { inApp?: boolean; email?: boolean; sms?: boolean }) => {
     const next = { ...row, ...patch };
     setSavingKey(row.eventKey);
     setError("");
     try {
-      await saveNotificationPreference({ eventKey: row.eventKey, inApp: next.inApp, email: next.email });
+      await saveNotificationPreference({ eventKey: row.eventKey, inApp: next.inApp, email: next.email, sms: next.sms });
       setRows((previous) => previous?.map((entry) => (entry.eventKey === row.eventKey ? next : entry)) ?? previous);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save.");
@@ -46,7 +46,7 @@ export function NotificationSettingsPage() {
       <section className="panel-grid">
         <article className="panel">
           <p className="field-hint">
-            Notifications are not a replacement for dispatch paging. Text messages are coming in a later update.
+            Notifications are not a replacement for dispatch paging. Text messages are saved as your choice now and start once texting launches (you will confirm your phone first).
           </p>
           {error ? <p className="field-error">{error}</p> : null}
           {rows === null && !error ? <p className="field-hint">Loading...</p> : null}
@@ -91,7 +91,13 @@ export function NotificationSettingsPage() {
                         />
                       </td>
                       <td>
-                        <input type="checkbox" aria-label={`${row.label} text`} checked={false} disabled title="Coming soon" />
+                        <input
+                          type="checkbox"
+                          aria-label={`${row.label} text`}
+                          checked={row.sms}
+                          disabled={savingKey === row.eventKey}
+                          onChange={(event) => change(row, { sms: event.target.checked })}
+                        />
                       </td>
                     </tr>
                   ))}
