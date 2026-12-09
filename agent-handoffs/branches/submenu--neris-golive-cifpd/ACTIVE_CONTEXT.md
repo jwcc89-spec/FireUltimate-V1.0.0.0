@@ -1,5 +1,15 @@
 # Active Context Snapshot (submenu/neris-golive-cifpd)
 
+## Current focus (2026-12-09, America/Chicago — NEMSIS compliance kickoff)
+- **Branch:** `submenu/neris-golive-cifpd`. No app code changed in this chat.
+- **Operator online kickoff done:** NEMSIS TAC new-vendor account; read compliance overview; downloaded v3.5.1 Pre-Testing Package; emailed IDPH Kelly Vrablic (`Kelly.Vrablic@illinois.gov`) with pilot **Crescent-Iroquois EMS** (not Crescent-Iroquois Fire Department); bookmarked NEMSIS/IDPH pages.
+- **Waiting:** Okta/CTA account setup; Kelly’s reply on Illinois validation + test credentials.
+- **Do not** submit the formal NEMSIS Compliance Application yet (90-day clock).
+- **Next:** build a dedicated NEMSIS Collect Data + Illinois IDPH **compliance canvas plan**, then software waves (valid EMS+DEM XML, Schematron/XSD, pre-test cases, TAC, IDPH submit, HIPAA). Operator may use Opus for the plan.
+- **Source docs:** `docs/plans/ems-ehr-build-plan.md` (Later §), `docs/ems/README.md`, `docs/integrations.md`. Draft XML only: `server/modules/emsNemsisXml.mjs`.
+- **Handoff:** `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-12-09-nemsis-compliance-kickoff.md`
+- Older sections below are history. KANCOMM operator follow-ups still open if Incidents/occupancy or Reprocess still need work.
+
 ## Current focus (2026-12-07 evening, America/Chicago — KANCOMM session end)
 - **Tip:** `3fae252` — Merge pull request #65 (Raw Email reprocess). KANCOMM work is on this branch through PRs **#61, #62, #64, #65**.
 - **Built:** ICOMM/KANCOMM profile, `Incident.occupancy`, HTML-only email text, notes between the address and the CAD bracket, Raw Email **Reprocess with current rules**.
