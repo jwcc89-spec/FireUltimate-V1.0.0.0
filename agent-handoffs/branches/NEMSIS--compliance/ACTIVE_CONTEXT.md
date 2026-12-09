@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` (if present) unless you need older history.** Keep this file short; long finished history goes to the archive.
 
-Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; Stage 6b (ciems department) added. Stage 0.1 done. Next: Stage 0.2.
+Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; Stage 6b (ciems department) added. Stages 0.1, 0.2 done. Next: Stage 0.3.
 
 ---
 
@@ -17,7 +17,8 @@ Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; S
 ## Active plan
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
 - 0.1 DONE: official XSDs + national Schematron in `docs/ems/nemsis-3.5.1/` (public downloads, no login).
-- **Next: Stage 0.2** — Illinois Schematron + StateDataSet into `docs/ems/illinois/` (ask Kelly if not public). Then 0.3 (install approved packages), 0.4 (coverage report).
+- 0.2 DONE: public IDPH files in `docs/ems/illinois/`. Newest IL Schematron is 3.5.0 (20231120); no public IL StateDataSet or 3.5.1 IL Schematron. OPERATOR to ask Kelly (agent cannot contact her).
+- **Next: Stage 0.3** — install approved packages (xmllint-wasm, saxon-js, xslt3). Then 0.4 (coverage report). Package install touches package.json/lockfile: run lint/build/test.
 - Pre-Testing Package: `docs/ems/nemsis-pretesting/`. Draft export `server/modules/emsNemsisXml.mjs` is NOT validated.
 - Background only if needed: `docs/plans/ems-ehr-build-plan.md` ("Later" §), `docs/ems/README.md`.
 

@@ -55,7 +55,7 @@ const stages: StageDef[] = [
       {
         n: "0.2",
         title: "Get the Illinois Schematron and Illinois state data set",
-        status: "Next",
+        status: "Done",
         problem:
           "IDPH publishes its own rules (Schematron) and a StateDataSet file (agency, facility, and code lists). We do not have either in the repo.",
         why: "IDPH validation runs the Illinois rules. The state data set fills agency and hospital lists.",
@@ -67,7 +67,7 @@ const stages: StageDef[] = [
       {
         n: "0.3",
         title: "Approve the XML tools (new packages)",
-        status: "Updated",
+        status: "Next",
         problem:
           "The server runs on Node only (no Java on Render). NEMSIS Schematron uses XSLT 2.0, which needs a real XSLT 2.0 engine.",
         why: "Decided: validation runs inside FireUltimate on the server.",
@@ -404,7 +404,7 @@ const decided = [
 const stillOpen = [
   ["State data storage", "EmsAgencySettings JSON (no migration) or a new table (Stage 3.1). Decide when reached."],
   ["Migrations", "EmsSubmission (8.1) and EmsAccessLog (9.2) need approval when reached."],
-  ["IDPH details", "Waiting on Kelly: web service endpoint, test credentials, Illinois Schematron / state data set if not public."],
+  ["IDPH details", "Waiting on Kelly: web service endpoint, test credentials. Also ask her (operator sends): is there an Illinois Schematron for 3.5.1 (public one is 3.5.0, 20231120) and an Illinois StateDataSet XML? Not on the public IDPH page."],
   ["NEMSIS login", "Waiting on Okta/CTA vendor account."],
   ["Software identity", "Typical: Creator = the company's legal name (as on the NEMSIS vendor account), Name = product name, Version = release number. Recommended: Creator = your legal business name (operator to confirm), Name = FireUltimate, Version = a real release number (package.json says 0.0.0). Needed by Stage 2.1."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
@@ -458,7 +458,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 9, 2026 (America/Chicago) — XML packages approved; Stage 6b (ciems department) added. Stage 0.1 done. Next: Stage 0.2. Branch NEMSIS/compliance.
+          Updated Dec 9, 2026 (America/Chicago) — XML packages approved; Stage 6b (ciems department) added. Stages 0.1 and 0.2 done. Next: Stage 0.3. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
