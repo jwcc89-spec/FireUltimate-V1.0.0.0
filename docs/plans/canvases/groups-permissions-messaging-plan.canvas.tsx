@@ -227,8 +227,6 @@ const decided: string[][] = [
   ["2026-12-06", "Access", "Stage 2 foundation merged and validated on staging: catalog/resolver/routes/migration/test, migration 20261203100000_add_groups_access applied in staging Neon, and PR #54 merged to submenu/neris-golive-cifpd."],
   ["2026-12-05", "Texting", "Twilio brand is Wichtner Enterprises, LLC, doing business as Fire Ultimate. Business website fireultimatehq.com (website/ folder on Cloudflare Pages) hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stage 8 must use the exact consent text and HELP/STOP/START replies on sms-opt-in.html."],
   ["2026-11-30", "Plan choice", "Group conversations follow live membership. Staging stays in MESSAGING_MODE=log. Twilio webhooks are Later (no new public routes)."],
-];
-
   ["2026-12-08", "Alerts", "Enabling an alert for a group or person starts that member with In-app, Email and Text on; each person can switch channels off. Person Disabled removes them from the rule (group enable still covers other members)."],
   ["2026-12-08", "Notifications UI", "Admin Notifications matches Access/Restrictions: side nav by area, Groups/People drawer with Enabled/Disabled."],
 ];
