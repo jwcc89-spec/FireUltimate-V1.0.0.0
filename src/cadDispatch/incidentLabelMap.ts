@@ -313,15 +313,15 @@ export const INCIDENT_LABEL_FIELDS: readonly IncidentLabelField[] = [
   },
   {
     id: "incidentType",
-    label: "Incident type",
+    label: "Initial dispatch code (legacy map)",
     target: "incidentType",
-    hint: "Choose the part that names the type of call.",
+    hint: "Older ICOMM maps. Prefer Initial dispatch code below when setting a new map.",
   },
   {
     id: "initialDispatchCode",
     label: "Initial dispatch code",
     target: "initialDispatchCode",
-    hint: "Choose the part that holds the dispatch code.",
+    hint: "Choose the part that holds the CAD dispatch code (FIRE:STRUCTURE, MENTAL CASE, …).",
   },
   {
     id: "priority",

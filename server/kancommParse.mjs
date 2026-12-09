@@ -5,18 +5,26 @@
 const DEFAULT_CALL_SIGN = "KB211";
 
 /**
- * "ALARM:FIRE 1991 E MAPLE ST, ..." or "ALARM:FIRE:STRUCTURE 751 N 5TH AVE 6, ..."
- * (ALARM: prefix optional; code may have :SUBTYPE parts; address starts with a digit).
+ * First line: dispatch code (optional ALARM:, colon subtypes, or multi-word like MENTAL CASE)
+ * then a street that starts with a digit and includes a city comma.
  */
 const ALARM_LINE_RE =
-  /^((?:ALARM\s*:\s*)?[A-Za-z][A-Za-z0-9_-]*(?::[A-Za-z0-9_ -]+?)*)\s+(\d.*,.*)$/i;
+  /^([A-Za-z][A-Za-z0-9_ :./-]*?)\s+(\d+\b.*,.+)$/i;
 
-const BRACKET_LINE_RE =
-  /(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s*\[\s*([0-9-]+)\s+([A-Za-z0-9]+)\s*\]/i;
+/** Date + time at the start of the CAD bracket line. */
+const BRACKET_LINE_PREFIX_RE =
+  /^(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s*/;
 
-/** Incident type is shown exactly as it comes in the email (FIRE:STRUCTURE, ALARM:STILL, ...). */
+/** One [CAD-number call-sign] unit; a line may list several agencies. */
+const BRACKET_UNIT_RE = /\[\s*([0-9-]+)\s+([A-Za-z0-9]+)\s*\]/g;
+
+/** Initial dispatch code exactly as in the email (uppercased; spaces kept). */
 export function kancommIncidentTypeFromAlarm(alarmCode) {
-  return String(alarmCode || "").replace(/\s*:\s*/g, ":").trim().toUpperCase();
+  return String(alarmCode || "")
+    .replace(/\s*:\s*/g, ":")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
 }
 
 export function kancommIncidentNumberFromCad(cadNumber) {
@@ -68,6 +76,28 @@ function isDateOnlyMarkerLine(line) {
   return /^\*{0,}\s*\d{1,2}\/\d{1,2}\/\d{4}\s*\*{0,}$/.test(String(line || "").trim());
 }
 
+function pickBracketFromLine(line, requiredSign) {
+  const prefix = String(line || "").match(BRACKET_LINE_PREFIX_RE);
+  if (!prefix) return null;
+  const datePart = prefix[1].trim();
+  const timePart = prefix[2].trim();
+  const rest = String(line).slice(prefix[0].length);
+  let first = null;
+  BRACKET_UNIT_RE.lastIndex = 0;
+  let unitMatch;
+  while ((unitMatch = BRACKET_UNIT_RE.exec(rest)) !== null) {
+    const entry = {
+      datePart,
+      timePart,
+      dispatchNumber: unitMatch[1].trim(),
+      callSign: unitMatch[2].trim().toUpperCase(),
+    };
+    if (!first) first = entry;
+    if (entry.callSign === requiredSign) return entry;
+  }
+  return first;
+}
+
 export function parseKancommDispatch(plainText, options = {}) {
   const requiredSign = String(options.callSign || DEFAULT_CALL_SIGN).trim().toUpperCase();
   const plain = normalizeKancommPlain(plainText);
@@ -96,40 +126,28 @@ export function parseKancommDispatch(plainText, options = {}) {
   }
 
   let bracketLineIndex = -1;
-  let datePart = "";
-  let timePart = "";
-  let dispatchNumber = "";
-  let callSign = "";
+  let picked = null;
   for (let i = alarmLineIndex; i < lines.length; i += 1) {
-    const bracketMatch = lines[i].match(BRACKET_LINE_RE);
-    if (!bracketMatch) continue;
-    const sign = bracketMatch[4].trim().toUpperCase();
-    if (sign !== requiredSign) continue;
-    bracketLineIndex = i;
-    datePart = bracketMatch[1].trim();
-    timePart = bracketMatch[2].trim();
-    dispatchNumber = bracketMatch[3].trim();
-    callSign = sign;
-    break;
-  }
-  if (bracketLineIndex < 0) {
-    for (let i = alarmLineIndex; i < lines.length; i += 1) {
-      const bracketMatch = lines[i].match(BRACKET_LINE_RE);
-      if (!bracketMatch) continue;
+    const preferred = pickBracketFromLine(lines[i], requiredSign);
+    if (!preferred) continue;
+    if (preferred.callSign === requiredSign) {
       bracketLineIndex = i;
-      datePart = bracketMatch[1].trim();
-      timePart = bracketMatch[2].trim();
-      dispatchNumber = bracketMatch[3].trim();
-      callSign = bracketMatch[4].trim().toUpperCase();
+      picked = preferred;
       break;
     }
+    if (!picked) {
+      bracketLineIndex = i;
+      picked = preferred;
+    }
   }
-  if (bracketLineIndex < 0) {
+  if (bracketLineIndex < 0 || !picked) {
     return {
       ok: false,
       error: "This email is not a recognized KANCOMM Automatic R&R body.",
     };
   }
+
+  const { datePart, timePart, dispatchNumber, callSign } = picked;
 
   if (callSign !== requiredSign) {
     return {
@@ -168,7 +186,7 @@ export function parseKancommDispatch(plainText, options = {}) {
     dispatchNumber,
     incidentNumber,
     callSign,
-    alarmCode: alarmCode.toUpperCase(),
+    alarmCode: kancommIncidentTypeFromAlarm(alarmCode),
     incidentType: kancommIncidentTypeFromAlarm(alarmCode),
     address,
     occupancy,

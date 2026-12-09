@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-07 night (America/Chicago) — Stage 7 built; staging click check next.
+Updated: 2026-12-09 (America/Chicago) — KANCOMM MENTAL CASE + Incidents/NERIS ModuleTable.
 
 ---
 
@@ -13,16 +13,15 @@ Updated: 2026-12-07 night (America/Chicago) — Stage 7 built; staging click che
 - After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- Stages 0–6b are on staging. Operator confirmed the Stage 6b click check (2026-12-07 night).
-- **Next:** Stage 7 staging click check. Operator must apply migration `20261207220000_add_notifications` (renamed from 20261204100000) in staging Neon BEFORE the Render deploy of this code. Then Stage 8 (texting).
-- Stage 7 built: maintenance alerts live (new, Out of Service, completed, assigned); bell, Settings > Notifications, Admin Functions > Notifications. Schedule page gear removed. Session note: `sessions/2026-12-07-stage7-notifications.md`.
-- Session note: `sessions/2026-12-07-stage6b-settings-gears.md`. Close-out: `sessions/2026-12-07-stage6b-click-check-passed.md`.
+- Stages 0–7 are on this branch. Parallel KANCOMM CAD work also merges here.
+- **KANCOMM (2026-12-09):** Multi-word codes (`MENTAL CASE`), multi-bracket CAD lines (KB211 not first), Initial Dispatch Code label, Incidents/NERIS ModuleTable + search/filters, Last Updated `MM/DD/YY HH:MM:SS`.
+- **Next operator:** Reprocess failed Kankakee emails (`2026-00007445` etc.) after Render deploy; click-check Incidents + NERIS tables.
+- Stage 7 notifications still need migration `20261207220000_add_notifications` on staging Neon if not applied yet.
 
 ## Active plan
-- Canvas (repo copy is source of truth): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
-- Live link: [Groups, Permissions & Messaging](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130)
-- Stages 0–6b done and confirmed on staging. Canvas Next is Stage 7.
-- Detail log for Stages 0–6b: `ACTIVE_CONTEXT_ARCHIVE.md` (groups section) + matching `sessions/` notes.
+- Groups canvas: `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
+- KANCOMM / CAD backlog: `docs/plans/canvases/backlog-integration-plan.canvas.tsx` + `kancomm-cad-parsing-plan.canvas.tsx`
+- Detail log: `ACTIVE_CONTEXT_ARCHIVE.md` (groups section) + matching `sessions/` notes.
 
 ## Do not re-do
 - Stages 0–6 page access / gates / Edit Access.

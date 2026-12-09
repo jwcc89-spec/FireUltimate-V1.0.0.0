@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   KANCOMM_FIXTURE_DUPLICATE,
   KANCOMM_FIXTURE_JAMMED,
+  KANCOMM_FIXTURE_MENTAL_CASE,
   KANCOMM_FIXTURE_SPACED,
   KANCOMM_FIXTURE_SUBTYPE,
   KANCOMM_FIXTURE_WITH_NOTES,
@@ -111,8 +112,24 @@ describe("parseKancommDispatch alarm subtype", () => {
 });
 
 describe("kancommIncidentTypeFromAlarm subtype", () => {
-  it("puts the subtype first", () => {
+  it("keeps the email code as-is (uppercased)", () => {
     assert.equal(kancommIncidentTypeFromAlarm("FIRE:VEHICLE"), "FIRE:VEHICLE");
     assert.equal(kancommIncidentTypeFromAlarm("ALARM:STILL"), "ALARM:STILL");
+    assert.equal(kancommIncidentTypeFromAlarm("mental case"), "MENTAL CASE");
+  });
+});
+
+describe("parseKancommDispatch multi-word code and multi-bracket line", () => {
+  it("parses MENTAL CASE when KB211 is not the first bracket", () => {
+    const r = parseKancommDispatch(KANCOMM_FIXTURE_MENTAL_CASE);
+    assert.equal(r.ok, true);
+    if (!r.ok) return;
+    assert.equal(r.dispatchNumber, "2026-00007445");
+    assert.equal(r.incidentNumber, "26-00007445");
+    assert.equal(r.incidentType, "MENTAL CASE");
+    assert.equal(r.address, "155 W MERTENS ST 224, Kankakee");
+    assert.equal(r.occupancy, "224 KANKAKEE KOMMONS");
+    assert.equal(r.receivedAt, "2026-12-08 19:03:14");
+    assert.equal(r.callSign, "KB211");
   });
 });
