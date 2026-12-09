@@ -66,12 +66,13 @@ const stages: StageDef[] = [
       {
         n: "0.3",
         title: "Approve the XML tools (new packages)",
+        status: "Updated",
         problem:
           "The server runs on Node only (no Java on Render). NEMSIS Schematron uses XSLT 2.0, which needs a real XSLT 2.0 engine.",
         why: "Decided: validation runs inside FireUltimate on the server.",
         fix:
-          "Proposed: xmllint-wasm (XSD check, no native build) and saxon-js + xslt3 (Schematron, compiled to a .sef file by a script). Agent confirms licences and bundle size, then waits for your OK.",
-        who: "Operator approves; agent installs",
+          "Approved 2026-12-09: xmllint-wasm (XSD check, no native build) and saxon-js + xslt3 (Schematron, compiled to a .sef file by a script). Agent confirms licences and bundle size when installing.",
+        who: "Agent installs (approved)",
         done: "Packages approved and added; build still passes on Render.",
       },
       {
@@ -236,6 +237,36 @@ const stages: StageDef[] = [
     ],
   },
   {
+    id: "6b",
+    name: "Stage 6b — Create the Crescent-Iroquois EMS department (ciems)",
+    summary:
+      "Crescent-Iroquois EMS gets its own department: ciems.staging.fireultimate.app for testing and IDPH test submissions, then ciems.fireultimate.app for go-live.",
+    steps: [
+      {
+        n: "6b.1",
+        title: "Staging department ciems.staging.fireultimate.app",
+        status: "New",
+        problem: "Crescent-Iroquois EMS is its own agency (decided 2026-12-09), not part of cifpdil.",
+        why: "IDPH test submissions in Stage 8 must come from agency 6773's own department, with its own DEM data and settings.",
+        fix:
+          "Create the department with npm run tenant:create (slug ciems), add the staging host on Render and DNS, set EMS agency settings (IDPH agency ID 6773), load the Illinois state data set, enter DEM data. Demo banner stays on.",
+        who: "Agent prepares exact steps; operator runs DNS/Render steps",
+        done: "ciems.staging.fireultimate.app signs in and shows its own empty EMS list; no other department's data visible.",
+      },
+      {
+        n: "6b.2",
+        title: "Production department ciems.fireultimate.app",
+        status: "New",
+        problem: "Go-live needs a production host, but production must not hold real patient data before HIPAA sign-off.",
+        why: "Stage 10 go-live.",
+        fix:
+          "Create the production department and host only when Stage 8 (IDPH approval) and Stage 9 (HIPAA) are close to done; copy agency settings, not test charts.",
+        who: "Operator + agent",
+        done: "ciems.fireultimate.app ready with agency 6773 settings and live IDPH credentials configured server-side.",
+      },
+    ],
+  },
+  {
     id: "7",
     name: "Stage 7 — NEMSIS TAC Collect Data compliance",
     summary: "Formal testing with NEMSIS. Starts only after Stage 6 is green and the vendor login works.",
@@ -348,6 +379,7 @@ const stages: StageDef[] = [
 const timeline = [
   ["Stages 0 to 2", "Agent work", "Aim: by about Dec 16"],
   ["Stages 3 to 6", "Agent work + operator data entry on staging", "Aim: by Dec 24 (the software target)"],
+  ["Stage 6b", "ciems.staging department now-ish; production ciems later", "Staging before Stage 8"],
   ["Stage 7", "Waits on NEMSIS vendor login, then up to 90 days", "Depends on NEMSIS"],
   ["Stage 8", "Waits on Kelly / IDPH reply and test credentials", "Depends on IDPH"],
   ["Stage 9", "BAAs start now; code parts fit between stages", "Depends on vendors"],
@@ -363,17 +395,17 @@ const decided = [
   ["Target", "Software ready by 2026-12-24; approvals depend on NEMSIS and IDPH replies."],
   ["Plan model", "Opus designed this plan. Build stages default to Sonnet + medium unless the operator says Opus."],
   ["Formal TAC application", "Not submitted until Stage 6 passes (90-day clock)."],
+  ["XML packages", "Approved: xmllint-wasm and saxon-js + xslt3 (2026-12-09)."],
+  ["Department", "Crescent-Iroquois EMS is its own department: ciems.staging.fireultimate.app, then ciems.fireultimate.app (Stage 6b)."],
   ["Staging rule", "Every response with changes: commit + push NEMSIS/compliance, then pull/merge/push submenu/neris-golive-cifpd."],
 ];
 
 const stillOpen = [
-  ["XML packages", "Approve xmllint-wasm + saxon-js/xslt3 (Stage 0.3), or name another approach."],
-  ["Which department", "Is Crescent-Iroquois EMS its own department in FireUltimate, or part of cifpdil? Needed by Stage 10; test department for Stage 6."],
-  ["State data storage", "EmsAgencySettings JSON (no migration) or a new table (Stage 3.1)."],
+  ["State data storage", "EmsAgencySettings JSON (no migration) or a new table (Stage 3.1). Decide when reached."],
   ["Migrations", "EmsSubmission (8.1) and EmsAccessLog (9.2) need approval when reached."],
   ["IDPH details", "Waiting on Kelly: web service endpoint, test credentials, Illinois Schematron / state data set if not public."],
   ["NEMSIS login", "Waiting on Okta/CTA vendor account."],
-  ["Software identity", "Values for Software Creator / Name / Version (for example: your company name, FireUltimate, app version)."],
+  ["Software identity", "Typical: Creator = the company's legal name (as on the NEMSIS vendor account), Name = product name, Version = release number. Recommended: Creator = your legal business name (operator to confirm), Name = FireUltimate, Version = a real release number (package.json says 0.0.0). Needed by Stage 2.1."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
 ];
 
@@ -425,7 +457,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 9, 2026 (America/Chicago) — plan created. Next: Stage 0.1. Branch NEMSIS/compliance.
+          Updated Dec 9, 2026 (America/Chicago) — XML packages approved; Stage 6b (ciems department) added. Next: Stage 0.1. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
