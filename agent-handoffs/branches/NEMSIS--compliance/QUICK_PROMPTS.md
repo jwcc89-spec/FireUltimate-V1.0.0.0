@@ -7,7 +7,7 @@ Optional paste template. The operator usually asks the ending agent for a fresh 
 ## Start prompt (cheap default)
 
 ```text
-Branch: NEMSIS/compliance. After lint/build/test: commit + push this branch, then fetch/merge/push submenu/neris-golive-cifpd (FF if possible). No PR unless asked. No schema/migration/auth without my OK.
+Branch: NEMSIS/compliance. After EVERY response that changes files: lint/build/test (if code) → commit + push this branch → pull submenu/neris-golive-cifpd, merge this branch in (FF if possible), push staging, switch back. Other agents push staging too — always pull right before merging, never force-push. No PR unless asked. No schema/migration/auth without my OK.
 
 Read only:
 1) agent-handoffs/branches/NEMSIS--compliance/ACTIVE_CONTEXT.md
@@ -41,7 +41,7 @@ Do only:
 1) Update ACTIVE_CONTEXT.md — keep it short (tip, Next, hard rules, open decisions). Move any long finished history to ACTIVE_CONTEXT_ARCHIVE.md. Do not re-append full stage logs.
 2) One new sessions/ note for this work.
 3) Update the canvas repo copy only if a stage status/decision changed.
-4) Commit + push feature branch, then merge/push staging if code landed (per branch rules).
+4) Commit + push feature branch, then pull/merge/push submenu/neris-golive-cifpd (every response with changes).
 5) Give me a short start prompt for the next agent: branch + push rules, read ACTIVE_CONTEXT + Next canvas step only, wait for go, prefer Sonnet + medium unless I say Opus, end with Agent used: <model actually used> (never hardcode Opus).
 
 Do not: re-read the archive, rewrite task-2, paste long file lists, or write a multi-page start prompt.

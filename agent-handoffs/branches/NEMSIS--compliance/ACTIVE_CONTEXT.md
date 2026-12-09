@@ -10,7 +10,9 @@ Updated: 2026-12-09 (America/Chicago) — Branch created from `origin/submenu/ne
 
 ## Current branch
 - `NEMSIS/compliance` (branched from `origin/submenu/neris-golive-cifpd` at `df81769`).
-- After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
+- **After EVERY response that changes files** (code or docs): lint/build/test if code changed → commit + push `NEMSIS/compliance` → `git fetch origin` → check out `submenu/neris-golive-cifpd`, `git pull --ff-only` → merge `NEMSIS/compliance` in (FF if possible, else `--no-ff`) → `npm run build` if code changed → **push staging** → check out `NEMSIS/compliance` again. The operator tests only on staging.
+- Other agents push to `submenu/neris-golive-cifpd` in parallel: always pull staging right before merging; never force-push; if the merge conflicts in files you did not touch, stop and ask.
+- No PR unless asked.
 
 ## Staging tip
 - Branched from `origin/submenu/neris-golive-cifpd` (`df81769`) on 2026-12-09.
@@ -19,6 +21,9 @@ Updated: 2026-12-09 (America/Chicago) — Branch created from `origin/submenu/ne
 ## Active plan
 - Canvas: *TBD — to be created in the planning phase* (`docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`).
 - Detail log: `sessions/` notes.
+- Background (read only when planning needs it): `docs/plans/ems-ehr-build-plan.md` ("Later" §), `docs/ems/README.md`, `docs/integrations.md` NEMSIS section, kickoff note `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-12-09-nemsis-compliance-kickoff.md`.
+- Current state: demo EHR on staging (made-up patients only); draft `GET /api/ems/reports/:id/nemsis.xml` (`server/modules/emsNemsisXml.mjs`) is NOT validated; no DEM export; no IDPH submit.
+- External: NEMSIS TAC vendor account requested (Okta/CTA pending); IDPH contact Kelly Vrablic emailed (pilot: Crescent-Iroquois EMS). **Do not** submit the formal NEMSIS Compliance Application (starts a 90-day clock) until pre-testing passes. Do not call NEMSIS/IDPH services without approval.
 
 ## Do not re-do
 - Always fetch staging (`submenu/neris-golive-cifpd`) before merging (parallel agents).
@@ -44,4 +49,4 @@ Updated: 2026-12-09 (America/Chicago) — Branch created from `origin/submenu/ne
 1. Update this file (tip, Next, blockers) — keep it short.
 2. Add one `sessions/` note for the work done.
 3. Update canvas repo copy if a stage status changed.
-4. Commit, push feature branch, then merge/push staging (when code lands).
+4. Commit, push feature branch, then pull/merge/push staging (every response with changes).
