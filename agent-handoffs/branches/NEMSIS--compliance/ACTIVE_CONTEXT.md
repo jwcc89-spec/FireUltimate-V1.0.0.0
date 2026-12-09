@@ -12,7 +12,8 @@ Updated: 2026-12-09 (America/Chicago) — plan created; XML packages approved; S
 - Other agents push staging in parallel: always pull right before merging; never force-push; stop and ask on conflicts in files you did not touch. No PR unless asked.
 
 ## Tip
-- Staging includes this branch through the plan commit (docs only, no app code yet).
+- Staging includes this branch through Stage 0.2 (docs/data only, no app code yet). Also committed the previously stray `website/` compliance page files.
+- **Worktree:** `NEMSIS/compliance` is checked out in `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (the main folder is on `feature/demo-modules` — never edit that branch). Work in the worktree.
 
 ## Active plan
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
