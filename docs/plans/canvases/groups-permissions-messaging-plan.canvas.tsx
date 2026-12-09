@@ -99,7 +99,7 @@ const stages: StageDef[] = [
     id: "notify", name: "Notifications — bell, email, text, and automatic alerts",
     summary: "Admins turn an alert on for groups; each member picks in-app, email, and text in Settings > Notifications. Sending happens in the background so saves never slow down or fail.",
     steps: [
-      { n: "7", title: "Notifications core (in-app and email)", status: "Updated",
+      { n: "7", title: "Notifications core (in-app and email)", status: "Done",
         problem: "Nothing in the app sends email or keeps per-person alerts.",
         why: "Example: an admin turns on 'New Maintenance' for the Maintenance group, so Tim sees it in his settings and checks Email.",
         fix: "As built Dec 7 night: migration renamed 20261207220000_add_notifications so it sorts after the latest deployed migration. Maintenance alerts are live (new, Out of Service, completed, assigned); the other events in the list below arrive with their own modules. Text is shown but disabled until Stage 8; MESSAGING_MODE defaults to log. Admin page: Admin Functions > Notifications. Planned: Migration 20261204100000_add_notifications (NotificationRule, NotificationRuleTarget, NotificationPreference, NotificationSettings, Notification, OutboundMessage). server/notifications/events.mjs (event list), dispatch.mjs notifyEvent() called after the save commits, inside try/catch, recipients = rule groups + direct people minus the actor. outboxWorker.mjs every 15 s with FOR UPDATE SKIP LOCKED, 3 tries. emailProvider.mjs calls Resend with fetch. MESSAGING_MODE=log only records. Bell in the top bar (60 s refresh). New page Settings > Notifications (/settings/notifications): only alerts the person can receive, In-app/Email/Text checkboxes, 'Not a replacement for dispatch paging'. New admin module Notifications (rules per event, target groups, allow during quiet hours).",
@@ -107,7 +107,7 @@ const stages: StageDef[] = [
         who: "Agent; operator applies the migration.",
         agent: "Claude Opus for dispatcher, worker, outbox. Composer for bell and pages.",
         done: "Tim sees 'New Maintenance' with In-app and Email checked by default; log mode shows the email in the outbox." },
-      { n: "8", title: "Text messages, phone confirmation, quiet hours, monthly limit",
+      { n: "8", title: "Text messages, phone confirmation, quiet hours, monthly limit", status: "Next",
         problem: "No texting, no confirmed phones, no cost control.",
         why: "Carrier rules require consent; Fire Ultimate pays per text.",
         fix: "Migration 20261205100000_add_messaging_settings (TenantMessagingSettings, PhoneVerification). Profile 'Send code' texts a 6-digit code (bcrypt hash stored, 10 min, 5 tries); changing the phone clears confirmation. smsProvider.mjs sends from the department's own number through the Messaging Service. Monthly limit per department (platform admin-key route PUT /api/admin/tenants/:slug/messaging sets number and limit); at the limit texts are skipped and admins get one warning a month. Error 21610 turns texting off for that person. Quiet hours (24-hour, America/Chicago): email and text wait until quiet hours end unless the event is urgent or the rule allows it. Admin page shows 'Texts this month: 132 / 500'.",
@@ -227,6 +227,8 @@ const decided: string[][] = [
   ["2026-12-06", "Access", "Stage 2 foundation merged and validated on staging: catalog/resolver/routes/migration/test, migration 20261203100000_add_groups_access applied in staging Neon, and PR #54 merged to submenu/neris-golive-cifpd."],
   ["2026-12-05", "Texting", "Twilio brand is Wichtner Enterprises, LLC, doing business as Fire Ultimate. Business website fireultimatehq.com (website/ folder on Cloudflare Pages) hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stage 8 must use the exact consent text and HELP/STOP/START replies on sms-opt-in.html."],
   ["2026-11-30", "Plan choice", "Group conversations follow live membership. Staging stays in MESSAGING_MODE=log. Twilio webhooks are Later (no new public routes)."],
+  ["2026-12-08", "Alerts", "Enabling an alert for a group or person starts that member with In-app, Email and Text on; each person can switch channels off. Person Disabled removes them from the rule (group enable still covers other members)."],
+  ["2026-12-08", "Notifications UI", "Admin Notifications matches Access/Restrictions: side nav by area, Groups/People drawer with Enabled/Disabled."],
 ];
 
 const stillOpen: string[][] = [
@@ -419,7 +421,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 7, 2026 (Chicago) · Branch feature/demo-modules · Dec 7 night Chicago · Stages 0–6b passed on staging; Stage 7 built, staging click check next (apply migration 20261207220000_add_notifications first)</Text>
+        <Text size="small" tone="tertiary">Updated December 8, 2026 (Chicago) · Branch feature/demo-modules · Dec 8 night Chicago · Stages 0–7 passed on staging; Stage 8 next (texting migration approval first)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">

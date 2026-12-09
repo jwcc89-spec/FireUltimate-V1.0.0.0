@@ -6,6 +6,15 @@ Archived from `ACTIVE_CONTEXT.md` on 2026-12-07 (cost-control slim). Agents stil
 
 ---
 
+## Groups plan — Stage 7 (notifications) closed 2026-12-08
+- Migration `20261207220000_add_notifications` (renamed from planned `20261204100000`) applied in staging Neon by operator via SQL Editor + `_prisma_migrations` checksum.
+- Live alerts: maintenance created / Out of Service / completed / assigned. Other events listed as Coming soon.
+- Bell, Settings > Notifications, Admin Functions > Notifications (Access-style side nav + Groups/People Enabled/Disabled drawer). Enabling for a group/person defaults In-app + Email + Text on; person Disabled removes them from the rule (not a block). Text stored, not sent until Stage 8. MESSAGING_MODE=log.
+- Schedule page gear next to Undo removed. Operator click checks passed 2026-12-08 night.
+- Sessions: `2026-12-07-stage7-notifications.md`, `2026-12-08-stage7-click-check-passed.md`.
+
+---
+
 ## Plans (historical pointers)
 - **Demo week plan:** `docs/plans/demo-week-build-plan.md`. Read "Handoff for the next agent" first, then the step marked next. Each finished step has an "as built" note that overrides the plan text.
 - **Full operations plan:** `docs/plans/operations-modules-plan.md`. Section 2 has the file and line references for how the app is wired today.
