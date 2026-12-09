@@ -5,6 +5,7 @@
  */
 import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
+import { notifyPoliciesAssigned } from "../notifications/moduleAlerts.mjs";
 import { actorOf, formatDateOnly, fullNameFor, oneOf, parseDateOnly, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
 
 const POLICY_KINDS = ["policy", "dtb"];
@@ -269,7 +270,17 @@ async function publishedPolicyIds(prisma, tenantId, ids) {
   return wanted;
 }
 
-async function createAssignments(prisma, tenantId, policyIds, { userIds, dueDate }, extra) {
+/** Tells the newly assigned people (only those who did not already have it). Never throws. */
+async function alertAssigned(prisma, request, tenantId, policyIds, newUserIds) {
+  if (newUserIds.size === 0) return;
+  const policies = await prisma.policy.findMany({
+    where: { tenantId, id: { in: policyIds } },
+    select: { id: true, title: true, kind: true },
+  });
+  await notifyPoliciesAssigned(prisma, request, { policies, userIds: [...newUserIds] });
+}
+
+async function createAssignments(prisma, tenantId, policyIds, { userIds, dueDate }, extra, newUserIds = null) {
   const existing = await prisma.policyAssignment.findMany({
     where: { tenantId, deletedAt: null, policyId: { in: policyIds }, userId: { in: userIds } },
     select: { policyId: true, userId: true },
@@ -280,6 +291,7 @@ async function createAssignments(prisma, tenantId, policyIds, { userIds, dueDate
     for (const userId of userIds) {
       if (taken.has(`${policyId}\n${userId}`)) continue;
       await prisma.policyAssignment.create({ data: { tenantId, policyId, userId, dueDate, ...extra } });
+      newUserIds?.add(userId);
       created += 1;
     }
   }
@@ -459,7 +471,9 @@ export function register(app, prisma) {
       const policyIds = await publishedPolicyIds(prisma, tenantId, request.body?.policyIds);
       if (policyIds.length === 0) throw new PublicError("Choose at least one policy.");
       const targets = await readAssignTargets(prisma, tenantId, request.body);
-      const created = await createAssignments(prisma, tenantId, policyIds, targets, { source: "manual", assignedBy: actorOf(request) });
+      const newUsers = new Set();
+      const created = await createAssignments(prisma, tenantId, policyIds, targets, { source: "manual", assignedBy: actorOf(request) }, newUsers);
+      await alertAssigned(prisma, request, tenantId, policyIds, newUsers);
       response.status(201).json({ ok: true, data: { created } });
     } catch (error) {
       sendError(response, error, "Could not assign.");
@@ -554,13 +568,16 @@ export function register(app, prisma) {
       });
       if (policies.length === 0) throw new PublicError("This template has no published policies yet.");
       const targets = await readAssignTargets(prisma, tenantId, request.body);
+      const newUsers = new Set();
       const created = await createAssignments(
         prisma,
         tenantId,
         policies.map((row) => row.id),
         targets,
         { source: "template", templateId: template.id, assignedBy: actorOf(request) },
+        newUsers,
       );
+      await alertAssigned(prisma, request, tenantId, policies.map((row) => row.id), newUsers);
       response.status(201).json({ ok: true, data: { created } });
     } catch (error) {
       sendError(response, error, "Could not assign the template.");
@@ -816,7 +833,9 @@ export function register(app, prisma) {
         },
       });
       if (existing.requiresAck && request.body?.assignEveryone !== false) {
-        await createAssignments(prisma, tenantId, [existing.id], { userIds: [""], dueDate: null }, { source: "publish", assignedBy: actor });
+        const newUsers = new Set();
+        await createAssignments(prisma, tenantId, [existing.id], { userIds: [""], dueDate: null }, { source: "publish", assignedBy: actor }, newUsers);
+        await alertAssigned(prisma, request, tenantId, [existing.id], newUsers);
       }
       const row = await prisma.policy.findFirst({ where: { id: existing.id, tenantId } });
       response.json({ ok: true, data: serializePolicy(row, await ackContext(prisma, tenantId, userIdOf(request))) });

@@ -47,6 +47,18 @@ export const NOTIFICATION_EVENTS = [
   },
 ];
 
+const STAGE_9_LIVE = new Set([
+  "maintenance.pmDue",
+  "inspection.deficiency",
+  "checklist.flagged",
+  "incident.created",
+  "trade.requested",
+  "trade.decided",
+  "trade.needsApproval",
+  "policy.assigned",
+]);
+const DIRECT_ONLY_ON = new Set(["trade.requested", "trade.decided", "policy.assigned"]);
+
 const LATER = [
   ["maintenance.pmDue", "Maintenance", "Preventive maintenance due", "A PM is due within 7 days or overdue.", "page.maintenanceLogs.view", false],
   ["inspection.deficiency", "Inspections", "Apparatus inspection with deficiencies", "An apparatus inspection is submitted with failed items.", "page.apparatusInspections.view", false],
@@ -64,8 +76,10 @@ const LATER = [
   description,
   permission,
   urgent,
-  defaultOn: false,
-  live: false,
+  // Stage 9: these alerts are sent by the app. The two "to me" alerts reach only the named person, so they start on.
+  defaultOn: DIRECT_ONLY_ON.has(key),
+  directOnly: DIRECT_ONLY_ON.has(key),
+  live: STAGE_9_LIVE.has(key),
 }));
 
 NOTIFICATION_EVENTS.push(...LATER);

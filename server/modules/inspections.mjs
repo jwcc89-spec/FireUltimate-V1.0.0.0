@@ -5,6 +5,7 @@
  */
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_INSPECTION_SECTIONS, DEFAULT_INSPECTION_TEMPLATE_NAME } from "./inspectionDefaults.mjs";
+import { notifyInspectionSubmitted } from "../notifications/moduleAlerts.mjs";
 import { readingsOf } from "./maintenance.mjs";
 import {
   actorOf,
@@ -365,6 +366,7 @@ export function register(app, prisma) {
           if (!isUniqueViolation(error) || attempt === 2) throw error;
         }
       }
+      await notifyInspectionSubmitted(prisma, request, { before: null, after: created });
       response.status(201).json({ ok: true, data: serializeSubmission(created, { includeDetail: true }) });
     } catch (error) {
       sendError(response, error, "Could not save the inspection.");
@@ -401,6 +403,7 @@ export function register(app, prisma) {
         },
       });
       const row = await prisma.checklistSubmission.findFirst({ where: { id: existing.id, tenantId } });
+      await notifyInspectionSubmitted(prisma, request, { before: existing, after: row });
       response.json({ ok: true, data: serializeSubmission(row, { includeDetail: true }) });
     } catch (error) {
       sendError(response, error, "Could not save the inspection.");

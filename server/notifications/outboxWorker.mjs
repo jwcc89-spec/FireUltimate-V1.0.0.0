@@ -5,6 +5,7 @@
 import { whoHasAccess } from "../auth/access.mjs";
 import { sendEmail } from "./emailProvider.mjs";
 import { SMS_OPTED_OUT_CODE, sendSms } from "./smsProvider.mjs";
+import { scanPmDue } from "./pmDueScan.mjs";
 import { monthKey, textsUsedThisMonth } from "./textLimit.mjs";
 
 const MAX_TRIES = 3;
@@ -113,11 +114,16 @@ export async function processOutboxOnce(prisma, { send = sendEmail, sendText = s
 
 export function startOutboxWorker(prisma, { intervalMs = 15_000 } = {}) {
   let running = false;
+  let lastPmScan = 0;
   const timer = setInterval(async () => {
     if (running) return;
     running = true;
     try {
       await processOutboxOnce(prisma);
+      if (Date.now() - lastPmScan >= 60 * 60_000) {
+        lastPmScan = Date.now();
+        await scanPmDue(prisma);
+      }
     } catch (error) {
       console.error("[notifications] outbox run failed:", error?.message ?? error);
     } finally {

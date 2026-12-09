@@ -115,10 +115,10 @@ const stages: StageDef[] = [
         who: "Agent; operator tests with one phone in live mode.",
         agent: "Claude Opus",
         done: "Tim confirms his phone, checks Text, and gets a text from the department number when a record is created; during quiet hours it waits." },
-      { n: "9", title: "Automatic alert hooks", status: "Next",
+      { n: "9", title: "Automatic alert hooks", status: "Done",
         problem: "Module saves do not announce anything.",
         why: "These are the alerts the operator picked for the first release.",
-        fix: "Each hook calls notifyEvent after a successful save, with one test each. See the 'Alert events' tab for every event and its exact code location.",
+        fix: "As built Dec 9 (no schema change): server/notifications/moduleAlerts.mjs holds the hooks, all after the save, in try/catch, tenant-scoped. Inspections alert on submit with failed items (draft to submit counts once). Checklists alert when a submission is Flagged. Policies alert only people newly assigned (everyone = this department's sign-in accounts); policy.assigned, trade.requested and trade.decided reach only the named person and start on. Incidents alert (urgent) from POST /api/incidents and both CAD create paths (KANCOMM and generic), create only. Trades use middleware before the two trade routes that watches successful answers (request to counterpart; accepted into admin approval to approvers; final answer to requester). PM due: pmDueScan.mjs runs hourly from the outbox worker for date-based schedules due within 7 days or overdue, once per schedule per due date (remembered by the alert link, so no new table). Original plan: Each hook calls notifyEvent after a successful save, with one test each. See the 'Alert events' tab for every event and its exact code location.",
         files: ["server/modules/maintenance.mjs", "server/modules/inspections.mjs", "server/modules/checklists.mjs", "server/modules/policies.mjs", "server/neris-proxy.mjs (incidents, CAD automation, trades)", "server/notifications/outboxWorker.mjs (hourly PM scan)"],
         who: "Agent.",
         agent: "Composer (exact line references, repetitive)",
@@ -129,7 +129,7 @@ const stages: StageDef[] = [
     id: "messaging", name: "Messaging and release",
     summary: "Full group conversations in the Messaging menu, then the staging check list and the production order.",
     steps: [
-      { n: "10", title: "Group conversations",
+      { n: "10", title: "Group conversations", status: "Next",
         problem: "Messaging > View/Create Messages are placeholders.",
         why: "Members need to message a whole group, and everyone sees the replies.",
         fix: "Migration 20261206100000_add_conversations (Conversation, ConversationGroup, ConversationParticipant, ConversationMessage). Group conversations follow live membership. Routes in server/modules/messages.mjs; picking groups needs messages.send.group (default subadmin); anyone can message individual people. Inbox + thread page, New Message dialog, unread counts in the menu and the dashboard Unread Messages widget, 30 s refresh. Each message calls notifyEvent('message.new').",
@@ -421,7 +421,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 8, 2026 (Chicago) · Branch feature/demo-modules · Dec 8 night Chicago · Stages 0–7 passed on staging; Stage 8 next (texting migration approval first)</Text>
+        <Text size="small" tone="tertiary">Updated December 9, 2026 (Chicago) · Branch feature/demo-modules · Stages 0–8 passed on staging; Stage 9 built (staging click check pending); Stage 10 next</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
