@@ -67,7 +67,7 @@ const stages: StageDef[] = [
       {
         n: "0.3",
         title: "Approve the XML tools (new packages)",
-        status: "Next",
+        status: "Done",
         problem:
           "The server runs on Node only (no Java on Render). NEMSIS Schematron uses XSLT 2.0, which needs a real XSLT 2.0 engine.",
         why: "Decided: validation runs inside FireUltimate on the server.",
@@ -79,6 +79,7 @@ const stages: StageDef[] = [
       {
         n: "0.4",
         title: "Gap report: test-case elements vs the chart",
+        status: "Next",
         problem:
           "Quick count on 2026-12-09: the 5 EMS test cases use 396 elements and the chart captures 267. The DEM test case uses 153 agency elements and almost none have a screen.",
         why: "TAC testing means entering these cases through our screens, so every element must have a place to go.",
@@ -396,7 +397,7 @@ const decided = [
   ["Target", "Software ready by 2026-12-24; approvals depend on NEMSIS and IDPH replies."],
   ["Plan model", "Opus designed this plan. Build stages default to Sonnet + medium unless the operator says Opus."],
   ["Formal TAC application", "Not submitted until Stage 6 passes (90-day clock)."],
-  ["XML packages", "Approved: xmllint-wasm and saxon-js + xslt3 (2026-12-09)."],
+  ["XML packages", "Approved and installed (2026-12-09): xmllint-wasm, saxon-js (runtime), xslt3 (dev). Compiled Schematron (.sef.json, 15 MB, 0.5 MB gzipped) is committed in server/nemsis/schematron/; saxon-js licence allows our own server use, not redistribution."],
   ["Department", "Crescent-Iroquois EMS is its own department: ciems.staging.fireultimate.app, then ciems.fireultimate.app (Stage 6b)."],
   ["Staging rule", "Every response with changes: commit + push NEMSIS/compliance, then pull/merge/push submenu/neris-golive-cifpd."],
 ];
@@ -406,6 +407,7 @@ const stillOpen = [
   ["Migrations", "EmsSubmission (8.1) and EmsAccessLog (9.2) need approval when reached."],
   ["IDPH details", "Waiting on Kelly: web service endpoint, test credentials. Also ask her (operator sends): is there an Illinois Schematron for 3.5.1 (public one is 3.5.0, 20231120) and an Illinois StateDataSet XML? Not on the public IDPH page."],
   ["NEMSIS login", "Waiting on Okta/CTA vendor account."],
+  ["Illinois rule bug (found 0.3)", "The Illinois 3.5.0 Schematron has a rule that calls matches() on a repeating element, so Saxon raises XPTY0004 on some files (example: values BS and DO). Stage 1.1 catches it per file and reports it; tell Kelly when asking for the 3.5.1 file."],
   ["Software identity", "Typical: Creator = the company's legal name (as on the NEMSIS vendor account), Name = product name, Version = release number. Recommended: Creator = your legal business name (operator to confirm), Name = FireUltimate, Version = a real release number (package.json says 0.0.0). Needed by Stage 2.1."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
 ];
@@ -458,7 +460,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 9, 2026 (America/Chicago) — XML packages approved; Stage 6b (ciems department) added. Stages 0.1 and 0.2 done. Next: Stage 0.3. Branch NEMSIS/compliance.
+          Updated Dec 9, 2026 (America/Chicago) — XML packages installed (0.3 done); Illinois rule bug found. Stages 0.1 to 0.3 done. Next: Stage 0.4. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
