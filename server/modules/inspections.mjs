@@ -6,7 +6,7 @@
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_INSPECTION_SECTIONS, DEFAULT_INSPECTION_TEMPLATE_NAME } from "./inspectionDefaults.mjs";
 import { notifyInspectionSubmitted } from "../notifications/moduleAlerts.mjs";
-import { readingsOf } from "./maintenance.mjs";
+import { apparatusStatusFor, readingsOf } from "./maintenance.mjs";
 import {
   actorOf,
   detailsOf,
@@ -129,6 +129,21 @@ function cleanDetails(raw) {
     lastServiceEngineHours: parseDecimal(source.lastServiceEngineHours, "Last Service Engine Hours"),
     comments: text(source.comments, 4000),
   };
+}
+
+const READING_LABELS = [
+  ["mileage", "Mileage"],
+  ["engineHours", "Engine Hours"],
+  ["pumpHours", "Pump Hours"],
+  ["generatorHours", "Generator Hours"],
+];
+
+/** Odometers and hour meters only go up. Returns "Mileage (last 12,000)" style labels for each reading below the last one. */
+export function readingsBelowLast(readings, last) {
+  if (!last) return [];
+  return READING_LABELS.filter(([key]) => readings?.[key] != null && last[key] != null && readings[key] < last[key]).map(
+    ([key, label]) => `${label} (last ${Number(last[key]).toLocaleString("en-US")})`,
+  );
 }
 
 function serializeSubmission(row, { includeDetail = false } = {}) {
@@ -318,6 +333,9 @@ export function register(app, prisma) {
         details.readings.pumpHours === null && "Pump Hours",
       ].filter(Boolean);
       if (missing.length > 0) throw new PublicError(`Fill in the required fields: ${missing.join(", ")}.`);
+      const unit = (await apparatusStatusFor(prisma, tenantId)).find((entry) => entry.unitId === subjectRef);
+      const lower = readingsBelowLast(details.readings, unit?.readings);
+      if (lower.length > 0) throw new PublicError(`These readings are lower than the last recorded: ${lower.join(", ")}.`);
     }
     return {
       template,

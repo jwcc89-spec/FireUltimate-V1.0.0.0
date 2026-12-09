@@ -39,6 +39,13 @@ import { MaintenanceRecordForm } from "./MaintenanceRecordForm";
 import { errorText, formatDateKey, formatReading, isOilChangeType, toOptions, todayKey } from "./maintenanceUtils";
 import { AccessGate } from "../../access/AccessGate";
 
+const READING_KEYS: Array<[keyof InspectionDetails["readings"], string]> = [
+  ["mileage", "Mileage"],
+  ["engineHours", "Engine Hours"],
+  ["pumpHours", "Pump Hours"],
+  ["generatorHours", "Generator Hours"],
+];
+
 const MAINTENANCE_PATH = "/apparatus/maintenance-logs";
 const EQUIPMENT_MAINTENANCE_PATH = "/apparatus/equipment-maintenance";
 const EQUIPMENT_SECTION_ID = "special";
@@ -397,7 +404,7 @@ function InspectionForm({
   const [types, setTypes] = useState<MaintenanceType[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [schedules, setSchedules] = useState<PmSchedule[]>([]);
-  const [readingsByUnit, setReadingsByUnit] = useState<Map<string, MaintenanceReadings>>(new Map());
+  const [readingsByUnit, setReadingsByUnit] = useState<Map<string, MaintenanceReadings & { generatorHours?: number | null }>>(new Map());
   const [records, setRecords] = useState<MaintenanceRecordSummary[]>([]);
   const [lastServiceSource, setLastServiceSource] = useState("");
   const [subjectRef, setSubjectRef] = useState("");
@@ -577,6 +584,10 @@ function InspectionForm({
       details.readings.pumpHours === null && "Pump Hours",
     ].filter(Boolean);
     if (missing.length > 0) return setError(`Fill in the required fields: ${missing.join(", ")}.`);
+    const lower = READING_KEYS.filter(
+      ([key]) => details.readings[key] != null && latest?.[key] != null && (details.readings[key] ?? 0) < (latest[key] ?? 0),
+    ).map(([key, label]) => `${label} (last ${formatReading(latest?.[key] ?? null)})`);
+    if (lower.length > 0) return setError(`These readings are lower than the last recorded: ${lower.join(", ")}.`);
     if (unanswered > 0) return setError(`${unanswered} items have no result yet. Use Mark Unchecked as OK if they are all OK.`);
     setSaving(true);
     try {
@@ -596,13 +607,15 @@ function InspectionForm({
 
   const readingField = (key: keyof InspectionDetails["readings"], label: string, required: boolean) => (
     <label key={key}>
-      {label}
-      {required ? <span className="required-mark"> *</span> : null}
+      <span>
+        {label}
+        {required ? <span className="required-mark"> *</span> : null}
+      </span>
       <input
         type="number"
         min={0}
         step="0.1"
-        placeholder={latest && key !== "generatorHours" && latest[key] !== null ? `Last ${formatReading(latest[key])}` : ""}
+        placeholder={latest?.[key] != null ? `Last ${formatReading(latest[key] ?? null)}` : ""}
         value={details.readings[key] ?? ""}
         onChange={(event) => setReading(key, event.target.value)}
       />

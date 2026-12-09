@@ -31,6 +31,7 @@ function createFakePrisma() {
         return String(row[key] ?? "").startsWith(expected.startsWith);
       }
       if (expected && typeof expected === "object" && "in" in expected) return expected.in.includes(row[key]);
+      if (expected && typeof expected === "object" && "not" in expected) return row[key] !== expected.not;
       return row[key] === expected;
     });
   const sortRows = (rows, orderBy) => {
@@ -172,6 +173,18 @@ test("inspections seed the default checklist and stay inside the department", as
 
     const status = await call("GET", "/api/maintenance/apparatus-status");
     assert.equal(status.json.data.find((unit) => unit.unitId === "E1").readings.engineHours, 3370);
+
+    const lower = await call("POST", "/api/inspections", {
+      body: {
+        subjectRef: "E1",
+        completedOn: "2026-05-02",
+        completedByName: "Alice Adams",
+        results: {},
+        details: { officer: "Lt. Brown", station: "Station 1", readings: { mileage: 45000, engineHours: 3370, pumpHours: 812 } },
+      },
+    });
+    assert.equal(lower.status, 400);
+    assert.match(lower.json.message, /Mileage \(last 45,300\)/);
 
     await call("PATCH", `/api/maintenance/records/${record.json.data.id}`, {
       user: "chief",

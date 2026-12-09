@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-09 (America/Chicago) — Stage 9 built (click check pending); Stage 10 next.
+Updated: 2026-12-09 (America/Chicago) — Stage 9 click check passed + follow-up fixes; Stage 10 next.
 
 ---
 
@@ -15,7 +15,8 @@ Updated: 2026-12-09 (America/Chicago) — Stage 9 built (click check pending); S
 ## Staging tip
 - Stages 0–8 done on staging. Stage 8 (texting) click check passed on kankakee.staging (steps 1–22, log mode). Migration `20261209100000_add_messaging_settings` applied.
 - Staging tip at session end: see `git log -1 origin/submenu/neris-golive-cifpd` (other agents push NEMSIS/KANCOMM). Quote the commit when asking the operator to wait for a deploy.
-- **Stage 9 (alert hooks) built, no schema change; operator click check on cifpdil pending** (see `sessions/2026-12-09-stage9-alert-hooks.md`). **Next after it passes:** Stage 10 (group conversations; adds migration, needs approval). Not yet tested: live texting (needs Render env `MESSAGING_MODE=live`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`, plus a real department number via `PUT /api/admin/tenants/<slug>/messaging`).
+- Stage 9 (alert hooks) passed on cifpdil; follow-up fixes pushed (see `sessions/2026-12-09-stage9-alert-hooks.md`). Only re-check those fixes.
+- **Next:** Stage 10 (group conversations). It adds migration `add_conversations`: get operator approval, back up, apply to staging before merging code. Not yet tested: live texting (needs Render env `MESSAGING_MODE=live`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`, plus a real department number via `PUT /api/admin/tenants/<slug>/messaging`).
 - Session note: `sessions/2026-12-09-stage8-texting.md`; click-check close-out: `sessions/2026-12-09-stage8-click-check-passed.md`.
 
 ## Active plan
@@ -24,7 +25,7 @@ Updated: 2026-12-09 (America/Chicago) — Stage 9 built (click check pending); S
 - Detail log: `ACTIVE_CONTEXT_ARCHIVE.md` + `sessions/` notes.
 
 ## Do not re-do
-- Stages 0–8 (page access / gears / notifications core / texting).
+- Stages 0–9 (page access / gears / notifications core / texting / alert hooks).
 - KANCOMM shapes already covered (notes, subtypes, multi-word, multi-bracket, intersections).
 - Access/Restrictions under Admin Functions > Personnel Management.
 - Schedule page gear next to Undo (removed; top-bar gear stays).

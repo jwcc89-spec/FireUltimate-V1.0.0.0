@@ -146,7 +146,9 @@ function scheduledDatesForPerson(
       if (segmentNames(rows).some((name) => name.toLowerCase() === target)) addStorageKey(storageKey);
     }
   }
-  return [...dates].sort();
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return [...dates].filter((date) => date >= today).sort();
 }
 
 function datesFromToday(entry: ScheduleShiftEntryLike & { shiftType: string }, monthsAhead: number): string[] {

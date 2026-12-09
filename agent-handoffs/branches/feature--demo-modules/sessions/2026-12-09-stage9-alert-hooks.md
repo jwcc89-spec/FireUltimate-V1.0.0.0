@@ -10,3 +10,10 @@ No schema, migration or auth change.
 - Not done: `message.new` (Stage 10). Live texting still untested.
 
 Click check (cifpdil staging): turn on each rule under Admin Functions > Notifications for a test group, then: submit an inspection with an X; submit a flagged checklist; assign a DTB to a person; create an incident; request a trade; watch the bell for the right people (not the person who did it). PM due arrives within an hour of a schedule due in 7 days.
+
+## Follow-up after operator click check (all other checks passed)
+- Notifications drawer: Person settings now lists every person (full name + username) with Enabled/Disabled, scrollable; API `people` gains `fullName`.
+- Notifications "Search alerts" box styled like Access/Restrictions (`.access-search input` CSS no longer needs `.settings-form`).
+- New inspection: red * stays on the label line for Mileage / Engine / Pump Hours.
+- Inspections cannot be submitted with Mileage, Engine, Pump or Generator Hours below the last recorded (client + server). Apparatus status now carries generatorHours and ignores Draft inspections.
+- Trades: Select Scheduled Day shows only today and later.

@@ -13487,11 +13487,15 @@ body.ems-ehr-open .page-content {
   background-color: #ffffff;
 }
 
+.access-search input[type="search"],
 .settings-form .access-search input {
+  flex: 1;
+  min-width: 0;
   border: 0;
   background: transparent;
   padding: 0.5rem 0;
   box-shadow: none;
+  outline: none;
 }
 
 .access-nav-item {
@@ -13750,7 +13754,8 @@ body.ems-ehr-open .page-content {
   border-radius: 8px;
 }
 
-.access-who-list {
+.access-who-list,
+.access-grant-list.is-scroll {
   display: grid;
   gap: 0.25rem;
   max-height: 18rem;

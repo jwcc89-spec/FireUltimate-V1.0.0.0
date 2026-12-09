@@ -50,7 +50,7 @@ export interface NotificationQuietHours {
 export interface NotificationRulesPayload {
   events: NotificationRuleRow[];
   groups: Array<{ id: string; name: string }>;
-  people: Array<{ userId: string; username: string }>;
+  people: Array<{ userId: string; username: string; fullName: string }>;
   settings: NotificationQuietHours;
   texts: { enabled: boolean; usedThisMonth: number; monthlyLimit: number };
 }
