@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-09 (America/Chicago) — KANCOMM MENTAL CASE + Incidents/NERIS ModuleTable.
+Updated: 2026-12-08 night (America/Chicago) — Stage 7 click check passed.
 
 ---
 
@@ -13,20 +13,21 @@ Updated: 2026-12-09 (America/Chicago) — KANCOMM MENTAL CASE + Incidents/NERIS 
 - After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- Stages 0–7 are on this branch. Parallel KANCOMM CAD work also merges here.
-- **KANCOMM (2026-12-09):** Multi-word codes (`MENTAL CASE`), multi-bracket CAD lines (KB211 not first), Initial Dispatch Code label, Incidents/NERIS ModuleTable + search/filters, Last Updated `MM/DD/YY HH:MM:SS`.
-- **Next operator:** Reprocess failed Kankakee emails (`2026-00007445` etc.) after Render deploy; click-check Incidents + NERIS tables.
-- Stage 7 notifications still need migration `20261207220000_add_notifications` on staging Neon if not applied yet.
+- Stages 0–7 are on staging. Operator confirmed Stage 7 click checks (Access-style Notifications UI, channel defaults, person remove-from-rule). Migration `20261207220000_add_notifications` is applied in staging Neon.
+- **Next:** Stage 8 (text messages, phone confirmation, quiet hours already partially in Stage 7, monthly limit). Do not start schema/migration until the operator approves it.
+- Parallel KANCOMM CAD may still land on staging — always fetch staging before merging. Session note: `sessions/2026-12-08-stage7-click-check-passed.md`.
 
 ## Active plan
-- Groups canvas: `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
-- KANCOMM / CAD backlog: `docs/plans/canvases/backlog-integration-plan.canvas.tsx` + `kancomm-cad-parsing-plan.canvas.tsx`
-- Detail log: `ACTIVE_CONTEXT_ARCHIVE.md` (groups section) + matching `sessions/` notes.
+- Canvas (repo copy is source of truth): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
+- Live link: [Groups, Permissions & Messaging](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130)
+- Stages 0–7 done and confirmed on staging. Canvas Next is Stage 8.
+- Detail log for finished stages: `ACTIVE_CONTEXT_ARCHIVE.md` (groups section) + matching `sessions/` notes.
 
 ## Do not re-do
-- Stages 0–6 page access / gates / Edit Access.
-- Maintenance Scheduled, labor hours, Performed By default, Add Vendor partial match, Add Vendor in Add Part.
-- Access/Restrictions lives under Admin Functions > Personnel Management (not Setup/Configuration).
+- Stages 0–7 (page access / gears / notifications core).
+- Maintenance Scheduled, labor hours, Performed By default, Add Vendor flows.
+- Access/Restrictions under Admin Functions > Personnel Management (not Setup/Configuration).
+- Schedule page gear next to Undo (removed; top-bar gear stays).
 - Another agent may push KANCOMM CAD to staging — always fetch staging before merging.
 
 ## Hard rules
@@ -46,6 +47,7 @@ Updated: 2026-12-09 (America/Chicago) — KANCOMM MENTAL CASE + Incidents/NERIS 
 - UI pattern dictionary / NERIS form patterns: `cursoragent-context.md` §6 when changing those controls.
 
 ## Open decisions / Later
+- Stage 8 texting / phone confirmation / monthly limit (migration approval).
 - Other alert events (inspection, checklist, incident, trades, policy, message, PM due) wire in with their modules.
 - Custom user types: Access/Restrictions vs Groups (operator).
 - EMS E0–E2 migration + remaining EHR work: queued behind groups plan unless reprioritized (see archive).
