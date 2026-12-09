@@ -817,8 +817,8 @@ export const INCIDENT_QUEUE_STATS: IncidentQueueStat[] = [
 export const INCIDENT_CALL_FIELD_OPTIONS: IncidentCallFieldOption[] = [
   {
     id: "incidentType",
-    label: "Incident Type",
-    description: "Type/classification of the dispatch call.",
+    label: "Initial Dispatch Code",
+    description: "CAD initial dispatch code from the email (for example FIRE:STRUCTURE or MENTAL CASE).",
   },
   {
     id: "priority",

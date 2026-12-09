@@ -111,7 +111,7 @@ export function NotificationSettingsPage() {
                         <input
                           type="checkbox"
                           aria-label={`${row.label} text`}
-                          checked={row.sms && textReady}
+                          checked={row.sms}
                           disabled={!textReady || savingKey === row.eventKey}
                           title={textReady ? "" : textHint}
                           onChange={(event) => change(row, { sms: event.target.checked })}

@@ -122,17 +122,8 @@ export function register(app, prisma) {
       const body = request.body ?? {};
       const eventKey = text(body.eventKey, 80);
       if (!NOTIFICATION_EVENT_BY_KEY.get(eventKey)?.live) throw new PublicError("That alert does not exist.");
-      let sms = body.sms === true;
-      if (sms) {
-        const [messaging, mine] = await Promise.all([
-          prisma.tenantMessagingSettings.findUnique({ where: { tenantId } }),
-          prisma.personnelDetails.findFirst({ where: { tenantId, userId }, select: { phone: true, phoneVerifiedAt: true, smsDisabledAt: true } }),
-        ]);
-        if (!messaging?.smsFromNumber) throw new PublicError("Text messaging is not turned on for your department yet.");
-        if (!mine?.phone || !mine.phoneVerifiedAt) throw new PublicError("Confirm your mobile phone on your profile before turning on text alerts.");
-        if (mine.smsDisabledAt) sms = false;
-      }
-      const data = { inApp: body.inApp !== false, email: body.email !== false, sms };
+      // The choice is saved as asked. Delivery still needs a confirmed phone and a department number (see dispatch.mjs).
+      const data = { inApp: body.inApp !== false, email: body.email !== false, sms: body.sms !== false };
       await prisma.notificationPreference.upsert({
         where: { tenantId_userId_eventKey: { tenantId, userId, eventKey } },
         create: { tenantId, userId, eventKey, ...data },
@@ -157,10 +148,12 @@ export function register(app, prisma) {
         textsUsedThisMonth(prisma, tenantId),
       ]);
       const ruleByKey = new Map(rules.map((rule) => [rule.eventKey, rule]));
-      const events = NOTIFICATION_EVENTS.filter((event) => event.live).map((event) => {
+      const events = NOTIFICATION_EVENTS.map((event) => {
         const rule = ruleByKey.get(event.key);
         return {
           eventKey: event.key,
+          section: event.section,
+          live: event.live,
           label: event.label,
           description: event.description,
           urgent: event.urgent,

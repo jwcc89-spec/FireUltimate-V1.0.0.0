@@ -801,7 +801,7 @@ export function DispatchParsingIncidentPanel() {
               <p className="field-hint" style={{ marginTop: "0.75rem" }}>
                 KANCOMM uses the Automatic R&amp;R body parser. Incident number is yy-######## from the CAD number.
                 The call sign is required to identify this department&apos;s line and is not stored as a unit or note.
-                Occupancy is filled from the place name (for example EDISON SCHOOL). Type is copied exactly as it appears in the email, for example FIRE:STRUCTURE or ALARM:FIRE.
+                Occupancy is filled from the place name (for example EDISON SCHOOL). Initial dispatch code is copied exactly as it appears in the email, for example FIRE:STRUCTURE, ALARM:FIRE, or MENTAL CASE.
               </p>
             ) : null}
           </div>
@@ -1050,9 +1050,10 @@ export function DispatchParsingIncidentPanel() {
           {dispatchProfile === "kancomm" ? (
             <>
               <p className="panel-description">
-                KANCOMM fills these fields for you: incident type after <strong>ALARM:</strong>, the address up to the
-                city, occupancy after the city, the call time, and the incident number from the bracket that holds
-                your call sign. There is nothing to match here. Check the result under Preview below.
+                KANCOMM fills these fields for you: initial dispatch code (the words before the street), the address
+                up to the city (house number or intersection), occupancy after the city, the call time, and the
+                incident number from the bracket that holds your call sign (even when other agencies are listed
+                first). There is nothing to match here. Check the result under Preview below.
               </p>
               {sampleText ? (
                 <>
@@ -1158,7 +1159,7 @@ export function DispatchParsingIncidentPanel() {
                     <td>{kancommPreview.incidentNumber}</td>
                   </tr>
                   <tr>
-                    <th scope="row">Incident type</th>
+                    <th scope="row">Initial dispatch code</th>
                     <td>{kancommPreview.incidentType}</td>
                   </tr>
                   <tr>

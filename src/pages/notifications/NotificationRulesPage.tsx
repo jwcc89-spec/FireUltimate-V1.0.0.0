@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Search, Users } from "lucide-react";
+import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import {
   getNotificationOutbox,
   getNotificationRules,
@@ -9,32 +11,42 @@ import {
   type NotificationRulesPayload,
   type OutboxRow,
 } from "../../api/notifications";
+import { NotificationRuleDrawer } from "./NotificationRuleDrawer";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const QUIET_SECTION = "Quiet hours";
+const OUTBOX_SECTION = "Outgoing email and text";
+const ENABLE_OPTIONS = [
+  { value: "disabled", label: "Disabled" },
+  { value: "enabled", label: "Enabled" },
+];
 
-function toggle(list: string[], id: string): string[] {
-  return list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id];
+function sectionId(section: string): string {
+  return `notify-section-${section.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 }
 
-/** Admin Functions > Notifications: which groups get each alert, quiet hours, and the outgoing message list. */
+function matchesSearch(rule: NotificationRuleRow, term: string): boolean {
+  if (!term) return true;
+  const haystack = [rule.label, rule.section, rule.description].join(" ").toLowerCase();
+  return term
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word));
+}
+
+/** Admin Functions > Notifications: same layout as Access/Restrictions, with alerts grouped by area on the left. */
 export function NotificationRulesPage() {
   const [data, setData] = useState<NotificationRulesPayload | null>(null);
   const [quiet, setQuiet] = useState<NotificationQuietHours | null>(null);
   const [outbox, setOutbox] = useState<OutboxRow[]>([]);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [saved, setSaved] = useState("");
+  const [drawerKey, setDrawerKey] = useState("");
+  const [drawerError, setDrawerError] = useState("");
   const [savingKey, setSavingKey] = useState("");
-
-  const load = useCallback(async () => {
-    try {
-      const [rules, mail] = await Promise.all([getNotificationRules(), getNotificationOutbox()]);
-      setData(rules);
-      setQuiet(rules.settings);
-      setOutbox(mail.items);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load notifications.");
-    }
-  }, []);
+  const [search, setSearch] = useState("");
+  const [openSections, setOpenSections] = useState<Set<string>>(() => new Set());
+  const cardsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -51,10 +63,46 @@ export function NotificationRulesPage() {
     };
   }, []);
 
+  const term = search.trim().toLowerCase();
+  const sections = useMemo(() => {
+    const map = new Map<string, NotificationRuleRow[]>();
+    for (const rule of data?.events ?? []) {
+      const bucket = map.get(rule.section) ?? [];
+      bucket.push(rule);
+      map.set(rule.section, bucket);
+    }
+    return [...map.entries()].map(([name, rules]) => ({
+      name,
+      rules,
+      visible: rules.filter((rule) => matchesSearch(rule, term)),
+    }));
+  }, [data, term]);
+  const visibleSections = sections.filter((section) => section.visible.length > 0);
+
+  if (!data || !quiet) {
+    return error ? <p className="auth-error">{error}</p> : <p className="field-hint">Loading notifications...</p>;
+  }
+
+  const toggleSection = (name: string) =>
+    setOpenSections((previous) => {
+      const next = new Set(previous);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+
+  const jumpToSection = (name: string) => {
+    setOpenSections((previous) => new Set(previous).add(name));
+    window.requestAnimationFrame(() => {
+      cardsRef.current?.querySelector(`#${sectionId(name)}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   const saveRule = async (rule: NotificationRuleRow) => {
     setSavingKey(rule.eventKey);
     setError("");
-    setMessage("");
+    setDrawerError("");
+    setSaved("");
     try {
       await saveNotificationRule(rule.eventKey, {
         enabled: rule.enabled,
@@ -65,219 +113,285 @@ export function NotificationRulesPage() {
       setData((previous) =>
         previous ? { ...previous, events: previous.events.map((entry) => (entry.eventKey === rule.eventKey ? rule : entry)) } : previous,
       );
-      setMessage(`Saved "${rule.label}".`);
+      setSaved("Saved.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not save.");
+      const message = caught instanceof Error ? caught.message : "Could not save.";
+      setError(message);
+      setDrawerError(message);
     } finally {
       setSavingKey("");
     }
   };
 
   const saveQuiet = async () => {
-    if (!quiet) return;
     if (!HHMM.test(quiet.quietHoursStart) || !HHMM.test(quiet.quietHoursEnd)) {
       setError("Enter quiet hours as 24-hour times, like 22:00 and 06:00.");
       return;
     }
     setError("");
-    setMessage("");
+    setSaved("");
     try {
       await saveNotificationQuietHours(quiet);
-      setMessage("Quiet hours saved.");
+      setSaved("Quiet hours saved.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save quiet hours.");
     }
   };
+
+  const refreshOutbox = () =>
+    getNotificationOutbox()
+      .then((mail) => setOutbox(mail.items))
+      .catch((caught) => setError(caught instanceof Error ? caught.message : "Could not load the outgoing email list."));
+
+  const drawerRule = data.events.find((rule) => rule.eventKey === drawerKey) ?? null;
+  const groupCount = (rule: NotificationRuleRow) => rule.groupIds.length + rule.userIds.length;
+  const extraOpen = (name: string) => term === "" && openSections.has(name);
+  const showExtras = term === "";
 
   return (
     <section className="page-section">
       <header className="page-header">
         <div>
           <h1>Notifications</h1>
-          <p>Turn alerts on for groups. Each member then picks In-app and Email in Settings &gt; Notifications.</p>
+          <p>Choose which groups and people get each alert, and set quiet hours.</p>
         </div>
       </header>
-      {error ? <p className="field-error">{error}</p> : null}
-      {message ? <p className="field-hint">{message}</p> : null}
-      {!data ? (
-        <p className="field-hint">Loading...</p>
-      ) : (
-        <>
-          <section className="panel-grid">
-            {data.events.map((rule) => (
-              <article className="panel" key={rule.eventKey}>
-                <div className="panel-header">
-                  <h3>{rule.label}</h3>
-                </div>
-                <p className="field-hint">{rule.description}</p>
-                <div className="settings-form">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={rule.enabled}
-                      onChange={(event) => void saveRule({ ...rule, enabled: event.target.checked })}
-                      disabled={savingKey === rule.eventKey}
-                    />{" "}
-                    Turn this alert on
-                  </label>
-                  {rule.directOnly ? null : (
-                    <>
-                      <strong>Groups that get it</strong>
-                      {data.groups.length === 0 ? <p className="field-hint">No groups yet. Add one in Manage Groups.</p> : null}
-                      {data.groups.map((group) => (
-                        <label key={group.id}>
-                          <input
-                            type="checkbox"
-                            checked={rule.groupIds.includes(group.id)}
-                            disabled={savingKey === rule.eventKey}
-                            onChange={() => void saveRule({ ...rule, groupIds: toggle(rule.groupIds, group.id) })}
-                          />{" "}
-                          {group.name}
-                        </label>
-                      ))}
-                      <strong>People who also get it</strong>
-                      {data.people.map((person) => (
-                        <label key={person.userId}>
-                          <input
-                            type="checkbox"
-                            checked={rule.userIds.includes(person.userId)}
-                            disabled={savingKey === rule.eventKey}
-                            onChange={() => void saveRule({ ...rule, userIds: toggle(rule.userIds, person.userId) })}
-                          />{" "}
-                          {person.username}
-                        </label>
-                      ))}
-                    </>
-                  )}
-                  {rule.urgent ? (
-                    <p className="field-hint">Urgent alerts always go out right away.</p>
-                  ) : (
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={rule.allowDuringQuietHours}
-                        disabled={savingKey === rule.eventKey}
-                        onChange={(event) => void saveRule({ ...rule, allowDuringQuietHours: event.target.checked })}
-                      />{" "}
-                      Send email even during quiet hours
-                    </label>
-                  )}
-                </div>
-              </article>
-            ))}
-          </section>
+    <div className="access-settings">
+      <p className="field-hint">
+        Turn each alert on or off, then use <strong>Groups / People</strong> to choose who gets it. When an alert is
+        enabled for someone, they start with In-app, Email and Text on and can change that in Settings &gt;
+        Notifications. Alerts marked Coming soon appear here but are not sent yet.
+      </p>
+      {error ? <p className="auth-error">{error}</p> : null}
+      {saved ? <p className="save-message">{saved}</p> : null}
 
-          {quiet ? (
-            <section className="panel-grid">
-              <article className="panel">
-                <div className="panel-header">
-                  <h3>Quiet hours</h3>
-                </div>
-                <p className="field-hint">During quiet hours, email waits until the end time. The bell still updates. Times are 24-hour.</p>
-                <div className="settings-form">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={quiet.quietHoursOn}
-                      onChange={(event) => setQuiet({ ...quiet, quietHoursOn: event.target.checked })}
-                    />{" "}
-                    Use quiet hours
-                  </label>
-                  <label>
-                    Start (HH:MM)
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={5}
-                      placeholder="22:00"
-                      value={quiet.quietHoursStart}
-                      onChange={(event) => setQuiet({ ...quiet, quietHoursStart: event.target.value })}
-                    />
-                  </label>
-                  <label>
-                    End (HH:MM)
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={5}
-                      placeholder="06:00"
-                      value={quiet.quietHoursEnd}
-                      onChange={(event) => setQuiet({ ...quiet, quietHoursEnd: event.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Time zone
-                    <input
-                      type="text"
-                      value={quiet.timeZone}
-                      onChange={(event) => setQuiet({ ...quiet, timeZone: event.target.value })}
-                    />
-                  </label>
-                  <button type="button" className="primary-button" onClick={() => void saveQuiet()}>
-                    Save quiet hours
+      <div className="access-layout">
+        <nav className="access-nav" aria-label="Notification sections">
+          <label className="access-search">
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              placeholder="Search alerts"
+              aria-label="Search alerts"
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <ul>
+            {sections.map((section) => {
+              const count = section.visible.length;
+              return (
+                <li key={section.name}>
+                  <button
+                    type="button"
+                    className={`access-nav-item${openSections.has(section.name) ? " active" : ""}`}
+                    disabled={count === 0}
+                    onClick={() => jumpToSection(section.name)}
+                  >
+                    <span>{section.name}</span>
+                    <span className="access-nav-count">{term ? `${count}/${section.rules.length}` : count}</span>
                   </button>
-                </div>
-              </article>
-            </section>
-          ) : null}
+                </li>
+              );
+            })}
+            {showExtras
+              ? [QUIET_SECTION, OUTBOX_SECTION].map((name) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      className={`access-nav-item${openSections.has(name) ? " active" : ""}`}
+                      onClick={() => jumpToSection(name)}
+                    >
+                      <span>{name}</span>
+                    </button>
+                  </li>
+                ))
+              : null}
+          </ul>
+        </nav>
 
-          {data ? (
-            <section className="panel-grid">
-              <article className="panel">
-                <h3>Text messages</h3>
-                {data.texts.enabled ? (
-                  <p>
-                    Texts this month: <strong>{data.texts.usedThisMonth} / {data.texts.monthlyLimit}</strong>
-                  </p>
-                ) : (
-                  <p className="field-hint">Text messaging is not turned on for your department yet. Contact Fire Ultimate to set it up.</p>
-                )}
-                <p className="field-hint">At the limit, texts pause until next month and admins get one warning. Email and bell alerts keep working.</p>
-              </article>
-            </section>
-          ) : null}
-
-          <section className="panel-grid">
-            <article className="panel">
-              <div className="panel-header">
-                <h3>Recent outgoing email and text</h3>
-                <button type="button" className="secondary-button compact-button" onClick={() => void load()}>
-                  Refresh
+        <div className="access-cards" ref={cardsRef}>
+          {visibleSections.length === 0 ? <p className="field-hint">No alerts match "{search}".</p> : null}
+          {visibleSections.map((section) => {
+            const open = term !== "" || openSections.has(section.name);
+            return (
+              <section key={section.name} id={sectionId(section.name)} className="access-section-card">
+                <button
+                  type="button"
+                  className="access-section-header"
+                  aria-expanded={open}
+                  onClick={() => toggleSection(section.name)}
+                >
+                  {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                  <span>{section.name}</span>
+                  <span className="access-nav-count">{section.visible.length}</span>
                 </button>
-              </div>
-              <p className="field-hint">Status "logged" means the server is in log mode and recorded the email without sending it.</p>
-              {outbox.length === 0 ? (
-                <p className="field-hint">Nothing yet.</p>
-              ) : (
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Type</th>
-                        <th>To</th>
-                        <th>Subject</th>
-                        <th>Status</th>
-                        <th>Tries</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {outbox.map((row) => (
-                        <tr key={row.id}>
-                          <td>{row.channel === "sms" ? "Text" : "Email"}</td>
-                          <td>{row.toAddress}</td>
-                          <td>{row.subject}</td>
-                          <td>{row.status}{row.lastError ? ` (${row.lastError})` : ""}</td>
-                          <td>{row.attempts}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </article>
-          </section>
-        </>
-      )}
+                {open ? (
+                  <div className="access-section-rows">
+                    {section.visible.map((rule) => (
+                      <div key={rule.eventKey} className="access-row">
+                        <div className="access-row-text">
+                          <div className="access-row-title">
+                            <strong>{rule.label}</strong>
+                            {rule.urgent ? <span className="access-kind-chip">Urgent</span> : null}
+                            {rule.live ? null : <span className="access-kind-chip">Coming soon</span>}
+                          </div>
+                          <span className="field-hint">{rule.description}</span>
+                        </div>
+                        <div className="access-row-controls">
+                          <NerisFlatSingleOptionSelect
+                            inputId={`notify-row-${rule.eventKey}`}
+                            value={rule.enabled ? "enabled" : "disabled"}
+                            options={ENABLE_OPTIONS}
+                            usePortal
+                            disabled={!rule.live || savingKey === rule.eventKey}
+                            onChange={(next) => {
+                              if (next) void saveRule({ ...rule, enabled: next === "enabled" });
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="rl-box-button access-grants-link"
+                            disabled={!rule.live}
+                            onClick={() => {
+                              setDrawerError("");
+                              setDrawerKey(rule.eventKey);
+                            }}
+                          >
+                            <Users size={14} aria-hidden="true" /> Groups / People ({groupCount(rule)})
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </section>
+            );
+          })}
+
+          {showExtras ? (
+            <>
+              <section id={sectionId(QUIET_SECTION)} className="access-section-card">
+                <button
+                  type="button"
+                  className="access-section-header"
+                  aria-expanded={extraOpen(QUIET_SECTION)}
+                  onClick={() => toggleSection(QUIET_SECTION)}
+                >
+                  {extraOpen(QUIET_SECTION) ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                  <span>{QUIET_SECTION}</span>
+                </button>
+                {extraOpen(QUIET_SECTION) ? (
+                  <div className="access-section-rows">
+                    <p className="field-hint">
+                      During quiet hours, email waits until the end time. The bell still updates. Urgent alerts always go
+                      out right away. Times are 24-hour.
+                    </p>
+                    <div className="settings-form">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={quiet.quietHoursOn}
+                          onChange={(event) => setQuiet({ ...quiet, quietHoursOn: event.target.checked })}
+                        />{" "}
+                        Use quiet hours
+                      </label>
+                      <label>
+                        Start (HH:MM)
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={5}
+                          placeholder="22:00"
+                          value={quiet.quietHoursStart}
+                          onChange={(event) => setQuiet({ ...quiet, quietHoursStart: event.target.value })}
+                        />
+                      </label>
+                      <label>
+                        End (HH:MM)
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={5}
+                          placeholder="06:00"
+                          value={quiet.quietHoursEnd}
+                          onChange={(event) => setQuiet({ ...quiet, quietHoursEnd: event.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Time zone
+                        <input
+                          type="text"
+                          value={quiet.timeZone}
+                          onChange={(event) => setQuiet({ ...quiet, timeZone: event.target.value })}
+                        />
+                      </label>
+                      <button type="button" className="primary-button" onClick={() => void saveQuiet()}>
+                        Save quiet hours
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </section>
+
+              <section id={sectionId(OUTBOX_SECTION)} className="access-section-card">
+                <button
+                  type="button"
+                  className="access-section-header"
+                  aria-expanded={extraOpen(OUTBOX_SECTION)}
+                  onClick={() => toggleSection(OUTBOX_SECTION)}
+                >
+                  {extraOpen(OUTBOX_SECTION) ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                  <span>{OUTBOX_SECTION}</span>
+                  <span className="access-nav-count">{outbox.length}</span>
+                </button>
+                {extraOpen(OUTBOX_SECTION) ? (
+                  <div className="access-section-rows">
+                    {data?.texts.enabled ? (
+                      <p>
+                        Texts this month: <strong>{data.texts.usedThisMonth} / {data.texts.monthlyLimit}</strong>
+                      </p>
+                    ) : (
+                      <p className="field-hint">Text messaging is not turned on for your department yet. Contact Fire Ultimate to set it up.</p>
+                    )}
+                    <p className="field-hint">
+                      Status "logged" means the server is in log mode and recorded the message without sending it. At the monthly text limit, texts pause until next month and admins get one warning.{" "}
+                      <button type="button" className="secondary-button compact-button" onClick={() => void refreshOutbox()}>
+                        Refresh
+                      </button>
+                    </p>
+                    {outbox.length === 0 ? (
+                      <p className="field-hint">Nothing yet.</p>
+                    ) : (
+                      <ul className="settings-list">
+                        {outbox.map((row) => (
+                          <li key={row.id}>
+                            {row.channel === "sms" ? "Text" : "Email"} to {row.toAddress} — {row.subject} — {row.status}
+                            {row.lastError ? ` (${row.lastError})` : ""}, {row.attempts} {row.attempts === 1 ? "try" : "tries"}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : null}
+              </section>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {drawerRule ? (
+        <NotificationRuleDrawer
+          rule={drawerRule}
+          groups={data.groups}
+          people={data.people}
+          saving={savingKey === drawerRule.eventKey}
+          error={drawerError}
+          onChange={(next) => void saveRule(next)}
+          onClose={() => setDrawerKey("")}
+        />
+      ) : null}
+    </div>
     </section>
   );
 }

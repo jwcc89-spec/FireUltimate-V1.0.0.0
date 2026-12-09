@@ -6,6 +6,15 @@ Archived from `ACTIVE_CONTEXT.md` on 2026-12-07 (cost-control slim). Agents stil
 
 ---
 
+## Groups plan — Stage 7 (notifications) closed 2026-12-08
+- Migration `20261207220000_add_notifications` (renamed from planned `20261204100000`) applied in staging Neon by operator via SQL Editor + `_prisma_migrations` checksum.
+- Live alerts: maintenance created / Out of Service / completed / assigned. Other events listed as Coming soon.
+- Bell, Settings > Notifications, Admin Functions > Notifications (Access-style side nav + Groups/People Enabled/Disabled drawer). Enabling for a group/person defaults In-app + Email + Text on; person Disabled removes them from the rule (not a block). Text stored, not sent until Stage 8. MESSAGING_MODE=log.
+- Schedule page gear next to Undo removed. Operator click checks passed 2026-12-08 night.
+- Sessions: `2026-12-07-stage7-notifications.md`, `2026-12-08-stage7-click-check-passed.md`.
+
+---
+
 ## Plans (historical pointers)
 - **Demo week plan:** `docs/plans/demo-week-build-plan.md`. Read "Handoff for the next agent" first, then the step marked next. Each finished step has an "as built" note that overrides the plan text.
 - **Full operations plan:** `docs/plans/operations-modules-plan.md`. Section 2 has the file and line references for how the app is wired today.
@@ -105,3 +114,9 @@ Archived from `ACTIVE_CONTEXT.md` on 2026-12-07 (cost-control slim). Agents stil
 - **Stage 5 merged (PR #60). UI and maintenance follow-ups:** AdminSideLayout, Maintenance status Scheduled + Labor Hours, Users table widths, Account Audit Log hides superadmin rows from lower viewers. Session note `sessions/2026-12-07-ui-maintenance-scheduled.md`.
 - **Stage 6 page access (2026-12-07):** `page.<id>.view` keys, sidebar/menu/page gates, Edit Access locks. Checklist `docs/plans/access-gates-checklist.md`; `scripts/check-access-keys.mjs` in `npm test`. Performed By default; `+ Add Vendor/Part` on partial matches. Session note `sessions/2026-12-07-stage6-page-access.md`. **Operator click check passed.**
 - **Stage 6b (2026-12-07 late):** settings gears (`ModuleSettingsGear`, drawer, `moduleSettingsMap`), `?tab=` helper, `+ Add Vendor` in Add Part dialog, Access/Restrictions under Personnel Management. Session note `sessions/2026-12-07-stage6b-settings-gears.md`. **Operator confirmed the Stage 6b click check on 2026-12-07 night.** Close-out note `sessions/2026-12-07-stage6b-click-check-passed.md`.
+
+## KANCOMM CAD (2026-12-09) — finished
+- Parser hardening + Initial Dispatch Code label + Incidents/NERIS ModuleTable merged to staging.
+- Operator click-check passed on kankakee.staging (Preview/Reprocess; MENTAL CASE; multi-bracket; intersection BATTERY).
+- Detail: `sessions/2026-12-09-kancomm-parse-and-tables.md`. Do not re-open unless new live email shapes fail.
+

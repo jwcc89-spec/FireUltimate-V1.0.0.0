@@ -21,7 +21,6 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
   Shield,
   ShieldCheck,
   UserRound,
@@ -138,6 +137,7 @@ import {
 import { PersonnelCsvImport } from "./pages/personnel/PersonnelCsvImport";
 import { AccountAuditLogPanel } from "./pages/audit/AccountAuditLogPanel";
 import { MessageDialog } from "./components/MessageDialog";
+import { ModuleTable, type ModuleTableColumn } from "./components/ModuleTable";
 import {
   formatPhone,
   getMyPersonnel,
@@ -868,7 +868,21 @@ const DEFAULT_CALL_FIELD_WIDTHS: Record<IncidentCallFieldId, number> = {
   status: 130,
   lastUpdated: 140,
 };
-const NERIS_QUEUE_FIELD_ORDER: IncidentCallFieldId[] = [...DEFAULT_INCIDENT_CALL_FIELD_ORDER];
+type IncidentListFilterId = "all" | string;
+const INCIDENT_LIST_STATUS_FILTERS: { id: IncidentListFilterId; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "Draft", label: "Draft" },
+  { id: "Dispatched", label: "Dispatched" },
+  { id: "Enroute", label: "Enroute" },
+  { id: "On scene", label: "On scene" },
+  { id: "Cleared", label: "Cleared" },
+];
+const NERIS_LIST_STATUS_FILTERS: { id: IncidentListFilterId; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "Draft", label: "Draft" },
+  { id: "In Review", label: "In Review" },
+  { id: "Exported", label: "Exported" },
+];
 type ApparatusGridFieldId = "commonName" | "unitType" | "make" | "model" | "year";
 const APPARATUS_GRID_FIELD_ORDER: ApparatusGridFieldId[] = [
   "commonName",
@@ -1320,15 +1334,6 @@ const INCIDENTS_SETUP_FIELD_CARDS: IncidentSetupFieldCardDefinition[] = [
   { key: "dispatchNumber" },
   { key: "dispatchNotes" },
 ];
-
-const INCIDENT_CALL_FIELD_TO_SETUP_FIELD: Partial<
-  Record<IncidentCallFieldId, IncidentSetupRequiredFieldKey>
-> = {
-  incidentType: "incidentType",
-  priority: "priority",
-  address: "address",
-  assignedUnits: "assignedUnits",
-};
 
 function readDepartmentDetailsDraft(): Record<string, unknown> {
   if (typeof window === "undefined") {
@@ -3107,13 +3112,29 @@ function appendNerisExportRecord(record: NerisExportRecord): void {
   writeNerisExportHistory(current);
 }
 
+/** ISO / raw lastUpdated → MM/DD/YY HH:MM:SS (24-hour). Leaves relative text alone. */
+function formatIncidentLastUpdated(value: string): string {
+  const raw = String(value || "").trim();
+  if (!raw || raw === "Just now" || /^\d+m ago$/i.test(raw)) return raw;
+  if (/^\d{1,2}\/\d{1,2}\/\d{2}\s+\d{1,2}:\d{2}:\d{2}$/.test(raw)) return raw;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const yy = String(date.getFullYear()).slice(-2);
+  return `${pad(date.getMonth() + 1)}/${pad(date.getDate())}/${yy} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function getIncidentInitialDispatchCode(call: IncidentCallSummary): string {
+  return String(call.initialDispatchCode || call.incidentType || "").trim();
+}
+
 function getCallFieldValue(
   call: IncidentCallSummary,
   fieldId: IncidentCallFieldId,
 ): string {
   switch (fieldId) {
     case "incidentType":
-      return call.incidentType;
+      return getIncidentInitialDispatchCode(call);
     case "priority":
       return call.priority;
     case "address":
@@ -3123,7 +3144,7 @@ function getCallFieldValue(
     case "status":
       return call.currentState;
     case "lastUpdated":
-      return call.lastUpdated;
+      return formatIncidentLastUpdated(call.lastUpdated);
     default:
       return "";
   }
@@ -4278,24 +4299,8 @@ function IncidentsListPage({
   const navigate = useNavigate();
   const permissionGrants = useMyPermissions();
   const canCreateIncident = permissionGrants?.["incidents.create"] === true;
-  const [isFieldEditorOpen, setIsFieldEditorOpen] = useState(false);
-  const [fieldEditorError, setFieldEditorError] = useState("");
-  const [dragFieldId, setDragFieldId] = useState<IncidentCallFieldId | null>(null);
-  const [fieldEditorOrderDraft, setFieldEditorOrderDraft] = useState<IncidentCallFieldId[]>([]);
-  const [fieldEditorVisibilityDraft, setFieldEditorVisibilityDraft] = useState<
-    Record<IncidentCallFieldId, boolean>
-  >(
-    () =>
-      Object.fromEntries(
-        INCIDENT_CALL_FIELD_OPTIONS.map((field) => [field.id, true]),
-      ) as Record<IncidentCallFieldId, boolean>,
-  );
-  const [callFieldWidths, setCallFieldWidths] = useState<Record<IncidentCallFieldId, number>>(
-    () => ({
-      ...DEFAULT_CALL_FIELD_WIDTHS,
-      ...(incidentDisplaySettings.callFieldWidths ?? {}),
-    }),
-  );
+  const [listSearch, setListSearch] = useState("");
+  const [listFilter, setListFilter] = useState<IncidentListFilterId>("all");
   const [isCreateIncidentModalOpen, setIsCreateIncidentModalOpen] = useState(false);
   const incidentsSetup = useMemo(() => readIncidentsSetupConfigFromDraft(), []);
   const apparatusOptions = useMemo(() => readApparatusOptionsFromDraft(), []);
@@ -4322,52 +4327,9 @@ function IncidentsListPage({
     (fieldKey: IncidentSetupRequiredFieldKey) => incidentsSetup.visibleFields[fieldKey] !== false,
     [incidentsSetup.visibleFields],
   );
-  const activeResizeField = useRef<{
-    fieldId: IncidentCallFieldId;
-    startX: number;
-    startWidth: number;
-  } | null>(null);
-  const callFieldWidthsRef = useRef(callFieldWidths);
-  const incidentDisplaySettingsRef = useRef(incidentDisplaySettings);
-  const onSaveIncidentDisplaySettingsRef = useRef(onSaveIncidentDisplaySettings);
-
-  const visibleCallFieldOrder = dedupeCallFieldOrder(
-    incidentDisplaySettings.callFieldOrder.filter((fieldId) =>
-      VALID_CALL_FIELD_IDS.has(fieldId) &&
-      (INCIDENT_CALL_FIELD_TO_SETUP_FIELD[fieldId]
-        ? isIncidentFieldVisible(INCIDENT_CALL_FIELD_TO_SETUP_FIELD[fieldId]!)
-        : true),
-    ),
-  );
-  const defaultVisibleCallFieldOrder = dedupeCallFieldOrder(
-    DEFAULT_INCIDENT_CALL_FIELD_ORDER.filter((fieldId) =>
-      INCIDENT_CALL_FIELD_TO_SETUP_FIELD[fieldId]
-        ? isIncidentFieldVisible(INCIDENT_CALL_FIELD_TO_SETUP_FIELD[fieldId]!)
-        : true,
-    ),
-  );
-  const callFieldOrder =
-    visibleCallFieldOrder.length > 0 ? visibleCallFieldOrder : defaultVisibleCallFieldOrder;
-  const fieldLabelById = useMemo(
-    () =>
-      Object.fromEntries(
-        INCIDENT_CALL_FIELD_OPTIONS.map((field) => [field.id, field.label]),
-      ) as Record<IncidentCallFieldId, string>,
-    [],
-  );
-  const allConfigurableCallFields = useMemo(
-    () => INCIDENT_CALL_FIELD_OPTIONS.map((field) => field.id),
-    [],
-  );
-
-  const getCompleteCallFieldOrder = useCallback(
-    (sourceOrder: IncidentCallFieldId[]): IncidentCallFieldId[] => {
-      const deduped = dedupeCallFieldOrder(sourceOrder.filter((fieldId) => VALID_CALL_FIELD_IDS.has(fieldId)));
-      const missing = allConfigurableCallFields.filter((fieldId) => !deduped.includes(fieldId));
-      return [...deduped, ...missing];
-    },
-    [allConfigurableCallFields],
-  );
+  // Kept for parent props / future department defaults; ModuleTable stores layout locally like EMS.
+  void incidentDisplaySettings;
+  void onSaveIncidentDisplaySettings;
 
   const openCallDetail = (callNumber: string) => {
     navigate(`/incidents-mapping/incidents/${encodeURIComponent(callNumber)}`);
@@ -4376,6 +4338,26 @@ function IncidentsListPage({
     () => incidentCalls.filter((entry) => !isIncidentHiddenFromQueue(entry)),
     [incidentCalls],
   );
+  const filteredCalls = useMemo(() => {
+    const term = listSearch.trim().toLowerCase();
+    return queueCalls.filter((call) => {
+      if (listFilter !== "all" && call.currentState !== listFilter) return false;
+      if (!term) return true;
+      const haystack = [
+        getIncidentDisplayNumber(call),
+        call.dispatchNumber,
+        getIncidentInitialDispatchCode(call),
+        call.address,
+        call.assignedUnits,
+        call.priority,
+        call.currentState,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(term);
+    });
+  }, [queueCalls, listSearch, listFilter]);
+
   const resetCreateIncidentDraft = () => {
     setCreateIncidentDraft({
       incident_internal_id: "",
@@ -4498,7 +4480,6 @@ function IncidentsListPage({
       setCreateIncidentError("Incident onset date must be YYYY-MM-DD.");
       return;
     }
-    // Time is normalized in handleCreateIncidentCall via parseTimeInput24h (e.g. 161654 → 16:16:54)
     try {
       const nextIncident = await onCreateIncidentCall(createIncidentDraft);
       setIsCreateIncidentModalOpen(false);
@@ -4510,146 +4491,80 @@ function IncidentsListPage({
     }
   };
 
-  useEffect(() => {
-    callFieldWidthsRef.current = callFieldWidths;
-  }, [callFieldWidths]);
+  const incidentColumns: ModuleTableColumn<IncidentCallSummary>[] = [
+    {
+      id: "number",
+      label: "Call #",
+      width: 130,
+      value: (row) => getIncidentDisplayNumber(row),
+      render: (row) => <strong className="call-number-text">{getIncidentDisplayNumber(row)}</strong>,
+    },
+    {
+      id: "incidentType",
+      label: "Initial Dispatch Code",
+      width: 180,
+      value: (row) => getCallFieldValue(row, "incidentType"),
+      render: (row) => getCallFieldValue(row, "incidentType") || "—",
+    },
+    {
+      id: "priority",
+      label: "Priority",
+      width: 110,
+      value: (row) => getCallFieldValue(row, "priority"),
+      render: (row) => getCallFieldValue(row, "priority") || "—",
+    },
+    {
+      id: "address",
+      label: "Address",
+      width: 280,
+      value: (row) => getCallFieldValue(row, "address"),
+      render: (row) => getCallFieldValue(row, "address") || "—",
+    },
+    {
+      id: "assignedUnits",
+      label: "Assigned Units",
+      width: 180,
+      value: (row) => getCallFieldValue(row, "assignedUnits"),
+      render: (row) => getCallFieldValue(row, "assignedUnits") || "—",
+    },
+    {
+      id: "status",
+      label: "Status",
+      width: 120,
+      value: (row) => getCallFieldValue(row, "status"),
+      render: (row) => getCallFieldValue(row, "status") || "—",
+    },
+    {
+      id: "lastUpdated",
+      label: "Last Updated",
+      width: 160,
+      value: (row) => row.lastUpdated || "",
+      render: (row) => getCallFieldValue(row, "lastUpdated") || "—",
+    },
+  ];
 
-  useEffect(() => {
-    incidentDisplaySettingsRef.current = incidentDisplaySettings;
-  }, [incidentDisplaySettings]);
-
-  useEffect(() => {
-    onSaveIncidentDisplaySettingsRef.current = onSaveIncidentDisplaySettings;
-  }, [onSaveIncidentDisplaySettings]);
-
-  useEffect(() => {
-    const handlePointerMove = (event: PointerEvent) => {
-      const activeResize = activeResizeField.current;
-      if (!activeResize) {
-        return;
-      }
-
-      const delta = event.clientX - activeResize.startX;
-      const nextWidth = Math.min(
-        MAX_CALL_FIELD_WIDTH,
-        Math.max(MIN_CALL_FIELD_WIDTH, activeResize.startWidth + delta),
-      );
-
-      setCallFieldWidths((previous) => {
-        if (previous[activeResize.fieldId] === nextWidth) {
-          return previous;
-        }
-        return {
-          ...previous,
-          [activeResize.fieldId]: nextWidth,
-        };
-      });
-    };
-
-    const stopResize = () => {
-      if (!activeResizeField.current) {
-        return;
-      }
-      activeResizeField.current = null;
-      document.body.classList.remove("resizing-dispatch-columns");
-      onSaveIncidentDisplaySettingsRef.current({
-        ...incidentDisplaySettingsRef.current,
-        callFieldWidths: { ...callFieldWidthsRef.current },
-      });
-    };
-
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", stopResize);
-    return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", stopResize);
-      document.body.classList.remove("resizing-dispatch-columns");
-    };
-  }, []);
-
-  const openFieldEditor = () => {
-    const visibleSet = new Set(
-      incidentDisplaySettings.callFieldOrder.filter((fieldId) => VALID_CALL_FIELD_IDS.has(fieldId)),
-    );
-    setFieldEditorOrderDraft(getCompleteCallFieldOrder(incidentDisplaySettings.callFieldOrder));
-    setFieldEditorVisibilityDraft(
-      Object.fromEntries(
-        allConfigurableCallFields.map((fieldId) => [fieldId, visibleSet.has(fieldId)]),
-      ) as Record<IncidentCallFieldId, boolean>,
-    );
-    setFieldEditorError("");
-    setIsFieldEditorOpen(true);
-  };
-
-  const handleFieldDrop = (targetFieldId: IncidentCallFieldId) => {
-    if (!dragFieldId || dragFieldId === targetFieldId) {
-      return;
-    }
-    setFieldEditorOrderDraft((previous) => {
-      const fromIndex = previous.indexOf(dragFieldId);
-      const toIndex = previous.indexOf(targetFieldId);
-      if (fromIndex < 0 || toIndex < 0) {
-        return previous;
-      }
-      const nextOrder = [...previous];
-      nextOrder.splice(fromIndex, 1);
-      nextOrder.splice(toIndex, 0, dragFieldId);
-      return nextOrder;
-    });
-    setDragFieldId(null);
-  };
-
-  const toggleFieldVisibilityFromEditor = (fieldId: IncidentCallFieldId) => {
-    setFieldEditorVisibilityDraft((previous) => ({
-      ...previous,
-      [fieldId]: !previous[fieldId],
-    }));
-  };
-
-  const applyFieldEditor = () => {
-    const visibleOrder = fieldEditorOrderDraft.filter(
-      (fieldId) => fieldEditorVisibilityDraft[fieldId],
-    );
-    if (!visibleOrder.length) {
-      setFieldEditorError("At least one column must remain visible.");
-      return;
-    }
-    onSaveIncidentDisplaySettings({
-      ...incidentDisplaySettings,
-      callFieldOrder: visibleOrder,
-      callFieldWidths: { ...callFieldWidths },
-    });
-    setDragFieldId(null);
-    setIsFieldEditorOpen(false);
-    setFieldEditorError("");
-  };
-
-  const startFieldResize = (
-    fieldId: IncidentCallFieldId,
-    event: ReactPointerEvent<HTMLSpanElement>,
-  ) => {
-    event.preventDefault();
-    event.stopPropagation();
-    activeResizeField.current = {
-      fieldId,
-      startX: event.clientX,
-      startWidth: callFieldWidths[fieldId] ?? DEFAULT_CALL_FIELD_WIDTHS[fieldId],
-    };
-    document.body.classList.add("resizing-dispatch-columns");
-  };
-
-  const dispatchGridStyle = {
-    "--dispatch-grid-columns": callFieldOrder
-      .map((fieldId) => {
-        const width = callFieldWidths[fieldId] ?? DEFAULT_CALL_FIELD_WIDTHS[fieldId];
-        const clampedWidth = Math.min(
-          MAX_CALL_FIELD_WIDTH,
-          Math.max(MIN_CALL_FIELD_WIDTH, width),
-        );
-        return `${clampedWidth}px`;
-      })
-      .join(" "),
-  } as CSSProperties;
+  const incidentToolbar = (
+    <>
+      <input
+        type="search"
+        className="maintenance-search"
+        value={listSearch}
+        placeholder="Search call #, code, address, unit"
+        aria-label="Search incidents"
+        onChange={(event) => setListSearch(event.target.value)}
+      />
+      {INCIDENT_LIST_STATUS_FILTERS.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          className={`secondary-button compact-button ${listFilter === entry.id ? "department-toggle-active" : ""}`}
+          onClick={() => setListFilter(entry.id)}
+        >
+          {entry.label}
+        </button>
+      ))}
+    </>
+  );
 
   return (
     <section className="page-section">
@@ -4682,173 +4597,27 @@ function IncidentsListPage({
         <article className="panel">
           <div className="panel-header">
             <h2>Incidents</h2>
-            <button
-              type="button"
-              className="secondary-button compact-button"
-              onClick={openFieldEditor}
-            >
-              <Settings size={15} style={{ marginRight: "0.35rem" }} />
-              Configure Table
-            </button>
           </div>
-          <div className="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Call #</th>
-                  <th>
-                    <div
-                      className="dispatch-grid-line dispatch-grid-header"
-                      style={dispatchGridStyle}
-                    >
-                      {callFieldOrder.map((fieldId, index) => (
-                        <span
-                          key={`header-${fieldId}`}
-                          className={`dispatch-field dispatch-field-${fieldId} dispatch-header-field`}
-                        >
-                          <span className="dispatch-header-label">{fieldLabelById[fieldId]}</span>
-                          {index < callFieldOrder.length - 1 ? (
-                            <span
-                              className="dispatch-column-resizer"
-                              role="separator"
-                              aria-label={`Resize ${fieldLabelById[fieldId]} column`}
-                              aria-orientation="vertical"
-                              onPointerDown={(event) => startFieldResize(fieldId, event)}
-                              title={`Drag to resize ${fieldLabelById[fieldId]}`}
-                            >
-                              |
-                            </span>
-                          ) : null}
-                        </span>
-                      ))}
-                    </div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {queueCalls.map((call) => (
-                  <tr
-                    key={call.callNumber}
-                    className="clickable-row"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => openCallDetail(call.callNumber)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        openCallDetail(call.callNumber);
-                      }
-                    }}
-                  >
-                    <td>
-                      <strong className="call-number-text">
-                        {getIncidentDisplayNumber(call)}
-                      </strong>
-                    </td>
-                    <td>
-                      <div className="dispatch-info-cell">
-                        <div className="dispatch-grid-line" style={dispatchGridStyle}>
-                          {callFieldOrder.map((fieldId) => (
-                            <span
-                              key={`${call.callNumber}-${fieldId}`}
-                              className={`dispatch-field dispatch-field-${fieldId}`}
-                            >
-                              {getCallFieldValue(call, fieldId)}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {queueCalls.length === 0 ? (
-                  <tr>
-                    <td colSpan={2}>
-                      <div className="empty-message">
-                        No incidents yet.
-                        {canCreateIncident ? " Click Create Incident to start a live record." : ""}
-                      </div>
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
+          <ModuleTable
+            tableId="incidents-queue"
+            toolbarStart={incidentToolbar}
+            columns={incidentColumns}
+            rows={filteredCalls}
+            rowKey={(row) => row.callNumber}
+            onRowClick={(row) => openCallDetail(row.callNumber)}
+            emptyText={
+              queueCalls.length === 0
+                ? `No incidents yet.${canCreateIncident ? " Click Create Incident to start a live record." : ""}`
+                : "No incidents match this search."
+            }
+            defaultSort={{ id: "lastUpdated", direction: "desc" }}
+          />
           <p className="panel-description">
             Future API integration will update these calls and notes in real-time as
             dispatch centers enter new information.
           </p>
         </article>
       </section>
-      {isFieldEditorOpen ? (
-        <div className="department-editor-backdrop" role="dialog" aria-modal="true">
-          <article className="panel department-editor-modal">
-            <div className="panel-header">
-              <h2>Configure Table</h2>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={() => {
-                  setIsFieldEditorOpen(false);
-                  setDragFieldId(null);
-                  setFieldEditorError("");
-                }}
-              >
-                Close
-              </button>
-            </div>
-            <p className="field-hint">Select columns to appear in the table and drag to reorder.</p>
-            <div className="field-editor-panel">
-              <ul className="drag-order-list">
-                {fieldEditorOrderDraft.map((fieldId) => (
-                  <li
-                    key={`configure-order-${fieldId}`}
-                    draggable
-                    onDragStart={() => setDragFieldId(fieldId)}
-                    onDragEnd={() => setDragFieldId(null)}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={() => handleFieldDrop(fieldId)}
-                  >
-                    <div className="drag-order-row" style={{ gap: "0.5rem" }}>
-                      <span className="drag-handle" aria-hidden="true">
-                        <span />
-                        <span />
-                        <span />
-                      </span>
-                      <span style={{ flex: 1 }}>{fieldLabelById[fieldId]}</span>
-                      <label className="field-hint" style={{ display: "inline-flex", gap: "0.35rem", alignItems: "center" }}>
-                        <span>{fieldEditorVisibilityDraft[fieldId] ? "On" : "Off"}</span>
-                        <input
-                          type="checkbox"
-                          checked={fieldEditorVisibilityDraft[fieldId]}
-                          onChange={() => toggleFieldVisibilityFromEditor(fieldId)}
-                        />
-                      </label>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {fieldEditorError ? <p className="auth-error">{fieldEditorError}</p> : null}
-            <div className="header-actions">
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={() => {
-                  setIsFieldEditorOpen(false);
-                  setDragFieldId(null);
-                  setFieldEditorError("");
-                }}
-              >
-                Cancel
-              </button>
-              <button type="button" className="primary-button compact-button" onClick={applyFieldEditor}>
-                Apply
-              </button>
-            </div>
-          </article>
-        </div>
-      ) : null}
       {isCreateIncidentModalOpen ? (
         <div className="department-editor-backdrop" role="dialog" aria-modal="true">
           <article className="panel department-editor-modal">
@@ -5756,6 +5525,8 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
   const canViewExports = permissionGrants?.["neris.export"] === true;
   const navigate = useNavigate();
   const [removedCallNumbers, setRemovedCallNumbers] = useState<Set<string>>(() => new Set());
+  const [listSearch, setListSearch] = useState("");
+  const [listFilter, setListFilter] = useState<IncidentListFilterId>("all");
   useEffect(() => {
     let cancelled = false;
     getRemovedNerisReportCallNumbers()
@@ -5776,17 +5547,107 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
       ),
     [incidentCalls, removedCallNumbers],
   );
-  const fieldLabelById = useMemo(
-    () =>
-      Object.fromEntries(
-        INCIDENT_CALL_FIELD_OPTIONS.map((field) => [field.id, field.label]),
-      ) as Record<IncidentCallFieldId, string>,
-    [],
-  );
+  const filteredCalls = useMemo(() => {
+    const term = listSearch.trim().toLowerCase();
+    return queueCalls.filter((call) => {
+      const status = getNerisQueueFieldValue(call, "status");
+      if (listFilter !== "all" && status !== listFilter) return false;
+      if (!term) return true;
+      const haystack = [
+        getIncidentDisplayNumber(call),
+        getNerisQueueFieldValue(call, "incidentType"),
+        getNerisQueueFieldValue(call, "address"),
+        getNerisQueueFieldValue(call, "assignedUnits"),
+        getNerisQueueFieldValue(call, "priority"),
+        status,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(term);
+    });
+  }, [queueCalls, listSearch, listFilter]);
 
   const openNerisReport = (callNumber: string) => {
     navigate(`/reporting/neris/${encodeURIComponent(callNumber)}`);
   };
+
+  const nerisColumns: ModuleTableColumn<IncidentCallSummary>[] = [
+    {
+      id: "number",
+      label: "Incident #",
+      width: 130,
+      value: (row) => getIncidentDisplayNumber(row),
+      render: (row) => <strong className="call-number-text">{getIncidentDisplayNumber(row)}</strong>,
+    },
+    {
+      id: "incidentType",
+      label: "Incident Type",
+      width: 200,
+      value: (row) => getNerisQueueFieldValue(row, "incidentType"),
+      render: (row) => getNerisQueueFieldValue(row, "incidentType") || "—",
+    },
+    {
+      id: "priority",
+      label: "Priority",
+      width: 110,
+      value: (row) => getNerisQueueFieldValue(row, "priority"),
+      render: (row) => getNerisQueueFieldValue(row, "priority") || "—",
+    },
+    {
+      id: "address",
+      label: "Address",
+      width: 280,
+      value: (row) => getNerisQueueFieldValue(row, "address"),
+      render: (row) => getNerisQueueFieldValue(row, "address") || "—",
+    },
+    {
+      id: "assignedUnits",
+      label: "Assigned Units",
+      width: 180,
+      value: (row) => getNerisQueueFieldValue(row, "assignedUnits"),
+      render: (row) => getNerisQueueFieldValue(row, "assignedUnits") || "—",
+    },
+    {
+      id: "status",
+      label: "Status",
+      width: 120,
+      value: (row) => getNerisQueueFieldValue(row, "status"),
+      render: (row) => {
+        const value = getNerisQueueFieldValue(row, "status");
+        return <span className={toToneClass(toneFromNerisStatus(value))}>{value}</span>;
+      },
+    },
+    {
+      id: "lastUpdated",
+      label: "Last Updated",
+      width: 160,
+      value: (row) => row.lastUpdated || "",
+      render: (row) => getNerisQueueFieldValue(row, "lastUpdated") || "—",
+    },
+  ];
+
+  const nerisToolbar = (
+    <>
+      <input
+        type="search"
+        className="maintenance-search"
+        value={listSearch}
+        placeholder="Search incident #, type, address"
+        aria-label="Search NERIS queue"
+        onChange={(event) => setListSearch(event.target.value)}
+      />
+      {NERIS_LIST_STATUS_FILTERS.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          className={`secondary-button compact-button ${listFilter === entry.id ? "department-toggle-active" : ""}`}
+          onClick={() => setListFilter(entry.id)}
+        >
+          {entry.label}
+        </button>
+      ))}
+    </>
+  );
 
   return (
     <section className="page-section">
@@ -5822,92 +5683,30 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
           <div className="panel-header">
             <h2>Incident Report Queue</h2>
           </div>
-          <div className="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Incident #</th>
-                  <th>
-                    <div className="dispatch-grid-line dispatch-grid-header">
-                      {NERIS_QUEUE_FIELD_ORDER.map((fieldId) => (
-                        <span
-                          key={`neris-header-${fieldId}`}
-                          className={`dispatch-field dispatch-field-${fieldId}`}
-                        >
-                          {fieldLabelById[fieldId]}
-                        </span>
-                      ))}
-                    </div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {queueCalls.map((call) => (
-                  <tr
-                    key={`neris-${call.callNumber}`}
-                    className="clickable-row"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => openNerisReport(call.callNumber)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        openNerisReport(call.callNumber);
-                      }
-                    }}
-                  >
-                    <td>
-                      <strong className="call-number-text">
-                        {getIncidentDisplayNumber(call)}
-                      </strong>
-                    </td>
-                    <td>
-                      <div className="dispatch-info-cell">
-                        <div className="dispatch-grid-line">
-                          {NERIS_QUEUE_FIELD_ORDER.map((fieldId) => {
-                            const value = getNerisQueueFieldValue(call, fieldId);
-                            return (
-                              <span
-                                key={`neris-${call.callNumber}-${fieldId}`}
-                                className={`dispatch-field dispatch-field-${fieldId}`}
-                              >
-                                {fieldId === "status" ? (
-                                  <span className={toToneClass(toneFromNerisStatus(value))}>
-                                    {value}
-                                  </span>
-                                ) : (
-                                  value
-                                )}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {queueCalls.length === 0 ? (
-                  <tr>
-                    <td colSpan={2}>
-                      <div className="empty-message">
-                        No sample incidents are shown for live tenants. Connect your CAD/import flow or
-                        create live incident records to begin NERIS exports.
-                      </div>
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
+          <ModuleTable
+            tableId="neris-queue"
+            toolbarStart={nerisToolbar}
+            columns={nerisColumns}
+            rows={filteredCalls}
+            rowKey={(row) => row.callNumber}
+            onRowClick={(row) => openNerisReport(row.callNumber)}
+            emptyText={
+              queueCalls.length === 0
+                ? "No sample incidents are shown for live tenants. Connect your CAD/import flow or create live incident records to begin NERIS exports."
+                : "No incidents match this search."
+            }
+            defaultSort={{ id: "lastUpdated", direction: "desc" }}
+          />
           <p className="panel-description">
-            This queue mirrors the Incidents module layout while routing directly into
-            incident-specific NERIS forms.
+            Incident Type here is the NERIS primary type from the report. Initial dispatch code from CAD
+            is shown on Incidents / Mapping.
           </p>
         </article>
       </section>
     </section>
   );
 }
+
 
 interface NerisExportDetailsPageProps {
   callNumber: string;

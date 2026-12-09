@@ -28,6 +28,8 @@ export interface NotificationPreferenceRow {
 
 export interface NotificationRuleRow {
   eventKey: string;
+  section: string;
+  live: boolean;
   label: string;
   description: string;
   urgent: boolean;
