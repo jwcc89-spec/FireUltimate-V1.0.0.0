@@ -79,6 +79,7 @@ import {
   fieldLabel,
   isStateRequired,
   isUnableToObtain,
+  migrateFlatRows,
   asList,
   rowsOf,
   summaryFromPayload,
@@ -100,6 +101,7 @@ import { CopySceneAddress, FireIncidentCard, MileageSummary, PatientLookupCard, 
 import { CincinnatiPanel, ExamRegion, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
 import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
 import { SepsisPanel, SuppliesPanel } from "./EmsForms";
+import { RowGroupEditor } from "./EmsRowGroups";
 import { CommentsPanel, EmsPrintView, MissingPanel, NemsisCheckPanel, PrintPanel, StatusPanel } from "./EmsReview";
 import { SignaturesPanel } from "./EmsSignatures";
 
@@ -113,6 +115,7 @@ const SECTION_ICONS: Record<string, Icon> = {
   assessments: Stethoscope,
   narrative: FileText,
   forms: ClipboardList,
+  outcome: Hospital,
   billing: Receipt,
   signatures: PenLine,
   review: ShieldCheck,
@@ -257,7 +260,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
       .then((detail) => {
         if (!active) return;
         reportRef.current = detail;
-        payloadRef.current = detail.payload ?? {};
+        payloadRef.current = migrateFlatRows(detail.payload ?? {});
         versionRef.current = 0;
         savedVersionRef.current = 0;
         setReport(detail);
@@ -503,7 +506,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     try {
       const saved = await updateEmsReport(report.id, { incidentId });
       reportRef.current = saved;
-      payloadRef.current = saved.payload ?? {};
+      payloadRef.current = migrateFlatRows(saved.payload ?? {});
       setReport(saved);
       setPayload(payloadRef.current);
       setLinking(false);
@@ -791,6 +794,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.custom === "supplies" ? <SuppliesPanel context={context} /> : null}
                     {group.table === "crew" ? <CrewTable context={context} /> : null}
                     {group.table === "homeMeds" ? <HomeMedsTable context={context} /> : null}
+                    {group.rowGroup ? <RowGroupEditor def={group.rowGroup} context={context} /> : null}
                     {fields.length > 0 ? (
                       <div className="ems-ehr-fields">
                         {fields.map((field) => (

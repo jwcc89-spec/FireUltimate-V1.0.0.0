@@ -107,6 +107,7 @@ const F: Record<string, EmsFieldDef> = {
   painType: { key: "eVitals.28", label: "Type", quick: ["3328003", "3328007", "3328001"], quickLabels: { "3328003": "Numeric", "3328007": "Faces", "3328001": "FLACC" } },
   strokeType: { key: "eVitals.30", label: "Stroke Scale Type", quick: ["3330001", "3330021", "3330029"], quickLabels: { "3330001": "CPSS", "3330021": "RACE", "3330029": "BEFAST" } },
   strokeResult: { key: "eVitals.29", label: "Result" },
+  reperfusion: { key: "eVitals.31", label: "Reperfusion Checklist", dropdown: true },
 };
 
 function cleanNumber(raw: string): string {
@@ -449,6 +450,7 @@ export function VitalsEditor({
         {field(F.strokeType)}
         {field(F.strokeResult)}
         <div className="ems-num-grid">{number("eVitals.34", "Score")}</div>
+        {field(F.reperfusion)}
         <p className="field-hint">The full Cincinnati and RACE worksheets are on the Forms tab and can record their result here.</p>
       </>
     ),

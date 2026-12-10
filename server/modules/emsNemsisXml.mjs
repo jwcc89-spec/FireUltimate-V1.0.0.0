@@ -23,7 +23,7 @@ import { illinoisCustomConfigurationLines, illinoisCustomResults, isIllinois, ve
 const STRUCTURE = JSON.parse(readFileSync(new URL("../nemsis/emsStructure.generated.json", import.meta.url), "utf8"));
 const GNIS = JSON.parse(readFileSync(new URL("../nemsis/gnis-cities.generated.json", import.meta.url), "utf8")).states;
 const SCHEMA_VERSION = STRUCTURE.version;
-const STATE_FIPS = { IL: "17", IN: "18", WI: "55", IA: "19", MO: "29" };
+export const STATE_FIPS = { IL: "17", IN: "18", WI: "55", IA: "19", MO: "29" };
 const LOCAL_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 const TIME_ZONE = "America/Chicago";
 const NOT_RECORDED = "7701003";
@@ -135,11 +135,14 @@ export function cityProblems(payload, settings) {
   }));
 }
 
+/** Elements that hold a file as base64: the chart keeps a data URL, the file wants the base64 part only. */
+const BINARY_ELEMENTS = new Set(["eOther.18", "eOther.11", "eDevice.05", "eLabs.08"]);
+
 function textOf(key, value) {
   if (value === null || value === undefined || value === false) return "";
   const text = String(value).trim();
   if (!text) return "";
-  if (key === "eOther.18") return text.replace(/^data:[^,]*,/, "");
+  if (BINARY_ELEMENTS.has(key)) return text.replace(/^data:[^,]*,/, "");
   return LOCAL_STAMP.test(text) ? withOffset(text) : text;
 }
 

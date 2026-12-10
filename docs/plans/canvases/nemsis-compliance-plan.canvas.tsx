@@ -212,7 +212,7 @@ const stages: StageDef[] = [
       {
         n: "4.2",
         title: "DEM XML export and validation",
-        status: "Next",
+        status: "Done",
         problem: "Nothing writes DEMDataSet today.",
         why: "Sent with the EMS data and tested by TAC.",
         fix: "GET /api/ems/dem.xml (ems.manage), same structure-map writer as Stage 2, validated by Stage 1.",
@@ -229,25 +229,26 @@ const stages: StageDef[] = [
       {
         n: "5.1",
         title: "Add missing EMS elements",
+        status: "Done",
         problem:
           "About 110 to 130 EMS elements (count from 0.4) such as eOutcome, eLabs, eDevice, parts of eHistory, ePayment, eScene, eDispatch, eDisposition, eTimes, eSituation.",
         why: "Each test case must be entered through the screens.",
         fix:
           "Add them to emsForm.ts in the right ESO-style tab, keyed by element ID. Software and agency elements (eRecord, eResponse.01/02) fill automatically.",
         who: "Agent",
-        done: "Coverage report shows no MISSING rows for EMS-1 to EMS-5.",
+        done: "Coverage report shows no MISSING rows for EMS-1 to EMS-5. Built 2026-12-10: EMS now 396 used, 380 on the chart, 16 filled automatically, 0 missing (docs/ems/pretest-coverage.md). New Outcome tab, repeating cards (other agencies, devices, labs with images, protocols, crew safety, attachments, hospital procedures), list inputs, file attach (250 KB), and a dictionary built from the local XSDs. Click test pending.",
       },
       {
         n: "5.2",
         title: "Crew from the schedule",
-        status: "New",
+        status: "Done",
         problem:
           "Picking a unit (for example Ambulance 1) does not fill the crew rows, even when people are on the Personnel > Schedule for that day. Asked 2026-12-06, never built (found in click test 2026-12-10).",
         why: "Crews retype names and levels on every chart; Illinois wants at least two licensed crew IDs per run (rule 23).",
         fix:
           "When a unit is picked, offer to fill eCrew rows from the people on that apparatus for the chart's date and dispatch time (saved schedule days plus the trade and Kelly-day rules the schedule page uses), with level and license from Personnel Management. Crew stays editable. No schema change expected.",
         who: "Agent; operator reviews on staging",
-        done: "Ambulance 1 on a scheduled day fills the crew with the scheduled people; changing the unit or date asks before replacing.",
+        done: "Ambulance 1 on a scheduled day fills the crew with the scheduled people; changing the unit or date asks before replacing. Built 2026-12-10: Personnel table shows a Schedule offer (Use this crew / Replace / Add only people not listed / Keep what I have) and a Fill from Schedule button; nothing fills by itself. Name and level only (license is not on the chart's crew rows). Click test pending.",
       },
     ],
   },
@@ -452,6 +453,7 @@ const stillOpen = [
   ["IDPH details", "Draft reply to Kelly in docs/ems/correspondence.md (operator sends): go-live likely January, not signed yet; confirm TAC not required; 3.5.1 .sch file; Illinois StateDataSet XML; web service + test endpoint; System Number 0746 and eResponse.13 format."],
   ["NEMSIS login", "Account details sent to NEMSIS 2026-12-10; waiting for VSA + Okta accounts. VSA credentials go in server environment only."],
   ["Crescent-Iroquois commitment", "Not signed yet (2026-12-10). Go-live date drives when to contact Kelly."],
+  ["Stage 5 decisions (2026-12-10)", "Pertinent negatives show only on elements that allow them (nillable). Hospital outcome (eOutcome) left blank exports as Not Recorded and is not starred. Custom elements count as filled automatically in coverage. The old free Chest exam is replaced by the NEMSIS Lungs and Chest exams (old custom.examChest data is not carried over; demo data only). Old flat protocols, other-agency and crew-safety answers move into repeating cards when a chart opens. Files attach as base64 up to 250 KB each; the chart is capped near 1.5 MB. Crew from schedule only offers; it never fills on its own."],
   ["Gap report result (0.4)", "135 EMS elements missing: 126 go to Stage 5, 9 to Stage 3 (state custom elements). 147 DEM elements missing go to Stage 4. Only 20 of the missing EMS elements are on the Illinois list: eOutcome (11 of them, hospital outcome), eMedications.10, eProcedures.10, eSituation.20, eVitals.31, plus custom results. 'On form' means a field exists, not that export or code lists are correct. Elements missing from the dictionary (235 rows) show '(not in dictionary)' for the name."],
   ["Mandatory elements (found 2.1)", "Mandatory elements (eResponse.05/.07/.13/.14/.23, eDispatch.01, eTimes.03/.13, eDisposition.27) cannot be sent as Not Recorded. If a chart leaves them empty the check shows an error. Not a bug; the crew must fill them."],
   ["Pertinent negatives on non-nil elements (found 2.1)", "The chart stores a pertinent negative instead of a value. Some elements (for example eExam.07) are not nillable, so a PN there is dropped on export. Decide in Stage 5 whether to store PN beside the value."],
@@ -507,7 +509,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 10, 2026 (America/Chicago) — Step 4.1 built (EMS Settings > Demographics tab: all DEM sections from the official XSDs, stored in EmsAgencySettings JSON, no migration; click test pending; vehicle/personnel/facility import from existing modules parked). Next: Step 4.2 (DEM XML). Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
+          Updated Dec 10, 2026 (America/Chicago) — Stage 5 built (5.1 and 5.2); click tests pending; Next is Step 6b. Earlier: Steps 4.1b and 4.2 built: Demographics tab can import vehicles (Apparatus), stations, EMS personnel (name, member ID, level, license) and facilities (Destinations); Check demographics file and Download DEM file buttons; the official DEM-1 test case entered on the screens exports as a file that passes the XSD and national rules. Next: Stage 5 (Step 5.1, Illinois elements first). Earlier: Step 4.1 built (EMS Settings > Demographics tab: all DEM sections from the official XSDs, stored in EmsAgencySettings JSON, no migration; click test pending; vehicle/personnel/facility import from existing modules parked). Next: Step 4.2 (DEM XML). Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

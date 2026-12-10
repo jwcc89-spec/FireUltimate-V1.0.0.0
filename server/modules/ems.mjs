@@ -7,12 +7,14 @@
 import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { cleanDem } from "./emsDem.mjs";
+import { buildDemXml } from "./emsDemXml.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
 import { censusAddressDetails, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
 import { illinoisProblems } from "./emsIllinois.mjs";
 import { buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
 import { validateNemsisXml } from "./emsNemsisValidate.mjs";
 import { memberLevels } from "./personnel.mjs";
+import { scheduleCrew } from "./emsScheduleCrew.mjs";
 import {
   actorOf,
   detailsOf,
@@ -34,7 +36,17 @@ const MAX_ROWS = 200;
 const MAX_LIST_RESULTS = 500;
 const MAX_VALIDATION_ISSUES = 300;
 /** Longer limits than the 4,000-character default: the narrative, and the signature image (a PNG data URL). */
-const LONG_TEXT_LIMITS = { "eNarrative.01": 50_000, "eOther.18": 200_000 };
+const FILE_TEXT_LIMIT = 400_000;
+const LONG_TEXT_LIMITS = {
+  "eNarrative.01": 50_000,
+  "eOther.18": 200_000,
+  // Files kept in the chart as base64 (the screens allow 250 KB): device waveform, imaging file, attachment.
+  "eDevice.05": FILE_TEXT_LIMIT,
+  "eLabs.08": FILE_TEXT_LIMIT,
+  "eOther.11": FILE_TEXT_LIMIT,
+};
+/** Rows inside rows (a lab row holds imaging rows that hold file rows): three levels is the deepest NEMSIS group nesting we edit. */
+const MAX_ROW_DEPTH = 3;
 const REPORT_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]{0,29}$/;
 const STATUS_ACTIONS = {
   submit: { from: ["Draft"], to: "In Review", reviewer: false },
@@ -57,7 +69,7 @@ function cleanScalar(key, value) {
   return text(value, LONG_TEXT_LIMITS[key] ?? 4_000);
 }
 
-function cleanRow(row) {
+function cleanRow(row, depth = 1) {
   if (!isPlainObject(row)) throw new PublicError("A report row is not valid.");
   const clean = {};
   for (const [key, value] of Object.entries(row)) {
@@ -66,7 +78,17 @@ function cleanRow(row) {
       continue;
     }
     if (!isAllowedKey(key)) throw new PublicError(`Unknown report field ${text(key, 60)}.`);
-    clean[key] = Array.isArray(value) ? value.slice(0, MAX_ROWS).map((entry) => cleanScalar(key, entry)) : cleanScalar(key, value);
+    if (Array.isArray(value)) {
+      const entries = value.slice(0, MAX_ROWS);
+      if (entries.length > 0 && entries.every((entry) => isPlainObject(entry))) {
+        if (depth >= MAX_ROW_DEPTH) throw new PublicError(`Report field ${text(key, 60)} is nested too deeply.`);
+        clean[key] = entries.map((entry) => cleanRow(entry, depth + 1));
+      } else {
+        clean[key] = entries.map((entry) => cleanScalar(key, entry));
+      }
+    } else {
+      clean[key] = cleanScalar(key, value);
+    }
   }
   return clean;
 }
@@ -83,7 +105,7 @@ export function cleanPayload(raw) {
     if (Array.isArray(value)) {
       const rows = value.slice(0, MAX_ROWS);
       clean[key] = rows.every((entry) => isPlainObject(entry))
-        ? rows.map(cleanRow)
+        ? rows.map((entry) => cleanRow(entry))
         : rows.map((entry) => cleanScalar(key, entry));
     } else if (isPlainObject(value)) {
       throw new PublicError(`Report field ${text(key, 60)} is not valid.`);
@@ -822,6 +844,54 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
     }
   });
 
+  /** Agency demographics as a NEMSIS DEMDataSet file (EMS managers only). */
+  app.get("/api/ems/dem.xml", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await hasPermission(prisma, request, "ems.manage"))) {
+        response.status(403).json({ ok: false, message: "Downloading the demographics file needs the EMS manage permission." });
+        return;
+      }
+      const { xml } = buildDemXml(await agencySettingsFor(prisma, tenantId));
+      response.setHeader("Content-Type", "application/xml; charset=utf-8");
+      response.setHeader("Content-Disposition", 'attachment; filename="NEMSIS-DEM.xml"');
+      response.send(xml);
+    } catch (error) {
+      sendError(response, error, "Could not build the demographics file.");
+    }
+  });
+
+  /** Builds the demographics file and checks it (XSD and national rules). Nothing is stored or sent anywhere. */
+  app.post("/api/ems/dem/validate", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await hasPermission(prisma, request, "ems.manage"))) {
+        response.status(403).json({ ok: false, message: "Checking the demographics file needs the EMS manage permission." });
+        return;
+      }
+      const { xml, problems } = buildDemXml(await agencySettingsFor(prisma, tenantId));
+      const result = await validateNemsisXml(xml, { dataset: "DEM" });
+      const issues = [...problems.map((problem) => ({ level: "warning", source: "app", element: problem.element, message: problem.message, location: "" })), ...result.issues];
+      const counts = { error: 0, warning: 0, info: 0 };
+      for (const issue of issues) counts[issue.level] += 1;
+      response.json({
+        ok: true,
+        data: {
+          valid: counts.error === 0,
+          counts,
+          skipped: result.skipped,
+          issues: issues.slice(0, MAX_VALIDATION_ISSUES),
+          truncated: issues.length > MAX_VALIDATION_ISSUES,
+          checkedAt: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      sendError(response, error, "Could not check the demographics file.");
+    }
+  });
+
   app.get("/api/ems/settings", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
@@ -830,6 +900,21 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
       response.json({ ok: true, data: { ...cleanSettings(detailsOf(row)), memberLevels: await memberLevels(prisma, tenantId) } });
     } catch (error) {
       sendError(response, error, "Could not load EMS settings.");
+    }
+  });
+
+  /** Who was on a unit at a time, from Personnel > Schedule. Read only; the chart's crew stays editable. */
+  app.get("/api/ems/schedule-crew", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const unitId = text(request.query?.unit, 100);
+      const at = text(request.query?.at, 40);
+      if (!unitId || !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(at)) throw new PublicError("Pick a unit and a dispatch time first.");
+      const levels = await memberLevels(prisma, tenantId);
+      response.json({ ok: true, data: await scheduleCrew(prisma, tenantId, { unitId, at, levels }) });
+    } catch (error) {
+      sendError(response, error, "Could not read the schedule.");
     }
   });
 

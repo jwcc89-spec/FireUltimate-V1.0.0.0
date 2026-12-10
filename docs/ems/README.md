@@ -57,3 +57,11 @@ All NEMSIS and IDPH emails are logged in `correspondence.md`.
 - `server/modules/emsIllinois.mjs`. For Illinois departments (EMS Settings state IL) the export adds the custom element "Illinois EMS System Number" (eCustomConfiguration in the Header, eCustomResults in each record, value = the EMS System picked on EMS Settings > Agency) and sends each unit's **IDPH Vehicle #** (EMS Settings > Units) as eResponse.13. eResponse.01 always comes from settings. A blank ePatient.25 Sex is already sent as Not Recorded (the IDPH memo allows it).
 - The File Check adds app messages for Fatal settings problems (agency ID not on the IDPH list, Agency Number different from the IDPH Agency ID, no EMS System) and units with no valid IDPH vehicle number. Fatal Schematron results start with "Fatal (IDPH rejects the whole file)".
 - The Illinois Schematron is now `illinois/IL_v3.5.1_FireUltimate.sch`, a working copy of the 3.5.0 file changed to match the 3.5.1 list. Differences and notes for IDPH: `illinois/rules-3.5.1-vs-3.5.0.md`.
+
+## Stage 5 (2026-12-10)
+- `node scripts/ems/build-nemsis-elements-xsd.mjs` builds `src/ems/nemsisElementsXsd.generated.ts` from the local XSDs (no network). `nemsisElement()` uses the web dictionary first, then this one.
+- Repeating groups are edited as cards (`src/pages/ems/EmsRowGroups.tsx`, `EmsRowGroup` in `emsForm.ts`); rows may hold rows up to three levels (labs > images > waveform file).
+- Old flat protocols, other-agency and crew-safety answers move into rows on load (`migrateFlatRows`).
+- Files attach as base64 (250 KB each) and export without the `data:` prefix.
+- Crew from the schedule: `GET /api/ems/schedule-crew?unit=&at=` (`server/modules/emsScheduleCrew.mjs`). Read only; same day rules as Personnel > Schedule.
+- Coverage: `npx tsx scripts/ems/build-field-map.mts` (EMS 396 used, 380 on the chart, 16 automatic, 0 missing).

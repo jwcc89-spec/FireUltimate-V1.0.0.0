@@ -6,7 +6,11 @@ export const EMS_STATUSES = ["Draft", "In Review", "Locked"] as const;
 export type EmsStatus = (typeof EMS_STATUSES)[number];
 
 export type EmsScalar = string | number | boolean;
-export type EmsRow = Record<string, EmsScalar | EmsScalar[]> & { id: string };
+/** One row of a repeating group. A row can hold groups of its own (a lab result row holds imaging rows). */
+export interface EmsRow {
+  id: string;
+  [key: string]: EmsScalar | EmsScalar[] | EmsRow[];
+}
 export type EmsValue = EmsScalar | EmsScalar[] | EmsRow[];
 export type EmsPayload = Record<string, EmsValue>;
 
@@ -128,6 +132,16 @@ export const searchEmsPatients = (input: { lastName: string; firstName?: string;
   if (input.exclude) query.set("exclude", input.exclude);
   return apiJson<EmsPatientMatch[]>(`/api/ems/patients?${query.toString()}`);
 };
+export interface EmsScheduleCrew {
+  found: boolean;
+  unitId: string;
+  shiftType: string;
+  dateKey: string;
+  people: Array<{ name: string; level: string }>;
+}
+/** Who Personnel > Schedule shows on this unit at this time (`at` is local, like 2026-12-10T09:30). */
+export const getEmsScheduleCrew = (unit: string, at: string) =>
+  apiJson<EmsScheduleCrew>(`/api/ems/schedule-crew?${new URLSearchParams({ unit, at }).toString()}`);
 export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
 export const getAllEmsLists = () => apiJson<EmsLists>("/api/ems/lists?all=1");
 export type EmsListItemInput = Pick<EmsListItem, "listKey" | "label" | "code" | "levels" | "details" | "enabled" | "sortOrder">;
@@ -169,6 +183,23 @@ export interface NemsisCheckResult {
 }
 /** Builds this report's NEMSIS file on the server and checks it. Nothing is stored or sent anywhere. */
 export const checkEmsReportNemsis = (id: string) => apiJson<NemsisCheckResult>(`${reportUrl(id)}/validate`, send("POST", {}));
+
+/** Downloads the agency demographics (DEM) file built from the saved settings. */
+export async function downloadDemXml(): Promise<void> {
+  const response = await fetch("/api/ems/dem.xml");
+  if (!response.ok) {
+    const json = (await response.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(json?.message ?? `Request failed (${response.status}).`);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "NEMSIS-DEM.xml";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/** Builds the demographics file from the saved settings and checks it (file format and national rules). Nothing is stored or sent. */
+export const checkDemNemsis = () => apiJson<NemsisCheckResult>("/api/ems/dem/validate", send("POST", {}));
 
 export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/settings");
 export const saveEmsSettings = (settings: EmsAgencySettings) => apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", settings));

@@ -203,3 +203,54 @@ test("Illinois settings problems are reported before export", () => {
   assert.deepEqual(messages(CRESCENT, { "eResponse.13": "NT" }), []);
   assert.deepEqual(messages({ ...CRESCENT, agencyState: "IN", units: [] }), []);
 });
+
+test("Stage 5 groups export in XSD order: devices, labs (nested), other agencies, protocols, outcome, crew safety, attachments", async () => {
+  const picture = "data:image/png;base64,iVBORw0KGgo=";
+  // Mandatory elements cannot be Not Recorded, so take real values for them from a test case.
+  const full = payloadFrom(readFileSync(new URL(`../../docs/ems/nemsis-pretesting/xml/full/${CASES[0]}`, import.meta.url), "utf8")).payload;
+  const mandatory = {};
+  for (const key of ["eResponse.05", "eResponse.07", "eResponse.13", "eResponse.14", "eResponse.23", "eDispatch.01", "eTimes.03", "eTimes.13", "eDisposition.27"]) {
+    mandatory[key] = full[key];
+  }
+  const payload = {
+    ...mandatory,
+    "eScene.ResponderGroup": [
+      { id: "a1", "eScene.02": "Kankakee Sheriff", "eScene.03": "IL-LE-1", "eScene.04": "2704009", "eScene.24": "9923001", "eScene.25": "2725005" },
+      { id: "a2", "eScene.02": "Hazmat Team", "eScene.04": "2704007", "eScene.25": "2725005" },
+    ],
+    "eDevice.DeviceGroup": [{ id: "d1", "eDevice.01": "SN-1234", "eDevice.03": ["4103001", "4103005"], "eDevice.04": "png", "eDevice.05": picture, "eDevice.06": "4106007" }],
+    "eLabs.LabGroup": [
+      {
+        id: "l1",
+        "eLabs.01": "2026-12-10T09:00:00",
+        "eLabs.02": "9923001",
+        "eLabs.LabResultGroup": [{ id: "r1", "eLabs.03": "3403001", "eLabs.04": "5.1" }],
+        "eLabs.LabImageGroup": [{ id: "i1", "eLabs.05": "3405011", "eLabs.WaveformGraphicGroup": [{ id: "w1", "eLabs.07": "png", "eLabs.08": picture }] }],
+      },
+    ],
+    "eProtocols.ProtocolGroup": [
+      { id: "p1", "eProtocols.01": "9914001", "eProtocols.02": "3602003" },
+      { id: "p2", "eProtocols.01": "9914003", "eProtocols.02": "3602003" },
+    ],
+    "eOther.EMSCrewMemberGroup": [{ id: "c1", "eOther.04": "1001", "eOther.03": ["4503001", "4503003"], "eOther.05": "9923001" }],
+    "eOther.FileGroup": [{ id: "f1", "eOther.09": "4509013", "eOther.10": "png", "eOther.11": picture, "eOther.22": "face-sheet.png" }],
+    "eOutcome.EmergencyDepartmentProceduresGroup": [{ id: "e1", "eOutcome.09": "0BH17EZ", "eOutcome.19": "2026-12-10T10:00:00" }],
+    "eOutcome.10": ["J18.9", "J96.00"],
+    "ePatient.19": ["a@example.com", "b@example.com"],
+    "eExam.AssessmentGroup": [],
+    "eExam.23": ["3523005"],
+    "eExam.22": "3522001",
+  };
+  const xml = buildNemsisXml({ id: "r1", tenantId: "t1", reportNumber: "26-0001" }, payload, { agencyStateId: "1234", agencyNumber: "1234", agencyState: "IL" });
+  assert.equal((xml.match(/<eScene\.ResponderGroup>/g) ?? []).length, 2);
+  assert.equal((xml.match(/<eProtocols\.ProtocolGroup>/g) ?? []).length, 2);
+  assert.match(xml, /<eDevice\.DeviceGroup>\s*<eDevice\.01>SN-1234<\/eDevice\.01>/);
+  assert.match(xml, /<eDevice\.05>iVBORw0KGgo=<\/eDevice\.05>/, "a file is written as base64 only, without the data: prefix");
+  assert.match(xml, /<eLabs\.LabGroup>[\s\S]*<eLabs\.LabResultGroup>[\s\S]*<eLabs\.LabImageGroup>[\s\S]*<eLabs\.WaveformGraphicGroup>[\s\S]*<eLabs\.08>iVBORw0KGgo=<\/eLabs\.08>/);
+  assert.match(xml, /<eOutcome\.10>J18\.9<\/eOutcome\.10>\s*<eOutcome\.10>J96\.00<\/eOutcome\.10>/);
+  assert.match(xml, /<ePatient\.19>a@example\.com<\/ePatient\.19>\s*<ePatient\.19>b@example\.com<\/ePatient\.19>/);
+  assert.match(xml, /<eOutcome\.01 xsi:nil="true" NV="7701003"\/>/, "hospital results left blank are sent as Not Recorded");
+  const result = await validateNemsisXml(xml, { illinois: false });
+  const xsd = result.issues.filter((issue) => issue.source === "xsd");
+  assert.deepEqual(xsd, [], JSON.stringify(xsd.slice(0, 5)));
+});

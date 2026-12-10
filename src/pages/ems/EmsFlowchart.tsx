@@ -9,6 +9,8 @@ import {
   VITALS_GROUP,
   asList,
   asText,
+  fieldOptions,
+  optionLabel,
   rowsOf,
   type EmsFieldDef,
 } from "../../ems/emsForm";
@@ -30,6 +32,8 @@ const MEDICATION_FIELDS: EmsFieldDef[] = [
   { key: "eMedications.07", label: "Response" },
   { key: "eMedications.08", label: "Complications", kind: "multi" },
   { key: "eMedications.09", label: "Given By", kind: "crew" },
+  { key: "eMedications.10", label: "Role / Type of Person Giving It" },
+  { key: "eMedications.13", label: "Given by Another Unit" },
   { key: "eMedications.11", label: "Authorization" },
   { key: "eMedications.12", label: "Authorizing Physician", applies: (row) => asText(row["eMedications.11"]) === "9918001" },
 ];
@@ -46,6 +50,8 @@ const PROCEDURE_FIELDS: EmsFieldDef[] = [
   { key: "eProcedures.08", label: "Response" },
   { key: "eProcedures.07", label: "Complications", kind: "multi" },
   { key: "eProcedures.09", label: "Performed By", kind: "crew" },
+  { key: "eProcedures.10", label: "Role / Type of Person Performing It" },
+  { key: "eProcedures.15", label: "Performed by Another Unit" },
   { key: "eProcedures.11", label: "Authorization" },
 ];
 
@@ -56,6 +62,15 @@ function primaryCrewName(context: EmsFieldContext): string {
   const crew = rowsOf(context.payload, "eCrew.CrewGroup");
   const primary = crew.find((row) => asList(row["eCrew.03"]).includes("2403011")) ?? crew[0];
   return primary ? asText(primary["eCrew.01"]) : "";
+}
+
+/** The caregiver level code (eMedications.10 / eProcedures.10) matching a crew member's level on the Personnel list, or "". */
+function caregiverLevelFor(context: EmsFieldContext, name: string, key: string): string {
+  const member = rowsOf(context.payload, "eCrew.CrewGroup").find((row) => asText(row["eCrew.01"]) === name);
+  const level = asText(member?.["eCrew.02"]);
+  if (!level) return "";
+  const label = optionLabel("eCrew.02", level);
+  return fieldOptions({ key }).find((option) => option.label === label)?.value ?? "";
 }
 
 /** Adds one row per picked item (or one blank "Other" row), timed now and given by the primary caregiver. Returns the new ids. */
@@ -69,6 +84,9 @@ function addTreatments(context: EmsFieldContext, kind: TreatmentKind, items: (Em
     [isMed ? "eMedications.03" : "eProcedures.03"]: item?.code ?? "",
     [isMed ? "eMedications.02" : "eProcedures.02"]: "9923001",
     ...(by ? { [isMed ? "eMedications.09" : "eProcedures.09"]: by } : {}),
+    ...(by && caregiverLevelFor(context, by, isMed ? "eMedications.10" : "eProcedures.10")
+      ? { [isMed ? "eMedications.10" : "eProcedures.10"]: caregiverLevelFor(context, by, isMed ? "eMedications.10" : "eProcedures.10") }
+      : {}),
     [isMed ? "eMedications.11" : "eProcedures.11"]: "9918005",
   }) as EmsRow);
   context.patch({ [groupKeyOf(kind)]: [...rowsOf(context.payload, groupKeyOf(kind)), ...rows] });

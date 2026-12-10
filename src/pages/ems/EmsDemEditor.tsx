@@ -1,5 +1,8 @@
-import { useId, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { CheckCircle2, ChevronDown, ChevronRight, Download, Plus, Trash2 } from "lucide-react";
+import { checkDemNemsis, downloadDemXml, type NemsisCheckResult, type NemsisIssue } from "../../api/ems";
+import type { DemImporter } from "../../ems/demImport";
+import { errorText } from "../maintenance/maintenanceUtils";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import {
   DEM_SECTIONS,
@@ -103,6 +106,43 @@ function Choice({
   );
 }
 
+/** Grey placeholder text for any field with a required format or range. */
+function placeholderFor(node: DemNode): string | undefined {
+  switch (node.t) {
+    case "ANSICountyCode":
+      return "5-digit county FIPS code (e.g. 17091)";
+    case "CensusTracts":
+      return "11-digit census tract (e.g. 17091010100)";
+    case "ZIP":
+      return "5-digit ZIP (e.g. 60901 or 60901-1234)";
+    case "PhoneNumber":
+      return "555-555-1234";
+    case "EmailAddress":
+      return "name@example.com";
+    case "GPSLocation":
+      return "lat,lon (e.g. 41.120,-87.861)";
+    case "USNG":
+      return "USNG grid (e.g. 16TDM2800052000)";
+    case "NationalRegistryNumber":
+      return "Letter + letter/digit + 6 digits (e.g. E1234567)";
+    case "VehicleIdentificationNumber":
+      return "17-character VIN";
+    case "Year":
+      return "4-digit year (e.g. 2026)";
+    case "CityGnisCode":
+      return "City name";
+    case "snomed":
+      return "SNOMED code (6–18 digits)";
+    case "Medication":
+      return "RxNorm code (2–9 characters)";
+    case "NationalProviderIdentifier":
+      return "10-digit NPI";
+    default:
+      if (node.v1 !== undefined && node.v2 !== undefined && node.t !== "DateType") return `Number (${node.v1}–${node.v2})`;
+      return undefined;
+  }
+}
+
 function Entry({ id, node, value, onChange, attribute }: { id: string; node: DemNode; value: string; onChange: (next: string) => void; attribute?: { n: string; o?: [string, string][] } }) {
   const options = optionsFor(node, attribute);
   if (attribute) {
@@ -119,7 +159,7 @@ function Entry({ id, node, value, onChange, attribute }: { id: string; node: Dem
       inputMode={numeric ? "numeric" : undefined}
       value={value}
       maxLength={node.l2 ?? 255}
-      placeholder={node.t === "CityGnisCode" ? "City name" : node.t === "PhoneNumber" ? "555-555-1234" : node.t === "ZIP" ? "12345" : undefined}
+      placeholder={placeholderFor(node)}
       onChange={(event) => onChange(event.target.value)}
     />
   );
@@ -180,11 +220,17 @@ function Leaf({ node, instance, onChange, locked }: { node: DemNode; instance: D
   };
 
   const usage = node.u ?? "";
+  const isRequired = usage === "Mandatory" || node.min > 0;
+  const filledValid =
+    locked !== undefined
+      ? Boolean(locked.trim())
+      : values.some((value) => Boolean(value.trim())) && values.every((value) => !valueProblem(node, value));
   return (
-    <div className={`ems-dem-field${node.min > 0 ? " ems-dem-required" : ""}`}>
+    <div data-dem-element={node.n} className={`ems-dem-field${node.min > 0 ? " ems-dem-required" : ""}`}>
       <label htmlFor={`${baseId}-0`} title={node.def}>
-        {node.name ?? node.n} <span className="ems-dem-id">({node.n})</span>
-        {usage === "Mandatory" || node.min > 0 ? <span className="ems-dem-usage ems-dem-usage-required">Required</span> : usage === "Required" ? <span className="ems-dem-usage">Needed by NEMSIS</span> : null}
+        <span>{node.name ?? node.n}</span>
+        <span className="ems-dem-id">({node.n})</span>
+        {isRequired && !filledValid ? <span className="ems-dem-required-text">Required</span> : null}
       </label>
       {locked === undefined && many && attributes.length === 0 && node.o && node.o.length > 0 ? (
         <MultiPick node={node} options={node.o} value={read(node.n).filter(Boolean)} onChange={(next) => onChange({ ...instance, v: { ...instance.v, [node.n]: next } })} />
@@ -230,8 +276,21 @@ function Leaf({ node, instance, onChange, locked }: { node: DemNode; instance: D
   );
 }
 
-/** First filled text value in an entry, for the card title. */
+/** First filled text value in an entry (including nested sub-groups), for the collapsed card title. */
 function summaryOf(nodes: DemNode[], instance: DemInstance): string {
+  const nameGroup = instance.g["dPersonnel.NameGroup"]?.[0];
+  if (nameGroup) {
+    const full = `${String(nameGroup.v["dPersonnel.02"] ?? "").trim()} ${String(nameGroup.v["dPersonnel.01"] ?? "").trim()}`.trim();
+    if (full) return full;
+  }
+  const locationTypeNode = nodes.find((node) => node.n === "dLocation.01");
+  if (locationTypeNode) {
+    const typeCode = String(instance.v["dLocation.01"] ?? "").trim();
+    const typeLabel = typeCode ? (optionsFor(locationTypeNode)?.find(([code]) => code === typeCode)?.[1] ?? typeCode) : "";
+    const locationName = String(instance.v["dLocation.02"] ?? "").trim();
+    const parts = [typeLabel, locationName].filter(Boolean);
+    if (parts.length) return parts.join(" — ");
+  }
   for (const node of nodes) {
     if (node.k) continue;
     const raw = instance.v[node.n];
@@ -240,10 +299,88 @@ function summaryOf(nodes: DemNode[], instance: DemInstance): string {
     const options = optionsFor(node);
     return options?.find(([code]) => code === value)?.[1] ?? value;
   }
+  for (const node of nodes) {
+    if (!node.k) continue;
+    const firstChild = instance.g[node.n]?.[0];
+    if (!firstChild) continue;
+    const nested = summaryOf(node.k, firstChild);
+    if (nested) return nested;
+  }
   return "";
 }
 
-function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instance: DemInstance; onChange: (next: DemInstance) => void; locked: LockedDemValues }) {
+type FocusTarget = { element: string; seq: number } | null;
+
+function containsElement(nodes: DemNode[], target: string): boolean {
+  for (const node of nodes) {
+    if (node.n === target) return true;
+    if (node.k && containsElement(node.k, target)) return true;
+  }
+  return false;
+}
+
+/** Collapsible repeating group card: starts collapsed so long lists (vehicles, stations, personnel) are easy to scan and remove. */
+function GroupCard({
+  label,
+  index,
+  summary,
+  nodes,
+  entry,
+  locked,
+  focusTarget,
+  onChange,
+  onRemove,
+}: {
+  label: string;
+  index: number;
+  summary: string;
+  nodes: DemNode[];
+  entry: DemInstance;
+  locked: LockedDemValues;
+  focusTarget: FocusTarget;
+  onChange: (next: DemInstance) => void;
+  onRemove: () => void;
+}) {
+  const [manualOpen, setManualOpen] = useState<{ seq: number; value: boolean }>({ seq: -1, value: false });
+  const targetSeq = focusTarget && containsElement(nodes, focusTarget.element) ? focusTarget.seq : -1;
+  const open = targetSeq !== -1 && manualOpen.seq !== targetSeq ? true : manualOpen.value;
+  const title = `${label} ${index + 1}${summary ? ` — ${summary}` : ""}`;
+  return (
+    <div className="ems-dem-card">
+      <div className="ems-dem-card-header">
+        <button type="button" className="ems-dem-card-toggle" aria-expanded={open} onClick={() => setManualOpen({ seq: targetSeq, value: !open })}>
+          {open ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+          <span>{title}</span>
+        </button>
+        <button type="button" className="link-button maintenance-icon-button ems-dem-card-remove" onClick={onRemove}>
+          <Trash2 size={14} aria-hidden="true" /> Remove {label} {index + 1}
+        </button>
+      </div>
+      {open ? (
+        <div className="ems-dem-card-body">
+          <Nodes nodes={nodes} instance={entry} locked={locked} focusTarget={focusTarget} onChange={onChange} />
+          <button type="button" className="link-button maintenance-icon-button" onClick={onRemove}>
+            <Trash2 size={14} aria-hidden="true" /> Remove {label} {index + 1}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Nodes({
+  nodes,
+  instance,
+  onChange,
+  locked,
+  focusTarget,
+}: {
+  nodes: DemNode[];
+  instance: DemInstance;
+  onChange: (next: DemInstance) => void;
+  locked: LockedDemValues;
+  focusTarget: FocusTarget;
+}) {
   return (
     <>
       {nodes.map((node) => {
@@ -254,30 +391,32 @@ function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instan
         if (!repeatsNode(node)) {
           const entry = entries[0] ?? emptyInstance();
           return (
-            <fieldset key={node.n} className="ems-dem-group">
+            <fieldset key={node.n} data-dem-element={node.n} className="ems-dem-group">
               <legend>{label}</legend>
-              <Nodes nodes={node.k} instance={entry} locked={locked} onChange={(next) => setEntries([next])} />
+              <Nodes nodes={node.k} instance={entry} locked={locked} focusTarget={focusTarget} onChange={(next) => setEntries([next])} />
             </fieldset>
           );
         }
         return (
-          <div key={node.n} className="ems-dem-groups">
+          <div key={node.n} data-dem-element={node.n} className="ems-dem-groups">
             <h3>
               {label}
-              {node.min > 0 ? <span className="ems-dem-usage ems-dem-usage-required">At least one required</span> : null}
+              {node.min > 0 && entries.length === 0 ? <span className="ems-dem-required-text">At least one required</span> : null}
             </h3>
             {node.def ? <p className="field-hint">{node.def}</p> : null}
             {entries.map((entry, index) => (
-              <fieldset key={entry.id ?? index} className="ems-dem-group">
-                <legend>
-                  {label} {index + 1}
-                  {summaryOf(node.k ?? [], entry) ? ` — ${summaryOf(node.k ?? [], entry)}` : ""}
-                </legend>
-                <Nodes nodes={node.k ?? []} instance={entry} locked={locked} onChange={(next) => setEntries(entries.map((existing, position) => (position === index ? next : existing)))} />
-                <button type="button" className="link-button maintenance-icon-button" onClick={() => setEntries(entries.filter((_, position) => position !== index))}>
-                  <Trash2 size={14} aria-hidden="true" /> Remove {label} {index + 1}
-                </button>
-              </fieldset>
+              <GroupCard
+                key={entry.id ?? index}
+                label={label}
+                index={index}
+                summary={summaryOf(node.k ?? [], entry)}
+                nodes={node.k ?? []}
+                entry={entry}
+                locked={locked}
+                focusTarget={focusTarget}
+                onChange={(next) => setEntries(entries.map((existing, position) => (position === index ? next : existing)))}
+                onRemove={() => setEntries(entries.filter((_, position) => position !== index))}
+              />
             ))}
             <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => setEntries([...entries, emptyInstance()])}>
               <Plus size={14} aria-hidden="true" /> Add {label}
@@ -289,17 +428,197 @@ function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instan
   );
 }
 
+const SOURCE_LABEL: Record<NemsisIssue["source"], string> = {
+  xsd: "File format",
+  national: "National rule",
+  illinois: "Illinois rule",
+  pretest: "Test rule",
+  app: "FireUltimate check",
+};
+
+const ELEMENT_NAMES: Record<string, string> = (() => {
+  const names: Record<string, string> = {};
+  const walk = (nodes: DemNode[]) => {
+    for (const node of nodes) {
+      if (node.name) names[node.n] = node.name;
+      if (node.k) walk(node.k);
+    }
+  };
+  for (const section of DEM_SECTIONS) walk(section.k);
+  return names;
+})();
+
+/** "dAgency.09" or "dAgency.AgencyServiceGroup" -> "dAgency". */
+const sectionOfElement = (element: string) => /^(d[A-Za-z]+?)(?:\.|Group$)/.exec(element)?.[1] ?? "";
+
+function DemCheck({ dirty, onJump }: { dirty: boolean; onJump: (sectionId: string, element: string) => void }) {
+  const [result, setResult] = useState<NemsisCheckResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setResult(await checkDemNemsis());
+    } catch (checkError) {
+      setError(errorText(checkError, "Could not check the demographics file."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const download = async () => {
+    setError("");
+    try {
+      await downloadDemXml();
+    } catch (downloadError) {
+      setError(errorText(downloadError, "Could not download the demographics file."));
+    }
+  };
+  const groups: { level: NemsisIssue["level"]; title: string }[] = [
+    { level: "error", title: "Errors (these block a clean file)" },
+    { level: "warning", title: "Warnings" },
+    { level: "info", title: "Notes" },
+  ];
+  return (
+    <div className="ems-dem-check">
+      <div className="ems-summary-actions">
+        <button type="button" className="primary-button compact-button" disabled={busy || dirty} onClick={() => void run()}>
+          {busy ? "Checking..." : result ? "Check again" : "Check demographics file"}
+        </button>
+        <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={dirty} onClick={() => void download()}>
+          <Download size={14} aria-hidden="true" /> Download DEM file
+        </button>
+        {dirty ? <span className="field-hint">Save Settings first. The check and download use the saved data.</span> : null}
+      </div>
+      {error ? <p className="field-error">{error}</p> : null}
+      {result ? (
+        <div className="ems-nemsis-check">
+          <p className={result.valid ? "ems-all-clear" : "field-hint"}>
+            {result.valid ? <CheckCircle2 size={18} aria-hidden="true" /> : null} {result.valid ? "No errors." : `${result.counts.error} error${result.counts.error === 1 ? "" : "s"}.`}{" "}
+            {result.counts.warning} warning{result.counts.warning === 1 ? "" : "s"}.
+            {result.skipped.length > 0 ? ` Skipped: ${result.skipped.join(", ")} (fix the file format errors first).` : ""}
+          </p>
+          {groups.map(({ level, title }) => {
+            const items = result.issues.filter((issue) => issue.level === level);
+            if (items.length === 0) return null;
+            return (
+              <div key={level} className="ems-missing-section">
+                <h4>
+                  {title} <small>{items.length}</small>
+                </h4>
+                <ul>
+                  {items.map((issue, index) => {
+                    const sectionId = sectionOfElement(issue.element);
+                    const target = DEM_SECTIONS.some((section) => section.id === sectionId) ? sectionId : "";
+                    const body = (
+                      <span>
+                        <strong>{issue.element ? `${issue.element}${ELEMENT_NAMES[issue.element] ? ` ${ELEMENT_NAMES[issue.element]}` : ""}` : "Demographics file"}</strong>
+                        <small className="ems-nemsis-source"> {SOURCE_LABEL[issue.source]}</small>
+                        <br />
+                        {issue.message}
+                      </span>
+                    );
+                    return (
+                      <li key={`${issue.source}-${issue.element}-${index}`}>
+                        {target ? (
+                          <button type="button" onClick={() => onJump(target, issue.element)}>
+                            {body}
+                            <ChevronRight size={14} aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <div className="ems-nemsis-issue">{body}</div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+          {result.truncated ? <p className="field-hint">Only the first {result.issues.length} results are shown.</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** "Import from Apparatus (3 new)": adds entries that are not already in the list. */
+function ImportBar({ importer, instance, onChange }: { importer: DemImporter; instance: DemInstance; onChange: (next: DemInstance) => void }) {
+  const existing = instance.g[importer.groupName] ?? [];
+  const known = new Set(existing.map(importer.keyOf));
+  const fresh = importer.entries.filter((candidate) => candidate.key && !known.has(candidate.key));
+  const [done, setDone] = useState("");
+  return (
+    <div className="ems-dem-import">
+      <button
+        type="button"
+        className="secondary-button compact-button maintenance-icon-button"
+        disabled={fresh.length === 0}
+        onClick={() => {
+          onChange({ ...instance, g: { ...instance.g, [importer.groupName]: [...existing, ...fresh.map((candidate) => candidate.instance)] } });
+          setDone(`Added ${fresh.length}. Review them, then Save Settings.`);
+        }}
+      >
+        <Plus size={14} aria-hidden="true" /> Import from {importer.source} ({fresh.length} new)
+      </button>
+      <span className="field-hint">
+        {done || (fresh.length ? `Adds: ${fresh.slice(0, 6).map((candidate) => candidate.label).join(", ")}${fresh.length > 6 ? ", …" : ""}. Existing entries are never changed.` : `Everything in ${importer.source} is already here.`)}
+      </span>
+    </div>
+  );
+}
+
 /** EMS Settings > Demographics: the NEMSIS DEM elements, one tab per section, generated from the official XSDs. */
-export function EmsDemEditor({ dem, onChange, locked }: { dem: DemData; onChange: (next: DemData) => void; locked: LockedDemValues }) {
+export function EmsDemEditor({
+  dem,
+  onChange,
+  locked,
+  importers,
+  dirty,
+}: {
+  dem: DemData;
+  onChange: (next: DemData) => void;
+  locked: LockedDemValues;
+  importers: Record<string, DemImporter | undefined>;
+  dirty: boolean;
+}) {
   const [sectionId, setSectionId] = useState(DEM_SECTIONS[0]?.id ?? "dAgency");
+  const [focusTarget, setFocusTarget] = useState<FocusTarget>(null);
   const section = DEM_SECTIONS.find((entry) => entry.id === sectionId) ?? DEM_SECTIONS[0];
   const instance = dem[section.id] ?? emptyInstance();
+  const importer = useMemo(() => importers[section.id], [importers, section.id]);
+
+  useEffect(() => {
+    if (!focusTarget?.element) return;
+    const selector = `[data-dem-element="${CSS.escape(focusTarget.element)}"]`;
+    let timer = 0;
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        const target = document.querySelector<HTMLElement>(selector);
+        if (!target) return;
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        const input = target.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled]), button:not([disabled])");
+        input?.focus({ preventScroll: true });
+      }, 40);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [focusTarget, sectionId]);
 
   return (
     <div className="ems-settings-panel ems-settings-form ems-dem">
       <p className="field-hint">
-        Your agency's demographic record (NEMSIS DEM), sent to the state with the charts. Fields marked Required must be filled before the file passes. The name, state ID and agency number come from the Agency tab.
+        Your agency's demographic record (NEMSIS DEM), sent to the state with the charts. Fields marked required must be filled before the file passes. The name, state ID and agency number come from the Agency tab.
       </p>
+      <DemCheck
+        dirty={dirty}
+        onJump={(targetSection, element) => {
+          setSectionId(targetSection);
+          setFocusTarget({ element, seq: Date.now() });
+        }}
+      />
       <nav className="ems-dem-sections" aria-label="Demographic sections">
         {DEM_SECTIONS.map((entry) => {
           const missing = countMissing(entry.k, dem[entry.id], locked);
@@ -313,8 +632,9 @@ export function EmsDemEditor({ dem, onChange, locked }: { dem: DemData; onChange
         })}
       </nav>
       {section.def ? <p className="field-hint">{section.def}</p> : null}
+      {importer ? <ImportBar importer={importer} instance={instance} onChange={(next) => onChange({ ...dem, [section.id]: next })} /> : null}
       <div className="ems-dem-body">
-        <Nodes nodes={section.k} instance={instance} locked={locked} onChange={(next) => onChange({ ...dem, [section.id]: next })} />
+        <Nodes nodes={section.k} instance={instance} locked={locked} focusTarget={focusTarget} onChange={(next) => onChange({ ...dem, [section.id]: next })} />
       </div>
     </div>
   );

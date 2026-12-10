@@ -3,8 +3,7 @@
  * Run: npx tsx scripts/ems/build-field-map.mts
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { CREW_GROUP, EMS_SECTIONS, HOME_MEDS_GROUP } from "../../src/ems/emsForm";
-import { NEMSIS_ELEMENTS } from "../../src/ems/nemsisElements.generated";
+import { CREW_GROUP, EMS_SECTIONS, HOME_MEDS_GROUP, nemsisElement, type EmsRowGroup } from "../../src/ems/emsForm";
 
 interface IllinoisElement {
   id: string;
@@ -20,16 +19,52 @@ const tableFields: Record<string, string[]> = {
   homeMeds: ["eHistory.12", "eHistory.13", "eHistory.14", "eHistory.15"],
 };
 const where = new Map<string, string>();
+/** Every element key a repeating-row group edits (its own fields and its nested groups'). */
+function rowGroupKeys(def: EmsRowGroup): string[] {
+  return [...def.fields.map((field) => field.key), ...(def.children ?? []).flatMap(rowGroupKeys)];
+}
 for (const section of EMS_SECTIONS) {
   for (const group of section.groups) {
-    for (const field of group.fields ?? []) where.set(field.key, `${section.label} > ${group.label}`);
-    for (const key of group.table ? tableFields[group.table] : []) where.set(key, `${section.label} > ${group.label}`);
+    const place = `${section.label} > ${group.label}`;
+    for (const field of group.fields ?? []) where.set(field.key, place);
+    for (const key of group.table ? tableFields[group.table] : []) where.set(key, place);
+    // Exam regions (Assessments tab) keep their keys on group.exam, not in group.fields.
+    if (group.exam) {
+      where.set(group.exam.key, place);
+      if (group.exam.locationKey) where.set(group.exam.locationKey, place);
+    }
+    if (group.rowGroup) for (const key of rowGroupKeys(group.rowGroup)) where.set(key, place);
   }
 }
 where.set("eRecord.01", "Set by the server (report number)");
 where.set("eResponse.01", "Planned: filled from EMS Settings (E7)");
 where.set("eResponse.02", "Planned: filled from EMS Settings (E7)");
 where.set("eResponse.05", "Incident > Response (defaults to 911 Response when started from an incident)");
+
+/**
+ * Elements captured by row editors and special screens (vitals, medications, procedures, signatures, settings) are not
+ * in EMS_SECTIONS field lists, so scan the source files for quoted element ids ("eVitals.06"). First match wins.
+ * EmsReview / EmsSummaries only display values and add no ids that are not already here.
+ */
+const SCREEN_FILES: { file: string; place: string }[] = [
+  { file: "src/pages/ems/EmsVitalsEditor.tsx", place: "Vitals editor" },
+  { file: "src/pages/ems/EmsFlowchart.tsx", place: "Flowchart (medications / procedures / events)" },
+  { file: "src/pages/ems/EmsSignatures.tsx", place: "Signatures" },
+  { file: "src/pages/ems/EmsSettingsPage.tsx", place: "EMS Settings" },
+  { file: "src/pages/ems/EmsForms.tsx", place: "Forms (EmsForms)" },
+  { file: "src/pages/ems/EmsPanels.tsx", place: "Clinical panels (EmsPanels)" },
+  { file: "src/pages/ems/EmsFields.tsx", place: "Field widgets (EmsFields)" },
+  { file: "src/ems/emsClinical.ts", place: "Calculated or defaulted in the chart (emsClinical)" },
+];
+const screenPlace = new Map<string, string>([
+  ["dAgency.01", "EMS Settings (IDPH Agency ID)"],
+  ["dAgency.02", "EMS Settings (Agency Number)"],
+]);
+for (const screen of SCREEN_FILES) {
+  for (const match of readFileSync(screen.file, "utf8").matchAll(/"([de][A-Za-z]*\.\d+)"/g)) {
+    if (!screenPlace.has(match[1])) screenPlace.set(match[1], screen.place);
+  }
+}
 
 const planned: Record<string, string> = {
   dAgency: "E7 (EMS Settings page)",
@@ -58,12 +93,12 @@ const planned: Record<string, string> = {
 
 const rows = illinois.elements.map((element) => {
   const prefix = element.id.split(".")[0];
-  const placed = where.get(element.id);
-  const national = NEMSIS_ELEMENTS[element.id]?.usage ?? "";
+  const placed = where.get(element.id) ?? screenPlace.get(element.id);
+  const national = nemsisElement(element.id)?.usage ?? "";
   const usage = element.usage || "Added by IDPH memo 2026-06-03";
   return `| ${element.id} | ${element.name.replace(/\|/g, "/")} | ${usage} | ${national} | ${placed ?? `Planned: ${planned[prefix] ?? "Later"}`} |`;
 });
-const built = illinois.elements.filter((element) => where.has(element.id) && !where.get(element.id)?.startsWith("Planned")).length;
+const built = illinois.elements.filter((element) => where.has(element.id) || screenPlace.has(element.id)).length;
 
 const extras = [...where.keys()]
   .filter((key) => !illinois.elements.some((element) => element.id === key) && !key.startsWith("custom."))
@@ -86,7 +121,7 @@ ${rows.join("\n")}
 
 ## Also on the form (not on the Illinois list)
 
-${extras.map((key) => `- ${key} ${NEMSIS_ELEMENTS[key]?.name ?? ""} — ${where.get(key)}`).join("\n")}
+${extras.map((key) => `- ${key} ${nemsisElement(key)?.name ?? ""} — ${where.get(key)}`).join("\n")}
 `;
 
 writeFileSync("docs/ems/illinois-351-field-map.md", markdown);
@@ -113,31 +148,6 @@ for (const testCase of CASES) {
   for (const id of ids) usedBy.set(id, [...(usedBy.get(id) ?? []), testCase.label]);
 }
 
-/**
- * Elements captured by row editors and special screens (vitals, medications, procedures, signatures, settings) are not
- * in EMS_SECTIONS field lists, so scan the source files for quoted element ids ("eVitals.06"). First match wins.
- * EmsReview / EmsSummaries only display values and add no ids that are not already here.
- */
-const SCREEN_FILES: { file: string; place: string }[] = [
-  { file: "src/pages/ems/EmsVitalsEditor.tsx", place: "Vitals editor" },
-  { file: "src/pages/ems/EmsFlowchart.tsx", place: "Flowchart (medications / procedures / events)" },
-  { file: "src/pages/ems/EmsSignatures.tsx", place: "Signatures" },
-  { file: "src/pages/ems/EmsSettingsPage.tsx", place: "EMS Settings" },
-  { file: "src/pages/ems/EmsForms.tsx", place: "Forms (EmsForms)" },
-  { file: "src/pages/ems/EmsPanels.tsx", place: "Clinical panels (EmsPanels)" },
-  { file: "src/pages/ems/EmsFields.tsx", place: "Field widgets (EmsFields)" },
-  { file: "src/ems/emsClinical.ts", place: "Calculated or defaulted in the chart (emsClinical)" },
-];
-const screenPlace = new Map<string, string>([
-  ["dAgency.01", "EMS Settings (IDPH Agency ID)"],
-  ["dAgency.02", "EMS Settings (Agency Number)"],
-]);
-for (const screen of SCREEN_FILES) {
-  for (const match of readFileSync(screen.file, "utf8").matchAll(/"([de][A-Za-z]*\.\d+)"/g)) {
-    if (!screenPlace.has(match[1])) screenPlace.set(match[1], screen.place);
-  }
-}
-
 /** Elements the software writes itself (the test file says "must be auto-generated"). */
 const AUTO: Record<string, string> = {
   "eRecord.01": "Server: report number",
@@ -149,6 +159,11 @@ const AUTO: Record<string, string> = {
   "dAgency.04": "Server: from the department state",
 };
 for (const prefix of ["dRecord"]) for (const id of usedBy.keys()) if (id.startsWith(`${prefix}.`)) AUTO[id] = "Server: software info (Stage 4.2)";
+// Custom elements: the Illinois export writes the "Illinois EMS System Number" element itself (Step 3.3). The pre-test cases carry
+// their own demonstration custom elements; those are test-file content, not something a crew types (Stage 6 comparison ignores them).
+for (const id of usedBy.keys()) {
+  if (id.startsWith("eCustomConfiguration.") || id.startsWith("eCustomResults.")) AUTO[id] = "Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content";
+}
 
 /** Which plan stage fills a MISSING element. */
 function stageFor(id: string): string {
@@ -166,7 +181,7 @@ const coverage = [...usedBy.entries()]
     const auto = AUTO[id];
     const status: Status = auto ? "AUTO" : placed ? "ON FORM" : "MISSING";
     const note = status === "ON FORM" ? placed! : status === "AUTO" ? auto : `${stageFor(id)}; older plan: ${planned[id.split(".")[0]] ?? "none"}`;
-    return { id, cases, status, note, name: NEMSIS_ELEMENTS[id]?.name ?? "(not in dictionary)", illinois: illinoisUsage.get(id) ?? "" };
+    return { id, cases, status, note, name: nemsisElement(id)?.name ?? "(not in dictionary)", illinois: illinoisUsage.get(id) ?? "" };
   })
   .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
 
