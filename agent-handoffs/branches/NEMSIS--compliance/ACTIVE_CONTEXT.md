@@ -10,7 +10,7 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator
 
 ## Table views (2026-12-10, operator-approved migration)
 - Shared `ModuleTable` now has a 3-gear Configure Table dialog (show/hide + reorder columns) and a Filters dialog. Saved per member and table in new `UserTablePreference` (migration `20261210100000_add_user_table_preferences`, routes `/api/table-prefs/:tableId`, open to signed-in members). EMS "Report #" column is hidden by default. Applies to every `ModuleTable` (NERIS incidents, EMS, etc.).
-- **Staging merge waits for the operator to run `prisma migrate deploy` on the staging DB.** Without it the table falls back to the browser-only layout (no crash). Click test pending.
+- Migration applied to staging DB 2026-12-10 (33 migrations); merged to staging as `1c95819`. Click test pending.
 
 ## Tip
 - Staging tip `b1138ea` includes this branch through Stage 2.2.
