@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator click test of Stage 1.2 pending. Next: Stage 3.1 (needs storage OK).
+Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator click test of Stage 1.2 pending. Next: Stage 3.1 (needs storage OK), or new 3.3 (Illinois must-pass rules) first if operator reorders. IDPH and NEMSIS replies logged in `docs/ems/correspondence.md`.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
@@ -30,4 +30,7 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator
 ## Open decisions
 - State-data storage (3.1). Software identity (2.1 follow-up): Creator = legal business name (operator to confirm), Name = FireUltimate, Version = real release number (package.json is 0.0.0).
 - Later: migrations EmsSubmission (8.1) / EmsAccessLog (9.2), BAAs.
-- Waiting: Kelly/IDPH reply (endpoint, test credentials, 3.5.1 Illinois Schematron + StateDataSet); NEMSIS Okta/CTA vendor login. Operator uploaded `August_reminder_NEMSIS_3.5.1_memo_BV_8.13.2026.pdf` (not yet read or filed).
+- Kelly (IDPH) 2026-12-10: no vendor compliance testing required; credentials ~2 weeks before go-live → Stage 7 TAC optional for Illinois. Sent IDPH memo + 3.5.1 rules list (filed in `docs/ems/illinois/`). Draft reply to her in `docs/ems/correspondence.md` (operator sends). Crescent-Iroquois not signed yet.
+- Illinois Fatal rules: agency ID 6773 in dAgency.01/.02 and eAgency.01; custom "Illinois EMS System Number" = 0746 in every record. eResponse.13 must be 2-digit/NT/6-digit unit number (chart stores names). → Step 3.3.
+- NEMSIS vendor accounts (VSA + Okta) requested 2026-12-10 as Vendor "Fire Ultimate HQ" / Software "Fire Ultimate"; waiting.
+- Order of work (3.3/4/Illinois part of 5 before 3.1?) — operator to decide.
