@@ -72,7 +72,7 @@ const stages: StageDef[] = [
       {
         n: "1.4",
         title: "Staging click check (cifpdil)",
-        status: "Next",
+        status: "Done",
         problem: "Old Kelly rotations are not carried over.",
         why: "Kelly days are empty on staging until the slots are filled.",
         fix: "Operator fills Kelly Settings and Set Personnel Rotation for the test shift, checks the schedule Kelly row, checks Trades for Jeremy.",
@@ -89,7 +89,7 @@ const stages: StageDef[] = [
       {
         n: "2.1",
         title: "Year view on the Kelly Rotation page",
-        status: "New",
+        status: "Next",
         problem: "No whole-year picture of Kelly and vacation slots.",
         why: "Shift commanders plan the year from this sheet.",
         fix: "Pick A, B, or C Shift. 12 month columns; each shift date shows K slots (Kelly slots per shift) and V slots (Vacation row Maximum rows). Kelly from the rotation plus trades; vacation and CT from saved schedule days.",
@@ -206,7 +206,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 10, 2026 (Chicago) · Branch feature/demo-modules · Batch 1 built; staging click check next</Text>
+        <Text size="small" tone="tertiary">Updated December 10, 2026 (Chicago) · Branch feature/demo-modules · Batch 1 passed on cifpdil; Batch 2 next</Text>
         <H1>Kelly Rotation and Vacation/Kelly year view</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -218,7 +218,7 @@ export default function Plan() {
       {tab === "Start here" ? (
         <Stack gap={12}>
           <Callout tone="info" title="Next">
-            Step 1.4: operator click check of Batch 1 on cifpdil.staging. Then Batch 2 (year view, read-only). Groups Stage 10 (conversations) waits for a later session.
+            Batch 2 step 2.1: read-only Vacation/Kelly year view on the Kelly Rotation page (then 2.2: same view from Personnel &gt; Schedule). Groups Stage 10 waits unless the operator switches plans.
           </Callout>
           <Callout tone="warning" title="Hard rules">
             No schema, migration, or auth changes without approval. 24-hour time. Tenant isolation. Staging-only click checks.
