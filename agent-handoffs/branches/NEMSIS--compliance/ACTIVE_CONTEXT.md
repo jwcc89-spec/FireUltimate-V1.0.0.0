@@ -8,6 +8,10 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
 - lint/build/test if code changed → commit + push `NEMSIS/compliance` → `git fetch origin` → check out staging, `git pull --ff-only` → merge `NEMSIS/compliance` (FF if possible, else `--no-ff`) → `npm run build` if code changed → push staging → check out `NEMSIS/compliance`. Never force-push; stop and ask on conflicts in files you did not touch. No PR unless asked.
 
+## Table views (2026-12-10, operator-approved migration)
+- Shared `ModuleTable` now has a 3-gear Configure Table dialog (show/hide + reorder columns) and a Filters dialog. Saved per member and table in new `UserTablePreference` (migration `20261210100000_add_user_table_preferences`, routes `/api/table-prefs/:tableId`, open to signed-in members). EMS "Report #" column is hidden by default. Applies to every `ModuleTable` (NERIS incidents, EMS, etc.).
+- **Staging merge waits for the operator to run `prisma migrate deploy` on the staging DB.** Without it the table falls back to the browser-only layout (no crash). Click test pending.
+
 ## Tip
 - Staging tip `b1138ea` includes this branch through Stage 2.2.
 

@@ -175,7 +175,15 @@ export function EmsReportsPage() {
   }, [rows, search, filter, viewerNames]);
 
   const columns: ModuleTableColumn<EmsReportSummary>[] = [
-    { id: "number", label: "Report #", width: 110, value: (row) => row.reportNumber, render: (row) => <strong>{row.reportNumber}</strong> },
+    // Its own department counter, so it starts hidden. Turn it on in Configure Table.
+    {
+      id: "number",
+      label: "Report #",
+      width: 110,
+      defaultHidden: true,
+      value: (row) => row.reportNumber,
+      render: (row) => <strong>{row.reportNumber}</strong>,
+    },
     {
       id: "date",
       label: "Date",
