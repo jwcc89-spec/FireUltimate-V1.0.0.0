@@ -170,6 +170,23 @@ export interface NemsisCheckResult {
 /** Builds this report's NEMSIS file on the server and checks it. Nothing is stored or sent anywhere. */
 export const checkEmsReportNemsis = (id: string) => apiJson<NemsisCheckResult>(`${reportUrl(id)}/validate`, send("POST", {}));
 
+/** Downloads the agency demographics (DEM) file built from the saved settings. */
+export async function downloadDemXml(): Promise<void> {
+  const response = await fetch("/api/ems/dem.xml");
+  if (!response.ok) {
+    const json = (await response.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(json?.message ?? `Request failed (${response.status}).`);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "NEMSIS-DEM.xml";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/** Builds the demographics file from the saved settings and checks it (file format and national rules). Nothing is stored or sent. */
+export const checkDemNemsis = () => apiJson<NemsisCheckResult>("/api/ems/dem/validate", send("POST", {}));
+
 export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/settings");
 export const saveEmsSettings = (settings: EmsAgencySettings) => apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", settings));
 

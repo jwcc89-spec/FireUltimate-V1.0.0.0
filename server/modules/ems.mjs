@@ -7,6 +7,7 @@
 import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { cleanDem } from "./emsDem.mjs";
+import { buildDemXml } from "./emsDemXml.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
 import { censusAddressDetails, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
 import { illinoisProblems } from "./emsIllinois.mjs";
@@ -819,6 +820,54 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
       });
     } catch (error) {
       sendError(response, error, "Could not check the NEMSIS file.");
+    }
+  });
+
+  /** Agency demographics as a NEMSIS DEMDataSet file (EMS managers only). */
+  app.get("/api/ems/dem.xml", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await hasPermission(prisma, request, "ems.manage"))) {
+        response.status(403).json({ ok: false, message: "Downloading the demographics file needs the EMS manage permission." });
+        return;
+      }
+      const { xml } = buildDemXml(await agencySettingsFor(prisma, tenantId));
+      response.setHeader("Content-Type", "application/xml; charset=utf-8");
+      response.setHeader("Content-Disposition", 'attachment; filename="NEMSIS-DEM.xml"');
+      response.send(xml);
+    } catch (error) {
+      sendError(response, error, "Could not build the demographics file.");
+    }
+  });
+
+  /** Builds the demographics file and checks it (XSD and national rules). Nothing is stored or sent anywhere. */
+  app.post("/api/ems/dem/validate", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await hasPermission(prisma, request, "ems.manage"))) {
+        response.status(403).json({ ok: false, message: "Checking the demographics file needs the EMS manage permission." });
+        return;
+      }
+      const { xml, problems } = buildDemXml(await agencySettingsFor(prisma, tenantId));
+      const result = await validateNemsisXml(xml, { dataset: "DEM" });
+      const issues = [...problems.map((problem) => ({ level: "warning", source: "app", element: problem.element, message: problem.message, location: "" })), ...result.issues];
+      const counts = { error: 0, warning: 0, info: 0 };
+      for (const issue of issues) counts[issue.level] += 1;
+      response.json({
+        ok: true,
+        data: {
+          valid: counts.error === 0,
+          counts,
+          skipped: result.skipped,
+          issues: issues.slice(0, MAX_VALIDATION_ISSUES),
+          truncated: issues.length > MAX_VALIDATION_ISSUES,
+          checkedAt: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      sendError(response, error, "Could not check the demographics file.");
     }
   });
 

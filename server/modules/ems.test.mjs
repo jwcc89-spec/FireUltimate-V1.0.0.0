@@ -566,3 +566,21 @@ test("agency demographics save inside the department's settings, keep only real 
     await close();
   }
 });
+
+test("the demographics file downloads and checks for an EMS manager only, with that department's data", async () => {
+  const { call, close } = await startServer();
+  try {
+    await call("PUT", "/api/ems/settings", { role: "admin", body: { agencyStateId: "6773", agencyNumber: "6773", agencyName: "Crescent Fire", agencyState: "IL", dem: { dAgency: { v: { "dAgency.09": "9920001" } } } } });
+    const file = await call("GET", "/api/ems/dem.xml", { role: "admin" });
+    assert.equal(file.status, 200);
+    assert.match(String(file.text ?? file.json ?? ""), /<DEMDataSet[\s\S]*<dAgency\.03>Crescent Fire<\/dAgency\.03>[\s\S]*<dAgency\.09>9920001<\/dAgency\.09>/);
+    assert.equal((await call("GET", "/api/ems/dem.xml", { role: "member" })).status, 403);
+    const other = await call("GET", "/api/ems/dem.xml", { tenant: "tenantB", role: "admin" });
+    assert.doesNotMatch(String(other.text ?? ""), /Crescent Fire/);
+    const check = (await call("POST", "/api/ems/dem/validate", { role: "admin", body: {} })).json.data;
+    assert.equal(typeof check.valid, "boolean");
+    assert.ok(check.issues.length > 0, "an unfinished file should list what is missing");
+  } finally {
+    await close();
+  }
+});

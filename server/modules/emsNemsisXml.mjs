@@ -23,7 +23,7 @@ import { illinoisCustomConfigurationLines, illinoisCustomResults, isIllinois, ve
 const STRUCTURE = JSON.parse(readFileSync(new URL("../nemsis/emsStructure.generated.json", import.meta.url), "utf8"));
 const GNIS = JSON.parse(readFileSync(new URL("../nemsis/gnis-cities.generated.json", import.meta.url), "utf8")).states;
 const SCHEMA_VERSION = STRUCTURE.version;
-const STATE_FIPS = { IL: "17", IN: "18", WI: "55", IA: "19", MO: "29" };
+export const STATE_FIPS = { IL: "17", IN: "18", WI: "55", IA: "19", MO: "29" };
 const LOCAL_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 const TIME_ZONE = "America/Chicago";
 const NOT_RECORDED = "7701003";
