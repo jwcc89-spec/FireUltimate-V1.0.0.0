@@ -14,7 +14,7 @@ Read only:
 2) The Stage marked Next in docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx
 Do not read ACTIVE_CONTEXT_ARCHIVE.md unless you need older history.
 
-Hard rules: staging-only click tests on https://cifpdil.staging.fireultimate.app; tenant isolation; 24h time; no secrets in payloadJson; demo tenant stays.
+Hard rules: staging-only click tests on https://kankakee.staging.fireultimate.app; tenant isolation; 24h time; no secrets in payloadJson; demo tenant stays.
 
 Do: confirm branch + restate the Next stage (files, risks, schema?). Wait for “go” before edits unless this message already said to build it.
 
