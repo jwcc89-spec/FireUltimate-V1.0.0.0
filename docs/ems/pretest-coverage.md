@@ -15,10 +15,10 @@ Source: the full-version pre-test XML in `docs/ems/nemsis-pretesting/xml/full/` 
 
 | | Elements used | On form | Auto | Missing |
 | --- | --- | --- | --- | --- |
-| EMS cases (EMS-1 to EMS-5) | 396 | 254 | 7 | 135 |
-| DEM case (DEM-1 only elements) | 150 | 0 | 3 | 147 |
+| EMS cases (EMS-1 to EMS-5) | 396 | 380 | 16 | 0 |
+| DEM case (DEM-1 only elements) | 150 | 1 | 3 | 146 |
 
-Missing elements that Illinois collects (any usage, from `illinois-351-elements.json`): EMS 20, DEM 0. Filter the tables below on the Illinois column to see which.
+Missing elements that Illinois collects (any usage, from `illinois-351-elements.json`): EMS 0, DEM 0. Filter the tables below on the Illinois column to see which.
 
 Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file (Header) and are counted with the EMS cases.
 
@@ -27,38 +27,38 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | Section | Used | On form | Auto | Missing |
 | --- | --- | --- | --- | --- |
 | dAgency | 3 | 2 | 1 | 0 |
-| eAirway | 8 | 6 | 0 | 2 |
+| eAirway | 8 | 8 | 0 | 0 |
 | eArrest | 18 | 18 | 0 | 0 |
 | eCrew | 3 | 3 | 0 | 0 |
-| eCustomConfiguration | 7 | 0 | 0 | 7 |
-| eCustomResults | 2 | 0 | 0 | 2 |
-| eDevice | 7 | 0 | 0 | 7 |
-| eDispatch | 6 | 2 | 0 | 4 |
-| eDisposition | 29 | 22 | 0 | 7 |
-| eExam | 20 | 3 | 0 | 17 |
-| eHistory | 19 | 9 | 0 | 10 |
-| eInjury | 6 | 4 | 0 | 2 |
-| eLabs | 7 | 0 | 0 | 7 |
-| eMedications | 12 | 11 | 0 | 1 |
+| eCustomConfiguration | 7 | 0 | 7 | 0 |
+| eCustomResults | 2 | 0 | 2 | 0 |
+| eDevice | 7 | 7 | 0 | 0 |
+| eDispatch | 6 | 6 | 0 | 0 |
+| eDisposition | 29 | 29 | 0 | 0 |
+| eExam | 20 | 20 | 0 | 0 |
+| eHistory | 19 | 19 | 0 | 0 |
+| eInjury | 6 | 6 | 0 | 0 |
+| eLabs | 7 | 7 | 0 | 0 |
+| eMedications | 12 | 12 | 0 | 0 |
 | eNarrative | 1 | 1 | 0 | 0 |
-| eOther | 22 | 14 | 0 | 8 |
-| eOutcome | 15 | 0 | 0 | 15 |
-| ePatient | 24 | 18 | 0 | 6 |
-| ePayment | 54 | 43 | 0 | 11 |
-| eProcedures | 13 | 12 | 0 | 1 |
-| eProtocols | 2 | 1 | 0 | 1 |
+| eOther | 22 | 22 | 0 | 0 |
+| eOutcome | 15 | 15 | 0 | 0 |
+| ePatient | 24 | 24 | 0 | 0 |
+| ePayment | 54 | 54 | 0 | 0 |
+| eProcedures | 13 | 13 | 0 | 0 |
+| eProtocols | 2 | 2 | 0 | 0 |
 | eRecord | 4 | 0 | 4 | 0 |
-| eResponse | 23 | 16 | 2 | 5 |
-| eScene | 23 | 12 | 0 | 11 |
-| eSituation | 20 | 15 | 0 | 5 |
-| eTimes | 16 | 11 | 0 | 5 |
-| eVitals | 32 | 31 | 0 | 1 |
+| eResponse | 23 | 21 | 2 | 0 |
+| eScene | 23 | 23 | 0 | 0 |
+| eSituation | 20 | 20 | 0 | 0 |
+| eTimes | 16 | 16 | 0 | 0 |
+| eVitals | 32 | 32 | 0 | 0 |
 
 ## DEM case by section
 
 | Section | Used | On form | Auto | Missing |
 | --- | --- | --- | --- | --- |
-| dAgency | 24 | 0 | 0 | 24 |
+| dAgency | 24 | 1 | 0 | 23 |
 | dConfiguration | 13 | 0 | 0 | 13 |
 | dContact | 16 | 0 | 0 | 16 |
 | dCustomConfiguration | 6 | 0 | 0 | 6 |
@@ -82,9 +82,9 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eAirway.03 | Airway Device Being Confirmed |  | EMS-2 | ON FORM | Flowchart > Airway Confirmation |
 | eAirway.04 | Airway Device Placement Confirmed Method |  | EMS-2 | ON FORM | Flowchart > Airway Confirmation |
 | eAirway.06 | Type of Individual Confirming Airway Device Placement |  | EMS-2 | ON FORM | Flowchart > Airway Confirmation |
-| eAirway.07 | Crew Member ID |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: E4 Flowchart |
+| eAirway.07 | Crew Member ID |  | EMS-2 | ON FORM | Flowchart > Airway Confirmation |
 | eAirway.08 | Airway Complications Encountered |  | EMS-2 | ON FORM | Flowchart > Airway Confirmation |
-| eAirway.10 | Date/Time Decision to Manage the Patient with an Invasive Airway |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: E4 Flowchart |
+| eAirway.10 | Date/Time Decision to Manage the Patient with an Invasive Airway |  | EMS-2 | ON FORM | Flowchart > Airway Confirmation |
 | eArrest.01 | Cardiac Arrest | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Forms > Cardiac Arrest (CPR) |
 | eArrest.02 | Cardiac Arrest Etiology | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Forms > Cardiac Arrest (CPR) |
 | eArrest.03 | Resuscitation Attempted By EMS | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Forms > Cardiac Arrest (CPR) |
@@ -106,28 +106,28 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eCrew.01 | Crew Member ID | Recommended | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Personnel |
 | eCrew.02 | Crew Member Level |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Personnel |
 | eCrew.03 | Crew Member Response Role |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Personnel |
-| eCustomConfiguration.01 | (not in dictionary) | Mandatory | EMS-1, EMS-5 | MISSING | Stage 3 (state custom elements); older plan: none |
-| eCustomConfiguration.02 | (not in dictionary) |  | EMS-1, EMS-5 | MISSING | Stage 3 (state custom elements); older plan: none |
-| eCustomConfiguration.03 | (not in dictionary) |  | EMS-1, EMS-5 | MISSING | Stage 3 (state custom elements); older plan: none |
-| eCustomConfiguration.04 | (not in dictionary) |  | EMS-1, EMS-5 | MISSING | Stage 3 (state custom elements); older plan: none |
-| eCustomConfiguration.05 | (not in dictionary) |  | EMS-1, EMS-5 | MISSING | Stage 3 (state custom elements); older plan: none |
-| eCustomConfiguration.06 | (not in dictionary) |  | EMS-5 | MISSING | Stage 3 (state custom elements); older plan: none |
-| eCustomConfiguration.08 | (not in dictionary) |  | EMS-1 | MISSING | Stage 3 (state custom elements); older plan: none |
-| eCustomResults.01 | (not in dictionary) | Mandatory | EMS-1, EMS-5 | MISSING | Stage 3 (state custom elements); older plan: none |
-| eCustomResults.02 | (not in dictionary) |  | EMS-1, EMS-5 | MISSING | Stage 3 (state custom elements); older plan: none |
-| eDevice.01 | (not in dictionary) |  | EMS-1, EMS-2 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDevice.02 | (not in dictionary) |  | EMS-1, EMS-2 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDevice.03 | (not in dictionary) |  | EMS-1, EMS-2 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDevice.04 | (not in dictionary) |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDevice.05 | (not in dictionary) |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDevice.06 | (not in dictionary) |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDevice.07 | (not in dictionary) |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eCustomConfiguration.01 | Custom Data Element Title | Mandatory | EMS-1, EMS-5 | AUTO | Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content |
+| eCustomConfiguration.02 | Custom Definition |  | EMS-1, EMS-5 | AUTO | Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content |
+| eCustomConfiguration.03 | Custom Data Type |  | EMS-1, EMS-5 | AUTO | Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content |
+| eCustomConfiguration.04 | Custom Data Element Recurrence |  | EMS-1, EMS-5 | AUTO | Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content |
+| eCustomConfiguration.05 | Custom Data Element Usage |  | EMS-1, EMS-5 | AUTO | Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content |
+| eCustomConfiguration.06 | Custom Data Element Potential Values |  | EMS-5 | AUTO | Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content |
+| eCustomConfiguration.08 | Custom Data Element Potential Pertinent Negative Values (PN) |  | EMS-1 | AUTO | Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content |
+| eCustomResults.01 | Custom Data Element Result | Mandatory | EMS-1, EMS-5 | AUTO | Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content |
+| eCustomResults.02 | Custom Element ID Referenced |  | EMS-1, EMS-5 | AUTO | Server: custom elements are written by the export (Step 3.3); the pre-test's own are test-file content |
+| eDevice.01 | Medical Device Serial Number |  | EMS-1, EMS-2 | ON FORM | Flowchart > Medical Devices |
+| eDevice.02 | Date/Time of Event (per Medical Device) |  | EMS-1, EMS-2 | ON FORM | Flowchart > Medical Devices |
+| eDevice.03 | Medical Device Event Type |  | EMS-1, EMS-2 | ON FORM | Flowchart > Medical Devices |
+| eDevice.04 | Medical Device Waveform Graphic Type |  | EMS-2 | ON FORM | Flowchart > Medical Devices |
+| eDevice.05 | Medical Device Waveform Graphic |  | EMS-2 | ON FORM | Flowchart > Medical Devices |
+| eDevice.06 | Medical Device Mode (Manual, AED, Pacing, CO2, O2, etc) |  | EMS-2 | ON FORM | Flowchart > Medical Devices |
+| eDevice.07 | Medical Device ECG Lead |  | EMS-2 | ON FORM | Flowchart > Medical Devices |
 | eDispatch.01 | Dispatch Reason | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Dispatch |
 | eDispatch.02 | EMD Performed | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Dispatch |
-| eDispatch.03 | (not in dictionary) |  | EMS-2, EMS-4 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDispatch.04 | (not in dictionary) |  | EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDispatch.05 | (not in dictionary) |  | EMS-2, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDispatch.06 | (not in dictionary) |  | EMS-2, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eDispatch.03 | EMD Determinant Code |  | EMS-2, EMS-4 | ON FORM | Incident > Dispatch |
+| eDispatch.04 | Dispatch Center Name or ID |  | EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Dispatch |
+| eDispatch.05 | Dispatch Priority (Patient Acuity) |  | EMS-2, EMS-3, EMS-5 | ON FORM | Incident > Dispatch |
+| eDispatch.06 | Unit Dispatched CAD Record ID |  | EMS-2, EMS-4, EMS-5 | ON FORM | Incident > Dispatch |
 | eDisposition.01 | Destination/Transferred To, Name | Recommended | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Incident > Destination |
 | eDisposition.02 | Destination/Transferred To, Code | Recommended | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Field widgets (EmsFields) |
 | eDisposition.03 | Destination Street Address |  | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Destination |
@@ -135,13 +135,13 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eDisposition.05 | Destination State | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Destination |
 | eDisposition.06 | Destination County | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Destination |
 | eDisposition.07 | Destination ZIP Code | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Destination |
-| eDisposition.08 | (not in dictionary) |  | EMS-1, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDisposition.09 | (not in dictionary) |  | EMS-1, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDisposition.10 | (not in dictionary) |  | EMS-1, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDisposition.11 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDisposition.13 | (not in dictionary) |  | EMS-1, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDisposition.14 | (not in dictionary) |  | EMS-1, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eDisposition.15 | (not in dictionary) |  | EMS-1, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eDisposition.08 | Destination Country |  | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Destination |
+| eDisposition.09 | Destination GPS Location |  | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Destination |
+| eDisposition.10 | Destination Location US National Grid Coordinates |  | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Destination |
+| eDisposition.11 | Number of Patients Transported in this EMS Unit |  | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Incident > Disposition |
+| eDisposition.13 | How Patient Was Moved to Ambulance |  | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Disposition |
+| eDisposition.14 | Position of Patient During Transport |  | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Disposition |
+| eDisposition.15 | How Patient Was Moved From Ambulance |  | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Disposition |
 | eDisposition.16 | EMS Transport Method | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Disposition |
 | eDisposition.17 | Transport Mode from Scene | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Disposition |
 | eDisposition.18 | Additional Transport Mode Descriptors | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Disposition |
@@ -160,55 +160,55 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eExam.01 | Estimated Body Weight in Kilograms | Recommended | EMS-1, EMS-2, EMS-3 | ON FORM | Patient > Demographics |
 | eExam.02 | Length Based Tape Measure |  | EMS-3 | ON FORM | Assessments > Assessment |
 | eExam.03 | Date/Time of Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessment |
-| eExam.04 | Skin Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.05 | Head Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.06 | Face Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.07 | Neck Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.09 | Heart Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.11 | Abdomen Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.12 | Pelvis/Genitourinary Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.14 | Back and Spine Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.15 | Extremity Assessment Finding Location |  | EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.16 | Extremities Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.18 | Eye Assessment |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.19 | Mental Status Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.20 | Neurological Assessment |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.22 | (not in dictionary) |  | EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.23 | (not in dictionary) |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.24 | (not in dictionary) |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eExam.25 | (not in dictionary) |  | EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
+| eExam.04 | Skin Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Skin |
+| eExam.05 | Head Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Head |
+| eExam.06 | Face Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Face |
+| eExam.07 | Neck Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Neck |
+| eExam.09 | Heart Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Heart |
+| eExam.11 | Abdomen Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Abdomen |
+| eExam.12 | Pelvis/Genitourinary Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Pelvis / GU |
+| eExam.14 | Back and Spine Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Back / Spine |
+| eExam.15 | Extremity Assessment Finding Location |  | EMS-3 | ON FORM | Assessments > Extremities |
+| eExam.16 | Extremities Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Extremities |
+| eExam.18 | Eye Assessment |  | EMS-2 | ON FORM | Assessments > Eyes |
+| eExam.19 | Mental Status Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Mental Status |
+| eExam.20 | Neurological Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Neurological |
+| eExam.22 | Lung Assessment Finding Location |  | EMS-3 | ON FORM | Assessments > Lungs |
+| eExam.23 | Lung Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Lungs |
+| eExam.24 | Chest Assessment Finding Location |  | EMS-2 | ON FORM | Assessments > Chest |
+| eExam.25 | Chest Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Chest |
 | eHistory.01 | Barriers to Patient Care | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > History |
-| eHistory.02 | (not in dictionary) |  | EMS-1, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eHistory.03 | (not in dictionary) |  | EMS-1, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eHistory.04 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eHistory.02 | Last Name of Patient's Practitioner |  | EMS-1, EMS-5 | ON FORM | Patient > Practitioners |
+| eHistory.03 | First Name of Patient's Practitioner |  | EMS-1, EMS-5 | ON FORM | Patient > Practitioners |
+| eHistory.04 | Middle Name/Initial of Patient's Practitioner |  | EMS-1 | ON FORM | Patient > Practitioners |
 | eHistory.05 | Advance Directives | Required | EMS-1, EMS-2, EMS-5 | ON FORM | Patient > History |
 | eHistory.06 | Medication Allergies | Required | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Patient > Allergies |
-| eHistory.07 | (not in dictionary) |  | EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eHistory.07 | Environmental/Food Allergies |  | EMS-3, EMS-5 | ON FORM | Patient > Allergies |
 | eHistory.08 | Medical/Surgical History | Required | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Patient > History |
-| eHistory.09 | (not in dictionary) |  | EMS-1, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eHistory.10 | (not in dictionary) |  | EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eHistory.11 | (not in dictionary) |  | EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eHistory.09 | Medical History Obtained From |  | EMS-1, EMS-3, EMS-5 | ON FORM | Patient > History |
+| eHistory.10 | The Patient's Type of Immunization |  | EMS-5 | ON FORM | Patient > Immunizations |
+| eHistory.11 | Immunization Year |  | EMS-5 | ON FORM | Patient > Immunizations |
 | eHistory.12 | Current Medications | Required | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Patient > Medications |
 | eHistory.13 | Current Medication Dose |  | EMS-1, EMS-5 | ON FORM | Patient > Medications |
 | eHistory.14 | Current Medication Dosage Unit |  | EMS-1, EMS-5 | ON FORM | Patient > Medications |
 | eHistory.15 | Current Medication Administration Route |  | EMS-1, EMS-5 | ON FORM | Patient > Medications |
-| eHistory.16 | (not in dictionary) |  | EMS-2, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eHistory.16 | Presence of Emergency Information Form |  | EMS-2, EMS-5 | ON FORM | Patient > History |
 | eHistory.17 | Alcohol/Drug Use Indicators | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > History |
-| eHistory.19 | (not in dictionary) |  | EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eHistory.20 | (not in dictionary) |  | EMS-1, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eHistory.19 | Last Oral Intake |  | EMS-3, EMS-5 | ON FORM | Patient > History |
+| eHistory.20 | Current Medication Frequency |  | EMS-1, EMS-5 | ON FORM | Field widgets (EmsFields) |
 | eInjury.01 | Cause of Injury | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Injury |
 | eInjury.02 | Mechanism of Injury |  | EMS-1, EMS-2, EMS-3 | ON FORM | Narrative > Injury |
 | eInjury.03 | Trauma Triage Criteria (High Risk for Serious Injury) | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Injury |
 | eInjury.04 | Trauma Triage Criteria (Moderate Risk for Serious Injury) | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Injury |
-| eInjury.09 | (not in dictionary) |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: E5 Forms (trauma) |
-| eInjury.10 | (not in dictionary) |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: E5 Forms (trauma) |
-| eLabs.01 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eLabs.02 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eLabs.03 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eLabs.04 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eLabs.05 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eLabs.07 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eLabs.08 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eInjury.09 | Height of Fall (feet) |  | EMS-2 | ON FORM | Narrative > Injury |
+| eInjury.10 | OSHA Personal Protective Equipment Used |  | EMS-2 | ON FORM | Narrative > Injury |
+| eLabs.01 | Date/Time of Laboratory or Imaging Result |  | EMS-1 | ON FORM | Flowchart > Labs & Imaging |
+| eLabs.02 | Study/Result Prior to this Unit's EMS Care |  | EMS-1 | ON FORM | Flowchart > Labs & Imaging |
+| eLabs.03 | Laboratory Result Type |  | EMS-1 | ON FORM | Flowchart > Labs & Imaging |
+| eLabs.04 | Laboratory Result |  | EMS-1 | ON FORM | Flowchart > Labs & Imaging |
+| eLabs.05 | Imaging Study Type |  | EMS-1 | ON FORM | Flowchart > Labs & Imaging |
+| eLabs.07 | Imaging Study File or Waveform Graphic Type |  | EMS-1 | ON FORM | Flowchart > Labs & Imaging |
+| eLabs.08 | Imaging Study File or Waveform Graphic |  | EMS-1 | ON FORM | Flowchart > Labs & Imaging |
 | eMedications.01 | Date/Time Medication Administered | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
 | eMedications.02 | Medication Administered Prior to this Unit's EMS Care | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
 | eMedications.03 | Medication Administered | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
@@ -218,48 +218,48 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eMedications.07 | Response to Medication | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
 | eMedications.08 | Medication Complication | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
 | eMedications.09 | Medication Crew (Healthcare Professionals) ID |  | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
-| eMedications.10 | Role/Type of Person Administering Medication | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E4 Flowchart |
+| eMedications.10 | Role/Type of Person Administering Medication | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
 | eMedications.11 | Medication Authorization | Optional | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
 | eMedications.12 | Medication Authorizing Physician |  | EMS-1 | ON FORM | Flowchart (medications / procedures / events) |
 | eNarrative.01 | Patient Care Report Narrative | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Clinical panels (EmsPanels) |
-| eOther.01 | Review Requested |  | EMS-1, EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E6 Signatures |
+| eOther.01 | Review Requested |  | EMS-1, EMS-2, EMS-3 | ON FORM | Review > Report Details |
 | eOther.02 | Potential System of Care/Specialty/Registry Patient |  | EMS-2 | ON FORM | Forms > Crew Safety & Registry |
 | eOther.03 | Personal Protective Equipment Used |  | EMS-1 | ON FORM | Forms > Crew Safety & Registry |
-| eOther.04 | EMS Professional (Crew Member) ID |  | EMS-1, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E6 Signatures |
+| eOther.04 | EMS Professional (Crew Member) ID |  | EMS-1, EMS-3, EMS-5 | ON FORM | Forms > Crew Safety & Registry |
 | eOther.05 | Suspected EMS Work Related Exposure, Injury, or Death |  | EMS-1, EMS-3, EMS-5 | ON FORM | Forms > Crew Safety & Registry |
 | eOther.06 | The Type of Work-Related Injury, Death or Suspected Exposure |  | EMS-1, EMS-3, EMS-5 | ON FORM | Forms > Crew Safety & Registry |
 | eOther.07 | Natural, Suspected, Intentional, or Unintentional Disaster |  | EMS-4 | ON FORM | Forms > Crew Safety & Registry |
-| eOther.08 | Crew Member Completing this Report |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E6 Signatures |
-| eOther.09 | External Electronic Document Type |  | EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E6 Signatures |
-| eOther.10 | File Attachment Type |  | EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E6 Signatures |
-| eOther.11 | File Attachment Image |  | EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E6 Signatures |
+| eOther.08 | Crew Member Completing this Report |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Review > Report Details |
+| eOther.09 | External Electronic Document Type |  | EMS-5 | ON FORM | Review > Attachments |
+| eOther.10 | File Attachment Type |  | EMS-5 | ON FORM | Review > Attachments |
+| eOther.11 | File Attachment Image |  | EMS-5 | ON FORM | Review > Attachments |
 | eOther.12 | Type of Person Signing |  | EMS-3 | ON FORM | Signatures |
 | eOther.13 | Signature Reason |  | EMS-3 | ON FORM | Signatures |
 | eOther.14 | Type Of Patient Representative |  | EMS-3 | ON FORM | Signatures |
 | eOther.15 | Signature Status |  | EMS-3 | ON FORM | Signatures |
-| eOther.16 | Signature File Name |  | EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E6 Signatures |
+| eOther.16 | Signature File Name |  | EMS-3 | ON FORM | Signatures |
 | eOther.17 | Signature File Type |  | EMS-3 | ON FORM | Signatures |
 | eOther.18 | Signature Graphic |  | EMS-3 | ON FORM | Signatures |
 | eOther.19 | Date/Time of Signature |  | EMS-3 | ON FORM | Signatures |
 | eOther.20 | Signature Last Name |  | EMS-3 | ON FORM | Signatures |
 | eOther.21 | Signature First Name |  | EMS-3 | ON FORM | Signatures |
-| eOther.22 | File Attachment Name |  | EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E6 Signatures |
-| eOutcome.01 | Emergency Department Disposition | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.02 | Hospital Disposition | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.03 | External Report ID/Number Type | Optional | EMS-1, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.04 | External Report ID/Number | Optional | EMS-1, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.05 | (not in dictionary) |  | EMS-3 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.09 | Emergency Department Procedures | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.10 | Emergency Department Diagnosis | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.11 | Date/Time of Hospital Admission | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.12 | Hospital Procedures | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.13 | Hospital Diagnosis | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.16 | Date/Time of Hospital Discharge | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.18 | Date/Time of Emergency Department Admission | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.19 | Date/Time Emergency Department Procedure Performed | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.20 | Date/Time Hospital Procedure Performed | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| eOutcome.21 | Injury Severity Score | IDPH memo | EMS-3 | MISSING | Stage 5 (chart gaps); older plan: Later (hospital outcome data) |
-| ePatient.01 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eOther.22 | File Attachment Name |  | EMS-5 | ON FORM | Review > Attachments |
+| eOutcome.01 | Emergency Department Disposition | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Hospital Outcome |
+| eOutcome.02 | Hospital Disposition | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Hospital Outcome |
+| eOutcome.03 | External Report ID/Number Type | Optional | EMS-1, EMS-3 | ON FORM | Outcome > External Report Numbers |
+| eOutcome.04 | External Report ID/Number | Optional | EMS-1, EMS-3 | ON FORM | Outcome > External Report Numbers |
+| eOutcome.05 | Other Report Registry Type |  | EMS-3 | ON FORM | Outcome > External Report Numbers |
+| eOutcome.09 | Emergency Department Procedures | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Emergency Department Procedures |
+| eOutcome.10 | Emergency Department Diagnosis | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Hospital Outcome |
+| eOutcome.11 | Date/Time of Hospital Admission | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Hospital Outcome |
+| eOutcome.12 | Hospital Procedures | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Hospital Procedures |
+| eOutcome.13 | Hospital Diagnosis | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Hospital Outcome |
+| eOutcome.16 | Date/Time of Hospital Discharge | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Hospital Outcome |
+| eOutcome.18 | Date/Time of Emergency Department Admission | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Hospital Outcome |
+| eOutcome.19 | Date/Time Emergency Department Procedure Performed | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Emergency Department Procedures |
+| eOutcome.20 | Date/Time Hospital Procedure Performed | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Outcome > Hospital Procedures |
+| eOutcome.21 | Injury Severity Score | IDPH memo | EMS-3 | ON FORM | Outcome > Hospital Outcome |
+| ePatient.01 | EMS Patient ID |  | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.02 | Last Name | Required | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.03 | First Name | Required | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.04 | Middle Initial/Name |  | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Patient > Demographics |
@@ -269,17 +269,17 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | ePatient.08 | Patient's Home State | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > Contact |
 | ePatient.09 | Patient's Home ZIP Code | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > Contact |
 | ePatient.10 | Patient's Country of Residence |  | EMS-5 | ON FORM | Patient > Contact |
-| ePatient.11 | (not in dictionary) |  | EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| ePatient.12 | (not in dictionary) |  | EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| ePatient.11 | Patient Home Census Tract |  | EMS-5 | ON FORM | Patient > Contact |
+| ePatient.12 | Social Security Number |  | EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.13 | Gender (DEPRECATED) | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.14 | Race | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.15 | Age | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.16 | Age Units | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.17 | Date of Birth | Recommended | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.18 | Patient's Phone Number |  | EMS-1 | ON FORM | Patient > Contact |
-| ePatient.19 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
-| ePatient.20 | (not in dictionary) |  | EMS-1, EMS-2 | MISSING | Stage 5 (chart gaps); older plan: none |
-| ePatient.21 | (not in dictionary) |  | EMS-1, EMS-2 | MISSING | Stage 5 (chart gaps); older plan: none |
+| ePatient.19 | Patient's Email Address |  | EMS-1 | ON FORM | Patient > Contact |
+| ePatient.20 | State Issuing Driver's License |  | EMS-1, EMS-2 | ON FORM | Patient > Demographics |
+| ePatient.21 | Driver's License Number |  | EMS-1, EMS-2 | ON FORM | Patient > Demographics |
 | ePatient.23 | Name Suffix | IDPH memo | EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.24 | Patient's Preferred Language(s) | IDPH memo | EMS-5 | ON FORM | Patient > Demographics |
 | ePatient.25 | Sex | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > Demographics |
@@ -291,27 +291,27 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | ePayment.06 | Last Name of Individual Signing Physician Certification Statement |  | EMS-1 | ON FORM | Billing > Physician Certification (PCS) |
 | ePayment.07 | First Name of Individual Signing Physician Certification Statement |  | EMS-1 | ON FORM | Billing > Physician Certification (PCS) |
 | ePayment.08 | Patient Resides in Service Area |  | EMS-2, EMS-3, EMS-5 | ON FORM | Billing > Payment |
-| ePayment.09 | Insurance Company ID |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.09 | Insurance Company ID |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.10 | Insurance Company Name |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.11 | Insurance Company Billing Priority |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.12 | Insurance Company Address |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.13 | Insurance Company City |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.14 | Insurance Company State |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.15 | Insurance Company ZIP Code |  | EMS-1 | ON FORM | Billing > Insurance |
-| ePayment.16 | Insurance Company Country |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.16 | Insurance Company Country |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.18 | Insurance Policy ID Number |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.19 | Last Name of the Insured |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.20 | First Name of the Insured |  | EMS-1 | ON FORM | Billing > Insurance |
-| ePayment.21 | Middle Initial/Name of the Insured |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.21 | Middle Initial/Name of the Insured |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.22 | Relationship to the Insured |  | EMS-1 | ON FORM | Billing > Insurance |
 | ePayment.23 | Closest Relative/Guardian Last Name |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
 | ePayment.24 | Closest Relative/ Guardian First Name |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
-| ePayment.25 | Closest Relative/ Guardian Middle Initial/Name |  | EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.25 | Closest Relative/ Guardian Middle Initial/Name |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
 | ePayment.26 | Closest Relative/ Guardian Street Address |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
 | ePayment.27 | Closest Relative/ Guardian City |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
 | ePayment.28 | Closest Relative/ Guardian State |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
 | ePayment.29 | Closest Relative/ Guardian ZIP Code |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
-| ePayment.30 | Closest Relative/ Guardian Country |  | EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.30 | Closest Relative/ Guardian Country |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
 | ePayment.31 | Closest Relative/ Guardian Phone Number |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
 | ePayment.32 | Closest Relative/ Guardian Relationship |  | EMS-3 | ON FORM | Billing > Next of Kin / Guardian |
 | ePayment.33 | Patient's Employer |  | EMS-2 | ON FORM | Billing > Employer |
@@ -319,20 +319,20 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | ePayment.35 | Patient's Employer's City |  | EMS-2 | ON FORM | Billing > Employer |
 | ePayment.36 | Patient's Employer's State |  | EMS-2 | ON FORM | Billing > Employer |
 | ePayment.37 | Patient's Employer's ZIP Code |  | EMS-2 | ON FORM | Billing > Employer |
-| ePayment.38 | Patient's Employer's Country |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.38 | Patient's Employer's Country |  | EMS-2 | ON FORM | Billing > Employer |
 | ePayment.39 | Patient's Employer's Primary Phone Number |  | EMS-2 | ON FORM | Billing > Employer |
 | ePayment.40 | Response Urgency |  | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Billing > Payment |
 | ePayment.41 | Patient Transport Assessment |  | EMS-5 | ON FORM | Billing > Payment |
-| ePayment.42 | Specialty Care Transport Care Provider |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.42 | Specialty Care Transport Care Provider |  | EMS-1 | ON FORM | Billing > Payment |
 | ePayment.44 | Ambulance Transport Reason Code |  | EMS-1, EMS-3 | ON FORM | Billing > Payment |
-| ePayment.46 | Stretcher Purpose Description |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.46 | Stretcher Purpose Description |  | EMS-1 | ON FORM | Billing > Payment |
 | ePayment.47 | Ambulance Conditions Indicator |  | EMS-1, EMS-3 | ON FORM | Billing > Payment |
 | ePayment.49 | ALS Assessment Performed and Warranted |  | EMS-3, EMS-5 | ON FORM | Billing > Payment |
 | ePayment.50 | CMS Service Level | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Billing > Payment |
-| ePayment.51 | EMS Condition Code |  | EMS-1, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.51 | EMS Condition Code |  | EMS-1, EMS-3 | ON FORM | Billing > Condition Codes |
 | ePayment.52 | CMS Transportation Indicator |  | EMS-1, EMS-3 | ON FORM | Billing > Payment |
-| ePayment.53 | Transport Authorization Code |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
-| ePayment.54 | Prior Authorization Code Payer |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: E6 Billing |
+| ePayment.53 | Transport Authorization Code |  | EMS-1 | ON FORM | Billing > Payment |
+| ePayment.54 | Prior Authorization Code Payer |  | EMS-1 | ON FORM | Billing > Payment |
 | ePayment.55 | Supply Item Used Name |  | EMS-2 | ON FORM | Forms (EmsForms) |
 | ePayment.56 | Number of Supply Item(s) Used |  | EMS-2 | ON FORM | Forms (EmsForms) |
 | ePayment.57 | Payer Type |  | EMS-1 | ON FORM | Billing > Insurance |
@@ -346,12 +346,12 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eProcedures.07 | Procedure Complication | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
 | eProcedures.08 | Response to Procedure | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
 | eProcedures.09 | Procedure Crew Members ID |  | EMS-1, EMS-2, EMS-3 | ON FORM | Flowchart (medications / procedures / events) |
-| eProcedures.10 | Role/Type of Person Performing the Procedure | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E4 Flowchart |
+| eProcedures.10 | Role/Type of Person Performing the Procedure | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Flowchart (medications / procedures / events) |
 | eProcedures.11 | Procedure Authorization | Optional | EMS-1, EMS-2, EMS-3 | ON FORM | Flowchart (medications / procedures / events) |
 | eProcedures.13 | Vascular Access Location |  | EMS-1 | ON FORM | Flowchart (medications / procedures / events) |
 | eProcedures.14 | Airway Placement Technique | IDPH memo | EMS-2 | ON FORM | Flowchart (medications / procedures / events) |
 | eProtocols.01 | Protocols Used | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Protocols |
-| eProtocols.02 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: E4 Flowchart |
+| eProtocols.02 | Protocol Age Category |  | EMS-1, EMS-2, EMS-3 | ON FORM | Narrative > Protocols |
 | eRecord.01 | Patient Care Report Number | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | AUTO | Server: report number |
 | eRecord.02 | Software Creator | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | AUTO | Server: software creator (Stage 2.1) |
 | eRecord.03 | Software Name | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | AUTO | Server: software name (Stage 2.1) |
@@ -361,7 +361,7 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eResponse.03 | Incident Number | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
 | eResponse.04 | EMS Response Number | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
 | eResponse.05 | Type of Service Requested | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response (defaults to 911 Response when started from an incident) |
-| eResponse.06 | (not in dictionary) |  | EMS-4 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eResponse.06 | Standby Purpose |  | EMS-4 | ON FORM | Incident > Response |
 | eResponse.07 | Unit Transport and Equipment Capability | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
 | eResponse.08 | Type of Dispatch Delay | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Delays |
 | eResponse.09 | Type of Response Delay | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Delays |
@@ -370,38 +370,38 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eResponse.12 | Type of Turn-Around Delay | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Delays |
 | eResponse.13 | EMS Vehicle (Unit) Number | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
 | eResponse.14 | EMS Unit Call Sign | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
-| eResponse.16 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eResponse.17 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eResponse.18 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eResponse.19 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eResponse.20 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Mileage |
-| eResponse.21 | (not in dictionary) |  | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Mileage |
-| eResponse.22 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Mileage |
+| eResponse.16 | Vehicle Dispatch Location |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
+| eResponse.17 | Vehicle Dispatch GPS Location |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
+| eResponse.18 | Vehicle Dispatch Location US National Grid Coordinates |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
+| eResponse.19 | Beginning Odometer Reading of Responding Vehicle |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Mileage |
+| eResponse.20 | On-Scene Odometer Reading of Responding Vehicle |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Mileage |
+| eResponse.21 | Patient Destination Odometer Reading of Responding Vehicle |  | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Mileage |
+| eResponse.22 | Ending Odometer Reading of Responding Vehicle |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Mileage |
 | eResponse.23 | Response Mode to Scene | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
 | eResponse.24 | Additional Response Mode Descriptors | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Response |
 | eScene.01 | First EMS Unit on Scene | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Dispatch |
-| eScene.02 | (not in dictionary) |  | EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eScene.03 | (not in dictionary) |  | EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eScene.04 | (not in dictionary) |  | EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eScene.05 | (not in dictionary) |  | EMS-3 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eScene.02 | Other EMS or Public Safety Agencies at Scene |  | EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Other Agencies at Scene |
+| eScene.03 | Other EMS or Public Safety Agency ID Number |  | EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Other Agencies at Scene |
+| eScene.04 | Type of Other Service at Scene |  | EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Other Agencies at Scene |
+| eScene.05 | Date/Time Initial Responder Arrived on Scene |  | EMS-3 | ON FORM | Incident > Scene |
 | eScene.06 | Number of Patients at Scene | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
 | eScene.07 | Mass Casualty Incident | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
 | eScene.08 | Triage Classification for MCI Patient | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
 | eScene.09 | Incident Location Type | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
-| eScene.10 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eScene.11 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eScene.12 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eScene.13 | (not in dictionary) |  | EMS-1, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eScene.10 | Incident Facility Code |  | EMS-1 | ON FORM | Incident > Scene |
+| eScene.11 | Scene GPS Location |  | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Incident > Scene |
+| eScene.12 | Scene US National Grid Coordinates |  | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Incident > Scene |
+| eScene.13 | Incident Facility or Location Name |  | EMS-1, EMS-4, EMS-5 | ON FORM | Incident > Scene |
 | eScene.15 | Incident Street Address | Recommended | EMS-1, EMS-3, EMS-5 | ON FORM | Incident > Scene |
 | eScene.17 | Incident City | Recommended | EMS-1, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
 | eScene.18 | Incident State | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
 | eScene.19 | Incident ZIP Code | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
 | eScene.20 | Scene Cross Street or Directions |  | EMS-2 | ON FORM | Incident > Scene |
 | eScene.21 | Incident County | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
-| eScene.22 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eScene.23 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eScene.24 | (not in dictionary) |  | EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eScene.25 | Transferred Patient/Care To/From Agency | IDPH memo | EMS-3 | ON FORM | Incident > Scene |
+| eScene.22 | Incident Country |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
+| eScene.23 | Incident Census Tract |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Scene |
+| eScene.24 | First Other EMS or Public Safety Agency at Scene to Provide Patient Care |  | EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Other Agencies at Scene |
+| eScene.25 | Transferred Patient/Care To/From Agency | IDPH memo | EMS-3 | ON FORM | Incident > Other Agencies at Scene |
 | eSituation.01 | Date/Time of Symptom Onset | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Chief Complaint |
 | eSituation.02 | Possible Injury | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Injury |
 | eSituation.03 | Complaint Type | Required | EMS-1, EMS-2, EMS-3 | ON FORM | Narrative > Chief Complaint |
@@ -416,16 +416,16 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eSituation.12 | Provider's Secondary Impressions | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Impressions |
 | eSituation.13 | Initial Patient Acuity | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Impressions |
 | eSituation.14 | Work-Related Illness/Injury | Recommended | EMS-1, EMS-2, EMS-3 | ON FORM | Narrative > Impressions |
-| eSituation.15 | (not in dictionary) |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eSituation.16 | (not in dictionary) |  | EMS-2 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eSituation.17 | (not in dictionary) |  | EMS-3, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
+| eSituation.15 | Patient's Occupational Industry |  | EMS-2 | ON FORM | Narrative > Impressions |
+| eSituation.16 | Patient's Occupation |  | EMS-2 | ON FORM | Narrative > Impressions |
+| eSituation.17 | Patient Activity |  | EMS-3, EMS-5 | ON FORM | Narrative > Chief Complaint |
 | eSituation.18 | Date/Time Last Known Well | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Chief Complaint |
-| eSituation.19 | (not in dictionary) |  | EMS-1 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
-| eSituation.20 | Reason for Interfacility Transfer/Medical Transport | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E3 Assessments |
+| eSituation.19 | Justification for Transfer or Encounter |  | EMS-1 | ON FORM | Narrative > Chief Complaint |
+| eSituation.20 | Reason for Interfacility Transfer/Medical Transport | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Narrative > Chief Complaint |
 | eTimes.01 | PSAP Call Date/Time | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
 | eTimes.02 | Dispatch Notified Date/Time |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
 | eTimes.03 | Unit Notified by Dispatch Date/Time | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
-| eTimes.04 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eTimes.04 | Dispatch Acknowledged Date/Time |  | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
 | eTimes.05 | Unit En Route Date/Time | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
 | eTimes.06 | Unit Arrived on Scene Date/Time | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
 | eTimes.07 | Arrived at Patient Date/Time | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
@@ -434,10 +434,10 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eTimes.11 | Patient Arrived at Destination Date/Time | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
 | eTimes.12 | Destination Patient Transfer of Care Date/Time | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
 | eTimes.13 | Unit Back in Service Date/Time | Mandatory | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Times |
-| eTimes.14 | (not in dictionary) |  | EMS-4 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eTimes.15 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eTimes.16 | (not in dictionary) |  | EMS-1, EMS-2, EMS-3 | MISSING | Stage 5 (chart gaps); older plan: none |
-| eTimes.17 | (not in dictionary) |  | EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: none |
+| eTimes.14 | Unit Canceled Date/Time |  | EMS-4 | ON FORM | Incident > Times |
+| eTimes.15 | Unit Back at Home Location Date/Time |  | EMS-1, EMS-2, EMS-3 | ON FORM | Incident > Times |
+| eTimes.16 | EMS Call Completed Date/Time |  | EMS-1, EMS-2, EMS-3 | ON FORM | Incident > Times |
+| eTimes.17 | Unit Arrived at Staging Area Date/Time |  | EMS-4, EMS-5 | ON FORM | Incident > Times |
 | eVitals.01 | Date/Time Vital Signs Taken | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
 | eVitals.02 | Obtained Prior to this Unit's EMS Care | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
 | eVitals.03 | Cardiac Rhythm / Electrocardiography (ECG) | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
@@ -453,7 +453,7 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eVitals.14 | Respiratory Rate | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
 | eVitals.15 | Respiratory Effort |  | EMS-1, EMS-2, EMS-3, EMS-5 | ON FORM | Vitals editor |
 | eVitals.16 | End Tidal Carbon Dioxide (ETCO2) | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
-| eVitals.17 | (not in dictionary) |  | EMS-2, EMS-3 | ON FORM | Vitals editor |
+| eVitals.17 | Carbon Monoxide (CO) |  | EMS-2, EMS-3 | ON FORM | Vitals editor |
 | eVitals.18 | Blood Glucose Level | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
 | eVitals.19 | Glasgow Coma Score-Eye | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
 | eVitals.20 | Glasgow Coma Score-Verbal | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
@@ -467,15 +467,15 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eVitals.28 | Pain Scale Type |  | EMS-3, EMS-5 | ON FORM | Vitals editor |
 | eVitals.29 | Stroke Scale Result | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
 | eVitals.30 | Stroke Scale Type | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
-| eVitals.31 | Reperfusion Checklist | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | MISSING | Stage 5 (chart gaps); older plan: E3 Vitals |
-| eVitals.33 | (not in dictionary) |  | EMS-2, EMS-3 | ON FORM | Vitals editor |
+| eVitals.31 | Reperfusion Checklist | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Vitals editor |
+| eVitals.33 | Revised Trauma Score |  | EMS-2, EMS-3 | ON FORM | Vitals editor |
 | eVitals.34 | Stroke Scale Score | IDPH memo | EMS-1 | ON FORM | Vitals editor |
 
 ## DEM elements
 
 | Element | Name | Illinois | Cases | Status | Where / plan |
 | --- | --- | --- | --- | --- | --- |
-| dAgency.03 | (not in dictionary) |  | DEM-1 | MISSING | Stage 4 (DEM screens); older plan: E7 (EMS Settings page) |
+| dAgency.03 | (not in dictionary) |  | DEM-1 | ON FORM | EMS Settings |
 | dAgency.05 | (not in dictionary) |  | DEM-1 | MISSING | Stage 4 (DEM screens); older plan: E7 (EMS Settings page) |
 | dAgency.06 | (not in dictionary) |  | DEM-1 | MISSING | Stage 4 (DEM screens); older plan: E7 (EMS Settings page) |
 | dAgency.07 | (not in dictionary) |  | DEM-1 | MISSING | Stage 4 (DEM screens); older plan: E7 (EMS Settings page) |

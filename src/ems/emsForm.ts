@@ -4,6 +4,7 @@
  */
 import type { EmsPayload, EmsRow, EmsValue } from "../api/ems";
 import { NEMSIS_ELEMENTS, type NemsisElement, type NemsisOption } from "./nemsisElements.generated";
+import { XSD_ELEMENTS } from "./nemsisElementsXsd.generated";
 
 export type EmsFieldKind =
   | "text"
@@ -17,7 +18,11 @@ export type EmsFieldKind =
   | "destination"
   | "readonly"
   | "weight"
-  | "crew";
+  | "crew"
+  /** A repeating element with no code list (email addresses, ICD-10 codes): type one, press Add. */
+  | "list"
+  /** A picture or document stored in the chart (device waveform, attachment). */
+  | "file";
 
 export interface EmsFieldDef {
   key: string;
@@ -41,6 +46,30 @@ export interface EmsFieldDef {
   hint?: string;
   /** When this returns false the field still shows, struck through as Not Applicable. */
   applies?: (payload: EmsPayload) => boolean;
+  /** Shows a format message under a typed value that does not match the NEMSIS pattern (GPS, census tract, ICD-10). */
+  check?: boolean;
+}
+
+/**
+ * A repeating NEMSIS group edited as cards (devices, labs, other agencies at the scene...). The rows live in the payload
+ * under `key` (for example "eDevice.DeviceGroup"); `children` are groups inside a row, stored under their own key in that row.
+ * In a row, `applies` receives the row.
+ */
+export interface EmsRowGroup {
+  key: string;
+  /** Singular name for the card title and the Add button ("Device"). */
+  itemLabel: string;
+  fields: EmsFieldDef[];
+  children?: EmsRowGroup[];
+  /** The field whose value names the card ("Protocol"). */
+  titleKey?: string;
+  /**
+   * The group used to be single-valued: its fields were stored flat on the chart. When a chart is opened the flat values move into
+   * the first row (see migrateFlatRows).
+   */
+  legacyFlat?: boolean;
+  /** With legacyFlat: a flat list in this field becomes one row per entry (Protocols Used), instead of staying in one row. */
+  splitKey?: string;
 }
 
 export type EmsGroupIcon =
@@ -117,6 +146,8 @@ export interface EmsGroup {
   table?: "crew" | "homeMeds";
   /** A built-in panel (vitals sets, flowchart tiles, exam region, signatures, review...). */
   custom?: EmsCustomPanel;
+  /** A repeating NEMSIS group shown as cards with Add / Remove. */
+  rowGroup?: EmsRowGroup;
   /** For custom "exam": the findings element, and its location element when NEMSIS has one. */
   exam?: { key: string; locationKey?: string; options?: NemsisOption[] };
   /** The group counts as one required item until this row group has a row. */
@@ -158,6 +189,8 @@ const has = (payload: EmsPayload, key: string, code: string) => {
 };
 const isFemale = (payload: EmsPayload) => has(payload, "ePatient.25", "9919001");
 const patientContact = (payload: EmsPayload) => has(payload, "eDisposition.27", "4227001");
+/** Hospital or facility transfers and other routine medical transport (run types 2205005, 2205007, 2205015, 2205017, 2205019). */
+const isTransferRun = (payload: EmsPayload) => ["2205005", "2205007", "2205015", "2205017", "2205019"].some((code) => has(payload, "eResponse.05", code));
 const transportedByUnit = (payload: EmsPayload) =>
   ["4230001", "4230003"].some((code) => has(payload, "eDisposition.30", code));
 const possibleInjury = (payload: EmsPayload) => has(payload, "eSituation.02", "9922005");
@@ -169,6 +202,50 @@ export function rowsOf(payload: EmsPayload, key: string): EmsRow[] {
   const value = payload[key];
   return Array.isArray(value) ? value.filter((entry): entry is EmsRow => typeof entry === "object" && entry !== null) : [];
 }
+/** The element keys one repeating group edits, including its nested groups. */
+export function rowGroupFieldKeys(def: EmsRowGroup): string[] {
+  return [...def.fields.map((field) => field.key), ...(def.children ?? []).flatMap(rowGroupFieldKeys)];
+}
+
+/** File fields and the elements that describe the file; choosing a file fills these (type = extension, name = file name). */
+export const FILE_COMPANIONS: Record<string, { type?: string; name?: string }> = {
+  "eDevice.05": { type: "eDevice.04" },
+  "eLabs.08": { type: "eLabs.07" },
+  "eOther.11": { type: "eOther.10", name: "eOther.22" },
+};
+/** Largest file kept in a chart. The payload is limited to about 1.5 MB in total. */
+export const MAX_FILE_BYTES = 250_000;
+
+/**
+ * Groups that used to be single-valued keep their old fields flat on the chart. Moves those values into the first row (one row per
+ * entry for the split field) so the chart shows them on the cards. Returns the same object when nothing needs to move.
+ */
+export function migrateFlatRows(payload: EmsPayload): EmsPayload {
+  let next = payload;
+  for (const section of EMS_SECTIONS) {
+    for (const group of section.groups) {
+      const def = group.rowGroup;
+      if (!def?.legacyFlat || Array.isArray(next[def.key])) continue;
+      const keys = def.fields.map((field) => field.key);
+      const filled = keys.filter((key) => asList(next[key]).length > 0 || asText(next[key]).trim() !== "");
+      if (filled.length === 0) continue;
+      const splitValues = def.splitKey ? asList(next[def.splitKey]) : [];
+      const rowCount = Math.max(1, splitValues.length);
+      const rows: EmsRow[] = Array.from({ length: rowCount }, (_, index) => {
+        const row: EmsRow = { id: `legacy${index + 1}` } as EmsRow;
+        for (const key of filled) {
+          if (key === def.splitKey) row[key] = splitValues[index] ?? "";
+          else row[key] = next[key] as EmsValue;
+        }
+        return row;
+      });
+      next = { ...next, [def.key]: rows };
+      for (const key of keys) delete next[key];
+    }
+  }
+  return next;
+}
+
 const YES_NO: NemsisOption[] = [
   { value: "9923003", label: "Yes" },
   { value: "9923001", label: "No" },
@@ -402,25 +479,6 @@ export const INJURY_CAUSE_OPTIONS: NemsisOption[] = icd([
   ["X58.XXXA", "Other Specified Cause"],
 ]);
 
-/** NEMSIS 3.5.1 has no chest/lung exam element; kept as custom codes until the state export maps them. */
-export const CHEST_OPTIONS: NemsisOption[] = [
-  { value: "normal", label: "Normal" },
-  { value: "clear", label: "Lung Sounds Clear" },
-  { value: "wheezes", label: "Wheezes" },
-  { value: "rales", label: "Rales / Crackles" },
-  { value: "rhonchi", label: "Rhonchi" },
-  { value: "stridor", label: "Stridor" },
-  { value: "diminished", label: "Diminished Breath Sounds" },
-  { value: "absent", label: "Absent Breath Sounds" },
-  { value: "accessory", label: "Accessory Muscle Use" },
-  { value: "retractions", label: "Retractions" },
-  { value: "paradoxical", label: "Paradoxical Motion" },
-  { value: "crepitus", label: "Crepitus" },
-  { value: "deformity", label: "Deformity" },
-  { value: "tenderness", label: "Tenderness" },
-  { value: "wound", label: "Wound / Penetrating Injury" },
-];
-
 export const EMS_SECTIONS: EmsSection[] = [
   {
     id: "incident",
@@ -440,6 +498,10 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eResponse.13", label: "Unit", kind: "unit", half: true },
           { key: "eResponse.14", label: "Call Sign", half: true },
           { key: "eResponse.07", label: "Unit Level of Care", quick: ["2207015", "2207017", "2207021"], quickLabels: { "2207015": "ALS Ambulance", "2207017": "BLS Ambulance", "2207021": "ALS Engine (Non-Transport)" } },
+          { key: "eResponse.06", label: "Standby Purpose", applies: (payload) => has(payload, "eResponse.05", "2205013") },
+          { key: "eResponse.16", label: "Vehicle Dispatch Location", hint: "Where the unit was when it was dispatched (station, post, hospital)." },
+          { key: "eResponse.17", label: "Vehicle Dispatch GPS Location", half: true, placeholder: "41.1200,-87.8600", check: true },
+          { key: "eResponse.18", label: "Vehicle Dispatch US National Grid", half: true, placeholder: "16TDM1234567890", check: true },
         ],
       },
       {
@@ -451,6 +513,10 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "custom.cadAssignedUnits", label: "CAD Units", kind: "readonly", half: true },
           { key: "eDispatch.01", label: "EMD Complaint", quick: ["2301013", "2301061", "2301069", "2301021"], quickLabels: { "2301013": "Breathing", "2301061": "Sick Person", "2301069": "Traffic", "2301021": "Chest Pain" } },
           { key: "eDispatch.02", label: "EMD Performed" },
+          { key: "eDispatch.03", label: "EMD Determinant Code", half: true, placeholder: "10-D-1" },
+          { key: "eDispatch.05", label: "Dispatch Priority (Patient Acuity)", half: true },
+          { key: "eDispatch.04", label: "Dispatch Center Name or ID", half: true },
+          { key: "eDispatch.06", label: "Unit Dispatched CAD Record ID", half: true },
           { key: "eScene.01", label: "First EMS Unit on Scene" },
         ],
       },
@@ -467,11 +533,36 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eScene.19", label: "ZIP", half: true },
           { key: "eScene.21", label: "County", options: COUNTY_OPTIONS, half: true },
           { key: "eScene.20", label: "Cross Street / Directions" },
+          { key: "eScene.22", label: "Country", kind: "text", half: true, placeholder: "US" },
+          { key: "eScene.23", label: "Census Tract", half: true, placeholder: "17091010100", check: true },
+          { key: "eScene.11", label: "Scene GPS Location", half: true, placeholder: "41.1200,-87.8600", check: true },
+          { key: "eScene.12", label: "Scene US National Grid", half: true, placeholder: "16TDM1234567890", check: true },
+          { key: "eScene.10", label: "Incident Facility Code", half: true },
+          { key: "eScene.13", label: "Incident Facility or Location Name", half: true },
+          { key: "eScene.05", label: "Initial Responder Arrived on Scene" },
           { key: "eScene.06", label: "Number of Patients at Scene" },
           { key: "eScene.07", label: "Mass Casualty" },
           { key: "eScene.08", label: "MCI Triage Classification", applies: (payload) => has(payload, "eScene.07", YES) },
-          { key: "eScene.25", label: "Transferred To/From Another Agency" },
         ],
+      },
+      {
+        id: "otherAgencies",
+        label: "Other Agencies at Scene",
+        icon: "scene",
+        collapsed: true,
+        rowGroup: {
+          key: "eScene.ResponderGroup",
+          itemLabel: "Agency",
+          titleKey: "eScene.02",
+          legacyFlat: true,
+          fields: [
+            { key: "eScene.02", label: "Agency Name" },
+            { key: "eScene.03", label: "Agency ID Number", half: true },
+            { key: "eScene.04", label: "Type of Service at Scene", half: true },
+            { key: "eScene.24", label: "First Other Agency to Provide Patient Care" },
+            { key: "eScene.25", label: "Transferred Patient or Care To/From This Agency" },
+          ],
+        },
       },
       { id: "crew", label: "Personnel", icon: "crew", table: "crew" },
       {
@@ -488,6 +579,10 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eDisposition.16", label: "Transport Method", first: ["4216005"], applies: transportedByUnit },
           { key: "eDisposition.17", label: "Transport Mode from Scene", applies: transportedByUnit },
           { key: "eDisposition.18", label: "Additional Transport Mode", kind: "multi", first: ["4218011", "4218015", "4218013"], applies: transportedByUnit },
+          { key: "eDisposition.11", label: "Number of Patients Transported in This Unit", kind: "number", applies: transportedByUnit },
+          { key: "eDisposition.13", label: "How Patient Was Moved to the Ambulance", kind: "multi", applies: transportedByUnit },
+          { key: "eDisposition.14", label: "Position of Patient During Transport", kind: "multi", applies: transportedByUnit },
+          { key: "eDisposition.15", label: "How Patient Was Moved From the Ambulance", kind: "multi", applies: transportedByUnit },
         ],
       },
       {
@@ -503,6 +598,9 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eDisposition.05", label: "State", options: STATE_OPTIONS, half: true },
           { key: "eDisposition.07", label: "ZIP", half: true },
           { key: "eDisposition.06", label: "County", options: COUNTY_OPTIONS, half: true },
+          { key: "eDisposition.08", label: "Country", kind: "text", half: true, placeholder: "US" },
+          { key: "eDisposition.09", label: "Destination GPS Location", half: true, placeholder: "41.1200,-87.8600", check: true },
+          { key: "eDisposition.10", label: "Destination US National Grid", placeholder: "16TDM1234567890", check: true },
           { key: "eDisposition.21", label: "Type of Destination" },
           { key: "eDisposition.20", label: "Reason for Choosing Destination", kind: "multi" },
           { key: "eDisposition.22", label: "Hospital In-Patient Destination" },
@@ -527,6 +625,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eTimes.01", label: "Call Received (PSAP)" },
           { key: "eTimes.02", label: "Dispatch Notified" },
           { key: "eTimes.03", label: "Dispatched" },
+          { key: "eTimes.04", label: "Dispatch Acknowledged" },
           { key: "eTimes.05", label: "En Route" },
           { key: "eTimes.06", label: "On Scene" },
           { key: "eTimes.07", label: "At Patient" },
@@ -534,7 +633,11 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eTimes.09", label: "Depart Scene", applies: transportedByUnit },
           { key: "eTimes.11", label: "At Destination", applies: transportedByUnit },
           { key: "eTimes.12", label: "Transfer of Care at Destination", applies: transportedByUnit },
+          { key: "eTimes.17", label: "Arrived at Staging Area" },
+          { key: "eTimes.14", label: "Unit Canceled" },
           { key: "eTimes.13", label: "Back in Service (Call Closed)" },
+          { key: "eTimes.15", label: "Back at Home Location" },
+          { key: "eTimes.16", label: "EMS Call Completed" },
         ],
       },
       {
@@ -557,6 +660,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         applies: transportedByUnit,
         notApplicableMessage: "Mileage is only needed when this unit transports.",
         fields: [
+          { key: "eResponse.19", label: "Odometer at Start (Beginning)", kind: "number", half: true },
           { key: "eResponse.20", label: "Odometer at Scene", kind: "number", half: true },
           { key: "eResponse.21", label: "Odometer at Destination", kind: "number", half: true },
           { key: "eResponse.22", label: "Odometer at Finish", kind: "number", half: true },
@@ -589,6 +693,10 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eExam.01", label: "Weight", kind: "weight" },
           { key: "ePatient.14", label: "Race", kind: "multi" },
           { key: "ePatient.24", label: "Preferred Language", kind: "multi" },
+          { key: "ePatient.01", label: "EMS Patient ID", hint: "Your agency's own patient or MRN number, if you use one." },
+          { key: "ePatient.12", label: "Social Security Number", kind: "text", half: true, placeholder: "9 digits, no dashes", check: true },
+          { key: "ePatient.21", label: "Driver's License Number", kind: "text", half: true },
+          { key: "ePatient.20", label: "State Issuing Driver's License", options: STATE_OPTIONS },
         ],
       },
       {
@@ -604,7 +712,9 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePatient.08", label: "State", options: STATE_OPTIONS, half: true },
           { key: "ePatient.09", label: "ZIP", half: true },
           { key: "ePatient.07", label: "County", options: COUNTY_OPTIONS, half: true },
+          { key: "ePatient.11", label: "Home Census Tract", placeholder: "17091010100", check: true },
           { key: "ePatient.18", label: "Phone Number", kind: "text", placeholder: "815-555-0100" },
+          { key: "ePatient.19", label: "Email Addresses", placeholder: "name@example.com", check: true },
         ],
       },
       {
@@ -618,14 +728,52 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eHistory.17", label: "Alcohol / Drug Use", kind: "multi" },
           { key: "eHistory.01", label: "Barriers to Patient Care", kind: "multi" },
           { key: "eHistory.18", label: "Pregnancy", applies: isFemale },
+          { key: "eHistory.09", label: "Medical History Obtained From", kind: "multi" },
+          { key: "eHistory.16", label: "Emergency Information Form Present" },
+          { key: "eHistory.19", label: "Last Oral Intake" },
         ],
+      },
+      {
+        id: "practitioner",
+        uto: true,
+        label: "Practitioners",
+        icon: "history",
+        collapsed: true,
+        rowGroup: {
+          key: "eHistory.PractitionerGroup",
+          itemLabel: "Practitioner",
+          fields: [
+            { key: "eHistory.03", label: "First Name", half: true },
+            { key: "eHistory.02", label: "Last Name", half: true },
+            { key: "eHistory.04", label: "Middle Name or Initial" },
+          ],
+        },
+      },
+      {
+        id: "immunizations",
+        uto: true,
+        label: "Immunizations",
+        icon: "history",
+        collapsed: true,
+        rowGroup: {
+          key: "eHistory.ImmunizationsGroup",
+          itemLabel: "Immunization",
+          titleKey: "eHistory.10",
+          fields: [
+            { key: "eHistory.10", label: "Type of Immunization" },
+            { key: "eHistory.11", label: "Year", kind: "number" },
+          ],
+        },
       },
       {
         id: "allergies",
         uto: true,
         label: "Allergies",
         icon: "allergies",
-        fields: [{ key: "eHistory.06", label: "Medication Allergies", kind: "multi", options: ALLERGY_OPTIONS }],
+        fields: [
+          { key: "eHistory.06", label: "Medication Allergies", kind: "multi", options: ALLERGY_OPTIONS },
+          { key: "eHistory.07", label: "Environmental / Food Allergies (SNOMED codes)", placeholder: "SNOMED code, 6 or more digits" },
+        ],
       },
       { id: "homeMeds", label: "Medications", icon: "medications", table: "homeMeds", uto: true },
     ],
@@ -661,8 +809,74 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eAirway.04", label: "Placement Confirmed By", kind: "multi" },
           { key: "eAirway.05", label: "Tube Depth (cm)", kind: "number", half: true },
           { key: "eAirway.06", label: "Confirmed By (Type)", half: true },
+          { key: "eAirway.07", label: "Confirmed By (Crew Member)", kind: "crew" },
           { key: "eAirway.08", label: "Airway Complications", kind: "multi" },
+          { key: "eAirway.10", label: "Decision to Manage With an Invasive Airway" },
         ],
+      },
+      {
+        id: "devices",
+        label: "Medical Devices",
+        icon: "supplies",
+        collapsed: true,
+        rowGroup: {
+          key: "eDevice.DeviceGroup",
+          itemLabel: "Device",
+          titleKey: "eDevice.01",
+          fields: [
+            { key: "eDevice.01", label: "Serial Number", half: true },
+            { key: "eDevice.02", label: "Date / Time of Event", half: true },
+            { key: "eDevice.03", label: "Event Types", kind: "multi" },
+            { key: "eDevice.06", label: "Device Mode" },
+            { key: "eDevice.07", label: "ECG Leads", kind: "multi" },
+            { key: "eDevice.05", label: "Waveform File" },
+            { key: "eDevice.04", label: "Waveform File Type", kind: "readonly" },
+          ],
+        },
+      },
+      {
+        id: "labs",
+        label: "Labs & Imaging",
+        icon: "supplies",
+        collapsed: true,
+        rowGroup: {
+          key: "eLabs.LabGroup",
+          itemLabel: "Lab or Imaging Result",
+          fields: [
+            { key: "eLabs.01", label: "Date / Time of Result" },
+            { key: "eLabs.02", label: "Result Was Available Before This Unit's Care" },
+          ],
+          children: [
+            {
+              key: "eLabs.LabResultGroup",
+              itemLabel: "Lab Result",
+              titleKey: "eLabs.03",
+              fields: [
+                { key: "eLabs.03", label: "Laboratory Result Type" },
+                { key: "eLabs.04", label: "Laboratory Result" },
+              ],
+            },
+            {
+              key: "eLabs.LabImageGroup",
+              itemLabel: "Imaging Study",
+              titleKey: "eLabs.05",
+              fields: [
+                { key: "eLabs.05", label: "Imaging Study Type" },
+                { key: "eLabs.06", label: "Imaging Study Result" },
+              ],
+              children: [
+                {
+                  key: "eLabs.WaveformGraphicGroup",
+                  itemLabel: "Imaging File",
+                  fields: [
+                    { key: "eLabs.08", label: "Imaging File or Waveform" },
+                    { key: "eLabs.07", label: "File Type", kind: "readonly" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
       },
     ],
   },
@@ -677,7 +891,8 @@ export const EMS_SECTIONS: EmsSection[] = [
       { id: "face", label: "Face", icon: "exam", custom: "exam", exam: { key: "eExam.06" } },
       { id: "eyes", label: "Eyes", icon: "exam", custom: "exam", exam: { key: "eExam.18", locationKey: "eExam.17" } },
       { id: "neck", label: "Neck", icon: "exam", custom: "exam", exam: { key: "eExam.07" } },
-      { id: "chest", label: "Chest / Lungs", icon: "exam", custom: "exam", exam: { key: "custom.examChest", options: CHEST_OPTIONS } },
+      { id: "lungs", label: "Lungs", icon: "exam", custom: "exam", exam: { key: "eExam.23", locationKey: "eExam.22" } },
+      { id: "chest", label: "Chest", icon: "exam", custom: "exam", exam: { key: "eExam.25", locationKey: "eExam.24" } },
       { id: "heart", label: "Heart", icon: "exam", custom: "exam", exam: { key: "eExam.09" } },
       { id: "abdomen", label: "Abdomen", icon: "exam", custom: "exam", exam: { key: "eExam.11", locationKey: "eExam.10" } },
       { id: "pelvis", label: "Pelvis / GU", icon: "exam", custom: "exam", exam: { key: "eExam.12" } },
@@ -705,6 +920,9 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eSituation.08", label: "Organ System" },
           { key: "eSituation.01", label: "Symptom Onset" },
           { key: "eSituation.18", label: "Last Known Well" },
+          { key: "eSituation.17", label: "Patient Activity (ICD-10 Y93 codes)", placeholder: "Y93.01", check: true },
+          { key: "eSituation.20", label: "Reason for Interfacility Transfer / Medical Transport", applies: isTransferRun },
+          { key: "eSituation.19", label: "Justification for Transfer or Encounter", kind: "textarea", applies: isTransferRun },
         ],
       },
       {
@@ -716,6 +934,8 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eSituation.12", label: "Secondary Impressions", kind: "multi", options: IMPRESSION_OPTIONS },
           { key: "eSituation.13", label: "Initial Patient Acuity" },
           { key: "eSituation.14", label: "Work-Related" },
+          { key: "eSituation.15", label: "Patient's Occupational Industry", applies: (payload) => has(payload, "eSituation.14", YES) },
+          { key: "eSituation.16", label: "Patient's Occupation", applies: (payload) => has(payload, "eSituation.14", YES) },
         ],
       },
       {
@@ -739,9 +959,27 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eInjury.04", label: "Trauma Triage: Moderate Risk", applies: possibleInjury },
           { key: "eInjury.07", label: "Occupant Safety Equipment", applies: possibleInjury },
           { key: "eInjury.08", label: "Airbag Deployment", applies: possibleInjury },
+          { key: "eInjury.09", label: "Height of Fall (feet)", kind: "number", applies: possibleInjury },
+          { key: "eInjury.10", label: "OSHA Personal Protective Equipment Used", kind: "multi", applies: possibleInjury },
         ],
       },
-      { id: "protocols", label: "Protocols", icon: "protocol", fields: [{ key: "eProtocols.01", label: "Protocols Used", kind: "multi" }] },
+      {
+        id: "protocols",
+        label: "Protocols",
+        icon: "protocol",
+        requiredRowsKey: "eProtocols.ProtocolGroup",
+        rowGroup: {
+          key: "eProtocols.ProtocolGroup",
+          itemLabel: "Protocol",
+          titleKey: "eProtocols.01",
+          legacyFlat: true,
+          splitKey: "eProtocols.01",
+          fields: [
+            { key: "eProtocols.01", label: "Protocol Used", kind: "select" },
+            { key: "eProtocols.02", label: "Protocol Age Category" },
+          ],
+        },
+      },
       { id: "narrativeText", label: "Narrative", icon: "narrative", custom: "narrative" },
     ],
   },
@@ -850,13 +1088,91 @@ export const EMS_SECTIONS: EmsSection[] = [
         label: "Crew Safety & Registry",
         icon: "safety",
         collapsed: true,
+        rowGroup: {
+          key: "eOther.EMSCrewMemberGroup",
+          itemLabel: "Crew Member",
+          titleKey: "eOther.04",
+          legacyFlat: true,
+          fields: [
+            { key: "eOther.04", label: "Crew Member", kind: "crew" },
+            { key: "eOther.03", label: "PPE Used", kind: "multi" },
+            { key: "eOther.05", label: "Suspected EMS Work-Related Exposure or Injury" },
+            { key: "eOther.06", label: "Type of Exposure or Injury", kind: "multi", applies: (row) => has(row, "eOther.05", YES) },
+          ],
+        },
         fields: [
-          { key: "eOther.03", label: "PPE Used", kind: "multi" },
-          { key: "eOther.05", label: "Suspected EMS Work-Related Exposure or Injury" },
-          { key: "eOther.06", label: "Type of Exposure or Injury", kind: "multi", applies: (payload) => has(payload, "eOther.05", YES) },
           { key: "eOther.02", label: "Potential Registry Patient", kind: "multi" },
           { key: "eOther.07", label: "Disaster Type", kind: "multi" },
         ],
+      },
+    ],
+  },
+  {
+    id: "outcome",
+    label: "Outcome",
+    helper:
+      "What happened to the patient at the hospital. Crews usually do not know this at the scene; it comes back from the hospital later. Leave it blank and the file is sent as Not Recorded.",
+    groups: [
+      {
+        id: "hospitalOutcome",
+        label: "Hospital Outcome",
+        icon: "destination",
+        fields: [
+          { key: "eOutcome.01", label: "Emergency Department Disposition" },
+          { key: "eOutcome.18", label: "Emergency Department Admission" },
+          { key: "eOutcome.10", label: "Emergency Department Diagnosis (ICD-10)", placeholder: "J18.9", check: true },
+          { key: "eOutcome.02", label: "Hospital Disposition" },
+          { key: "eOutcome.11", label: "Hospital Admission" },
+          { key: "eOutcome.13", label: "Hospital Diagnosis (ICD-10)", placeholder: "J18.9", check: true },
+          { key: "eOutcome.16", label: "Hospital Discharge" },
+          { key: "eOutcome.21", label: "Injury Severity Score", kind: "number" },
+        ],
+      },
+      {
+        id: "edProcedures",
+        label: "Emergency Department Procedures",
+        icon: "procedure",
+        collapsed: true,
+        rowGroup: {
+          key: "eOutcome.EmergencyDepartmentProceduresGroup",
+          itemLabel: "Procedure",
+          titleKey: "eOutcome.09",
+          fields: [
+            { key: "eOutcome.09", label: "Procedure (ICD-10-PCS)", placeholder: "0BH17EZ", check: true },
+            { key: "eOutcome.19", label: "Date / Time Performed" },
+          ],
+        },
+      },
+      {
+        id: "hospitalProcedures",
+        label: "Hospital Procedures",
+        icon: "procedure",
+        collapsed: true,
+        rowGroup: {
+          key: "eOutcome.HospitalProceduresGroup",
+          itemLabel: "Procedure",
+          titleKey: "eOutcome.12",
+          fields: [
+            { key: "eOutcome.12", label: "Procedure (ICD-10-PCS)", placeholder: "0BH17EZ", check: true },
+            { key: "eOutcome.20", label: "Date / Time Performed" },
+          ],
+        },
+      },
+      {
+        id: "externalReports",
+        label: "External Report Numbers",
+        icon: "checklist",
+        collapsed: true,
+        rowGroup: {
+          key: "eOutcome.ExternalDataGroup",
+          itemLabel: "Report Number",
+          titleKey: "eOutcome.04",
+          fields: [
+            { key: "eOutcome.03", label: "Report Type" },
+            { key: "eOutcome.04", label: "Report ID / Number" },
+            { key: "eOutcome.05", label: "Other Registry Type", applies: (row) => has(row, "eOutcome.03", "4303013") },
+          ],
+        },
       },
     ],
   },
@@ -881,6 +1197,10 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePayment.47", label: "Ambulance Conditions Indicator", kind: "multi" },
           { key: "ePayment.52", label: "CMS Transportation Indicator", kind: "multi" },
           { key: "ePayment.48", label: "Miles to Closest Hospital", kind: "number" },
+          { key: "ePayment.42", label: "Specialty Care Transport Care Provider", kind: "multi" },
+          { key: "ePayment.46", label: "Stretcher Purpose Description" },
+          { key: "ePayment.53", label: "Transport Authorization Code", half: true },
+          { key: "ePayment.54", label: "Prior Authorization Code Payer", half: true },
         ],
       },
       {
@@ -893,11 +1213,13 @@ export const EMS_SECTIONS: EmsSection[] = [
         notApplicableMessage: "Insurance is only needed when the payment method is insurance, Medicare, Medicaid or workers' compensation.",
         fields: [
           { key: "ePayment.10", label: "Insurance Company" },
+          { key: "ePayment.09", label: "Insurance Company ID" },
           { key: "ePayment.57", label: "Payer Type" },
           { key: "ePayment.11", label: "Billing Priority" },
           { key: "ePayment.18", label: "Policy ID Number", half: true },
           { key: "ePayment.17", label: "Group ID", half: true },
           { key: "ePayment.20", label: "Insured First Name", half: true },
+          { key: "ePayment.21", label: "Insured Middle Name or Initial", half: true },
           { key: "ePayment.19", label: "Insured Last Name", half: true },
           { key: "ePayment.60", label: "Insured Date of Birth", kind: "date", half: true },
           { key: "ePayment.22", label: "Relationship to Insured", half: true },
@@ -905,6 +1227,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePayment.13", label: "City", half: true },
           { key: "ePayment.14", label: "State", options: STATE_OPTIONS, half: true },
           { key: "ePayment.15", label: "ZIP", kind: "text", half: true },
+          { key: "ePayment.16", label: "Country", kind: "text", half: true, placeholder: "US" },
         ],
       },
       {
@@ -915,6 +1238,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         collapsed: true,
         fields: [
           { key: "ePayment.24", label: "First Name", half: true },
+          { key: "ePayment.25", label: "Middle Name or Initial", half: true },
           { key: "ePayment.23", label: "Last Name", half: true },
           { key: "ePayment.32", label: "Relationship" },
           { key: "ePayment.31", label: "Phone", kind: "text", placeholder: "815-555-0100" },
@@ -922,6 +1246,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePayment.27", label: "City", half: true },
           { key: "ePayment.28", label: "State", options: STATE_OPTIONS, half: true },
           { key: "ePayment.29", label: "ZIP", kind: "text", half: true },
+          { key: "ePayment.30", label: "Country", kind: "text", half: true, placeholder: "US" },
         ],
       },
       {
@@ -937,6 +1262,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePayment.35", label: "City", half: true },
           { key: "ePayment.36", label: "State", options: STATE_OPTIONS, half: true },
           { key: "ePayment.37", label: "ZIP", kind: "text", half: true },
+          { key: "ePayment.38", label: "Country", kind: "text", half: true, placeholder: "US" },
         ],
       },
       {
@@ -959,7 +1285,10 @@ export const EMS_SECTIONS: EmsSection[] = [
         label: "Condition Codes",
         icon: "checklist",
         collapsed: true,
-        fields: [{ key: "custom.conditionCodes", label: "Medical Conditions (CMS)", kind: "multi", options: CONDITION_CODE_OPTIONS, dropdown: true, hint: "Demo list. Your billing vendor confirms the codes they need." }],
+        fields: [
+          { key: "custom.conditionCodes", label: "Medical Conditions (CMS)", kind: "multi", options: CONDITION_CODE_OPTIONS, dropdown: true, hint: "Demo list. Your billing vendor confirms the codes they need." },
+          { key: "ePayment.51", label: "EMS Condition Codes (ICD-10)", placeholder: "J18.9", check: true },
+        ],
       },
     ],
   },
@@ -978,28 +1307,65 @@ export const EMS_SECTIONS: EmsSection[] = [
       { id: "nemsis", label: "NEMSIS File Check", icon: "checklist", custom: "nemsis" },
       { id: "status", label: "Status", icon: "status", custom: "status" },
       { id: "comments", label: "Reviewer Comments", icon: "comments", custom: "comments" },
+      {
+        id: "reportDetails",
+        label: "Report Details",
+        icon: "status",
+        fields: [
+          { key: "eOther.08", label: "Crew Member Completing This Report", kind: "crew" },
+          { key: "eOther.01", label: "Review Requested" },
+        ],
+      },
+      {
+        id: "attachments",
+        label: "Attachments",
+        icon: "print",
+        collapsed: true,
+        rowGroup: {
+          key: "eOther.FileGroup",
+          itemLabel: "Attachment",
+          titleKey: "eOther.22",
+          fields: [
+            { key: "eOther.09", label: "Document Type" },
+            { key: "eOther.11", label: "File" },
+            { key: "eOther.22", label: "File Name", kind: "readonly", half: true },
+            { key: "eOther.10", label: "File Type", kind: "readonly", half: true },
+          ],
+        },
+      },
       { id: "print", label: "Print", icon: "print", custom: "print" },
     ],
   },
 ];
 
 export function nemsisElement(key: string): NemsisElement | undefined {
-  return NEMSIS_ELEMENTS[key];
+  return NEMSIS_ELEMENTS[key] ?? XSD_ELEMENTS[key];
 }
 
 export function fieldLabel(field: EmsFieldDef): string {
   return field.label ?? nemsisElement(field.key)?.name.replace(/ \(DEPRECATED\)$/, "") ?? field.key;
 }
 
+/**
+ * Hospital results (eOutcome) are Required by Illinois but the crew cannot know them at the scene; they come back later.
+ * They are never starred or listed as missing, and a blank one is sent as Not Recorded (see the Outcome tab).
+ */
+const HOSPITAL_FEEDBACK_PREFIX = "eOutcome.";
+
 /** Illinois collects the element (Mandatory or Required), so the form marks it with a star. */
 export function isStateRequired(key: string): boolean {
+  if (key.startsWith(HOSPITAL_FEEDBACK_PREFIX)) return false;
   const element = nemsisElement(key);
   if (!element) return false;
   const usage = element.illinoisUsage ?? element.usage;
   return usage === "Mandatory" || usage === "Required";
 }
 
-/** Code list for a field: its own list, else the NEMSIS one, with pertinent negatives (Refused, Unable to Complete...) after. */
+/**
+ * Code list for a field: its own list, else the NEMSIS one, with pertinent negatives (Refused, Unable to Complete...) after.
+ * Pertinent negatives are only offered on elements that can be empty (nillable); the export cannot write them on the others
+ * (decided in Stage 5, for example the exam regions), so offering them would lose what the crew picked.
+ */
 export function fieldOptions(field: EmsFieldDef): NemsisOption[] {
   const element = nemsisElement(field.key);
   const base = field.options ?? element?.options ?? [];
@@ -1008,14 +1374,19 @@ export function fieldOptions(field: EmsFieldDef): NemsisOption[] {
   const ordered = first.length
     ? [...first.flatMap((code) => base.filter((option) => option.value === code)), ...base.filter((option) => !first.includes(option.value))]
     : base;
-  return [...ordered.map((option) => ({ ...option, label: option.label.replace(/ \(DEPRECATED\)$/, "") })), ...(element?.pertinentNegatives ?? [])];
+  return [...ordered.map((option) => ({ ...option, label: option.label.replace(/ \(DEPRECATED\)$/, "") })), ...(element?.nillable ? (element.pertinentNegatives ?? []) : [])];
 }
+
+/** NEMSIS types that hold a file (base64): device waveforms, lab images, attachments, signatures. */
+const BINARY_TYPES = ["WaveformGraphic", "FileImage"];
 
 export function fieldKind(field: EmsFieldDef): EmsFieldKind {
   if (field.kind) return field.kind;
   const element = nemsisElement(field.key);
   if (element?.dataType === "DateTimeType") return "time";
+  if (element?.dataType && BINARY_TYPES.includes(element.dataType)) return "file";
   if (fieldOptions(field).length > 0) return element?.repeats ? "multi" : "select";
+  if (element?.repeats) return "list";
   if (element?.minInclusive !== undefined && !/Date/.test(element.dataType)) return "number";
   return "text";
 }

@@ -1,6 +1,6 @@
-import { type ReactNode, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import type { EmsAgencySettings, EmsLists, EmsPayload, EmsRow, EmsValue } from "../../api/ems";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Paperclip, Plus, Trash2, X } from "lucide-react";
+import { getEmsScheduleCrew, type EmsAgencySettings, type EmsLists, type EmsPayload, type EmsRow, type EmsScheduleCrew, type EmsValue } from "../../api/ems";
 import { NerisFlatMultiOptionSelect, NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import type { ModuleLookups } from "../../moduleLookups";
 import {
@@ -15,8 +15,12 @@ import {
   fieldMaxLength,
   fieldOptions,
   isStateRequired,
+  nemsisElement,
+  optionLabel,
   rowsOf,
   buttonChoices,
+  FILE_COMPANIONS,
+  MAX_FILE_BYTES,
   type EmsFieldDef,
 } from "../../ems/emsForm";
 import type { NemsisOption } from "../../ems/nemsisElements.generated";
@@ -148,6 +152,149 @@ function TimeInput({
   );
 }
 
+/** True when the text fits the NEMSIS pattern for the element (the XSD pattern must match the whole text). */
+function matchesPattern(key: string, text: string): boolean {
+  const pattern = nemsisElement(key)?.pattern;
+  if (!pattern || !text) return true;
+  try {
+    return new RegExp(`^(?:${pattern})$`).test(text);
+  } catch {
+    return true;
+  }
+}
+
+/** A repeating element with no code list: type one value, press Add, and the values show as chips. */
+function ListInput({
+  inputId,
+  values,
+  disabled,
+  placeholder,
+  check,
+  elementKey,
+  onChange,
+}: {
+  inputId: string;
+  values: string[];
+  disabled: boolean;
+  placeholder?: string;
+  check: boolean;
+  elementKey: string;
+  onChange: (next: string[]) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const add = () => {
+    const entry = draft.trim();
+    if (!entry) return;
+    if (check && !matchesPattern(elementKey, entry)) {
+      setError(`That does not look right.${placeholder ? ` Example: ${placeholder}` : ""}`);
+      return;
+    }
+    setError("");
+    if (!values.includes(entry)) onChange([...values, entry]);
+    setDraft("");
+  };
+  return (
+    <div className="ems-list-input">
+      {values.length > 0 ? (
+        <ul className="ems-list-chips">
+          {values.map((value) => (
+            <li key={value}>
+              <span>{value}</span>
+              <button type="button" aria-label={`Remove ${value}`} disabled={disabled} onClick={() => onChange(values.filter((entry) => entry !== value))}>
+                <X size={12} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="ems-list-add">
+        <input
+          id={inputId}
+          type="text"
+          value={draft}
+          placeholder={placeholder}
+          disabled={disabled}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setError("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add();
+            }
+          }}
+        />
+        <button type="button" className="secondary-button compact-button" disabled={disabled || !draft.trim()} onClick={add}>
+          Add
+        </button>
+      </div>
+      {error ? <small className="field-error">{error}</small> : null}
+    </div>
+  );
+}
+
+const readAsDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("The file could not be read."));
+    reader.readAsDataURL(file);
+  });
+
+/** A file kept inside the chart (as base64). Small files only: the whole chart is limited to about 1.5 MB. */
+function FileInput({
+  inputId,
+  value,
+  disabled,
+  onPick,
+}: {
+  inputId: string;
+  value: string;
+  disabled: boolean;
+  onPick: (file: { data: string; name: string; extension: string } | null) => void;
+}) {
+  const [error, setError] = useState("");
+  const size = value ? Math.round((value.length * 3) / 4 / 1024) : 0;
+  return (
+    <div className="ems-file-input">
+      {value ? (
+        <div className="ems-file-chosen">
+          <Paperclip size={14} aria-hidden="true" />
+          <span>File attached ({size} KB)</span>
+          <button type="button" className="secondary-button compact-button" disabled={disabled} onClick={() => onPick(null)}>
+            Remove
+          </button>
+        </div>
+      ) : (
+        <input
+          id={inputId}
+          type="file"
+          disabled={disabled}
+          onChange={async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            if (file.size > MAX_FILE_BYTES) {
+              setError(`That file is ${Math.round(file.size / 1024)} KB. The limit is ${Math.round(MAX_FILE_BYTES / 1000)} KB.`);
+              return;
+            }
+            try {
+              const data = await readAsDataUrl(file);
+              setError("");
+              onPick({ data, name: file.name, extension: (file.name.split(".").pop() ?? "").toLowerCase() });
+            } catch (readError) {
+              setError(readError instanceof Error ? readError.message : "The file could not be read.");
+            }
+          }}
+        />
+      )}
+      {error ? <small className="field-error">{error}</small> : null}
+    </div>
+  );
+}
+
 const KG_PER_LB = 0.45359237;
 
 function WeightInput({ inputId, value, disabled, onChange }: { inputId: string; value: string; disabled: boolean; onChange: (kg: string) => void }) {
@@ -231,6 +378,34 @@ export function EmsField({
         disabled={disabled}
         placeholder={crew.length ? "Pick a crew member" : "Add crew on the Incident tab first"}
         onChange={set}
+      />
+    );
+  } else if (kind === "list") {
+    control = (
+      <ListInput
+        inputId={inputId}
+        values={asList(value)}
+        disabled={disabled}
+        placeholder={field.placeholder}
+        check={Boolean(field.check)}
+        elementKey={field.key}
+        onChange={set}
+      />
+    );
+  } else if (kind === "file") {
+    const companions = FILE_COMPANIONS[field.key] ?? {};
+    control = (
+      <FileInput
+        inputId={inputId}
+        value={text}
+        disabled={disabled}
+        onPick={(file) =>
+          patch({
+            [field.key]: file?.data ?? "",
+            ...(companions.type ? { [companions.type]: file?.extension ?? "" } : {}),
+            ...(companions.name ? { [companions.name]: file?.name ?? "" } : {}),
+          })
+        }
       />
     );
   } else if (kind === "weight") {
@@ -400,6 +575,7 @@ export function EmsField({
     );
   }
 
+  const badFormat = Boolean(field.check) && kind === "text" && !matchesPattern(field.key, text);
   const filled = text !== "" && kind !== "readonly";
   return (
     <div className={className}>
@@ -408,6 +584,7 @@ export function EmsField({
         {isStateRequired(field.key) ? <span className={`ems-required${filled ? " done" : ""}`} aria-label="required" /> : null}
       </label>
       {control}
+      {badFormat ? <small className="field-error">That does not look right.{field.placeholder ? ` Example: ${field.placeholder}` : ""}</small> : null}
       {field.hint ? <small className="field-hint">{field.hint}</small> : null}
     </div>
   );
@@ -435,8 +612,111 @@ export function CrewTable({ context }: { context: EmsFieldContext }) {
     });
   };
 
+  const unitId = asText(payload["eResponse.13"]);
+  const at = ["eTimes.03", "eTimes.05", "eTimes.01", "eTimes.07"].map((key) => asText(payload[key])).find(Boolean) ?? "";
+  const scheduleKey = unitId && at ? `${unitId}|${at.slice(0, 16)}` : "";
+  const [offer, setOffer] = useState<{ key: string; crew: EmsScheduleCrew } | null>(null);
+  const [scheduleNote, setScheduleNote] = useState("");
+  const [checking, setChecking] = useState(false);
+  const askedFor = useRef("");
+
+  const checkSchedule = useCallback(
+    async (manual: boolean) => {
+      if (!scheduleKey) return;
+      setChecking(true);
+      setScheduleNote("");
+      try {
+        const crew = await getEmsScheduleCrew(unitId, at.slice(0, 16));
+        if (crew.found && crew.people.length > 0) setOffer({ key: scheduleKey, crew });
+        else {
+          setOffer(null);
+          if (manual) setScheduleNote(`The schedule shows nobody on ${unitId} at ${at.slice(0, 16).replace("T", " ")}.`);
+        }
+      } catch {
+        if (manual) setScheduleNote("Could not read the schedule. Add the crew by hand.");
+      } finally {
+        setChecking(false);
+      }
+    },
+    [scheduleKey, unitId, at],
+  );
+
+  // When the unit or dispatch time is set or changes, look once and offer (never fill by itself).
+  useEffect(() => {
+    if (!scheduleKey || disabled || askedFor.current === scheduleKey) return;
+    askedFor.current = scheduleKey;
+    void checkSchedule(false);
+  }, [scheduleKey, disabled, checkSchedule]);
+
+  const levelFor = (name: string, scheduled: string) => {
+    const configured =
+      context.settings?.crew.find((member) => member.name === name)?.level ??
+      context.settings?.memberLevels?.find((member) => member.name === name)?.level;
+    return configured || scheduled;
+  };
+  const applyOffer = (mode: "replace" | "add") => {
+    if (!offer) return;
+    const have = new Set(rows.map((row) => asText(row["eCrew.01"]).toLowerCase()));
+    const fresh = offer.crew.people
+      .filter((person) => mode === "replace" || !have.has(person.name.toLowerCase()))
+      .map((person): EmsRow => {
+        const kept = mode === "replace" ? rows.find((row) => asText(row["eCrew.01"]).toLowerCase() === person.name.toLowerCase()) : undefined;
+        return kept ?? { id: newRowId(), "eCrew.01": person.name, "eCrew.02": levelFor(person.name, person.level), "eCrew.03": [] };
+      });
+    write(mode === "replace" ? fresh : [...rows, ...fresh]);
+    setOffer(null);
+  };
+
   return (
     <div className="ems-table-block">
+      {offer && !disabled ? (
+        <div className="ems-schedule-offer" role="status">
+          <strong>
+            Schedule: {offer.crew.shiftType} on {offer.crew.dateKey}, {offer.crew.unitId}
+          </strong>
+          <ul>
+            {offer.crew.people.map((person) => (
+              <li key={person.name}>
+                {person.name}
+                {levelFor(person.name, person.level) ? ` (${optionLabel("eCrew.02", levelFor(person.name, person.level))})` : ""}
+              </li>
+            ))}
+          </ul>
+          {rows.length > 0 ? (
+            <p className="field-hint">
+              {rows.length} crew member{rows.length === 1 ? " is" : "s are"} already listed. Replacing keeps the roles of anyone who stays.
+            </p>
+          ) : null}
+          <div className="ems-schedule-offer-actions">
+            {rows.length === 0 ? (
+              <button type="button" className="primary-button compact-button" onClick={() => applyOffer("replace")}>
+                Use this crew
+              </button>
+            ) : (
+              <>
+                <button type="button" className="primary-button compact-button" onClick={() => applyOffer("replace")}>
+                  Replace crew with this
+                </button>
+                <button type="button" className="secondary-button compact-button" onClick={() => applyOffer("add")}>
+                  Add only people not listed
+                </button>
+              </>
+            )}
+            <button type="button" className="secondary-button compact-button" onClick={() => setOffer(null)}>
+              Keep what I have
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {!disabled ? (
+        <div className="ems-schedule-check">
+          <button type="button" className="secondary-button compact-button" disabled={!scheduleKey || checking} onClick={() => void checkSchedule(true)}>
+            {checking ? "Checking…" : "Fill from Schedule"}
+          </button>
+          {!scheduleKey ? <small className="field-hint">Pick the unit and enter a dispatch time first.</small> : null}
+          {scheduleNote ? <small className="field-hint">{scheduleNote}</small> : null}
+        </div>
+      ) : null}
       {rows.length === 0 ? <p className="field-hint">No crew added yet.</p> : null}
       {rows.map((row, index) => (
         <div key={row.id} className="ems-crew-row">
@@ -506,6 +786,7 @@ export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
   const rows = rowsOf(payload, HOME_MEDS_GROUP);
   const units = fieldOptions({ key: "eHistory.14" });
   const routes = fieldOptions({ key: "eHistory.15" });
+  const frequencies = fieldOptions({ key: "eHistory.20" });
   const write = (next: EmsRow[]) => patch({ [HOME_MEDS_GROUP]: next });
   const update = (id: string, changes: Partial<EmsRow>) =>
     write(rows.map((row) => (row.id === id ? ({ ...row, ...changes } as EmsRow) : row)));
@@ -524,6 +805,18 @@ export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
               disabled={disabled}
               placeholder="Name"
               onChange={(event) => update(row.id, { "custom.medicationName": event.target.value })}
+            />
+          </div>
+          <div>
+            <label htmlFor={`ems-med-rxnorm-${row.id}`}>RxNorm Code</label>
+            <input
+              id={`ems-med-rxnorm-${row.id}`}
+              type="text"
+              inputMode="numeric"
+              value={asText(row["eHistory.12"])}
+              disabled={disabled}
+              placeholder="Look up at RxNav"
+              onChange={(event) => update(row.id, { "eHistory.12": event.target.value.replace(/[^0-9]/g, "") })}
             />
           </div>
           <div>
@@ -562,6 +855,19 @@ export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
               onChange={(code) => update(row.id, { "eHistory.15": code })}
             />
           </div>
+          <div>
+            <label htmlFor={`ems-med-frequency-${row.id}`}>Frequency</label>
+            <NerisFlatSingleOptionSelect
+              inputId={`ems-med-frequency-${row.id}`}
+              value={asText(row["eHistory.20"])}
+              options={frequencies}
+              usePortal
+              allowClear
+              disabled={disabled}
+              placeholder="Frequency"
+              onChange={(code) => update(row.id, { "eHistory.20": code })}
+            />
+          </div>
           <button
             type="button"
             className="secondary-button compact-button ems-row-remove"
@@ -577,7 +883,7 @@ export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
         type="button"
         className="secondary-button compact-button maintenance-icon-button"
         disabled={disabled}
-        onClick={() => write([...rows, { id: newRowId(), "custom.medicationName": "", "eHistory.13": "", "eHistory.14": "", "eHistory.15": "" }])}
+        onClick={() => write([...rows, { id: newRowId(), "custom.medicationName": "", "eHistory.12": "", "eHistory.13": "", "eHistory.14": "", "eHistory.15": "", "eHistory.20": "" }])}
       >
         <Plus size={14} aria-hidden="true" /> Add Medication
       </button>

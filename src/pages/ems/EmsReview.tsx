@@ -29,7 +29,9 @@ import {
   fieldOptions,
   nemsisElement,
   optionLabel,
+  rowGroupFieldKeys,
   rowsOf,
+  type EmsRowGroup,
 } from "../../ems/emsForm";
 import { byTime, cincinnatiResult, clockOf, displayValue, raceScore, stampOf, vitalSummary, type MissingItem } from "../../ems/emsClinical";
 import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
@@ -85,6 +87,8 @@ function locateElement(elementId: string): { sectionId: string; groupId: string 
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
       if (group.fields?.some((field) => field.key === elementId)) return { sectionId: section.id, groupId: group.id };
+      if (group.exam && (group.exam.key === elementId || group.exam.locationKey === elementId)) return { sectionId: section.id, groupId: group.id };
+      if (group.rowGroup && rowGroupFieldKeys(group.rowGroup).includes(elementId)) return { sectionId: section.id, groupId: group.id };
     }
   }
   const panel = ROW_PANEL_BY_PREFIX[elementId.split(".")[0]];
@@ -95,6 +99,27 @@ function locateElement(elementId: string): { sectionId: string; groupId: string 
     }
   }
   return null;
+}
+
+/** Printable lines for a repeating group: one line per card, "Label: value" for each filled field, nested cards after it. */
+function rowGroupLines(def: EmsRowGroup, rows: EmsPayload[], prefix = ""): { label: string; value: string }[] {
+  return rows.flatMap((row, index) => {
+    const parts = def.fields
+      .filter((field) => !field.applies || field.applies(row))
+      .map((field) => {
+        const dataType = nemsisElement(field.key)?.dataType;
+        const isFile = dataType === "WaveformGraphic" || dataType === "FileImage";
+        let value: string;
+        if (field.kind === "readonly") value = asText(row[field.key]);
+        else if (isFile) value = row[field.key] ? "file attached" : "";
+        else value = displayValue(field, row[field.key]);
+        return value ? `${fieldLabel(field)}: ${value}` : "";
+      })
+      .filter(Boolean);
+    const own = parts.length > 0 ? [{ label: `${prefix}${def.itemLabel} ${index + 1}`, value: parts.join("; ") }] : [];
+    const nested = (def.children ?? []).flatMap((child) => rowGroupLines(child, rowsOf(row, child.key), `${prefix}${def.itemLabel} ${index + 1} > `));
+    return [...own, ...nested];
+  });
 }
 
 const SOURCE_LABEL: Record<NemsisIssue["source"], string> = {
@@ -442,6 +467,7 @@ export function EmsPrintView({ report, payload, settings }: { report: EmsReportD
               .filter((field) => fieldApplies(group, field, payload))
               .map((field) => ({ label: fieldLabel(field), value: displayValue(field, payload[field.key]) }))
               .filter((entry) => entry.value);
+            if (group.rowGroup) values.push(...rowGroupLines(group.rowGroup, rowsOf(payload, group.rowGroup.key)));
             if (group.exam) {
               const key = group.exam.key;
               const text = notAssessed.includes(key)

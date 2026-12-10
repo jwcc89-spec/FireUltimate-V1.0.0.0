@@ -76,7 +76,7 @@ function SignaturePad({ row, context, onAccepted }: { row: EmsRow; context: EmsF
   const accept = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    context.patch({ "eOther.18": canvas.toDataURL("image/png"), "eOther.17": "image/png", "eOther.19": nowStamp() });
+    context.patch({ "eOther.18": canvas.toDataURL("image/png"), "eOther.17": "image/png", "eOther.19": nowStamp(), "eOther.16": "signature.png" });
     setDirty(false);
     onAccepted();
   };
@@ -91,7 +91,7 @@ function SignaturePad({ row, context, onAccepted }: { row: EmsRow; context: EmsF
             type="button"
             className="secondary-button compact-button maintenance-icon-button"
             disabled={context.disabled}
-            onClick={() => context.patch({ "eOther.18": "", "eOther.17": "", "eOther.19": "" })}
+            onClick={() => context.patch({ "eOther.18": "", "eOther.17": "", "eOther.19": "", "eOther.16": "" })}
           >
             <Eraser size={14} aria-hidden="true" /> Clear and Re-sign
           </button>

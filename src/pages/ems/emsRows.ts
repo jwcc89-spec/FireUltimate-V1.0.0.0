@@ -16,7 +16,7 @@ export function rowContext(
   const row = rows.find((entry) => entry.id === rowId) ?? ({ id: rowId } as EmsRow);
   return {
     ...context,
-    root: context.payload,
+    root: context.root ?? context.payload,
     payload: row as EmsPayload,
     patch: (changes) => {
       const merged = { ...row, ...changes } as EmsRow;

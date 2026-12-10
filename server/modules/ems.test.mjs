@@ -6,6 +6,7 @@ import { cadTimeToLocal, cleanPayload, payloadFromIncident, register } from "./e
 import { sceneFieldsFromAddress, sceneFieldsWithLookup, splitIncidentAddress } from "./emsAddress.mjs";
 import { DEFAULT_EMS_LIST_ITEMS } from "./emsDefaults.mjs";
 import { withOffset } from "./emsNemsisXml.mjs";
+import { namesOnUnit, parseAt, shiftDaysCovering } from "./emsScheduleCrew.mjs";
 
 /** In-memory stand-in for the Prisma calls the EMS routes make. */
 function createFakePrisma() {
@@ -583,4 +584,54 @@ test("the demographics file downloads and checks for an EMS manager only, with t
   } finally {
     await close();
   }
+});
+
+test("rows can hold rows (labs > imaging > files) up to three levels, and files get a longer limit", () => {
+  const file = `data:image/png;base64,${"A".repeat(300_000)}`;
+  const clean = cleanPayload({
+    "eLabs.LabGroup": [
+      {
+        id: "l1",
+        "eLabs.01": "2026-12-10T09:00:00",
+        "eLabs.LabImageGroup": [{ id: "i1", "eLabs.05": "3405011", "eLabs.WaveformGraphicGroup": [{ id: "w1", "eLabs.07": "png", "eLabs.08": file }] }],
+        "eLabs.LabResultGroup": [{ id: "r1", "eLabs.03": "3403001", "eLabs.04": "5.1" }],
+      },
+    ],
+    "eDevice.DeviceGroup": [{ id: "d1", "eDevice.03": ["4103001", "4103005"], "eDevice.05": file }],
+  });
+  const lab = clean["eLabs.LabGroup"][0];
+  assert.equal(lab["eLabs.LabResultGroup"][0]["eLabs.04"], "5.1");
+  assert.equal(lab["eLabs.LabImageGroup"][0]["eLabs.WaveformGraphicGroup"][0]["eLabs.08"].length, file.length);
+  assert.deepEqual(clean["eDevice.DeviceGroup"][0]["eDevice.03"], ["4103001", "4103005"]);
+  const tooDeep = { id: "a", "eLabs.LabImageGroup": [{ id: "b", "eLabs.WaveformGraphicGroup": [{ id: "c", "eLabs.LabResultGroup": [{ id: "d" }] }] }] };
+  assert.throws(() => cleanPayload({ "eLabs.LabGroup": [tooDeep] }), /nested too deeply/);
+  assert.throws(() => cleanPayload({ "eLabs.LabGroup": [{ id: "a", "bad key": [{ id: "x" }] }] }), /Unknown report field/);
+});
+
+test("schedule crew: a 07:00 24-hour shift covers the next morning, saved days win, Kelly day people are off", () => {
+  const payload = {
+    shiftInformationEntries: [{ shiftType: "A Shift", shiftDuration: 24, recurrence: "Daily", startTime: "07:00" }],
+    schedulerApparatusRecords: [{ apparatus: "E1", maximumPersonnel: 3 }],
+    schedulerPersonnelRecords: [
+      { name: "Pat Driver", shift: "A Shift", apparatusAssignment: "E1", seatRole: "driver" },
+      { name: "Sam Medic", shift: "A Shift", apparatusAssignment: "E1", seatRole: "officer" },
+      { name: "Lee Other", shift: "B Shift", apparatusAssignment: "E1" },
+    ],
+  };
+  assert.equal(parseAt("nonsense"), null);
+  const late = shiftDaysCovering(payload, "2026-12-10T03:15");
+  assert.deepEqual(late, [{ shiftType: "A Shift", dateKey: "2026-12-09" }]);
+  const day = shiftDaysCovering(payload, "2026-12-10T09:00");
+  assert.equal(day[0].dateKey, "2026-12-10");
+  const defaults = namesOnUnit({ payload, shiftType: "A Shift", dateKey: "2026-12-10", unitId: "E1" });
+  assert.deepEqual([...defaults].sort(), ["Pat Driver", "Sam Medic"]);
+  const saved = namesOnUnit({
+    payload,
+    assignmentsJson: { assignments: { E1: ["Quinn Saved", "", "Quinn Saved"] } },
+    shiftType: "A Shift",
+    dateKey: "2026-12-10",
+    unitId: "E1",
+  });
+  assert.deepEqual(saved, ["Quinn Saved"]);
+  assert.deepEqual(namesOnUnit({ payload, shiftType: "A Shift", dateKey: "2026-12-10", unitId: "NOPE" }), []);
 });

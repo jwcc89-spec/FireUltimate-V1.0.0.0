@@ -11200,7 +11200,7 @@ button.personnel-schedule-open-token-claim {
 }
 
 .ems-med-row {
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.6fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
 }
 
 .ems-row-remove {
@@ -14452,3 +14452,119 @@ body.ems-ehr-open .page-content {
   display: grid;
   gap: 0.6rem;
 }
+
+/* ---------- EMS repeating groups (Stage 5), list and file inputs ---------- */
+.ems-rowgroup {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  width: 100%;
+}
+
+.ems-rowcard {
+  width: 100%;
+  border: 1px solid var(--ems-line, #e2e8f0);
+  border-radius: 8px;
+  background: #fbfcfd;
+}
+
+.ems-rowcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--ems-line, #e2e8f0);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.ems-rowcard-head small {
+  font-weight: 500;
+  color: #64748b;
+}
+
+.ems-rowcard-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+.ems-rowcard .ems-rowgroup .ems-rowcard {
+  background: #ffffff;
+}
+
+.ems-rowgroup-child-title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.ems-list-input {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.ems-list-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ems-list-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.2rem 0.15rem 0.55rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 0.84rem;
+}
+
+.ems-list-chips button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #334155;
+  cursor: pointer;
+}
+
+.ems-list-add {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.ems-list-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ems-file-chosen {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+}
+
+.ems-schedule-offer {
+  border: 1px solid var(--accent, #b3261e);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.6rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.ems-schedule-offer ul { margin: 0; padding-left: 1.1rem; }
+.ems-schedule-offer-actions,
+.ems-schedule-check { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.4rem; }
