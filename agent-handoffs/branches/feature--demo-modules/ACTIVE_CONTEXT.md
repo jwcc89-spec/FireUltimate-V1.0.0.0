@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-10 (America/Chicago) — Kelly tweaks passed; Kelly Batch 2 (2.1–2.2) + Excel layout + Shift Color picker + 70% zoom + bold blue KDT names built; Next = staging click check on `kankakee`, then Batch 3 (3.1–3.3).
+Updated: 2026-12-10 (America/Chicago) — Kelly Batch 3 built (vacation picks + comp time; 3.2 dropped). Next = operator click check on `kankakee` staging.
 
 ---
 
@@ -14,16 +14,16 @@ Updated: 2026-12-10 (America/Chicago) — Kelly tweaks passed; Kelly Batch 2 (2.
 
 ## Staging tip
 - `origin/submenu/neris-golive-cifpd` @ **`3f5d60c`** (our latest code; parallel NEMSIS agent merged `44ea644` after). Always quote the latest staging tip after pushing.
-- **Next:** operator click check of Batch 2 polish (Shift Color picker, shift-colored month headers with auto contrast, 70% zoom, bold blue KDT names) on `https://kankakee.staging.fireultimate.app`.
-- **Then (Kelly):** Batch 3 — **3.1** vacation picks, **3.2** Kelly overrides ("remainder of the year?"), **3.3** comp time (CT). Plan: `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`.
+- **Next:** operator click check on `https://kankakee.staging.fireultimate.app` (Schedule > Vacation/Kelly): V pick/remove, open K -> comp time (seat splits, shows `WICJ CT 7A-7P`), remove CT, trade blocked on CT date. Batch 2 polish check also still open.
+- **Then (Kelly):** only parked/later items (hours reporting for CT).
 - **Next (Groups):** Stage 10 (group conversations) when operator switches — schema approved; apply `20261206100000_add_conversations` to staging **before** merging that code.
 
 ## Active plan
-- Kelly canvas (Next = **Batch 3 / 3.1** after Batch 2 polish click check): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
+- Kelly canvas (Batch 3 built; click check next): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
 - Groups canvas (Next = Stage 10): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
 
 ## Do not re-do
-- Kelly Batch 1 (1.1–1.4), Kelly tweaks, or Kelly Batch 2 (2.1–2.2).
+- Kelly Batch 1, tweaks, Batch 2, Batch 3 (3.1 vacation, 3.3 comp time; 3.2 dropped: no one-day Kelly replacement, rotation changes live in Set Personnel Rotation).
 - Stages 0–9 (page access / gears / notifications / texting / alert hooks).
 - Kelly: old per-person `kellyRotations` ignored; no Multi-Add.
 - Always fetch staging before merging (parallel agents).
@@ -39,7 +39,7 @@ Updated: 2026-12-10 (America/Chicago) — Kelly tweaks passed; Kelly Batch 2 (2.
 - Session detail under `sessions/` when debugging a past stage.
 
 ## Open decisions / Later
-- Batch 3 storage: one-day Kelly change + CT record (confirm before editing).
+- CT hours reporting (start/end stored on the Kelly row `comp_time` segment) is later work.
 - Live Twilio test (operator when ready).
 - Groups Stage 10 migration on staging before code merge.
 - EMS / other parked items: see archive.

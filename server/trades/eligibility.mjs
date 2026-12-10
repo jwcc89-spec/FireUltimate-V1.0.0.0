@@ -105,6 +105,17 @@ function personListed(personName, slots, segmentRows) {
   );
 }
 
+/** True when the person has Comp Time (a `comp_time` piece on the Kelly row) on this saved day. */
+function hasCompTime(personName, daySegments) {
+  const rows = daySegments?.["support-kelly-day"];
+  if (!Array.isArray(rows)) return false;
+  return rows.some(
+    (segments) =>
+      Array.isArray(segments) &&
+      segments.some((segment) => segment?.source === "comp_time" && sameName(segment?.personnelName, personName)),
+  );
+}
+
 /** Apparatus time on one date. Support rows are not work seats. */
 export function allApparatusPlacements(dateKey, assignments, slotSegments, shiftEntries) {
   const placements = [];
@@ -328,6 +339,15 @@ export function tradeRequestBlockReason({
     if (label && !rankMap.has(label)) rankMap.set(label, index);
   });
   const apparatusByLabel = new Map(apparatus.map((entry) => [entry.label, entry]));
+
+  for (const [storageKey, daySegments] of Object.entries(slotSegments ?? {})) {
+    if (storageDate(storageKey).dateKey !== tradeDate) continue;
+    for (const name of [requester, counterpart]) {
+      if (hasCompTime(name, daySegments)) {
+        return `${name} has Comp Time on ${tradeDate}. A Comp Time day cannot be traded.`;
+      }
+    }
+  }
 
   for (const [storageKey, day] of Object.entries(assignments ?? {})) {
     if (storageDate(storageKey).dateKey !== tradeDate) continue;

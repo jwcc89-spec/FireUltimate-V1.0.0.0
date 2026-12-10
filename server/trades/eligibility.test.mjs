@@ -112,6 +112,27 @@ test("Injury, Vacation, Sick, and Kelly Day block even when the person is otherw
   }
 });
 
+test("Comp Time blocks a trade for either person on that date", () => {
+  const comp = (name) => ({
+    "support-kelly-day": [
+      [
+        {
+          personnelName: name,
+          assigneeType: "personnel",
+          source: "comp_time",
+          startMinutes: 8 * 60,
+          endMinutes: 20 * 60,
+        },
+      ],
+    ],
+  });
+  const schedule = day({ Ambulance: ["", "Joshua Wichtner"], "support-kelly-day": ["Landon LeDuke"] }, comp("Landon LeDuke"));
+  assert.equal(check(schedule), "Landon LeDuke has Comp Time on 2026-11-05. A Comp Time day cannot be traded.");
+  const requesterOnCt = day({ Ambulance: ["", "Joshua Wichtner"], "support-kelly-day": ["Joshua Wichtner"] }, comp("Joshua Wichtner"));
+  assert.equal(check(requesterOnCt), "Joshua Wichtner has Comp Time on 2026-11-05. A Comp Time day cannot be traded.");
+  assert.equal(check(day({ Ambulance: ["", "Joshua Wichtner"] }, comp("Lance Keller"))), "");
+});
+
 test("Chief on Call does not block a trade", () => {
   const schedule = day({
     Ambulance: ["", "Joshua Wichtner"],

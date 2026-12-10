@@ -37,6 +37,7 @@ import {
   formatSchedulePersonnelDisplayName,
   formatScheduleSegmentToken,
   formatScheduleWeekNavLabel,
+  formatInfoClock,
   formatSegmentCoverageLines,
   getHighestQualificationLabel,
   guessScheduleRowIconFromName,
@@ -62,7 +63,18 @@ import {
   type ScheduleRowIconId,
 } from "./scheduleUtils";
 import { PersonnelScheduleDayBlockModal } from "./PersonnelScheduleDayBlockModal";
-import { KellyYearView } from "./KellyYearView";
+import { KellyYearView, type YearViewEditor } from "./KellyYearView";
+import {
+  addCompTime,
+  addVacation,
+  compTimeInterval,
+  compTimeSegmentForName,
+  removeCompTime,
+  removeVacation,
+  type CompTimeSeat,
+  type DayEdit,
+  type DayParts,
+} from "./compTime";
 import { ScheduleNoticeDialog } from "./ScheduleNoticeDialog";
 import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
 import {
@@ -1007,6 +1019,121 @@ export function PersonnelSchedulePage({
       scheduleTrades,
     ],
   );
+  /** Year view edits (Vacation picks, Comp Time) on the shift this page is showing. */
+  const yearViewEditor: YearViewEditor | undefined = canManageSchedule
+    ? (() => {
+        const apparatusRows = scheduleRows.filter((row) => row.rowType === "apparatus");
+        const sameText = (left: string, right: string) =>
+          left.trim().toLowerCase() === right.trim().toLowerCase();
+        const dayKey = (dateKey: string) => toScheduleStorageDateKey(effectiveShift, dateKey);
+        const readDay = (dateKey: string): DayParts => {
+          const key = dayKey(dateKey);
+          return {
+            assignments: JSON.parse(JSON.stringify(scheduleAssignments[key] ?? {})) as DayParts["assignments"],
+            overtimeSplit: JSON.parse(JSON.stringify(scheduleOvertimeSplit[key] ?? {})) as DayParts["overtimeSplit"],
+            slotSegments: JSON.parse(JSON.stringify(scheduleSlotSegments[key] ?? {})) as DayParts["slotSegments"],
+          };
+        };
+        const commitDay = (dateKey: string, edit: DayEdit, label: string): string => {
+          if (!edit.ok) return edit.message;
+          const key = dayKey(dateKey);
+          pushUndoSnapshot(label);
+          const nextAssignments = { ...scheduleAssignments, [key]: edit.day.assignments };
+          const nextOvertime = { ...scheduleOvertimeSplit, [key]: edit.day.overtimeSplit };
+          const nextSegments = { ...scheduleSlotSegments, [key]: edit.day.slotSegments };
+          setScheduleAssignments(nextAssignments);
+          setScheduleOvertimeSplit(nextOvertime);
+          setScheduleSlotSegments(nextSegments);
+          saveScheduleAssignments(nextAssignments);
+          saveScheduleOvertimeSplit(nextOvertime);
+          saveScheduleSlotSegments(nextSegments);
+          setLastScheduleAction(label);
+          return "";
+        };
+        const effectiveApparatus = (dateKey: string): Record<string, string[]> =>
+          Object.fromEntries(
+            apparatusRows.map((row) => [
+              row.unitId,
+              getAssignmentsForDay(dateKey, row.unitId, row.slotCount, true),
+            ]),
+          );
+        const seatsForPerson = (
+          dateKey: string,
+          name: string,
+        ): { seats: CompTimeSeat[]; error: string } => {
+          const seats: CompTimeSeat[] = [];
+          for (const row of apparatusRows) {
+            const slots = getAssignmentsForDay(dateKey, row.unitId, row.slotCount, true);
+            for (let slotIndex = 0; slotIndex < slots.length; slotIndex += 1) {
+              const sitting =
+                parseAssignedNames(slots[slotIndex] ?? "").some((entry) => sameText(entry, name)) ||
+                getSegmentsForSlot(dateKey, row.unitId, slotIndex).some((segment) =>
+                  sameText(segment.personnelName, name),
+                );
+              if (!sitting) continue;
+              if (slotIndex >= row.minimumPersonnel) {
+                return {
+                  seats: [],
+                  error: `${name} sits in an extra seat on ${row.label} that cannot be split. Move them to a regular seat on the schedule first.`,
+                };
+              }
+              seats.push({ unitId: row.unitId, slotIndex });
+            }
+          }
+          return { seats, error: "" };
+        };
+        return {
+          shiftType: effectiveShift,
+          defaultStart: /^\d{2}:\d{2}$/.test(String(effectiveShiftEntry?.startTime ?? "").trim())
+            ? String(effectiveShiftEntry?.startTime).trim()
+            : "",
+          peopleOnDate: (dateKey) =>
+            shiftPersonnelOnDate(dateKey)
+              .map((person) => person.name)
+              .filter((name) => name.trim().length > 0)
+              .sort((left, right) => left.localeCompare(right)),
+          addVacation: (dateKey, name) =>
+            commitDay(
+              dateKey,
+              addVacation(readDay(dateKey), { personName: name, effectiveSeats: effectiveApparatus(dateKey) }),
+              `Vacation: ${name} on ${dateKey}`,
+            ),
+          removeVacation: (dateKey, name) =>
+            commitDay(dateKey, removeVacation(readDay(dateKey), name), `Removed vacation: ${name} on ${dateKey}`),
+          addCompTime: (dateKey, name, startTime, endTime) => {
+            const interval = compTimeInterval(startTime, endTime, shiftWindowStartMinutes, shiftWindowEndMinutes);
+            if (!interval) return "Those hours are not inside this shift.";
+            const { seats, error } = seatsForPerson(dateKey, name);
+            if (error) return error;
+            return commitDay(
+              dateKey,
+              addCompTime(readDay(dateKey), {
+                personName: name,
+                start: interval.start,
+                end: interval.end,
+                windowStart: shiftWindowStartMinutes,
+                windowEnd: shiftWindowEndMinutes,
+                seats,
+                effectiveSeats: effectiveApparatus(dateKey),
+                id: `ct-${dateKey}-${Date.now().toString(36)}`,
+              }),
+              `Comp time: ${name} on ${dateKey}`,
+            );
+          },
+          removeCompTime: (dateKey, name) =>
+            commitDay(
+              dateKey,
+              removeCompTime(readDay(dateKey), {
+                personName: name,
+                windowStart: shiftWindowStartMinutes,
+                windowEnd: shiftWindowEndMinutes,
+              }),
+              `Removed comp time: ${name} on ${dateKey}`,
+            ),
+        };
+      })()
+    : undefined;
+
   const overtimeSplitCount = useMemo(() => {
     const slotLength = Math.max(
       1,
@@ -3938,11 +4065,20 @@ export function PersonnelSchedulePage({
                                           item.slotIndex === slotIdx &&
                                           item.personName.trim() === entry.trim(),
                                       );
+                                      const compTimePiece =
+                                        row.unitId === "support-kelly-day" && !isUnfilledSegment
+                                          ? compTimeSegmentForName(
+                                              scheduleSlotSegments[toScheduleStorageDateKey(effectiveShift, dateKey)],
+                                              entry,
+                                            )
+                                          : undefined;
                                       const shownName = isUnfilledSegment
                                         ? overtimeChecked
                                           ? "HIRE"
                                           : "OPEN"
-                                        : isSplitSeatDisplay
+                                        : compTimePiece
+                                          ? formatScheduleSegmentToken(entry)
+                                          : isSplitSeatDisplay
                                           ? formatScheduleSegmentToken(entry)
                                           : slotNames.length > 1
                                             ? formatScheduleSegmentToken(entry)
@@ -3951,8 +4087,9 @@ export function PersonnelSchedulePage({
                                         isSplitSeatDisplay && seg.endMinutes > seg.startMinutes
                                           ? `${minutesToTimeValue(seg.startMinutes)}–${minutesToTimeValue(seg.endMinutes)}`
                                           : "";
-                                      const statusSuffix =
-                                        isPendingSeat || isPartialPending
+                                      const statusSuffix = compTimePiece
+                                        ? ` CT ${formatInfoClock(compTimePiece.startMinutes)}-${formatInfoClock(compTimePiece.endMinutes)}`
+                                        : isPendingSeat || isPartialPending
                                           ? " (Pending)"
                                           : isCancelPending
                                             ? " (Cancel pending)"
@@ -4238,6 +4375,9 @@ export function PersonnelSchedulePage({
               assignments={departmentData.kellyAssignments}
               vacationSlots={departmentData.additionalFields.find((field) => field.id === "support-vacation")?.maximumRows}
               initialShift={effectiveShift}
+              live={{ assignments: scheduleAssignments, slotSegments: scheduleSlotSegments, trades: scheduleTrades }}
+              editor={yearViewEditor}
+              onShiftChange={setSelectedShift}
             />
             <div className="schedule-notice-actions">
               <button type="button" className="secondary-button compact-button" onClick={() => setYearViewOpen(false)}>

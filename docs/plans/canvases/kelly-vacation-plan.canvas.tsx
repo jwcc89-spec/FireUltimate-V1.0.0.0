@@ -116,32 +116,32 @@ const stages: StageDef[] = [
       {
         n: "3.1",
         title: "Vacation picks",
-        status: "New",
+        status: "Updated",
         problem: "Vacation is typed into Excel and the schedule separately.",
         why: "One place to enter it.",
-        fix: "Click a V cell, pick a member of that shift; it saves to the schedule's Vacation row for that date (and clears when removed).",
+        fix: "BUILT. Click an open V cell, pick a member of that shift; it saves to the schedule's Vacation row for that date and takes the person off their apparatus seats that day. Click a filled V to remove it (the seat stays open). Editing works inside the Schedule page's Vacation/Kelly window for anyone who can manage the schedule; the Kelly Rotation page copy stays read only.",
         who: "Agent",
-        done: "Ritter on 1/14/27 in the year view shows on the schedule as Vacation.",
+        done: "Ritter on 1/14/27 in the year view shows on the schedule as Vacation. (Click check on kankakee staging pending.)",
       },
       {
         n: "3.2",
-        title: "Kelly overrides with 'remainder of the year' question",
-        status: "New",
-        problem: "Kelly changes are one-off or permanent.",
-        why: "Both happen.",
-        fix: "Pick a person in a K cell. Ask: 'Do you want to override for the remainder of the year?' Yes uses setKellySlotPerson from that date (stays until changed). No saves a one-day change on the schedule.",
+        title: "Kelly slot changes",
+        status: "Updated",
+        problem: "Kelly changes were planned as one-off or permanent in the year view.",
+        why: "Kankakee never replaces a Kelly person for one day. Permanent changes belong in Set Personnel Rotation.",
+        fix: "CHANGED 2026-12-10: no override popup. Rotation changes are made in Set Personnel Rotation (already built). The year view K cell only takes Comp Time (3.3) when the slot is open.",
         who: "Agent",
-        done: "Jorge on 8/12/27 with Yes fills that slot from 8/12 on.",
+        done: "Nothing to build. Set Personnel Rotation covers permanent changes.",
       },
       {
         n: "3.3",
         title: "Comp time (CT)",
-        status: "New",
+        status: "Updated",
         problem: "CT is typed into Kelly cells in Excel.",
         why: "Shift commanders draw CT into open Kelly slots.",
-        fix: "Mark a K cell pick as CT with optional 24-hour times (07:00–19:00); the person shows off on the schedule.",
+        fix: "BUILT. Click an open K cell (CT only fits an open Kelly slot), pick the person, enter required 24-hour start and end (end earlier than start runs into the next morning). The person fills that Kelly slot on the schedule as 'WICJ CT 7A-7P'. Their own apparatus seat splits: CT hours open, the rest of the shift stays theirs; a full-shift CT opens the whole seat. Exact start/end minutes are stored on the Kelly row's comp_time piece for hours reporting. Click a CT to remove it and the seat is restored. A person with CT on a date cannot be traded on or off that date.",
         who: "Agent",
-        done: "CT shows in the year view and on the schedule.",
+        done: "CT shows in the year view and on the schedule; seat splits and restores. (Click check on kankakee staging pending.)",
       },
     ],
   },
@@ -152,7 +152,9 @@ const decided = [
   ["2026-12-10", "Starts On", "Date of rotation day 1. Each following shift date is the next row, wrapping after the last."],
   ["2026-12-10", "Vacation slot count", "Vacation row Maximum rows in Schedule Settings > Additional Fields (Kankakee: 2)."],
   ["2026-12-10", "Comp time", "Marked on a Kelly slot pick with optional 24-hour times; person is off on the schedule."],
-  ["2026-12-10", "Kelly change in year view", "Popup: override for the remainder of the year? Yes = slot changes from that date and stays; No = one day."],
+  ["2026-12-10", "Kelly change in year view", "No popup. Kankakee never replaces a Kelly person for one day. Permanent changes are made in Set Personnel Rotation."],
+  ["2026-12-10", "Comp time storage", "Saved on the schedule day: person on the Kelly row, one comp_time piece on that Kelly slot with exact start/end minutes (24-hour entry, shown 7A-7P style), plus a split of their own apparatus seat. Segments live in slotSegments, so no schema change."],
+  ["2026-12-10", "Comp time rules", "Only fits an open Kelly slot. Times required. Overnight allowed. Cannot be traded on or off that date. Counts toward hours if anything."],
   ["2026-12-10", "Who edits the year view", "Anyone who can edit the schedule today, any shift."],
   ["2026-12-10", "Read-only copy", "Vacation/Kelly button on Personnel > Schedule, left of the month/week switch."],
   ["2026-12-10", "Storage", "Department settings payload (kellyShiftSettings, kellyAssignments). No Prisma schema change."],
@@ -160,8 +162,8 @@ const decided = [
 ];
 
 const stillOpen = [
-  ["One-day Kelly change storage", "Batch 3: likely the saved schedule day's Kelly row; confirm when building."],
-  ["CT record", "Batch 3: where the CT note and times are saved on the schedule day."],
+  ["Batch 3 click check", "Operator checks vacation picks, CT add/remove, seat split and trade block on kankakee staging."],
+  ["Hours reporting", "CT start/end is stored; any hours report that should count it is later work."],
 ];
 
 const dataSafety = [
@@ -206,7 +208,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 10, 2026 (Chicago) · Branch feature/demo-modules · Batch 1 passed on cifpdil; Batch 2 built (src/KellyYearView.tsx), click check next; CT not shown until Batch 3</Text>
+        <Text size="small" tone="tertiary">Updated December 10, 2026 (Chicago) · Branch feature/demo-modules · Batches 1 and 2 done; Batch 3 built (vacation picks, comp time), click check on kankakee next</Text>
         <H1>Kelly Rotation and Vacation/Kelly year view</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -218,7 +220,7 @@ export default function Plan() {
       {tab === "Start here" ? (
         <Stack gap={12}>
           <Callout tone="info" title="Next">
-            Batch 2 step 2.1: read-only Vacation/Kelly year view on the Kelly Rotation page (then 2.2: same view from Personnel &gt; Schedule). Groups Stage 10 waits unless the operator switches plans.
+            Batches 1 and 2 are done. Batch 3 (vacation picks, comp time) is built; operator click check on kankakee staging is next. Groups Stage 10 waits unless the operator switches plans.
           </Callout>
           <Callout tone="warning" title="Hard rules">
             No schema, migration, or auth changes without approval. 24-hour time. Tenant isolation. Staging-only click checks.
