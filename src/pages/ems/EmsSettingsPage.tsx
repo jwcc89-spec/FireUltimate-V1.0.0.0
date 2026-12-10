@@ -17,6 +17,8 @@ import { getPersonnel, savePersonnelEms, type PersonnelDetails } from "../../api
 import { capabilityForUnitType, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
 import { useModuleLookups } from "../../moduleLookups";
 import { getNerisValueOptions } from "../../nerisMetadata";
+import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
+import { ILLINOIS_EMS_SYSTEMS } from "../../ems/illinoisEmsSystems";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
@@ -37,6 +39,7 @@ const LIST_NAMES: { key: string; label: string }[] = [
   { key: "destinations", label: "Destinations" },
 ];
 const LEVELS = ["EMR", "BLS", "ILS", "ALS"];
+const EMS_SYSTEM_OPTIONS = ILLINOIS_EMS_SYSTEMS.map((system) => ({ value: system.code, label: `${system.name} — ${system.city} (${system.code})` }));
 const PROCEDURE_GROUPS = ["Airway", "Cardiac", "Vascular", "Assessment", "Trauma", "Other"];
 
 function ListItemDialog({
@@ -284,7 +287,8 @@ export function EmsSettingsPage() {
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const year = String(new Date().getFullYear()).slice(-2);
+  const fullYear = String(new Date().getFullYear());
+  const reportYear = settings?.reportYearFormat === "yyyy" ? fullYear : fullYear.slice(-2);
   const capabilities = useMemo(() => fieldOptions({ key: "eResponse.07" }), []);
   const crewLevels = useMemo(() => fieldOptions({ key: "eCrew.02" }), []);
   const lookups = useModuleLookups();
@@ -422,30 +426,57 @@ export function EmsSettingsPage() {
               </label>
               <label>
                 IDPH Agency ID (dAgency.01)
-                <input type="text" value={settings.agencyStateId} maxLength={50} onChange={(event) => set({ agencyStateId: event.target.value })} />
+                <input type="text" inputMode="numeric" value={settings.agencyStateId} maxLength={50} placeholder="4 digits, for example 1234" onChange={(event) => set({ agencyStateId: event.target.value })} />
               </label>
               <label>
                 Agency Number (dAgency.02)
-                <input type="text" value={settings.agencyNumber} maxLength={50} onChange={(event) => set({ agencyNumber: event.target.value })} />
+                <input type="text" inputMode="numeric" value={settings.agencyNumber} maxLength={50} placeholder="Same 4 digits as the IDPH Agency ID" onChange={(event) => set({ agencyNumber: event.target.value })} />
               </label>
               <label>
                 State
-                <input type="text" value={settings.agencyState} maxLength={2} placeholder="IL" onChange={(event) => set({ agencyState: event.target.value.toUpperCase() })} />
+                <input type="text" value={settings.agencyState} maxLength={2} placeholder="2 letters, for example IL" onChange={(event) => set({ agencyState: event.target.value.toUpperCase() })} />
               </label>
               <label>
                 EMS System
-                <input type="text" value={settings.emsSystem} maxLength={200} placeholder="Region VII - Riverside" onChange={(event) => set({ emsSystem: event.target.value })} />
+                <NerisFlatSingleOptionSelect
+                  inputId="ems-system"
+                  value={settings.emsSystemCode}
+                  options={EMS_SYSTEM_OPTIONS}
+                  usePortal
+                  allowClear
+                  placeholder={settings.emsSystem && !settings.emsSystemCode ? `Pick one (saved text: ${settings.emsSystem})` : "Pick one, or type to search (for example RIVER)"}
+                  searchPlaceholder="Type a name or number"
+                  onChange={(code) => {
+                    const system = ILLINOIS_EMS_SYSTEMS.find((entry) => entry.code === code);
+                    set({ emsSystemCode: system?.code ?? "", emsSystem: system?.name ?? "" });
+                  }}
+                />
               </label>
-              <label>
-                Report Number Format
-                <select value={settings.reportNumberDigits} onChange={(event) => set({ reportNumberDigits: Number(event.target.value) })}>
-                  {[3, 4, 5, 6, 7].map((digits) => (
-                    <option key={digits} value={digits}>
-                      {year}-{"1".padStart(digits, "0")} ({digits} digits after the year)
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="ems-report-number-format">
+                <span>Report Number Format</span>
+                <div className="ems-report-number-controls">
+                  <label>
+                    Year
+                    <select value={settings.reportYearFormat} onChange={(event) => set({ reportYearFormat: event.target.value === "yyyy" ? "yyyy" : "yy" })}>
+                      <option value="yy">{fullYear.slice(-2)} (yy)</option>
+                      <option value="yyyy">{fullYear} (yyyy)</option>
+                    </select>
+                  </label>
+                  <label>
+                    Digits after the year
+                    <select value={settings.reportNumberDigits} onChange={(event) => set({ reportNumberDigits: Number(event.target.value) })}>
+                      {[3, 4, 5, 6, 7].map((digits) => (
+                        <option key={digits} value={digits}>
+                          {digits} digits
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <small className="field-hint">
+                  Example: <strong>{reportYear}-{"1".padStart(settings.reportNumberDigits, "0")}</strong> (the next report in a new year starts at 1 again)
+                </small>
+              </div>
               <p className="field-hint">The report number format applies to new EHRs. A reviewer can change one EHR's number on its Review tab.</p>
             </div>
           ) : null}

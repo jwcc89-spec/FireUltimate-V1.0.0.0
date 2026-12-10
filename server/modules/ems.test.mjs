@@ -3,6 +3,7 @@ import test from "node:test";
 import express from "express";
 import { permissionForRequest } from "../auth/permissions.mjs";
 import { cadTimeToLocal, cleanPayload, payloadFromIncident, register } from "./ems.mjs";
+import { sceneFieldsFromAddress, sceneFieldsWithLookup, splitIncidentAddress } from "./emsAddress.mjs";
 import { DEFAULT_EMS_LIST_ITEMS } from "./emsDefaults.mjs";
 import { withOffset } from "./emsNemsisXml.mjs";
 
@@ -68,7 +69,9 @@ async function startServer() {
     request.auth = { userId: user, username: user, role: request.get("x-role") || "user" };
     next();
   });
-  register(app, prisma);
+  // The Census lookup is faked so tests never call the network.
+  const addressLookup = async (query) => (query.includes("Court") ? { zip: "60901", county: "17091" } : {});
+  register(app, prisma, { addressLookup });
   const server = await new Promise((resolve) => {
     const listening = app.listen(0, () => resolve(listening));
   });
@@ -149,7 +152,12 @@ test("a report started from an incident copies the call details, and another dep
     assert.equal(data.incidentId, "inc1");
     assert.equal(data.incidentNumber, "26-0412");
     assert.equal(data.dispatchNumber, "26018614");
-    assert.equal(data.payload["eScene.15"], "540 E Court St, Kankakee");
+    assert.equal(data.payload["eScene.15"], "540 E Court St");
+    assert.equal(data.payload["eScene.17"], "Kankakee");
+    assert.equal(data.payload["eScene.18"], "17");
+    assert.equal(data.payload["eScene.19"], "60901");
+    assert.equal(data.payload["eScene.21"], "17091");
+    assert.equal(data.address, "540 E Court St");
     assert.equal(data.payload["eTimes.01"], "2026-11-28T13:35:00");
     assert.equal(data.payload["eResponse.05"], "2205001");
     assert.equal(data.payload["custom.cadCallType"], "Medical - Chest Pain");
@@ -373,6 +381,42 @@ test("payload helpers", () => {
   });
   assert.throws(() => cleanPayload({ "ePatient.02": { nested: true } }), /not valid/);
   assert.throws(() => cleanPayload({ "__proto__x": "1" }), /Unknown report field/);
+});
+
+test("call addresses split into street, city, state, ZIP and county", async () => {
+  assert.deepEqual(splitIncidentAddress("209 S Alma Ave, Kankakee"), { street: "209 S Alma Ave", city: "Kankakee", state: "", zip: "" });
+  assert.deepEqual(splitIncidentAddress("209 S ALMA AVE, KANKAKEE, IL 60901"), { street: "209 S ALMA AVE", city: "Kankakee", state: "IL", zip: "60901" });
+  assert.deepEqual(splitIncidentAddress("1 Main St, Bourbonnais, IL"), { street: "1 Main St", city: "Bourbonnais", state: "IL", zip: "" });
+  assert.deepEqual(splitIncidentAddress("1 Main St"), { street: "1 Main St", city: "", state: "", zip: "" });
+  assert.deepEqual(sceneFieldsFromAddress("1 Main St, Kankakee", { state: "IL" }), { "eScene.15": "1 Main St", "eScene.17": "Kankakee", "eScene.18": "17" });
+  const found = await sceneFieldsWithLookup("209 S Alma Ave, Kankakee", { state: "IL" }, async () => ({ zip: "60901", county: "17091" }));
+  assert.deepEqual(found, { "eScene.15": "209 S Alma Ave", "eScene.17": "Kankakee", "eScene.18": "17", "eScene.19": "60901", "eScene.21": "17091" });
+  // A county the chart's pick list lacks is left blank rather than shown as an empty box.
+  assert.equal((await sceneFieldsWithLookup("1 A St, Town", {}, async () => ({ county: "17999" })))["eScene.21"], undefined);
+  // A failed lookup leaves ZIP and county blank.
+  assert.equal((await sceneFieldsWithLookup("1 A St, Town", { state: "IL" }, async () => ({})))["eScene.19"], undefined);
+});
+
+test("report numbers can use a 4-digit year, and linking an incident later fills only blank fields", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    await call("PUT", "/api/ems/settings", { role: "admin", body: { reportYearFormat: "yyyy", reportNumberDigits: 3, emsSystemCode: "0746", emsSystem: "Riverside Medical Center" } });
+    const settings = (await call("GET", "/api/ems/settings", { role: "admin" })).json.data;
+    assert.equal(settings.reportYearFormat, "yyyy");
+    assert.equal(settings.emsSystemCode, "0746");
+    const created = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
+    assert.equal(created.reportNumber, `20${YEAR}-001`);
+    assert.equal((await call("PUT", "/api/ems/settings", { role: "admin", body: { reportYearFormat: "bad", emsSystemCode: "12" } })).json.data.reportYearFormat, "yy");
+
+    prisma.tables.incident.push({ id: "inc2", tenantId: "tenantA", deletedAt: null, incidentNumber: "26-0500", dispatchNumber: "1", address: "540 E Court St, Kankakee", receivedAt: "" });
+    await call("PATCH", `/api/ems/reports/${created.id}`, { body: { payload: { "eScene.17": "Bradley" } } });
+    const linked = (await call("PATCH", `/api/ems/reports/${created.id}`, { body: { incidentId: "inc2" } })).json.data;
+    assert.equal(linked.payload["eScene.15"], "540 E Court St");
+    assert.equal(linked.payload["eScene.17"], "Bradley");
+    assert.equal(linked.incidentNumber, "26-0500");
+  } finally {
+    await close();
+  }
 });
 
 test("an EMS manager can add, change, hide and remove list items, inside their own department", async () => {

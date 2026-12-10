@@ -65,4 +65,4 @@ Personal Okta Account
 
 **Waiting:** NEMSIS to create both accounts. VSA credentials are a secret: server environment only, never in the repo or `payloadJson`.
 
-**Note:** the names registered here should match what the software writes in dRecord.01 (Software Creator = "Fire Ultimate HQ") and dRecord.02 (Software Name = "Fire Ultimate"). Operator to confirm "Fire Ultimate HQ" is the legal business name.
+**Note:** the names registered here should match what the software writes in dRecord.01 (Software Creator = "Fire Ultimate HQ") and dRecord.02 (Software Name = "Fire Ultimate"). Confirmed 2026-12-10: "Fire Ultimate HQ" is the legal business name (a DBA). The parent company name is not to appear on anything. Kelly's reply was sent by the operator 2026-12-10.
