@@ -86,6 +86,8 @@ export interface EmsAgencySettings {
   crew: { name: string; level: string; license: string }[];
   /** Department members with an EMS level in Personnel Management (read-only; names and levels only). */
   memberLevels?: { name: string; level: string }[];
+  /** Agencies often on scene (police, fire, other EMS): picked from a list on the chart's Other Agencies at Scene cards. serviceType is an eScene.04 code. */
+  otherAgencies?: { name: string; agencyId: string; serviceType: string }[];
   /** Optional fields the department turned off. Illinois-required fields always show. */
   hiddenFields: string[];
   /** Agency demographics (NEMSIS DEM), by section; see src/ems/demModel.ts. */

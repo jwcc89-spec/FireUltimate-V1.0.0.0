@@ -25,12 +25,13 @@ import { facilityImporter, personnelImporter, stationImporter, vehicleImporter }
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
 
-type Tab = "agency" | "demographics" | "units" | "crew" | "lists" | "fields";
+type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "agency", label: "Agency" },
   { id: "demographics", label: "Demographics" },
   { id: "units", label: "Units" },
+  { id: "agencies", label: "Other Agencies" },
   { id: "crew", label: "Crew Roster" },
   { id: "lists", label: "Pick Lists" },
   { id: "fields", label: "Hidden Fields" },
@@ -295,6 +296,7 @@ export function EmsSettingsPage() {
   const fullYear = String(new Date().getFullYear());
   const reportYear = settings?.reportYearFormat === "yyyy" ? fullYear : fullYear.slice(-2);
   const capabilities = useMemo(() => fieldOptions({ key: "eResponse.07" }), []);
+  const agencyServiceTypes = useMemo(() => fieldOptions({ key: "eScene.04" }), []);
   const crewLevels = useMemo(() => fieldOptions({ key: "eCrew.02" }), []);
   const lookups = useModuleLookups();
   const unitTypeLabels = useMemo(
@@ -574,6 +576,73 @@ export function EmsSettingsPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          ) : null}
+          {tab === "agencies" ? (
+            <div className="ems-settings-panel">
+              <p className="field-hint">
+                Agencies that often respond with you (police, fire, other EMS). On a chart, the Other Agencies at Scene card lets the crew pick
+                one from a drop-down, which fills the ID number and type of service. They can still type any agency that is not listed.
+              </p>
+              <table className="ems-settings-table">
+                <thead>
+                  <tr>
+                    <th>Agency Name</th>
+                    <th>Agency ID Number</th>
+                    <th>Type of Service at Scene</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(settings.otherAgencies ?? []).length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="field-hint">No agencies yet. Add the ones your crews meet most often.</td>
+                    </tr>
+                  ) : null}
+                  {(settings.otherAgencies ?? []).map((agency, index) => {
+                    const change = (changes: Partial<typeof agency>) =>
+                      set({ otherAgencies: (settings.otherAgencies ?? []).map((entry, at) => (at === index ? { ...entry, ...changes } : entry)) });
+                    return (
+                      <tr key={index}>
+                        <td>
+                          <input type="text" aria-label={`Agency name ${index + 1}`} value={agency.name} maxLength={200} onChange={(event) => change({ name: event.target.value })} />
+                        </td>
+                        <td>
+                          <input type="text" aria-label={`Agency ID number ${index + 1}`} value={agency.agencyId} maxLength={50} onChange={(event) => change({ agencyId: event.target.value })} />
+                        </td>
+                        <td>
+                          <select aria-label={`Type of service ${index + 1}`} value={agency.serviceType} onChange={(event) => change({ serviceType: event.target.value })}>
+                            <option value="">Pick one</option>
+                            {agencyServiceTypes.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="ems-icon-button"
+                            aria-label={`Remove agency ${index + 1}`}
+                            onClick={() => set({ otherAgencies: (settings.otherAgencies ?? []).filter((_, at) => at !== index) })}
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <button
+                type="button"
+                className="secondary-button compact-button maintenance-icon-button"
+                onClick={() => set({ otherAgencies: [...(settings.otherAgencies ?? []), { name: "", agencyId: "", serviceType: "" }] })}
+              >
+                <Plus size={14} aria-hidden="true" /> Add Agency
+              </button>
+              <p className="field-hint">Blank names are dropped when you save. Click Save Settings at the top when you are done.</p>
             </div>
           ) : null}
           {tab === "crew" ? (

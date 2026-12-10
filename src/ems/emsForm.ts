@@ -16,6 +16,8 @@ export type EmsFieldKind =
   | "multi"
   | "unit"
   | "destination"
+  /** Other agency at scene: pick one the admin set up (fills ID and service type) or type a new name. */
+  | "agency"
   | "readonly"
   | "weight"
   | "crew"
@@ -48,6 +50,8 @@ export interface EmsFieldDef {
   applies?: (payload: EmsPayload) => boolean;
   /** Shows a format message under a typed value that does not match the NEMSIS pattern (GPS, census tract, ICD-10). */
   check?: boolean;
+  /** When this returns true the red required mark is hidden (the answer cannot be known, so blank is sent as Not Recorded). */
+  notRequiredWhen?: (row: EmsPayload) => boolean;
 }
 
 /**
@@ -556,7 +560,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           titleKey: "eScene.02",
           legacyFlat: true,
           fields: [
-            { key: "eScene.02", label: "Agency Name" },
+            { key: "eScene.02", label: "Agency Name", kind: "agency" },
             { key: "eScene.03", label: "Agency ID Number", half: true },
             { key: "eScene.04", label: "Type of Service at Scene", half: true },
             { key: "eScene.24", label: "First Other Agency to Provide Patient Care" },

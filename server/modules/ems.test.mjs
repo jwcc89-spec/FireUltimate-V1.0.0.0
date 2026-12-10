@@ -257,6 +257,13 @@ test("report numbers follow the department's digit setting, and only a reviewer 
   const { prisma, call, close } = await startServer();
   try {
     assert.equal((await call("PUT", "/api/ems/settings", { role: "admin", body: { reportNumberDigits: 7 } })).json.data.reportNumberDigits, 7);
+    const agencies = (
+      await call("PUT", "/api/ems/settings", {
+        role: "admin",
+        body: { reportNumberDigits: 7, otherAgencies: [{ name: " Kankakee PD ", agencyId: "IL-0001", serviceType: "2704009", junk: 1 }, { name: "", agencyId: "x" }] },
+      })
+    ).json.data.otherAgencies;
+    assert.deepEqual(agencies, [{ name: "Kankakee PD", agencyId: "IL-0001", serviceType: "2704009" }]);
     const kfd = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
     assert.equal(kfd.reportNumber, `${YEAR}-0000001`);
     await call("PUT", "/api/ems/settings", { tenant: "tenantB", role: "admin", body: { reportNumberDigits: 3 } });

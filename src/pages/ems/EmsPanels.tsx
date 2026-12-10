@@ -20,7 +20,7 @@ import {
   isAbnormal,
   raceScore,
 } from "../../ems/emsClinical";
-import { NerisFlatMultiOptionSelect } from "../../NerisFlatSelects";
+import { NerisFlatMultiOptionSelect, NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { EmsField, type EmsFieldContext } from "./EmsFields";
 import { addRow, nowStamp, removeRow } from "./emsRows";
 import { VitalsEditor } from "./EmsVitalsEditor";
@@ -335,8 +335,35 @@ export function NarrativePanel({ context }: { context: EmsFieldContext }) {
   );
 }
 
+const REPERFUSION_KEY = "custom.strokeReperfusion";
+
+/** Reperfusion Checklist (eVitals.31) answered next to the stroke scale; it goes into the vital signs row with the result. */
+function ReperfusionPick({ context }: { context: EmsFieldContext }) {
+  const options = fieldOptions({ key: "eVitals.31" });
+  return (
+    <div className="ems-scale-item">
+      <label className="ems-field-label" htmlFor="ems-reperfusion">
+        Reperfusion Checklist
+      </label>
+      <NerisFlatSingleOptionSelect
+        inputId="ems-reperfusion"
+        value={asText(context.payload[REPERFUSION_KEY])}
+        options={options}
+        usePortal
+        allowClear
+        disabled={context.disabled}
+        placeholder="Select the checklist result"
+        onChange={(next) => context.patch({ [REPERFUSION_KEY]: next })}
+      />
+      <small className="field-hint">Saved with the stroke vital signs when you click Record in Vitals.</small>
+    </div>
+  );
+}
+
 function recordStrokeVitals(context: EmsFieldContext, type: string, result: string, score: string) {
+  const reperfusion = asText(context.payload[REPERFUSION_KEY]);
   addRow(context, VITALS_GROUP, {
+    ...(reperfusion ? { "eVitals.31": reperfusion } : {}),
     "eVitals.01": nowStamp(),
     "eVitals.02": "9923001",
     "eVitals.30": type,
@@ -372,6 +399,7 @@ export function CincinnatiPanel({ context }: { context: EmsFieldContext }) {
           </div>
         );
       })}
+      <ReperfusionPick context={context} />
       <div className={`ems-scale-result${result === "Positive" ? " positive" : ""}`}>
         <span>Result</span>
         <strong>{result || "Score all three items"}</strong>
@@ -414,6 +442,7 @@ export function RacePanel({ context }: { context: EmsFieldContext }) {
           </div>
         );
       })}
+      <ReperfusionPick context={context} />
       <div className={`ems-scale-result${score !== null && score >= 5 ? " positive" : ""}`}>
         <span>RACE Score</span>
         <strong>{score === null ? "Score all five items" : `${score} / 9${score >= 5 ? " – Suspect large vessel occlusion" : ""}`}</strong>

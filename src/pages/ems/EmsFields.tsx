@@ -469,6 +469,28 @@ export function EmsField({
         }}
       />
     );
+  } else if (kind === "agency") {
+    const agencies = context.settings?.otherAgencies ?? [];
+    control = (
+      <NerisFlatSingleOptionSelect
+        inputId={inputId}
+        value={text}
+        options={agencies.map((agency) => ({ value: agency.name, label: agency.name }))}
+        usePortal
+        allowClear
+        disabled={disabled}
+        placeholder={agencies.length ? "Pick an agency or type a name" : "Type the agency name"}
+        createOption={{ label: "Use this name", onCreate: (typed) => set(typed.trim()) }}
+        onChange={(next) => {
+          const picked = agencies.find((agency) => agency.name === next);
+          patch({
+            [field.key]: next,
+            ...(picked?.agencyId ? { "eScene.03": picked.agencyId } : {}),
+            ...(picked?.serviceType ? { "eScene.04": picked.serviceType } : {}),
+          });
+        }}
+      />
+    );
   } else if (kind === "destination") {
     const destinations = context.lists.destinations ?? [];
     control = (
@@ -581,7 +603,7 @@ export function EmsField({
     <div className={className}>
       <label htmlFor={inputId} className="ems-field-label">
         {label}
-        {isStateRequired(field.key) ? <span className={`ems-required${filled ? " done" : ""}`} aria-label="required" /> : null}
+        {isStateRequired(field.key) && !field.notRequiredWhen?.(payload) ? <span className={`ems-required${filled ? " done" : ""}`} aria-label="required" /> : null}
       </label>
       {control}
       {badFormat ? <small className="field-error">That does not look right.{field.placeholder ? ` Example: ${field.placeholder}` : ""}</small> : null}
