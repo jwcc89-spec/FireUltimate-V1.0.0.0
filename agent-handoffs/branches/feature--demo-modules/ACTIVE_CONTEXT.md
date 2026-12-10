@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-10 (America/Chicago) — Kelly Rotation redesign Batch 1 pushed (click check next); Groups Stage 10 schema approved, starts next session.
+Updated: 2026-12-10 (America/Chicago) — Kelly UI polish pushed; Batch 1 click check (step 1.4) still next on cifpdil.
 
 ---
 
