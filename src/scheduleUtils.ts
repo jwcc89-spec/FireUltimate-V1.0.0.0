@@ -7,6 +7,29 @@ export interface ScheduleShiftEntryLike {
   recurrenceWeekdays?: number[];
   /** YYYY-MM-DD. Blank keeps the January 2026 A/B/C start. */
   rotationStartsOn?: string;
+  /** Hex color (#rrggbb) for this shift, e.g. Red, Black, Gold. */
+  shiftColor?: string;
+}
+
+export const STANDARD_SHIFT_COLORS: Array<{ label: string; hex: string }> = [
+  { label: "Red", hex: "#dc2626" },
+  { label: "Black", hex: "#111827" },
+  { label: "Gold", hex: "#f0b429" },
+];
+
+export function normalizeHexColor(value: unknown): string {
+  const trimmed = String(value ?? "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toLowerCase() : "";
+}
+
+export function contrastingTextColor(hex: string): "#ffffff" | "#0f172a" {
+  const normalized = normalizeHexColor(hex);
+  if (!normalized) return "#0f172a";
+  const r = Number.parseInt(normalized.slice(1, 3), 16);
+  const g = Number.parseInt(normalized.slice(3, 5), 16);
+  const b = Number.parseInt(normalized.slice(5, 7), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.55 ? "#ffffff" : "#0f172a";
 }
 
 /** Monday-first labels. Day numbers match JavaScript: 0 is Sunday. */
