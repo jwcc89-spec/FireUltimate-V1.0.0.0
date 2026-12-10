@@ -116,6 +116,11 @@ export function KellyRotationEditor({
         left.startDate.localeCompare(right.startDate),
     );
   const todayKey = toDateKey(new Date());
+  const enabledKellyCount = shiftTypes.filter((shiftType) => settingFor(shiftType).enabled).length;
+  const settingsSummary =
+    shiftTypes.length === 0
+      ? "No shifts configured"
+      : `${enabledKellyCount} of ${shiftTypes.length} shift${shiftTypes.length === 1 ? "" : "s"} with Kelly Days on`;
 
   const updateAssignmentDates = (id: string, patch: Partial<Pick<KellyAssignment, "startDate" | "endDate">>) => {
     const target = assignments.find((assignment) => assignment.id === id);
@@ -143,7 +148,10 @@ export function KellyRotationEditor({
             onClick={() => setSettingsOpen((previous) => !previous)}
             aria-expanded={settingsOpen}
           >
-            <h2>Kelly Settings</h2>
+            <span className="kelly-collapsible-title">
+              <h2>Kelly Settings</h2>
+              {!settingsOpen ? <span className="panel-caption kelly-settings-summary">{settingsSummary}</span> : null}
+            </span>
             <ChevronDown size={16} className={`collapsible-icon ${settingsOpen ? "open" : ""}`} />
           </button>
         </div>
@@ -152,34 +160,43 @@ export function KellyRotationEditor({
             {shiftTypes.length === 0 ? (
               <p className="field-hint">Add shifts under Shift Information first.</p>
             ) : (
-              <div className="table-wrapper">
-                <table className="kelly-settings-table">
+              <div className="table-wrapper kelly-table-frame">
+                <table className="kelly-settings-table additional-fields-table">
                   <thead>
                     <tr>
                       <th>Shift</th>
                       <th>Kelly Days</th>
-                      <th>Repeats Every</th>
+                      <th>Repeats every</th>
                       <th>Unit</th>
-                      <th>Slots per Shift</th>
-                      <th>Starts On</th>
+                      <th>Slots per shift</th>
+                      <th>Starts on</th>
                     </tr>
                   </thead>
                   <tbody>
                     {shiftTypes.map((shiftType) => {
                       const setting = settingFor(shiftType);
                       return (
-                        <tr key={`kelly-setting-${shiftType}`}>
+                        <tr
+                          key={`kelly-setting-${shiftType}`}
+                          className={setting.enabled ? undefined : "department-field-disabled"}
+                        >
                           <td>
-                            <strong>{shiftType}</strong>
+                            <strong className="call-number-text">{shiftType}</strong>
+                            <span
+                              className={`kelly-shift-status ${setting.enabled ? "kelly-shift-status-on" : "kelly-shift-status-off"}`}
+                            >
+                              {setting.enabled ? "On" : "Off"}
+                            </span>
                           </td>
                           <td>
-                            <select
-                              value={setting.enabled ? "enabled" : "disabled"}
-                              onChange={(event) => updateSetting(shiftType, { enabled: event.target.value === "enabled" })}
-                            >
-                              <option value="enabled">Enabled</option>
-                              <option value="disabled">Disabled</option>
-                            </select>
+                            <label className="kelly-toggle-check">
+                              <input
+                                type="checkbox"
+                                checked={setting.enabled}
+                                onChange={(event) => updateSetting(shiftType, { enabled: event.target.checked })}
+                              />
+                              <span>{setting.enabled ? "Enabled" : "Disabled"}</span>
+                            </label>
                           </td>
                           <td>
                             <input
@@ -197,6 +214,7 @@ export function KellyRotationEditor({
                           </td>
                           <td>
                             <select
+                              className="department-select-box kelly-compact-select"
                               value={setting.repeatsEveryUnit}
                               disabled={!setting.enabled}
                               onChange={(event) =>
@@ -247,17 +265,24 @@ export function KellyRotationEditor({
       </article>
 
       <article className="panel">
-        <div className="panel-header">
+        <div className="panel-header kelly-panel-header">
           <h2>Set Personnel Rotation</h2>
+          <p className="panel-caption">
+            Assign each Kelly slot across the rotation cycle. Names appear on the schedule Kelly row.
+          </p>
         </div>
         {enabledShifts.length === 0 ? (
           <p className="field-hint">Enable a shift and set its Starts On date in Kelly Settings.</p>
         ) : (
           <>
-            <div className="kelly-rotation-controls">
+            <div className="kelly-rotation-toolbar shift-information-core-fields">
               <label>
                 Shift
-                <select value={activeRotationShift} onChange={(event) => setRotationShift(event.target.value)}>
+                <select
+                  className="department-select-box"
+                  value={activeRotationShift}
+                  onChange={(event) => setRotationShift(event.target.value)}
+                >
                   {enabledShifts.map((shiftType) => (
                     <option key={`kelly-rotation-shift-${shiftType}`} value={shiftType}>
                       {shiftType}
@@ -266,7 +291,7 @@ export function KellyRotationEditor({
                 </select>
               </label>
               <label>
-                Changes Start On
+                Changes start on
                 <input
                   type="date"
                   value={effectiveDate}
@@ -276,11 +301,11 @@ export function KellyRotationEditor({
                 />
               </label>
             </div>
-            <p className="field-hint">
-              Shows who holds each slot on {formatDateKey(effectiveDate)}. A change ends the person there the day
-              before and starts the new person on that date. Dates can be fixed under Kelly Personnel.
+            <p className="field-hint kelly-section-hint">
+              As of {formatDateKey(effectiveDate)}, pick who holds each slot. A change ends the previous person the
+              day before and starts the new person on that date. Fine-tune dates under Kelly Personnel.
             </p>
-            <div className="table-wrapper">
+            <div className="table-wrapper kelly-table-frame kelly-rotation-table-scroll">
               <table className="kelly-rotation-table">
                 <thead>
                   <tr>
@@ -341,17 +366,22 @@ export function KellyRotationEditor({
       </article>
 
       <article className="panel">
-        <div className="panel-header">
+        <div className="panel-header kelly-panel-header">
           <h2>Kelly Personnel</h2>
+          <p className="panel-caption">Start and end dates for each slot assignment, including when someone leaves the shift.</p>
         </div>
         {shiftTypes.length === 0 ? (
           <p className="field-hint">Add shifts under Shift Information first.</p>
         ) : (
           <>
-            <div className="kelly-rotation-controls">
+            <div className="kelly-rotation-toolbar shift-information-core-fields">
               <label>
                 Shift
-                <select value={activePersonnelShift} onChange={(event) => setPersonnelShift(event.target.value)}>
+                <select
+                  className="department-select-box"
+                  value={activePersonnelShift}
+                  onChange={(event) => setPersonnelShift(event.target.value)}
+                >
                   {shiftTypes.map((shiftType) => (
                     <option key={`kelly-personnel-shift-${shiftType}`} value={shiftType}>
                       {shiftType}
@@ -360,11 +390,8 @@ export function KellyRotationEditor({
                 </select>
               </label>
             </div>
-            <p className="field-hint">
-              Enter an end date when someone leaves the shift. They come off their Kelly slot after that date.
-            </p>
-            {personnelError ? <p className="auth-error">{personnelError}</p> : null}
-            <div className="table-wrapper">
+            {personnelError ? <p className="field-error">{personnelError}</p> : null}
+            <div className="table-wrapper kelly-table-frame">
               <table className="kelly-personnel-table">
                 <thead>
                   <tr>
