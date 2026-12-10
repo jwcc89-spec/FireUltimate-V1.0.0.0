@@ -198,6 +198,8 @@ import {
   recurrenceDisplayLabel,
   formatMonthDayYear,
   WEEKDAY_CHOICES,
+  STANDARD_SHIFT_COLORS,
+  normalizeHexColor,
   type QualificationOverrideRule,
   toDateKey,
 } from "./scheduleUtils";
@@ -431,6 +433,7 @@ interface ShiftInformationEntry {
   rotationStartsOn: string;
   startTime: string;
   location: string;
+  shiftColor: string;
 }
 
 const EMPTY_SHIFT_DRAFT: ShiftInformationEntry = {
@@ -443,6 +446,7 @@ const EMPTY_SHIFT_DRAFT: ShiftInformationEntry = {
   rotationStartsOn: "",
   startTime: "",
   location: "",
+  shiftColor: "",
 };
 
 /** Turns 0700, 700, or 07:00 into 07:00. Returns "" when the time is not valid. */
@@ -536,6 +540,7 @@ function normalizeShiftDraft(entry: ShiftInformationEntry): ShiftInformationEntr
     rotationStartsOn: /^\d{4}-\d{2}-\d{2}$/.test(String(entry.rotationStartsOn ?? "").trim())
       ? String(entry.rotationStartsOn).trim()
       : "",
+    shiftColor: normalizeHexColor(entry.shiftColor),
   };
 }
 
@@ -9054,6 +9059,7 @@ function DepartmentDetailsPage({
           : /^\d{4}-\d{2}-\d{2}$/.test(shiftDraft.rotationStartsOn.trim())
             ? shiftDraft.rotationStartsOn.trim()
             : "",
+      shiftColor: normalizeHexColor(shiftDraft.shiftColor),
     };
     setShiftInformationEntries((previous) =>
       editingIndex === null
@@ -11106,6 +11112,49 @@ function DepartmentDetailsPage({
                       }
                     />
                   </label>
+                  <div className="shift-color-field">
+                    <span className="shift-color-field-label">Shift Color</span>
+                    <div className="shift-color-picker-row">
+                      {STANDARD_SHIFT_COLORS.map((preset) => {
+                        const selected = normalizeHexColor(shiftDraft.shiftColor) === preset.hex;
+                        return (
+                          <button
+                            key={`shift-color-${preset.label}`}
+                            type="button"
+                            className={`shift-color-swatch-button${selected ? " selected" : ""}`}
+                            style={{ backgroundColor: preset.hex }}
+                            title={preset.label}
+                            aria-label={`Set shift color to ${preset.label}`}
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setShiftDraft((previous) => ({ ...previous, shiftColor: preset.hex }))
+                            }
+                          />
+                        );
+                      })}
+                      <input
+                        type="color"
+                        className="shift-color-native-input"
+                        aria-label="Custom shift color"
+                        value={normalizeHexColor(shiftDraft.shiftColor) || "#f0b429"}
+                        onChange={(event) =>
+                          setShiftDraft((previous) => ({
+                            ...previous,
+                            shiftColor: normalizeHexColor(event.target.value),
+                          }))
+                        }
+                      />
+                      {shiftDraft.shiftColor ? (
+                        <button
+                          type="button"
+                          className="secondary-button compact-button"
+                          onClick={() => setShiftDraft((previous) => ({ ...previous, shiftColor: "" }))}
+                        >
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
                 <div className="department-edit-grid">
                   {shiftDraft.recurrence === "Custom" ? (
@@ -11245,7 +11294,16 @@ function DepartmentDetailsPage({
                                 }}
                               >
                                 <td>
-                                  <strong className="call-number-text">{entry.shiftType || "—"}</strong>
+                                  <span className="shift-name-with-swatch">
+                                    {normalizeHexColor(entry.shiftColor) ? (
+                                      <span
+                                        className="shift-color-dot"
+                                        style={{ backgroundColor: normalizeHexColor(entry.shiftColor) }}
+                                        aria-hidden="true"
+                                      />
+                                    ) : null}
+                                    <strong className="call-number-text">{entry.shiftType || "—"}</strong>
+                                  </span>
                                 </td>
                                 <td>
                                   <div className="dispatch-info-cell">

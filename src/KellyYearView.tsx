@@ -8,6 +8,8 @@ import {
   type ScheduleTradeLike,
 } from "./kellyDays";
 import {
+  contrastingTextColor,
+  normalizeHexColor,
   shiftOccursOnDate,
   toDateKey,
   type ScheduleShiftEntryLike,
@@ -45,6 +47,7 @@ const MONTH_LABELS = [
 const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const VACATION_FIELD_ID = "support-vacation";
 const KELLY_FIELD_ID = "support-kelly-day";
+const DEFAULT_MONTH_HEADER_BG = "#e2e8f0";
 
 function sameText(left: string, right: string): boolean {
   return left.trim().toLowerCase() === right.trim().toLowerCase();
@@ -63,10 +66,15 @@ function formatDayHeader(date: Date): string {
   return `${weekday} ${month}/${day}`;
 }
 
+interface YearKellySlot {
+  name: string;
+  traded: boolean;
+}
+
 interface YearDayBlock {
   dateKey: string;
   header: string;
-  kelly: string[];
+  kelly: YearKellySlot[];
   vacation: string[];
 }
 
@@ -138,9 +146,14 @@ export function KellyYearView({
     };
   }, []);
 
-  const shiftEntry = shiftEntries.find((entry) =>
-    sameText(entry.shiftType, shiftType),
+  const shiftEntry = useMemo(
+    () => shiftEntries.find((entry) => sameText(entry.shiftType, shiftType)),
+    [shiftEntries, shiftType],
   );
+  const monthHeaderBg =
+    normalizeHexColor(shiftEntry?.shiftColor) || DEFAULT_MONTH_HEADER_BG;
+  const monthHeaderColor = contrastingTextColor(monthHeaderBg);
+
   const setting = kellySettingForShift(settings, shiftType);
   const kellyOn = Boolean(setting?.enabled && setting.startsOn);
   const kellySlotCount = kellyOn ? (setting?.slotsPerShift ?? 0) : 0;
@@ -170,12 +183,22 @@ export function KellyYearView({
               dateKey,
             )?.slots ?? [])
           : [];
-        const kelly = [...rotation];
+        const kelly: YearKellySlot[] = rotation.map((name) => ({
+          name,
+          traded: false,
+        }));
         swaps.forEach(({ working, off }) => {
-          const at = kelly.findIndex((name) => name && sameText(name, working));
-          if (at >= 0 && !kelly.some((name) => name && sameText(name, off)))
-            kelly[at] = off;
-          else if (at >= 0) kelly[at] = "";
+          const at = kelly.findIndex(
+            (entry) => entry.name && sameText(entry.name, working),
+          );
+          if (
+            at >= 0 &&
+            !kelly.some((entry) => entry.name && sameText(entry.name, off))
+          ) {
+            kelly[at] = { name: off, traded: true };
+          } else if (at >= 0) {
+            kelly[at] = { name: "", traded: false };
+          }
         });
         const saved = savedDays[toScheduleStorageDateKey(shiftType, dateKey)];
         if (kellyOn) {
@@ -184,13 +207,18 @@ export function KellyYearView({
               (name) => !swaps.some((swap) => sameText(swap.working, name)),
             )
             .forEach((name) => {
-              if (kelly.some((entry) => entry && sameText(entry, name))) return;
-              const empty = kelly.findIndex((entry) => !entry);
-              if (empty >= 0) kelly[empty] = name;
-              else kelly.push(name);
+              if (
+                kelly.some((entry) => entry.name && sameText(entry.name, name))
+              )
+                return;
+              const isTraded = swaps.some((swap) => sameText(swap.off, name));
+              const empty = kelly.findIndex((entry) => !entry.name);
+              if (empty >= 0) kelly[empty] = { name, traded: isTraded };
+              else kelly.push({ name, traded: isTraded });
             });
         }
-        while (kelly.length < kellySlotCount) kelly.push("");
+        while (kelly.length < kellySlotCount)
+          kelly.push({ name: "", traded: false });
         const vacation = cleanNames(saved?.[VACATION_FIELD_ID]);
         while (vacation.length < vacationPad) vacation.push("");
         days.push({
@@ -268,15 +296,23 @@ export function KellyYearView({
             </p>
           ) : null}
           <p className="field-hint">
-            K = Kelly slot, V = vacation. Kelly includes trades in effect. Read
-            only.
+            K = Kelly slot, V = vacation. Kelly includes trades in effect (shown
+            in bold blue). Read only.
           </p>
           <div className="table-wrapper kelly-table-frame kelly-year-scroll">
             <table className="kelly-year-table">
               <thead>
                 <tr>
                   {MONTH_LABELS.map((label) => (
-                    <th key={`kelly-year-head-${label}`}>{label}</th>
+                    <th
+                      key={`kelly-year-head-${label}`}
+                      style={{
+                        backgroundColor: monthHeaderBg,
+                        color: monthHeaderColor,
+                      }}
+                    >
+                      {label}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -297,14 +333,20 @@ export function KellyYearView({
                               <div className="kelly-year-date">
                                 {cell.header}
                               </div>
-                              {cell.kelly.map((name, slot) => (
+                              {cell.kelly.map((entry, slot) => (
                                 <div
                                   key={`k-${slot}`}
                                   className="kelly-year-slot kelly-year-k"
                                 >
                                   <span className="kelly-year-tag">K</span>
-                                  <span className="kelly-year-name">
-                                    {name}
+                                  <span
+                                    className={`kelly-year-name${
+                                      entry.traded
+                                        ? " personnel-schedule-trade-name"
+                                        : ""
+                                    }`}
+                                  >
+                                    {entry.name}
                                   </span>
                                 </div>
                               ))}

@@ -40,7 +40,7 @@ Updated: 2026-12-10 (America/Chicago) — Kelly Batch 1 passed; 4 Kelly/schedule
 - Session detail under `sessions/` when debugging a past stage.
 
 ## Kelly status
-Kelly tweaks passed click check. Batch 2 (2.1 + 2.2) built + year view layout fixed to match Excel (shift days only, DDD mm/dd header, K/V rows, wider columns); awaiting staging click check on year view fix, then Batch 3. Then Batch 3 (editing, CT) or Groups Stage 10.
+Kelly tweaks passed click check. Batch 2 (2.1 + 2.2) built + Excel layout + Shift Color picker (Red/Black/Gold + custom, auto text contrast on month headers) + 70% default zoom + bold blue KDT names; awaiting staging click check, then Batch 3. Then Batch 3 (editing, CT) or Groups Stage 10.
 
 ## Open decisions / Later
 - Live Twilio test (operator when ready).

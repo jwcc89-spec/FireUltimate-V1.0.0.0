@@ -109,6 +109,7 @@ export interface PersonnelScheduleData {
     recurrenceWeekdays?: number[];
     rotationStartsOn?: string;
     startTime?: string;
+    shiftColor?: string;
   }>;
 }
 
@@ -161,6 +162,9 @@ export function loadPersonnelScheduleData({
           ? String(entry.rotationStartsOn).trim()
           : "",
         startTime: String(entry.startTime ?? ""),
+        shiftColor: /^#[0-9a-fA-F]{6}$/.test(String(entry.shiftColor ?? "").trim())
+          ? String(entry.shiftColor).trim().toLowerCase()
+          : "",
       }))
     : [];
   return {
