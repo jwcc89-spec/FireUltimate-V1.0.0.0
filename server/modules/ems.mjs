@@ -318,6 +318,7 @@ function cleanSettings(raw) {
   const units = Array.isArray(raw.units) ? raw.units.slice(0, 100) : [];
   const crew = Array.isArray(raw.crew) ? raw.crew.slice(0, 500) : [];
   const hidden = Array.isArray(raw.hiddenFields) ? raw.hiddenFields.slice(0, 400) : [];
+  const otherAgencies = Array.isArray(raw.otherAgencies) ? raw.otherAgencies.slice(0, 200) : [];
   return {
     agencyStateId: text(raw.agencyStateId, 50),
     agencyNumber: text(raw.agencyNumber, 50),
@@ -338,6 +339,10 @@ function cleanSettings(raw) {
       level: text(member.level, 20),
       license: text(member.license, 50),
     })),
+    otherAgencies: otherAgencies
+      .filter(isPlainObject)
+      .map((agency) => ({ name: text(agency.name, 200), agencyId: text(agency.agencyId, 50), serviceType: text(agency.serviceType, 20) }))
+      .filter((agency) => agency.name),
     hiddenFields: [...new Set(hidden.filter((key) => typeof key === "string" && isAllowedKey(key)))],
     dem: cleanDem(raw.dem),
   };

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, Check, ChevronDown, HeartPulse, Menu, MoreHorizontal, Pill, Search, Syringe, Wind, X, Bandage } from "lucide-react";
-import type { EmsListItem, EmsRow } from "../../api/ems";
+import type { EmsListItem, EmsPayload, EmsRow } from "../../api/ems";
 import {
   ADVANCED_AIRWAY_CODES,
   MEDICATIONS_GROUP,
@@ -22,6 +22,9 @@ import { newRowId, nowStamp, removeRow, rowContext } from "./emsRows";
 
 export type TreatmentKind = "medications" | "procedures";
 
+/** True when the "another unit" answer is Yes: our crew did not give it, so who and what role are not required. */
+const byAnotherUnit = (key: string) => (row: EmsPayload) => asText(row[key]) === "9923003";
+
 const MEDICATION_FIELDS: EmsFieldDef[] = [
   { key: "custom.medicationName", label: "Medication", kind: "text" },
   { key: "eMedications.01", label: "Time Given" },
@@ -31,8 +34,8 @@ const MEDICATION_FIELDS: EmsFieldDef[] = [
   { key: "eMedications.04", label: "Route" },
   { key: "eMedications.07", label: "Response" },
   { key: "eMedications.08", label: "Complications", kind: "multi" },
-  { key: "eMedications.09", label: "Given By", kind: "crew" },
-  { key: "eMedications.10", label: "Role / Type of Person Giving It" },
+  { key: "eMedications.09", label: "Given By", kind: "crew", notRequiredWhen: byAnotherUnit("eMedications.13") },
+  { key: "eMedications.10", label: "Role / Type of Person Giving It", notRequiredWhen: byAnotherUnit("eMedications.13") },
   { key: "eMedications.13", label: "Given by Another Unit" },
   { key: "eMedications.11", label: "Authorization" },
   { key: "eMedications.12", label: "Authorizing Physician", applies: (row) => asText(row["eMedications.11"]) === "9918001" },
@@ -49,8 +52,8 @@ const PROCEDURE_FIELDS: EmsFieldDef[] = [
   { key: "eProcedures.14", label: "Airway Placement Technique", kind: "multi", applies: (row) => ADVANCED_AIRWAY_CODES.includes(asText(row["eProcedures.03"])) },
   { key: "eProcedures.08", label: "Response" },
   { key: "eProcedures.07", label: "Complications", kind: "multi" },
-  { key: "eProcedures.09", label: "Performed By", kind: "crew" },
-  { key: "eProcedures.10", label: "Role / Type of Person Performing It" },
+  { key: "eProcedures.09", label: "Performed By", kind: "crew", notRequiredWhen: byAnotherUnit("eProcedures.15") },
+  { key: "eProcedures.10", label: "Role / Type of Person Performing It", notRequiredWhen: byAnotherUnit("eProcedures.15") },
   { key: "eProcedures.15", label: "Performed by Another Unit" },
   { key: "eProcedures.11", label: "Authorization" },
 ];

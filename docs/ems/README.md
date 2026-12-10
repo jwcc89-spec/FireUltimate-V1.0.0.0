@@ -65,3 +65,9 @@ All NEMSIS and IDPH emails are logged in `correspondence.md`.
 - Files attach as base64 (250 KB each) and export without the `data:` prefix.
 - Crew from the schedule: `GET /api/ems/schedule-crew?unit=&at=` (`server/modules/emsScheduleCrew.mjs`). Read only; same day rules as Personnel > Schedule.
 - Coverage: `npx tsx scripts/ems/build-field-map.mts` (EMS 396 used, 380 on the chart, 16 automatic, 0 missing).
+
+## Crescent-Iroquois department (Step 6b.1)
+1. Create: `npm run tenant:create -- --slug ciems --name "Crescent-Iroquois EMS" --hostname ciems.staging.fireultimate.app --status trial --adminUsername <name> --adminPassword <temp>` (needs the staging `DATABASE_URL` in `.env.server`).
+2. Agency settings: `node --env-file=.env.server ./node_modules/.bin/tsx scripts/ems/seed-ems-agency.ts --slug ciems --agencyId 6773 --system 0746 --name "Crescent-Iroquois EMS" --state IL` (only fills an empty department; `--force` overwrites the agency fields).
+3. The wildcard CNAME `*.staging.fireultimate.app` already routes the host. Check `https://ciems.staging.fireultimate.app/api/tenant/context`.
+4. Other Agencies at Scene list: EMS Settings > Other Agencies.

@@ -278,13 +278,13 @@ const stages: StageDef[] = [
       {
         n: "6b.1",
         title: "Staging department ciems.staging.fireultimate.app",
-        status: "New",
+        status: "Next",
         problem: "Crescent-Iroquois EMS is its own agency (decided 2026-12-09), not part of cifpdil.",
         why: "IDPH test submissions in Stage 8 must come from agency 6773's own department, with its own DEM data and settings.",
         fix:
           "Create the department with npm run tenant:create (slug ciems), add the staging host on Render and DNS, set EMS agency settings (IDPH agency ID 6773), load the Illinois state data set, enter DEM data. Demo banner stays on.",
         who: "Agent prepares exact steps; operator runs DNS/Render steps",
-        done: "ciems.staging.fireultimate.app signs in and shows its own empty EMS list; no other department's data visible.",
+        done: "ciems.staging.fireultimate.app signs in and shows its own empty EMS list; no other department's data visible. Prepared 2026-12-10: new script npm run ems:seed-agency fills agency 6773 / system 0746 / name in EMS settings (run after tenant:create; never overwrites without --force). The wildcard CNAME *.staging.fireultimate.app already covers the host. Operator runs the commands (steps in chat and docs/ems/README.md). Illinois state data set load waits for 3.1/3.2.",
       },
       {
         n: "6b.2",
@@ -454,6 +454,7 @@ const stillOpen = [
   ["NEMSIS login", "Account details sent to NEMSIS 2026-12-10; waiting for VSA + Okta accounts. VSA credentials go in server environment only."],
   ["Crescent-Iroquois commitment", "Not signed yet (2026-12-10). Go-live date drives when to contact Kelly."],
   ["Stage 5 decisions (2026-12-10)", "Pertinent negatives show only on elements that allow them (nillable). Hospital outcome (eOutcome) left blank exports as Not Recorded and is not starred. Custom elements count as filled automatically in coverage. The old free Chest exam is replaced by the NEMSIS Lungs and Chest exams (old custom.examChest data is not carried over; demo data only). Old flat protocols, other-agency and crew-safety answers move into repeating cards when a chart opens. Files attach as base64 up to 250 KB each; the chart is capped near 1.5 MB. Crew from schedule only offers; it never fills on its own."],
+  ["Stage 5 follow-ups (2026-12-10)", "Other Agencies at Scene: admins keep a list in EMS Settings > Other Agencies (name, ID, type of service); the chart card picks from it or accepts any typed name. Medication and procedure Given By and Role are not starred when 'by another unit' is Yes (blank is sent as Not Recorded). Reperfusion Checklist is now answered on the Cincinnati and RACE panels and saved with Record in Vitals."],
   ["Gap report result (0.4)", "135 EMS elements missing: 126 go to Stage 5, 9 to Stage 3 (state custom elements). 147 DEM elements missing go to Stage 4. Only 20 of the missing EMS elements are on the Illinois list: eOutcome (11 of them, hospital outcome), eMedications.10, eProcedures.10, eSituation.20, eVitals.31, plus custom results. 'On form' means a field exists, not that export or code lists are correct. Elements missing from the dictionary (235 rows) show '(not in dictionary)' for the name."],
   ["Mandatory elements (found 2.1)", "Mandatory elements (eResponse.05/.07/.13/.14/.23, eDispatch.01, eTimes.03/.13, eDisposition.27) cannot be sent as Not Recorded. If a chart leaves them empty the check shows an error. Not a bug; the crew must fill them."],
   ["Pertinent negatives on non-nil elements (found 2.1)", "The chart stores a pertinent negative instead of a value. Some elements (for example eExam.07) are not nillable, so a PN there is dropped on export. Decide in Stage 5 whether to store PN beside the value."],
@@ -509,7 +510,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 10, 2026 (America/Chicago) — Stage 5 built (5.1 and 5.2); click tests pending; Next is Step 6b. Earlier: Steps 4.1b and 4.2 built: Demographics tab can import vehicles (Apparatus), stations, EMS personnel (name, member ID, level, license) and facilities (Destinations); Check demographics file and Download DEM file buttons; the official DEM-1 test case entered on the screens exports as a file that passes the XSD and national rules. Next: Stage 5 (Step 5.1, Illinois elements first). Earlier: Step 4.1 built (EMS Settings > Demographics tab: all DEM sections from the official XSDs, stored in EmsAgencySettings JSON, no migration; click test pending; vehicle/personnel/facility import from existing modules parked). Next: Step 4.2 (DEM XML). Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
+          Updated Dec 10, 2026 (America/Chicago) — Stage 5 built (5.1 and 5.2) plus follow-ups (Other Agencies list, Role rule, Reperfusion on scale panels); Step 6b.1 prepared (operator runs tenant create); click tests pending. Earlier: Steps 4.1b and 4.2 built: Demographics tab can import vehicles (Apparatus), stations, EMS personnel (name, member ID, level, license) and facilities (Destinations); Check demographics file and Download DEM file buttons; the official DEM-1 test case entered on the screens exports as a file that passes the XSD and national rules. Next: Stage 5 (Step 5.1, Illinois elements first). Earlier: Step 4.1 built (EMS Settings > Demographics tab: all DEM sections from the official XSDs, stored in EmsAgencySettings JSON, no migration; click test pending; vehicle/personnel/facility import from existing modules parked). Next: Step 4.2 (DEM XML). Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

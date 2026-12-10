@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-10 (America/Chicago). Stages 0-2, 3.3, 4 and 5 (5.1, 5.2) built and on staging. Click tests pending: 3.3, Stage 5 (steps in the chat of 2026-12-10). Next: 6b, then Stage 6. IDPH and NEMSIS replies in `docs/ems/correspondence.md`.
+Updated: 2026-12-10 (America/Chicago). Stages 0-2, 3.3, 4 and 5 (5.1, 5.2) built and on staging. Click tests pending: 3.3, Stage 5 (steps in the chat of 2026-12-10). Next: 6b.1 (operator runs tenant:create + ems:seed-agency for ciems; steps in chat), then Stage 6. IDPH and NEMSIS replies in `docs/ems/correspondence.md`.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
@@ -18,7 +18,7 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2, 3.3, 4 and 5 (5.1, 5.2) built
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
 - Done: 0.1-0.4, 1.1, 1.2, 2.1, 2.2, 3.3, 4.1, 4.1b, 4.2, 5.1, 5.2 (no migration). Details in the archive, `sessions/`, and `docs/ems/README.md`.
 - **Pending click tests:** Step 3.3 (Units IDPH Vehicle #, chart File Check); Stage 4 final polish (scroll-to-error + collapsed Station name).
-- **Next: Step 6b**, then Stage 6. Deferred: 3.1/3.2 STATE-1, TAC-only gaps, Stage 7. Stage 5 notes: dictionary for non-web elements is generated from local XSDs (`npm`-free: `node scripts/ems/build-nemsis-elements-xsd.mjs`); coverage docs regenerate with `npx tsx scripts/ems/build-field-map.mts`; crew-from-schedule is `server/modules/emsScheduleCrew.mjs` + `GET /api/ems/schedule-crew`.
+- **Next: Step 6b.1** (script `npm run ems:seed-agency`; operator creates ciems), then Stage 6. Deferred: 3.1/3.2 STATE-1, TAC-only gaps, Stage 7. Stage 5 notes: dictionary for non-web elements is generated from local XSDs (`npm`-free: `node scripts/ems/build-nemsis-elements-xsd.mjs`); coverage docs regenerate with `npx tsx scripts/ems/build-field-map.mts`; crew-from-schedule is `server/modules/emsScheduleCrew.mjs` + `GET /api/ems/schedule-crew`.
 - Findings to remember: Mandatory elements cannot be Not Recorded (crew must fill them); pertinent negatives on non-nillable elements (e.g. eExam.07) are dropped on export (decided in Stage 5: hidden on non-nillable elements); the IDPH 3.5.0 Schematron XPTY0004 is rule 200 (fixed in our copy; tell Kelly with the rule 3 typo and rules 39/42 having no level).
 
 ## Hard rules
