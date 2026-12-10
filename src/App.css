@@ -14385,11 +14385,60 @@ body.ems-ehr-open .page-content {
   overflow-y: auto;
 }
 
+.ems-settings-form .ems-dem-field > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
 .ems-dem-required-text {
-  margin-left: 0.4rem;
   color: #dc2626;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
+}
+
+.ems-dem-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.ems-dem-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.85rem;
+  background: #f8fafc;
+}
+
+.ems-dem-card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #0f172a;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  flex: 1 1 auto;
+}
+
+.ems-dem-card-remove {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+}
+
+.ems-dem-card-body {
+  display: grid;
+  gap: 0.8rem;
+  padding: 0.9rem;
+  border-top: 1px solid #e2e8f0;
 }
 
 .ems-dem-import {

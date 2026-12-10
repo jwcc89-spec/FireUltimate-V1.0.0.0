@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { CheckCircle2, ChevronRight, Download, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Download, Plus, Trash2 } from "lucide-react";
 import { checkDemNemsis, downloadDemXml, type NemsisCheckResult, type NemsisIssue } from "../../api/ems";
 import type { DemImporter } from "../../ems/demImport";
 import { errorText } from "../maintenance/maintenanceUtils";
@@ -106,6 +106,43 @@ function Choice({
   );
 }
 
+/** Grey placeholder text for any field with a required format or range. */
+function placeholderFor(node: DemNode): string | undefined {
+  switch (node.t) {
+    case "ANSICountyCode":
+      return "5-digit county FIPS code (e.g. 17091)";
+    case "CensusTracts":
+      return "11-digit census tract (e.g. 17091010100)";
+    case "ZIP":
+      return "5-digit ZIP (e.g. 60901 or 60901-1234)";
+    case "PhoneNumber":
+      return "555-555-1234";
+    case "EmailAddress":
+      return "name@example.com";
+    case "GPSLocation":
+      return "lat,lon (e.g. 41.120,-87.861)";
+    case "USNG":
+      return "USNG grid (e.g. 16TDM2800052000)";
+    case "NationalRegistryNumber":
+      return "Letter + letter/digit + 6 digits (e.g. E1234567)";
+    case "VehicleIdentificationNumber":
+      return "17-character VIN";
+    case "Year":
+      return "4-digit year (e.g. 2026)";
+    case "CityGnisCode":
+      return "City name";
+    case "snomed":
+      return "SNOMED code (6–18 digits)";
+    case "Medication":
+      return "RxNorm code (2–9 characters)";
+    case "NationalProviderIdentifier":
+      return "10-digit NPI";
+    default:
+      if (node.v1 !== undefined && node.v2 !== undefined && node.t !== "DateType") return `Number (${node.v1}–${node.v2})`;
+      return undefined;
+  }
+}
+
 function Entry({ id, node, value, onChange, attribute }: { id: string; node: DemNode; value: string; onChange: (next: string) => void; attribute?: { n: string; o?: [string, string][] } }) {
   const options = optionsFor(node, attribute);
   if (attribute) {
@@ -122,7 +159,7 @@ function Entry({ id, node, value, onChange, attribute }: { id: string; node: Dem
       inputMode={numeric ? "numeric" : undefined}
       value={value}
       maxLength={node.l2 ?? 255}
-      placeholder={node.t === "CityGnisCode" ? "City name" : node.t === "PhoneNumber" ? "555-555-1234" : node.t === "ZIP" ? "12345" : undefined}
+      placeholder={placeholderFor(node)}
       onChange={(event) => onChange(event.target.value)}
     />
   );
@@ -183,11 +220,17 @@ function Leaf({ node, instance, onChange, locked }: { node: DemNode; instance: D
   };
 
   const usage = node.u ?? "";
+  const isRequired = usage === "Mandatory" || node.min > 0;
+  const filledValid =
+    locked !== undefined
+      ? Boolean(locked.trim())
+      : values.some((value) => Boolean(value.trim())) && values.every((value) => !valueProblem(node, value));
   return (
     <div className={`ems-dem-field${node.min > 0 ? " ems-dem-required" : ""}`}>
       <label htmlFor={`${baseId}-0`} title={node.def}>
-        {node.name ?? node.n} <span className="ems-dem-id">({node.n})</span>
-        {usage === "Mandatory" || node.min > 0 ? <span className="ems-dem-required-text">required</span> : null}
+        <span>{node.name ?? node.n}</span>
+        <span className="ems-dem-id">({node.n})</span>
+        {isRequired && !filledValid ? <span className="ems-dem-required-text">Required</span> : null}
       </label>
       {locked === undefined && many && attributes.length === 0 && node.o && node.o.length > 0 ? (
         <MultiPick node={node} options={node.o} value={read(node.n).filter(Boolean)} onChange={(next) => onChange({ ...instance, v: { ...instance.v, [node.n]: next } })} />
@@ -233,8 +276,13 @@ function Leaf({ node, instance, onChange, locked }: { node: DemNode; instance: D
   );
 }
 
-/** First filled text value in an entry, for the card title. */
+/** First filled text value in an entry (including nested sub-groups), for the collapsed card title. */
 function summaryOf(nodes: DemNode[], instance: DemInstance): string {
+  const nameGroup = instance.g["dPersonnel.NameGroup"]?.[0];
+  if (nameGroup) {
+    const full = `${String(nameGroup.v["dPersonnel.02"] ?? "").trim()} ${String(nameGroup.v["dPersonnel.01"] ?? "").trim()}`.trim();
+    if (full) return full;
+  }
   for (const node of nodes) {
     if (node.k) continue;
     const raw = instance.v[node.n];
@@ -243,7 +291,59 @@ function summaryOf(nodes: DemNode[], instance: DemInstance): string {
     const options = optionsFor(node);
     return options?.find(([code]) => code === value)?.[1] ?? value;
   }
+  for (const node of nodes) {
+    if (!node.k) continue;
+    const firstChild = instance.g[node.n]?.[0];
+    if (!firstChild) continue;
+    const nested = summaryOf(node.k, firstChild);
+    if (nested) return nested;
+  }
   return "";
+}
+
+/** Collapsible repeating group card: starts collapsed so long lists (vehicles, stations, personnel) are easy to scan and remove. */
+function GroupCard({
+  label,
+  index,
+  summary,
+  nodes,
+  entry,
+  locked,
+  onChange,
+  onRemove,
+}: {
+  label: string;
+  index: number;
+  summary: string;
+  nodes: DemNode[];
+  entry: DemInstance;
+  locked: LockedDemValues;
+  onChange: (next: DemInstance) => void;
+  onRemove: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const title = `${label} ${index + 1}${summary ? ` — ${summary}` : ""}`;
+  return (
+    <div className="ems-dem-card">
+      <div className="ems-dem-card-header">
+        <button type="button" className="ems-dem-card-toggle" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+          {open ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+          <span>{title}</span>
+        </button>
+        <button type="button" className="link-button maintenance-icon-button ems-dem-card-remove" onClick={onRemove}>
+          <Trash2 size={14} aria-hidden="true" /> Remove {label} {index + 1}
+        </button>
+      </div>
+      {open ? (
+        <div className="ems-dem-card-body">
+          <Nodes nodes={nodes} instance={entry} locked={locked} onChange={onChange} />
+          <button type="button" className="link-button maintenance-icon-button" onClick={onRemove}>
+            <Trash2 size={14} aria-hidden="true" /> Remove {label} {index + 1}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instance: DemInstance; onChange: (next: DemInstance) => void; locked: LockedDemValues }) {
@@ -267,20 +367,21 @@ function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instan
           <div key={node.n} className="ems-dem-groups">
             <h3>
               {label}
-              {node.min > 0 ? <span className="ems-dem-required-text">at least one required</span> : null}
+              {node.min > 0 && entries.length === 0 ? <span className="ems-dem-required-text">At least one required</span> : null}
             </h3>
             {node.def ? <p className="field-hint">{node.def}</p> : null}
             {entries.map((entry, index) => (
-              <fieldset key={entry.id ?? index} className="ems-dem-group">
-                <legend>
-                  {label} {index + 1}
-                  {summaryOf(node.k ?? [], entry) ? ` — ${summaryOf(node.k ?? [], entry)}` : ""}
-                </legend>
-                <Nodes nodes={node.k ?? []} instance={entry} locked={locked} onChange={(next) => setEntries(entries.map((existing, position) => (position === index ? next : existing)))} />
-                <button type="button" className="link-button maintenance-icon-button" onClick={() => setEntries(entries.filter((_, position) => position !== index))}>
-                  <Trash2 size={14} aria-hidden="true" /> Remove {label} {index + 1}
-                </button>
-              </fieldset>
+              <GroupCard
+                key={entry.id ?? index}
+                label={label}
+                index={index}
+                summary={summaryOf(node.k ?? [], entry)}
+                nodes={node.k ?? []}
+                entry={entry}
+                locked={locked}
+                onChange={(next) => setEntries(entries.map((existing, position) => (position === index ? next : existing)))}
+                onRemove={() => setEntries(entries.filter((_, position) => position !== index))}
+              />
             ))}
             <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => setEntries([...entries, emptyInstance()])}>
               <Plus size={14} aria-hidden="true" /> Add {label}
