@@ -264,7 +264,7 @@ function serializeListItem(row) {
 
 export function cleanReportNumberDigits(value) {
   const digits = Math.round(Number(value));
-  return Number.isFinite(digits) && digits >= 3 && digits <= 7 ? digits : 4;
+  return Number.isFinite(digits) && digits >= 3 && digits <= 10 ? digits : 4;
 }
 
 export function cleanReportYearFormat(value) {

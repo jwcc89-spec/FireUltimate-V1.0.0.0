@@ -66,3 +66,9 @@ Personal Okta Account
 **Waiting:** NEMSIS to create both accounts. VSA credentials are a secret: server environment only, never in the repo or `payloadJson`.
 
 **Note:** the names registered here should match what the software writes in dRecord.01 (Software Creator = "Fire Ultimate HQ") and dRecord.02 (Software Name = "Fire Ultimate"). Confirmed 2026-12-10: "Fire Ultimate HQ" is the legal business name (a DBA). The parent company name is not to appear on anything. Kelly's reply was sent by the operator 2026-12-10.
+
+## Kelly (IDPH) follow-up, 2026-12-10
+- State does not require vendor testing; check NEMSIS for its own requirements.
+- About a week before go-live, email Kelly for endpoint credentials. There is no test endpoint.
+- Kelly supplies system numbers with the credentials; system 0746 for Crescent-Iroquois is correct.
+- IDPH does not dictate vehicle labels. Most agencies use agency number + an arbitrary unit number; this agency's one unit is 677302 (agency 6773 + 02).
