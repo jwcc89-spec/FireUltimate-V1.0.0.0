@@ -1,5 +1,8 @@
-import { useId, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { CheckCircle2, ChevronRight, Download, Plus, Trash2 } from "lucide-react";
+import { checkDemNemsis, downloadDemXml, type NemsisCheckResult, type NemsisIssue } from "../../api/ems";
+import type { DemImporter } from "../../ems/demImport";
+import { errorText } from "../maintenance/maintenanceUtils";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import {
   DEM_SECTIONS,
@@ -184,7 +187,7 @@ function Leaf({ node, instance, onChange, locked }: { node: DemNode; instance: D
     <div className={`ems-dem-field${node.min > 0 ? " ems-dem-required" : ""}`}>
       <label htmlFor={`${baseId}-0`} title={node.def}>
         {node.name ?? node.n} <span className="ems-dem-id">({node.n})</span>
-        {usage === "Mandatory" || node.min > 0 ? <span className="ems-dem-usage ems-dem-usage-required">Required</span> : usage === "Required" ? <span className="ems-dem-usage">Needed by NEMSIS</span> : null}
+        {usage === "Mandatory" || node.min > 0 ? <span className="ems-dem-required-text">required</span> : null}
       </label>
       {locked === undefined && many && attributes.length === 0 && node.o && node.o.length > 0 ? (
         <MultiPick node={node} options={node.o} value={read(node.n).filter(Boolean)} onChange={(next) => onChange({ ...instance, v: { ...instance.v, [node.n]: next } })} />
@@ -264,7 +267,7 @@ function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instan
           <div key={node.n} className="ems-dem-groups">
             <h3>
               {label}
-              {node.min > 0 ? <span className="ems-dem-usage ems-dem-usage-required">At least one required</span> : null}
+              {node.min > 0 ? <span className="ems-dem-required-text">at least one required</span> : null}
             </h3>
             {node.def ? <p className="field-hint">{node.def}</p> : null}
             {entries.map((entry, index) => (
@@ -289,17 +292,171 @@ function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instan
   );
 }
 
+const SOURCE_LABEL: Record<NemsisIssue["source"], string> = {
+  xsd: "File format",
+  national: "National rule",
+  illinois: "Illinois rule",
+  pretest: "Test rule",
+  app: "FireUltimate check",
+};
+
+const ELEMENT_NAMES: Record<string, string> = (() => {
+  const names: Record<string, string> = {};
+  const walk = (nodes: DemNode[]) => {
+    for (const node of nodes) {
+      if (node.name) names[node.n] = node.name;
+      if (node.k) walk(node.k);
+    }
+  };
+  for (const section of DEM_SECTIONS) walk(section.k);
+  return names;
+})();
+
+/** "dAgency.09" or "dAgency.AgencyServiceGroup" -> "dAgency". */
+const sectionOfElement = (element: string) => /^(d[A-Za-z]+?)(?:\.|Group$)/.exec(element)?.[1] ?? "";
+
+function DemCheck({ dirty, onJump }: { dirty: boolean; onJump: (sectionId: string) => void }) {
+  const [result, setResult] = useState<NemsisCheckResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setResult(await checkDemNemsis());
+    } catch (checkError) {
+      setError(errorText(checkError, "Could not check the demographics file."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const download = async () => {
+    setError("");
+    try {
+      await downloadDemXml();
+    } catch (downloadError) {
+      setError(errorText(downloadError, "Could not download the demographics file."));
+    }
+  };
+  const groups: { level: NemsisIssue["level"]; title: string }[] = [
+    { level: "error", title: "Errors (these block a clean file)" },
+    { level: "warning", title: "Warnings" },
+    { level: "info", title: "Notes" },
+  ];
+  return (
+    <div className="ems-dem-check">
+      <div className="ems-summary-actions">
+        <button type="button" className="primary-button compact-button" disabled={busy || dirty} onClick={() => void run()}>
+          {busy ? "Checking..." : result ? "Check again" : "Check demographics file"}
+        </button>
+        <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={dirty} onClick={() => void download()}>
+          <Download size={14} aria-hidden="true" /> Download DEM file
+        </button>
+        {dirty ? <span className="field-hint">Save Settings first. The check and download use the saved data.</span> : null}
+      </div>
+      {error ? <p className="field-error">{error}</p> : null}
+      {result ? (
+        <div className="ems-nemsis-check">
+          <p className={result.valid ? "ems-all-clear" : "field-hint"}>
+            {result.valid ? <CheckCircle2 size={18} aria-hidden="true" /> : null} {result.valid ? "No errors." : `${result.counts.error} error${result.counts.error === 1 ? "" : "s"}.`}{" "}
+            {result.counts.warning} warning{result.counts.warning === 1 ? "" : "s"}.
+            {result.skipped.length > 0 ? ` Skipped: ${result.skipped.join(", ")} (fix the file format errors first).` : ""}
+          </p>
+          {groups.map(({ level, title }) => {
+            const items = result.issues.filter((issue) => issue.level === level);
+            if (items.length === 0) return null;
+            return (
+              <div key={level} className="ems-missing-section">
+                <h4>
+                  {title} <small>{items.length}</small>
+                </h4>
+                <ul>
+                  {items.map((issue, index) => {
+                    const sectionId = sectionOfElement(issue.element);
+                    const target = DEM_SECTIONS.some((section) => section.id === sectionId) ? sectionId : "";
+                    const body = (
+                      <span>
+                        <strong>{issue.element ? `${issue.element}${ELEMENT_NAMES[issue.element] ? ` ${ELEMENT_NAMES[issue.element]}` : ""}` : "Demographics file"}</strong>
+                        <small className="ems-nemsis-source"> {SOURCE_LABEL[issue.source]}</small>
+                        <br />
+                        {issue.message}
+                      </span>
+                    );
+                    return (
+                      <li key={`${issue.source}-${issue.element}-${index}`}>
+                        {target ? (
+                          <button type="button" onClick={() => onJump(target)}>
+                            {body}
+                            <ChevronRight size={14} aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <div className="ems-nemsis-issue">{body}</div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+          {result.truncated ? <p className="field-hint">Only the first {result.issues.length} results are shown.</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** "Import from Apparatus (3 new)": adds entries that are not already in the list. */
+function ImportBar({ importer, instance, onChange }: { importer: DemImporter; instance: DemInstance; onChange: (next: DemInstance) => void }) {
+  const existing = instance.g[importer.groupName] ?? [];
+  const known = new Set(existing.map(importer.keyOf));
+  const fresh = importer.entries.filter((candidate) => candidate.key && !known.has(candidate.key));
+  const [done, setDone] = useState("");
+  return (
+    <div className="ems-dem-import">
+      <button
+        type="button"
+        className="secondary-button compact-button maintenance-icon-button"
+        disabled={fresh.length === 0}
+        onClick={() => {
+          onChange({ ...instance, g: { ...instance.g, [importer.groupName]: [...existing, ...fresh.map((candidate) => candidate.instance)] } });
+          setDone(`Added ${fresh.length}. Review them, then Save Settings.`);
+        }}
+      >
+        <Plus size={14} aria-hidden="true" /> Import from {importer.source} ({fresh.length} new)
+      </button>
+      <span className="field-hint">
+        {done || (fresh.length ? `Adds: ${fresh.slice(0, 6).map((candidate) => candidate.label).join(", ")}${fresh.length > 6 ? ", …" : ""}. Existing entries are never changed.` : `Everything in ${importer.source} is already here.`)}
+      </span>
+    </div>
+  );
+}
+
 /** EMS Settings > Demographics: the NEMSIS DEM elements, one tab per section, generated from the official XSDs. */
-export function EmsDemEditor({ dem, onChange, locked }: { dem: DemData; onChange: (next: DemData) => void; locked: LockedDemValues }) {
+export function EmsDemEditor({
+  dem,
+  onChange,
+  locked,
+  importers,
+  dirty,
+}: {
+  dem: DemData;
+  onChange: (next: DemData) => void;
+  locked: LockedDemValues;
+  importers: Record<string, DemImporter | undefined>;
+  dirty: boolean;
+}) {
   const [sectionId, setSectionId] = useState(DEM_SECTIONS[0]?.id ?? "dAgency");
   const section = DEM_SECTIONS.find((entry) => entry.id === sectionId) ?? DEM_SECTIONS[0];
   const instance = dem[section.id] ?? emptyInstance();
+  const importer = useMemo(() => importers[section.id], [importers, section.id]);
 
   return (
     <div className="ems-settings-panel ems-settings-form ems-dem">
       <p className="field-hint">
-        Your agency's demographic record (NEMSIS DEM), sent to the state with the charts. Fields marked Required must be filled before the file passes. The name, state ID and agency number come from the Agency tab.
+        Your agency's demographic record (NEMSIS DEM), sent to the state with the charts. Fields marked required must be filled before the file passes. The name, state ID and agency number come from the Agency tab.
       </p>
+      <DemCheck dirty={dirty} onJump={setSectionId} />
       <nav className="ems-dem-sections" aria-label="Demographic sections">
         {DEM_SECTIONS.map((entry) => {
           const missing = countMissing(entry.k, dem[entry.id], locked);
@@ -313,6 +470,7 @@ export function EmsDemEditor({ dem, onChange, locked }: { dem: DemData; onChange
         })}
       </nav>
       {section.def ? <p className="field-hint">{section.def}</p> : null}
+      {importer ? <ImportBar importer={importer} instance={instance} onChange={(next) => onChange({ ...dem, [section.id]: next })} /> : null}
       <div className="ems-dem-body">
         <Nodes nodes={section.k} instance={instance} locked={locked} onChange={(next) => onChange({ ...dem, [section.id]: next })} />
       </div>

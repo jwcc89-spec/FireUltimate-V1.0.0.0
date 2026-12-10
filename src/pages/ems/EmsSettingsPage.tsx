@@ -21,6 +21,7 @@ import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { ILLINOIS_EMS_SYSTEMS } from "../../ems/illinoisEmsSystems";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EmsDemEditor } from "./EmsDemEditor";
+import { facilityImporter, personnelImporter, stationImporter, vehicleImporter } from "../../ems/demImport";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
 
@@ -332,6 +333,23 @@ export function EmsSettingsPage() {
       .map((entry) => ({ ...entry, stateVehicleNumber: entry.stateVehicleNumber ?? "", unitType: "", suggested: "", removed: true }));
     return [...fromApparatus, ...leftovers];
   }, [lookups.apparatus, settings?.units]);
+
+  const [destinations, setDestinations] = useState<EmsListItem[]>([]);
+  useEffect(() => {
+    if (tab !== "demographics") return;
+    void getAllEmsLists()
+      .then((lists) => setDestinations(lists.destinations ?? []))
+      .catch((loadError) => setError(errorText(loadError, "Could not load the destination list.")));
+  }, [tab]);
+  const demImporters = useMemo(
+    () => ({
+      dVehicle: vehicleImporter(lookups.apparatus, settings?.units ?? []),
+      dLocation: stationImporter(lookups.stationRecords),
+      dPersonnel: personnelImporter(members, { agencyState: settings?.agencyState ?? "" }),
+      dFacility: facilityImporter(destinations),
+    }),
+    [lookups.apparatus, lookups.stationRecords, members, destinations, settings?.units, settings?.agencyState],
+  );
 
   const changeUnit = (unitId: string, changes: { callSign?: string; capability?: string; stateVehicleNumber?: string }) => {
     if (!settings) return;
@@ -652,6 +670,8 @@ export function EmsSettingsPage() {
           ) : null}
           {tab === "demographics" ? (
             <EmsDemEditor
+              dirty={dirty || changedMemberIds.size > 0}
+              importers={demImporters}
               dem={settings.dem ?? {}}
               locked={{ "dAgency.01": settings.agencyStateId, "dAgency.02": settings.agencyNumber, "dAgency.03": settings.agencyName }}
               onChange={(dem) => set({ dem })}

@@ -14384,3 +14384,22 @@ body.ems-ehr-open .page-content {
   max-height: 94vh;
   overflow-y: auto;
 }
+
+.ems-dem-required-text {
+  margin-left: 0.4rem;
+  color: #dc2626;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.ems-dem-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ems-dem-check {
+  display: grid;
+  gap: 0.6rem;
+}
