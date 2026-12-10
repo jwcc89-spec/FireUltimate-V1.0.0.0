@@ -524,3 +524,45 @@ test("local times get the department's UTC offset for the season", () => {
   assert.equal(withOffset("2026-01-15T08:00:00"), "2026-01-15T08:00:00-06:00");
   assert.equal(withOffset("2026-07-15T08:00"), "2026-07-15T08:00:00-05:00");
 });
+
+test("agency demographics save inside the department's settings, keep only real DEM elements, and survive a settings save that omits them", async () => {
+  const { call, close } = await startServer();
+  try {
+    const dem = {
+      dAgency: {
+        v: { "dAgency.09": "9920001", "dAgency.10": ["9920013", "9920019"], "dAgency.bogus": "x", "dAgency.25": "  1801884507 " },
+        g: {
+          "dAgency.AgencyServiceGroup": [{ id: "not-a-uuid", v: { "dAgency.05": "17", "dAgency.06": ["17091"] } }],
+          "dAgency.NotAGroup": [{ v: { a: "b" } }],
+        },
+      },
+      dContact: { g: { "dContact.ContactInfoGroup": [{ id: "da588d6c-03ed-4819-a390-526432741964", v: { "dContact.05": "1340 West North Street", "dContact.05@StreetAddress2": "Suite 119", "dContact.10": ["302-654-8121", ""], "dContact.10@PhoneNumberType": ["9913009", ""] } }] } },
+      dBogus: { v: { x: "y" } },
+    };
+    const saved = (await call("PUT", "/api/ems/settings", { role: "admin", body: { agencyName: "Test Fire", dem } })).json.data.dem;
+    assert.equal(saved.dBogus, undefined);
+    assert.equal(saved.dAgency.v["dAgency.bogus"], undefined);
+    assert.deepEqual(saved.dAgency.v["dAgency.25"], ["1801884507"]);
+    assert.deepEqual(saved.dAgency.v["dAgency.10"], ["9920013", "9920019"]);
+    assert.equal(saved.dAgency.g["dAgency.NotAGroup"], undefined);
+    const service = saved.dAgency.g["dAgency.AgencyServiceGroup"][0];
+    assert.match(service.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.deepEqual(service.v["dAgency.06"], ["17091"]);
+    const contact = saved.dContact.g["dContact.ContactInfoGroup"][0];
+    assert.equal(contact.id, "da588d6c-03ed-4819-a390-526432741964");
+    assert.equal(contact.v["dContact.05@StreetAddress2"], "Suite 119");
+    assert.deepEqual(contact.v["dContact.10@PhoneNumberType"], ["9913009", ""]);
+
+    // An older page that saves settings without `dem` must not erase it.
+    await call("PUT", "/api/ems/settings", { role: "admin", body: { agencyName: "Renamed" } });
+    const after = (await call("GET", "/api/ems/settings", { role: "admin" })).json.data;
+    assert.equal(after.agencyName, "Renamed");
+    assert.equal(after.dem.dAgency.v["dAgency.09"], "9920001");
+
+    // Another department never sees it.
+    const other = (await call("GET", "/api/ems/settings", { tenant: "tenantB", role: "admin" })).json.data;
+    assert.deepEqual(other.dem, {});
+  } finally {
+    await close();
+  }
+});

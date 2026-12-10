@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-10 (America/Chicago). Stages 0-2 and Step 3.3 built and on staging; earlier click checks passed (operator 2026-12-10). Step 3.3 click test pending. Next: Step 4.1 (agency demographics screens), then 4.2, Illinois part of 5, 6b. IDPH and NEMSIS replies logged in `docs/ems/correspondence.md`.
+Updated: 2026-12-10 (America/Chicago). Stages 0-2 and Step 3.3 built and on staging; earlier click checks passed (operator 2026-12-10). Step 3.3 click test pending. Step 4.1 built 2026-12-10 (click test pending). Next: Step 4.2 (DEM XML), Illinois part of 5, 6b. IDPH and NEMSIS replies logged in `docs/ems/correspondence.md`.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
@@ -19,7 +19,8 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2 and Step 3.3 built and on stag
 - Done: 0.1-0.4, 1.1, 1.2, 2.1, 2.2, 3.3 (no migration). Details in the archive and `docs/ems/README.md` (section "Illinois must-pass rules").
 - 3.3 summary: `server/modules/emsIllinois.mjs` (custom element "Illinois EMS System Number", IDPH Vehicle # per unit as eResponse.13, app checks); Illinois Schematron is now the working copy `docs/ems/illinois/IL_v3.5.1_FireUltimate.sch` (diff in `rules-3.5.1-vs-3.5.0.md`; rerun `npm run ems:compile-schematron` after editing it and commit only the changed `.sef.json`, the others change from build noise).
 - **Pending:** operator click test of 3.3 on staging (EMS Settings > Units IDPH Vehicle #, File Check on a chart).
-- **Next: Step 4.1** agency demographics screens (DEM). Then 4.2 DEM XML, Illinois-list part of Stage 5 (20 elements, mostly eOutcome), 6b. Deferred: 3.1/3.2 STATE-1, TAC-only gaps, Stage 6, Stage 7.
+- 4.1 built (EMS Settings > Demographics tab; `src/pages/ems/EmsDemEditor.tsx`, `server/modules/emsDem.mjs`, structure from `npm`-less script `node scripts/ems/build-dem-structure.mjs`; stored in `detailsJson.dem`; DEM-1 test values all store). **Pending click test.** Parked: import vehicles/people/facilities from Apparatus/Personnel/destinations (4.1b, person fields need OK); XML needs city names -> GNIS and locked dAgency.01-.03 from Agency tab.
+- **Next: Step 4.2** DEM XML export (GET /api/ems/dem.xml), then Illinois-list part of Stage 5 (20 elements, mostly eOutcome), 6b. Deferred: 3.1/3.2 STATE-1, TAC-only gaps, Stage 6, Stage 7.
 - Findings to remember: Mandatory elements cannot be Not Recorded (crew must fill them); pertinent negatives on non-nillable elements (e.g. eExam.07) are dropped on export (decide in Stage 5); the IDPH 3.5.0 Schematron XPTY0004 is rule 200 (fixed in our copy; tell Kelly with the rule 3 typo and rules 39/42 having no level).
 
 ## Hard rules

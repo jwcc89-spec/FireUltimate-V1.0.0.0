@@ -6,6 +6,7 @@
  */
 import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
+import { cleanDem } from "./emsDem.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
 import { censusAddressDetails, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
 import { illinoisProblems } from "./emsIllinois.mjs";
@@ -316,6 +317,7 @@ function cleanSettings(raw) {
       license: text(member.license, 50),
     })),
     hiddenFields: [...new Set(hidden.filter((key) => typeof key === "string" && isAllowedKey(key)))],
+    dem: cleanDem(raw.dem),
   };
 }
 
@@ -835,7 +837,12 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const detailsJson = cleanSettings(request.body);
+      const body = isPlainObject(request.body) ? { ...request.body } : request.body;
+      if (isPlainObject(body) && body.dem === undefined) {
+        // A save that does not mention the demographics (for example an older page) must not erase them.
+        body.dem = detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } })).dem;
+      }
+      const detailsJson = cleanSettings(body);
       const updatedBy = actorOf(request);
       const row = await prisma.emsAgencySettings.upsert({
         where: { tenantId },

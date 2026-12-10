@@ -201,7 +201,7 @@ const stages: StageDef[] = [
       {
         n: "4.1",
         title: "Agency demographics screens",
-        status: "Next",
+        status: "Done",
         problem: "The DEM test case has 153 elements across dAgency, dContact, dConfiguration, dLocation, dVehicle, dPersonnel, dDevice, dFacility.",
         why: "No DEM file means no IDPH submission and no TAC pass.",
         fix:
@@ -212,6 +212,7 @@ const stages: StageDef[] = [
       {
         n: "4.2",
         title: "DEM XML export and validation",
+        status: "Next",
         problem: "Nothing writes DEMDataSet today.",
         why: "Sent with the EMS data and tested by TAC.",
         fix: "GET /api/ems/dem.xml (ems.manage), same structure-map writer as Stage 2, validated by Stage 1.",
@@ -506,7 +507,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 10, 2026 (America/Chicago) — Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
+          Updated Dec 10, 2026 (America/Chicago) — Step 4.1 built (EMS Settings > Demographics tab: all DEM sections from the official XSDs, stored in EmsAgencySettings JSON, no migration; click test pending; vehicle/personnel/facility import from existing modules parked). Next: Step 4.2 (DEM XML). Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

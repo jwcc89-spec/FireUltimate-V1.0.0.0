@@ -14179,3 +14179,135 @@ body.ems-ehr-open .page-content {
 .notification-body { display: block; white-space: pre-line; color: #64748b; }
 .notification-empty { padding: 0.5rem 0.75rem; }
 .notification-footer { display: grid; border-top: 1px solid #e2e8f0; padding-top: 0.2rem; }
+
+/* EMS Settings > Demographics (NEMSIS DEM) */
+.ems-settings-form.ems-dem {
+  max-width: 820px;
+}
+
+.ems-dem-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ems-dem-sections button {
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #334155;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.ems-dem-sections button.active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
+}
+
+.ems-dem-missing {
+  margin-left: 0.4rem;
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.ems-dem-body {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.ems-dem-field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.ems-dem-id {
+  font-weight: 400;
+  color: #64748b;
+  font-size: 0.74rem;
+}
+
+.ems-dem-usage {
+  margin-left: 0.5rem;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.ems-dem-usage-required {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.ems-dem-entry {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.ems-dem-entry-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.ems-dem-entry-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ems-dem-entry-row > button {
+  flex: 0 0 auto;
+}
+
+.ems-dem-group {
+  display: grid;
+  gap: 0.8rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.9rem;
+  margin: 0;
+}
+
+.ems-dem-group > legend {
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 0 0.4rem;
+}
+
+.ems-dem-groups {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.ems-dem-groups > h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.ems-dem-multipick {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.ems-dem-multipick-list {
+  display: grid;
+  gap: 0.2rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 0.5rem 0.7rem;
+}
+
+.ems-settings-form .ems-dem-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+}

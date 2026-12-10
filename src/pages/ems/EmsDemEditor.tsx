@@ -1,0 +1,321 @@
+import { useId, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
+import {
+  DEM_SECTIONS,
+  DEM_SECTION_LABELS,
+  NOT_VALUE_LABELS,
+  countMissing,
+  emptyInstance,
+  groupLabel,
+  repeatsNode,
+  type DemData,
+  type DemInstance,
+  type DemNode,
+} from "../../ems/demModel";
+
+/** ANSI (FIPS) state codes: DEM stores the 2-digit code, the screen shows the name. */
+const STATE_OPTIONS: [string, string][] = [
+  ["01", "Alabama"], ["02", "Alaska"], ["04", "Arizona"], ["05", "Arkansas"], ["06", "California"], ["08", "Colorado"],
+  ["09", "Connecticut"], ["10", "Delaware"], ["11", "District of Columbia"], ["12", "Florida"], ["13", "Georgia"],
+  ["15", "Hawaii"], ["16", "Idaho"], ["17", "Illinois"], ["18", "Indiana"], ["19", "Iowa"], ["20", "Kansas"],
+  ["21", "Kentucky"], ["22", "Louisiana"], ["23", "Maine"], ["24", "Maryland"], ["25", "Massachusetts"], ["26", "Michigan"],
+  ["27", "Minnesota"], ["28", "Mississippi"], ["29", "Missouri"], ["30", "Montana"], ["31", "Nebraska"], ["32", "Nevada"],
+  ["33", "New Hampshire"], ["34", "New Jersey"], ["35", "New Mexico"], ["36", "New York"], ["37", "North Carolina"],
+  ["38", "North Dakota"], ["39", "Ohio"], ["40", "Oklahoma"], ["41", "Oregon"], ["42", "Pennsylvania"], ["44", "Rhode Island"],
+  ["45", "South Carolina"], ["46", "South Dakota"], ["47", "Tennessee"], ["48", "Texas"], ["49", "Utah"], ["50", "Vermont"],
+  ["51", "Virginia"], ["53", "Washington"], ["54", "West Virginia"], ["55", "Wisconsin"], ["56", "Wyoming"],
+  ["60", "American Samoa"], ["66", "Guam"], ["69", "Northern Mariana Islands"], ["72", "Puerto Rico"], ["78", "Virgin Islands"],
+];
+
+/** Elements filled from the Agency tab (shown read-only here). */
+export type LockedDemValues = Record<string, string>;
+
+function optionsFor(node: DemNode, attribute?: { o?: [string, string][] }): [string, string][] | null {
+  if (attribute) return attribute.o ?? null;
+  if (node.o?.length) return node.o;
+  if (node.t === "ANSIStateCode") return STATE_OPTIONS;
+  return null;
+}
+
+/** A readable problem with a typed value, or "" when it is fine (the XSD and Schematron check again on export). */
+function valueProblem(node: DemNode, value: string): string {
+  if (!value) return "";
+  if (node.nv?.includes(value)) return "";
+  if (node.o?.length && !node.o.some(([code]) => code === value)) return "Pick a value from the list.";
+  if (node.p && !new RegExp(`^(?:${node.p})$`).test(value)) return node.t === "PhoneNumber" ? "Use 555-555-1234." : "This does not match the required format.";
+  if (node.l1 !== undefined && node.l2 !== undefined && node.t !== "Year" && (value.length < node.l1 || value.length > node.l2) && node.v1 === undefined) {
+    return node.l1 === node.l2 ? `Must be exactly ${node.l1} characters.` : `Use ${node.l1} to ${node.l2} characters.`;
+  }
+  if (node.v1 !== undefined && node.v2 !== undefined && node.t !== "DateType") {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < Number(node.v1) || number > Number(node.v2)) return `Enter a number from ${node.v1} to ${node.v2}.`;
+  }
+  return "";
+}
+
+function Choice({
+  id,
+  node,
+  options,
+  value,
+  onChange,
+}: {
+  id: string;
+  node: DemNode;
+  options: [string, string][];
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const notValues = (node.nv ?? []).map((code): [string, string] => [code, NOT_VALUE_LABELS[code] ?? code]);
+  if (options.length > 30) {
+    return (
+      <NerisFlatSingleOptionSelect
+        inputId={id}
+        value={value}
+        options={[...options, ...notValues].map(([code, label]) => ({ value: code, label }))}
+        usePortal
+        allowClear
+        placeholder="Pick one, or type to search"
+        searchPlaceholder="Type a name"
+        onChange={(next) => onChange(next ?? "")}
+      />
+    );
+  }
+  return (
+    <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">—</option>
+      {options.map(([code, label]) => (
+        <option key={code} value={code}>
+          {label}
+        </option>
+      ))}
+      {notValues.length ? (
+        <optgroup label="Not a value">
+          {notValues.map(([code, label]) => (
+            <option key={code} value={code}>
+              {label}
+            </option>
+          ))}
+        </optgroup>
+      ) : null}
+    </select>
+  );
+}
+
+function Entry({ id, node, value, onChange, attribute }: { id: string; node: DemNode; value: string; onChange: (next: string) => void; attribute?: { n: string; o?: [string, string][] } }) {
+  const options = optionsFor(node, attribute);
+  if (attribute) {
+    if (options) return <Choice id={id} node={{ ...node, nv: undefined }} options={options} value={value} onChange={onChange} />;
+    return <input id={id} type="text" value={value} maxLength={255} placeholder={attribute.n} onChange={(event) => onChange(event.target.value)} />;
+  }
+  if (options) return <Choice id={id} node={node} options={options} value={value} onChange={onChange} />;
+  if (node.t === "DateType") return <input id={id} type="date" value={value} min={node.v1} max={node.v2} onChange={(event) => onChange(event.target.value)} />;
+  const numeric = node.v1 !== undefined || node.t === "snomed" || node.t === "NationalProviderIdentifier";
+  return (
+    <input
+      id={id}
+      type="text"
+      inputMode={numeric ? "numeric" : undefined}
+      value={value}
+      maxLength={node.l2 ?? 255}
+      placeholder={node.t === "CityGnisCode" ? "City name" : node.t === "PhoneNumber" ? "555-555-1234" : node.t === "ZIP" ? "12345" : undefined}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+/** A repeating pick-list element: tick every value that applies. */
+function MultiPick({ node, options, value, onChange }: { node: DemNode; options: [string, string][]; value: string[]; onChange: (next: string[]) => void }) {
+  const [filter, setFilter] = useState("");
+  const shown = options.filter(([code, label]) => `${label} ${code}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  const picked = new Set(value);
+  return (
+    <div className="ems-dem-multipick">
+      {options.length > 10 ? <input type="search" placeholder={`Search ${options.length} choices`} value={filter} onChange={(event) => setFilter(event.target.value)} /> : null}
+      <div className="ems-dem-multipick-list" role="group" aria-label={node.name ?? node.n}>
+        {shown.map(([code, label]) => (
+          <label key={code} className="ems-dem-check">
+            <input
+              type="checkbox"
+              checked={picked.has(code)}
+              onChange={(event) => onChange(event.target.checked ? [...value, code] : value.filter((entry) => entry !== code))}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      <small className="field-hint">{value.length} selected</small>
+    </div>
+  );
+}
+
+function Leaf({ node, instance, onChange, locked }: { node: DemNode; instance: DemInstance; onChange: (next: DemInstance) => void; locked?: string }) {
+  const baseId = useId();
+  const many = repeatsNode(node);
+  const attributes = node.a ?? [];
+  const read = (key: string): string[] => {
+    const raw = instance.v[key];
+    return Array.isArray(raw) ? raw : raw ? [raw] : [];
+  };
+  const values = many ? (read(node.n).length ? read(node.n) : [""]) : [typeof instance.v[node.n] === "string" ? (instance.v[node.n] as string) : ""];
+  const setValues = (key: string, list: string[]) => onChange({ ...instance, v: { ...instance.v, [key]: many ? list : (list[0] ?? "") } });
+  const setAt = (key: string, index: number, next: string) => {
+    const list = key === node.n ? [...values] : Array.from({ length: values.length }, (_, position) => read(key)[position] ?? "");
+    list[index] = next;
+    setValues(key, list);
+  };
+  const addRow = () => {
+    const next = { ...instance.v, [node.n]: [...values, ""] };
+    for (const attribute of attributes) next[`${node.n}@${attribute.n}`] = [...Array.from({ length: values.length }, (_, position) => read(`${node.n}@${attribute.n}`)[position] ?? ""), ""];
+    onChange({ ...instance, v: next });
+  };
+  const removeRow = (index: number) => {
+    const next = { ...instance.v, [node.n]: values.filter((_, position) => position !== index) };
+    for (const attribute of attributes) {
+      const key = `${node.n}@${attribute.n}`;
+      next[key] = Array.from({ length: values.length }, (_, position) => read(key)[position] ?? "").filter((_, position) => position !== index);
+    }
+    onChange({ ...instance, v: next });
+  };
+
+  const usage = node.u ?? "";
+  return (
+    <div className={`ems-dem-field${node.min > 0 ? " ems-dem-required" : ""}`}>
+      <label htmlFor={`${baseId}-0`} title={node.def}>
+        {node.name ?? node.n} <span className="ems-dem-id">({node.n})</span>
+        {usage === "Mandatory" || node.min > 0 ? <span className="ems-dem-usage ems-dem-usage-required">Required</span> : usage === "Required" ? <span className="ems-dem-usage">Needed by NEMSIS</span> : null}
+      </label>
+      {locked === undefined && many && attributes.length === 0 && node.o && node.o.length > 0 ? (
+        <MultiPick node={node} options={node.o} value={read(node.n).filter(Boolean)} onChange={(next) => onChange({ ...instance, v: { ...instance.v, [node.n]: next } })} />
+      ) : locked !== undefined ? (
+        <>
+          <input type="text" value={locked} disabled readOnly />
+          <small className="field-hint">Set on the Agency tab.</small>
+        </>
+      ) : (
+        values.map((value, index) => {
+          const problem = valueProblem(node, value);
+          return (
+            <div key={index} className="ems-dem-entry">
+              <div className="ems-dem-entry-row">
+                <Entry id={`${baseId}-${index}`} node={node} value={value} onChange={(next) => setAt(node.n, index, next)} />
+                {attributes.map((attribute) => (
+                  <Entry
+                    key={attribute.n}
+                    id={`${baseId}-${index}-${attribute.n}`}
+                    node={node}
+                    attribute={attribute}
+                    value={read(`${node.n}@${attribute.n}`)[index] ?? ""}
+                    onChange={(next) => setAt(`${node.n}@${attribute.n}`, index, next)}
+                  />
+                ))}
+                {many && values.length > 1 ? (
+                  <button type="button" className="icon-button" aria-label={`Remove ${node.name ?? node.n} ${index + 1}`} onClick={() => removeRow(index)}>
+                    <Trash2 size={14} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              {problem ? <small className="field-error">{problem}</small> : null}
+            </div>
+          );
+        })
+      )}
+      {many && locked === undefined && !(attributes.length === 0 && node.o && node.o.length > 0) ? (
+        <button type="button" className="link-button maintenance-icon-button" onClick={addRow}>
+          <Plus size={14} aria-hidden="true" /> Add another
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** First filled text value in an entry, for the card title. */
+function summaryOf(nodes: DemNode[], instance: DemInstance): string {
+  for (const node of nodes) {
+    if (node.k) continue;
+    const raw = instance.v[node.n];
+    const value = Array.isArray(raw) ? raw.find(Boolean) : raw;
+    if (!value) continue;
+    const options = optionsFor(node);
+    return options?.find(([code]) => code === value)?.[1] ?? value;
+  }
+  return "";
+}
+
+function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instance: DemInstance; onChange: (next: DemInstance) => void; locked: LockedDemValues }) {
+  return (
+    <>
+      {nodes.map((node) => {
+        if (!node.k) return <Leaf key={node.n} node={node} instance={instance} locked={locked[node.n]} onChange={onChange} />;
+        const entries = instance.g[node.n] ?? [];
+        const setEntries = (next: DemInstance[]) => onChange({ ...instance, g: { ...instance.g, [node.n]: next } });
+        const label = groupLabel(node.n);
+        if (!repeatsNode(node)) {
+          const entry = entries[0] ?? emptyInstance();
+          return (
+            <fieldset key={node.n} className="ems-dem-group">
+              <legend>{label}</legend>
+              <Nodes nodes={node.k} instance={entry} locked={locked} onChange={(next) => setEntries([next])} />
+            </fieldset>
+          );
+        }
+        return (
+          <div key={node.n} className="ems-dem-groups">
+            <h3>
+              {label}
+              {node.min > 0 ? <span className="ems-dem-usage ems-dem-usage-required">At least one required</span> : null}
+            </h3>
+            {node.def ? <p className="field-hint">{node.def}</p> : null}
+            {entries.map((entry, index) => (
+              <fieldset key={entry.id ?? index} className="ems-dem-group">
+                <legend>
+                  {label} {index + 1}
+                  {summaryOf(node.k ?? [], entry) ? ` — ${summaryOf(node.k ?? [], entry)}` : ""}
+                </legend>
+                <Nodes nodes={node.k ?? []} instance={entry} locked={locked} onChange={(next) => setEntries(entries.map((existing, position) => (position === index ? next : existing)))} />
+                <button type="button" className="link-button maintenance-icon-button" onClick={() => setEntries(entries.filter((_, position) => position !== index))}>
+                  <Trash2 size={14} aria-hidden="true" /> Remove {label} {index + 1}
+                </button>
+              </fieldset>
+            ))}
+            <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => setEntries([...entries, emptyInstance()])}>
+              <Plus size={14} aria-hidden="true" /> Add {label}
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** EMS Settings > Demographics: the NEMSIS DEM elements, one tab per section, generated from the official XSDs. */
+export function EmsDemEditor({ dem, onChange, locked }: { dem: DemData; onChange: (next: DemData) => void; locked: LockedDemValues }) {
+  const [sectionId, setSectionId] = useState(DEM_SECTIONS[0]?.id ?? "dAgency");
+  const section = DEM_SECTIONS.find((entry) => entry.id === sectionId) ?? DEM_SECTIONS[0];
+  const instance = dem[section.id] ?? emptyInstance();
+
+  return (
+    <div className="ems-settings-panel ems-settings-form ems-dem">
+      <p className="field-hint">
+        Your agency's demographic record (NEMSIS DEM), sent to the state with the charts. Fields marked Required must be filled before the file passes. The name, state ID and agency number come from the Agency tab.
+      </p>
+      <nav className="ems-dem-sections" aria-label="Demographic sections">
+        {DEM_SECTIONS.map((entry) => {
+          const missing = countMissing(entry.k, dem[entry.id], locked);
+          const started = Boolean(dem[entry.id]) || entry.required;
+          return (
+            <button key={entry.id} type="button" className={entry.id === section.id ? "active" : ""} onClick={() => setSectionId(entry.id)}>
+              {DEM_SECTION_LABELS[entry.id] ?? entry.id}
+              {started && missing > 0 ? <span className="ems-dem-missing">{missing} to fill</span> : null}
+            </button>
+          );
+        })}
+      </nav>
+      {section.def ? <p className="field-hint">{section.def}</p> : null}
+      <div className="ems-dem-body">
+        <Nodes nodes={section.k} instance={instance} locked={locked} onChange={(next) => onChange({ ...dem, [section.id]: next })} />
+      </div>
+    </div>
+  );
+}

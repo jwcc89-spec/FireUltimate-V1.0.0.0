@@ -1,4 +1,5 @@
 /** EMS patient care report (EHR) API client. Report fields are keyed by NEMSIS 3.5.1 element ID. */
+import type { DemData } from "../ems/demModel";
 import { apiJson, send } from "./maintenance";
 
 export const EMS_STATUSES = ["Draft", "In Review", "Locked"] as const;
@@ -83,6 +84,8 @@ export interface EmsAgencySettings {
   memberLevels?: { name: string; level: string }[];
   /** Optional fields the department turned off. Illinois-required fields always show. */
   hiddenFields: string[];
+  /** Agency demographics (NEMSIS DEM), by section; see src/ems/demModel.ts. */
+  dem?: DemData;
 }
 
 const reportUrl = (id: string) => `/api/ems/reports/${encodeURIComponent(id)}`;
