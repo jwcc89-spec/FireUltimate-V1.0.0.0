@@ -89,11 +89,11 @@ import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./t
 import {
   apparatusUnits,
   defaultSeats,
+  isKellyDayForPerson,
   materializeDay,
   shiftEntryFor,
   shiftOccursOnDate,
 } from "./trades/scheduleDefaults.mjs";
-import { isKellyDayForPerson } from "./trades/kellyDays.mjs";
 import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
 import { renamePersonnelEverywhere } from "./personnelRename.mjs";
 import { startOutboxWorker } from "./notifications/outboxWorker.mjs";
@@ -6642,6 +6642,11 @@ app.post("/api/department-details", async (request, response) => {
     ) {
       payloadToStore.narrativeBuilderEnabled = existingPayload.narrativeBuilderEnabled;
     }
+    for (const key of ["kellyShiftSettings", "kellyAssignments"]) {
+      if (Array.isArray(existingPayload[key]) && payloadToStore[key] === undefined) {
+        payloadToStore[key] = existingPayload[key];
+      }
+    }
     await prisma.departmentDetails.upsert({
       where: { tenantId },
       update: {
@@ -7060,7 +7065,7 @@ function tradeKind(historyJson) {
 
 /** Trades that still change the schedule: accepted, or accepted with a cancellation not yet finished. */
 const TRADE_IN_EFFECT_STATUSES = ["accepted", "cancel_requested", "cancel_awaiting_admin"];
-const TRADE_OPEN_STATUSES = ["requested", "awaiting_admin", ...TRADE_IN_EFFECT_STATUSES];
+const TRADE_PENDING_STATUSES = ["requested", "awaiting_admin"];
 
 function payloadShiftOf(payload, personName) {
   const records = Array.isArray(payload?.schedulerPersonnelRecords) ? payload.schedulerPersonnelRecords : [];
@@ -7094,6 +7099,7 @@ async function tradeScheduleRows(tenantId, payload, specs) {
         status: { in: TRADE_IN_EFFECT_STATUSES },
         OR: [{ tradeDate: { in: dateKeys } }, { paybackDate: { in: dateKeys } }],
       },
+      orderBy: { createdAt: "asc" },
     }),
   ]);
   const rows = stored.map((row) => ({
@@ -7269,6 +7275,27 @@ app.get("/api/trades/schedule", async (request, response) => {
   }
 });
 
+/** True when a newer Kelly day trade, waiting or in effect, re-trades one of this trade's days by either person. */
+async function laterKellyTradeDependsOn(tenantId, trade) {
+  if (tradeKind(trade.historyJson) !== "kelly") return false;
+  const dates = [trade.tradeDate, trade.paybackDate].filter(Boolean);
+  const people = [trade.requesterName, trade.counterpartName].map((name) => name.toLowerCase());
+  const later = await prisma.tradeRequest.findMany({
+    where: {
+      tenantId,
+      id: { not: trade.id },
+      createdAt: { gt: trade.createdAt },
+      status: { in: [...TRADE_PENDING_STATUSES, ...TRADE_IN_EFFECT_STATUSES] },
+      OR: [{ tradeDate: { in: dates } }, { paybackDate: { in: dates } }],
+    },
+  });
+  return later.some(
+    (row) =>
+      tradeKind(row.historyJson) === "kelly" &&
+      [row.requesterName, row.counterpartName].some((name) => people.includes(name.toLowerCase())),
+  );
+}
+
 async function createKellyTrade({ tenantId, requesterUsername, requester, counterpart, body, response }) {
   const tradeDate = trimValue(String(body.tradeDate ?? ""));
   const paybackDate = trimValue(String(body.paybackDate ?? ""));
@@ -7307,21 +7334,28 @@ async function createKellyTrade({ tenantId, requesterUsername, requester, counte
   });
   const payload =
     details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
-  if (!isKellyDayForPerson(payload, requester.name, requester.shift, tradeDate)) {
+  const kellyTradesInEffect = (
+    await prisma.tradeRequest.findMany({
+      where: { tenantId, shiftType: requester.shift, status: { in: TRADE_IN_EFFECT_STATUSES } },
+      orderBy: { createdAt: "asc" },
+    })
+  ).filter((row) => tradeKind(row.historyJson) === "kelly");
+  if (!isKellyDayForPerson(payload, requester.name, requester.shift, tradeDate, kellyTradesInEffect)) {
     response.status(400).json({ ok: false, message: "The date to trade is not one of your Kelly days." });
     return;
   }
-  if (!isKellyDayForPerson(payload, counterpart.name, counterpart.shift, paybackDate)) {
+  if (!isKellyDayForPerson(payload, counterpart.name, counterpart.shift, paybackDate, kellyTradesInEffect)) {
     response.status(400).json({
       ok: false,
       message: `The day you take off instead is not one of ${counterpart.name}'s Kelly days.`,
     });
     return;
   }
+  // Accepted trades are covered by the Kelly day checks above; waiting trades and pending cancellations clash.
   const openTrades = await prisma.tradeRequest.findMany({
     where: {
       tenantId,
-      status: { in: TRADE_OPEN_STATUSES },
+      status: { in: [...TRADE_PENDING_STATUSES, "cancel_requested", "cancel_awaiting_admin"] },
       OR: [
         { tradeDate: { in: [tradeDate, paybackDate] } },
         { paybackDate: { in: [tradeDate, paybackDate] } },
@@ -7336,7 +7370,7 @@ async function createKellyTrade({ tenantId, requesterUsername, requester, counte
   if (clash) {
     response.status(400).json({
       ok: false,
-      message: "One of these Kelly days is already part of another open Kelly day trade.",
+      message: "One of these Kelly days is already part of another Kelly day trade that is waiting.",
     });
     return;
   }
@@ -7753,6 +7787,13 @@ app.patch("/api/trades/:id", async (request, response) => {
       }
       if (existing.status !== "accepted") {
         response.status(409).json({ ok: false, message: "Only an accepted trade can be cancelled." });
+        return;
+      }
+      if (await laterKellyTradeDependsOn(tenantId, existing)) {
+        response.status(409).json({
+          ok: false,
+          message: "A later Kelly day trade uses one of these Kelly days. Cancel that trade first.",
+        });
         return;
       }
       const row = await prisma.tradeRequest.update({

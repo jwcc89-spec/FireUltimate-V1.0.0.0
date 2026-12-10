@@ -65,8 +65,10 @@ import { ScheduleNoticeDialog } from "./ScheduleNoticeDialog";
 import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
 import {
   applyKellyTradesToKellyList,
-  isKellyRotationDay,
+  kellySlotsForDate,
   kellyTradeSwapsForDate,
+  parseKellyAssignments,
+  parseKellyShiftSettings,
   tradeNamesForDate,
   type ScheduleTradeLike,
 } from "./kellyDays";
@@ -531,9 +533,6 @@ export function PersonnelSchedulePage({
             const personnelQualificationOverrides = parseQualificationOverrides(
               d.personnelQualificationOverrides,
             );
-            const kellyRotations = Array.isArray(d.kellyRotations)
-              ? (d.kellyRotations as PersonnelScheduleData["kellyRotations"])
-              : [];
             const shiftEntries = Array.isArray(d.shiftInformationEntries)
               ? (d.shiftInformationEntries as PersonnelScheduleData["shiftEntries"])
               : [];
@@ -552,7 +551,8 @@ export function PersonnelSchedulePage({
               personnelQualifications,
               personnelQualificationColors,
               personnelQualificationOverrides,
-              kellyRotations,
+              kellyShiftSettings: parseKellyShiftSettings(d.kellyShiftSettings),
+              kellyAssignments: parseKellyAssignments(d.kellyAssignments),
               shiftEntries,
             });
           }
@@ -853,16 +853,27 @@ export function PersonnelSchedulePage({
   }, [isLoading, focusUnit, focusDateKey, effectiveShift, displayDates]);
   const rotationKellyNamesForDate = useCallback(
     (dateKey: string): string[] => {
-      const dayDate = new Date(`${dateKey}T00:00:00`);
-      return departmentData.kellyRotations
-        .filter((rotation) => {
-          if (!isKellyRotationDay(rotation, effectiveShiftEntry, dayDate)) return false;
-          const person = personnelByName.get(rotation.personnel);
-          return Boolean(person && personnelMatchesShift(personnelOnDate(person, dateKey), effectiveShift));
-        })
-        .map((rotation) => rotation.personnel);
+      const result = kellySlotsForDate(
+        departmentData.kellyShiftSettings,
+        departmentData.kellyAssignments,
+        effectiveShift,
+        effectiveShiftEntry,
+        dateKey,
+      );
+      if (!result) return [];
+      return result.slots.filter((name) => {
+        if (!name) return false;
+        const person = personnelByName.get(name);
+        return Boolean(person && personnelMatchesShift(personnelOnDate(person, dateKey), effectiveShift));
+      });
     },
-    [departmentData.kellyRotations, effectiveShiftEntry, personnelByName, effectiveShift],
+    [
+      departmentData.kellyShiftSettings,
+      departmentData.kellyAssignments,
+      effectiveShiftEntry,
+      personnelByName,
+      effectiveShift,
+    ],
   );
   const buildDefaultAssignmentsForDate = useCallback(
     (dateKey: string): Record<string, string[]> => {

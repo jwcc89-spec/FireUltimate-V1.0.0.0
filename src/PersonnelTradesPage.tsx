@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ScheduleNoticeDialog } from "./ScheduleNoticeDialog";
-import { kellyDaysForPerson, type KellyRotationRule } from "./kellyDays";
+import {
+  kellyDaysAfterTrades,
+  kellyDaysForPerson,
+  parseKellyAssignments,
+  parseKellyShiftSettings,
+  type KellyAssignment,
+  type KellyShiftSetting,
+  type ScheduleTradeLike,
+} from "./kellyDays";
 import { shiftOccursOnDate, toDateKey, type ScheduleShiftEntryLike } from "./scheduleUtils";
 
 type TradeStatus =
@@ -183,7 +191,9 @@ export function PersonnelTradesPage() {
   });
   const [tradeType, setTradeType] = useState<TradeType>("");
   const [shiftEntries, setShiftEntries] = useState<ShiftEntry[]>([]);
-  const [kellyRotations, setKellyRotations] = useState<KellyRotationRule[]>([]);
+  const [kellyShiftSettings, setKellyShiftSettings] = useState<KellyShiftSetting[]>([]);
+  const [kellyAssignments, setKellyAssignments] = useState<KellyAssignment[]>([]);
+  const [tradesInEffect, setTradesInEffect] = useState<ScheduleTradeLike[]>([]);
   const paybackDefaultApplied = useRef(false);
   const [filter, setFilter] = useState(ALL_TRADES_FILTER);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -208,7 +218,12 @@ export function PersonnelTradesPage() {
   const [isSaving, setIsSaving] = useState(false);
 
   const loadTrades = useCallback(async () => {
-    const response = await fetch("/api/trades");
+    const [response, inEffectResponse] = await Promise.all([fetch("/api/trades"), fetch("/api/trades/schedule")]);
+    const inEffectJson = (await inEffectResponse.json().catch(() => null)) as {
+      ok?: boolean;
+      trades?: ScheduleTradeLike[];
+    } | null;
+    if (inEffectJson?.ok && Array.isArray(inEffectJson.trades)) setTradesInEffect(inEffectJson.trades);
     const json = (await response.json().catch(() => null)) as {
       ok?: boolean;
       canSeeAll?: boolean;
@@ -296,16 +311,8 @@ export function PersonnelTradesPage() {
         kellyDayAllowed: data.tradeKellyDayAllowed === true,
       };
       setTradeSettings(nextSettings);
-      setKellyRotations(
-        (Array.isArray(data.kellyRotations) ? (data.kellyRotations as Array<Record<string, unknown>>) : [])
-          .map((rotation) => ({
-            personnel: String(rotation?.personnel ?? "").trim(),
-            repeatsEveryValue: Math.max(1, Math.floor(Number(rotation?.repeatsEveryValue) || 1)),
-            repeatsEveryUnit: String(rotation?.repeatsEveryUnit ?? "Shifts"),
-            startsOn: String(rotation?.startsOn ?? ""),
-          }))
-          .filter((rotation) => rotation.personnel && rotation.startsOn),
-      );
+      setKellyShiftSettings(parseKellyShiftSettings(data.kellyShiftSettings));
+      setKellyAssignments(parseKellyAssignments(data.kellyAssignments));
       setShiftEntries(
         (Array.isArray(data.shiftInformationEntries)
           ? (data.shiftInformationEntries as Array<Record<string, unknown>>)
@@ -395,18 +402,35 @@ export function PersonnelTradesPage() {
       ),
     [myName, myShift, roster, tradeType],
   );
+  const kellyDaysOf = useCallback(
+    (personName: string, shift: string): string[] => {
+      const today = new Date();
+      const first = toDateKey(today);
+      const last = toDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 365));
+      const rotationDays = kellyDaysForPerson(
+        kellyShiftSettings,
+        kellyAssignments,
+        personName,
+        shift,
+        shiftEntryFor(shift),
+        today,
+        365,
+      );
+      return kellyDaysAfterTrades(rotationDays, personName, tradesInEffect).filter(
+        (dateKey) => dateKey >= first && dateKey <= last,
+      );
+    },
+    [kellyAssignments, kellyShiftSettings, shiftEntryFor, tradesInEffect],
+  );
   const myKellyDays = useMemo(
-    () =>
-      tradeType === "kelly"
-        ? kellyDaysForPerson(kellyRotations, myName, shiftEntryFor(myShift), new Date(), 365)
-        : [],
-    [kellyRotations, myName, myShift, shiftEntryFor, tradeType],
+    () => (tradeType === "kelly" ? kellyDaysOf(myName, myShift) : []),
+    [kellyDaysOf, myName, myShift, tradeType],
   );
   const counterpartKellyDays = useMemo(() => {
     if (tradeType !== "kelly" || !draft.counterpartName) return [];
     const shift = roster.find((entry) => entry.name === draft.counterpartName)?.shift ?? myShift;
-    return kellyDaysForPerson(kellyRotations, draft.counterpartName, shiftEntryFor(shift), new Date(), 365);
-  }, [draft.counterpartName, kellyRotations, myShift, roster, shiftEntryFor, tradeType]);
+    return kellyDaysOf(draft.counterpartName, shift);
+  }, [draft.counterpartName, kellyDaysOf, myShift, roster, tradeType]);
 
   const chooseTradeType = (next: TradeType) => {
     setTradeType(next);

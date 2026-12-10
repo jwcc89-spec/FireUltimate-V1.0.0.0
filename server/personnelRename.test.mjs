@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { renameInDepartmentPayload, renameInScheduleDay, renamePersonnelEverywhere } from "./personnelRename.mjs";
 
-test("rename carries scheduler settings and Kelly rotations to the new name", () => {
+test("rename carries scheduler settings and Kelly rotation slots to the new name", () => {
   const payload = {
     schedulerPersonnelRecords: [
       { name: "Kenny Baier", shift: "A Shift", apparatusAssignment: "Engine 1", qualifications: ["EMT"] },
       { name: "Other Person", shift: "B Shift" },
     ],
-    kellyRotations: [{ personnel: "kenny baier", shift: "A Shift" }],
+    kellyAssignments: [{ personnel: "kenny baier", shiftType: "A Shift", rotationIndex: 0, slotIndex: 0 }],
     userFullNames: { kbaier: "Kenny Ber" },
   };
   const next = renameInDepartmentPayload(payload, "Kenny Baier", "Kenny Ber");
@@ -19,7 +19,7 @@ test("rename carries scheduler settings and Kelly rotations to the new name", ()
     qualifications: ["EMT"],
   });
   assert.equal(next.schedulerPersonnelRecords[1].name, "Other Person");
-  assert.equal(next.kellyRotations[0].personnel, "Kenny Ber");
+  assert.equal(next.kellyAssignments[0].personnel, "Kenny Ber");
   assert.equal(renameInDepartmentPayload(payload, "Nobody", "Someone"), null);
 });
 

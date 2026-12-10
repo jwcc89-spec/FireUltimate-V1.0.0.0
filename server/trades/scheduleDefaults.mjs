@@ -2,7 +2,7 @@
 // A day nobody has edited is not saved, so trades must build it the same way the calendar does.
 // scheduleDefaults.test.mjs checks this against the client helpers.
 
-import { getRecurrenceIntervalDays, isKellyRotationDay, parseRecurrenceWeekdays } from "./kellyDays.mjs";
+import { getRecurrenceIntervalDays, kellySlotsForDate, parseRecurrenceWeekdays } from "./kellyDays.mjs";
 
 export const KELLY_ROW_ID = "support-kelly-day";
 
@@ -130,26 +130,25 @@ function shiftPeople(payload, shiftType, dateKey) {
     }));
 }
 
-/** Kelly names from rotations, before any Kelly day trade. */
+/** Kelly names from the shift's rotation slots, before any Kelly day trade. */
 export function rotationKellyNames(payload, shiftType, dateKey) {
   if (!kellyRowShown(payload)) return [];
-  const rotations = Array.isArray(payload?.kellyRotations) ? payload.kellyRotations : [];
+  const result = kellySlotsForDate(payload, shiftType, shiftEntryFor(payload, shiftType), dateKey);
+  if (!result) return [];
   const records = Array.isArray(payload?.schedulerPersonnelRecords) ? payload.schedulerPersonnelRecords : [];
-  const entry = shiftEntryFor(payload, shiftType);
-  const dayDate = new Date(`${dateKey}T00:00:00`);
-  return rotations
-    .filter((rotation) => {
-      const rule = {
-        personnel: String(rotation?.personnel ?? ""),
-        repeatsEveryValue: Number(rotation?.repeatsEveryValue) || 1,
-        repeatsEveryUnit: String(rotation?.repeatsEveryUnit ?? "Shifts"),
-        startsOn: String(rotation?.startsOn ?? ""),
-      };
-      if (!isKellyRotationDay(rule, entry, dayDate)) return false;
-      const person = records.find((record) => String(record?.name ?? "") === rule.personnel);
-      return Boolean(person && String(personOnDate(person, dateKey)?.shift ?? "").includes(shiftType));
-    })
-    .map((rotation) => String(rotation.personnel));
+  return result.slots.filter((name) => {
+    if (!name) return false;
+    const person = records.find((record) => String(record?.name ?? "") === name);
+    return Boolean(person && String(personOnDate(person, dateKey)?.shift ?? "").includes(shiftType));
+  });
+}
+
+/** True when `dateKey` is this person's Kelly day once Kelly day trades in effect are applied. */
+export function isKellyDayForPerson(payload, personName, shiftType, dateKey, kellyTrades = []) {
+  const target = trim(personName).toLowerCase();
+  if (!target) return false;
+  const { names } = kellyNamesForDate(payload, shiftType, dateKey, kellyTrades);
+  return names.some((name) => trim(name).toLowerCase() === target);
 }
 
 /** Kelly day trades touching this day: `working` leaves the Kelly row, `off` goes on it. */
