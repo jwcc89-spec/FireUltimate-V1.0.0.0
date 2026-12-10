@@ -165,7 +165,7 @@ const stages: StageDef[] = [
           "The pre-test includes 2026-STATE-1 (3 custom elements, certification levels, permitted procedures, medications, protocols, agencies, facilities). Software must load it.",
         why: "TAC testing checks import. Illinois lists (agencies, hospitals) come from the same format.",
         fix:
-          "Upload on EMS Settings (ems.manage). Parse and store per department. Storage choice needs your OK: EmsAgencySettings JSON (no migration) or a new table (migration).",
+          "Upload on EMS Settings (ems.manage). Parse and store per department in EmsAgencySettings JSON (decided 2026-12-10, no migration). Deferred until after the Illinois work (TAC is optional for Illinois).",
         who: "Agent; operator approves storage",
         done: "STATE-1 imports; its agencies, facilities, and levels appear in pick lists for that department only.",
       },
@@ -181,7 +181,7 @@ const stages: StageDef[] = [
       {
         n: "3.3",
         title: "Illinois must-pass rules (from the IDPH 3.5.1 rules list)",
-        status: "New",
+        status: "Next",
         problem:
           "IDPH sent its 3.5.1 rules list (201 rules, 2026-12-10). Fatal rules reject the whole file: agency ID from the IDPH list, dAgency.02 and eAgency.01 equal to it, and the custom element 'Illinois EMS System Number' (4 digits, every record). eResponse.13 must be a 2-digit unit number, NT, or 6-digit agency+unit; the chart stores apparatus names.",
         why: "Without these, IDPH rejects every file from Crescent-Iroquois EMS, whatever else is right.",
@@ -425,15 +425,15 @@ const decided = [
   ["Staging rule", "Every response with changes: commit + push NEMSIS/compliance, then pull/merge/push submenu/neris-golive-cifpd."],
   ["IDPH testing (Kelly, 2026-12-10)", "IDPH does not require compliance testing from vendors or agencies. Credentials are issued about two weeks before go-live. Stage 7 (NEMSIS TAC) is optional for Illinois. Emails logged in docs/ems/correspondence.md."],
   ["Illinois rules source (2026-12-10)", "docs/ems/illinois/IL_v3.5.1_State_Rules.pdf (201 rules, Fatal/Error/Warning) and the 2026-08-13 IDPH memo. No 3.5.1 .sch file yet; the validator keeps using the 3.5.0 Schematron."],
+  ["Order of work (2026-12-10)", "Illinois first: 3.3, then Stage 4, then the Illinois-list part of Stage 5, then 6b. STATE-1 import (3.1, 3.2), TAC-only gaps, Stage 6 and Stage 7 come after."],
+  ["Storage (2026-12-10)", "Per-department settings (Illinois EMS System Number, IDPH unit numbers, an imported StateDataSet) go in EmsAgencySettings.detailsJson, no migration. Statewide lists (Illinois agencies, hospitals, EMS systems) stay as server data files from docs/ems/illinois/, not copied per department. New tables only for growing records: EmsSubmission (8.1) and EmsAccessLog (9.2), each needs migration approval."],
   ["NEMSIS vendor accounts (2026-12-10)", "Requested from Bengie Alexandre (NEMSIS TAC): Vendor 'Fire Ultimate HQ', Software 'Fire Ultimate', jeremy@fireultimatehq.com."],
 ];
 
 const stillOpen = [
-  ["State data storage", "EmsAgencySettings JSON (no migration) or a new table (Stage 3.1). Decide when reached."],
   ["Migrations", "EmsSubmission (8.1) and EmsAccessLog (9.2) need approval when reached."],
   ["IDPH details", "Draft reply to Kelly in docs/ems/correspondence.md (operator sends): go-live likely January, not signed yet; confirm TAC not required; 3.5.1 .sch file; Illinois StateDataSet XML; web service + test endpoint; System Number 0746 and eResponse.13 format."],
   ["NEMSIS login", "Account details sent to NEMSIS 2026-12-10; waiting for VSA + Okta accounts. VSA credentials go in server environment only."],
-  ["Order of work", "With TAC optional, Illinois work (3.3, 4, the Illinois-list part of 5) may come before STATE-1 import (3.1) and TAC-only gaps. Operator to decide."],
   ["Crescent-Iroquois commitment", "Not signed yet (2026-12-10). Go-live date drives when to contact Kelly."],
   ["Gap report result (0.4)", "135 EMS elements missing: 126 go to Stage 5, 9 to Stage 3 (state custom elements). 147 DEM elements missing go to Stage 4. Only 20 of the missing EMS elements are on the Illinois list: eOutcome (11 of them, hospital outcome), eMedications.10, eProcedures.10, eSituation.20, eVitals.31, plus custom results. 'On form' means a field exists, not that export or code lists are correct. Elements missing from the dictionary (235 rows) show '(not in dictionary)' for the name."],
   ["Mandatory elements (found 2.1)", "Mandatory elements (eResponse.05/.07/.13/.14/.23, eDispatch.01, eTimes.03/.13, eDisposition.27) cannot be sent as Not Recorded. If a chart leaves them empty the check shows an error. Not a bug; the crew must fill them."],
@@ -491,7 +491,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 10, 2026 (America/Chicago) — IDPH (Kelly) says no vendor compliance testing is required and credentials come about two weeks before go-live, so Stage 7 is optional for Illinois. IDPH 3.5.1 rules list and memo filed; new Step 3.3 (Illinois must-pass rules). NEMSIS vendor accounts requested. Next: Stage 3.1, or 3.3 first if the operator reorders. Decided: no migration so far. Branch NEMSIS/compliance.
+          Updated Dec 10, 2026 (America/Chicago) — IDPH (Kelly) says no vendor compliance testing is required and credentials come about two weeks before go-live, so Stage 7 is optional for Illinois. IDPH 3.5.1 rules list and memo filed; new Step 3.3 (Illinois must-pass rules). NEMSIS vendor accounts requested. Decided: Illinois first; settings in EmsAgencySettings JSON (no migration). Next: Step 3.3. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
