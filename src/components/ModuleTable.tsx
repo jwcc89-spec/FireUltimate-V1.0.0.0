@@ -8,15 +8,10 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { Filter, X } from "lucide-react";
-import {
-  getTablePrefs,
-  resetTablePrefs,
-  saveTablePrefs,
-  type TableFilter,
-  type TableFilterOperator,
-  type TablePrefs,
-} from "../api/tablePrefs";
+import { Filter } from "lucide-react";
+import { getTablePrefs, resetTablePrefs, saveTablePrefs, type TableFieldFilter, type TablePrefs } from "../api/tablePrefs";
+import { isFilterActive, matchesFieldFilter, type TableFilterType } from "./tableFilters";
+import { type FilterField, TableFiltersPanel } from "./TableFiltersPanel";
 
 /**
  * CLICKABLE-LIST table for the operations modules: TH-SORT headers, drag-to-resize, column reorder,
@@ -32,6 +27,8 @@ export interface ModuleTableColumn<T> {
   value?: (row: T) => string | number;
   /** Hidden until the member turns it on in Configure Table. */
   defaultHidden?: boolean;
+  /** How the column appears in Filters. Defaults to a text box when the column has a value. */
+  filterType?: TableFilterType;
 }
 
 interface ModuleTableProps<T> {
@@ -50,16 +47,12 @@ interface ModuleTableProps<T> {
 
 const MIN_COLUMN_WIDTH = 70;
 const DEFAULT_COLUMN_WIDTH = 160;
-const MAX_FILTERS = 20;
+const MAX_SELECT_OPTIONS = 200;
 
-const OPERATOR_LABELS: { id: TableFilterOperator; label: string; needsValue: boolean }[] = [
-  { id: "contains", label: "Contains", needsValue: true },
-  { id: "equals", label: "Is", needsValue: true },
-  { id: "notEquals", label: "Is not", needsValue: true },
-  { id: "startsWith", label: "Starts with", needsValue: true },
-  { id: "isEmpty", label: "Is empty", needsValue: false },
-  { id: "notEmpty", label: "Is not empty", needsValue: false },
-];
+function filterTypeOf<T>(column: ModuleTableColumn<T>): TableFilterType {
+  if (!column.value) return "none";
+  return column.filterType ?? "text";
+}
 
 /** The browser-only layout older versions saved. Claimed once by the first member who opens the table. */
 function readLegacyLayout(tableId: string): TablePrefs | null {
@@ -76,25 +69,6 @@ function removeLegacyLayout(tableId: string): void {
     window.localStorage.removeItem(`fu.table.${tableId}`);
   } catch {
     // Storage blocked: nothing to clean up.
-  }
-}
-
-function matchesFilter(cell: string, filter: TableFilter): boolean {
-  const left = cell.trim().toLowerCase();
-  const right = filter.value.trim().toLowerCase();
-  switch (filter.operator) {
-    case "isEmpty":
-      return left === "";
-    case "notEmpty":
-      return left !== "";
-    case "equals":
-      return right === "" || left === right;
-    case "notEquals":
-      return right === "" || left !== right;
-    case "startsWith":
-      return right === "" || left.startsWith(right);
-    default:
-      return right === "" || left.includes(right);
   }
 }
 
@@ -245,10 +219,29 @@ export function ModuleTable<T>({
     return shown.length > 0 ? shown : orderedColumns.slice(0, 1);
   }, [orderedColumns, isVisible]);
 
-  const filterableColumns = useMemo(() => columns.filter((column) => column.value), [columns]);
+  const filterableColumns = useMemo(() => orderedColumns.filter((column) => filterTypeOf(column) !== "none"), [orderedColumns]);
   const activeFilters = useMemo(
-    () => (layout.filters ?? []).filter((filter) => filterableColumns.some((column) => column.id === filter.columnId)),
-    [layout.filters, filterableColumns],
+    () =>
+      filterableColumns
+        .map((column) => ({ column, type: filterTypeOf(column), filter: layout.fieldFilters?.[column.id] }))
+        .filter((entry): entry is { column: ModuleTableColumn<T>; type: TableFilterType; filter: TableFieldFilter } =>
+          isFilterActive(entry.filter, entry.type),
+        ),
+    [layout.fieldFilters, filterableColumns],
+  );
+  const filterFields = useMemo<FilterField[]>(
+    () =>
+      filterableColumns.map((column) => {
+        const type = filterTypeOf(column) as FilterField["type"];
+        const options =
+          type === "select"
+            ? [...new Set(rows.map((row) => String(column.value!(row) ?? "").trim()).filter(Boolean))]
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+                .slice(0, MAX_SELECT_OPTIONS)
+            : [];
+        return { id: column.id, label: column.label, type, options };
+      }),
+    [filterableColumns, rows],
   );
 
   const widthOf = (column: ModuleTableColumn<T>) =>
@@ -320,30 +313,23 @@ export function ModuleTable<T>({
     void resetTablePrefs(tableId).catch(() => undefined);
   };
 
-  const setFilters = (filters: TableFilter[]) => commit({ ...layout, filters });
-  const addFilter = () => {
-    const first = filterableColumns[0];
-    if (!first || (layout.filters ?? []).length >= MAX_FILTERS) return;
-    setFilters([
-      ...(layout.filters ?? []),
-      { id: `f${Date.now().toString(36)}`, columnId: first.id, operator: "contains", value: "" },
-    ]);
+  const applyFilters = (next: Record<string, TableFieldFilter>) => {
+    const kept = Object.fromEntries(
+      filterableColumns
+        .filter((column) => isFilterActive(next[column.id], filterTypeOf(column)))
+        .map((column) => [column.id, next[column.id]]),
+    );
+    commit({ ...layout, fieldFilters: kept });
+    setFiltersOpen(false);
   };
-  const updateFilter = (id: string, patch: Partial<TableFilter>) =>
-    setFilters((layout.filters ?? []).map((filter) => (filter.id === id ? { ...filter, ...patch } : filter)));
-  const removeFilter = (id: string) => setFilters((layout.filters ?? []).filter((filter) => filter.id !== id));
 
   const filteredRows = useMemo(() => {
-    const usable = activeFilters
-      .map((filter) => ({
-        filter,
-        column: filterableColumns.find((column) => column.id === filter.columnId),
-        needsValue: OPERATOR_LABELS.find((entry) => entry.id === filter.operator)?.needsValue ?? true,
-      }))
-      .filter((entry) => entry.column && (!entry.needsValue || entry.filter.value.trim() !== ""));
-    if (usable.length === 0) return rows;
-    return rows.filter((row) => usable.every((entry) => matchesFilter(String(entry.column!.value!(row) ?? ""), entry.filter)));
-  }, [activeFilters, filterableColumns, rows]);
+    if (activeFilters.length === 0) return rows;
+    const today = new Date();
+    return rows.filter((row) =>
+      activeFilters.every((entry) => matchesFieldFilter(entry.column.value!(row) ?? "", entry.filter, entry.type, today)),
+    );
+  }, [activeFilters, rows]);
 
   const visibleRows = useMemo(() => {
     const column = sort ? columns.find((entry) => entry.id === sort.id) : undefined;
@@ -425,73 +411,12 @@ export function ModuleTable<T>({
         </ModalShell>
       ) : null}
       {filtersOpen ? (
-        <ModalShell title="Filters" onClose={() => setFiltersOpen(false)}>
-          <p className="field-hint">
-            Show only the rows that match every filter below. Filters are saved for your login until you remove them.
-          </p>
-          {(layout.filters ?? []).length === 0 ? <p className="field-hint">No filters yet.</p> : null}
-          <div className="table-filter-list">
-            {(layout.filters ?? []).map((filter) => {
-              const needsValue = OPERATOR_LABELS.find((entry) => entry.id === filter.operator)?.needsValue ?? true;
-              return (
-                <div key={filter.id} className="table-filter-row">
-                  <select
-                    className="fu-select"
-                    value={filter.columnId}
-                    aria-label="Filter column"
-                    onChange={(event) => updateFilter(filter.id, { columnId: event.target.value })}
-                  >
-                    {filterableColumns.map((column) => (
-                      <option key={column.id} value={column.id}>
-                        {column.label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="fu-select"
-                    value={filter.operator}
-                    aria-label="Filter condition"
-                    onChange={(event) => updateFilter(filter.id, { operator: event.target.value as TableFilterOperator })}
-                  >
-                    {OPERATOR_LABELS.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.label}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    className="table-filter-value"
-                    value={filter.value}
-                    disabled={!needsValue}
-                    placeholder={needsValue ? "Value" : ""}
-                    aria-label="Filter value"
-                    onChange={(event) => updateFilter(filter.id, { value: event.target.value })}
-                  />
-                  <button
-                    type="button"
-                    className="secondary-button compact-button"
-                    aria-label="Remove filter"
-                    title="Remove filter"
-                    onClick={() => removeFilter(filter.id)}
-                  >
-                    <X size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          <div className="table-config-footer">
-            <button type="button" className="secondary-button compact-button" onClick={addFilter}>
-              Add filter
-            </button>
-            {(layout.filters ?? []).length > 0 ? (
-              <button type="button" className="secondary-button compact-button" onClick={() => setFilters([])}>
-                Clear all
-              </button>
-            ) : null}
-          </div>
-        </ModalShell>
+        <TableFiltersPanel
+          fields={filterFields}
+          value={layout.fieldFilters ?? {}}
+          onApply={applyFilters}
+          onCancel={() => setFiltersOpen(false)}
+        />
       ) : null}
       {!ready ? (
         <p className="field-hint">Loading...</p>

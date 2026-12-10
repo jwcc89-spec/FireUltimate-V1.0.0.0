@@ -7730,30 +7730,125 @@ button.personnel-schedule-open-token-claim {
   justify-content: flex-end;
 }
 
-.table-filter-list {
-  display: grid;
-  gap: 0.5rem;
+/* Filters: right-side panel like ESO's, with Cancel and Apply */
+.table-filter-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  background-color: rgba(15, 23, 42, 0.28);
 }
 
-.table-filter-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
-  gap: 0.4rem;
+.table-filter-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 100vw);
+  background-color: #ffffff;
+  box-shadow: -8px 0 24px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.table-filter-drawer-header {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid #e2e8f0;
 }
 
-.table-filter-value {
+.table-filter-drawer-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.table-filter-drawer-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.table-filter-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.4rem 1.1rem 1.5rem;
+}
+
+.table-filter-section {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 0;
+}
+
+.table-filter-section + .table-filter-section {
+  border-top: 1px solid #e2e8f0;
+}
+
+.table-filter-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.table-filter-section-header h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
+.table-filter-field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.table-filter-field select {
+  width: 100%;
+}
+
+.table-filter-date-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: stretch;
+}
+
+.table-filter-clearable {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.table-filter-clearable input {
+  width: 100%;
+  padding-right: 2rem;
+}
+
+.table-filter-clear {
+  position: absolute;
+  right: 2.1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 0.15rem;
+}
+
+.table-filter-value,
+.table-filter-clearable input {
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background-color: #f8fafc;
   color: #0f172a;
   padding: 0.52rem 0.65rem;
   font-size: 0.84rem;
+  font-weight: 400;
   min-width: 0;
-}
-
-.table-filter-value:disabled {
-  opacity: 0.5;
 }
 
 .module-table-grid {

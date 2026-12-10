@@ -8,12 +8,11 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
 - lint/build/test if code changed → commit + push `NEMSIS/compliance` → `git fetch origin` → check out staging, `git pull --ff-only` → merge `NEMSIS/compliance` (FF if possible, else `--no-ff`) → `npm run build` if code changed → push staging → check out `NEMSIS/compliance`. Never force-push; stop and ask on conflicts in files you did not touch. No PR unless asked.
 
-## Table views (2026-12-10, operator-approved migration)
-- Shared `ModuleTable` now has a 3-gear Configure Table dialog (show/hide + reorder columns) and a Filters dialog. Saved per member and table in new `UserTablePreference` (migration `20261210100000_add_user_table_preferences`, routes `/api/table-prefs/:tableId`, open to signed-in members). EMS "Report #" column is hidden by default. Applies to every `ModuleTable` (NERIS incidents, EMS, etc.).
-- Migration applied to staging DB 2026-12-10 (33 migrations); merged to staging as `1c95819`. Click test pending.
+## Table views (done 2026-12-10, migration approved and applied to staging)
+- Every `ModuleTable` has a 3-gear Configure Table dialog (show/hide + reorder) and an ESO-style right-side Filters panel (Cancel/Apply; date sections with presets + start/end, then dropdown or text per column). Saved per member + table in `UserTablePreference` (`/api/table-prefs/:tableId`). Columns opt in with `filterType` ("select" | "date" | "none"; default text). EMS Report # and NERIS Onset Date start hidden. First version click-tested OK; ESO-style panel needs a retest.
 
 ## Tip
-- Staging tip `b1138ea` includes this branch through Stage 2.2.
+- Staging includes this branch through the table views work (see `git log origin/submenu/neris-golive-cifpd`).
 
 ## Plan and Next
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
