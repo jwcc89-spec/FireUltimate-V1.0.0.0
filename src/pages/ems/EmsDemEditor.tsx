@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, Download, Plus, Trash2 } from "lucide-react";
 import { checkDemNemsis, downloadDemXml, type NemsisCheckResult, type NemsisIssue } from "../../api/ems";
 import type { DemImporter } from "../../ems/demImport";
@@ -226,7 +226,7 @@ function Leaf({ node, instance, onChange, locked }: { node: DemNode; instance: D
       ? Boolean(locked.trim())
       : values.some((value) => Boolean(value.trim())) && values.every((value) => !valueProblem(node, value));
   return (
-    <div className={`ems-dem-field${node.min > 0 ? " ems-dem-required" : ""}`}>
+    <div data-dem-element={node.n} className={`ems-dem-field${node.min > 0 ? " ems-dem-required" : ""}`}>
       <label htmlFor={`${baseId}-0`} title={node.def}>
         <span>{node.name ?? node.n}</span>
         <span className="ems-dem-id">({node.n})</span>
@@ -283,6 +283,14 @@ function summaryOf(nodes: DemNode[], instance: DemInstance): string {
     const full = `${String(nameGroup.v["dPersonnel.02"] ?? "").trim()} ${String(nameGroup.v["dPersonnel.01"] ?? "").trim()}`.trim();
     if (full) return full;
   }
+  const locationTypeNode = nodes.find((node) => node.n === "dLocation.01");
+  if (locationTypeNode) {
+    const typeCode = String(instance.v["dLocation.01"] ?? "").trim();
+    const typeLabel = typeCode ? (optionsFor(locationTypeNode)?.find(([code]) => code === typeCode)?.[1] ?? typeCode) : "";
+    const locationName = String(instance.v["dLocation.02"] ?? "").trim();
+    const parts = [typeLabel, locationName].filter(Boolean);
+    if (parts.length) return parts.join(" — ");
+  }
   for (const node of nodes) {
     if (node.k) continue;
     const raw = instance.v[node.n];
@@ -301,6 +309,16 @@ function summaryOf(nodes: DemNode[], instance: DemInstance): string {
   return "";
 }
 
+type FocusTarget = { element: string; seq: number } | null;
+
+function containsElement(nodes: DemNode[], target: string): boolean {
+  for (const node of nodes) {
+    if (node.n === target) return true;
+    if (node.k && containsElement(node.k, target)) return true;
+  }
+  return false;
+}
+
 /** Collapsible repeating group card: starts collapsed so long lists (vehicles, stations, personnel) are easy to scan and remove. */
 function GroupCard({
   label,
@@ -309,6 +327,7 @@ function GroupCard({
   nodes,
   entry,
   locked,
+  focusTarget,
   onChange,
   onRemove,
 }: {
@@ -318,15 +337,18 @@ function GroupCard({
   nodes: DemNode[];
   entry: DemInstance;
   locked: LockedDemValues;
+  focusTarget: FocusTarget;
   onChange: (next: DemInstance) => void;
   onRemove: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState<{ seq: number; value: boolean }>({ seq: -1, value: false });
+  const targetSeq = focusTarget && containsElement(nodes, focusTarget.element) ? focusTarget.seq : -1;
+  const open = targetSeq !== -1 && manualOpen.seq !== targetSeq ? true : manualOpen.value;
   const title = `${label} ${index + 1}${summary ? ` — ${summary}` : ""}`;
   return (
     <div className="ems-dem-card">
       <div className="ems-dem-card-header">
-        <button type="button" className="ems-dem-card-toggle" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+        <button type="button" className="ems-dem-card-toggle" aria-expanded={open} onClick={() => setManualOpen({ seq: targetSeq, value: !open })}>
           {open ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
           <span>{title}</span>
         </button>
@@ -336,7 +358,7 @@ function GroupCard({
       </div>
       {open ? (
         <div className="ems-dem-card-body">
-          <Nodes nodes={nodes} instance={entry} locked={locked} onChange={onChange} />
+          <Nodes nodes={nodes} instance={entry} locked={locked} focusTarget={focusTarget} onChange={onChange} />
           <button type="button" className="link-button maintenance-icon-button" onClick={onRemove}>
             <Trash2 size={14} aria-hidden="true" /> Remove {label} {index + 1}
           </button>
@@ -346,7 +368,19 @@ function GroupCard({
   );
 }
 
-function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instance: DemInstance; onChange: (next: DemInstance) => void; locked: LockedDemValues }) {
+function Nodes({
+  nodes,
+  instance,
+  onChange,
+  locked,
+  focusTarget,
+}: {
+  nodes: DemNode[];
+  instance: DemInstance;
+  onChange: (next: DemInstance) => void;
+  locked: LockedDemValues;
+  focusTarget: FocusTarget;
+}) {
   return (
     <>
       {nodes.map((node) => {
@@ -357,14 +391,14 @@ function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instan
         if (!repeatsNode(node)) {
           const entry = entries[0] ?? emptyInstance();
           return (
-            <fieldset key={node.n} className="ems-dem-group">
+            <fieldset key={node.n} data-dem-element={node.n} className="ems-dem-group">
               <legend>{label}</legend>
-              <Nodes nodes={node.k} instance={entry} locked={locked} onChange={(next) => setEntries([next])} />
+              <Nodes nodes={node.k} instance={entry} locked={locked} focusTarget={focusTarget} onChange={(next) => setEntries([next])} />
             </fieldset>
           );
         }
         return (
-          <div key={node.n} className="ems-dem-groups">
+          <div key={node.n} data-dem-element={node.n} className="ems-dem-groups">
             <h3>
               {label}
               {node.min > 0 && entries.length === 0 ? <span className="ems-dem-required-text">At least one required</span> : null}
@@ -379,6 +413,7 @@ function Nodes({ nodes, instance, onChange, locked }: { nodes: DemNode[]; instan
                 nodes={node.k ?? []}
                 entry={entry}
                 locked={locked}
+                focusTarget={focusTarget}
                 onChange={(next) => setEntries(entries.map((existing, position) => (position === index ? next : existing)))}
                 onRemove={() => setEntries(entries.filter((_, position) => position !== index))}
               />
@@ -416,7 +451,7 @@ const ELEMENT_NAMES: Record<string, string> = (() => {
 /** "dAgency.09" or "dAgency.AgencyServiceGroup" -> "dAgency". */
 const sectionOfElement = (element: string) => /^(d[A-Za-z]+?)(?:\.|Group$)/.exec(element)?.[1] ?? "";
 
-function DemCheck({ dirty, onJump }: { dirty: boolean; onJump: (sectionId: string) => void }) {
+function DemCheck({ dirty, onJump }: { dirty: boolean; onJump: (sectionId: string, element: string) => void }) {
   const [result, setResult] = useState<NemsisCheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -486,7 +521,7 @@ function DemCheck({ dirty, onJump }: { dirty: boolean; onJump: (sectionId: strin
                     return (
                       <li key={`${issue.source}-${issue.element}-${index}`}>
                         {target ? (
-                          <button type="button" onClick={() => onJump(target)}>
+                          <button type="button" onClick={() => onJump(target, issue.element)}>
                             {body}
                             <ChevronRight size={14} aria-hidden="true" />
                           </button>
@@ -548,16 +583,42 @@ export function EmsDemEditor({
   dirty: boolean;
 }) {
   const [sectionId, setSectionId] = useState(DEM_SECTIONS[0]?.id ?? "dAgency");
+  const [focusTarget, setFocusTarget] = useState<FocusTarget>(null);
   const section = DEM_SECTIONS.find((entry) => entry.id === sectionId) ?? DEM_SECTIONS[0];
   const instance = dem[section.id] ?? emptyInstance();
   const importer = useMemo(() => importers[section.id], [importers, section.id]);
+
+  useEffect(() => {
+    if (!focusTarget?.element) return;
+    const selector = `[data-dem-element="${CSS.escape(focusTarget.element)}"]`;
+    let timer = 0;
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        const target = document.querySelector<HTMLElement>(selector);
+        if (!target) return;
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        const input = target.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled]), button:not([disabled])");
+        input?.focus({ preventScroll: true });
+      }, 40);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [focusTarget, sectionId]);
 
   return (
     <div className="ems-settings-panel ems-settings-form ems-dem">
       <p className="field-hint">
         Your agency's demographic record (NEMSIS DEM), sent to the state with the charts. Fields marked required must be filled before the file passes. The name, state ID and agency number come from the Agency tab.
       </p>
-      <DemCheck dirty={dirty} onJump={setSectionId} />
+      <DemCheck
+        dirty={dirty}
+        onJump={(targetSection, element) => {
+          setSectionId(targetSection);
+          setFocusTarget({ element, seq: Date.now() });
+        }}
+      />
       <nav className="ems-dem-sections" aria-label="Demographic sections">
         {DEM_SECTIONS.map((entry) => {
           const missing = countMissing(entry.k, dem[entry.id], locked);
@@ -573,7 +634,7 @@ export function EmsDemEditor({
       {section.def ? <p className="field-hint">{section.def}</p> : null}
       {importer ? <ImportBar importer={importer} instance={instance} onChange={(next) => onChange({ ...dem, [section.id]: next })} /> : null}
       <div className="ems-dem-body">
-        <Nodes nodes={section.k} instance={instance} locked={locked} onChange={(next) => onChange({ ...dem, [section.id]: next })} />
+        <Nodes nodes={section.k} instance={instance} locked={locked} focusTarget={focusTarget} onChange={(next) => onChange({ ...dem, [section.id]: next })} />
       </div>
     </div>
   );
