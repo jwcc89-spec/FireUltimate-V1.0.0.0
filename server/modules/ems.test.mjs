@@ -355,11 +355,11 @@ test("settings are cleaned and kept per department", async () => {
   try {
     const saved = await call("PUT", "/api/ems/settings", {
       role: "admin",
-      body: { agencyName: "Kankakee FD", units: [{ unitId: "M1", capability: "2207015", extra: "dropped" }], secret: "x" },
+      body: { agencyName: "Kankakee FD", units: [{ unitId: "M1", capability: "2207015", stateVehicleNumber: "6773-01", extra: "dropped" }], secret: "x" },
     });
     assert.equal(saved.status, 200);
     assert.equal(saved.json.data.agencyName, "Kankakee FD");
-    assert.deepEqual(saved.json.data.units, [{ unitId: "M1", callSign: "", capability: "2207015" }]);
+    assert.deepEqual(saved.json.data.units, [{ unitId: "M1", callSign: "", capability: "2207015", stateVehicleNumber: "6773-01" }]);
     assert.equal(saved.json.data.secret, undefined);
     assert.equal((await call("GET", "/api/ems/settings", { tenant: "tenantB" })).json.data.agencyName, "");
   } finally {

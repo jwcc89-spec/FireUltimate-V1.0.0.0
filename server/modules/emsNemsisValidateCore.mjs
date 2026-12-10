@@ -85,11 +85,12 @@ export function svrlIssues(svrl, source) {
     const location = /location="([^"]*)"/.exec(attrs)?.[1] ?? "";
     const message = /<svrl:text>([\s\S]*?)<\/svrl:text>/.exec(match[3])?.[1] ?? "";
     const names = [...location.matchAll(/\/\*:([A-Za-z0-9.]+)\[namespace-uri\(\)=/g)].map((m) => m[1]);
+    const text = message.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
     issues.push({
       level: ROLE_LEVEL[role] ?? "error",
       source,
       element: names.at(-1) ?? "",
-      message: message.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(),
+      message: role === "FATAL" ? `Fatal (IDPH rejects the whole file): ${text}` : text,
       location: names.filter((name) => name !== "EMSDataSet" && name !== "DEMDataSet" && name !== "StateDataSet").join(" > "),
     });
   }

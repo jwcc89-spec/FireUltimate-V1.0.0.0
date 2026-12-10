@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { illinoisProblems } from "./emsIllinois.mjs";
 import { buildNemsisXml, cityProblems, gnisForCity, reportUuid, withOffset } from "./emsNemsisXml.mjs";
 import { validateNemsisXml } from "./emsNemsisValidate.mjs";
 
@@ -156,4 +157,49 @@ test("city names become GNIS codes; unknown cities are left out and reported", (
   const problems = cityProblems({ "ePatient.06": "Nowhereville", "eScene.17": "Kankakee" }, settings);
   assert.equal(problems.length, 1);
   assert.equal(problems[0].element, "ePatient.06");
+});
+
+const CRESCENT = {
+  agencyStateId: "6773",
+  agencyNumber: "6773",
+  agencyState: "IL",
+  agencyName: "Crescent-Iroquois EMS",
+  emsSystemCode: "0746",
+  units: [{ unitId: "Medic 1", callSign: "M1", capability: "", stateVehicleNumber: "677301" }],
+};
+
+test("a made-up Crescent-Iroquois chart has no Fatal or Error results from the Illinois rules", async () => {
+  const source = readFileSync(new URL(`../../docs/ems/nemsis-pretesting/xml/full/${CASES[0]}`, import.meta.url), "utf8");
+  const { payload } = payloadFrom(source);
+  delete payload["eCustomResults.ResultsGroup"];
+  Object.assign(payload, { "eResponse.01": "9999", "eResponse.13": "Medic 1", "eDispatch.02": "2302001", "ePatient.13": "9906001" });
+  for (const row of payload["eProcedures.ProcedureGroup"] ?? []) if (!/^([1-9]|10)$/.test(row["eProcedures.05"] ?? "")) row["eProcedures.05"] = "1";
+  const xml = buildNemsisXml({ id: "ci1", tenantId: "t", reportNumber: "26-0001" }, payload, CRESCENT);
+  const result = await validateNemsisXml(xml, { illinois: true });
+  assert.deepEqual(result.skipped, []);
+  const errors = result.issues.filter((issue) => issue.level === "error");
+  assert.deepEqual(errors, [], JSON.stringify(errors.slice(0, 5)));
+  assert.deepEqual(illinoisProblems(payload, CRESCENT), []);
+});
+
+test("Illinois export: IDPH vehicle number, EMS System custom element, agency from settings, blank Sex as Not Recorded", () => {
+  const xml = buildNemsisXml({ id: "r", tenantId: "t", reportNumber: "26-1" }, { "eResponse.01": "9999", "eResponse.13": "Medic 1" }, CRESCENT);
+  assert.match(xml, /<eResponse\.01>6773<\/eResponse\.01>/);
+  assert.match(xml, /<eResponse\.13>677301<\/eResponse\.13>/);
+  assert.match(xml, /<\/DemographicGroup>\s*<eCustomConfiguration>\s*<eCustomConfiguration\.CustomGroup CustomElementID="IllinoisEMSSystemNumber">\s*<eCustomConfiguration\.01>Illinois EMS System Number<\/eCustomConfiguration\.01>/);
+  assert.match(xml, /<eCustomResults\.ResultsGroup>\s*<eCustomResults\.01>0746<\/eCustomResults\.01>\s*<eCustomResults\.02>IllinoisEMSSystemNumber<\/eCustomResults\.02>/);
+  assert.match(xml, /<ePatient\.25 xsi:nil="true" NV="7701003"\/>/);
+  const elsewhere = buildNemsisXml({ id: "r", tenantId: "t", reportNumber: "26-1" }, { "eResponse.13": "Medic 1" }, { ...CRESCENT, agencyState: "IN" });
+  assert.ok(!elsewhere.includes("eCustom"), "only Illinois departments get the Illinois custom element");
+});
+
+test("Illinois settings problems are reported before export", () => {
+  const messages = (settings, payload = { "eResponse.13": "Medic 1" }) => illinoisProblems(payload, settings).map((issue) => issue.element);
+  assert.deepEqual(messages({ ...CRESCENT, agencyStateId: "1234", agencyNumber: "1234" }), ["dAgency.01"]);
+  assert.deepEqual(messages({ ...CRESCENT, agencyNumber: "6774" }), ["dAgency.02"]);
+  assert.deepEqual(messages({ ...CRESCENT, emsSystemCode: "" }), ["eCustomResults.01"]);
+  assert.deepEqual(messages({ ...CRESCENT, emsSystemCode: "6773" }), ["eCustomResults.01"]);
+  assert.deepEqual(messages({ ...CRESCENT, units: [] }), ["eResponse.13"]);
+  assert.deepEqual(messages(CRESCENT, { "eResponse.13": "NT" }), []);
+  assert.deepEqual(messages({ ...CRESCENT, agencyState: "IN", units: [] }), []);
 });

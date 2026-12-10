@@ -31,8 +31,8 @@ const SOURCES = {
   "pretest-ems": "docs/ems/nemsis-pretesting/schematron/EMSDataSet.sch",
   "pretest-dem": "docs/ems/nemsis-pretesting/schematron/DEMDataSet.sch",
   "nemsis-state": "docs/ems/nemsis-3.5.1/schematron/rules/StateDataSet.sch",
-  // Newest public Illinois file is 3.5.0 (see docs/ems/README.md).
-  "illinois-ems": "docs/ems/illinois/IL_v3.5.0_20231120.sch",
+  // Newest public Illinois file is 3.5.0; this copy follows the IDPH 3.5.1 rules list (see docs/ems/illinois/rules-3.5.1-vs-3.5.0.md).
+  "illinois-ems": "docs/ems/illinois/IL_v3.5.1_FireUltimate.sch",
 };
 
 function run(args) {

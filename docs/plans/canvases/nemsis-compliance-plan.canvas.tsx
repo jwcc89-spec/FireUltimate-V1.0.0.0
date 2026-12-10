@@ -181,14 +181,14 @@ const stages: StageDef[] = [
       {
         n: "3.3",
         title: "Illinois must-pass rules (from the IDPH 3.5.1 rules list)",
-        status: "Next",
+        status: "Done",
         problem:
           "IDPH sent its 3.5.1 rules list (201 rules, 2026-12-10). Fatal rules reject the whole file: agency ID from the IDPH list, dAgency.02 and eAgency.01 equal to it, and the custom element 'Illinois EMS System Number' (4 digits, every record). eResponse.13 must be a 2-digit unit number, NT, or 6-digit agency+unit; the chart stores apparatus names.",
         why: "Without these, IDPH rejects every file from Crescent-Iroquois EMS, whatever else is right.",
         fix:
           "EMS Settings: Illinois EMS System Number (Crescent-Iroquois = 0746 from the IDPH agency list) and an IDPH vehicle number per unit; export them as eCustomConfiguration/eCustomResults and eResponse.13. Default ePatient.25 Sex to Not Recorded when blank (IDPH memo allows it). Compare the 3.5.1 rules list with our 3.5.0 Schematron and note differences (rules 55, 149, 150 changed).",
         who: "Agent",
-        done: "A made-up Crescent-Iroquois chart exports with no Fatal or Error results from the Illinois rules.",
+        done: "A made-up Crescent-Iroquois chart exports with no Fatal or Error results from the Illinois rules. Built 2026-12-10: the export adds the System Number custom element and the IDPH Vehicle # (new column on EMS Settings > Units); the File Check flags Fatal settings problems; the Illinois check now runs a working copy of the Schematron that follows the 3.5.1 list (docs/ems/illinois/rules-3.5.1-vs-3.5.0.md). Test passes; operator click test pending.",
       },
     ],
   },
@@ -201,6 +201,7 @@ const stages: StageDef[] = [
       {
         n: "4.1",
         title: "Agency demographics screens",
+        status: "Next",
         problem: "The DEM test case has 153 elements across dAgency, dContact, dConfiguration, dLocation, dVehicle, dPersonnel, dDevice, dFacility.",
         why: "No DEM file means no IDPH submission and no TAC pass.",
         fix:
@@ -436,7 +437,8 @@ const decided = [
   ["Department", "Crescent-Iroquois EMS is its own department: ciems.staging.fireultimate.app, then ciems.fireultimate.app (Stage 6b)."],
   ["Staging rule", "Every response with changes: commit + push NEMSIS/compliance, then pull/merge/push submenu/neris-golive-cifpd."],
   ["IDPH testing (Kelly, 2026-12-10)", "IDPH does not require compliance testing from vendors or agencies. Credentials are issued about two weeks before go-live. Stage 7 (NEMSIS TAC) is optional for Illinois. Emails logged in docs/ems/correspondence.md."],
-  ["Illinois rules source (2026-12-10)", "docs/ems/illinois/IL_v3.5.1_State_Rules.pdf (201 rules, Fatal/Error/Warning) and the 2026-08-13 IDPH memo. No 3.5.1 .sch file yet; the validator keeps using the 3.5.0 Schematron."],
+  ["Illinois rules source (2026-12-10)", "docs/ems/illinois/IL_v3.5.1_State_Rules.pdf (201 rules, Fatal/Error/Warning) and the 2026-08-13 IDPH memo. No 3.5.1 .sch file yet. Since 2026-12-10 (3.3) the validator runs IL_v3.5.1_FireUltimate.sch: the 3.5.0 file changed only where the 3.5.1 list differs (rules 51, 53, 55, 149, 150, and the rule 200 XPTY0004 fix). Replace with the IDPH file when published."],
+  ["Illinois export (3.3, 2026-12-10)", "Illinois departments get the custom element 'Illinois EMS System Number' (value from the EMS System pick list) in every file, and eResponse.13 = the unit's IDPH Vehicle # (stored per unit in EmsAgencySettings JSON, no migration). Agency fields always come from settings. Blank ePatient.25 Sex goes out as Not Recorded (allowed by the IDPH memo)."],
   ["Legal name (2026-12-10)", "Fire Ultimate HQ is the legal business name (a DBA). The parent company name must not appear on anything: not in software identity (dRecord.01 = 'Fire Ultimate HQ'), exports, screens, or docs."],
   ["Click-test fixes (2026-12-10)", "EMS Settings opens only from the top-bar gear (extra button removed). Agency tab: grey format hints; EMS System is a type-to-search pick list of the 56 IDPH systems (code saved, e.g. 0746 Riverside Medical Center); report number = year (yy or yyyy) + digits after it, with live example. A call address now splits into street, city, state, ZIP, county (Census lookup for ZIP/county). EMS list has an Address column. Linking an incident later fills blank fields."],
   ["Order of work (2026-12-10)", "Illinois first: 3.3, then Stage 4, then the Illinois-list part of Stage 5, then 6b. STATE-1 import (3.1, 3.2), TAC-only gaps, Stage 6 and Stage 7 come after."],
@@ -452,7 +454,7 @@ const stillOpen = [
   ["Gap report result (0.4)", "135 EMS elements missing: 126 go to Stage 5, 9 to Stage 3 (state custom elements). 147 DEM elements missing go to Stage 4. Only 20 of the missing EMS elements are on the Illinois list: eOutcome (11 of them, hospital outcome), eMedications.10, eProcedures.10, eSituation.20, eVitals.31, plus custom results. 'On form' means a field exists, not that export or code lists are correct. Elements missing from the dictionary (235 rows) show '(not in dictionary)' for the name."],
   ["Mandatory elements (found 2.1)", "Mandatory elements (eResponse.05/.07/.13/.14/.23, eDispatch.01, eTimes.03/.13, eDisposition.27) cannot be sent as Not Recorded. If a chart leaves them empty the check shows an error. Not a bug; the crew must fill them."],
   ["Pertinent negatives on non-nil elements (found 2.1)", "The chart stores a pertinent negative instead of a value. Some elements (for example eExam.07) are not nillable, so a PN there is dropped on export. Decide in Stage 5 whether to store PN beside the value."],
-  ["Illinois rule bug (found 0.3)", "The Illinois 3.5.0 Schematron has a rule that calls matches() on a repeating element, so Saxon raises XPTY0004 on some files (example: values BS and DO). Stage 1.1 catches it per file and reports it; tell Kelly when asking for the 3.5.1 file."],
+  ["Illinois rule bug (found 0.3)", "It is rule 200 (matches() on eCustomResults.01, which can repeat). Fixed in our working copy (3.3). Still tell Kelly, together with the rule 3 typo (eAgency.01) and rules 39/42 having no level; see docs/ems/illinois/rules-3.5.1-vs-3.5.0.md."],
   ["Software identity", "Match the NEMSIS vendor account: Creator (dRecord.01 / eRecord.02) = 'Fire Ultimate HQ', Name (dRecord.02 / eRecord.03) = 'Fire Ultimate', Version = a real release number (package.json says 0.0.0). Operator to confirm 'Fire Ultimate HQ' is the legal name. Illinois collects dRecord.01-03."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
 ];
@@ -504,7 +506,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 10, 2026 (America/Chicago) — IDPH (Kelly) says no vendor compliance testing is required and credentials come about two weeks before go-live, so Stage 7 is optional for Illinois. IDPH 3.5.1 rules list and memo filed; new Step 3.3 (Illinois must-pass rules). NEMSIS vendor accounts requested. Decided: Illinois first; settings in EmsAgencySettings JSON (no migration). Click-test fixes from 2.1 done. Next: Step 3.3. New step 5.2 (crew from schedule). Branch NEMSIS/compliance.
+          Updated Dec 10, 2026 (America/Chicago) — Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

@@ -76,7 +76,8 @@ export interface EmsAgencySettings {
   reportNumberDigits: number;
   /** "yy" gives 26-0001, "yyyy" gives 2026-0001. */
   reportYearFormat: "yy" | "yyyy";
-  units: { unitId: string; callSign: string; capability: string }[];
+  /** stateVehicleNumber: IDPH vehicle number sent as eResponse.13 (2 digits, NT, or agency + 2 digits such as 677301). */
+  units: { unitId: string; callSign: string; capability: string; stateVehicleNumber?: string }[];
   crew: { name: string; level: string; license: string }[];
   /** Department members with an EMS level in Personnel Management (read-only; names and levels only). */
   memberLevels?: { name: string; level: string }[];
