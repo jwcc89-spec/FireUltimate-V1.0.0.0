@@ -19,7 +19,7 @@ Hard rules: staging-only click tests on https://cifpdil.staging.fireultimate.app
 
 Do: confirm branch + restate the Next stage (files, risks, schema?). Wait for “go” before edits unless this message already said to build it.
 
-Prefer Claude Sonnet 5.5 + medium effort unless I say Opus. End with Agent used for this response: <model actually used>.
+End with Agent used for this response: <model actually used>.
 ```
 
 ---
@@ -43,7 +43,7 @@ Do only:
 2) One new sessions/ note for this work.
 3) Update the canvas repo copy only if a stage status/decision changed.
 4) Run `git status`; commit EVERYTHING (stray files from earlier sessions too, or ask me) so the tree is clean. Commit + push feature branch, then pull/merge/push submenu/neris-golive-cifpd (every response with changes).
-5) Give me a short start prompt for the next agent: branch + push rules, read ACTIVE_CONTEXT + Next canvas step only, wait for go, prefer Sonnet + medium unless I say Opus, end with Agent used: <model actually used> (never hardcode Opus).
+5) Give me a short start prompt for the next agent: branch + push rules, read ACTIVE_CONTEXT + Next canvas step only, wait for go, end with Agent used: <model actually used> (never hardcode Opus).
 
 Do not: re-read the archive, rewrite task-2, paste long file lists, or write a multi-page start prompt.
 ```
