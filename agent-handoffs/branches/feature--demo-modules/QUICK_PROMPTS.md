@@ -42,7 +42,7 @@ Do only:
 2) One new sessions/ note for this work.
 3) Update the canvas repo copy only if a stage status/decision changed.
 4) Commit + push feature branch, then merge/push staging if code landed (per branch rules).
-5) Give me a short start prompt for the next agent: branch + push rules, read ACTIVE_CONTEXT + Next canvas step only, wait for go, prefer Sonnet + medium unless I say Opus, end with Agent used: <model actually used> (never hardcode Opus).
+5) Give me a short start prompt for the next agent: branch + push rules, read ACTIVE_CONTEXT + Next canvas step only, wait for go, end with Agent used: <model actually used> (never hardcode Opus).
 
 Do not: re-read the archive, rewrite task-2, paste long file lists, or write a multi-page start prompt.
 ```
