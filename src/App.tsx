@@ -12296,6 +12296,7 @@ function DepartmentDetailsPage({
               <KellyRotationEditor
                 shiftEntries={shiftInformationEntries}
                 personnelGroups={kellyPersonnelGroups}
+                vacationSlots={additionalFieldRecords.find((field) => field.id === "support-vacation")?.maximumRows}
                 settings={kellyShiftSettings}
                 assignments={kellyAssignments}
                 onSettingsChange={(next) => {

@@ -39,8 +39,8 @@ Updated: 2026-12-10 (America/Chicago) — Kelly Batch 1 passed; 4 Kelly/schedule
 - This file + Kelly canvas **Batch 2** tab for implement work.
 - Session detail under `sessions/` when debugging a past stage.
 
-## Kelly tweaks (built 2026-12-10, awaiting staging click check)
-Rotation + Personnel panels collapsed by default; KDT label = previous holder KDT new holder (flips on payback date); Remove button gone from Kelly Personnel; Kelly row hidden on schedule when that shift's Kelly is disabled. Then Batch 2 (2.1).
+## Kelly status
+Kelly tweaks passed click check. Batch 2 (2.1 year view in Kelly Rotation, 2.2 Vacation/Kelly button on Schedule; `src/KellyYearView.tsx`) built 2026-12-10, awaiting staging click check. Then Batch 3 (editing, CT) or Groups Stage 10.
 
 ## Open decisions / Later
 - Live Twilio test (operator when ready).

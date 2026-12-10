@@ -14311,3 +14311,76 @@ body.ems-ehr-open .page-content {
   gap: 0.5rem;
   font-weight: 400;
 }
+
+.kelly-year-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kelly-year-label {
+  min-width: 3.5rem;
+  text-align: center;
+}
+
+.kelly-year-scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.kelly-year-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  min-width: 70rem;
+  font-size: 0.7rem;
+}
+
+.kelly-year-table th,
+.kelly-year-table td {
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+  padding: 0.15rem 0.25rem;
+  vertical-align: top;
+}
+
+.kelly-year-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-color, #fff);
+  z-index: 1;
+}
+
+.kelly-year-cell {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+  gap: 0.25rem;
+}
+
+.kelly-year-daynum {
+  font-weight: 700;
+}
+
+.kelly-year-names {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.kelly-year-names span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 0.9rem;
+}
+
+.kelly-year-names em {
+  font-style: normal;
+  font-weight: 700;
+  opacity: 0.6;
+}
+
+.kelly-year-dialog {
+  width: min(96rem, 98vw);
+  max-height: 94vh;
+  overflow-y: auto;
+}

@@ -62,6 +62,7 @@ import {
   type ScheduleRowIconId,
 } from "./scheduleUtils";
 import { PersonnelScheduleDayBlockModal } from "./PersonnelScheduleDayBlockModal";
+import { KellyYearView } from "./KellyYearView";
 import { ScheduleNoticeDialog } from "./ScheduleNoticeDialog";
 import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
 import {
@@ -426,6 +427,7 @@ export function PersonnelSchedulePage({
     | null
   >(null);
   const [pendingOverrides, setPendingOverrides] = useState<QualificationOverrideRow[]>([]);
+  const [yearViewOpen, setYearViewOpen] = useState(false);
   const [scheduleTrades, setScheduleTrades] = useState<ScheduleTradeLike[]>([]);
   const [scheduleUndoStack, setScheduleUndoStack] = useState<
     Array<{
@@ -3066,6 +3068,13 @@ export function PersonnelSchedulePage({
         </div>
         <div className="personnel-schedule-header-trail">
           <div className="header-actions personnel-schedule-header-actions">
+            <button
+              type="button"
+              className="secondary-button compact-button"
+              onClick={() => setYearViewOpen(true)}
+            >
+              Vacation/Kelly
+            </button>
             <div className="personnel-schedule-month-nav">
               <button
                 type="button"
@@ -4216,6 +4225,27 @@ export function PersonnelSchedulePage({
             setEditDayBlock(null);
           }}
         />
+      ) : null}
+      {yearViewOpen ? (
+        <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-labelledby="kelly-year-title">
+          <div className="schedule-notice kelly-year-dialog">
+            <p id="kelly-year-title">
+              <strong>Vacation and Kelly</strong>
+            </p>
+            <KellyYearView
+              shiftEntries={departmentData.shiftEntries}
+              settings={departmentData.kellyShiftSettings}
+              assignments={departmentData.kellyAssignments}
+              vacationSlots={departmentData.additionalFields.find((field) => field.id === "support-vacation")?.maximumRows}
+              initialShift={effectiveShift}
+            />
+            <div className="schedule-notice-actions">
+              <button type="button" className="secondary-button compact-button" onClick={() => setYearViewOpen(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
       {populateDialog ? (
         <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-labelledby="populate-schedule-title">

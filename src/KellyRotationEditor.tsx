@@ -11,6 +11,7 @@ import {
   type KellyRotationUnit,
   type KellyShiftSetting,
 } from "./kellyDays";
+import { KellyYearView } from "./KellyYearView";
 import { toDateKey, type ScheduleShiftEntryLike } from "./scheduleUtils";
 
 type KellyShiftEntry = ScheduleShiftEntryLike & { shiftType: string };
@@ -23,6 +24,8 @@ interface KellyRotationEditorProps {
   assignments: KellyAssignment[];
   onSettingsChange: (next: KellyShiftSetting[]) => void;
   onAssignmentsChange: (next: KellyAssignment[]) => void;
+  /** Vacation row Maximum rows, for the year view. */
+  vacationSlots?: number;
 }
 
 function sameText(left: string, right: string): boolean {
@@ -72,10 +75,12 @@ export function KellyRotationEditor({
   assignments,
   onSettingsChange,
   onAssignmentsChange,
+  vacationSlots,
 }: KellyRotationEditorProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rotationOpen, setRotationOpen] = useState(false);
   const [personnelOpen, setPersonnelOpen] = useState(false);
+  const [yearOpen, setYearOpen] = useState(false);
   const shiftTypes = useMemo(
     () =>
       shiftEntries
@@ -656,6 +661,40 @@ export function KellyRotationEditor({
                 </div>
               </>
             )}
+          </div>
+        ) : null}
+      </article>
+
+      <article className="panel collapsible-panel">
+        <div className="panel-header collapsible-panel-header">
+          <button
+            type="button"
+            className="collapsible-toggle"
+            onClick={() => setYearOpen((previous) => !previous)}
+            aria-expanded={yearOpen}
+          >
+            <span className="kelly-collapsible-title">
+              <h2>Vacation and Kelly Year View</h2>
+              {!yearOpen ? (
+                <span className="panel-caption kelly-settings-summary">
+                  Whole year by shift, read only.
+                </span>
+              ) : null}
+            </span>
+            <ChevronDown
+              size={16}
+              className={`collapsible-icon ${yearOpen ? "open" : ""}`}
+            />
+          </button>
+        </div>
+        {yearOpen ? (
+          <div className="collapsible-panel-body">
+            <KellyYearView
+              shiftEntries={shiftEntries}
+              settings={settings}
+              assignments={assignments}
+              vacationSlots={vacationSlots}
+            />
           </div>
         ) : null}
       </article>

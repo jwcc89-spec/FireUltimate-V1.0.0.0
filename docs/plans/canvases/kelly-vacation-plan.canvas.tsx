@@ -89,7 +89,7 @@ const stages: StageDef[] = [
       {
         n: "2.1",
         title: "Year view on the Kelly Rotation page",
-        status: "Next",
+        status: "Done",
         problem: "No whole-year picture of Kelly and vacation slots.",
         why: "Shift commanders plan the year from this sheet.",
         fix: "Pick A, B, or C Shift. 12 month columns; each shift date shows K slots (Kelly slots per shift) and V slots (Vacation row Maximum rows). Kelly from the rotation plus trades; vacation and CT from saved schedule days.",
@@ -99,7 +99,7 @@ const stages: StageDef[] = [
       {
         n: "2.2",
         title: "Vacation/Kelly button on Personnel > Schedule",
-        status: "New",
+        status: "Done",
         problem: "Members need to see the year view without admin access.",
         why: "Same sheet, view only.",
         fix: "Button to the left of the month/week switch opens the same year view, read-only.",
@@ -206,7 +206,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 10, 2026 (Chicago) · Branch feature/demo-modules · Batch 1 passed on cifpdil; Batch 2 next</Text>
+        <Text size="small" tone="tertiary">Updated December 10, 2026 (Chicago) · Branch feature/demo-modules · Batch 1 passed on cifpdil; Batch 2 built (src/KellyYearView.tsx), click check next; CT not shown until Batch 3</Text>
         <H1>Kelly Rotation and Vacation/Kelly year view</H1>
       </Stack>
       <Row gap={6} wrap>
