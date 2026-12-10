@@ -6,9 +6,9 @@
 import { sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
 
 const TABLE_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,59}$/i;
-export const FILTER_OPERATORS = ["contains", "equals", "notEquals", "startsWith", "isEmpty", "notEmpty"];
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+export const DATE_RANGES = ["today", "last7", "last30", "last90", "thisYear", "custom"];
 const MAX_COLUMNS = 100;
-const MAX_FILTERS = 20;
 
 function plainObject(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -32,18 +32,19 @@ export function readPrefs(raw) {
     if (id.length <= 60 && typeof value === "boolean") visibility[id] = value;
   }
   if (Object.keys(visibility).length > 0) prefs.visibility = visibility;
-  if (Array.isArray(body.filters)) {
-    prefs.filters = body.filters
-      .slice(0, MAX_FILTERS)
-      .map((entry) => plainObject(entry))
-      .filter((entry) => FILTER_OPERATORS.includes(entry.operator) && text(entry.columnId, 60))
-      .map((entry, index) => ({
-        id: text(entry.id, 40) || `f${index}`,
-        columnId: text(entry.columnId, 60),
-        operator: entry.operator,
-        value: text(entry.value, 200),
-      }));
+  const fieldFilters = {};
+  for (const [id, raw] of Object.entries(plainObject(body.fieldFilters)).slice(0, MAX_COLUMNS)) {
+    if (id.length > 60) continue;
+    const entry = plainObject(raw);
+    const filter = {};
+    const value = text(entry.value, 200);
+    if (value) filter.value = value;
+    if (DATE_RANGES.includes(entry.range)) filter.range = entry.range;
+    if (DATE_PATTERN.test(String(entry.from ?? ""))) filter.from = entry.from;
+    if (DATE_PATTERN.test(String(entry.to ?? ""))) filter.to = entry.to;
+    if (Object.keys(filter).length > 0) fieldFilters[id] = filter;
   }
+  if (Object.keys(fieldFilters).length > 0) prefs.fieldFilters = fieldFilters;
   return prefs;
 }
 

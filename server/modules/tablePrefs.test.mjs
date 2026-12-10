@@ -59,7 +59,7 @@ const VIEW = {
   order: ["date", "number"],
   widths: { date: 140 },
   visibility: { number: false, address: true },
-  filters: [{ id: "f1", columnId: "status", operator: "equals", value: "Draft" }],
+  fieldFilters: { status: { value: "Draft" }, date: { range: "last30" } },
 };
 
 test("table views are open to any signed-in member", () => {
@@ -110,23 +110,27 @@ test("a sign-in without a user id cannot save, and bad table names are refused",
   }
 });
 
-test("unknown keys, bad operators and oversized values are cleaned out", () => {
+test("unknown keys, bad ranges and dates, and oversized values are cleaned out", () => {
   const cleaned = readPrefs({
     order: ["a", "", "b"],
     widths: { a: 5, b: 99999, c: "wide" },
     visibility: { a: true, b: "no" },
-    filters: [
-      { columnId: "x", operator: "contains", value: "y".repeat(500) },
-      { columnId: "x", operator: "drop table", value: "z" },
-      { columnId: "", operator: "equals", value: "z" },
-    ],
+    fieldFilters: {
+      x: { value: "y".repeat(500) },
+      d: { range: "custom", from: "2026-12-01", to: "12/10/2026" },
+      e: { range: "drop table" },
+      empty: { value: "   " },
+    },
+    filters: [{ columnId: "x", operator: "contains", value: "old shape" }],
     secret: "ignored",
   });
   assert.deepEqual(cleaned.order, ["a", "b"]);
   assert.deepEqual(cleaned.widths, { a: 40, b: 2000 });
   assert.deepEqual(cleaned.visibility, { a: true });
-  assert.equal(cleaned.filters.length, 1);
-  assert.equal(cleaned.filters[0].value.length, 200);
+  assert.equal(cleaned.fieldFilters.x.value.length, 200);
+  assert.deepEqual(cleaned.fieldFilters.d, { range: "custom", from: "2026-12-01" });
+  assert.deepEqual(Object.keys(cleaned.fieldFilters), ["x", "d"]);
+  assert.equal("filters" in cleaned, false);
   assert.equal("secret" in cleaned, false);
   assert.deepEqual(readPrefs("nonsense"), {});
 });

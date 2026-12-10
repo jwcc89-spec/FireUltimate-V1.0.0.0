@@ -1,13 +1,14 @@
 /** Each member's saved table view (column order, widths, hidden columns, filters). */
 import { apiJson, send } from "./maintenance";
 
-export type TableFilterOperator = "contains" | "equals" | "notEquals" | "startsWith" | "isEmpty" | "notEmpty";
+export type TableDateRange = "today" | "last7" | "last30" | "last90" | "thisYear" | "custom";
 
-export interface TableFilter {
-  id: string;
-  columnId: string;
-  operator: TableFilterOperator;
-  value: string;
+/** One field's filter. Text and dropdown fields use value; date fields use range, from and to (YYYY-MM-DD). */
+export interface TableFieldFilter {
+  value?: string;
+  range?: TableDateRange;
+  from?: string;
+  to?: string;
 }
 
 export interface TablePrefs {
@@ -15,7 +16,8 @@ export interface TablePrefs {
   widths?: Record<string, number>;
   /** true = the member chose to show the column, false = hidden. Columns not listed use the table's default. */
   visibility?: Record<string, boolean>;
-  filters?: TableFilter[];
+  /** Keyed by column id. */
+  fieldFilters?: Record<string, TableFieldFilter>;
 }
 
 const url = (tableId: string) => `/api/table-prefs/${encodeURIComponent(tableId)}`;

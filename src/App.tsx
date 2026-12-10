@@ -4467,6 +4467,7 @@ function IncidentsListPage({
     {
       id: "incidentType",
       label: "Initial Dispatch Code",
+      filterType: "select",
       width: 180,
       value: (row) => getCallFieldValue(row, "incidentType"),
       render: (row) => getCallFieldValue(row, "incidentType") || "—",
@@ -4474,6 +4475,7 @@ function IncidentsListPage({
     {
       id: "priority",
       label: "Priority",
+      filterType: "select",
       width: 110,
       value: (row) => getCallFieldValue(row, "priority"),
       render: (row) => getCallFieldValue(row, "priority") || "—",
@@ -4495,6 +4497,7 @@ function IncidentsListPage({
     {
       id: "status",
       label: "Status",
+      filterType: "select",
       width: 120,
       value: (row) => getCallFieldValue(row, "status"),
       render: (row) => getCallFieldValue(row, "status") || "—",
@@ -4502,6 +4505,7 @@ function IncidentsListPage({
     {
       id: "lastUpdated",
       label: "Last Updated",
+      filterType: "none",
       width: 160,
       value: (row) => row.lastUpdated || "",
       render: (row) => getCallFieldValue(row, "lastUpdated") || "—",
@@ -5545,8 +5549,18 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
       render: (row) => <strong className="call-number-text">{getIncidentDisplayNumber(row)}</strong>,
     },
     {
+      id: "onsetDate",
+      label: "Onset Date",
+      width: 150,
+      defaultHidden: true,
+      filterType: "date",
+      value: (row) => row.receivedAt || "",
+      render: (row) => (row.receivedAt ? row.receivedAt.slice(0, 16).replace("T", " ") : "—"),
+    },
+    {
       id: "incidentType",
       label: "Incident Type",
+      filterType: "select",
       width: 200,
       value: (row) => getNerisQueueFieldValue(row, "incidentType"),
       render: (row) => getNerisQueueFieldValue(row, "incidentType") || "—",
@@ -5554,6 +5568,7 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
     {
       id: "priority",
       label: "Priority",
+      filterType: "select",
       width: 110,
       value: (row) => getNerisQueueFieldValue(row, "priority"),
       render: (row) => getNerisQueueFieldValue(row, "priority") || "—",
@@ -5575,6 +5590,7 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
     {
       id: "status",
       label: "Status",
+      filterType: "select",
       width: 120,
       value: (row) => getNerisQueueFieldValue(row, "status"),
       render: (row) => {
@@ -5585,6 +5601,7 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
     {
       id: "lastUpdated",
       label: "Last Updated",
+      filterType: "none",
       width: 160,
       value: (row) => row.lastUpdated || "",
       render: (row) => getNerisQueueFieldValue(row, "lastUpdated") || "—",
