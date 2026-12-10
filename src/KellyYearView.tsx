@@ -23,25 +23,26 @@ interface KellyYearViewProps {
   shiftEntries: YearViewShiftEntry[];
   settings: KellyShiftSetting[];
   assignments: KellyAssignment[];
-  /** Vacation row "Maximum rows" from Schedule Settings. Pads empty V lines (up to 6). */
+  /** Vacation row "Maximum rows" from Schedule Settings. */
   vacationSlots?: number;
   initialShift?: string;
 }
 
 const MONTH_LABELS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
+  "January",
+  "February",
+  "March",
+  "April",
   "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const VACATION_FIELD_ID = "support-vacation";
 const KELLY_FIELD_ID = "support-kelly-day";
 
@@ -55,9 +56,24 @@ function cleanNames(value: unknown): string[] {
     : [];
 }
 
+function formatDayHeader(date: Date): string {
+  const weekday = WEEKDAY_SHORT[date.getDay()] ?? "";
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${weekday} ${month}/${day}`;
+}
+
+interface YearDayBlock {
+  dateKey: string;
+  header: string;
+  kelly: string[];
+  vacation: string[];
+}
+
 /**
- * Read-only "Vacation and Kelly" sheet for one shift and one year. Kelly comes from the rotation plus
- * Kelly day trades in effect; vacation comes from the saved schedule days.
+ * Read-only "Vacation and Kelly" sheet for one shift and one year. Shows only the dates
+ * that shift works, stacked tightly per month. Kelly comes from the rotation plus Kelly
+ * day trades in effect; vacation comes from the saved schedule days.
  */
 export function KellyYearView({
   shiftEntries,
@@ -128,7 +144,7 @@ export function KellyYearView({
   const setting = kellySettingForShift(settings, shiftType);
   const kellyOn = Boolean(setting?.enabled && setting.startsOn);
   const kellySlotCount = kellyOn ? (setting?.slotsPerShift ?? 0) : 0;
-  const vacationPad = Math.min(6, Math.max(0, vacationSlots));
+  const vacationPad = Math.min(12, Math.max(0, Math.floor(vacationSlots)));
   const shiftTrades = useMemo(
     () => trades.filter((trade) => (trade.shiftType ?? "") === shiftType),
     [trades, shiftType],
@@ -136,16 +152,11 @@ export function KellyYearView({
 
   const columns = useMemo(() => {
     return MONTH_LABELS.map((_, month) => {
-      const days: Array<{
-        day: number;
-        kelly: string[];
-        vacation: string[];
-      } | null> = [];
+      const days: YearDayBlock[] = [];
       const lastDay = new Date(year, month + 1, 0).getDate();
       for (let day = 1; day <= lastDay; day += 1) {
         const date = new Date(year, month, day);
         if (!shiftType || !shiftOccursOnDate(shiftEntry, date, shiftType)) {
-          days.push(null);
           continue;
         }
         const dateKey = toDateKey(date);
@@ -179,15 +190,22 @@ export function KellyYearView({
               else kelly.push(name);
             });
         }
+        while (kelly.length < kellySlotCount) kelly.push("");
         const vacation = cleanNames(saved?.[VACATION_FIELD_ID]);
         while (vacation.length < vacationPad) vacation.push("");
-        days.push({ day, kelly, vacation });
+        days.push({
+          dateKey,
+          header: formatDayHeader(date),
+          kelly,
+          vacation,
+        });
       }
       return days;
     });
   }, [
     assignments,
     kellyOn,
+    kellySlotCount,
     savedDays,
     settings,
     shiftEntry,
@@ -196,6 +214,11 @@ export function KellyYearView({
     vacationPad,
     year,
   ]);
+
+  const maxRows = useMemo(
+    () => columns.reduce((max, days) => Math.max(max, days.length), 0),
+    [columns],
+  );
 
   return (
     <div className="kelly-year-view">
@@ -258,46 +281,44 @@ export function KellyYearView({
                 </tr>
               </thead>
               <tbody>
-                {Array.from({ length: 31 }, (_, rowIndex) => (
+                {Array.from({ length: maxRows }, (_, rowIndex) => (
                   <tr key={`kelly-year-row-${rowIndex}`}>
                     {columns.map((days, month) => {
                       const cell = days[rowIndex];
                       return (
                         <td
                           key={`kelly-year-cell-${month}-${rowIndex}`}
-                          className={cell ? "kelly-year-day" : undefined}
+                          className={
+                            cell ? "kelly-year-day" : "kelly-year-empty"
+                          }
                         >
                           {cell ? (
-                            <div className="kelly-year-cell">
-                              <span className="kelly-year-daynum">
-                                {cell.day}
-                              </span>
-                              <div className="kelly-year-names">
-                                {Array.from(
-                                  {
-                                    length: Math.max(
-                                      kellySlotCount,
-                                      cell.kelly.length,
-                                    ),
-                                  },
-                                  (_, slot) => (
-                                    <span
-                                      key={`k-${slot}`}
-                                      className="kelly-year-k"
-                                    >
-                                      <em>K</em> {cell.kelly[slot] ?? ""}
-                                    </span>
-                                  ),
-                                )}
-                                {cell.vacation.map((name, slot) => (
-                                  <span
-                                    key={`v-${slot}`}
-                                    className="kelly-year-v"
-                                  >
-                                    <em>V</em> {name}
-                                  </span>
-                                ))}
+                            <div className="kelly-year-block">
+                              <div className="kelly-year-date">
+                                {cell.header}
                               </div>
+                              {cell.kelly.map((name, slot) => (
+                                <div
+                                  key={`k-${slot}`}
+                                  className="kelly-year-slot kelly-year-k"
+                                >
+                                  <span className="kelly-year-tag">K</span>
+                                  <span className="kelly-year-name">
+                                    {name}
+                                  </span>
+                                </div>
+                              ))}
+                              {cell.vacation.map((name, slot) => (
+                                <div
+                                  key={`v-${slot}`}
+                                  className="kelly-year-slot kelly-year-v"
+                                >
+                                  <span className="kelly-year-tag">V</span>
+                                  <span className="kelly-year-name">
+                                    {name}
+                                  </span>
+                                </div>
+                              ))}
                             </div>
                           ) : null}
                         </td>
