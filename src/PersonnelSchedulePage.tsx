@@ -49,6 +49,7 @@ import {
   getDatesForMonth,
   getDatesForWeekContaining,
   hideKellyDayWhenRotationOff,
+  KELLY_DAY_ADDITIONAL_FIELD_ID,
   kellyRotationEnabledFromDraft,
   parseQualificationOverrides,
   shiftOccursOnDate,
@@ -65,6 +66,7 @@ import { ScheduleNoticeDialog } from "./ScheduleNoticeDialog";
 import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
 import {
   applyKellyTradesToKellyList,
+  kellySettingForShift,
   kellySlotsForDate,
   kellyTradeSwapsForDate,
   parseKellyAssignments,
@@ -713,6 +715,13 @@ export function PersonnelSchedulePage({
 
     departmentData.additionalFields.forEach((row, index) => {
       if (row.hidden) return;
+      if (
+        row.id === KELLY_DAY_ADDITIONAL_FIELD_ID &&
+        effectiveShift &&
+        !kellySettingForShift(departmentData.kellyShiftSettings, effectiveShift)?.enabled
+      ) {
+        return;
+      }
       const unitId = String(row.id ?? "").trim() || `support-custom-${index + 1}`;
       rows.push({
         id: unitId,
@@ -737,7 +746,12 @@ export function PersonnelSchedulePage({
     });
 
     return rows;
-  }, [departmentData.apparatus, departmentData.additionalFields]);
+  }, [
+    departmentData.apparatus,
+    departmentData.additionalFields,
+    departmentData.kellyShiftSettings,
+    effectiveShift,
+  ]);
 
   const dates = useMemo(
     () =>
@@ -2814,10 +2828,16 @@ export function PersonnelSchedulePage({
           return onDate && (onThisShift(trade.requesterName) || onThisShift(trade.counterpartName));
         })
         .map((trade) => {
-          const names = `${formatScheduleSegmentToken(trade.requesterName)} ${
-            trade.kind === "kelly" ? "KDT" : "TRD"
-          } ${formatScheduleSegmentToken(trade.counterpartName)}`;
-          if (trade.kind === "kelly") return names;
+          if (trade.kind === "kelly") {
+            // Previous holder of that Kelly day (now working) first, new holder second.
+            const swap = kellyTradeSwapsForDate([trade], dateKey)[0];
+            const previousHolder = swap?.working ?? trade.requesterName;
+            const newHolder = swap?.off ?? trade.counterpartName;
+            return `${formatScheduleSegmentToken(previousHolder)} KDT ${formatScheduleSegmentToken(newHolder)}`;
+          }
+          const names = `${formatScheduleSegmentToken(trade.requesterName)} TRD ${formatScheduleSegmentToken(
+            trade.counterpartName,
+          )}`;
           const hours =
             trade.startTime && trade.startTime === trade.endTime
               ? "24 HR"

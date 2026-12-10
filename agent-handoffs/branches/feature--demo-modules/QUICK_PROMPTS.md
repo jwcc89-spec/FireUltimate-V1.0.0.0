@@ -18,7 +18,7 @@ Hard rules: staging-only click tests on https://cifpdil.staging.fireultimate.app
 
 Do: confirm branch + restate the Next stage (files, risks, schema?). Wait for “go” before edits unless this message already said to build it.
 
-Prefer Claude Sonnet 5.5 + medium effort unless I say Opus. End with Agent used for this response: <model actually used>.
+End with Agent used for this response: <model actually used>.
 ```
 
 ---
