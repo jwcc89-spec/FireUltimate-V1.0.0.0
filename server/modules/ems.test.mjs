@@ -261,6 +261,8 @@ test("report numbers follow the department's digit setting, and only a reviewer 
     await call("PUT", "/api/ems/settings", { tenant: "tenantB", role: "admin", body: { reportNumberDigits: 3 } });
     assert.equal((await call("POST", "/api/ems/reports", { tenant: "tenantB", body: {} })).json.data.reportNumber, `${YEAR}-001`);
     assert.equal((await call("PUT", "/api/ems/settings", { role: "admin", body: { reportNumberDigits: 12 } })).json.data.reportNumberDigits, 4);
+    assert.equal((await call("PUT", "/api/ems/settings", { role: "admin", body: { reportNumberDigits: 10 } })).json.data.reportNumberDigits, 10);
+    await call("PUT", "/api/ems/settings", { role: "admin", body: { reportNumberDigits: 4 } });
 
     assert.equal((await call("PATCH", `/api/ems/reports/${kfd.id}`, { body: { reportNumber: `${YEAR}-0000050` } })).status, 403);
     const renamed = await call("PATCH", `/api/ems/reports/${kfd.id}`, { role: "admin", body: { reportNumber: `${YEAR}-0000050` } });

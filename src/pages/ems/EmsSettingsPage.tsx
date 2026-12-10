@@ -447,7 +447,7 @@ export function EmsSettingsPage() {
                   options={EMS_SYSTEM_OPTIONS}
                   usePortal
                   allowClear
-                  placeholder={settings.emsSystem && !settings.emsSystemCode ? `Pick one (saved text: ${settings.emsSystem})` : "Pick one, or type to search (for example RIVER)"}
+                  placeholder={settings.emsSystem && !settings.emsSystemCode ? `Pick one (saved text: ${settings.emsSystem})` : "Pick one, or type to search"}
                   searchPlaceholder="Type a name or number"
                   onChange={(code) => {
                     const system = ILLINOIS_EMS_SYSTEMS.find((entry) => entry.code === code);
@@ -468,7 +468,7 @@ export function EmsSettingsPage() {
                   <label>
                     Digits after the year
                     <select value={settings.reportNumberDigits} onChange={(event) => set({ reportNumberDigits: Number(event.target.value) })}>
-                      {[3, 4, 5, 6, 7].map((digits) => (
+                      {[3, 4, 5, 6, 7, 8, 9, 10].map((digits) => (
                         <option key={digits} value={digits}>
                           {digits} digits
                         </option>
