@@ -135,11 +135,14 @@ export function cityProblems(payload, settings) {
   }));
 }
 
+/** Elements that hold a file as base64: the chart keeps a data URL, the file wants the base64 part only. */
+const BINARY_ELEMENTS = new Set(["eOther.18", "eOther.11", "eDevice.05", "eLabs.08"]);
+
 function textOf(key, value) {
   if (value === null || value === undefined || value === false) return "";
   const text = String(value).trim();
   if (!text) return "";
-  if (key === "eOther.18") return text.replace(/^data:[^,]*,/, "");
+  if (BINARY_ELEMENTS.has(key)) return text.replace(/^data:[^,]*,/, "");
   return LOCAL_STAMP.test(text) ? withOffset(text) : text;
 }
 

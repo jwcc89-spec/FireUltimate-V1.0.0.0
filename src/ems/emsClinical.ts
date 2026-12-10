@@ -184,6 +184,7 @@ const ROW_REQUIREMENTS: Record<string, string> = {
   [CREW_GROUP]: "At least one crew member",
   [VITALS_GROUP]: "At least one set of vitals",
   [SIGNATURE_GROUP]: "At least one signature or a reason it wasn't obtained",
+  "eProtocols.ProtocolGroup": "At least one protocol",
 };
 
 /** Illinois-required fields that apply and are still empty, in tab order. */

@@ -6,7 +6,11 @@ export const EMS_STATUSES = ["Draft", "In Review", "Locked"] as const;
 export type EmsStatus = (typeof EMS_STATUSES)[number];
 
 export type EmsScalar = string | number | boolean;
-export type EmsRow = Record<string, EmsScalar | EmsScalar[]> & { id: string };
+/** One row of a repeating group. A row can hold groups of its own (a lab result row holds imaging rows). */
+export interface EmsRow {
+  id: string;
+  [key: string]: EmsScalar | EmsScalar[] | EmsRow[];
+}
 export type EmsValue = EmsScalar | EmsScalar[] | EmsRow[];
 export type EmsPayload = Record<string, EmsValue>;
 
@@ -128,6 +132,16 @@ export const searchEmsPatients = (input: { lastName: string; firstName?: string;
   if (input.exclude) query.set("exclude", input.exclude);
   return apiJson<EmsPatientMatch[]>(`/api/ems/patients?${query.toString()}`);
 };
+export interface EmsScheduleCrew {
+  found: boolean;
+  unitId: string;
+  shiftType: string;
+  dateKey: string;
+  people: Array<{ name: string; level: string }>;
+}
+/** Who Personnel > Schedule shows on this unit at this time (`at` is local, like 2026-12-10T09:30). */
+export const getEmsScheduleCrew = (unit: string, at: string) =>
+  apiJson<EmsScheduleCrew>(`/api/ems/schedule-crew?${new URLSearchParams({ unit, at }).toString()}`);
 export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
 export const getAllEmsLists = () => apiJson<EmsLists>("/api/ems/lists?all=1");
 export type EmsListItemInput = Pick<EmsListItem, "listKey" | "label" | "code" | "levels" | "details" | "enabled" | "sortOrder">;
