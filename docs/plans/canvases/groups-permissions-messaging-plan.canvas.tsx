@@ -228,7 +228,7 @@ const decided: string[][] = [
   ["2026-12-05", "Texting", "Twilio brand is Wichtner Enterprises, LLC, doing business as Fire Ultimate. Business website fireultimatehq.com (website/ folder on Cloudflare Pages) hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stage 8 must use the exact consent text and HELP/STOP/START replies on sms-opt-in.html."],
   ["2026-11-30", "Plan choice", "Group conversations follow live membership. Staging stays in MESSAGING_MODE=log. Twilio webhooks are Later (no new public routes)."],
   ["2026-12-08", "Alerts", "Enabling an alert for a group or person starts that member with In-app, Email and Text on; each person can switch channels off. Person Disabled removes them from the rule (group enable still covers other members)."],
-  ["2026-12-08", "Notifications UI", "Admin Notifications matches Access/Restrictions: side nav by area, Groups/People drawer with Enabled/Disabled."],
+  ["2026-12-08", "Notifications UI", "Admin Notifications matches Access/Restrictions: side nav by area, Groups/People drawer with Enabled/Disabled."],  ["2026-12-10", "Stage 10 schema", "Operator approved the add_conversations schema: Conversation, ConversationGroup, ConversationParticipant (lastReadAt), ConversationMessage, all tenant-scoped. Stage 10 moved to the next session; Kelly Rotation redesign (kelly-vacation-plan) went first."],
 ];
 
 const stillOpen: string[][] = [
@@ -421,7 +421,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 9, 2026 (Chicago) · Branch feature/demo-modules · Stages 0–8 passed on staging; Stages 0–9 passed on staging (Stage 9 follow-up fixes pushed); Stage 10 next (migration approval first)</Text>
+        <Text size="small" tone="tertiary">Updated December 10, 2026 (Chicago) · Branch feature/demo-modules · Stages 0–9 passed on staging; Stage 10 next (schema approved Dec 10; starts next session after the Kelly batch)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026)">

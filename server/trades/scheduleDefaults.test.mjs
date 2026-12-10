@@ -33,9 +33,12 @@ const payload = {
   ],
   shiftInformationEntries: [shiftEntry],
   additionalFields: [{ id: "support-kelly-day", fieldName: "Kelly Day" }],
-  kellyRotations: [
-    { personnel: "Chris Wulff", repeatsEveryValue: 5, repeatsEveryUnit: "Shifts", startsOn: "2026-12-30" },
-    { personnel: "Jeremy Wichtner", repeatsEveryValue: 5, repeatsEveryUnit: "Shifts", startsOn: "2027-01-08" },
+  kellyShiftSettings: [
+    { shiftType: "A Shift", enabled: true, repeatsEveryValue: 5, repeatsEveryUnit: "Shifts", slotsPerShift: 1, startsOn: "2026-12-30" },
+  ],
+  kellyAssignments: [
+    { id: "k1", shiftType: "A Shift", rotationIndex: 0, slotIndex: 0, personnel: "Chris Wulff", startDate: "2026-12-30", endDate: "" },
+    { id: "k2", shiftType: "A Shift", rotationIndex: 3, slotIndex: 0, personnel: "Jeremy Wichtner", startDate: "2026-12-30", endDate: "" },
   ],
 };
 

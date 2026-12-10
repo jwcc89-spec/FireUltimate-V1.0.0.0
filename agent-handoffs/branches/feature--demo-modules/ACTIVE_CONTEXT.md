@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-09 (America/Chicago) — Stage 9 click check passed + follow-up fixes; Stage 10 next.
+Updated: 2026-12-10 (America/Chicago) — Kelly Rotation redesign Batch 1 pushed (click check next); Groups Stage 10 schema approved, starts next session.
 
 ---
 
@@ -16,10 +16,12 @@ Updated: 2026-12-09 (America/Chicago) — Stage 9 click check passed + follow-up
 - Stages 0–8 done on staging. Stage 8 (texting) click check passed on kankakee.staging (steps 1–22, log mode). Migration `20261209100000_add_messaging_settings` applied.
 - Staging tip at session end: see `git log -1 origin/submenu/neris-golive-cifpd` (other agents push NEMSIS/KANCOMM). Quote the commit when asking the operator to wait for a deploy.
 - Stage 9 (alert hooks) passed on cifpdil; follow-up fixes pushed (see `sessions/2026-12-09-stage9-alert-hooks.md`). Only re-check those fixes.
-- **Next:** Stage 10 (group conversations). It adds migration `add_conversations`: get operator approval, back up, apply to staging before merging code. Not yet tested: live texting (needs Render env `MESSAGING_MODE=live`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`, plus a real department number via `PUT /api/admin/tenants/<slug>/messaging`).
+- **Next (Kelly):** Batch 1 click check on cifpdil (Kelly plan step 1.4), then Batch 2 (year view, read-only), then Batch 3 (year view editing). Plan: `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`. Session: `sessions/2026-12-10-kelly-rotation-batch1.md`.
+- **Next (Groups):** Stage 10 (group conversations) next session. Schema **approved 2026-12-10** (Conversation, ConversationGroup, ConversationParticipant with lastReadAt, ConversationMessage; all tenantId-scoped; additive only). Back up and apply `20261206100000_add_conversations` to staging before merging code. Not yet tested: live texting (needs Render env `MESSAGING_MODE=live`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`, plus a real department number via `PUT /api/admin/tenants/<slug>/messaging`).
 - Session note: `sessions/2026-12-09-stage8-texting.md`; click-check close-out: `sessions/2026-12-09-stage8-click-check-passed.md`.
 
 ## Active plan
+- Kelly canvas (Next = step 1.4 click check): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
 - Groups canvas (Next = Stage 10): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
 - Live link: [Groups, Permissions & Messaging](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130)
 - Detail log: `ACTIVE_CONTEXT_ARCHIVE.md` + `sessions/` notes.
@@ -30,6 +32,7 @@ Updated: 2026-12-09 (America/Chicago) — Stage 9 click check passed + follow-up
 - Access/Restrictions under Admin Functions > Personnel Management.
 - Schedule page gear next to Undo (removed; top-bar gear stays).
 - Always fetch staging before merging (parallel agents).
+- Kelly: old per-person `kellyRotations` are intentionally ignored (operator chose "replace"); do not re-add Multi-Add.
 
 ## Hard rules
 - Operator tests on staging hosts (`cifpdil` for groups; `kankakee` for KANCOMM CAD). Numbered click checks. No local `npm run dev` unless there is no other way.

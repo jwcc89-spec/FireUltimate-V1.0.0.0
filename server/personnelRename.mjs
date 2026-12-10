@@ -1,6 +1,6 @@
 /**
  * When an account's display name changes, carry the new name into everything the schedule
- * links by name: Schedule Settings personnel, Kelly rotations, and saved schedule days.
+ * links by name: Schedule Settings personnel, Kelly rotation slots, and saved schedule days.
  * Without this the person shows twice (old name on the schedule, a blank record under the new name).
  */
 
@@ -20,13 +20,13 @@ export function renameInDepartmentPayload(payload, oldName, newName) {
       return record;
     });
   }
-  if (Array.isArray(payload.kellyRotations)) {
-    next.kellyRotations = payload.kellyRotations.map((rotation) => {
-      if (rotation && typeof rotation === "object" && same(rotation.personnel, oldName)) {
+  if (Array.isArray(payload.kellyAssignments)) {
+    next.kellyAssignments = payload.kellyAssignments.map((assignment) => {
+      if (assignment && typeof assignment === "object" && same(assignment.personnel, oldName)) {
         changed = true;
-        return { ...rotation, personnel: newName };
+        return { ...assignment, personnel: newName };
       }
-      return rotation;
+      return assignment;
     });
   }
   return changed ? next : null;

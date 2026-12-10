@@ -186,10 +186,8 @@ import {
 } from "./NerisFlatSelects";
 import { NerisGroupedOptionSelect } from "./NerisGroupedOptionSelect";
 import {
-  getRecurrenceIntervalDays,
   parseQualificationColorMap,
   parseQualificationOverrides,
-  parseRecurrenceWeekdays,
   QUALIFICATION_COLOR_OPTIONS,
   SCHEDULE_ROW_ICON_OPTIONS,
   parseScheduleRowColor,
@@ -204,6 +202,13 @@ import {
   toDateKey,
 } from "./scheduleUtils";
 import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
+import { KellyRotationEditor } from "./KellyRotationEditor";
+import {
+  parseKellyAssignments,
+  parseKellyShiftSettings,
+  type KellyAssignment,
+  type KellyShiftSetting,
+} from "./kellyDays";
 import { onSessionExpired } from "./api/http";
 import { RolePermissionsPanel } from "./RolePermissionsPanel";
 import { AccessEditProvider } from "./access/AccessEditProvider";
@@ -532,28 +537,6 @@ function normalizeShiftDraft(entry: ShiftInformationEntry): ShiftInformationEntr
       ? String(entry.rotationStartsOn).trim()
       : "",
   };
-}
-
-type KellyRotationUnit = "Days" | "Shifts";
-
-interface KellyRotationEntry {
-  personnel: string;
-  repeatsEveryValue: number;
-  repeatsEveryUnit: KellyRotationUnit;
-  startsOn: string;
-}
-
-interface KellyRotationMultiAddDraft {
-  shift: string;
-  repeatsEveryValue: number;
-  repeatsEveryUnit: KellyRotationUnit;
-  startsOn: string;
-  occurrenceSlots: string[][];
-}
-
-interface KellyMultiAddPendingConfirmation {
-  entries: KellyRotationEntry[];
-  replacements: string[];
 }
 
 interface DepartmentPersonnelRecord {
@@ -1673,28 +1656,11 @@ function normalizeDepartmentDraft(raw: Record<string, unknown>): Record<string, 
       } satisfies DepartmentPersonnelRecord;
     })
     .filter((entry) => entry.name.length > 0);
-  const kellyRaw = d.kellyRotations;
-  const kellyRotations = Array.isArray(kellyRaw)
-    ? kellyRaw
-        .map((entry) => {
-          if (!entry || typeof entry !== "object") return null;
-          const repeatsEveryValue = Number((entry as { repeatsEveryValue?: unknown }).repeatsEveryValue);
-          const repeatsEveryUnitRaw = String((entry as { repeatsEveryUnit?: unknown }).repeatsEveryUnit ?? "Shifts");
-          const repeatsEveryUnit: KellyRotationUnit =
-            repeatsEveryUnitRaw === "Days" ? "Days" : "Shifts";
-          return {
-            personnel: String((entry as { personnel?: unknown }).personnel ?? ""),
-            repeatsEveryValue: Number.isFinite(repeatsEveryValue) && repeatsEveryValue > 0 ? repeatsEveryValue : 1,
-            repeatsEveryUnit,
-            startsOn: String((entry as { startsOn?: unknown }).startsOn ?? ""),
-          } satisfies KellyRotationEntry;
-        })
-        .filter((entry): entry is KellyRotationEntry => Boolean(entry))
-    : [];
   const schedulerEnabled =
     typeof d.schedulerEnabled === "boolean"
       ? d.schedulerEnabled
-      : schedulerPersonnelRecords.length > 0 || kellyRotations.length > 0;
+      : schedulerPersonnelRecords.length > 0 ||
+        (Array.isArray(d.kellyAssignments) && d.kellyAssignments.length > 0);
   const standardOvertimeSlot = Math.max(
     1,
     Math.floor(Number(d.standardOvertimeSlot ?? 24) || 24),
@@ -1708,7 +1674,6 @@ function normalizeDepartmentDraft(raw: Record<string, unknown>): Record<string, 
     additionalFields,
     standardOvertimeSlot,
     schedulerEnabled,
-    kellyRotations,
   };
 }
 
@@ -6959,30 +6924,12 @@ function DepartmentDetailsPage({
   const [incidentSetupOptionDrafts, setIncidentSetupOptionDrafts] = useState<
     Partial<Record<IncidentSetupRequiredFieldKey, string>>
   >({});
-  const [kellyRotations, setKellyRotations] = useState<KellyRotationEntry[]>(
-    Array.isArray(initialDepartmentDraft.kellyRotations)
-      ? (initialDepartmentDraft.kellyRotations as KellyRotationEntry[])
-      : [],
+  const [kellyShiftSettings, setKellyShiftSettings] = useState<KellyShiftSetting[]>(() =>
+    parseKellyShiftSettings(initialDepartmentDraft.kellyShiftSettings),
   );
-  const [editingKellyRotationIndex, setEditingKellyRotationIndex] = useState<number | null>(null);
-  const [kellyRotationDraft, setKellyRotationDraft] = useState<KellyRotationEntry>({
-    personnel: "",
-    repeatsEveryValue: 14,
-    repeatsEveryUnit: "Shifts",
-    startsOn: "",
-  });
-  const [isKellyMultiAddOpen, setIsKellyMultiAddOpen] = useState(false);
-  const [kellyMultiAddError, setKellyMultiAddError] = useState("");
-  const [kellyMultiAddDraft, setKellyMultiAddDraft] =
-    useState<KellyRotationMultiAddDraft>({
-      shift: "",
-      repeatsEveryValue: 14,
-      repeatsEveryUnit: "Shifts",
-      startsOn: "",
-      occurrenceSlots: [],
-    });
-  const [kellyMultiAddPendingConfirmation, setKellyMultiAddPendingConfirmation] =
-    useState<KellyMultiAddPendingConfirmation | null>(null);
+  const [kellyAssignments, setKellyAssignments] = useState<KellyAssignment[]>(() =>
+    parseKellyAssignments(initialDepartmentDraft.kellyAssignments),
+  );
   const [activeCollectionEditor, setActiveCollectionEditor] = useState<DepartmentCollectionKey | null>(null);
   const [schedulerEditorHost, setSchedulerEditorHost] = useState<HTMLDivElement | null>(null);
   const [isMultiEditMode, setIsMultiEditMode] = useState(false);
@@ -7497,172 +7444,6 @@ function DepartmentDetailsPage({
         return rankDiff !== 0 ? rankDiff : a.shift.localeCompare(b.shift);
       });
   }, [personnelRecords, userRecords]);
-  const kellyShiftOptions = useMemo(
-    () =>
-      kellyPersonnelGroups
-        .map((group) => group.shift)
-        .filter((shift) => shift.trim().length > 0 && shift !== "Unassigned Shift"),
-    [kellyPersonnelGroups],
-  );
-  const selectedKellyGroup = useMemo(
-    () => kellyPersonnelGroups.find((group) => group.shift === kellyMultiAddDraft.shift),
-    [kellyPersonnelGroups, kellyMultiAddDraft.shift],
-  );
-  const kellySlotCount = useMemo(() => {
-    const kellyField = additionalFieldRecords.find((record) => record.id === "support-kelly-day");
-    return Math.max(1, Math.floor(Number(kellyField?.rowsVisible ?? kellyField?.numberOfSlots ?? 2) || 2));
-  }, [additionalFieldRecords]);
-  const kellyOccurrencePreview = useMemo(() => {
-    if (!kellyMultiAddDraft.startsOn) {
-      return [];
-    }
-    const startDate = new Date(`${kellyMultiAddDraft.startsOn}T00:00:00`);
-    if (Number.isNaN(startDate.getTime())) {
-      return [];
-    }
-    const shiftEntry = shiftInformationEntries.find(
-      (entry) =>
-        entry.shiftType.trim() === kellyMultiAddDraft.shift.trim(),
-    );
-    const weekdays = parseRecurrenceWeekdays(shiftEntry);
-    const previewCount = Math.max(1, Math.floor(kellyMultiAddDraft.repeatsEveryValue || 1));
-    if (weekdays) {
-      const found: string[] = [];
-      const cursor = new Date(startDate);
-      for (let guard = 0; found.length < previewCount && guard < 400; guard += 1) {
-        if (weekdays.includes(cursor.getDay())) found.push(toDateKey(cursor));
-        cursor.setDate(cursor.getDate() + 1);
-      }
-      return found;
-    }
-    const recurrenceDays = Math.max(1, getRecurrenceIntervalDays(shiftEntry));
-    const stepDays = recurrenceDays;
-    return Array.from({ length: previewCount }, (_, index) => {
-      const nextDate = new Date(startDate);
-      nextDate.setDate(startDate.getDate() + index * stepDays);
-      return toDateKey(nextDate);
-    });
-  }, [
-    kellyMultiAddDraft.repeatsEveryValue,
-    kellyMultiAddDraft.shift,
-    kellyMultiAddDraft.startsOn,
-    shiftInformationEntries,
-  ]);
-  const addKellyRotation = () => {
-    if (!kellyRotationDraft.personnel.trim() || !kellyRotationDraft.startsOn) {
-      return;
-    }
-    const normalized: KellyRotationEntry = {
-      personnel: kellyRotationDraft.personnel.trim(),
-      repeatsEveryValue: Math.max(1, Math.floor(kellyRotationDraft.repeatsEveryValue || 1)),
-      repeatsEveryUnit: kellyRotationDraft.repeatsEveryUnit,
-      startsOn: kellyRotationDraft.startsOn,
-    };
-    setKellyRotations((previous) =>
-      editingKellyRotationIndex === null
-        ? [...previous.filter((entry) => entry.personnel.trim() !== normalized.personnel), normalized]
-        : previous
-            .map((entry, index) => (index === editingKellyRotationIndex ? normalized : entry))
-            .filter(
-              (entry, index) =>
-                index === editingKellyRotationIndex || entry.personnel.trim() !== normalized.personnel,
-            ),
-    );
-    setKellyRotationDraft({
-      personnel: "",
-      repeatsEveryValue: 14,
-      repeatsEveryUnit: "Shifts",
-      startsOn: "",
-    });
-    setEditingKellyRotationIndex(null);
-    setAutoSaveTick((previous) => previous + 1);
-    setStatusMessage("Auto-saved.");
-  };
-  const openKellyMultiAdd = () => {
-    const defaultShift = kellyShiftOptions[0] ?? "";
-    setKellyMultiAddError("");
-    setKellyMultiAddDraft({
-      shift: defaultShift,
-      repeatsEveryValue: 14,
-      repeatsEveryUnit: "Shifts",
-      startsOn: "",
-      occurrenceSlots: [],
-    });
-    setKellyMultiAddPendingConfirmation(null);
-    setIsKellyMultiAddOpen(true);
-  };
-  const closeKellyMultiAdd = () => {
-    setIsKellyMultiAddOpen(false);
-    setKellyMultiAddError("");
-    setKellyMultiAddPendingConfirmation(null);
-  };
-  const updateKellyMultiAddSlot = (rowIndex: number, slotIndex: number, value: string) => {
-    setKellyMultiAddPendingConfirmation(null);
-    setKellyMultiAddDraft((previous) => {
-      const nextRows = previous.occurrenceSlots.map((row) => [...row]);
-      if (!nextRows[rowIndex]) {
-        nextRows[rowIndex] = Array.from({ length: kellySlotCount }, () => "");
-      }
-      nextRows[rowIndex]![slotIndex] = value;
-      return { ...previous, occurrenceSlots: nextRows };
-    });
-  };
-  const submitKellyMultiAdd = () => {
-    if (!kellyMultiAddDraft.shift.trim()) {
-      setKellyMultiAddError("Select a shift before creating rotation rules.");
-      return;
-    }
-    if (!kellyMultiAddDraft.startsOn) {
-      setKellyMultiAddError("Select a start date before creating rotation rules.");
-      return;
-    }
-    const selectedEntries = kellyOccurrencePreview.flatMap((dateKey, rowIndex) =>
-      (kellyMultiAddDraft.occurrenceSlots[rowIndex] ?? [])
-        .map((name) => name.trim())
-        .filter((name) => name.length > 0)
-        .map((personnel) => ({
-          personnel,
-          repeatsEveryValue: Math.max(1, Math.floor(kellyMultiAddDraft.repeatsEveryValue || 1)),
-          repeatsEveryUnit: kellyMultiAddDraft.repeatsEveryUnit,
-          startsOn: dateKey,
-        } satisfies KellyRotationEntry)),
-    );
-    const replacementMap = new Map<string, KellyRotationEntry>();
-    selectedEntries.forEach((entry) => {
-      replacementMap.set(entry.personnel, entry);
-    });
-    if (replacementMap.size === 0) {
-      setKellyMultiAddError("Select at least one personnel slot.");
-      return;
-    }
-    const entries = Array.from(replacementMap.values());
-    const replacements = kellyRotations
-      .map((entry) => entry.personnel.trim())
-      .filter((personnel) => replacementMap.has(personnel));
-    setKellyMultiAddPendingConfirmation({
-      entries,
-      replacements,
-    });
-    setKellyMultiAddError("");
-  };
-  const confirmKellyMultiAdd = () => {
-    if (!kellyMultiAddPendingConfirmation) {
-      return;
-    }
-    const replacementMap = new Map(
-      kellyMultiAddPendingConfirmation.entries.map((entry) => [entry.personnel, entry]),
-    );
-    setKellyRotations((previous) => {
-      const withoutReplaced = previous.filter(
-        (entry) => !replacementMap.has(entry.personnel.trim()),
-      );
-      return [...withoutReplaced, ...kellyMultiAddPendingConfirmation.entries];
-    });
-    setAutoSaveTick((previous) => previous + 1);
-    setStatusMessage("Kelly rotation rules updated.");
-    closeKellyMultiAdd();
-  };
-
   const detailCardOrder: DepartmentCollectionKey[] = [
     "stations",
     "apparatus",
@@ -7891,22 +7672,6 @@ function DepartmentDetailsPage({
     const fallback = userTypeValues.find((value) => value.trim().length > 0) ?? "User";
     setMultiAddDefaultUserType(fallback);
   }, [multiAddDefaultUserType, userTypeValues]);
-  useEffect(() => {
-    setKellyMultiAddDraft((previous) => {
-      if (previous.occurrenceSlots.length === kellyOccurrencePreview.length &&
-        previous.occurrenceSlots.every((row) => row.length === kellySlotCount)
-      ) {
-        return previous;
-      }
-      const nextRows = Array.from({ length: kellyOccurrencePreview.length }, (_, rowIndex) =>
-        Array.from({ length: kellySlotCount }, (_, slotIndex) =>
-          previous.occurrenceSlots[rowIndex]?.[slotIndex] ?? "",
-        ),
-      );
-      return { ...previous, occurrenceSlots: nextRows };
-    });
-  }, [kellyOccurrencePreview.length, kellySlotCount]);
-
   const multiAddPreview = useMemo(() => {
     const existingUsernames = new Set(
       userRecords.map((record) => record.username.trim().toLowerCase()).filter(Boolean),
@@ -8168,9 +7933,8 @@ function DepartmentDetailsPage({
         setMutualAidDepartmentSelections(parseMutualAidSelectionsFromDraft(d));
         setIncidentsSetup(normalizeIncidentsSetupConfig(d.incidentsSetup));
         setPersonAffiliationOptions(normalizePersonAffiliationOptions(d.personAffiliationOptions));
-        setKellyRotations(
-          Array.isArray(d.kellyRotations) ? (d.kellyRotations as KellyRotationEntry[]) : [],
-        );
+        setKellyShiftSettings(parseKellyShiftSettings(d.kellyShiftSettings));
+        setKellyAssignments(parseKellyAssignments(d.kellyAssignments));
       } catch {
         // Keep localStorage initial values.
       }
@@ -8218,8 +7982,6 @@ function DepartmentDetailsPage({
     setActiveCollectionEditor(collectionKey);
     resetEditorSelection();
     setIsMultiAddOpen(false);
-    setIsKellyMultiAddOpen(false);
-    setKellyMultiAddError("");
     setMultiAddError("");
     setMultiAddSuccess("");
     setUserSearchQuery("");
@@ -8238,15 +8000,6 @@ function DepartmentDetailsPage({
     if (collectionKey === "personnelQualifications") {
       setQualificationDraft("");
       setEditingQualificationIndex(null);
-    }
-    if (collectionKey === "kellyRotation") {
-      setEditingKellyRotationIndex(null);
-      setKellyRotationDraft({
-        personnel: "",
-        repeatsEveryValue: 14,
-        repeatsEveryUnit: "Shifts",
-        startsOn: "",
-      });
     }
     if (collectionKey === "additionalFields") {
       setEditingAdditionalFieldIndex(null);
@@ -8296,8 +8049,6 @@ function DepartmentDetailsPage({
     setActiveCollectionEditor(null);
     resetEditorSelection();
     setIsMultiAddOpen(false);
-    setIsKellyMultiAddOpen(false);
-    setKellyMultiAddError("");
     setResetPasswordTargetIndex(null);
     setResetPasswordValue("");
     setResetPasswordConfirmValue("");
@@ -8830,7 +8581,7 @@ function DepartmentDetailsPage({
             .filter((entry) => entry.name.length > 0);
         });
         if (isRename) {
-          setKellyRotations((previous) =>
+          setKellyAssignments((previous) =>
             previous.map((entry) =>
               entry.personnel.trim() === previousName ? { ...entry, personnel: normalizedName } : entry,
             ),
@@ -9219,7 +8970,7 @@ function DepartmentDetailsPage({
         normalized.name &&
         previousName.localeCompare(normalized.name, undefined, { sensitivity: "base" }) !== 0
       ) {
-        setKellyRotations((previous) =>
+        setKellyAssignments((previous) =>
           previous.map((entry) =>
             entry.personnel.trim() === previousName
               ? { ...entry, personnel: normalized.name }
@@ -9547,7 +9298,8 @@ function DepartmentDetailsPage({
       mutualAidDepartmentSelections: mutualAidSelectionsToPayload(mutualAidDepartmentSelections),
       incidentsSetup,
       personAffiliationOptions: normalizePersonAffiliationOptions(personAffiliationOptions),
-      kellyRotations,
+      kellyShiftSettings,
+      kellyAssignments,
       schedulerEnabled,
       uiPreferencesByUser: nextUiPreferencesByUser,
     };
@@ -9598,7 +9350,8 @@ function DepartmentDetailsPage({
     departmentZipCode,
     mainContactName,
     mainContactPhone,
-    kellyRotations,
+    kellyShiftSettings,
+    kellyAssignments,
     additionalFieldRecords,
     standardOvertimeSlot,
     allowScheduledOvertime,
@@ -9788,7 +9541,7 @@ function DepartmentDetailsPage({
                                 : definition.key === "personnel"
                                   ? `Total Users: ${userRecords.length}`
                                   : definition.key === "kellyRotation"
-                                    ? `Total Kelly Rotations: ${kellyRotations.length}`
+                                    ? `Kelly Shifts Enabled: ${kellyShiftSettings.filter((setting) => setting.enabled).length}`
                                     : `Total Qualifications: ${personnelQualifications.length}`}
                         </p>
                       </div>
@@ -10097,7 +9850,7 @@ function DepartmentDetailsPage({
       {activeCollectionEditor && activeCollectionDefinition ? (
         renderCollectionEditorShell(
           <article
-            className={`panel department-editor-modal${showSchedulerEditorInline ? " department-editor-inline" : ""}${isUsersEditor || isSchedulerPersonnelEditor || isAdditionalFieldsEditor || isSchedulerApparatusEditor || isShiftEditor || isApparatusEditor || isQualificationsEditor ? " department-editor-modal-wide" : ""}${isUsersEditor ? " department-editor-modal-users" : ""}`}
+            className={`panel department-editor-modal${showSchedulerEditorInline ? " department-editor-inline" : ""}${isUsersEditor || isSchedulerPersonnelEditor || isAdditionalFieldsEditor || isSchedulerApparatusEditor || isShiftEditor || isApparatusEditor || isQualificationsEditor || isKellyRotationEditor ? " department-editor-modal-wide" : ""}${isUsersEditor ? " department-editor-modal-users" : ""}`}
           >
             <div className="panel-header">
               <h2>{activeCollectionDefinition.label}</h2>
@@ -12523,367 +12276,22 @@ function DepartmentDetailsPage({
             ) : null}
 
             {isKellyRotationEditor ? (
-              <>
-                <div className="department-editor-add-row kelly-rotation-editor-row">
-                  <select
-                    className="kelly-rotation-personnel-select"
-                    value={kellyRotationDraft.personnel}
-                    onChange={(event) => {
-                      const name = event.target.value;
-                      const existingIndex = kellyRotations.findIndex(
-                        (entry) => entry.personnel.trim() === name.trim(),
-                      );
-                      if (name && existingIndex >= 0) {
-                        setKellyRotationDraft({ ...kellyRotations[existingIndex]! });
-                        setEditingKellyRotationIndex(existingIndex);
-                        return;
-                      }
-                      setKellyRotationDraft((previous) => ({ ...previous, personnel: name }));
-                      setEditingKellyRotationIndex(null);
-                    }}
-                  >
-                    <option value="">Select personnel</option>
-                    {kellyPersonnelGroups.map((group) => (
-                      <optgroup key={`kelly-group-${group.shift}`} label={group.shift}>
-                        {group.members.map((name) => (
-                          <option key={`kelly-person-${group.shift}-${name}`} value={name}>
-                            {name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    value={kellyRotationDraft.repeatsEveryValue}
-                    onChange={(event) =>
-                      setKellyRotationDraft((previous) => ({
-                        ...previous,
-                        repeatsEveryValue: Number(event.target.value) || 1,
-                      }))
-                    }
-                    placeholder="Repeats Every"
-                  />
-                  <select
-                    value={kellyRotationDraft.repeatsEveryUnit}
-                    onChange={(event) =>
-                      setKellyRotationDraft((previous) => ({
-                        ...previous,
-                        repeatsEveryUnit: (event.target.value as KellyRotationUnit) || "Shifts",
-                      }))
-                    }
-                  >
-                    <option value="Days">Days</option>
-                    <option value="Shifts">Shifts</option>
-                  </select>
-                  <input
-                    type="date"
-                    value={kellyRotationDraft.startsOn}
-                    onChange={(event) =>
-                      setKellyRotationDraft((previous) => ({ ...previous, startsOn: event.target.value }))
-                    }
-                  />
-                  <button type="button" className="primary-button compact-button" onClick={addKellyRotation}>
-                    {editingKellyRotationIndex === null ? "Add" : "Update"}
-                  </button>
-                  {editingKellyRotationIndex !== null ? (
-                    <span className="field-hint">
-                      {kellyRotationDraft.personnel} already has a Kelly rotation. Change it here and click Update.
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="secondary-button compact-button"
-                    onClick={openKellyMultiAdd}
-                  >
-                    Multi-Add
-                  </button>
-                </div>
-                {isKellyMultiAddOpen ? (
-                  <div className="panel" style={{ marginTop: "0.65rem" }}>
-                    <div className="panel-header">
-                      <h3>Kelly Rotation Multi-Add</h3>
-                      <button
-                        type="button"
-                        className="secondary-button compact-button"
-                        onClick={closeKellyMultiAdd}
-                      >
-                        Close
-                      </button>
-                    </div>
-                    <div className="settings-form">
-                      <div className="kelly-multi-add-controls">
-                        <label>
-                          Shift
-                          <select
-                            value={kellyMultiAddDraft.shift}
-                            onChange={(event) => {
-                              setKellyMultiAddPendingConfirmation(null);
-                              setKellyMultiAddDraft((previous) => ({
-                                ...previous,
-                                shift: event.target.value,
-                                occurrenceSlots: [],
-                              }));
-                            }}
-                          >
-                            <option value="">Select shift</option>
-                            {kellyShiftOptions.map((shift) => (
-                              <option key={`kelly-multi-shift-${shift}`} value={shift}>
-                                {shift}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          Repeat Interval
-                          <input
-                            type="number"
-                            min={1}
-                            value={kellyMultiAddDraft.repeatsEveryValue}
-                            onChange={(event) => {
-                              setKellyMultiAddPendingConfirmation(null);
-                              setKellyMultiAddDraft((previous) => ({
-                                ...previous,
-                                repeatsEveryValue: Number(event.target.value) || 1,
-                              }));
-                            }}
-                          />
-                        </label>
-                        <label>
-                          Unit
-                          <select
-                            value={kellyMultiAddDraft.repeatsEveryUnit}
-                            onChange={(event) => {
-                              setKellyMultiAddPendingConfirmation(null);
-                              setKellyMultiAddDraft((previous) => ({
-                                ...previous,
-                                repeatsEveryUnit: (event.target.value as KellyRotationUnit) || "Shifts",
-                              }));
-                            }}
-                          >
-                            <option value="Days">Days</option>
-                            <option value="Shifts">Shifts</option>
-                          </select>
-                        </label>
-                        <label>
-                          Start Date
-                          <input
-                            type="date"
-                            value={kellyMultiAddDraft.startsOn}
-                            onChange={(event) => {
-                              setKellyMultiAddPendingConfirmation(null);
-                              setKellyMultiAddDraft((previous) => ({
-                                ...previous,
-                                startsOn: event.target.value,
-                              }));
-                            }}
-                          />
-                        </label>
-                      </div>
-                      <div className="kelly-multi-add-preview">
-                        <p className="field-hint" style={{ margin: 0 }}>
-                          Occurrence slots
-                        </p>
-                        {kellyOccurrencePreview.length > 0 ? (
-                          <div className="kelly-multi-add-occurrence-grid">
-                            {kellyOccurrencePreview.map((dateKey, index) => {
-                              const date = new Date(`${dateKey}T00:00:00`);
-                              const displayDate = Number.isNaN(date.getTime())
-                                ? dateKey
-                                : date.toLocaleDateString();
-                              return (
-                                <div
-                                  key={`kelly-multi-preview-${dateKey}-${index}`}
-                                  className="kelly-multi-add-occurrence-card"
-                                >
-                                  <div className="kelly-multi-add-occurrence-date">
-                                    <strong>#{index + 1}</strong>
-                                    <span>{displayDate}</span>
-                                  </div>
-                                  <div className="kelly-multi-add-occurrence-slots">
-                                    {Array.from({ length: kellySlotCount }, (_, slotIndex) => (
-                                      <label key={`kelly-row-slot-${index}-${slotIndex}`}>
-                                        Slot {slotIndex + 1}
-                                        <NerisFlatSingleOptionSelect
-                                          inputId={`kelly-row-${index}-slot-${slotIndex}`}
-                                          value={kellyMultiAddDraft.occurrenceSlots[index]?.[slotIndex] ?? ""}
-                                          options={(selectedKellyGroup?.members ?? []).map((name) => ({
-                                            value: name,
-                                            label: name,
-                                          }))}
-                                          onChange={(nextValue) =>
-                                            updateKellyMultiAddSlot(index, slotIndex, nextValue)
-                                          }
-                                          isOptionDisabled={(optionValue) =>
-                                            kellyMultiAddDraft.occurrenceSlots.some((row, selectedRowIndex) =>
-                                              row.some(
-                                                (selectedName, selectedSlotIndex) =>
-                                                  !(
-                                                    selectedRowIndex === index &&
-                                                    selectedSlotIndex === slotIndex
-                                                  ) &&
-                                                  selectedName.trim().length > 0 &&
-                                                  selectedName === optionValue,
-                                              ),
-                                            )
-                                          }
-                                          placeholder={
-                                            kellyMultiAddDraft.shift
-                                              ? "Select personnel"
-                                              : "Select shift first"
-                                          }
-                                          searchPlaceholder="Search personnel..."
-                                          usePortal
-                                          disabled={!kellyMultiAddDraft.shift}
-                                          allowClear
-                                        />
-                                      </label>
-                                    ))}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <p className="field-hint" style={{ margin: "0.35rem 0 0 0" }}>
-                            Select start date to preview.
-                          </p>
-                        )}
-                      </div>
-                      <div className="department-editor-toolbar-actions">
-                        <button
-                          type="button"
-                          className="primary-button compact-button"
-                          onClick={submitKellyMultiAdd}
-                          disabled={Boolean(kellyMultiAddPendingConfirmation)}
-                        >
-                          Create Rotation Rules
-                        </button>
-                        {kellyMultiAddPendingConfirmation ? (
-                          <button
-                            type="button"
-                            className="secondary-button compact-button"
-                            onClick={() => setKellyMultiAddPendingConfirmation(null)}
-                          >
-                            Cancel Pending
-                          </button>
-                        ) : null}
-                      </div>
-                      {kellyMultiAddPendingConfirmation ? (
-                        <div className="panel" style={{ marginTop: "0.45rem" }}>
-                          <p className="field-hint" style={{ margin: 0 }}>
-                            Confirm creating {kellyMultiAddPendingConfirmation.entries.length} rotation
-                            rule(s).
-                            {kellyMultiAddPendingConfirmation.replacements.length > 0
-                              ? ` ${kellyMultiAddPendingConfirmation.replacements.length} existing rule(s) will be replaced.`
-                              : " No existing rules will be replaced."}
-                          </p>
-                          {kellyMultiAddPendingConfirmation.replacements.length > 0 ? (
-                            <p className="field-hint" style={{ marginTop: "0.35rem" }}>
-                              Replacing: {kellyMultiAddPendingConfirmation.replacements.join(", ")}
-                            </p>
-                          ) : null}
-                          <div className="department-editor-toolbar-actions">
-                            <button
-                              type="button"
-                              className="primary-button compact-button"
-                              onClick={confirmKellyMultiAdd}
-                            >
-                              Confirm Create
-                            </button>
-                            <button
-                              type="button"
-                              className="secondary-button compact-button"
-                              onClick={() => setKellyMultiAddPendingConfirmation(null)}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      ) : null}
-                      {kellyMultiAddError ? <p className="auth-error">{kellyMultiAddError}</p> : null}
-                    </div>
-                  </div>
-                ) : null}
-                <p className="field-hint" style={{ marginTop: "0.5rem", marginBottom: "0.25rem" }}>
-                  Click a row to edit.
-                </p>
-                <div className="department-qualifications-list-wrapper">
-                  <div className="table-wrapper">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Personnel</th>
-                          <th>Repeats Every</th>
-                          <th>Starts On</th>
-                          <th style={{ width: "90px" }}>Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {kellyRotations.length === 0 ? (
-                          <tr>
-                            <td colSpan={4} className="department-apparatus-empty">
-                              No Kelly rotations. Add one above.
-                            </td>
-                          </tr>
-                        ) : (
-                          kellyRotations.map((entry, index) => (
-                            <tr
-                              key={`kelly-rotation-${entry.personnel}-${index}`}
-                              className={`clickable-row ${editingKellyRotationIndex === index ? "clickable-row-selected" : ""}`}
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => {
-                                setEditingKellyRotationIndex(index);
-                                setKellyRotationDraft(entry);
-                              }}
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter" || event.key === " ") {
-                                  event.preventDefault();
-                                  setEditingKellyRotationIndex(index);
-                                  setKellyRotationDraft(entry);
-                                }
-                              }}
-                            >
-                              <td>
-                                <strong className="call-number-text">{entry.personnel || "—"}</strong>
-                              </td>
-                              <td>{entry.repeatsEveryValue} {entry.repeatsEveryUnit}</td>
-                              <td>{entry.startsOn || "—"}</td>
-                              <td>
-                                <button
-                                  type="button"
-                                  className="secondary-button compact-button"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    setKellyRotations((previous) =>
-                                      previous.filter((_, rotationIndex) => rotationIndex !== index),
-                                    );
-                                    if (editingKellyRotationIndex === index) {
-                                      setEditingKellyRotationIndex(null);
-                                      setKellyRotationDraft({
-                                        personnel: "",
-                                        repeatsEveryValue: 14,
-                                        repeatsEveryUnit: "Shifts",
-                                        startsOn: "",
-                                      });
-                                    }
-                                    setAutoSaveTick((previous) => previous + 1);
-                                    setStatusMessage("Auto-saved.");
-                                  }}
-                                >
-                                  Remove
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </>
+              <KellyRotationEditor
+                shiftEntries={shiftInformationEntries}
+                personnelGroups={kellyPersonnelGroups}
+                settings={kellyShiftSettings}
+                assignments={kellyAssignments}
+                onSettingsChange={(next) => {
+                  setKellyShiftSettings(next);
+                  setAutoSaveTick((previous) => previous + 1);
+                  setStatusMessage("Auto-saved.");
+                }}
+                onAssignmentsChange={(next) => {
+                  setKellyAssignments(next);
+                  setAutoSaveTick((previous) => previous + 1);
+                  setStatusMessage("Auto-saved.");
+                }}
+              />
             ) : null}
           </article>,
         )

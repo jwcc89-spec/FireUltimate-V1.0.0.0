@@ -1,4 +1,4 @@
-// Server copy of src/kellyDays.ts isKellyRotationDay. kellyDays.test.mjs checks the two agree.
+// Server copy of the Kelly rotation helpers in src/kellyDays.ts. kellyDays.test.mjs checks the two agree.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,62 +29,108 @@ export function getRecurrenceIntervalDays(entry) {
   return 1;
 }
 
-export function isKellyRotationDay(rotation, shiftEntry, dayDate) {
-  if (!rotation?.personnel || !rotation?.startsOn) return false;
-  const startsOnDate = new Date(`${rotation.startsOn}T00:00:00`);
-  if (Number.isNaN(startsOnDate.getTime()) || Number.isNaN(dayDate.getTime())) return false;
-  const dayDiff = Math.floor(
-    (Date.UTC(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate()) -
-      Date.UTC(startsOnDate.getFullYear(), startsOnDate.getMonth(), startsOnDate.getDate())) /
-      DAY_MS,
-  );
-  if (dayDiff < 0) return false;
-  const interval = Math.max(1, Number(rotation.repeatsEveryValue) || 1);
-  const weekdays = parseRecurrenceWeekdays(shiftEntry);
-  if (weekdays) {
-    if (!weekdays.includes(dayDate.getDay())) return false;
-    if (rotation.repeatsEveryUnit === "Days") return dayDiff % interval === 0;
-    let workingDays = 0;
-    const cursor = new Date(startsOnDate);
-    while (cursor <= dayDate) {
-      if (weekdays.includes(cursor.getDay())) workingDays += 1;
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    return workingDays > 0 && (workingDays - 1) % interval === 0;
-  }
-  const recurrenceDays = Math.max(1, getRecurrenceIntervalDays(shiftEntry));
-  return rotation.repeatsEveryUnit === "Days"
-    ? dayDiff % interval === 0
-    : dayDiff % (interval * recurrenceDays) === 0;
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function sameText(left, right) {
+  return String(left ?? "").trim().toLowerCase() === String(right ?? "").trim().toLowerCase();
 }
 
-/** True when `dateKey` (YYYY-MM-DD) is one of this person's Kelly days on their shift. */
-export function isKellyDayForPerson(payload, personName, shiftName, dateKey) {
-  const target = String(personName ?? "").trim().toLowerCase();
-  const rotations = Array.isArray(payload?.kellyRotations) ? payload.kellyRotations : [];
-  const rules = rotations.filter(
-    (rotation) => String(rotation?.personnel ?? "").trim().toLowerCase() === target,
+function wholeNumber(value, fallback) {
+  const parsed = Math.floor(Number(value));
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
+}
+
+function dateKeyOrBlank(value) {
+  const text = String(value ?? "").trim();
+  return DATE_KEY_PATTERN.test(text) ? text : "";
+}
+
+export function parseKellyShiftSettings(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry) => entry && typeof entry === "object")
+    .map((entry) => ({
+      shiftType: String(entry.shiftType ?? "").trim(),
+      enabled: entry.enabled === true,
+      repeatsEveryValue: wholeNumber(entry.repeatsEveryValue, 14),
+      repeatsEveryUnit: entry.repeatsEveryUnit === "Days" ? "Days" : "Shifts",
+      slotsPerShift: wholeNumber(entry.slotsPerShift, 2),
+      startsOn: dateKeyOrBlank(entry.startsOn),
+    }))
+    .filter((entry) => entry.shiftType.length > 0);
+}
+
+export function parseKellyAssignments(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry) => entry && typeof entry === "object")
+    .map((entry, index) => ({
+      id: String(entry.id ?? "").trim() || `kelly-${index + 1}`,
+      shiftType: String(entry.shiftType ?? "").trim(),
+      rotationIndex: Math.max(0, Math.floor(Number(entry.rotationIndex) || 0)),
+      slotIndex: Math.max(0, Math.floor(Number(entry.slotIndex) || 0)),
+      personnel: String(entry.personnel ?? "").trim(),
+      startDate: dateKeyOrBlank(entry.startDate),
+      endDate: dateKeyOrBlank(entry.endDate),
+    }))
+    .filter((entry) => entry.shiftType.length > 0 && entry.personnel.length > 0);
+}
+
+export function kellySettingForShift(settings, shiftType) {
+  return settings.find((setting) => sameText(setting.shiftType, shiftType));
+}
+
+export function kellyRotationIndexForDate(setting, shiftEntry, dayDate) {
+  if (!setting?.enabled || !setting.startsOn) return null;
+  const startDate = new Date(`${setting.startsOn}T00:00:00`);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(dayDate.getTime())) return null;
+  const dayDiff = Math.round(
+    (Date.UTC(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate()) -
+      Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())) /
+      DAY_MS,
   );
-  if (!target || rules.length === 0) return false;
-  const shiftEntries = Array.isArray(payload?.shiftInformationEntries)
-    ? payload.shiftInformationEntries
-    : [];
-  const shiftEntry = shiftEntries.find(
-    (entry) =>
-      String(entry?.shiftType ?? "").trim().toLowerCase() ===
-      String(shiftName ?? "").trim().toLowerCase(),
+  if (dayDiff < 0) return null;
+  const length = Math.max(1, setting.repeatsEveryValue);
+  const weekdays = parseRecurrenceWeekdays(shiftEntry);
+  if (weekdays) {
+    if (!weekdays.includes(dayDate.getDay())) return null;
+    if (setting.repeatsEveryUnit === "Days") return dayDiff % length;
+    let workedDays = 0;
+    const cursor = new Date(startDate);
+    while (cursor <= dayDate) {
+      if (weekdays.includes(cursor.getDay())) workedDays += 1;
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return workedDays > 0 ? (workedDays - 1) % length : null;
+  }
+  const step = Math.max(1, getRecurrenceIntervalDays(shiftEntry));
+  if (dayDiff % step !== 0) return null;
+  return setting.repeatsEveryUnit === "Days" ? dayDiff % length : (dayDiff / step) % length;
+}
+
+export function kellyAssignmentOn(assignments, shiftType, rotationIndex, slotIndex, dateKey) {
+  let found;
+  for (const assignment of assignments) {
+    if (assignment.rotationIndex !== rotationIndex || assignment.slotIndex !== slotIndex) continue;
+    if (!sameText(assignment.shiftType, shiftType)) continue;
+    if (assignment.startDate && dateKey < assignment.startDate) continue;
+    if (assignment.endDate && dateKey > assignment.endDate) continue;
+    if (!found || assignment.startDate > found.startDate) found = assignment;
+  }
+  return found;
+}
+
+/** The rotation row for this day and who holds each of its slots ("" = empty), from the department payload. */
+export function kellySlotsForDate(payload, shiftType, shiftEntry, dateKey) {
+  const settings = parseKellyShiftSettings(payload?.kellyShiftSettings);
+  const assignments = parseKellyAssignments(payload?.kellyAssignments);
+  const setting = kellySettingForShift(settings, shiftType);
+  const rotationIndex = kellyRotationIndexForDate(setting, shiftEntry, new Date(`${dateKey}T00:00:00`));
+  if (!setting || rotationIndex === null) return null;
+  const slots = Array.from(
+    { length: setting.slotsPerShift },
+    (_, slotIndex) =>
+      kellyAssignmentOn(assignments, setting.shiftType, rotationIndex, slotIndex, dateKey)?.personnel ?? "",
   );
-  const dayDate = new Date(`${dateKey}T00:00:00`);
-  return rules.some((rule) =>
-    isKellyRotationDay(
-      {
-        personnel: String(rule.personnel ?? ""),
-        repeatsEveryValue: Number(rule.repeatsEveryValue) || 1,
-        repeatsEveryUnit: String(rule.repeatsEveryUnit ?? "Shifts"),
-        startsOn: String(rule.startsOn ?? ""),
-      },
-      shiftEntry,
-      dayDate,
-    ),
-  );
+  return { rotationIndex, slots };
 }

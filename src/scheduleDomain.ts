@@ -4,6 +4,12 @@ import {
   parseQualificationColorMap,
   parseQualificationOverrides,
 } from "./scheduleUtils";
+import {
+  parseKellyAssignments,
+  parseKellyShiftSettings,
+  type KellyAssignment,
+  type KellyShiftSetting,
+} from "./kellyDays";
 
 export type ScheduleSupportValueMode = "text" | "personnel";
 
@@ -91,12 +97,8 @@ export interface PersonnelScheduleData {
   }>;
   personnelQualifications: string[];
   personnelQualificationColors: Record<string, string>;
-  kellyRotations: Array<{
-    personnel: string;
-    repeatsEveryValue: number;
-    repeatsEveryUnit: "Days" | "Shifts";
-    startsOn: string;
-  }>;
+  kellyShiftSettings: KellyShiftSetting[];
+  kellyAssignments: KellyAssignment[];
   personnelQualificationOverrides: Record<string, { enabled: boolean; lowerQualification: string }>;
   shiftEntries: Array<{
     shiftType: string;
@@ -145,9 +147,6 @@ export function loadPersonnelScheduleData({
   const personnelQualifications = Array.isArray(d.personnelQualifications)
     ? (d.personnelQualifications as string[])
     : [];
-  const kellyRotations = Array.isArray(d.kellyRotations)
-    ? (d.kellyRotations as PersonnelScheduleData["kellyRotations"])
-    : [];
   const shiftEntries = Array.isArray(d.shiftInformationEntries)
     ? (d.shiftInformationEntries as Array<Record<string, unknown>>).map((entry) => ({
         shiftType: String(entry.shiftType ?? ""),
@@ -179,7 +178,8 @@ export function loadPersonnelScheduleData({
     personnelQualifications,
     personnelQualificationColors: parseQualificationColorMap(d.personnelQualificationColors),
     personnelQualificationOverrides: parseQualificationOverrides(d.personnelQualificationOverrides),
-    kellyRotations,
+    kellyShiftSettings: parseKellyShiftSettings(d.kellyShiftSettings),
+    kellyAssignments: parseKellyAssignments(d.kellyAssignments),
     shiftEntries,
   };
 }
