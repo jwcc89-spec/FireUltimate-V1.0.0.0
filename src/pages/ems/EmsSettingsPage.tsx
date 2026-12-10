@@ -41,6 +41,8 @@ const LIST_NAMES: { key: string; label: string }[] = [
 const LEVELS = ["EMR", "BLS", "ILS", "ALS"];
 const EMS_SYSTEM_OPTIONS = ILLINOIS_EMS_SYSTEMS.map((system) => ({ value: system.code, label: `${system.name} — ${system.city} (${system.code})` }));
 const PROCEDURE_GROUPS = ["Airway", "Cardiac", "Vascular", "Assessment", "Trauma", "Other"];
+/** IDPH rule 15 for eResponse.13: 2 digits, NT, or agency number + 2 digits / NT (optional hyphen). */
+const IL_VEHICLE_NUMBER = /^([0-9]{4}-?)?([0-9]{2}|[Nn][Tt])$/;
 
 function ListItemDialog({
   listKey,
@@ -317,6 +319,7 @@ export function EmsSettingsPage() {
         unitType: unit.unitType,
         callSign: stored?.callSign ?? "",
         capability: stored?.capability ?? "",
+        stateVehicleNumber: stored?.stateVehicleNumber ?? "",
         suggested: capabilityForUnitType(unit.unitType),
         removed: false,
       };
@@ -324,11 +327,11 @@ export function EmsSettingsPage() {
     const known = new Set(lookups.apparatus.map((unit) => unit.unitId));
     const leftovers = saved
       .filter((entry) => entry.unitId && !known.has(entry.unitId))
-      .map((entry) => ({ ...entry, unitType: "", suggested: "", removed: true }));
+      .map((entry) => ({ ...entry, stateVehicleNumber: entry.stateVehicleNumber ?? "", unitType: "", suggested: "", removed: true }));
     return [...fromApparatus, ...leftovers];
   }, [lookups.apparatus, settings?.units]);
 
-  const changeUnit = (unitId: string, changes: { callSign?: string; capability?: string }) => {
+  const changeUnit = (unitId: string, changes: { callSign?: string; capability?: string; stateVehicleNumber?: string }) => {
     if (!settings) return;
     const exists = settings.units.some((unit) => unit.unitId === unitId);
     set({
@@ -486,12 +489,17 @@ export function EmsSettingsPage() {
                 Units come from Admin Functions &gt; Setup/Configuration &gt; Department Apparatus. Set each unit&apos;s call sign and level of
                 care here; to add or rename a unit, change it in Department Apparatus.
               </p>
+              <p className="field-hint">
+                IDPH Vehicle # is the unit number sent to IDPH (eResponse.13): 2 digits, NT for a non-transport unit, or the agency number plus 2
+                digits{settings.agencyStateId ? ` (for example ${settings.agencyStateId}01)` : ""}. IDPH flags any other value.
+              </p>
               <table className="ems-settings-table">
                 <thead>
                   <tr>
                     <th>Unit</th>
                     <th>Type</th>
                     <th>Call Sign</th>
+                    <th>IDPH Vehicle #</th>
                     <th>Level of Care</th>
                     <th />
                   </tr>
@@ -499,7 +507,7 @@ export function EmsSettingsPage() {
                 <tbody>
                   {unitRows.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="field-hint">No apparatus yet. Add units in Department Apparatus first.</td>
+                      <td colSpan={6} className="field-hint">No apparatus yet. Add units in Department Apparatus first.</td>
                     </tr>
                   ) : null}
                   {unitRows.map((row) => (
@@ -511,6 +519,19 @@ export function EmsSettingsPage() {
                       <td>{unitTypeLabels.get(row.unitType) ?? (row.unitType || "—")}</td>
                       <td>
                         <input type="text" aria-label={`Call sign for ${row.unitId}`} value={row.callSign} maxLength={50} placeholder={row.unitId} onChange={(event) => changeUnit(row.unitId, { callSign: event.target.value })} />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          aria-label={`IDPH vehicle number for ${row.unitId}`}
+                          value={row.stateVehicleNumber}
+                          maxLength={12}
+                          placeholder="01 or NT"
+                          onChange={(event) => changeUnit(row.unitId, { stateVehicleNumber: event.target.value.toUpperCase() })}
+                        />
+                        {row.stateVehicleNumber && !IL_VEHICLE_NUMBER.test(row.stateVehicleNumber) ? (
+                          <small className="field-error">Use 2 digits, NT, or agency + 2 digits</small>
+                        ) : null}
                       </td>
                       <td>
                         <select aria-label={`Level of care for ${row.unitId}`} value={row.capability} onChange={(event) => changeUnit(row.unitId, { capability: event.target.value })}>

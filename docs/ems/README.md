@@ -52,3 +52,8 @@ All NEMSIS and IDPH emails are logged in `correspondence.md`.
 - `server/nemsis/gnis-cities.generated.json` comes from `node scripts/ems/build-gnis-cities.mjs` (Census 2023 Gazetteer, public domain).
 - `server/modules/emsNemsisValidate.mjs` checks XML (XSD, national Schematron, Illinois Schematron, optional pre-test rules) in a short-lived child process. Tests: `emsNemsisValidate.test.mjs` (all pre-test files) and `emsNemsisXml.test.mjs` (round trip of the 5 EMS cases).
 - `POST /api/ems/reports/:id/validate` feeds the Review tab "NEMSIS File Check".
+
+## Illinois must-pass rules (Step 3.3, built 2026-12-10)
+- `server/modules/emsIllinois.mjs`. For Illinois departments (EMS Settings state IL) the export adds the custom element "Illinois EMS System Number" (eCustomConfiguration in the Header, eCustomResults in each record, value = the EMS System picked on EMS Settings > Agency) and sends each unit's **IDPH Vehicle #** (EMS Settings > Units) as eResponse.13. eResponse.01 always comes from settings. A blank ePatient.25 Sex is already sent as Not Recorded (the IDPH memo allows it).
+- The File Check adds app messages for Fatal settings problems (agency ID not on the IDPH list, Agency Number different from the IDPH Agency ID, no EMS System) and units with no valid IDPH vehicle number. Fatal Schematron results start with "Fatal (IDPH rejects the whole file)".
+- The Illinois Schematron is now `illinois/IL_v3.5.1_FireUltimate.sch`, a working copy of the 3.5.0 file changed to match the 3.5.1 list. Differences and notes for IDPH: `illinois/rules-3.5.1-vs-3.5.0.md`.

@@ -13,9 +13,12 @@
  * - City names (eScene.17, ePatient.06, eDisposition.04) become GNIS codes using server/nemsis/gnis-cities.generated.json.
  *   A city that cannot be matched is left out (Not Recorded when the element is required) and reported by cityProblems().
  * - PatientCareReport/@UUID is a stable UUID derived from the tenant and report ID (no schema change needed).
+ * - Illinois departments (Step 3.3, see emsIllinois.mjs): eResponse.13 is the unit's IDPH vehicle number, and the file
+ *   carries the "Illinois EMS System Number" custom element (configuration in the Header, result in each record).
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { illinoisCustomConfigurationLines, illinoisCustomResults, isIllinois, vehicleNumberFor } from "./emsIllinois.mjs";
 
 const STRUCTURE = JSON.parse(readFileSync(new URL("../nemsis/emsStructure.generated.json", import.meta.url), "utf8"));
 const GNIS = JSON.parse(readFileSync(new URL("../nemsis/gnis-cities.generated.json", import.meta.url), "utf8")).states;
@@ -206,15 +209,19 @@ function structureNode(path) {
 export function buildNemsisXml(report, payload, settings) {
   const state = String(settings?.agencyState ?? "").toUpperCase();
   const agencyNumber = settings?.agencyNumber ?? "";
+  const chart = resolveCities(payload, settings).payload;
   const data = {
+    ...chart,
     "eRecord.01": report.reportNumber,
     "eRecord.02": SOFTWARE.creator,
     "eRecord.03": SOFTWARE.name,
     "eRecord.04": SOFTWARE.version,
     "eResponse.01": agencyNumber,
-    "eResponse.02": settings?.agencyName ?? "",
-    ...resolveCities(payload, settings).payload,
+    "eResponse.02": settings?.agencyName || chart["eResponse.02"] || "",
+    "eResponse.13": vehicleNumberFor(payload["eResponse.13"], settings),
   };
+  const illinois = isIllinois(settings);
+  if (illinois) data["eCustomResults.ResultsGroup"] = illinoisCustomResults(settings);
   const demographic = {
     "dAgency.01": settings?.agencyStateId ?? "",
     "dAgency.02": agencyNumber,
@@ -231,6 +238,7 @@ export function buildNemsisXml(report, payload, settings) {
     "    <DemographicGroup>",
     ...demographicLines,
     "    </DemographicGroup>",
+    ...(illinois ? illinoisCustomConfigurationLines("    ") : []),
     `    <PatientCareReport UUID="${reportUuid(report)}">`,
     ...sectionLines,
     "    </PatientCareReport>",

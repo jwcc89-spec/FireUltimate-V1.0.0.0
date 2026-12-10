@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator click test of Stage 1.2 pending. 2.1 click-test fixes built 2026-12-10 (retest on staging). Next: Step 3.3 (Illinois must-pass rules), then Stage 4, Illinois part of 5, 6b. IDPH and NEMSIS replies logged in `docs/ems/correspondence.md`.
+Updated: 2026-12-10 (America/Chicago). Stages 0-2 and Step 3.3 built and on staging; earlier click checks passed (operator 2026-12-10). Step 3.3 click test pending. Next: Step 4.1 (agency demographics screens), then 4.2, Illinois part of 5, 6b. IDPH and NEMSIS replies logged in `docs/ems/correspondence.md`.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
@@ -16,10 +16,11 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator
 
 ## Plan and Next
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
-- Done: 0.1-0.4, 1.1, 1.2, 2.1, 2.2 (no migration). Details in the archive and `docs/ems/README.md`.
-- **Pending:** operator click test of Review > NEMSIS File Check on staging (list given 2026-12-09).
-- **Next: Step 3.3** Illinois must-pass rules (System Number 0746, IDPH unit numbers, ePatient.25 default, rules-list diff). Then Stage 4 DEM, Illinois-list part of Stage 5 (20 elements, mostly eOutcome), 6b. Deferred: 3.1/3.2 STATE-1, TAC-only gaps, Stage 6, Stage 7.
-- Findings to remember: Mandatory elements cannot be Not Recorded (crew must fill them); pertinent negatives on non-nillable elements (e.g. eExam.07) are dropped on export (decide in Stage 5); Illinois 3.5.0 Schematron raises XPTY0004 on some files (shown as a warning; tell Kelly).
+- Done: 0.1-0.4, 1.1, 1.2, 2.1, 2.2, 3.3 (no migration). Details in the archive and `docs/ems/README.md` (section "Illinois must-pass rules").
+- 3.3 summary: `server/modules/emsIllinois.mjs` (custom element "Illinois EMS System Number", IDPH Vehicle # per unit as eResponse.13, app checks); Illinois Schematron is now the working copy `docs/ems/illinois/IL_v3.5.1_FireUltimate.sch` (diff in `rules-3.5.1-vs-3.5.0.md`; rerun `npm run ems:compile-schematron` after editing it and commit only the changed `.sef.json`, the others change from build noise).
+- **Pending:** operator click test of 3.3 on staging (EMS Settings > Units IDPH Vehicle #, File Check on a chart).
+- **Next: Step 4.1** agency demographics screens (DEM). Then 4.2 DEM XML, Illinois-list part of Stage 5 (20 elements, mostly eOutcome), 6b. Deferred: 3.1/3.2 STATE-1, TAC-only gaps, Stage 6, Stage 7.
+- Findings to remember: Mandatory elements cannot be Not Recorded (crew must fill them); pertinent negatives on non-nillable elements (e.g. eExam.07) are dropped on export (decide in Stage 5); the IDPH 3.5.0 Schematron XPTY0004 is rule 200 (fixed in our copy; tell Kelly with the rule 3 typo and rules 39/42 having no level).
 
 ## Hard rules
 - Never end a session with uncommitted files: run `git status`; commit everything or ask the operator.
@@ -35,6 +36,6 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator
 - Decided 2026-12-10: per-department settings in `EmsAgencySettings.detailsJson` (no migration); statewide IL lists stay as server data files. Software identity (2.1 follow-up): Creator = legal business name (operator to confirm), Name = FireUltimate, Version = real release number (package.json is 0.0.0).
 - Later: migrations EmsSubmission (8.1) / EmsAccessLog (9.2), BAAs.
 - Kelly (IDPH) 2026-12-10: no vendor compliance testing required; credentials ~2 weeks before go-live → Stage 7 TAC optional for Illinois. Sent IDPH memo + 3.5.1 rules list (filed in `docs/ems/illinois/`). Draft reply to her in `docs/ems/correspondence.md` (operator sends). Crescent-Iroquois not signed yet.
-- Illinois Fatal rules: agency ID 6773 in dAgency.01/.02 and eAgency.01; custom "Illinois EMS System Number" = 0746 in every record. eResponse.13 must be 2-digit/NT/6-digit unit number (chart stores names). → Step 3.3.
+- Illinois Fatal rules (built in 3.3): agency ID 6773 in dAgency.01/.02 and eResponse.01; "Illinois EMS System Number" = 0746 in every record. Crescent-Iroquois real IDPH vehicle numbers still unknown (ask the agency; settings accept 2 digits, NT, or 6773 + 2 digits).
 - NEMSIS vendor accounts (VSA + Okta) requested 2026-12-10 as Vendor "Fire Ultimate HQ" / Software "Fire Ultimate"; waiting.
 - New canvas step 5.2 Crew from the schedule (not built; operator asked 2026-12-06 and 2026-12-10).

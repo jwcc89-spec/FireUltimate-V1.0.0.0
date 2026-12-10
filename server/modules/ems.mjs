@@ -8,6 +8,7 @@ import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
 import { censusAddressDetails, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
+import { illinoisProblems } from "./emsIllinois.mjs";
 import { buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
 import { validateNemsisXml } from "./emsNemsisValidate.mjs";
 import { memberLevels } from "./personnel.mjs";
@@ -307,6 +308,7 @@ function cleanSettings(raw) {
       unitId: text(unit.unitId, 50),
       callSign: text(unit.callSign, 50),
       capability: text(unit.capability, 20),
+      stateVehicleNumber: text(unit.stateVehicleNumber, 12).toUpperCase(),
     })),
     crew: crew.filter(isPlainObject).map((member) => ({
       name: text(member.name, 200),
@@ -799,7 +801,7 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
       const payload = payloadOf(row);
       const xml = buildNemsisXml(row, payload, settings);
       const result = await validateNemsisXml(xml, { dataset: "EMS", illinois: true });
-      const issues = [...cityProblems(payload, settings), ...result.issues];
+      const issues = [...illinoisProblems(payload, settings), ...cityProblems(payload, settings), ...result.issues];
       const counts = { error: 0, warning: 0, info: 0 };
       for (const issue of issues) counts[issue.level] += 1;
       response.json({
