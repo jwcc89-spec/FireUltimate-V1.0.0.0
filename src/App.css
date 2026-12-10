@@ -7698,6 +7698,64 @@ button.personnel-schedule-open-token-claim {
   margin-left: auto;
 }
 
+.module-table-toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.table-config-button {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+.table-config-modal {
+  width: min(560px, 95vw);
+}
+
+.table-config-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.table-config-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.table-filter-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.table-filter-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.table-filter-value {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background-color: #f8fafc;
+  color: #0f172a;
+  padding: 0.52rem 0.65rem;
+  font-size: 0.84rem;
+  min-width: 0;
+}
+
+.table-filter-value:disabled {
+  opacity: 0.5;
+}
+
 .module-table-grid {
   table-layout: fixed;
 }

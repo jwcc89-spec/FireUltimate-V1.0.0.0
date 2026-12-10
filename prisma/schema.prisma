@@ -85,6 +85,7 @@ model Tenant {
   emsReportChanges            EmsReportChange[]
   emsListItems                EmsListItem[]
   emsAgencySettings           EmsAgencySettings?
+  userTablePreferences        UserTablePreference[]
 }
 
 /// A maintenance request or work record for an apparatus or a piece of equipment.
@@ -408,6 +409,26 @@ model Kit {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
+}
+
+/// One member's saved view of one list table: column order, widths, hidden columns and filters.
+/// One row per user and table. Not shared with other members. No secrets or patient data.
+model UserTablePreference {
+  id        String   @id @default(cuid())
+  tenantId  String
+  /// TenantUser id.
+  userId    String
+  /// The table's fixed name in the app, for example "ems-reports".
+  tableId   String
+  /// { order, widths, visibility, filters }
+  prefsJson Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId, tableId])
   @@index([tenantId])
 }
 
