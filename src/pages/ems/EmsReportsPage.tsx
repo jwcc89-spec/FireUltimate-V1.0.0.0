@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Settings } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   createEmsReport,
   emsStatusTone,
@@ -15,8 +15,6 @@ import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { fullNameForUsername, useModuleLookups } from "../../moduleLookups";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText, formatDateKey } from "../maintenance/maintenanceUtils";
-import { useMyPermissions } from "../../useMyPermissions";
-import { AccessGate } from "../../access/AccessGate";
 
 type ListFilter = "mine" | "Draft" | "In Review" | "Locked" | "all";
 
@@ -125,7 +123,6 @@ export function EmsReportsPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ListFilter>("mine");
   const [creating, setCreating] = useState(false);
-  const grants = useMyPermissions();
   const [viewer, setViewer] = useState("");
 
   useEffect(() => {
@@ -171,7 +168,7 @@ export function EmsReportsPage() {
         return false;
       }
       if (!term) return true;
-      return [row.reportNumber, row.incidentNumber, row.unit, patientName(row), row.chiefComplaint, row.primaryProviderName].some(
+      return [row.reportNumber, row.incidentNumber, row.address, row.unit, patientName(row), row.chiefComplaint, row.primaryProviderName].some(
         (value) => value.toLowerCase().includes(term),
       );
     });
@@ -187,6 +184,7 @@ export function EmsReportsPage() {
       render: (row) => formatDateKey(row.serviceDate) || "—",
     },
     { id: "incident", label: "Incident #", width: 120, value: (row) => row.incidentNumber, render: (row) => row.incidentNumber || "—" },
+    { id: "address", label: "Address", width: 200, value: (row) => row.address, render: (row) => row.address || "—" },
     { id: "unit", label: "Unit", width: 90, value: (row) => row.unit, render: (row) => row.unit || "—" },
     { id: "patient", label: "Patient", width: 180, value: (row) => patientName(row), render: (row) => patientName(row) || "—" },
     {
@@ -225,7 +223,7 @@ export function EmsReportsPage() {
         type="search"
         className="maintenance-search"
         value={search}
-        placeholder="Search report, incident, unit, patient"
+        placeholder="Search report, incident, address, unit, patient"
         aria-label="Search EHRs"
         onChange={(event) => setSearch(event.target.value)}
       />
@@ -257,13 +255,6 @@ export function EmsReportsPage() {
           <p>Patient care reports. Each EHR can be linked to an incident.</p>
         </div>
         <div className="header-actions">
-          <AccessGate permission="ems.manage" label="EMS Settings">
-          {grants?.["ems.manage"] === true ? (
-            <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => navigate("/reporting/ems/settings")}>
-              <Settings size={14} aria-hidden="true" /> EMS Settings
-            </button>
-          ) : null}
-          </AccessGate>
           <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={() => setCreating(true)}>
             <Plus size={14} aria-hidden="true" /> New EHR
           </button>

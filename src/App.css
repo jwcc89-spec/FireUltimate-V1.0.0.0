@@ -13218,6 +13218,26 @@ body.ems-ehr-open .page-content {
   font-weight: 600;
 }
 
+.ems-report-number-format {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.ems-report-number-format > span {
+  font-weight: 600;
+}
+
+.ems-report-number-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.ems-settings-form input::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
 .ems-settings-toolbar {
   display: flex;
   flex-wrap: wrap;

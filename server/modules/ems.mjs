@@ -7,6 +7,7 @@
 import { hasPermission } from "../auth/access.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
+import { censusAddressDetails, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
 import { buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
 import { validateNemsisXml } from "./emsNemsisValidate.mjs";
 import { memberLevels } from "./personnel.mjs";
@@ -156,6 +157,8 @@ function serializeSummary(row) {
     chiefComplaint: row.chiefComplaint,
     dispositionLabel: row.dispositionLabel,
     primaryProviderName: row.primaryProviderName,
+    // Street address from the chart (no extra column needed), for the list and its search.
+    address: text(payloadOf(row)["eScene.15"], 300),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     createdBy: row.createdBy,
@@ -172,9 +175,13 @@ function serializeDetail(row) {
   };
 }
 
-/** "26-0001" by default; the department picks how many digits follow the year (CIFPD 26-001, KFD 26-0000001). */
-export async function nextReportNumber(prisma, tenantId, now = new Date(), digits = 4) {
-  const prefix = `${String(now.getUTCFullYear()).slice(-2)}-`;
+/**
+ * "26-0001" by default. The department picks a 2- or 4-digit year ("yy" or "yyyy") and how many digits follow it
+ * (CIFPD 26-001, KFD 2026-0000001). Numbers count up per year and per format.
+ */
+export async function nextReportNumber(prisma, tenantId, now = new Date(), digits = 4, yearFormat = "yy") {
+  const year = String(now.getUTCFullYear());
+  const prefix = `${yearFormat === "yyyy" ? year : year.slice(-2)}-`;
   const rows = await prisma.emsReport.findMany({ where: { tenantId }, select: { reportNumber: true } });
   const highest = rows
     .map((row) => row.reportNumber)
@@ -190,13 +197,13 @@ export function cadTimeToLocal(raw) {
 }
 
 /** Report fields a new EHR copies from its incident. The crew still picks the unit and checks every value. */
-export function payloadFromIncident(incident) {
+export function payloadFromIncident(incident, scene = null) {
   const payload = {
     "eResponse.03": text(incident.incidentNumber, 100),
     "eResponse.04": text(incident.dispatchNumber, 100),
     // 2205001 = Emergency Response (Primary Response Area): calls that come in through CAD.
     "eResponse.05": "2205001",
-    "eScene.15": text(incident.address, 300),
+    ...(scene ?? sceneFieldsFromAddress(incident.address)),
     "custom.cadCallType": text(incident.incidentType, 200),
     "custom.cadAssignedUnits": text(incident.assignedUnits, 300),
   };
@@ -259,9 +266,13 @@ export function cleanReportNumberDigits(value) {
   return Number.isFinite(digits) && digits >= 3 && digits <= 7 ? digits : 4;
 }
 
-async function reportNumberDigits(prisma, tenantId) {
+export function cleanReportYearFormat(value) {
+  return value === "yyyy" ? "yyyy" : "yy";
+}
+
+async function agencySettingsFor(prisma, tenantId) {
   const row = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
-  return cleanReportNumberDigits(detailsOf(row).reportNumberDigits);
+  return cleanSettings(detailsOf(row));
 }
 
 async function canReview(prisma, request) {
@@ -289,7 +300,9 @@ function cleanSettings(raw) {
     agencyName: text(raw.agencyName, 200),
     agencyState: text(raw.agencyState, 2),
     emsSystem: text(raw.emsSystem, 200),
+    emsSystemCode: /^\d{4}$/.test(text(raw.emsSystemCode, 4)) ? text(raw.emsSystemCode, 4) : "",
     reportNumberDigits: cleanReportNumberDigits(raw.reportNumberDigits),
+    reportYearFormat: cleanReportYearFormat(raw.reportYearFormat),
     units: units.filter(isPlainObject).map((unit) => ({
       unitId: text(unit.unitId, 50),
       callSign: text(unit.callSign, 50),
@@ -338,7 +351,7 @@ export function cleanListItem(raw, partial = false) {
   return item;
 }
 
-export function register(app, prisma) {
+export function register(app, prisma, { addressLookup = censusAddressDetails } = {}) {
   app.get("/api/ems/reports", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
@@ -366,12 +379,13 @@ export function register(app, prisma) {
       const actor = await fullNameFor(prisma, tenantId, actorOf(request));
       const incidentId = text(request.body?.incidentId, 60) || null;
       const incident = await findIncident(prisma, tenantId, incidentId);
-      const base = incident ? payloadFromIncident(incident) : {};
+      const agency = await agencySettingsFor(prisma, tenantId);
+      const scene = incident ? await sceneFieldsWithLookup(incident.address, { state: agency.agencyState }, addressLookup) : null;
+      const base = incident ? payloadFromIncident(incident, scene) : {};
       // 2516009 = Years: most patients' age is entered in years.
       const payload = { "ePatient.16": "2516009", ...base, ...cleanPayload(request.body?.payload) };
-      const digits = await reportNumberDigits(prisma, tenantId);
       for (let attempt = 1; attempt <= 3; attempt += 1) {
-        const reportNumber = await nextReportNumber(prisma, tenantId, new Date(), digits);
+        const reportNumber = await nextReportNumber(prisma, tenantId, new Date(), agency.reportNumberDigits, agency.reportYearFormat);
         try {
           const row = await prisma.emsReport.create({
             data: {
@@ -466,8 +480,25 @@ export function register(app, prisma) {
       }
       if (request.body?.incidentId !== undefined) {
         const incidentId = text(request.body.incidentId, 60) || null;
-        await findIncident(prisma, tenantId, incidentId);
-        if (incidentId !== row.incidentId) fieldNames.push("incident link");
+        const incident = await findIncident(prisma, tenantId, incidentId);
+        if (incidentId !== row.incidentId) {
+          fieldNames.push("incident link");
+          if (incident) {
+            // A newly linked incident fills only the chart fields that are still blank.
+            const agency = await agencySettingsFor(prisma, tenantId);
+            const scene = await sceneFieldsWithLookup(incident.address, { state: agency.agencyState }, addressLookup);
+            const current = data.payload ?? before;
+            const filled = Object.fromEntries(
+              Object.entries(payloadFromIncident(incident, scene)).filter(([key]) => !str(current[key]) && !Array.isArray(current[key])),
+            );
+            if (Object.keys(filled).length > 0) {
+              const payload = { ...current, ...filled, "eRecord.01": reportNumber };
+              fieldNames.push(...Object.keys(filled));
+              data.payload = payload;
+              Object.assign(data, summaryColumns(payload, request.body?.summary, row.serviceDate ?? row.createdAt));
+            }
+          }
+        }
         data.incidentId = incidentId;
       }
       const updated = await prisma.emsReport.update({ where: { id: row.id }, data });

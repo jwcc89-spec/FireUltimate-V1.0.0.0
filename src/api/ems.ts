@@ -23,6 +23,8 @@ export interface EmsReportSummary {
   chiefComplaint: string;
   dispositionLabel: string;
   primaryProviderName: string;
+  /** Street address from the chart (eScene.15). */
+  address: string;
   createdAt: string;
   updatedAt: string;
   createdBy: string;
@@ -68,8 +70,12 @@ export interface EmsAgencySettings {
   agencyName: string;
   agencyState: string;
   emsSystem: string;
+  /** IDPH 4-digit EMS System number (for example 0746 = Riverside Medical Center). */
+  emsSystemCode: string;
   /** Digits after the year in new report numbers: 3 = 26-001, 7 = 26-0000001. */
   reportNumberDigits: number;
+  /** "yy" gives 26-0001, "yyyy" gives 2026-0001. */
+  reportYearFormat: "yy" | "yyyy";
   units: { unitId: string; callSign: string; capability: string }[];
   crew: { name: string; level: string; license: string }[];
   /** Department members with an EMS level in Personnel Management (read-only; names and levels only). */

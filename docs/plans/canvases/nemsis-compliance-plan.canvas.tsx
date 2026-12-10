@@ -235,6 +235,18 @@ const stages: StageDef[] = [
         who: "Agent",
         done: "Coverage report shows no MISSING rows for EMS-1 to EMS-5.",
       },
+      {
+        n: "5.2",
+        title: "Crew from the schedule",
+        status: "New",
+        problem:
+          "Picking a unit (for example Ambulance 1) does not fill the crew rows, even when people are on the Personnel > Schedule for that day. Asked 2026-12-06, never built (found in click test 2026-12-10).",
+        why: "Crews retype names and levels on every chart; Illinois wants at least two licensed crew IDs per run (rule 23).",
+        fix:
+          "When a unit is picked, offer to fill eCrew rows from the people on that apparatus for the chart's date and dispatch time (saved schedule days plus the trade and Kelly-day rules the schedule page uses), with level and license from Personnel Management. Crew stays editable. No schema change expected.",
+        who: "Agent; operator reviews on staging",
+        done: "Ambulance 1 on a scheduled day fills the crew with the scheduled people; changing the unit or date asks before replacing.",
+      },
     ],
   },
   {
@@ -425,6 +437,8 @@ const decided = [
   ["Staging rule", "Every response with changes: commit + push NEMSIS/compliance, then pull/merge/push submenu/neris-golive-cifpd."],
   ["IDPH testing (Kelly, 2026-12-10)", "IDPH does not require compliance testing from vendors or agencies. Credentials are issued about two weeks before go-live. Stage 7 (NEMSIS TAC) is optional for Illinois. Emails logged in docs/ems/correspondence.md."],
   ["Illinois rules source (2026-12-10)", "docs/ems/illinois/IL_v3.5.1_State_Rules.pdf (201 rules, Fatal/Error/Warning) and the 2026-08-13 IDPH memo. No 3.5.1 .sch file yet; the validator keeps using the 3.5.0 Schematron."],
+  ["Legal name (2026-12-10)", "Fire Ultimate HQ is the legal business name (a DBA). The parent company name must not appear on anything: not in software identity (dRecord.01 = 'Fire Ultimate HQ'), exports, screens, or docs."],
+  ["Click-test fixes (2026-12-10)", "EMS Settings opens only from the top-bar gear (extra button removed). Agency tab: grey format hints; EMS System is a type-to-search pick list of the 56 IDPH systems (code saved, e.g. 0746 Riverside Medical Center); report number = year (yy or yyyy) + digits after it, with live example. A call address now splits into street, city, state, ZIP, county (Census lookup for ZIP/county). EMS list has an Address column. Linking an incident later fills blank fields."],
   ["Order of work (2026-12-10)", "Illinois first: 3.3, then Stage 4, then the Illinois-list part of Stage 5, then 6b. STATE-1 import (3.1, 3.2), TAC-only gaps, Stage 6 and Stage 7 come after."],
   ["Storage (2026-12-10)", "Per-department settings (Illinois EMS System Number, IDPH unit numbers, an imported StateDataSet) go in EmsAgencySettings.detailsJson, no migration. Statewide lists (Illinois agencies, hospitals, EMS systems) stay as server data files from docs/ems/illinois/, not copied per department. New tables only for growing records: EmsSubmission (8.1) and EmsAccessLog (9.2), each needs migration approval."],
   ["NEMSIS vendor accounts (2026-12-10)", "Requested from Bengie Alexandre (NEMSIS TAC): Vendor 'Fire Ultimate HQ', Software 'Fire Ultimate', jeremy@fireultimatehq.com."],
@@ -458,7 +472,6 @@ const parked = [
   ["Kankakee FD", "Second agency once its IDPH agency ID is known."],
   ["Workflow", "CAD automatic drafts, monitor import (Zoll / LifePak), billing export, hospital hand-off, offline tablets."],
   ["Agency custom fields", "Department-defined fields (custom.*), outside the NEMSIS XML."],
-  ["Crew from schedule", "Fill crew rows from Personnel > Schedule."],
   ["Recertification", "NEMSIS Collect Data testing repeats every two years; future NEMSIS versions."],
 ];
 
@@ -491,7 +504,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 10, 2026 (America/Chicago) — IDPH (Kelly) says no vendor compliance testing is required and credentials come about two weeks before go-live, so Stage 7 is optional for Illinois. IDPH 3.5.1 rules list and memo filed; new Step 3.3 (Illinois must-pass rules). NEMSIS vendor accounts requested. Decided: Illinois first; settings in EmsAgencySettings JSON (no migration). Next: Step 3.3. Branch NEMSIS/compliance.
+          Updated Dec 10, 2026 (America/Chicago) — IDPH (Kelly) says no vendor compliance testing is required and credentials come about two weeks before go-live, so Stage 7 is optional for Illinois. IDPH 3.5.1 rules list and memo filed; new Step 3.3 (Illinois must-pass rules). NEMSIS vendor accounts requested. Decided: Illinois first; settings in EmsAgencySettings JSON (no migration). Click-test fixes from 2.1 done. Next: Step 3.3. New step 5.2 (crew from schedule). Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

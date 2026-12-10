@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator click test of Stage 1.2 pending. Next: Step 3.3 (Illinois must-pass rules), then Stage 4, Illinois part of 5, 6b. IDPH and NEMSIS replies logged in `docs/ems/correspondence.md`.
+Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator click test of Stage 1.2 pending. 2.1 click-test fixes built 2026-12-10 (retest on staging). Next: Step 3.3 (Illinois must-pass rules), then Stage 4, Illinois part of 5, 6b. IDPH and NEMSIS replies logged in `docs/ems/correspondence.md`.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
@@ -22,6 +22,7 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator
 - Never end a session with uncommitted files: run `git status`; commit everything or ask the operator.
 - Staging-only click tests with numbered steps. No local `npm run dev` unless no other way.
 - No Prisma schema / migration / auth / sign-in changes without explicit approval; apply migrations to staging before merging code that needs them.
+- Legal name is "Fire Ultimate HQ" (a DBA). Never write the parent company name anywhere (software identity, exports, docs, screens).
 - Never change NERIS export or `NerisDraft`. Tenant isolation. 24-hour time. No secrets in `payloadJson`. Demo tenant stays. Made-up patients only until HIPAA sign-off.
 - No calls to NEMSIS/IDPH services without approval. Do not submit the NEMSIS Compliance Application (90-day clock) until Stage 6 passes.
 - `npm test`: 2 known local-Postgres failures OK. Dev Mac disk was ~99% full on 2026-12-09 (tell operator on ENOSPC).
@@ -33,3 +34,4 @@ Updated: 2026-12-10 (America/Chicago). Stages 0-2 built and on staging. Operator
 - Kelly (IDPH) 2026-12-10: no vendor compliance testing required; credentials ~2 weeks before go-live → Stage 7 TAC optional for Illinois. Sent IDPH memo + 3.5.1 rules list (filed in `docs/ems/illinois/`). Draft reply to her in `docs/ems/correspondence.md` (operator sends). Crescent-Iroquois not signed yet.
 - Illinois Fatal rules: agency ID 6773 in dAgency.01/.02 and eAgency.01; custom "Illinois EMS System Number" = 0746 in every record. eResponse.13 must be 2-digit/NT/6-digit unit number (chart stores names). → Step 3.3.
 - NEMSIS vendor accounts (VSA + Okta) requested 2026-12-10 as Vendor "Fire Ultimate HQ" / Software "Fire Ultimate"; waiting.
+- New canvas step 5.2 Crew from the schedule (not built; operator asked 2026-12-06 and 2026-12-10).
