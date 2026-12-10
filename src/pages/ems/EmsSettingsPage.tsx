@@ -20,13 +20,15 @@ import { getNerisValueOptions } from "../../nerisMetadata";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { ILLINOIS_EMS_SYSTEMS } from "../../ems/illinoisEmsSystems";
 import { useMyPermissions } from "../../useMyPermissions";
+import { EmsDemEditor } from "./EmsDemEditor";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
 
-type Tab = "agency" | "units" | "crew" | "lists" | "fields";
+type Tab = "agency" | "demographics" | "units" | "crew" | "lists" | "fields";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "agency", label: "Agency" },
+  { id: "demographics", label: "Demographics" },
   { id: "units", label: "Units" },
   { id: "crew", label: "Crew Roster" },
   { id: "lists", label: "Pick Lists" },
@@ -647,6 +649,13 @@ export function EmsSettingsPage() {
                 <Plus size={14} aria-hidden="true" /> Add Crew Member
               </button>
             </div>
+          ) : null}
+          {tab === "demographics" ? (
+            <EmsDemEditor
+              dem={settings.dem ?? {}}
+              locked={{ "dAgency.01": settings.agencyStateId, "dAgency.02": settings.agencyNumber, "dAgency.03": settings.agencyName }}
+              onChange={(dem) => set({ dem })}
+            />
           ) : null}
           {tab === "lists" ? <PickLists /> : null}
           {tab === "fields" ? <HiddenFields settings={settings} set={set} /> : null}
