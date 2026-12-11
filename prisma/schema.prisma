@@ -85,6 +85,8 @@ model Tenant {
   emsReportChanges            EmsReportChange[]
   emsListItems                EmsListItem[]
   emsAgencySettings           EmsAgencySettings?
+  emsSubmissions              EmsSubmission[]
+  emsAccessLogs               EmsAccessLog[]
   userTablePreferences        UserTablePreference[]
 }
 
@@ -1475,6 +1477,59 @@ model EmsAgencySettings {
   updatedBy   String   @default("")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+/// One file sent (or waiting to be sent) to the state: an EMS report or the department's DEM file.
+/// The XML itself is not kept (it holds patient data); it is rebuilt from the report. Kept when a department is deleted (Restrict).
+model EmsSubmission {
+  id              String    @id @default(cuid())
+  tenantId        String
+  /// EMS (one patient care report) or DEM (department demographics)
+  dataset         String    @default("EMS")
+  /// EmsReport.id for EMS files. Not a foreign key: reports are soft-deleted.
+  reportId        String?
+  reportNumber    String    @default("")
+  /// SHA-256 of the XML that was sent, to spot a file that was already sent unchanged.
+  fileHash        String    @default("")
+  /// Pending, Sent, Accepted, Accepted with warnings, Rejected or Failed
+  status          String    @default("Pending")
+  attempts        Int       @default(0)
+  lastAttemptAt   DateTime?
+  nextAttemptAt   DateTime?
+  /// The state's tracking number for the file, used for later status checks.
+  requestHandle   String    @default("")
+  /// The state web service status code.
+  responseCode    String    @default("")
+  /// Short summary of the state's answer. No patient values.
+  responseSummary String    @default("")
+  createdBy       String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, reportId])
+  @@index([tenantId, status])
+}
+
+/// Who opened or exported an EMS chart (HIPAA access log). Add-only. No patient values. Kept when a department is deleted (Restrict).
+model EmsAccessLog {
+  id            String   @id @default(cuid())
+  tenantId      String
+  /// EmsReport.id. Not a foreign key: reports are soft-deleted. Empty for a patient search.
+  reportId      String?
+  reportNumber  String   @default("")
+  /// view, export, check or patient search
+  action        String
+  actorUserId   String?
+  actorUsername String
+  createdAt     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, reportId, createdAt])
+  @@index([tenantId, createdAt])
 }
 
 /// Which groups or people get an alert for one event. One rule per (tenant, event).

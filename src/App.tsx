@@ -171,6 +171,7 @@ import { EmsReportsPage } from "./pages/ems/EmsReportsPage";
 import { EmsReportFormPage } from "./pages/ems/EmsReportFormPage";
 import { EmsSettingsPage } from "./pages/ems/EmsSettingsPage";
 import { IncidentEhrPanel } from "./pages/ems/IncidentEhrPanel";
+import { useEmsIdleSignOut } from "./pages/ems/useEmsIdleSignOut";
 import { PropertiesPage } from "./pages/prevention/PropertiesPage";
 import { CallMap } from "./pages/displays/CallMap";
 import { DisplayBoardPage } from "./pages/displays/DisplayBoardPage";
@@ -3451,6 +3452,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const navigate = useNavigate();
   const permissionGrants = useMyPermissions();
   const pageModuleSettings = moduleSettingsForPath(normalizePath(location.pathname));
+  useEmsIdleSignOut(normalizePath(location.pathname).startsWith("/reporting/ems"), onLogout);
   const [leadsAnyGroup, setLeadsAnyGroup] = useState(false);
   useEffect(() => {
     if (isAdminOrHigher(session.role)) return;

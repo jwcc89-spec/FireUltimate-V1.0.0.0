@@ -10,7 +10,7 @@ import { namesOnUnit, parseAt, shiftDaysCovering } from "./emsScheduleCrew.mjs";
 
 /** In-memory stand-in for the Prisma calls the EMS routes make. */
 function createFakePrisma() {
-  const tables = { emsReport: [], emsReportChange: [], emsListItem: [], emsAgencySettings: [], incident: [], comment: [] };
+  const tables = { emsReport: [], emsReportChange: [], emsAccessLog: [], emsListItem: [], emsAgencySettings: [], incident: [], comment: [] };
   let nextId = 1;
   const matches = (row, where = {}) =>
     Object.entries(where).every(([key, expected]) => {
@@ -125,6 +125,50 @@ test("reports are numbered per department per year and stay inside their departm
     assert.equal((await call("GET", `/api/ems/reports/${id}/history`, { tenant: "tenantB" })).status, 404);
     assert.equal((await call("GET", "/api/ems/reports")).json.data.length, 2);
     assert.equal((await call("GET", "/api/ems/reports", { tenant: "tenantB" })).json.data.length, 1);
+  } finally {
+    await close();
+  }
+});
+
+test("opening, exporting and finding a chart is logged; only reviewers in the same department see the log", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    const created = await call("POST", "/api/ems/reports", {
+      body: { payload: { "ePatient.02": "Accesstest", "ePatient.17": "1970-01-02" }, summary: { patientLastName: "Accesstest" } },
+    });
+    const id = created.json.data.id;
+    assert.equal(prisma.tables.emsAccessLog.length, 0);
+
+    await call("GET", `/api/ems/reports/${id}`);
+    await call("GET", `/api/ems/reports/${id}/nemsis.xml`, { user: "bob" });
+    await call("GET", "/api/ems/patients?lastName=accesstest&dob=1970-01-02");
+    await call("GET", `/api/ems/reports/${id}`, { tenant: "tenantB" });
+    assert.deepEqual(
+      prisma.tables.emsAccessLog.map((row) => [row.tenantId, row.reportId, row.action, row.actorUsername]),
+      [
+        ["tenantA", id, "view", "alice"],
+        ["tenantA", id, "export", "bob"],
+        ["tenantA", id, "patient search", "alice"],
+      ],
+    );
+
+    assert.equal((await call("GET", `/api/ems/reports/${id}/access`)).status, 403);
+    assert.equal((await call("GET", `/api/ems/reports/${id}/access`, { tenant: "tenantB", role: "admin" })).status, 404);
+    const log = await call("GET", `/api/ems/reports/${id}/access`, { role: "admin" });
+    assert.equal(log.status, 200);
+    assert.deepEqual(log.json.data.map((entry) => entry.action).sort(), ["export", "patient search", "view"]);
+    assert.equal(prisma.tables.emsAccessLog.length, 3);
+
+    prisma.emsAccessLog.create = async () => {
+      throw new Error("database down");
+    };
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      assert.equal((await call("GET", `/api/ems/reports/${id}`)).status, 200);
+    } finally {
+      console.error = originalError;
+    }
   } finally {
     await close();
   }

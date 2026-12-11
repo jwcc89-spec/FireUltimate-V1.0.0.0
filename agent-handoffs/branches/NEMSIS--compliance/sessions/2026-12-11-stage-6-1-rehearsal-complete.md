@@ -15,5 +15,5 @@ Branch: `NEMSIS/compliance` (merged to `submenu/neris-golive-cifpd`).
 - Optional TAC XML attributes (`CodeType`, `ETCO2Type`, `PhoneNumberType`, `EmailAddressType`, `StreetAddress2`) and TAC `eCustomConfiguration` parked for optional Stage 7.
 
 ## Next
-- **Operator (in parallel):** Stage 9.1 vendor BAAs (Neon, Render, Cloudflare DNS-only check), CI-EMS BAA draft, and HIPAA Security Risk Assessment.
+- **Operator (in parallel):** Stage 9.1 vendor BAAs — Neon BAA signed & saved 2026-12-11; Render BAA inquiry sent (AWS App Runner / Google Cloud Run listed as cheaper alternatives if Render stays at $499/mo); HHS SRA Excel workbook downloaded; BAA & policy drafts saved in `~/Desktop/FireUltimate-HIPAA-Drafts/` for attorney/HIPAA service review.
 - **Next agent:** Stage 8.1 (`EmsSubmission` table) and/or Stage 9.2 (`EmsAccessLog` table) — both require explicit migration approval + Neon backup before editing `prisma/schema.prisma`.

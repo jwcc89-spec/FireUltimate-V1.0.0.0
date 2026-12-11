@@ -59,12 +59,14 @@ import {
   emsStatusTone,
   getEmsLists,
   getEmsReport,
+  getEmsReportAccess,
   getEmsReportHistory,
   getEmsSettings,
   changeEmsReportStatus,
   patientName,
   saveEmsReportOnLeave,
   updateEmsReport,
+  type EmsAccessEntry,
   type EmsAgencySettings,
   type EmsChange,
   type EmsLists,
@@ -227,6 +229,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const [lists, setLists] = useState<EmsLists>({});
   const [settings, setSettings] = useState<EmsAgencySettings | null>(null);
   const [history, setHistory] = useState<EmsChange[]>([]);
+  const [access, setAccess] = useState<EmsAccessEntry[] | null>(null);
   const [sectionId, setSectionId] = useState(EMS_SECTIONS[0].id);
   const [activeGroupId, setActiveGroupId] = useState(EMS_SECTIONS[0].groups[0]?.id ?? "");
   const [loading, setLoading] = useState(true);
@@ -692,6 +695,32 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
               </ul>
             )}
           </details>
+          {canReview ? (
+            <details
+              className="ems-history"
+              onToggle={(event) => {
+                if (!event.currentTarget.open) return;
+                void getEmsReportAccess(reportId)
+                  .then(setAccess)
+                  .catch(() => setAccess([]));
+              }}
+            >
+              <summary>Who opened this chart</summary>
+              {access === null ? (
+                <p className="field-hint">Loading...</p>
+              ) : access.length === 0 ? (
+                <p className="field-hint">No one yet.</p>
+              ) : (
+                <ul>
+                  {access.slice(0, 100).map((entry) => (
+                    <li key={entry.id}>
+                      <strong>{formatTimestamp24(entry.createdAt)}</strong> {entry.actorUsername}: {entry.action}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          ) : null}
         </aside>
 
         <main className={`ems-ehr-content${section.id === "flowchart" ? " has-flow-bar" : ""}`}>
