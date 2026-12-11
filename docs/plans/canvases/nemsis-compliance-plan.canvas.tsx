@@ -236,7 +236,7 @@ const stages: StageDef[] = [
         fix:
           "Add them to emsForm.ts in the right ESO-style tab, keyed by element ID. Software and agency elements (eRecord, eResponse.01/02) fill automatically.",
         who: "Agent",
-        done: "Coverage report shows no MISSING rows for EMS-1 to EMS-5. Built 2026-12-10: EMS now 396 used, 380 on the chart, 16 filled automatically, 0 missing (docs/ems/pretest-coverage.md). New Outcome tab, repeating cards (other agencies, devices, labs with images, protocols, crew safety, attachments, hospital procedures), list inputs, file attach (250 KB), and a dictionary built from the local XSDs. Click test pending.",
+        done: "Coverage report shows no MISSING rows for EMS-1 to EMS-5. Built 2026-12-10: EMS now 396 used, 380 on the chart, 16 filled automatically, 0 missing (docs/ems/pretest-coverage.md). New Outcome tab, repeating cards (other agencies, devices, labs with images, protocols, crew safety, attachments, hospital procedures), list inputs, file attach (250 KB), and a dictionary built from the local XSDs. Click-tested OK on staging 2026-12-11.",
       },
       {
         n: "5.2",
@@ -248,7 +248,7 @@ const stages: StageDef[] = [
         fix:
           "When a unit is picked, offer to fill eCrew rows from the people on that apparatus for the chart's date and dispatch time (saved schedule days plus the trade and Kelly-day rules the schedule page uses), with level and license from Personnel Management. Crew stays editable. No schema change expected.",
         who: "Agent; operator reviews on staging",
-        done: "Ambulance 1 on a scheduled day fills the crew with the scheduled people; changing the unit or date asks before replacing. Built 2026-12-10: Personnel table shows a Schedule offer (Use this crew / Replace / Add only people not listed / Keep what I have) and a Fill from Schedule button; nothing fills by itself. Name and level only (license is not on the chart's crew rows). Click test pending.",
+        done: "Ambulance 1 on a scheduled day fills the crew with the scheduled people; changing the unit or date asks before replacing. Built 2026-12-10: Personnel table shows a Schedule offer (Use this crew / Replace / Add only people not listed / Keep what I have) and a Fill from Schedule button; nothing fills by itself. Name and level only (license is not on the chart's crew rows). Click-tested OK on staging 2026-12-11.",
       },
     ],
   },
@@ -260,6 +260,7 @@ const stages: StageDef[] = [
       {
         n: "6.1",
         title: "Test department and comparison script",
+        status: "Next",
         problem: "We need proof that what crews type produces what NEMSIS expects.",
         why: "This is what the TAC web meeting checks.",
         fix:
@@ -278,13 +279,13 @@ const stages: StageDef[] = [
       {
         n: "6b.1",
         title: "Staging department ciems.staging.fireultimate.app",
-        status: "Next",
+        status: "Done",
         problem: "Crescent-Iroquois EMS is its own agency (decided 2026-12-09), not part of cifpdil.",
         why: "IDPH test submissions in Stage 8 must come from agency 6773's own department, with its own DEM data and settings.",
         fix:
           "Create the department with npm run tenant:create (slug ciems), add the staging host on Render and DNS, set EMS agency settings (IDPH agency ID 6773), load the Illinois state data set, enter DEM data. Demo banner stays on.",
         who: "Agent prepares exact steps; operator runs DNS/Render steps",
-        done: "ciems.staging.fireultimate.app signs in and shows its own empty EMS list; no other department's data visible. Prepared 2026-12-10: new script npm run ems:seed-agency fills agency 6773 / system 0746 / name in EMS settings (run after tenant:create; never overwrites without --force). The wildcard CNAME *.staging.fireultimate.app already covers the host. Operator runs the commands (steps in chat and docs/ems/README.md). Illinois state data set load waits for 3.1/3.2.",
+        done: "ciems.staging.fireultimate.app signs in and shows its own empty EMS list; no other department's data visible. Completed and click-tested OK on staging 2026-12-11 (agency 6773, system 0746 via npm run ems:seed-agency; tenant isolation verified). Illinois state data set load waits for 3.1/3.2.",
       },
       {
         n: "6b.2",
@@ -510,7 +511,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 10, 2026 (America/Chicago) — Stage 5 built (5.1 and 5.2) plus follow-ups (Other Agencies list, Role rule, Reperfusion on scale panels); Step 6b.1 prepared (operator runs tenant create); click tests pending. Earlier: Steps 4.1b and 4.2 built: Demographics tab can import vehicles (Apparatus), stations, EMS personnel (name, member ID, level, license) and facilities (Destinations); Check demographics file and Download DEM file buttons; the official DEM-1 test case entered on the screens exports as a file that passes the XSD and national rules. Next: Stage 5 (Step 5.1, Illinois elements first). Earlier: Step 4.1 built (EMS Settings > Demographics tab: all DEM sections from the official XSDs, stored in EmsAgencySettings JSON, no migration; click test pending; vehicle/personnel/facility import from existing modules parked). Next: Step 4.2 (DEM XML). Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
+          Updated Dec 11, 2026 (America/Chicago) — Stage 5 (5.1, 5.2 + follow-ups) and Step 6b.1 (ciems.staging.fireultimate.app) click-tested OK on staging; Next is Stage 6 (6.1). Earlier: Steps 4.1b and 4.2 built: Demographics tab can import vehicles (Apparatus), stations, EMS personnel (name, member ID, level, license) and facilities (Destinations); Check demographics file and Download DEM file buttons; the official DEM-1 test case entered on the screens exports as a file that passes the XSD and national rules. Next: Stage 5 (Step 5.1, Illinois elements first). Earlier: Step 4.1 built (EMS Settings > Demographics tab: all DEM sections from the official XSDs, stored in EmsAgencySettings JSON, no migration; click test pending; vehicle/personnel/facility import from existing modules parked). Next: Step 4.2 (DEM XML). Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
