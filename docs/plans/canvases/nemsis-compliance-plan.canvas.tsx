@@ -327,11 +327,11 @@ const stages: StageDef[] = [
       {
         n: "8.1",
         title: "Submission history table",
-        status: "Next",
+        status: "Done",
         problem: "We must know what was sent, when, and IDPH's answer for every report.",
         why: "Illinois requires at least monthly submission; failures must be retried.",
         fix:
-          "Built 2026-12-11 (approved, Neon backup confirmed): EmsSubmission table (tenant, EMS or DEM, report id/number, file SHA-256, status, attempts, last/next attempt, IDPH tracking number, response code + summary; no XML kept). Migration 20261211150000_add_ems_submission_and_access_log (adds two tables only). Waiting: operator runs migrate deploy on staging, then the staging merge.",
+          "Done 2026-12-11: applied on staging (34 migrations up to date) and click-tested OK. EmsSubmission table (tenant, EMS or DEM, report id/number, file SHA-256, status, attempts, last/next attempt, IDPH tracking number, response code + summary; no XML kept). Migration 20261211150000_add_ems_submission_and_access_log (adds two tables only). Waiting: operator runs migrate deploy on staging, then the staging merge.",
         who: "Agent; operator applies migration",
         done: "Migration applied on staging before the code merge.",
       },
@@ -365,6 +365,7 @@ const stages: StageDef[] = [
     steps: [
       {
         n: "9.1",
+        status: "Updated",
         title: "Vendor agreements (BAAs)",
         problem: "Not started. Patient data will sit with Neon (database), Render (server), and Cloudflare.",
         why: "HIPAA requires a BAA with every vendor that stores or handles patient data.",
@@ -375,17 +376,18 @@ const stages: StageDef[] = [
       },
       {
         n: "9.2",
-        status: "Updated",
+        status: "Done",
         title: "Who-viewed-what log and session timeout",
         problem: "No record of who opened each patient chart; shared station computers stay signed in.",
         why: "HIPAA access logging and safeguards.",
         fix:
-          "Built 2026-12-11 (approved): EmsAccessLog row on chart open (view), NEMSIS file download (export), Check (check) and each chart a patient search returns (patient search). Reviewers see 'Who opened this chart' under Change history. A failed log write never blocks the chart. EMS pages (/reporting/ems) sign out after 15 minutes without keyboard, mouse or touch input in any app tab. Same migration as 8.1.",
+          "Done 2026-12-11, click-tested OK on staging: EmsAccessLog row on chart open (view), NEMSIS file download (export), Check (check) and each chart a patient search returns (patient search). Reviewers see 'Who opened this chart' under Change history. A failed log write never blocks the chart. EMS pages (/reporting/ems) sign out after 15 minutes without keyboard, mouse or touch input in any app tab. Same migration as 8.1.",
         who: "Agent; operator applies migration",
         done: "Reviewer can see the access history for a chart on staging.",
       },
       {
         n: "9.3",
+        status: "Next",
         title: "Data handling review",
         problem: "Charts can hold SSN (ePatient.12), signatures, and other sensitive data.",
         why: "Minimum necessary, encryption, and no patient data in texts, emails, or logs.",
@@ -453,7 +455,7 @@ const decided = [
 ];
 
 const stillOpen = [
-  ["Migration on staging", "20261211150000_add_ems_submission_and_access_log is committed on NEMSIS/compliance. Operator runs prisma migrate deploy on staging Neon; then the agent merges to staging."],
+  ["Migration on staging (2026-12-11)", "20261211150000_add_ems_submission_and_access_log applied on staging Neon by the operator; migrate status reports 34 migrations, up to date. Staging code includes 8.1 + 9.2."],
   ["IDPH details", "Draft reply to Kelly in docs/ems/correspondence.md (operator sends): go-live likely January, not signed yet; confirm TAC not required; 3.5.1 .sch file; Illinois StateDataSet XML; web service + test endpoint; System Number 0746 and eResponse.13 format."],
   ["NEMSIS login", "Account details sent to NEMSIS 2026-12-10; waiting for VSA + Okta accounts. VSA credentials go in server environment only."],
   ["Crescent-Iroquois commitment", "Not signed yet (2026-12-10). Go-live date drives when to contact Kelly."],
@@ -514,7 +516,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 11, 2026 (America/Chicago) — Steps 8.1 and 9.2 built (EmsSubmission + EmsAccessLog tables, Who opened this chart for reviewers, 15-minute idle sign-out on EMS pages); next: operator applies the migration on staging, then merge and click-test. Earlier: Stage 6.1 Done: DEM-1 and EMS-1..EMS-5 all passed XSD + National + Pretest Schematron with 0 errors on ciems.staging.fireultimate.app (all 4 fail files rejected); optional TAC XML attributes parked for Stage 7; EMS_TEST_IMPORT_SLUGS=ciems stays on staging Render until closer to go-live. Next is Stage 8 (8.1 EmsSubmission table) alongside Stage 9 (HIPAA BAAs + EmsAccessLog). Earlier: Stage 5 (5.1, 5.2 + follow-ups) and Step 6b.1 (ciems.staging.fireultimate.app) click-tested OK on staging. Earlier: Steps 4.1b and 4.2 built: Demographics tab can import vehicles (Apparatus), stations, EMS personnel (name, member ID, level, license) and facilities (Destinations); Check demographics file and Download DEM file buttons; the official DEM-1 test case entered on the screens exports as a file that passes the XSD and national rules. Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. Stage 7 optional for Illinois. Branch NEMSIS/compliance.
+          Updated Dec 11, 2026 (America/Chicago) — Steps 8.1 and 9.2 Done (migration applied on staging, click checks passed); Next is 9.3 data handling review (agent) while 9.1 BAAs (Render) and 8.2 (waits for Kelly credentials) continue. Earlier: steps 8.1 and 9.2 built (EmsSubmission + EmsAccessLog tables, Who opened this chart for reviewers, 15-minute idle sign-out on EMS pages); next: operator applies the migration on staging, then merge and click-test. Earlier: Stage 6.1 Done: DEM-1 and EMS-1..EMS-5 all passed XSD + National + Pretest Schematron with 0 errors on ciems.staging.fireultimate.app (all 4 fail files rejected); optional TAC XML attributes parked for Stage 7; EMS_TEST_IMPORT_SLUGS=ciems stays on staging Render until closer to go-live. Next is Stage 8 (8.1 EmsSubmission table) alongside Stage 9 (HIPAA BAAs + EmsAccessLog). Earlier: Stage 5 (5.1, 5.2 + follow-ups) and Step 6b.1 (ciems.staging.fireultimate.app) click-tested OK on staging. Earlier: Steps 4.1b and 4.2 built: Demographics tab can import vehicles (Apparatus), stations, EMS personnel (name, member ID, level, license) and facilities (Destinations); Check demographics file and Download DEM file buttons; the official DEM-1 test case entered on the screens exports as a file that passes the XSD and national rules. Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. Stage 7 optional for Illinois. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
