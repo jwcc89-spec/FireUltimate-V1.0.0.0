@@ -55,6 +55,13 @@ export interface EmsChange {
   createdAt: string;
 }
 
+export interface EmsAccessEntry {
+  id: string;
+  action: string;
+  actorUsername: string;
+  createdAt: string;
+}
+
 export interface EmsListItem {
   id: string;
   listKey: string;
@@ -114,6 +121,7 @@ export const updateEmsReport = (
 ) => apiJson<EmsReportDetail>(reportUrl(id), send("PATCH", input));
 export const deleteEmsReport = (id: string) => apiJson<null>(reportUrl(id), send("DELETE"));
 export const getEmsReportHistory = (id: string) => apiJson<EmsChange[]>(`${reportUrl(id)}/history`);
+export const getEmsReportAccess = (id: string) => apiJson<EmsAccessEntry[]>(`${reportUrl(id)}/access`);
 /** Sends the save even while the page is closing; the result is not read. */
 export function saveEmsReportOnLeave(id: string, input: { payload: EmsPayload; summary?: EmsReportSummaryInput; expectedUpdatedAt?: string }) {
   void fetch(reportUrl(id), {

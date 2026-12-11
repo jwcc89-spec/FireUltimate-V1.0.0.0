@@ -332,6 +332,24 @@ async function logChange(prisma, tenantId, reportId, request, actor, fieldNames)
   });
 }
 
+/** HIPAA access log. A failed write is reported on the server but never blocks the chart. */
+async function logAccess(prisma, tenantId, request, action, row = null) {
+  try {
+    await prisma.emsAccessLog.create({
+      data: {
+        tenantId,
+        reportId: row?.id ?? null,
+        reportNumber: row?.reportNumber ?? "",
+        action,
+        actorUserId: request.auth?.userId ?? null,
+        actorUsername: text(actorOf(request), 120) || "unknown",
+      },
+    });
+  } catch (error) {
+    console.error(`EMS access log write failed (${action}):`, error instanceof Error ? error.message : error);
+  }
+}
+
 function serializeComment(row) {
   return { id: row.id, body: row.body, authorName: row.authorName, createdAt: row.createdAt.toISOString() };
 }
@@ -538,9 +556,43 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
         response.status(404).json({ ok: false, message: "EMS report not found." });
         return;
       }
+      await logAccess(prisma, tenantId, request, "view", row);
       response.json({ ok: true, data: serializeDetail(row) });
     } catch (error) {
       sendError(response, error, "Could not load the EMS report.");
+    }
+  });
+
+  /** Who opened or exported this chart. Reviewers only; reading this list is not itself logged. */
+  app.get("/api/ems/reports/:id/access", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await canReview(prisma, request))) {
+        response.status(403).json({ ok: false, message: "Only a reviewer (admin) can see who opened this chart." });
+        return;
+      }
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const entries = await prisma.emsAccessLog.findMany({
+        where: { tenantId, reportId: row.id },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      });
+      response.json({
+        ok: true,
+        data: entries.map((entry) => ({
+          id: entry.id,
+          action: entry.action,
+          actorUsername: entry.actorUsername,
+          createdAt: entry.createdAt.toISOString(),
+        })),
+      });
+    } catch (error) {
+      sendError(response, error, "Could not load the access history.");
     }
   });
 
@@ -786,8 +838,11 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
           if (str(payload["ePatient.17"]) !== birthDate) return false;
           return !firstName || str(row.patientFirstName).toLowerCase().startsWith(firstName);
         })
-        .slice(0, 10)
-        .map(({ row, payload }) => ({
+        .slice(0, 10);
+      for (const { row } of data) await logAccess(prisma, tenantId, request, "patient search", row);
+      response.json({
+        ok: true,
+        data: data.map(({ row, payload }) => ({
           reportId: row.id,
           reportNumber: row.reportNumber,
           serviceDate: row.serviceDate,
@@ -796,8 +851,8 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
               ([key]) => key.startsWith("ePatient.") || key.startsWith("eHistory.") || key === "eExam.01",
             ),
           ),
-        }));
-      response.json({ ok: true, data });
+        })),
+      });
     } catch (error) {
       sendError(response, error, "Could not search patient records.");
     }
@@ -886,6 +941,7 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
       }
       const settings = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
       const xml = buildNemsisXml(row, payloadOf(row), cleanSettings(detailsOf(settings)));
+      await logAccess(prisma, tenantId, request, "export", row);
       const fileName = `NEMSIS-${String(row.reportNumber).replace(/[^A-Za-z0-9-]/g, "")}.xml`;
       response.setHeader("Content-Type", "application/xml; charset=utf-8");
       response.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
@@ -908,6 +964,7 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
       const settings = cleanSettings(detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } })));
       const payload = payloadOf(row);
       const xml = buildNemsisXml(row, payload, settings);
+      await logAccess(prisma, tenantId, request, "check", row);
       const result = await validateNemsisXml(xml, { dataset: "EMS", illinois: true });
       const issues = [...illinoisProblems(payload, settings), ...cityProblems(payload, settings), ...result.issues];
       const counts = { error: 0, warning: 0, info: 0 };
