@@ -15,5 +15,9 @@ Branch: `feature/demo-modules` · No schema / migration / auth.
 5. **Open time on an extra seat** shows `--` instead of `OPEN` (OT pieces still show `HIRE`).
 6. **Red day-block background** (`personnel-schedule-day-block-invalid`) ignored approved out-of-rank placements; seats held only by approved OOR people are now left out of that check. Empty or unapproved under-qualified required seats still turn it red.
 
+## Round 3 (operator: round 2 passed)
+7. **Open Kelly slot = Comp Time everywhere.** Clicking an empty Kelly slot on the calendar, or dropping a person (from the list or from a seat) on an empty Kelly slot in the day block, opens the same Comp Time prompt as an open K in the year view (person, 24-hour start/end) and saves through `yearViewEditor.addCompTime`. Page state `kellyCtPrompt`; modal prop `onPromptKellyCompTime`. `normalizeTimeText` moved to `src/compTime.ts`.
+8. **Fallback `HIRE / HIRE`.** When everyone on the shift is placed and a required seat is empty, the placeholder pieces now render as `HIRE` (hire styling) when Allow scheduled overtime is on; still `OPEN` when it is off.
+
 ## Open
 - CT (`seatsForPerson`) still refuses people in extra seats ("cannot be split"). Ask operator whether CT should split extra seats now.

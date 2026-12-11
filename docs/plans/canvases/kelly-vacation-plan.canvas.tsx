@@ -159,7 +159,7 @@ const stages: StageDef[] = [
         status: "Updated",
         problem: "Non-OT segmented apparatus seats duplicated in Info (e.g., HEIA: 7P-7A); seat times showed 19:00-07:00 instead of compact 7p-7a / 1030 / 1930; right-side green status read unsegmented slots instead of total covered hours (so 12h+12h was not green and removing someone from a segment left them green); additional non-required apparatus seats could not be segmented; assigning someone from an unsegmented seat into a partial segment required manual unassign/segment.",
         why: "Shift commanders need clean compact seats, accurate 24-hour coverage indicators, and fast one-click auto-segmenting.",
-        fix: "BUILT 2026-12-11 (no schema, no migration, no auth change). Info dedup, compact clock, and 24h green tracking passed click check. 3 follow-up fixes BUILT 2026-12-11: (1) setSegmentsForSlot uses a functional state update, so auto-segment keeps the person on 19:00-07:00 of their original seat; (2) the day block shows segments on extra (non-required) apparatus seats once the checkbox is ticked; (3) auto-segment into a seat the person is under-qualified for shows the normal 'Place in seat' prompt first, and the original seat is split only after they are placed (cancel leaves everything as it was). Round 2: an extra seat stays visible on the calendar while anyone holds it (including only in a timed piece); open time on an extra seat shows '--'; the light red day-block background no longer counts approved out-of-rank placements as a gap.",
+        fix: "BUILT 2026-12-11 (no schema, no migration, no auth change). Info dedup, compact clock, and 24h green tracking passed click check. 3 follow-up fixes BUILT 2026-12-11: (1) setSegmentsForSlot uses a functional state update, so auto-segment keeps the person on 19:00-07:00 of their original seat; (2) the day block shows segments on extra (non-required) apparatus seats once the checkbox is ticked; (3) auto-segment into a seat the person is under-qualified for shows the normal 'Place in seat' prompt first, and the original seat is split only after they are placed (cancel leaves everything as it was). Round 2: an extra seat stays visible on the calendar while anyone holds it (including only in a timed piece); open time on an extra seat shows '--'; the light red day-block background no longer counts approved out-of-rank placements as a gap. Round 3: clicking an open Kelly slot on the calendar or dropping someone on one in the day block opens the same Comp Time prompt as the year view; empty required seats show HIRE / HIRE when scheduled overtime is allowed (OPEN / OPEN when it is not).",
         who: "Agent",
         done: "Operator re-check of the 3 follow-up fixes on kankakee staging.",
       },
@@ -192,11 +192,13 @@ const decided = [
   ["2026-12-11", "Removing a vacation", "Leaves the seat open for now; a refill rule may come later."],
   ["2026-12-11", "Kelly slot with CT", "Split into pieces; someone else can take the remainder with CT. The CT person counts as CT for those hours and on duty for the rest."],
   ["2026-12-11", "Seat conflicts", "Never two overlapping seats. Block on: same seat overlap, another apparatus seat, Kelly/Vacation/Sick or other Apparatus override row, pending trade. Message: '[user] already on [apparatus], remove or segment first'."],
+  ["2026-12-11", "Filling an open Kelly slot", "Always Comp Time. Calendar click and day block drop open the same prompt as an open K in the year view."],
+  ["2026-12-11", "Empty required seat when everyone is placed", "Shows HIRE / HIRE when Allow scheduled overtime is on; OPEN / OPEN when it is off."],
   ["2026-12-11", "Staging reset", "Superadmin-only, staging hosts only, all dates. Clears trades, override requests, and every saved schedule day; seats rebuild from Schedule Settings > Personnel and the Kelly rotation."],
 ];
 
 const stillOpen = [
-  ["3.5 follow-up re-check", "Auto-segment and extra-seat segmenting passed 2026-12-11. Re-check round 2: extra seat stays visible, '--' on open extra time, red background on June 4."],
+  ["3.5 follow-up re-check", "Rounds 1 and 2 passed 2026-12-11. Re-check round 3: Comp Time prompt from an open Kelly slot (calendar click, day block drop) and HIRE / HIRE fallback."],
   ["CT on extra seats", "Comp time still refuses a person sitting in an extra (non-required) seat. Now that extra seats can be segmented, should CT split them too?"],
   ["Hours reporting", "CT start/end is stored; any hours report that should count it is later work."],
 ];

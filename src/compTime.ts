@@ -36,6 +36,13 @@ export function isTime24h(value: string): boolean {
   return TIME_24H.test(String(value ?? "").trim());
 }
 
+/** "0700" or "7:00" becomes "07:00". Anything else is returned as typed. */
+export function normalizeTimeText(value: string): string {
+  const text = value.trim();
+  const compact = /^(\d{1,2}):?(\d{2})$/.exec(text);
+  return compact ? `${compact[1]!.padStart(2, "0")}:${compact[2]}` : text;
+}
+
 function timeToMinutes(value: string): number {
   const [hours, minutes] = String(value).trim().split(":");
   return Number(hours) * 60 + Number(minutes);

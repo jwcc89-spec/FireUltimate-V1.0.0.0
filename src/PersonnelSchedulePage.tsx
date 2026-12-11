@@ -70,6 +70,8 @@ import {
   addVacation,
   compTimeInterval,
   compTimeSegmentForName,
+  isTime24h,
+  normalizeTimeText,
   removeCompTime,
   removeVacation,
   type CompTimeSeat,
@@ -403,6 +405,14 @@ export function PersonnelSchedulePage({
     unitId: string;
     slotIndex: number;
     apparatus: string;
+  } | null>(null);
+  /** Comp Time prompt for an open Kelly slot picked on the calendar or in the day block. */
+  const [kellyCtPrompt, setKellyCtPrompt] = useState<{
+    dateKey: string;
+    name: string;
+    start: string;
+    end: string;
+    error: string;
   } | null>(null);
   const [populateDialog, setPopulateDialog] = useState<{
     startDateKey: string;
@@ -1214,6 +1224,46 @@ export function PersonnelSchedulePage({
         };
       })()
     : undefined;
+  /** Anyone put in an open Kelly slot is on Comp Time, so they go through the same prompt as an open K in the year view. */
+  const openKellyCtPrompt = yearViewEditor
+    ? (dateKey: string, name = "") =>
+        setKellyCtPrompt({ dateKey, name, start: yearViewEditor.defaultStart, end: "", error: "" })
+    : undefined;
+  const kellyCtPeople = (dateKey: string): string[] => {
+    if (!yearViewEditor) return [];
+    const taken = new Set(
+      ["support-kelly-day", "support-vacation"].flatMap((unitId) =>
+        getAssignmentsForDay(
+          dateKey,
+          unitId,
+          scheduleRows.find((row) => row.unitId === unitId)?.slotCount ?? 0,
+          true,
+        ).flatMap((value) =>
+          parseAssignedNames(value).map((entry) => entry.trim().toLowerCase()),
+        ),
+      ),
+    );
+    return yearViewEditor.peopleOnDate(dateKey).filter((name) => !taken.has(name.trim().toLowerCase()));
+  };
+  const submitKellyCtPrompt = () => {
+    if (!kellyCtPrompt || !yearViewEditor) return;
+    if (!kellyCtPrompt.name) {
+      setKellyCtPrompt({ ...kellyCtPrompt, error: "Pick a person." });
+      return;
+    }
+    const start = normalizeTimeText(kellyCtPrompt.start);
+    const end = normalizeTimeText(kellyCtPrompt.end);
+    if (!isTime24h(start) || !isTime24h(end)) {
+      setKellyCtPrompt({ ...kellyCtPrompt, error: "Enter both times in 24-hour format, such as 07:00 and 19:00." });
+      return;
+    }
+    const message = yearViewEditor.addCompTime(kellyCtPrompt.dateKey, kellyCtPrompt.name, start, end);
+    if (message) {
+      setKellyCtPrompt({ ...kellyCtPrompt, error: message });
+      return;
+    }
+    setKellyCtPrompt(null);
+  };
 
   const overtimeSplitCount = useMemo(() => {
     const slotLength = Math.max(
@@ -4167,6 +4217,10 @@ export function PersonnelSchedulePage({
                                     openScheduleNotice("You can only add yourself to an open seat.");
                                     return;
                                   }
+                                  if (row.unitId === "support-kelly-day" && !name.trim() && openKellyCtPrompt) {
+                                    openKellyCtPrompt(dateKey);
+                                    return;
+                                  }
                                   setActiveInlineSlot({
                                     dateKey,
                                     unitId: row.unitId,
@@ -4246,7 +4300,9 @@ export function PersonnelSchedulePage({
                                           startMinutes: 0,
                                           endMinutes: 0,
                                           source: "manual" as const,
-                                          overtime: false,
+                                          overtime:
+                                            shouldShowFallbackHire &&
+                                            departmentData.allowScheduledOvertime !== false,
                                         }))
                                     ).map((seg, nameIndex) => {
                                       const entry = seg.personnelName;
@@ -4583,11 +4639,80 @@ export function PersonnelSchedulePage({
           collapseSegmentModeToSingleSlot={collapseSegmentModeToSingleSlot}
           onAddKellyCompTime={yearViewEditor?.addCompTimeAt}
           onRemoveKellyCompTime={yearViewEditor?.removeCompTime}
+          onPromptKellyCompTime={
+            openKellyCtPrompt ? (name) => openKellyCtPrompt(editDayBlock.dateKey, name) : undefined
+          }
           onClose={() => {
             normalizeDayAssignmentsForRequirements(editDayBlock.dateKey);
             setEditDayBlock(null);
           }}
         />
+      ) : null}
+      {kellyCtPrompt && yearViewEditor ? (
+        <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-labelledby="kelly-ct-title">
+          <div className="schedule-notice kelly-year-edit-dialog">
+            <p id="kelly-ct-title">
+              <strong>Comp time</strong> ({effectiveShift}, {kellyCtPrompt.dateKey})
+            </p>
+            <p className="field-hint">An open Kelly slot can only be filled with comp time.</p>
+            <label>
+              Person
+              <select
+                className="department-select-box"
+                value={kellyCtPrompt.name}
+                onChange={(event) => setKellyCtPrompt({ ...kellyCtPrompt, name: event.target.value, error: "" })}
+              >
+                <option value="">Select personnel</option>
+                {(() => {
+                  const people = kellyCtPeople(kellyCtPrompt.dateKey);
+                  if (kellyCtPrompt.name && !people.includes(kellyCtPrompt.name)) people.unshift(kellyCtPrompt.name);
+                  return people.map((personName) => (
+                    <option key={`kelly-ct-person-${personName}`} value={personName}>
+                      {personName}
+                    </option>
+                  ));
+                })()}
+              </select>
+            </label>
+            <div className="kelly-year-edit-times">
+              <label>
+                Start (24-hour)
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="07:00"
+                  maxLength={5}
+                  value={kellyCtPrompt.start}
+                  onChange={(event) => setKellyCtPrompt({ ...kellyCtPrompt, start: event.target.value, error: "" })}
+                />
+              </label>
+              <label>
+                End (24-hour)
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="19:00"
+                  maxLength={5}
+                  value={kellyCtPrompt.end}
+                  onChange={(event) => setKellyCtPrompt({ ...kellyCtPrompt, end: event.target.value, error: "" })}
+                />
+              </label>
+            </div>
+            <p className="field-hint">
+              They come off the schedule for those hours and stay in their seat for the rest of the shift. An end
+              earlier than the start runs into the next morning.
+            </p>
+            {kellyCtPrompt.error ? <p className="field-error">{kellyCtPrompt.error}</p> : null}
+            <div className="schedule-notice-actions">
+              <button type="button" className="secondary-button compact-button" onClick={() => setKellyCtPrompt(null)}>
+                Cancel
+              </button>
+              <button type="button" className="primary-button compact-button" onClick={submitKellyCtPrompt}>
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
       {yearViewOpen ? (
         <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-labelledby="kelly-year-title">

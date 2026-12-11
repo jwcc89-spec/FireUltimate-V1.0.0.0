@@ -20,7 +20,7 @@ import {
   type ScheduleAssignments,
   type ScheduleSlotSegments,
 } from "./scheduleStorage";
-import { compTimeSegmentForName, isTime24h } from "./compTime";
+import { compTimeSegmentForName, isTime24h, normalizeTimeText } from "./compTime";
 
 type YearViewShiftEntry = ScheduleShiftEntryLike & { shiftType: string };
 
@@ -63,13 +63,6 @@ type YearDialog =
   | { kind: "ct-remove"; dateKey: string; header: string; name: string; label: string }
   | { kind: "vac-add"; dateKey: string; header: string; taken: string[] }
   | { kind: "vac-remove"; dateKey: string; header: string; name: string };
-
-/** "0700" or "7:00" becomes "07:00". Anything else is returned as typed. */
-function normalizeTimeText(value: string): string {
-  const text = value.trim();
-  const compact = /^(\d{1,2}):?(\d{2})$/.exec(text);
-  return compact ? `${compact[1]!.padStart(2, "0")}:${compact[2]}` : text;
-}
 
 const MONTH_LABELS = [
   "January",
