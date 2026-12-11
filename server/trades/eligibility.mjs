@@ -470,6 +470,27 @@ export function readTradeDepartment(payload) {
   };
 }
 
+const HOURS_TRADE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const HOURS_TRADE_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Checks the date and time fields of an hours trade (member request or admin entry).
+ * Returns the message to show, or "" when the fields are fine.
+ */
+export function hoursTradeFieldError({ tradeDate, startTime, endTime, fullShift, paybackRequired, paybackDate }) {
+  if (!HOURS_TRADE_DATE_PATTERN.test(tradeDate)) return "Enter your assigned date.";
+  if (!HOURS_TRADE_TIME_PATTERN.test(startTime) || !HOURS_TRADE_TIME_PATTERN.test(endTime)) {
+    return "Enter start and end times in 24-hour format (HH:MM).";
+  }
+  if (startTime === endTime && fullShift !== true) {
+    return "Start and end times must differ. Check 24 hour to trade the whole shift.";
+  }
+  if (paybackRequired && !HOURS_TRADE_DATE_PATTERN.test(paybackDate)) {
+    return "Payback is required, so enter the date you work instead.";
+  }
+  return "";
+}
+
 export function tradeRequestBlockReasonFromStored({
   payload,
   rows,

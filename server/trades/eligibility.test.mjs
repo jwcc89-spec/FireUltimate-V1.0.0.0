@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { tradeRequestBlockReason, tradeRequestBlockReasonFromStored } from "./eligibility.mjs";
+import {
+  hoursTradeFieldError,
+  tradeRequestBlockReason,
+  tradeRequestBlockReasonFromStored,
+} from "./eligibility.mjs";
+
+test("hoursTradeFieldError accepts a normal hours trade and explains bad fields", () => {
+  const good = { tradeDate: "2027-01-05", startTime: "08:00", endTime: "10:00", fullShift: false, paybackRequired: false, paybackDate: "" };
+  assert.equal(hoursTradeFieldError(good), "");
+  assert.equal(hoursTradeFieldError({ ...good, tradeDate: "01/05/2027" }), "Enter your assigned date.");
+  assert.match(hoursTradeFieldError({ ...good, endTime: "25:00" }), /24-hour/);
+  assert.match(hoursTradeFieldError({ ...good, endTime: "08:00" }), /must differ/);
+  // Whole-shift trades store the same start and end time on purpose.
+  assert.equal(hoursTradeFieldError({ ...good, endTime: "08:00", fullShift: true }), "");
+  assert.match(hoursTradeFieldError({ ...good, paybackRequired: true }), /Payback is required/);
+  assert.equal(hoursTradeFieldError({ ...good, paybackRequired: true, paybackDate: "2027-01-06" }), "");
+});
 
 const shiftEntries = [{ shiftType: "8a-8p", startTime: "08:00", shiftDuration: 12 }];
 const qualificationOrder = ["Paramedic", "EMT"];
