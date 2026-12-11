@@ -56,7 +56,7 @@ function cleanGroupDraft(body, { partial = false } = {}) {
   return draft;
 }
 
-async function fullNameMap(prisma, tenantId) {
+export async function fullNameMap(prisma, tenantId) {
   const details = await prisma.departmentDetails.findUnique({ where: { tenantId }, select: { payloadJson: true } });
   const names = details?.payloadJson?.userFullNames;
   const map = {};
@@ -70,7 +70,7 @@ async function fullNameMap(prisma, tenantId) {
   return map;
 }
 
-function fullNameFor(nameMap, username) {
+export function fullNameFor(nameMap, username) {
   const key = String(username ?? "").trim().toLowerCase();
   return nameMap[key] || text(username, 200);
 }

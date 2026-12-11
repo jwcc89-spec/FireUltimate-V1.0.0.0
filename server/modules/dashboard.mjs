@@ -22,6 +22,7 @@ export const DASHBOARD_WIDGETS = [
   "map",
   "quickLinks",
   "dtbs",
+  "messages",
 ];
 
 /** The grid is 12 columns wide. Rows grow downward as needed. */

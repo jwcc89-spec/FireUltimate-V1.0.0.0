@@ -14175,6 +14175,71 @@ body.ems-ehr-open .page-content {
   overflow-y: auto;
 }
 .notification-item { text-align: left; }
+
+/* Messaging (Stage 10) */
+.submenu-unread-badge {
+  display: inline-block;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.68rem;
+  line-height: 16px;
+  text-align: center;
+  vertical-align: middle;
+}
+.messaging-new-dialog { width: min(560px, 94vw); }
+.messaging-recipient-list {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+}
+.messaging-recipient {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+}
+.messaging-recipient small { margin-left: auto; }
+.messaging-thread { display: flex; flex-direction: column; gap: 0.5rem; }
+.messaging-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 0.5rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+.messaging-message {
+  align-self: flex-start;
+  max-width: 80%;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+.messaging-message-mine {
+  align-self: flex-end;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+.messaging-message-meta {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+.messaging-message-meta strong { color: #0f172a; }
+.messaging-message-body { margin: 0.2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.messaging-reply textarea { width: 100%; }
 .notification-unread { background: #eff6ff; }
 .notification-body { display: block; white-space: pre-line; color: #64748b; }
 .notification-empty { padding: 0.5rem 0.75rem; }
@@ -14692,3 +14757,11 @@ body.ems-ehr-open .page-content {
 .ems-schedule-offer ul { margin: 0; padding-left: 1.1rem; }
 .ems-schedule-offer-actions,
 .ems-schedule-check { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.4rem; }
+.dashboard-messages-widget {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+.dashboard-messages-widget strong { font-size: 1.8rem; }

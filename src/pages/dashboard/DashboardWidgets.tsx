@@ -8,6 +8,7 @@ import { getIncidentList } from "../../api/incidents";
 import { getPoliciesHome, policyLabel } from "../../api/policies";
 import { DASHBOARD_PRIORITY_LINKS, getIncidentDisplayNumber, type IncidentCallSummary } from "../../appData";
 import { CallMap } from "../displays/CallMap";
+import { useUnreadMessages } from "../messaging/useUnreadMessages";
 import { errorText, formatDateKey, todayKey } from "../maintenance/maintenanceUtils";
 
 const REFRESH_MS = 60_000;
@@ -514,6 +515,20 @@ function CalendarWidget({ canManageEvents }: { canManageEvents: boolean }) {
   );
 }
 
+function MessagesWidget() {
+  const { unread, conversations } = useUnreadMessages();
+  return (
+    <Link to="/messaging/view-messages" className="dashboard-messages-widget">
+      <strong className={unread > 0 ? "tone tone-critical" : ""}>{unread}</strong>
+      <small>
+        {unread === 0
+          ? "No unread messages."
+          : `unread in ${conversations} conversation${conversations === 1 ? "" : "s"}`}
+      </small>
+    </Link>
+  );
+}
+
 function QuickLinksWidget() {
   return (
     <ul className="dashboard-list">
@@ -565,6 +580,8 @@ export function DashboardWidgetBody({
       return <QuickLinksWidget />;
     case "dtbs":
       return <DtbsWidget />;
+    case "messages":
+      return <MessagesWidget />;
     default:
       return null;
   }

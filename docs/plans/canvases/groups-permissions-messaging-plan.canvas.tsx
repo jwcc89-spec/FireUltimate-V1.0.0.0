@@ -132,8 +132,8 @@ const stages: StageDef[] = [
       { n: "10", title: "Group conversations", status: "Next",
         problem: "Messaging > View/Create Messages are placeholders.",
         why: "Members need to message a whole group, and everyone sees the replies.",
-        fix: "Migration 20261206100000_add_conversations (Conversation, ConversationGroup, ConversationParticipant, ConversationMessage). Group conversations follow live membership. Routes in server/modules/messages.mjs; picking groups needs messages.send.group (default subadmin); anyone can message individual people. Inbox + thread page, New Message dialog, unread counts in the menu and the dashboard Unread Messages widget, 30 s refresh. Each message calls notifyEvent('message.new').",
-        files: ["prisma/schema.prisma + migration", "server/modules/messages.mjs + test (new)", "src/pages/messaging/MessagesPage.tsx, NewMessageDialog.tsx (new)", "src/appData.ts (isBuilt)", "dashboard Unread Messages widget"],
+        fix: "Built Dec 11 (waiting for staging migration + click check). Migration renamed 20261211180000_add_conversations so it sorts after the Dec 9-11 migrations; same approved tables, additive only. A conversation goes to groups OR people (not both): group conversations = live group members + the starter (participant rows are read markers only); people conversations = participant rows. Routes /api/messages/* check page.viewMessages.view / page.createMessage.view in the route; messages.send.group (new key, subadmin) gates picking groups. message.new is live and goes only to conversation members (sender excluded), link /messaging/view-messages?conversation=<id>. Unread badge on View Messages + 'Unread Messages' dashboard widget (add it from the widget list) share one 30 s poll. Original plan: Migration 20261206100000_add_conversations (Conversation, ConversationGroup, ConversationParticipant, ConversationMessage). Group conversations follow live membership. Routes in server/modules/messages.mjs; picking groups needs messages.send.group (default subadmin); anyone can message individual people. Inbox + thread page, New Message dialog, unread counts in the menu and the dashboard Unread Messages widget, 30 s refresh. Each message calls notifyEvent('message.new').",
+        files: ["prisma/schema.prisma + migrations/20261211180000_add_conversations", "server/modules/messages.mjs + messages.test.mjs (new)", "server/auth/accessCatalog.mjs (messages.send.group), server/notifications/events.mjs (message.new live)", "src/pages/messaging/MessagesPage.tsx, NewMessageDialog.tsx, useUnreadMessages.ts, UnreadMessagesBadge.tsx, messagingUtils.ts (new)", "src/api/messages.ts (new), src/App.tsx (routes + badge), src/appData.ts (isBuilt)", "dashboard 'messages' widget (dashboard.mjs, widgetCatalog.ts, DashboardWidgets.tsx)"],
         who: "Agent.",
         agent: "Grok or Sonnet",
         done: "A subadmin starts a Maintenance group conversation, Tim replies, every member sees both." },
@@ -183,8 +183,8 @@ const tables: string[][] = [
   ["20261202100000_add_personnel_details", "PersonnelDetails", "Stage 1"],
   ["20261203100000_add_groups_access", "Group, GroupMember, AccessGrant", "Stage 2"],
   ["20261207220000_add_notifications", "NotificationRule, NotificationRuleTarget, NotificationPreference, NotificationSettings, Notification, OutboundMessage", "Stage 7"],
-  ["20261205100000_add_messaging_settings", "TenantMessagingSettings, PhoneVerification", "Stage 8"],
-  ["20261206100000_add_conversations", "Conversation, ConversationGroup, ConversationParticipant, ConversationMessage", "Stage 10"],
+  ["20261209100000_add_messaging_settings", "TenantMessagingSettings, PhoneVerification", "Stage 8"],
+  ["20261211180000_add_conversations", "Conversation, ConversationGroup, ConversationParticipant, ConversationMessage", "Stage 10"],
 ];
 
 const decided: string[][] = [
@@ -231,6 +231,8 @@ const decided: string[][] = [
   ["2026-12-08", "Alerts", "Enabling an alert for a group or person starts that member with In-app, Email and Text on; each person can switch channels off. Person Disabled removes them from the rule (group enable still covers other members)."],
   ["2026-12-08", "Notifications UI", "Admin Notifications matches Access/Restrictions: side nav by area, Groups/People drawer with Enabled/Disabled."],  ["2026-12-10", "Stage 10 schema", "Operator approved the add_conversations schema: Conversation, ConversationGroup, ConversationParticipant (lastReadAt), ConversationMessage, all tenant-scoped. Stage 10 moved to the next session; Kelly Rotation redesign (kelly-vacation-plan) went first."],
   ["2026-12-11", "Stage 10 sequencing", "All Kelly items in kelly-vacation-plan (including 3.5 polish and 3.6 Admin Manual Trade Entry) will be completed before continuing with Stage 10."],
+  ["2026-12-11", "Stage 10 migration name", "Renamed to 20261211180000_add_conversations (same approved tables) so it sorts after migrations already on staging."],
+  ["2026-12-11", "Stage 10 recipients", "A new message goes to groups or to people, not both (the approved schema has no way to tell a named person from a group member's read marker). Group conversations follow live membership plus the starter."],
 ];
 
 const stillOpen: string[][] = [
@@ -240,6 +242,8 @@ const stillOpen: string[][] = [
   ["Text wording and sender name per department", "Stage 8"],
   ["Default monthly text limit (for example 500)", "Stage 8"],
   ["Include the address in incident texts?", "Stage 9"],
+  ["message.new uses the usual channel defaults (bell, email and text all on), so busy threads can send a lot of email/texts once live. Keep, or default message alerts to bell only?", "Stage 10 click check"],
+  ["Allow one message to go to groups and named people together? Needs a small schema addition (a 'named directly' flag on ConversationParticipant).", "Later"],
   ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead? Operator is deciding.", "Backlog"],
 ];
 
@@ -423,7 +427,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Twilio A2P approved and number Registered · Stages 0–9 passed on staging; Stage 10 next when named</Text>
+        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Twilio A2P approved and number Registered · Stages 0–9 passed on staging; Stage 10 built (apply 20261211180000_add_conversations to staging, then merge and click check)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
