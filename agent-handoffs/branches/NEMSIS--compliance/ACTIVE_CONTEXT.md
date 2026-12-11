@@ -12,7 +12,7 @@ Updated: 2026-12-11 (America/Chicago). Stages 0-2, 3.3, 4, 5, 6.1, and 6b.1 (`ci
 - Every `ModuleTable` has a 3-gear Configure Table dialog (show/hide + reorder) and an ESO-style right-side Filters panel (Cancel/Apply; date sections with presets + start/end, then dropdown or text per column). Saved per member + table in `UserTablePreference` (`/api/table-prefs/:tableId`). Columns opt in with `filterType` ("select" | "date" | "none"; default text). EMS Report # and NERIS Onset Date start hidden. First version click-tested OK; ESO-style panel needs a retest.
 
 ## Tip
-- Staging includes this branch through Stage 5 + follow-ups + Step 6b.1 (`ciems.staging.fireultimate.app` live; see `git log origin/submenu/neris-golive-cifpd`).
+- Staging includes this branch through Stage 6.1 (`ciems.staging.fireultimate.app` live; all 6 TAC files `valid=true`, 0 errors; see `git log origin/submenu/neris-golive-cifpd`).
 
 ## Plan and Next
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
