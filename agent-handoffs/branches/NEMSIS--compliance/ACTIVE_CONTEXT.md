@@ -33,7 +33,7 @@ Updated: 2026-12-11 (America/Chicago). Stages 0-2, 3.3, 4, 5, 6.1, and 6b.1 (`ci
 
 ## Open decisions
 - Decided 2026-12-10: per-department settings in `EmsAgencySettings.detailsJson` (no migration); statewide IL lists stay as server data files. Software identity (2.1 follow-up): Creator = legal business name (operator to confirm), Name = FireUltimate, Version = real release number (package.json is 0.0.0).
-- Decided 2026-12-11: EmsSubmission/EmsAccessLog use onDelete Restrict (kept if a department is deleted); 15-min idle sign-out on `/reporting/ems` pages (client side; server session stays 60 min). Still open: BAAs.
+- Decided 2026-12-11: EmsSubmission/EmsAccessLog use onDelete Restrict (kept if a department is deleted); 15-min idle sign-out on `/reporting/ems` pages (client side; server session stays 60 min). BAAs: Neon BAA signed 2026-12-11; Render BAA pending (AWS App Runner / GCP Cloud Run noted as cheaper alternatives); HHS SRA Excel workbook downloaded.
 - Kelly (IDPH) 2026-12-10: no vendor compliance testing required; credentials ~2 weeks before go-live → Stage 7 TAC optional for Illinois. Sent IDPH memo + 3.5.1 rules list (filed in `docs/ems/illinois/`). Draft reply to her in `docs/ems/correspondence.md` (operator sends). Crescent-Iroquois not signed yet.
 - Illinois Fatal rules (built in 3.3): agency ID 6773 in dAgency.01/.02 and eResponse.01; "Illinois EMS System Number" = 0746 in every record. Crescent-Iroquois real IDPH vehicle numbers still unknown (ask the agency; settings accept 2 digits, NT, or 6773 + 2 digits).
 - NEMSIS vendor accounts (VSA + Okta) requested 2026-12-10 as Vendor "Fire Ultimate HQ" / Software "Fire Ultimate"; waiting.
