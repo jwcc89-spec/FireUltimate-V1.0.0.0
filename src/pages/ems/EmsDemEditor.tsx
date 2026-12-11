@@ -41,6 +41,19 @@ function optionsFor(node: DemNode, attribute?: { o?: [string, string][] }): [str
   return null;
 }
 
+/** NEMSIS CodeType values allowed on a medication (dConfiguration.09): RxNorm 9924003 or SNOMED-CT 9924005. */
+const MEDICATION_CODE_TYPE_OPTIONS: [string, string][] = [
+  ["9924003", "RxNorm (9924003)"],
+  ["9924005", "SNOMED-CT (9924005)"],
+];
+
+/** Options for an attribute box. CodeType on a medication is a fixed two-choice list, so it is a dropdown. */
+function attributeOptionsFor(node: { t?: string }, attribute: { n: string; o?: [string, string][] }): [string, string][] | null {
+  if (attribute.o) return attribute.o;
+  if (attribute.n === "CodeType" && node.t === "Medication") return MEDICATION_CODE_TYPE_OPTIONS;
+  return null;
+}
+
 /** A readable problem with a typed value, or "" when it is fine (the XSD and Schematron check again on export). */
 function valueProblem(node: DemNode, value: string): string {
   if (!value) return "";
@@ -144,11 +157,12 @@ function placeholderFor(node: DemNode): string | undefined {
 }
 
 function Entry({ id, node, value, onChange, attribute }: { id: string; node: DemNode; value: string; onChange: (next: string) => void; attribute?: { n: string; o?: [string, string][] } }) {
-  const options = optionsFor(node, attribute);
   if (attribute) {
-    if (options) return <Choice id={id} node={{ ...node, nv: undefined }} options={options} value={value} onChange={onChange} />;
+    const attributeOptions = attributeOptionsFor(node, attribute);
+    if (attributeOptions) return <Choice id={id} node={{ ...node, nv: undefined }} options={attributeOptions} value={value} onChange={onChange} />;
     return <input id={id} type="text" value={value} maxLength={255} placeholder={attribute.n} onChange={(event) => onChange(event.target.value)} />;
   }
+  const options = optionsFor(node);
   if (options) return <Choice id={id} node={node} options={options} value={value} onChange={onChange} />;
   if (node.t === "DateType") return <input id={id} type="date" value={value} min={node.v1} max={node.v2} onChange={(event) => onChange(event.target.value)} />;
   const numeric = node.v1 !== undefined || node.t === "snomed" || node.t === "NationalProviderIdentifier";
