@@ -7,7 +7,13 @@ import {
   parseTimeToMinutes,
   type ScheduleSegment,
 } from "./scheduleStorage";
-import { formatScheduleSegmentToken, qualificationColorHex, visibleAdditionalRowCount } from "./scheduleUtils";
+import {
+  formatScheduleSegmentToken,
+  mergeDynamicHireSegments,
+  qualificationColorHex,
+  visibleAdditionalRowCount,
+} from "./scheduleUtils";
+import { COMP_TIME_SOURCE, KELLY_ROW_ID, compTimeOpenGaps } from "./compTime";
 
 type ModalRowType = "apparatus" | "support";
 type ModalSupportValueMode = "text" | "personnel";
@@ -110,7 +116,21 @@ interface PersonnelScheduleDayBlockModalProps {
     proposedStart: number,
     proposedEnd: number,
   ) => string | null;
-  apparatusOverrideBlockMessage?: (dateKey: string, personName: string) => string | null;
+  apparatusOverrideBlockMessage?: (
+    dateKey: string,
+    personName: string,
+    startMinutes?: number,
+    endMinutes?: number,
+  ) => string | null;
+  /** Comp Time into the open hours of a Kelly slot. Returns an error message, or "" when saved. */
+  onAddKellyCompTime?: (
+    dateKey: string,
+    personName: string,
+    startMinutes: number,
+    endMinutes: number,
+    slotIndex: number,
+  ) => string;
+  onRemoveKellyCompTime?: (dateKey: string, personName: string) => string;
   apparatusSeatQualificationMessage?: (
     unitId: string,
     slotIndex: number,
@@ -177,6 +197,8 @@ export function PersonnelScheduleDayBlockModal({
   apparatusSeatQualificationMessage,
   onScheduleNotice,
   collapseSegmentModeToSingleSlot,
+  onAddKellyCompTime,
+  onRemoveKellyCompTime,
   onClose,
 }: PersonnelScheduleDayBlockModalProps) {
   const [draggedPerson, setDraggedPerson] = useState<string | null>(null);
@@ -350,9 +372,14 @@ export function PersonnelScheduleDayBlockModal({
       const existing = getSegmentsForSlot(dateKey, unitId, slotIndex).filter(
         (segment) => segment.source !== "auto_hire",
       );
-      return existing.length > 0 ? existing : buildDefaultSegments(unitId, slotIndex);
+      if (existing.length === 0) return buildDefaultSegments(unitId, slotIndex);
+      const row = scheduleRows.find((entry) => entry.unitId === unitId);
+      if (row?.rowType !== "apparatus") return existing;
+      // Saved splits keep only the people (Comp Time cuts the person's hours out), so the hours
+      // nobody holds come back as open pieces that can be filled.
+      return mergeDynamicHireSegments(existing, shiftWindowStartMinutes, shiftWindowEndMinutes);
     },
-    [buildDefaultSegments, dateKey, getSegmentsForSlot],
+    [buildDefaultSegments, dateKey, getSegmentsForSlot, scheduleRows, shiftWindowEndMinutes, shiftWindowStartMinutes],
   );
   const updateSegmentCollection = useCallback(
     (
@@ -392,6 +419,24 @@ export function PersonnelScheduleDayBlockModal({
       );
     },
     [updateSegmentCollection],
+  );
+  /** Away rows, pending trades, and other seats are checked for every timed piece, OT included. */
+  const segmentConflictMessage = useCallback(
+    (unitId: string, slotIndex: number, personName: string, start: number, end: number): string | null => {
+      const trimmed = personName.trim();
+      if (!trimmed || trimmed.toUpperCase() === "HIRE") return null;
+      return (
+        apparatusOverrideBlockMessage?.(dateKey, trimmed, start, end) ??
+        assertApparatusTimeOverlap?.(dateKey, trimmed, unitId, slotIndex, start, end) ??
+        null
+      );
+    },
+    [apparatusOverrideBlockMessage, assertApparatusTimeOverlap, dateKey],
+  );
+  /** A clock time before the shift starts belongs to the next morning (02:00 on a 07:00 shift). */
+  const onShiftClock = useCallback(
+    (minutes: number): number => (minutes < shiftWindowStartMinutes ? minutes + 1440 : minutes),
+    [shiftWindowStartMinutes],
   );
   const normalizeTypedTime = useCallback((value: string): string => {
     const raw = value.trim();
@@ -466,6 +511,21 @@ export function PersonnelScheduleDayBlockModal({
       const segmentRows = ensureSegmentRows(unitId, slotIndex);
       const targetSeg = segmentRows.find((s) => s.id === targetSegmentId);
       if (!targetSeg) return;
+      if (supportRowType === "apparatus") {
+        const conflict = segmentConflictMessage(
+          unitId,
+          slotIndex,
+          draggedPerson,
+          targetSeg.startMinutes,
+          targetSeg.endMinutes,
+        );
+        if (conflict) {
+          onScheduleNotice(conflict);
+          setDraggedPerson(null);
+          setDragOverSlot(null);
+          return;
+        }
+      }
       if (supportRowType === "apparatus" && apparatusSeatQualificationMessage) {
         const qualificationMsg = apparatusSeatQualificationMessage(
           unitId,
@@ -481,35 +541,6 @@ export function PersonnelScheduleDayBlockModal({
             placeInSegment: () =>
               assignSegmentPersonnel(unitId, slotIndex, targetSegmentId, personName),
           });
-          setDraggedPerson(null);
-          setDragOverSlot(null);
-          return;
-        }
-      }
-      if (supportRowType === "apparatus" && apparatusOverrideBlockMessage) {
-        const overrideMsg = apparatusOverrideBlockMessage(dateKey, draggedPerson);
-        if (overrideMsg) {
-          onScheduleNotice(overrideMsg);
-          setDraggedPerson(null);
-          setDragOverSlot(null);
-          return;
-        }
-      }
-      if (
-        supportRowType === "apparatus" &&
-        assertApparatusTimeOverlap &&
-        !targetSeg.overtime
-      ) {
-        const msg = assertApparatusTimeOverlap(
-          dateKey,
-          draggedPerson,
-          unitId,
-          slotIndex,
-          targetSeg.startMinutes,
-          targetSeg.endMinutes,
-        );
-        if (msg) {
-          onScheduleNotice(msg);
           setDraggedPerson(null);
           setDragOverSlot(null);
           return;
@@ -546,15 +577,13 @@ export function PersonnelScheduleDayBlockModal({
       setDragOverSlot(null);
     },
     [
-      apparatusOverrideBlockMessage,
       apparatusSeatQualificationMessage,
-      assertApparatusTimeOverlap,
-      dateKey,
       draggedPerson,
       ensureSegmentRows,
       assignSegmentPersonnel,
       onScheduleNotice,
       rebalanceApparatusForSupportSegment,
+      segmentConflictMessage,
     ],
   );
 
@@ -681,7 +710,7 @@ export function PersonnelScheduleDayBlockModal({
                     const nextStart = normalizeTypedTime(event.currentTarget.value);
                     if (!nextStart) return;
                     updateSegmentLayoutDraft(seg.id, {
-                      startMinutes: clampDayMinutes(parseTimeToMinutes(nextStart)),
+                      startMinutes: clampDayMinutes(onShiftClock(parseTimeToMinutes(nextStart))),
                     });
                   }}
                 />
@@ -696,10 +725,10 @@ export function PersonnelScheduleDayBlockModal({
                   onBlur={(event) => {
                     const nextEnd = normalizeTypedTime(event.currentTarget.value);
                     if (!nextEnd) return;
-                    const parsedEnd = clampDayMinutes(parseTimeToMinutes(nextEnd));
+                    const parsedEnd = onShiftClock(parseTimeToMinutes(nextEnd));
                     const startM = seg.startMinutes;
                     updateSegmentLayoutDraft(seg.id, {
-                      endMinutes: parsedEnd <= startM ? parsedEnd + 1440 : parsedEnd,
+                      endMinutes: clampDayMinutes(parsedEnd <= startM ? parsedEnd + 1440 : parsedEnd),
                     });
                   }}
                 />
@@ -880,6 +909,109 @@ export function PersonnelScheduleDayBlockModal({
                         !selfFillOnly && !isTextRow && !isSegmentModeAtSlot && seatNames.length === 1
                           ? seatNames[0]!.trim()
                           : "";
+                      const kellyCompTimePieces =
+                        row.unitId === KELLY_ROW_ID
+                          ? getSegmentsForSlot(dateKey, row.unitId, slotIdx).filter(
+                              (segment) => segment.source === COMP_TIME_SOURCE,
+                            )
+                          : [];
+                      if (kellyCompTimePieces.length > 0) {
+                        const fillGap = (personName: string, start: number, end: number) => {
+                          if (!personName.trim() || !onAddKellyCompTime) return;
+                          const message = onAddKellyCompTime(dateKey, personName, start, end, slotIdx);
+                          if (message) onScheduleNotice(message);
+                        };
+                        const kellyCards = [
+                          ...kellyCompTimePieces.map((piece) => ({ kind: "ct" as const, piece, start: piece.startMinutes, end: piece.endMinutes })),
+                          ...compTimeOpenGaps(kellyCompTimePieces, shiftWindowStartMinutes, shiftWindowEndMinutes).map((gap) => ({
+                            kind: "open" as const,
+                            piece: null,
+                            start: gap.start,
+                            end: gap.end,
+                          })),
+                        ].sort((left, right) => left.start - right.start);
+                        return (
+                          <div key={slotIdx} className="personnel-schedule-modal-slot-row">
+                            <span className="personnel-schedule-modal-ot-spacer" />
+                            <div className="personnel-schedule-modal-slot personnel-schedule-modal-slot-segmented">
+                              <div className="personnel-schedule-modal-segments-wrap">
+                                <div className="personnel-schedule-modal-segments personnel-schedule-modal-segments--horizontal">
+                                  {kellyCards.map((card) => (
+                                    <div
+                                      key={`${card.kind}-${card.start}`}
+                                      className="personnel-schedule-modal-segment-card"
+                                      onDragOver={
+                                        card.kind === "open" && canChangeSegments
+                                          ? (event) => {
+                                              event.preventDefault();
+                                              setDragOverSlot({ unitId: row.unitId, slotIndex: slotIdx });
+                                            }
+                                          : undefined
+                                      }
+                                      onDrop={
+                                        card.kind === "open" && canChangeSegments
+                                          ? (event) => {
+                                              event.preventDefault();
+                                              const person = dragSource ? "" : (draggedPerson ?? "");
+                                              setDraggedPerson(null);
+                                              setDragSource(null);
+                                              setDragOverSlot(null);
+                                              fillGap(person, card.start, card.end);
+                                            }
+                                          : undefined
+                                      }
+                                    >
+                                      {card.kind === "ct" && canChangeSegments && onRemoveKellyCompTime ? (
+                                        <button
+                                          type="button"
+                                          className="personnel-schedule-segment-trash"
+                                          title="Remove comp time"
+                                          aria-label="Remove comp time"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            const message = onRemoveKellyCompTime(dateKey, card.piece.personnelName);
+                                            if (message) onScheduleNotice(message);
+                                          }}
+                                        >
+                                          <span className="personnel-schedule-segment-trash-icon" aria-hidden>
+                                            ×
+                                          </span>
+                                        </button>
+                                      ) : null}
+                                      <div className="personnel-schedule-modal-segment-assignee">
+                                        {card.kind === "ct" ? (
+                                          <span>{`${formatScheduleSegmentToken(card.piece.personnelName)} CT`}</span>
+                                        ) : canChangeSegments && onAddKellyCompTime ? (
+                                          <select
+                                            className="personnel-schedule-modal-segment-select"
+                                            value=""
+                                            title="Give comp time for these hours"
+                                            onChange={(event) => fillGap(event.target.value, card.start, card.end)}
+                                          >
+                                            <option value="">Open (comp time)</option>
+                                            {shiftPersonnel.map((person) => (
+                                              <option key={`kelly-ct-${slotIdx}-${card.start}-${person.name}`} value={person.name}>
+                                                {person.name}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        ) : (
+                                          <span>Open</span>
+                                        )}
+                                        <div className="personnel-schedule-modal-segment-time-display">
+                                          {minutesToTimeValue(card.start)}
+                                          {"–"}
+                                          {minutesToTimeValue(card.end)}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
                       return (
                         <div key={slotIdx} className="personnel-schedule-modal-slot-row">
                           {(canChangeSegments &&
@@ -1119,6 +1251,19 @@ export function PersonnelScheduleDayBlockModal({
                                                   value={segment.personnelName}
                                                   onChange={(event) => {
                                                     const nextName = event.target.value;
+                                                    if (row.rowType === "apparatus" && nextName.trim()) {
+                                                      const conflict = segmentConflictMessage(
+                                                        row.unitId,
+                                                        slotIdx,
+                                                        nextName,
+                                                        segment.startMinutes,
+                                                        segment.endMinutes,
+                                                      );
+                                                      if (conflict) {
+                                                        onScheduleNotice(conflict);
+                                                        return;
+                                                      }
+                                                    }
                                                     if (
                                                       row.rowType === "apparatus" &&
                                                       nextName.trim() &&
@@ -1142,39 +1287,6 @@ export function PersonnelScheduleDayBlockModal({
                                                               nextName,
                                                             ),
                                                         });
-                                                        return;
-                                                      }
-                                                    }
-                                                    if (
-                                                      row.rowType === "apparatus" &&
-                                                      nextName.trim() &&
-                                                      apparatusOverrideBlockMessage
-                                                    ) {
-                                                      const overrideMsg = apparatusOverrideBlockMessage(
-                                                        dateKey,
-                                                        nextName,
-                                                      );
-                                                      if (overrideMsg) {
-                                                        onScheduleNotice(overrideMsg);
-                                                        return;
-                                                      }
-                                                    }
-                                                    if (
-                                                      row.rowType === "apparatus" &&
-                                                      assertApparatusTimeOverlap &&
-                                                      nextName.trim() &&
-                                                      !segment.overtime
-                                                    ) {
-                                                      const msg = assertApparatusTimeOverlap(
-                                                        dateKey,
-                                                        nextName,
-                                                        row.unitId,
-                                                        slotIdx,
-                                                        segment.startMinutes,
-                                                        segment.endMinutes,
-                                                      );
-                                                      if (msg) {
-                                                        onScheduleNotice(msg);
                                                         return;
                                                       }
                                                     }

@@ -96,7 +96,7 @@ function sameText(left: string, right: string): boolean {
 
 function cleanNames(value: unknown): string[] {
   return Array.isArray(value)
-    ? value.map((name) => String(name ?? "").trim()).filter(Boolean)
+    ? value.flatMap((name) => String(name ?? "").split("||OT||").map((part) => part.trim())).filter(Boolean)
     : [];
 }
 

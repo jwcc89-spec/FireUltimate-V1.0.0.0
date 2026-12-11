@@ -4,6 +4,7 @@ import {
   addCompTime,
   addVacation,
   compTimeInterval,
+  compTimeOpenGaps,
   compTimeSegmentForName,
   removeCompTime,
   removeVacation,
@@ -127,6 +128,47 @@ describe("comp time", () => {
     const day = emptyDay();
     addCompTime(day, args);
     assert.deepEqual(day, emptyDay());
+  });
+
+  it("lets a second person take the open remainder of the same Kelly slot", () => {
+    const first = addCompTime(emptyDay(), args);
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
+    const kellyPieces = first.day.slotSegments["support-kelly-day"]![0]!;
+    assert.deepEqual(compTimeOpenGaps(kellyPieces, WINDOW_START, WINDOW_END), [{ start: 1140, end: 1860 }]);
+    const second = addCompTime(first.day, {
+      ...args,
+      personName: "Brian Porter",
+      start: 1140,
+      end: 1860,
+      seats: [{ unitId: "E1", slotIndex: 0 }],
+      id: "ct-2",
+      slotIndex: 0,
+    });
+    assert.equal(second.ok, true);
+    if (!second.ok) return;
+    assert.equal(second.day.assignments["support-kelly-day"]![0], "Jeremy Wichtner||OT||Brian Porter");
+    assert.deepEqual(compTimeOpenGaps(second.day.slotSegments["support-kelly-day"]![0]!, WINDOW_START, WINDOW_END), []);
+    const removed = removeCompTime(second.day, {
+      personName: "Jeremy Wichtner",
+      windowStart: WINDOW_START,
+      windowEnd: WINDOW_END,
+    });
+    assert.equal(removed.ok, true);
+    if (!removed.ok) return;
+    assert.equal(removed.day.assignments["support-kelly-day"]![0], "Brian Porter");
+  });
+
+  it("refuses overlapping hours or a full Kelly day in the chosen slot", () => {
+    const first = addCompTime(emptyDay(), args);
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
+    const overlap = addCompTime(first.day, { ...args, personName: "Brian Porter", seats: [], start: 1000, end: 1300, slotIndex: 0 });
+    assert.equal(overlap.ok, false);
+    const day = emptyDay();
+    day.assignments["support-kelly-day"] = ["Ritter"];
+    const full = addCompTime(day, { ...args, start: 1140, end: 1860, slotIndex: 0 });
+    assert.equal(full.ok, false);
   });
 });
 
