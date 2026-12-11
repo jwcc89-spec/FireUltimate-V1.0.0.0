@@ -10,5 +10,10 @@ Branch: `feature/demo-modules` · No schema / migration / auth.
 ## Verified
 - `npm run lint`: clean. `npm run build`: clean. `npm test`: 279/281 (2 known local-Postgres failures).
 
+## Re-check round 2 (operator: other click checks passed)
+4. **Extra seat vanished on the calendar** when seat 1 or 2 was emptied, or when a seat's people live only in segments (June 1 Allen). Calendar seat count is now `max(required, filled count, last seat holding anyone + 1)`, counting segment names.
+5. **Open time on an extra seat** shows `--` instead of `OPEN` (OT pieces still show `HIRE`).
+6. **Red day-block background** (`personnel-schedule-day-block-invalid`) ignored approved out-of-rank placements; seats held only by approved OOR people are now left out of that check. Empty or unapproved under-qualified required seats still turn it red.
+
 ## Open
 - CT (`seatsForPerson`) still refuses people in extra seats ("cannot be split"). Ask operator whether CT should split extra seats now.

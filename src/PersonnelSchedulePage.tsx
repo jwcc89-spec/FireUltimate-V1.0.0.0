@@ -3736,9 +3736,24 @@ export function PersonnelSchedulePage({
                         : row.rowType === "apparatus"
                         ? (() => {
                             // Keep explicit slot order so reserved/min slots can remain empty when unmet.
+                            // An extra seat stays visible while it holds anyone, even if an earlier seat is empty.
+                            let lastHeldSlot = -1;
+                            for (let slotIdx = 0; slotIdx < row.slotCount; slotIdx += 1) {
+                              const held =
+                                (slots[slotIdx] ?? "").trim().length > 0 ||
+                                (isOvertimeEnabledForSlot(dateKey, row.unitId, slotIdx) &&
+                                  getSegmentsForSlot(dateKey, row.unitId, slotIdx).some(
+                                    (segment) =>
+                                      segment.source !== "auto_hire" &&
+                                      segment.personnelName.trim().length > 0 &&
+                                      !isOpenOrHireToken(segment.personnelName),
+                                  ));
+                              if (held) lastHeldSlot = slotIdx;
+                            }
                             const visibleSlotCount = Math.max(
                               row.minimumPersonnel,
                               assignedNames.length,
+                              lastHeldSlot + 1,
                             );
                             const orderedSlots = [...slots];
                             while (orderedSlots.length < visibleSlotCount) orderedSlots.push("");
@@ -3771,12 +3786,33 @@ export function PersonnelSchedulePage({
                             return slotVal;
                           })
                         : slots;
+                    // A seat filled by an approved out-of-rank placement counts as met.
+                    const requiredSeatsForQual = Array.from(
+                      { length: Math.max(0, row.minimumPersonnel) },
+                      (_, slotIdx) => slotIdx,
+                    ).filter((slotIdx) => {
+                      const seatNames = parseAssignedNames(effectiveSlotsForQual[slotIdx] ?? "")
+                        .map((entry) => entry.trim())
+                        .filter((entry) => entry && !isOpenOrHireToken(entry));
+                      if (seatNames.length === 0) return true;
+                      return !seatNames.every((personName) =>
+                        pendingOverrides.some(
+                          (item) =>
+                            item.status === "approved" &&
+                            isHeldQualification(item.requiredQualification) &&
+                            item.dateKey === dateKey &&
+                            item.unitId === row.unitId &&
+                            item.slotIndex === slotIdx &&
+                            item.personName.trim() === personName,
+                        ),
+                      );
+                    });
                     const blockHasQualificationGap =
                       row.rowType === "apparatus" &&
                       row.minimumPersonnel > 0 &&
                       !requirementsSatisfiedByAssignedPersonnel(
-                        row.requiredQualifications.slice(0, row.minimumPersonnel),
-                        effectiveSlotsForQual.slice(0, row.minimumPersonnel),
+                        requiredSeatsForQual.map((slotIdx) => row.requiredQualifications[slotIdx] ?? ""),
+                        requiredSeatsForQual.map((slotIdx) => effectiveSlotsForQual[slotIdx] ?? ""),
                         personnelByName,
                         qualificationRankMap,
                       );
@@ -4260,7 +4296,9 @@ export function PersonnelSchedulePage({
                                       const shownName = isUnfilledSegment
                                         ? overtimeChecked
                                           ? "HIRE"
-                                          : "OPEN"
+                                          : row.rowType === "apparatus" && !isRequired
+                                            ? "--"
+                                            : "OPEN"
                                         : compTimePiece
                                           ? formatScheduleSegmentToken(entry)
                                           : isSplitSeatDisplay
