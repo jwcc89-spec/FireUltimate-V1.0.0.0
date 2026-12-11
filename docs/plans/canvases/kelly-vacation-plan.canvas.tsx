@@ -166,12 +166,12 @@ const stages: StageDef[] = [
       {
         n: "3.6",
         title: "Admin / Shift Commander Manual Trade Entry",
-        status: "Updated",
+        status: "Done",
         problem: "Kankakee may not go live until May 2027 due to budget, so asking every firefighter to retroactively submit their own trades is impractical.",
         why: "Shift commanders/admins need to manually enter trades (both regular shift trades and Kelly trades) on behalf of personnel so the schedule stays accurate ahead of go-live.",
         fix: "BUILT 2026-12-11 (no schema, no migration, no auth change). New Trades page panel 'Enter a Trade for Members' (sub admin and above only): pick Requested By and Trade With from Personnel, then Hours (date, 24-hour start/end or whole shift, payback date if the department requires it, reason) or Kelly Days (requester's Kelly day, other person's Kelly day). New tenant-scoped route POST /api/trades/admin-entry reuses the member trade checks (shared hoursTradeFieldError, schedule block reasons, Kelly day rules, same-shift Kelly rule) and saves the trade as approved right away through the same apply-to-schedule code that accepted trades use. History marks it 'admin_entered' by the admin. No trade alert is sent yet (later). Both people need a sign-in account, as member trades already do.",
         who: "Agent",
-        done: "Pending: operator click check on kankakee staging (2026-12-11 build; lint, build, and tests green except the 2 known local-Postgres tests).",
+        done: "Operator click check passed on kankakee staging (2026-12-11).",
       },
     ],
   },
@@ -244,7 +244,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Branch feature/demo-modules · Batches 1 and 2 done; Batch 3.1–3.5 done (click-checked on kankakee); 3.6 Manual Trade Entry built, click check pending</Text>
+        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Branch feature/demo-modules · Batches 1 and 2 done; Batch 3.1–3.6 done (all click-checked on kankakee); Kelly plan complete — Next = Groups Stage 10</Text>
         <H1>Kelly Rotation and Vacation/Kelly year view</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -256,7 +256,7 @@ export default function Plan() {
       {tab === "Start here" ? (
         <Stack gap={12}>
           <Callout tone="info" title="Next">
-            Batches 1 and 2 and Batch 3.1–3.5 are done and click-checked on kankakee staging. 3.6 Admin / Shift Commander Manual Trade Entry is built and waits for the staging click check. Groups Stage 10 waits until all Kelly items are done.
+            All Kelly plan items (Batches 1–2 and Batch 3.1–3.6) are done and click-checked on kankakee staging. Next: Groups Stage 10 (apply `20261206100000_add_conversations` migration to staging before merging Stage 10 code).
           </Callout>
           <Callout tone="warning" title="Hard rules">
             No schema, migration, or auth changes without approval. 24-hour time. Tenant isolation. Staging-only click checks.
