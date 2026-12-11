@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-10 (America/Chicago) — Kelly Batch 3 built (vacation picks + comp time; 3.2 dropped). Next = operator click check on `kankakee` staging.
+Updated: 2026-12-11 (America/Chicago) — Kelly Batch 3 built (vacation picks + comp time; 3.2 dropped). Next = operator click check on `kankakee` staging.
 
 ---
 
@@ -13,7 +13,7 @@ Updated: 2026-12-10 (America/Chicago) — Kelly Batch 3 built (vacation picks + 
 - After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- `origin/submenu/neris-golive-cifpd` @ **`3f5d60c`** (our latest code; parallel NEMSIS agent merged `44ea644` after). Always quote the latest staging tip after pushing.
+- Batch 3 code is on staging via merge `6724f91` (later parallel commits, e.g. `646c7d0`, sit on top). Always fetch and quote the latest tip after pushing.
 - **Next:** operator click check on `https://kankakee.staging.fireultimate.app` (Schedule > Vacation/Kelly): V pick/remove, open K -> comp time (seat splits, shows `WICJ CT 7A-7P`), remove CT, trade blocked on CT date. Batch 2 polish check also still open.
 - **Then (Kelly):** only parked/later items (hours reporting for CT).
 - **Next (Groups):** Stage 10 (group conversations) when operator switches — schema approved; apply `20261206100000_add_conversations` to staging **before** merging that code.
