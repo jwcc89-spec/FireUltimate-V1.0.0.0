@@ -266,7 +266,7 @@ const stages: StageDef[] = [
         fix:
           "A staging test department (not demo, not cifpdil) loaded with STATE-1. Script compares our export with xml/full, ignoring the [Your ...] placeholders (UUIDs, timestamps, report numbers).",
         who: "Agent builds; operator enters cases on staging",
-        done: "DEM-1 and EMS-1 to EMS-5 match and pass all validators; fail files fail. Comparison script + unit tests built 2026-12-11 (npm run ems:compare-pretest -- --self-check passes all 6 official full files + 4 fail files). Pending: operator creates staging test department and runs DEM-1 + EMS-1..EMS-5 exports through the script.",
+        done: "DEM-1 and EMS-1 to EMS-5 match and pass all validators; fail files fail. Comparison script + unit tests built 2026-12-11 (npm run ems:compare-pretest -- --self-check passes all 6 official full files + 4 fail files). Pending: operator creates staging test department and runs DEM-1 + EMS-1..EMS-5 exports through the script. Added 2026-12-11: Import NEMSIS XML (EHR list, SuperAdmin only, test departments only via EMS_TEST_IMPORT_SLUGS). Creates an EHR from an official EMS file; EMS-1 round trip tested (only agency identity, Illinois custom block, and attributes the chart does not keep differ). Known gaps found: the chart does not keep NEMSIS attributes (eMedications.03 CodeType, ePatient.18 PhoneNumberType, ePatient.19 EmailAddressType, eVitals.16 ETCO2Type, eHistory.06 CodeType). The importer lists these as not kept. Still to do: EMS-2 to EMS-5 import check, and those attributes on export.",
       },
     ],
   },

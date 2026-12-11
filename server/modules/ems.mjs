@@ -5,6 +5,7 @@
  * changing settings or lists needs ems.manage.
  */
 import { hasPermission } from "../auth/access.mjs";
+import { canonicalRole } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { cleanDem } from "./emsDem.mjs";
 import { buildDemXml } from "./emsDemXml.mjs";
@@ -12,6 +13,7 @@ import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
 import { censusAddressDetails, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
 import { illinoisProblems } from "./emsIllinois.mjs";
 import { buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
+import { importNemsisEmsXml } from "./emsNemsisImport.mjs";
 import { validateNemsisXml } from "./emsNemsisValidate.mjs";
 import { memberLevels } from "./personnel.mjs";
 import { scheduleCrew } from "./emsScheduleCrew.mjs";
@@ -303,6 +305,27 @@ async function canReview(prisma, request) {
   return hasPermission(prisma, request, "ems.review");
 }
 
+/**
+ * NEMSIS file import is for test departments only, and only for a SuperAdmin.
+ * Set EMS_TEST_IMPORT_SLUGS on the server to a comma-separated list of department slugs (for example "ciems").
+ */
+export function importAllowedFor(slug, role) {
+  const slugs = String(process.env.EMS_TEST_IMPORT_SLUGS ?? "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  return slugs.includes(String(slug ?? "").trim().toLowerCase()) && canonicalRole(role) === "superadmin";
+}
+
+async function importAllowedRequest(prisma, request, tenantId) {
+  // Check the cheap rules first, so ordinary users and departments not on the list never touch the database for this.
+  if (canonicalRole(request.auth?.role) !== "superadmin") return false;
+  const listed = String(process.env.EMS_TEST_IMPORT_SLUGS ?? "").trim();
+  if (!listed) return false;
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true } });
+  return importAllowedFor(tenant?.slug, request.auth?.role);
+}
+
 async function logChange(prisma, tenantId, reportId, request, actor, fieldNames) {
   await prisma.emsReportChange.create({
     data: { tenantId, reportId, actorUserId: request.auth?.userId ?? null, actorUsername: actor, fieldNames },
@@ -447,6 +470,62 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
       }
     } catch (error) {
       sendError(response, error, "Could not create the EMS report.");
+    }
+  });
+
+  /** Creates a new EHR from a NEMSIS 3.5.1 EMS file. Agency number and name come from this department's settings. */
+  app.post("/api/ems/reports/import-nemsis", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await importAllowedRequest(prisma, request, tenantId))) {
+        response.status(403).json({ ok: false, message: "NEMSIS file import is only available to a SuperAdmin on a test department." });
+        return;
+      }
+      const xml = typeof request.body?.xml === "string" ? request.body.xml : "";
+      if (!xml.trim()) throw new PublicError("Choose a NEMSIS EMS XML file to import.");
+      if (xml.length > 2_000_000) throw new PublicError("That file is too large to import.");
+      let imported;
+      try {
+        imported = importNemsisEmsXml(xml);
+      } catch (error) {
+        throw new PublicError(`That file is not a NEMSIS EMS file. ${error.message}`);
+      }
+      const payload = cleanPayload(imported.payload);
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      const agency = await agencySettingsFor(prisma, tenantId);
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const reportNumber = await nextReportNumber(prisma, tenantId, new Date(), agency.reportNumberDigits, agency.reportYearFormat);
+        try {
+          const row = await prisma.emsReport.create({
+            data: {
+              tenantId,
+              reportNumber,
+              incidentId: null,
+              status: "Draft",
+              payload: { ...payload, "eRecord.01": reportNumber },
+              ...summaryColumns(payload, undefined, new Date(`${formatDateOnly(new Date())}T00:00:00.000Z`)),
+              createdBy: actor,
+              updatedBy: actor,
+            },
+          });
+          await prisma.emsReportChange.create({
+            data: {
+              tenantId,
+              reportId: row.id,
+              actorUserId: request.auth?.userId ?? null,
+              actorUsername: actor,
+              fieldNames: ["imported from NEMSIS file"],
+            },
+          });
+          response.status(201).json({ ok: true, data: { ...serializeDetail(row), importSkipped: imported.skipped } });
+          return;
+        } catch (error) {
+          if (!isUniqueViolation(error) || attempt === 3) throw error;
+        }
+      }
+    } catch (error) {
+      sendError(response, error, "Could not import the NEMSIS file.");
     }
   });
 
@@ -902,7 +981,14 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
     if (!tenantId) return;
     try {
       const row = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
-      response.json({ ok: true, data: { ...cleanSettings(detailsOf(row)), memberLevels: await memberLevels(prisma, tenantId) } });
+      response.json({
+        ok: true,
+        data: {
+          ...cleanSettings(detailsOf(row)),
+          memberLevels: await memberLevels(prisma, tenantId),
+          nemsisImportAllowed: await importAllowedRequest(prisma, request, tenantId),
+        },
+      });
     } catch (error) {
       sendError(response, error, "Could not load EMS settings.");
     }

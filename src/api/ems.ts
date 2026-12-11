@@ -86,6 +86,8 @@ export interface EmsAgencySettings {
   crew: { name: string; level: string; license: string }[];
   /** Department members with an EMS level in Personnel Management (read-only; names and levels only). */
   memberLevels?: { name: string; level: string }[];
+  /** True only for a SuperAdmin on a test department: the EHR list shows Import NEMSIS XML. Set by the server. */
+  nemsisImportAllowed?: boolean;
   /** Agencies often on scene (police, fire, other EMS): picked from a list on the chart's Other Agencies at Scene cards. serviceType is an eScene.04 code. */
   otherAgencies?: { name: string; agencyId: string; serviceType: string }[];
   /** Optional fields the department turned off. Illinois-required fields always show. */
@@ -144,6 +146,14 @@ export interface EmsScheduleCrew {
 /** Who Personnel > Schedule shows on this unit at this time (`at` is local, like 2026-12-10T09:30). */
 export const getEmsScheduleCrew = (unit: string, at: string) =>
   apiJson<EmsScheduleCrew>(`/api/ems/schedule-crew?${new URLSearchParams({ unit, at }).toString()}`);
+/** Test departments only: a new EHR from a NEMSIS 3.5.1 EMS file. importSkipped lists what the chart does not keep. */
+export interface EmsImportSkipped {
+  element: string;
+  reason: string;
+}
+export const importEmsNemsisXml = (xml: string) =>
+  apiJson<EmsReportDetail & { importSkipped: EmsImportSkipped[] }>("/api/ems/reports/import-nemsis", send("POST", { xml }));
+
 export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
 export const getAllEmsLists = () => apiJson<EmsLists>("/api/ems/lists?all=1");
 export type EmsListItemInput = Pick<EmsListItem, "listKey" | "label" | "code" | "levels" | "details" | "enabled" | "sortOrder">;
