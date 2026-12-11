@@ -37,6 +37,7 @@ import {
   formatSchedulePersonnelDisplayName,
   formatScheduleSegmentToken,
   formatScheduleWeekNavLabel,
+  formatCompactScheduleClock,
   formatInfoClock,
   formatSegmentCoverageLines,
   getHighestQualificationLabel,
@@ -1663,7 +1664,20 @@ export function PersonnelSchedulePage({
         endMinutes?: number;
         placeInSegment?: () => void;
       } | null,
+      customAction?: { label: string; run: () => void } | null,
     ) => {
+      if (customAction) {
+        setNoticeAction({
+          label: customAction.label,
+          run: () => {
+            setNoticeAction(null);
+            setScheduleNotice(null);
+            customAction.run();
+          },
+        });
+        setScheduleNotice(message);
+        return;
+      }
       const draft = blocked
         ? overrideDraftFor(blocked.personName, blocked.unitId, blocked.slotIndex)
         : null;
@@ -2595,7 +2609,15 @@ export function PersonnelSchedulePage({
 
   const assignedOnDay = useCallback(
     (dateKey: string): Set<string> => {
-      const names = new Set<string>();
+      const intervalsByPerson = new Map<string, Array<[number, number]>>();
+      const addInterval = (personName: string, start: number, end: number) => {
+        const trimmed = personName.trim();
+        if (!trimmed || end <= start) return;
+        const list = intervalsByPerson.get(trimmed) ?? [];
+        list.push([start, end]);
+        intervalsByPerson.set(trimmed, list);
+      };
+
       for (const row of scheduleRows) {
         const isNameSlot =
           row.rowType === "apparatus" || isSupportPersonnelRow(row);
@@ -2603,13 +2625,57 @@ export function PersonnelSchedulePage({
           continue;
         }
         const slots = getAssignmentsForDay(dateKey, row.unitId, row.slotCount);
-        for (const n of slots) {
-          parseAssignedNames(n).forEach((name) => names.add(name));
+        for (let slotIndex = 0; slotIndex < row.slotCount; slotIndex += 1) {
+          const segs = getSegmentsForSlot(dateKey, row.unitId, slotIndex);
+          const isSegmented =
+            isOvertimeEnabledForSlot(dateKey, row.unitId, slotIndex) ||
+            segs.some((s) => s.source === "trade" || s.source === "comp_time");
+          if (isSegmented) {
+            for (const seg of segs) {
+              if (!isRealPersonSegment(seg)) continue;
+              addInterval(seg.personnelName, seg.startMinutes, seg.endMinutes);
+            }
+          } else {
+            const slotValue = slots[slotIndex] ?? "";
+            parseAssignedNames(slotValue).forEach((name) =>
+              addInterval(name, shiftWindowStartMinutes, shiftWindowEndMinutes),
+            );
+          }
         }
       }
+
+      const requiredMinutes = Math.max(1, shiftWindowEndMinutes - shiftWindowStartMinutes);
+      const names = new Set<string>();
+      intervalsByPerson.forEach((intervals, personName) => {
+        const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
+        let covered = 0;
+        let curStart = sorted[0]![0];
+        let curEnd = sorted[0]![1];
+        for (let i = 1; i < sorted.length; i += 1) {
+          const [s, e] = sorted[i]!;
+          if (s <= curEnd) {
+            curEnd = Math.max(curEnd, e);
+          } else {
+            covered += curEnd - curStart;
+            curStart = s;
+            curEnd = e;
+          }
+        }
+        covered += curEnd - curStart;
+        if (covered >= requiredMinutes) {
+          names.add(personName);
+        }
+      });
       return names;
     },
-    [scheduleRows, getAssignmentsForDay],
+    [
+      scheduleRows,
+      getAssignmentsForDay,
+      getSegmentsForSlot,
+      isOvertimeEnabledForSlot,
+      shiftWindowStartMinutes,
+      shiftWindowEndMinutes,
+    ],
   );
 
   const isAllShiftPersonnelAssignedOnDay = useCallback(
@@ -2633,7 +2699,6 @@ export function PersonnelSchedulePage({
     ): PersonnelScheduleData["personnel"] => {
       const targetOvertimeEnabled =
         row.rowType === "apparatus" &&
-        slotIndex < row.minimumPersonnel &&
         isOvertimeEnabledForSlot(dateKey, row.unitId, slotIndex);
       const assignedInBlockingRows = new Set<string>();
       for (const scheduleRow of scheduleRows) {
@@ -3141,9 +3206,8 @@ export function PersonnelSchedulePage({
                 return;
               }
               if (!isOvertimeEnabledForSlot(dateKey, entry.unitId, slotIndex)) return;
-              const destination = segment.overtime
-                ? departmentData.overtimeSummaryTarget
-                : departmentData.segmentSummaryTarget;
+              if (!segment.overtime) return;
+              const destination = departmentData.overtimeSummaryTarget;
               if (destination === target) segments.push(segment);
             });
           }
@@ -3160,7 +3224,7 @@ export function PersonnelSchedulePage({
         });
       return formatSegmentCoverageLines(segments);
     },
-    [departmentData.overtimeSummaryTarget, departmentData.segmentSummaryTarget, getSegmentsForSlot, isOvertimeEnabledForSlot, scheduleRows],
+    [departmentData.overtimeSummaryTarget, getSegmentsForSlot, isOvertimeEnabledForSlot, scheduleRows],
   );
 
   /** Step 17 KPIs — all counts use the dates currently on screen (week or month). */
@@ -3779,8 +3843,7 @@ export function PersonnelSchedulePage({
                               slotIdx,
                             );
                             const segmentModeEnabled =
-                              ((row.rowType === "apparatus" &&
-                                slotIdx < row.minimumPersonnel) ||
+                              (row.rowType === "apparatus" ||
                                 (row.rowType === "support" &&
                                   row.supportValueMode === "personnel" &&
                                   Boolean(row.supportSegmentedMode))) &&
@@ -4205,7 +4268,7 @@ export function PersonnelSchedulePage({
                                             : formatSchedulePersonnelDisplayName(entry);
                                       const timeLabel =
                                         isSplitSeatDisplay && seg.endMinutes > seg.startMinutes
-                                          ? `${minutesToTimeValue(seg.startMinutes)}–${minutesToTimeValue(seg.endMinutes)}`
+                                          ? `${formatCompactScheduleClock(seg.startMinutes)}-${formatCompactScheduleClock(seg.endMinutes)}`
                                           : "";
                                       const statusSuffix = compTimePiece
                                         ? ` CT ${formatInfoClock(compTimePiece.startMinutes)}-${formatInfoClock(compTimePiece.endMinutes)}`
@@ -4470,10 +4533,11 @@ export function PersonnelSchedulePage({
           assertApparatusTimeOverlap={assertApparatusTimeOverlap}
           apparatusOverrideBlockMessage={apparatusOverrideBlockMessage}
           apparatusSeatQualificationMessage={apparatusSeatQualificationMessage}
-          onScheduleNotice={(message, blocked) =>
+          onScheduleNotice={(message, blocked, customAction) =>
             openScheduleNotice(
               message,
               blocked ? { ...blocked, dateKey: editDayBlock.dateKey } : null,
+              customAction ?? null,
             )
           }
           collapseSegmentModeToSingleSlot={collapseSegmentModeToSingleSlot}

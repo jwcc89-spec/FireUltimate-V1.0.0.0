@@ -282,6 +282,19 @@ export function formatInfoClock(totalMinutes: number): string {
   return `${hour12}${minutePart}${suffix}`;
 }
 
+/** Compact seat clock: whole hours use 12h lowercase (7a, 10a, 7p); non-whole hours use 24h without colon (1030, 1930). */
+export function formatCompactScheduleClock(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(2880, Math.floor(Number(totalMinutes) || 0)));
+  const hour24 = Math.floor(clamped / 60) % 24;
+  const minutes = clamped % 60;
+  if (minutes === 0) {
+    const suffix = hour24 >= 12 ? "p" : "a";
+    const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+    return `${hour12}${suffix}`;
+  }
+  return `${String(hour24).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
+}
+
 export interface SegmentCoverageLine {
   personnelName: string;
   text: string;

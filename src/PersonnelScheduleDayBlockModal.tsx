@@ -145,6 +145,7 @@ interface PersonnelScheduleDayBlockModalProps {
       /** Puts the person in the timed piece they were dropped on, after "Place in seat". */
       placeInSegment?: () => void;
     } | null,
+    customAction?: { label: string; run: () => void } | null,
   ) => void;
   /** When segment count becomes 1, exit segment mode and store a single 24h assignment. */
   collapseSegmentModeToSingleSlot: (
@@ -433,6 +434,108 @@ export function PersonnelScheduleDayBlockModal({
     },
     [apparatusOverrideBlockMessage, assertApparatusTimeOverlap, dateKey],
   );
+  /** If the person holds an unsegmented apparatus seat and the target piece is partial-shift, return that source seat for auto-segment. */
+  const findAutoSegmentSource = useCallback(
+    (
+      personName: string,
+      excludeUnitId: string,
+      excludeSlotIndex: number,
+      segStart: number,
+      segEnd: number,
+    ): { unitId: string; slotIndex: number } | null => {
+      if (!canChangeSegments) return null;
+      const trimmed = personName.trim();
+      if (!trimmed || trimmed.toUpperCase() === "HIRE") return null;
+      if (segStart <= shiftWindowStartMinutes && segEnd >= shiftWindowEndMinutes) return null;
+      if (apparatusOverrideBlockMessage?.(dateKey, trimmed, segStart, segEnd)) return null;
+      const lower = trimmed.toLowerCase();
+      for (const row of scheduleRows) {
+        if (row.rowType !== "apparatus") continue;
+        const slots = getAssignmentsForDay(dateKey, row.unitId, row.slotCount);
+        for (let slotIndex = 0; slotIndex < row.slotCount; slotIndex += 1) {
+          if (row.unitId === excludeUnitId && slotIndex === excludeSlotIndex) continue;
+          if (isOvertimeEnabledForSlot(dateKey, row.unitId, slotIndex)) continue;
+          const names = parseAssignedNames(slots[slotIndex] ?? "");
+          if (names.some((n) => n.trim().toLowerCase() === lower)) {
+            return { unitId: row.unitId, slotIndex };
+          }
+        }
+      }
+      return null;
+    },
+    [
+      apparatusOverrideBlockMessage,
+      canChangeSegments,
+      dateKey,
+      getAssignmentsForDay,
+      isOvertimeEnabledForSlot,
+      scheduleRows,
+      shiftWindowEndMinutes,
+      shiftWindowStartMinutes,
+    ],
+  );
+  const autoSegmentAndAssign = useCallback(
+    (
+      sourceUnitId: string,
+      sourceSlotIndex: number,
+      targetUnitId: string,
+      targetSlotIndex: number,
+      targetSegmentId: string,
+      personName: string,
+      segStart: number,
+      segEnd: number,
+    ) => {
+      toggleOvertimeForSlot(dateKey, sourceUnitId, sourceSlotIndex, true);
+      const nextSegments: ScheduleSegment[] = [];
+      if (segStart > shiftWindowStartMinutes) {
+        nextSegments.push({
+          id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-pre`,
+          assigneeType: "personnel",
+          personnelName: personName,
+          startMinutes: shiftWindowStartMinutes,
+          endMinutes: segStart,
+          source: "manual",
+          overtime: false,
+        });
+      }
+      nextSegments.push({
+        id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-open`,
+        assigneeType: "personnel",
+        personnelName: "",
+        startMinutes: segStart,
+        endMinutes: segEnd,
+        source: "manual",
+        overtime: false,
+      });
+      if (segEnd < shiftWindowEndMinutes) {
+        nextSegments.push({
+          id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-post`,
+          assigneeType: "personnel",
+          personnelName: personName,
+          startMinutes: segEnd,
+          endMinutes: shiftWindowEndMinutes,
+          source: "manual",
+          overtime: false,
+        });
+      }
+      setSegmentsForSlot(
+        dateKey,
+        sourceUnitId,
+        sourceSlotIndex,
+        nextSegments,
+        "Auto-segmented apparatus seat.",
+      );
+      assignSegmentPersonnel(targetUnitId, targetSlotIndex, targetSegmentId, personName);
+    },
+    [
+      assignSegmentPersonnel,
+      dateKey,
+      setSegmentsForSlot,
+      shiftWindowEndMinutes,
+      shiftWindowStartMinutes,
+      toggleOvertimeForSlot,
+    ],
+  );
   /** A clock time before the shift starts belongs to the next morning (02:00 on a 07:00 shift). */
   const onShiftClock = useCallback(
     (minutes: number): number => (minutes < shiftWindowStartMinutes ? minutes + 1440 : minutes),
@@ -520,7 +623,32 @@ export function PersonnelScheduleDayBlockModal({
           targetSeg.endMinutes,
         );
         if (conflict) {
-          onScheduleNotice(conflict);
+          const personName = draggedPerson;
+          const autoSource = findAutoSegmentSource(
+            personName,
+            unitId,
+            slotIndex,
+            targetSeg.startMinutes,
+            targetSeg.endMinutes,
+          );
+          if (autoSource) {
+            onScheduleNotice(`${conflict}. Do you want to auto-segment?`, null, {
+              label: "Auto-segment",
+              run: () =>
+                autoSegmentAndAssign(
+                  autoSource.unitId,
+                  autoSource.slotIndex,
+                  unitId,
+                  slotIndex,
+                  targetSegmentId,
+                  personName,
+                  targetSeg.startMinutes,
+                  targetSeg.endMinutes,
+                ),
+            });
+          } else {
+            onScheduleNotice(conflict);
+          }
           setDraggedPerson(null);
           setDragOverSlot(null);
           return;
@@ -578,8 +706,10 @@ export function PersonnelScheduleDayBlockModal({
     },
     [
       apparatusSeatQualificationMessage,
+      autoSegmentAndAssign,
       draggedPerson,
       ensureSegmentRows,
+      findAutoSegmentSource,
       assignSegmentPersonnel,
       onScheduleNotice,
       rebalanceApparatusForSupportSegment,
@@ -1015,7 +1145,7 @@ export function PersonnelScheduleDayBlockModal({
                       return (
                         <div key={slotIdx} className="personnel-schedule-modal-slot-row">
                           {(canChangeSegments &&
-                            ((row.rowType === "apparatus" && slotIdx < row.minimumPersonnel) ||
+                            (row.rowType === "apparatus" ||
                               isAdditionalSegmentCapable)) ? (
                             <label
                               className="field-hint personnel-schedule-modal-ot-toggle"
@@ -1260,7 +1390,31 @@ export function PersonnelScheduleDayBlockModal({
                                                         segment.endMinutes,
                                                       );
                                                       if (conflict) {
-                                                        onScheduleNotice(conflict);
+                                                        const autoSource = findAutoSegmentSource(
+                                                          nextName,
+                                                          row.unitId,
+                                                          slotIdx,
+                                                          segment.startMinutes,
+                                                          segment.endMinutes,
+                                                        );
+                                                        if (autoSource) {
+                                                          onScheduleNotice(`${conflict}. Do you want to auto-segment?`, null, {
+                                                            label: "Auto-segment",
+                                                            run: () =>
+                                                              autoSegmentAndAssign(
+                                                                autoSource.unitId,
+                                                                autoSource.slotIndex,
+                                                                row.unitId,
+                                                                slotIdx,
+                                                                segment.id,
+                                                                nextName,
+                                                                segment.startMinutes,
+                                                                segment.endMinutes,
+                                                              ),
+                                                          });
+                                                        } else {
+                                                          onScheduleNotice(conflict);
+                                                        }
                                                         return;
                                                       }
                                                     }
