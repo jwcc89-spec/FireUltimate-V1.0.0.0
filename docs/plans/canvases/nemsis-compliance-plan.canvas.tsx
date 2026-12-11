@@ -260,13 +260,13 @@ const stages: StageDef[] = [
       {
         n: "6.1",
         title: "Test department and comparison script",
-        status: "Updated",
+        status: "Done",
         problem: "We need proof that what crews type produces what NEMSIS expects.",
         why: "This is what the TAC web meeting checks.",
         fix:
           "A staging test department (not demo, not cifpdil) loaded with STATE-1. Script compares our export with xml/full, ignoring the [Your ...] placeholders (UUIDs, timestamps, report numbers).",
         who: "Agent builds; operator enters cases on staging",
-        done: "DEM-1 and EMS-1 to EMS-5 match and pass all validators; fail files fail. Comparison script + unit tests built 2026-12-11 (npm run ems:compare-pretest -- --self-check passes all 6 official full files + 4 fail files). Pending: operator creates staging test department and runs DEM-1 + EMS-1..EMS-5 exports through the script. Added 2026-12-11: Import NEMSIS XML (EHR list, SuperAdmin only, test departments only via EMS_TEST_IMPORT_SLUGS). Creates an EHR from an official EMS file; EMS-1 round trip tested (only agency identity, Illinois custom block, and attributes the chart does not keep differ). Known gaps found: the chart does not keep NEMSIS attributes (eMedications.03 CodeType, ePatient.18 PhoneNumberType, ePatient.19 EmailAddressType, eVitals.16 ETCO2Type, eHistory.06 CodeType). The importer lists these as not kept. Still to do: EMS-2 to EMS-5 import check, and those attributes on export.",
+        done: "Completed 2026-12-11 on ciems.staging.fireultimate.app: DEM-1 and EMS-1 to EMS-5 all exported and passed XSD + National + Pretest Schematron with 0 errors (0 clinical mismatches, 0 extra elements across all 5 EMS charts); all 4 official fail files failed validation. Added npm run ems:compare-pretest, DEM CodeType dropdown (9924003/9924005), full US STATE_FIPS map, and SuperAdmin test-only Import NEMSIS XML (EMS_TEST_IMPORT_SLUGS=ciems kept on staging Render until closer to go-live). Optional TAC XML attributes (CodeType, ETCO2Type, PhoneNumberType, EmailAddressType, StreetAddress2) parked for Stage 7.",
       },
     ],
   },
@@ -327,6 +327,7 @@ const stages: StageDef[] = [
       {
         n: "8.1",
         title: "Submission history table",
+        status: "Next",
         problem: "We must know what was sent, when, and IDPH's answer for every report.",
         why: "Illinois requires at least monthly submission; failures must be retried.",
         fix:
@@ -511,7 +512,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 11, 2026 (America/Chicago) — Stage 5 (5.1, 5.2 + follow-ups) and Step 6b.1 (ciems.staging.fireultimate.app) click-tested OK on staging; Next is Stage 6 (6.1). Earlier: Steps 4.1b and 4.2 built: Demographics tab can import vehicles (Apparatus), stations, EMS personnel (name, member ID, level, license) and facilities (Destinations); Check demographics file and Download DEM file buttons; the official DEM-1 test case entered on the screens exports as a file that passes the XSD and national rules. Next: Stage 5 (Step 5.1, Illinois elements first). Earlier: Step 4.1 built (EMS Settings > Demographics tab: all DEM sections from the official XSDs, stored in EmsAgencySettings JSON, no migration; click test pending; vehicle/personnel/facility import from existing modules parked). Next: Step 4.2 (DEM XML). Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. A made-up Crescent-Iroquois chart passes the Illinois rules. Next: Step 4.1 (agency demographics screens). Stage 7 optional for Illinois. Branch NEMSIS/compliance.
+          Updated Dec 11, 2026 (America/Chicago) — Stage 6.1 Done: DEM-1 and EMS-1..EMS-5 all passed XSD + National + Pretest Schematron with 0 errors on ciems.staging.fireultimate.app (all 4 fail files rejected); optional TAC XML attributes parked for Stage 7; EMS_TEST_IMPORT_SLUGS=ciems stays on staging Render until closer to go-live. Next is Stage 8 (8.1 EmsSubmission table) alongside Stage 9 (HIPAA BAAs + EmsAccessLog). Earlier: Stage 5 (5.1, 5.2 + follow-ups) and Step 6b.1 (ciems.staging.fireultimate.app) click-tested OK on staging. Earlier: Steps 4.1b and 4.2 built: Demographics tab can import vehicles (Apparatus), stations, EMS personnel (name, member ID, level, license) and facilities (Destinations); Check demographics file and Download DEM file buttons; the official DEM-1 test case entered on the screens exports as a file that passes the XSD and national rules. Earlier: Step 3.3 done: Illinois EMS System Number custom element, IDPH Vehicle # per unit, Fatal settings checks, and an Illinois Schematron working copy that follows the 3.5.1 list. Stage 7 optional for Illinois. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

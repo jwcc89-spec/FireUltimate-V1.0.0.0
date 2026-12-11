@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-11 (America/Chicago). Stages 0-2, 3.3, 4, 5 (5.1, 5.2 + follow-ups), and 6b.1 (`ciems.staging.fireultimate.app`) built, merged to staging, and click-tested OK (5.1, 5.2, 6b.1 passed 2026-12-11). Next: Stage 6 (Step 6.1 — test department and comparison script). IDPH and NEMSIS replies in `docs/ems/correspondence.md`.
+Updated: 2026-12-11 (America/Chicago). Stages 0-2, 3.3, 4, 5, 6.1, and 6b.1 (`ciems.staging.fireultimate.app`) done and verified on staging (all 6 TAC files `valid=true`, 0 errors; 4/4 fail files rejected). Next: Stage 8 (Step 8.1 — `EmsSubmission` table, needs migration approval + Neon backup) alongside Stage 9 (HIPAA BAAs + `EmsAccessLog`). IDPH and NEMSIS replies in `docs/ems/correspondence.md`.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
@@ -16,9 +16,9 @@ Updated: 2026-12-11 (America/Chicago). Stages 0-2, 3.3, 4, 5 (5.1, 5.2 + follow-
 
 ## Plan and Next
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
-- Done: 0.1-0.4, 1.1, 1.2, 2.1, 2.2, 3.3, 4.1, 4.1b, 4.2, 5.1, 5.2, 6b.1 (no migration). Details in the archive, `sessions/`, and `docs/ems/README.md`.
+- Done: 0.1-0.4, 1.1, 1.2, 2.1, 2.2, 3.3, 4.1, 4.1b, 4.2, 5.1, 5.2, 6.1, 6b.1 (no migration). Details in the archive, `sessions/`, and `docs/ems/README.md`.
 - **Pending click tests:** Step 3.3 (Units IDPH Vehicle #, chart File Check); Stage 4 final polish (scroll-to-error + collapsed Station name).
-- **Next: Stage 6 (Step 6.1)** — comparison script built (`npm run ems:compare-pretest`, self-check + unit tests pass). Built 2026-12-11: **Import NEMSIS XML** on EHR list (SuperAdmin only; server env `EMS_TEST_IMPORT_SLUGS=ciems` required; EMS-1 round trip tested). DEM-1 CodeType is a dropdown (9924003 RxNorm). Pending: operator import of EMS-1 on ciems staging, EMS-2–5 check, and NEMSIS attributes the chart does not keep (CodeType, PhoneNumberType, EmailAddressType, ETCO2Type). Deferred: 3.1/3.2 STATE-1, 6b.2 production `ciems.fireultimate.app` (waits for Stages 8–9), TAC-only gaps, Stage 7.
+- **Next: Stage 8 (Step 8.1 — `EmsSubmission` table)** alongside **Stage 9 (9.1 vendor BAAs + 9.2 `EmsAccessLog`)**. Both 8.1 and 9.2 need migration approval + Neon backup first. `EMS_TEST_IMPORT_SLUGS=ciems` stays on staging Render until closer to go-live. Deferred: 3.1/3.2 STATE-1, 6b.2 production `ciems.fireultimate.app` (waits for Stages 8–9), optional TAC XML attributes (`CodeType`, `ETCO2Type`, `PhoneNumberType`, `EmailAddressType`, `StreetAddress2`), Stage 7.
 - Findings to remember: Mandatory elements cannot be Not Recorded (crew must fill them); pertinent negatives on non-nillable elements (e.g. eExam.07) are dropped on export (decided in Stage 5: hidden on non-nillable elements); the IDPH 3.5.0 Schematron XPTY0004 is rule 200 (fixed in our copy; tell Kelly with the rule 3 typo and rules 39/42 having no level).
 
 ## Hard rules
