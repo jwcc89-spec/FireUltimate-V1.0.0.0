@@ -156,12 +156,12 @@ const stages: StageDef[] = [
       {
         n: "3.5",
         title: "Schedule/Kelly polish: Info dedup, compact time, 24h green tracking, non-required segments, auto-segment prompt",
-        status: "Done",
+        status: "Next",
         problem: "Non-OT segmented apparatus seats duplicated in Info (e.g., HEIA: 7P-7A); seat times showed 19:00-07:00 instead of compact 7p-7a / 1030 / 1930; right-side green status read unsegmented slots instead of total covered hours (so 12h+12h was not green and removing someone from a segment left them green); additional non-required apparatus seats could not be segmented; assigning someone from an unsegmented seat into a partial segment required manual unassign/segment.",
         why: "Shift commanders need clean compact seats, accurate 24-hour coverage indicators, and fast one-click auto-segmenting.",
-        fix: "BUILT 2026-12-11 (no schema, no migration, no auth change). Skip non-OT apparatus segments in Info summary; format seat times with formatCompactScheduleClock (whole hours -> 7a/10a/7p, non-whole -> 1030/1930); compute assignedOnDay from merged intervals across apparatus + support rows (ignoring underlying unsegmented slot when segmented, green at >= full shift duration); allow segmenting all apparatus seats (including non-required); add 'Do you want to auto-segment?' action on conflict when moving someone from an unsegmented apparatus seat into a partial segment.",
+        fix: "BUILT 2026-12-11 (no schema, no migration, no auth change). Info dedup, compact clock, and 24h green tracking passed click check. 3 follow-up fixes next: (1) functional state update in setSegmentsForSlot so auto-segment keeps the person on 19:00-07:00 of their original seat, (2) remove remaining minimumPersonnel guards so non-required apparatus seat checkbox actually segments, (3) chain auto-segment into the normal OOR qualification prompt so approved OOR stays green instead of red.",
         who: "Agent",
-        done: "Operator click check on kankakee staging.",
+        done: "Operator re-check of the 3 follow-up fixes on kankakee staging.",
       },
       {
         n: "3.6",
