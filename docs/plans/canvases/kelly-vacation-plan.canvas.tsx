@@ -156,12 +156,12 @@ const stages: StageDef[] = [
       {
         n: "3.5",
         title: "Schedule/Kelly polish: Info dedup, compact time, 24h green tracking, non-required segments, auto-segment prompt",
-        status: "Done",
+        status: "Updated",
         problem: "Non-OT segmented apparatus seats duplicated in Info (e.g., HEIA: 7P-7A); seat times showed 19:00-07:00 instead of compact 7p-7a / 1030 / 1930; right-side green status read unsegmented slots instead of total covered hours (so 12h+12h was not green and removing someone from a segment left them green); additional non-required apparatus seats could not be segmented; assigning someone from an unsegmented seat into a partial segment required manual unassign/segment.",
         why: "Shift commanders need clean compact seats, accurate 24-hour coverage indicators, and fast one-click auto-segmenting.",
-        fix: "BUILT 2026-12-11 (no schema, no migration, no auth change). Skip non-OT apparatus segments in Info summary; format seat times with formatCompactScheduleClock (whole hours -> 7a/10a/7p, non-whole -> 1030/1930); compute assignedOnDay from merged intervals across apparatus + support rows (ignoring underlying unsegmented slot when segmented, green at >= full shift duration); allow segmenting all apparatus seats (including non-required); add 'Do you want to auto-segment?' action on conflict when moving someone from an unsegmented apparatus seat into a partial segment.",
+        fix: "BUILT 2026-12-11 (no schema, no migration, no auth change). Info dedup, compact clock, and 24h green tracking passed click check. 3 follow-up fixes BUILT 2026-12-11: (1) setSegmentsForSlot uses a functional state update, so auto-segment keeps the person on 19:00-07:00 of their original seat; (2) the day block shows segments on extra (non-required) apparatus seats once the checkbox is ticked; (3) auto-segment into a seat the person is under-qualified for shows the normal 'Place in seat' prompt first, and the original seat is split only after they are placed (cancel leaves everything as it was).",
         who: "Agent",
-        done: "Operator click check on kankakee staging.",
+        done: "Operator re-check of the 3 follow-up fixes on kankakee staging.",
       },
       {
         n: "3.6",
@@ -196,7 +196,8 @@ const decided = [
 ];
 
 const stillOpen = [
-  ["3.4 click check", "Operator re-runs the Heid CT / Wulff double-book scenario and tries the staging reset on kankakee."],
+  ["3.5 follow-up re-check", "Operator re-checks auto-segment (keeps original seat, OOR prompt then green) and extra-seat segmenting on kankakee."],
+  ["CT on extra seats", "Comp time still refuses a person sitting in an extra (non-required) seat. Now that extra seats can be segmented, should CT split them too?"],
   ["Hours reporting", "CT start/end is stored; any hours report that should count it is later work."],
 ];
 
@@ -242,7 +243,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Branch feature/demo-modules · Batches 1 and 2 done; Batch 3 built; 3.4 click-check fixes built, re-check on kankakee next</Text>
+        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Branch feature/demo-modules · Batches 1 and 2 done; Batch 3 built; 3.5 follow-up fixes built (re-check on kankakee), then 3.6 Manual Trade Entry</Text>
         <H1>Kelly Rotation and Vacation/Kelly year view</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -254,7 +255,7 @@ export default function Plan() {
       {tab === "Start here" ? (
         <Stack gap={12}>
           <Callout tone="info" title="Next">
-            Batches 1 and 2 are done. Batch 3 is built and its 3.4 click-check fixes (CT in the day block, seat conflicts, staging reset) are on staging; operator re-check on kankakee is next. Groups Stage 10 waits unless the operator switches plans.
+            Batches 1 and 2 are done. Batch 3 through 3.5 is built; the 3 follow-up fixes from the 3.5 click check are on staging for an operator re-check on kankakee. Next build: 3.6 Admin / Shift Commander Manual Trade Entry. Groups Stage 10 waits until all Kelly items are done.
           </Callout>
           <Callout tone="warning" title="Hard rules">
             No schema, migration, or auth changes without approval. 24-hour time. Tenant isolation. Staging-only click checks.

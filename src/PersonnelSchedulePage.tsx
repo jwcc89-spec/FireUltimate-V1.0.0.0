@@ -1371,26 +1371,28 @@ export function PersonnelSchedulePage({
       }
       pushUndoSnapshot(actionLabel);
       const storageDateKey = toScheduleStorageDateKey(effectiveShift, dateKey);
-      const nextRows = scheduleSlotSegments[storageDateKey]
-        ? { ...scheduleSlotSegments[storageDateKey] }
-        : {};
-      const unitRows = Array.isArray(nextRows[unitId]) ? [...nextRows[unitId]!] : [];
-      while (unitRows.length <= slotIndex) {
-        unitRows.push([]);
-      }
-      unitRows[slotIndex] = sortSegments(segments);
-      const next: ScheduleSlotSegments = {
-        ...scheduleSlotSegments,
-        [storageDateKey]: {
-          ...nextRows,
-          [unitId]: unitRows,
-        },
-      };
-      setScheduleSlotSegments(next);
-      saveScheduleSlotSegments(next);
+      const sorted = sortSegments(segments);
+      // Functional update: auto-segment writes two seats back to back in one click.
+      setScheduleSlotSegments((previous) => {
+        const nextRows = previous[storageDateKey] ? { ...previous[storageDateKey] } : {};
+        const unitRows = Array.isArray(nextRows[unitId]) ? [...nextRows[unitId]!] : [];
+        while (unitRows.length <= slotIndex) {
+          unitRows.push([]);
+        }
+        unitRows[slotIndex] = sorted;
+        const next: ScheduleSlotSegments = {
+          ...previous,
+          [storageDateKey]: {
+            ...nextRows,
+            [unitId]: unitRows,
+          },
+        };
+        saveScheduleSlotSegments(next);
+        return next;
+      });
       setLastScheduleAction(actionLabel);
     },
-    [effectiveShift, pushUndoSnapshot, scheduleSlotSegments, sortSegments],
+    [effectiveShift, pushUndoSnapshot, sortSegments],
   );
 
   useEffect(() => {

@@ -485,51 +485,67 @@ export function PersonnelScheduleDayBlockModal({
       segStart: number,
       segEnd: number,
     ) => {
-      toggleOvertimeForSlot(dateKey, sourceUnitId, sourceSlotIndex, true);
-      const nextSegments: ScheduleSegment[] = [];
-      if (segStart > shiftWindowStartMinutes) {
+      const splitAndAssign = () => {
+        toggleOvertimeForSlot(dateKey, sourceUnitId, sourceSlotIndex, true);
+        const nextSegments: ScheduleSegment[] = [];
+        if (segStart > shiftWindowStartMinutes) {
+          nextSegments.push({
+            id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-pre`,
+            assigneeType: "personnel",
+            personnelName: personName,
+            startMinutes: shiftWindowStartMinutes,
+            endMinutes: segStart,
+            source: "manual",
+            overtime: false,
+          });
+        }
         nextSegments.push({
-          id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-pre`,
+          id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-open`,
           assigneeType: "personnel",
-          personnelName: personName,
-          startMinutes: shiftWindowStartMinutes,
-          endMinutes: segStart,
+          personnelName: "",
+          startMinutes: segStart,
+          endMinutes: segEnd,
           source: "manual",
           overtime: false,
         });
-      }
-      nextSegments.push({
-        id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-open`,
-        assigneeType: "personnel",
-        personnelName: "",
-        startMinutes: segStart,
-        endMinutes: segEnd,
-        source: "manual",
-        overtime: false,
-      });
-      if (segEnd < shiftWindowEndMinutes) {
-        nextSegments.push({
-          id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-post`,
-          assigneeType: "personnel",
-          personnelName: personName,
-          startMinutes: segEnd,
-          endMinutes: shiftWindowEndMinutes,
-          source: "manual",
-          overtime: false,
+        if (segEnd < shiftWindowEndMinutes) {
+          nextSegments.push({
+            id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-post`,
+            assigneeType: "personnel",
+            personnelName: personName,
+            startMinutes: segEnd,
+            endMinutes: shiftWindowEndMinutes,
+            source: "manual",
+            overtime: false,
+          });
+        }
+        setSegmentsForSlot(
+          dateKey,
+          sourceUnitId,
+          sourceSlotIndex,
+          nextSegments,
+          "Auto-segmented apparatus seat.",
+        );
+        assignSegmentPersonnel(targetUnitId, targetSlotIndex, targetSegmentId, personName);
+      };
+      // Out-of-rank goes through "Place in seat" first; the source seat is split only once placed.
+      const qualificationMsg = apparatusSeatQualificationMessage?.(targetUnitId, targetSlotIndex, personName);
+      if (qualificationMsg) {
+        onScheduleNotice(qualificationMsg, {
+          personName,
+          unitId: targetUnitId,
+          slotIndex: targetSlotIndex,
+          placeInSegment: splitAndAssign,
         });
+        return;
       }
-      setSegmentsForSlot(
-        dateKey,
-        sourceUnitId,
-        sourceSlotIndex,
-        nextSegments,
-        "Auto-segmented apparatus seat.",
-      );
-      assignSegmentPersonnel(targetUnitId, targetSlotIndex, targetSegmentId, personName);
+      splitAndAssign();
     },
     [
+      apparatusSeatQualificationMessage,
       assignSegmentPersonnel,
       dateKey,
+      onScheduleNotice,
       setSegmentsForSlot,
       shiftWindowEndMinutes,
       shiftWindowStartMinutes,
@@ -1030,7 +1046,6 @@ export function PersonnelScheduleDayBlockModal({
                         Boolean(row.supportSegmentedMode);
                       const isSegmentModeAtSlot =
                         row.rowType === "apparatus" &&
-                        slotIdx < row.minimumPersonnel &&
                         isOvertimeEnabledForSlot(dateKey, row.unitId, slotIdx) ||
                         (isAdditionalSegmentCapable &&
                           isOvertimeEnabledForSlot(dateKey, row.unitId, slotIdx));

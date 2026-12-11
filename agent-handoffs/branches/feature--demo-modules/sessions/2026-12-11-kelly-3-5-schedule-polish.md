@@ -14,3 +14,10 @@ Branch: `feature/demo-modules` · No schema / migration / auth.
 - `npm run lint`: 0 errors, 0 warnings.
 - `npm run build`: clean.
 - `npm test`: 279/281 (2 known local-Postgres failures).
+- Pushed `feature/demo-modules` (`6e3839c`) and merged/pushed staging `submenu/neris-golive-cifpd` (`995c29e`).
+
+## Operator click-check findings (fix next)
+Everything else passed; 3 bugs to fix:
+1. **Auto-segment drops original 19:00–07:00 seat:** `setSegmentsForSlot` in `src/PersonnelSchedulePage.tsx` reads closure `scheduleSlotSegments` instead of a functional `setScheduleSlotSegments((prev) => ...)` update, so the second call in `autoSegmentAndAssign` overwrites the split.
+2. **Non-required seat checkbox doesn't segment when clicked:** Remaining `slotIdx < row.minimumPersonnel` checks in `PersonnelScheduleDayBlockModal.tsx` / `PersonnelSchedulePage.tsx` still gate rendering/toggling segments on extra apparatus seats.
+3. **Auto-segment skips OOR qualification prompt (shows red instead of green):** `autoSegmentAndAssign` placed the person directly without running `apparatusSeatQualificationMessage` → "Place in seat" (which records the approved OOR override that turns the seat green). Chain auto-segment into the normal qualification prompt (and undo the split if the user cancels the qualification prompt).
