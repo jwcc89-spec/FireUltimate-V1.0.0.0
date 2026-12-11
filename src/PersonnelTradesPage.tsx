@@ -64,6 +64,19 @@ const EMPTY_DRAFT = {
   reason: "",
 };
 
+/** Admin entry: both people are picked by name, so the draft also holds the requester. */
+const EMPTY_ADMIN_DRAFT = {
+  kind: "" as TradeType,
+  requesterName: "",
+  counterpartName: "",
+  tradeDate: "",
+  startTime: "",
+  endTime: "",
+  fullShift: false,
+  paybackDate: "",
+  reason: "",
+};
+
 /** Turns 8, 0800, 8:00 or 800 into 08:00. Returns "" when it cannot. */
 function normalizeTime24(value: string): string {
   const digits = value.replace(/\D/g, "");
@@ -216,6 +229,7 @@ export function PersonnelTradesPage() {
     }>
   >([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [adminDraft, setAdminDraft] = useState(EMPTY_ADMIN_DRAFT);
 
   const loadTrades = useCallback(async () => {
     const [response, inEffectResponse] = await Promise.all([fetch("/api/trades"), fetch("/api/trades/schedule")]);
@@ -435,6 +449,129 @@ export function PersonnelTradesPage() {
   const chooseTradeType = (next: TradeType) => {
     setTradeType(next);
     setDraft({ ...EMPTY_DRAFT, paybackRequired: tradeSettings.paybackRequired });
+  };
+
+  const adminRequesterShift = useMemo(
+    () => roster.find((entry) => entry.name === adminDraft.requesterName)?.shift ?? "",
+    [adminDraft.requesterName, roster],
+  );
+  const adminRequesterShiftStart =
+    normalizeTime24(shiftEntryFor(adminRequesterShift)?.startTime ?? "") || "00:00";
+  const adminCounterpartOptions = useMemo(
+    () =>
+      roster.filter(
+        (entry) =>
+          entry.name !== adminDraft.requesterName &&
+          (adminDraft.kind !== "kelly" ||
+            (adminRequesterShift !== "" && entry.shift.toLowerCase() === adminRequesterShift.toLowerCase())),
+      ),
+    [adminDraft.kind, adminDraft.requesterName, adminRequesterShift, roster],
+  );
+  const adminRequesterKellyDays = useMemo(
+    () =>
+      adminDraft.kind === "kelly" && adminDraft.requesterName
+        ? kellyDaysOf(adminDraft.requesterName, adminRequesterShift)
+        : [],
+    [adminDraft.kind, adminDraft.requesterName, adminRequesterShift, kellyDaysOf],
+  );
+  const adminCounterpartKellyDays = useMemo(() => {
+    if (adminDraft.kind !== "kelly" || !adminDraft.counterpartName) return [];
+    const shift = roster.find((entry) => entry.name === adminDraft.counterpartName)?.shift ?? adminRequesterShift;
+    return kellyDaysOf(adminDraft.counterpartName, shift);
+  }, [adminDraft.counterpartName, adminDraft.kind, adminRequesterShift, kellyDaysOf, roster]);
+
+  const chooseAdminKind = (next: TradeType) => {
+    setAdminDraft((prev) => ({
+      ...EMPTY_ADMIN_DRAFT,
+      kind: next,
+      requesterName: prev.requesterName,
+    }));
+  };
+
+  const chooseAdminRequester = (name: string) => {
+    setAdminDraft((prev) => ({
+      ...prev,
+      requesterName: name,
+      counterpartName: "",
+      tradeDate: "",
+      startTime: "",
+      endTime: "",
+      fullShift: false,
+      paybackDate: "",
+    }));
+  };
+
+  const submitAdminEntry = async () => {
+    const { kind, requesterName, counterpartName, tradeDate, paybackDate, fullShift, reason } = adminDraft;
+    if (!requesterName) {
+      setNotice("Choose the person who is requesting the trade.");
+      return;
+    }
+    if (!counterpartName) {
+      setNotice("Choose the person they are trading with.");
+      return;
+    }
+    let startTime = "";
+    let endTime = "";
+    if (kind === "kelly") {
+      if (!tradeDate) {
+        setNotice(`Choose ${requesterName}'s Kelly day to trade.`);
+        return;
+      }
+      if (!paybackDate) {
+        setNotice(`Choose the ${counterpartName} Kelly day they take off instead.`);
+        return;
+      }
+    } else {
+      startTime = fullShift ? adminRequesterShiftStart : normalizeTime24(adminDraft.startTime);
+      endTime = fullShift ? adminRequesterShiftStart : normalizeTime24(adminDraft.endTime);
+      if (!tradeDate) {
+        setNotice("Enter the date.");
+        return;
+      }
+      if (!startTime || !endTime) {
+        setNotice("Enter start and end times in 24-hour format, for example 08:00 and 10:00.");
+        return;
+      }
+      if (startTime === endTime && !fullShift) {
+        setNotice("Start and end times are the same. Check 24 hour to trade the whole shift.");
+        return;
+      }
+      if (tradeSettings.paybackRequired && !paybackDate) {
+        setNotice("Payback is required, so enter the date they work instead.");
+        return;
+      }
+    }
+    setIsSaving(true);
+    try {
+      const response = await fetch("/api/trades/admin-entry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind,
+          requesterName,
+          counterpartName,
+          tradeDate,
+          startTime,
+          endTime,
+          fullShift,
+          paybackDate: kind === "kelly" || tradeSettings.paybackRequired ? paybackDate : "",
+          reason,
+        }),
+      });
+      const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+      if (!response.ok || !json?.ok) {
+        setNotice(json?.message || "The trade could not be entered.");
+        return;
+      }
+      setAdminDraft({ ...EMPTY_ADMIN_DRAFT });
+      await loadTrades();
+      setNotice(
+        `Trade entered for ${requesterName} and ${counterpartName}. It is approved and is on the schedule now.`,
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const visibleTrades = useMemo(() => {
@@ -863,6 +1000,209 @@ export function PersonnelTradesPage() {
           </>
         ) : null}
       </article>
+      {canSeeAll ? (
+        <article className="panel">
+          <h3>Enter a Trade for Members</h3>
+          <p className="field-hint">
+            For trades agreed outside the app. Both people are chosen here, so nobody has to accept it. It is saved as
+            approved right away and changes the schedule.
+          </p>
+          <div className="trade-request-top-row trade-request-type-row">
+            <label>
+              Trade Type
+              <select value={adminDraft.kind} onChange={(event) => chooseAdminKind(event.target.value as TradeType)}>
+                <option value="">Choose Hours or Kelly Days</option>
+                <option value="hours">Hours</option>
+                {tradeSettings.kellyDayAllowed ? <option value="kelly">Kelly Days</option> : null}
+              </select>
+            </label>
+          </div>
+          {adminDraft.kind ? (
+            <>
+              <div className="trade-request-top-row">
+                <label>
+                  Requested By
+                  <select value={adminDraft.requesterName} onChange={(event) => chooseAdminRequester(event.target.value)}>
+                    <option value="">Choose a person</option>
+                    {roster.map((entry) => (
+                      <option key={entry.name} value={entry.name}>
+                        {entry.name}
+                        {entry.shift ? ` (${entry.shift})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Trade With
+                  <select
+                    value={adminDraft.counterpartName}
+                    disabled={!adminDraft.requesterName}
+                    onChange={(event) =>
+                      setAdminDraft((prev) => ({
+                        ...prev,
+                        counterpartName: event.target.value,
+                        tradeDate: "",
+                        paybackDate: "",
+                      }))
+                    }
+                  >
+                    <option value="">
+                      {!adminDraft.requesterName
+                        ? "Choose the requester first"
+                        : adminCounterpartOptions.length === 0
+                          ? "No one else is available"
+                          : "Choose a person"}
+                    </option>
+                    {adminCounterpartOptions.map((entry) => (
+                      <option key={entry.name} value={entry.name}>
+                        {entry.name}
+                        {entry.shift ? ` (${entry.shift})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {adminDraft.kind === "hours" ? (
+                <>
+                  <div className="trade-request-top-row trade-request-time-row">
+                    <label>
+                      Date
+                      <input
+                        type="date"
+                        value={adminDraft.tradeDate}
+                        onChange={(event) => setAdminDraft((prev) => ({ ...prev, tradeDate: event.target.value }))}
+                      />
+                    </label>
+                    <label>
+                      Start Time
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="08:00"
+                        disabled={adminDraft.fullShift}
+                        value={adminDraft.fullShift ? adminRequesterShiftStart : adminDraft.startTime}
+                        onChange={(event) => setAdminDraft((prev) => ({ ...prev, startTime: event.target.value }))}
+                        onBlur={(event) => {
+                          const value = normalizeTime24(event.target.value);
+                          if (value) setAdminDraft((prev) => ({ ...prev, startTime: value }));
+                        }}
+                      />
+                    </label>
+                    <label>
+                      End Time
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="10:00"
+                        disabled={adminDraft.fullShift}
+                        value={adminDraft.fullShift ? adminRequesterShiftStart : adminDraft.endTime}
+                        onChange={(event) => setAdminDraft((prev) => ({ ...prev, endTime: event.target.value }))}
+                        onBlur={(event) => {
+                          const value = normalizeTime24(event.target.value);
+                          if (value) setAdminDraft((prev) => ({ ...prev, endTime: value }));
+                        }}
+                      />
+                    </label>
+                    <label className="additional-field-check trade-full-shift-check">
+                      <input
+                        type="checkbox"
+                        checked={adminDraft.fullShift}
+                        onChange={(event) => setAdminDraft((prev) => ({ ...prev, fullShift: event.target.checked }))}
+                      />
+                      24 hour (whole shift)
+                    </label>
+                  </div>
+                  <div className="department-edit-grid">
+                    <label className={tradeSettings.paybackRequired ? undefined : "department-field-disabled"}>
+                      Date They Work Instead
+                      <input
+                        type="date"
+                        disabled={!tradeSettings.paybackRequired}
+                        value={adminDraft.paybackDate}
+                        onChange={(event) => setAdminDraft((prev) => ({ ...prev, paybackDate: event.target.value }))}
+                      />
+                    </label>
+                    <label>
+                      Reason
+                      <input
+                        type="text"
+                        value={adminDraft.reason}
+                        onChange={(event) => setAdminDraft((prev) => ({ ...prev, reason: event.target.value }))}
+                      />
+                    </label>
+                  </div>
+                  <p className="field-hint">Times use 24-hour format, such as 08:00.</p>
+                </>
+              ) : (
+                <>
+                  <div className="trade-request-top-row">
+                    <label>
+                      Date to Trade (their Kelly day, they work it)
+                      <select
+                        value={adminDraft.tradeDate}
+                        disabled={!adminDraft.requesterName}
+                        onChange={(event) => setAdminDraft((prev) => ({ ...prev, tradeDate: event.target.value }))}
+                      >
+                        <option value="">
+                          {adminRequesterKellyDays.length === 0
+                            ? "No Kelly days in the next 365 days"
+                            : "Choose the requester's Kelly day"}
+                        </option>
+                        {adminRequesterKellyDays.map((date) => (
+                          <option key={date} value={date}>
+                            {formatScheduledDate(date)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Their Kelly Day (they take it off instead)
+                      <select
+                        value={adminDraft.paybackDate}
+                        disabled={!adminDraft.counterpartName}
+                        onChange={(event) => setAdminDraft((prev) => ({ ...prev, paybackDate: event.target.value }))}
+                      >
+                        <option value="">
+                          {!adminDraft.counterpartName
+                            ? "Choose the other person first"
+                            : adminCounterpartKellyDays.length === 0
+                              ? `${adminDraft.counterpartName} has no Kelly days in the next 365 days`
+                              : `Choose ${adminDraft.counterpartName}'s Kelly day`}
+                        </option>
+                        {adminCounterpartKellyDays
+                          .filter((date) => date !== adminDraft.tradeDate)
+                          .map((date) => (
+                            <option key={date} value={date}>
+                              {formatScheduledDate(date)}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="department-edit-grid">
+                    <label>
+                      Reason
+                      <input
+                        type="text"
+                        value={adminDraft.reason}
+                        onChange={(event) => setAdminDraft((prev) => ({ ...prev, reason: event.target.value }))}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+              <button
+                type="button"
+                className="primary-button compact-button"
+                disabled={isSaving}
+                onClick={() => void submitAdminEntry()}
+              >
+                Enter Approved Trade
+              </button>
+            </>
+          ) : null}
+        </article>
+      ) : null}
       <article className="panel" id="active-requests" ref={activeRequestsRef}>
         <div className="trades-active-header">
           <h3>Active Requests</h3>

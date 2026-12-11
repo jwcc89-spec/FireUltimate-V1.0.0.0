@@ -84,7 +84,7 @@ import {
 } from "./auth/permissions.mjs";
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
 import { hasPermission, resolveAccess, whoHasAccess } from "./auth/access.mjs";
-import { tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
+import { hoursTradeFieldError, tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
 import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
 import {
   apparatusUnits,
@@ -7340,7 +7340,8 @@ async function laterKellyTradeDependsOn(tenantId, trade) {
   );
 }
 
-async function createKellyTrade({ tenantId, requesterUsername, requester, counterpart, body, response }) {
+/** adminEntryBy: the admin's username when an admin enters the trade; it is then saved as accepted right away. */
+async function createKellyTrade({ tenantId, requesterUsername, requester, counterpart, body, response, adminEntryBy = "" }) {
   const tradeDate = trimValue(String(body.tradeDate ?? ""));
   const paybackDate = trimValue(String(body.paybackDate ?? ""));
   const reason = trimValue(String(body.reason ?? "")).slice(0, 500);
@@ -7433,13 +7434,28 @@ async function createKellyTrade({ tenantId, requesterUsername, requester, counte
       paybackDate,
       reason,
       historyJson: appendTradeHistory([], {
-        by: requesterUsername,
-        action: "requested",
+        by: adminEntryBy || requesterUsername,
+        action: adminEntryBy ? "admin_entered" : "requested",
         tradeKind: "kelly",
       }),
     },
   });
+  if (adminEntryBy) {
+    await respondWithAdminEnteredTrade({ tenantId, row, adminEntryBy, response });
+    return;
+  }
   response.json({ ok: true, trade: toTradeResponse(row) });
+}
+
+/** Applies an admin-entered trade to the schedule. If the schedule cannot take it, the trade row is removed again. */
+async function respondWithAdminEnteredTrade({ tenantId, row, adminEntryBy, response }) {
+  const saved = await saveAcceptedTrade(tenantId, row, adminEntryBy, "approved");
+  if (!saved.ok) {
+    await prisma.tradeRequest.delete({ where: { id: row.id } });
+    response.status(400).json({ ok: false, message: saved.message });
+    return;
+  }
+  response.json(saved);
 }
 
 app.post("/api/trades", tradeAlertMiddleware(prisma));
@@ -7498,29 +7514,16 @@ app.post("/api/trades", async (request, response) => {
       await createKellyTrade({ tenantId, requesterUsername, requester, counterpart, body, response });
       return;
     }
-    if (!TRADE_DATE_PATTERN.test(tradeDate)) {
-      response.status(400).json({ ok: false, message: "Enter your assigned date." });
-      return;
-    }
-    if (!TRADE_TIME_PATTERN.test(startTime) || !TRADE_TIME_PATTERN.test(endTime)) {
-      response.status(400).json({
-        ok: false,
-        message: "Enter start and end times in 24-hour format (HH:MM).",
-      });
-      return;
-    }
-    if (startTime === endTime && body.fullShift !== true) {
-      response.status(400).json({
-        ok: false,
-        message: "Start and end times must differ. Check 24 hour to trade the whole shift.",
-      });
-      return;
-    }
-    if (paybackRequired && !TRADE_DATE_PATTERN.test(paybackDate)) {
-      response.status(400).json({
-        ok: false,
-        message: "Payback is required, so enter the date you work instead.",
-      });
+    const fieldError = hoursTradeFieldError({
+      tradeDate,
+      startTime,
+      endTime,
+      fullShift: body.fullShift === true,
+      paybackRequired,
+      paybackDate,
+    });
+    if (fieldError) {
+      response.status(400).json({ ok: false, message: fieldError });
       return;
     }
 
@@ -7572,6 +7575,146 @@ app.post("/api/trades", async (request, response) => {
     response.status(500).json({
       ok: false,
       message: publicErrorMessage(error, "Unexpected trade request error."),
+    });
+  }
+});
+
+// ----- /api/trades/admin-entry (sub admin and above enter a trade for any two members; it is saved as accepted) -----
+
+// No trade alert here: the trade is already approved, so the member "trade request" alert would be wrong. Later: notify both people.
+app.post("/api/trades/admin-entry", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    if (!canSeeAllTrades(request.auth)) {
+      response.status(403).json({
+        ok: false,
+        message: "Only a sub admin or above can enter a trade for other members.",
+      });
+      return;
+    }
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const actorUsername = request.auth.username.toLowerCase();
+    const requesterInput = trimValue(String(body.requesterName ?? ""));
+    const counterpartInput = trimValue(String(body.counterpartName ?? ""));
+
+    const { roster } = await loadTradeRoster(tenantId);
+    const requester = roster.find((entry) => entry.name.toLowerCase() === requesterInput.toLowerCase());
+    if (!requester) {
+      response.status(400).json({
+        ok: false,
+        message: "Choose the first person from Scheduler Settings → Personnel.",
+      });
+      return;
+    }
+    const counterpart = roster.find((entry) => entry.name.toLowerCase() === counterpartInput.toLowerCase());
+    if (!counterpart) {
+      response.status(400).json({
+        ok: false,
+        message: "Choose the second person from Scheduler Settings → Personnel.",
+      });
+      return;
+    }
+    if (requester.name.toLowerCase() === counterpart.name.toLowerCase()) {
+      response.status(400).json({ ok: false, message: "Choose two different people." });
+      return;
+    }
+    // Both people must have a sign-in account, so the trade shows on their Trades page (same rule as member trades).
+    for (const person of [requester, counterpart]) {
+      if (!person.username) {
+        response.status(400).json({
+          ok: false,
+          message: `${person.name} has no sign-in account, so the trade cannot show on their Trades page.`,
+        });
+        return;
+      }
+    }
+
+    if (body.kind === "kelly") {
+      await createKellyTrade({
+        tenantId,
+        requesterUsername: requester.username,
+        requester,
+        counterpart,
+        body,
+        response,
+        adminEntryBy: actorUsername,
+      });
+      return;
+    }
+
+    const tradeDate = trimValue(String(body.tradeDate ?? ""));
+    const startTime = trimValue(String(body.startTime ?? ""));
+    const endTime = trimValue(String(body.endTime ?? ""));
+    const settings = await readTradeSettings(tenantId);
+    // The department setting decides whether payback applies, the same as member trades.
+    const paybackRequired = settings.paybackRequired;
+    const paybackDate = paybackRequired ? trimValue(String(body.paybackDate ?? "")) : "";
+    const reason = trimValue(String(body.reason ?? "")).slice(0, 500);
+    const fieldError = hoursTradeFieldError({
+      tradeDate,
+      startTime,
+      endTime,
+      fullShift: body.fullShift === true,
+      paybackRequired,
+      paybackDate,
+    });
+    if (fieldError) {
+      response.status(400).json({ ok: false, message: fieldError });
+      return;
+    }
+
+    const tradeDetails = await prisma.departmentDetails.findUnique({
+      where: { tenantId },
+      select: { payloadJson: true },
+    });
+    const tradePayload =
+      tradeDetails?.payloadJson && typeof tradeDetails.payloadJson === "object"
+        ? tradeDetails.payloadJson
+        : {};
+    const scheduleRows = await tradeScheduleRows(tenantId, tradePayload, [
+      { shiftType: requester.shift, dateKey: tradeDate },
+      { shiftType: counterpart.shift, dateKey: tradeDate },
+    ]);
+    const blockReason = tradeRequestBlockReasonFromStored({
+      payload: tradePayload,
+      rows: scheduleRows,
+      requesterName: requester.name,
+      counterpartName: counterpart.name,
+      tradeDate,
+      startTime,
+      endTime,
+    });
+    if (blockReason) {
+      response.status(400).json({ ok: false, message: blockReason });
+      return;
+    }
+
+    const row = await prisma.tradeRequest.create({
+      data: {
+        tenantId,
+        shiftType: requester.shift,
+        requesterUsername: requester.username,
+        requesterName: requester.name,
+        counterpartUsername: counterpart.username,
+        counterpartName: counterpart.name,
+        tradeDate,
+        startTime,
+        endTime,
+        paybackRequired,
+        paybackDate,
+        reason,
+        historyJson: appendTradeHistory([], { by: actorUsername, action: "admin_entered" }),
+      },
+    });
+    await respondWithAdminEnteredTrade({ tenantId, row, adminEntryBy: actorUsername, response });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Unexpected admin trade entry error."),
     });
   }
 });

@@ -9,6 +9,7 @@ Branch: `feature/demo-modules` · No schema / migration / auth.
 
 ## Verified
 - `npm run lint`: clean. `npm run build`: clean. `npm test`: 279/281 (2 known local-Postgres failures).
+- Operator click-tested all 3 rounds on `https://kankakee.staging.fireultimate.app` (staging tip `11b36f1`) — all passed.
 
 ## Re-check round 2 (operator: other click checks passed)
 4. **Extra seat vanished on the calendar** when seat 1 or 2 was emptied, or when a seat's people live only in segments (June 1 Allen). Calendar seat count is now `max(required, filled count, last seat holding anyone + 1)`, counting segment names.
