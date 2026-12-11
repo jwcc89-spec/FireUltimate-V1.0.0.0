@@ -260,13 +260,13 @@ const stages: StageDef[] = [
       {
         n: "6.1",
         title: "Test department and comparison script",
-        status: "Next",
+        status: "Updated",
         problem: "We need proof that what crews type produces what NEMSIS expects.",
         why: "This is what the TAC web meeting checks.",
         fix:
           "A staging test department (not demo, not cifpdil) loaded with STATE-1. Script compares our export with xml/full, ignoring the [Your ...] placeholders (UUIDs, timestamps, report numbers).",
         who: "Agent builds; operator enters cases on staging",
-        done: "DEM-1 and EMS-1 to EMS-5 match and pass all validators; fail files fail.",
+        done: "DEM-1 and EMS-1 to EMS-5 match and pass all validators; fail files fail. Comparison script + unit tests built 2026-12-11 (npm run ems:compare-pretest -- --self-check passes all 6 official full files + 4 fail files). Pending: operator creates staging test department and runs DEM-1 + EMS-1..EMS-5 exports through the script.",
       },
     ],
   },
