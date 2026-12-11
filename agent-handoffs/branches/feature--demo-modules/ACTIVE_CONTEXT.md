@@ -9,11 +9,11 @@ Updated: 2026-12-11 (America/Chicago) — Kelly 3.4 on staging. Next = operator 
 ---
 
 ## Current branch
-- `feature/demo-modules` tip `70c62af` (from `submenu/neris-golive-cifpd`).
+- `feature/demo-modules` tip `34dfb3b` (from `submenu/neris-golive-cifpd`).
 - After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- `47e8286` on `submenu/neris-golive-cifpd` (merge of Kelly 3.4; parallel NEMSIS commits sit under it). Always fetch and quote the latest tip after pushing.
+- `650fb61` on `submenu/neris-golive-cifpd` (Kelly 3.4 + session-end handoff; parallel NEMSIS under it). Always fetch and quote the latest tip after pushing.
 - **Next:** operator re-check on `https://kankakee.staging.fireultimate.app` — Heid CT day block (Car6 open piece + Kelly split), Wulff double-book blocked, Heid into 19:00–07:00, staging reset (superadmin only). Details: `sessions/2026-12-11-kelly-3-4-ct-conflicts-reset.md`.
 - **Then (Kelly):** parked only (CT hours reporting; vacation remove seat refill).
 - **Next (Groups):** Stage 10 when operator switches — schema approved; apply `20261206100000_add_conversations` to staging **before** merging that code.

@@ -1,6 +1,6 @@
 # 2026-12-11 — Kelly 3.4: CT in day block, seat conflicts, staging reset
 
-Branch: `feature/demo-modules` · Code `04c4504` · Handoff `70c62af` · Staging merge `47e8286` · No schema / migration / auth.
+Branch: `feature/demo-modules` · Code `04c4504` · Handoff `34dfb3b` · Staging tip `650fb61` · No schema / migration / auth.
 
 ## Click-check findings fixed
 - Day block Car6 after Heid CT 07:00–19:00 showed only `HEIA 19:00–07:00` (missing open piece); Kelly Day slot not split.
