@@ -156,12 +156,12 @@ const stages: StageDef[] = [
       {
         n: "3.5",
         title: "Schedule/Kelly polish: Info dedup, compact time, 24h green tracking, non-required segments, auto-segment prompt",
-        status: "Updated",
+        status: "Done",
         problem: "Non-OT segmented apparatus seats duplicated in Info (e.g., HEIA: 7P-7A); seat times showed 19:00-07:00 instead of compact 7p-7a / 1030 / 1930; right-side green status read unsegmented slots instead of total covered hours (so 12h+12h was not green and removing someone from a segment left them green); additional non-required apparatus seats could not be segmented; assigning someone from an unsegmented seat into a partial segment required manual unassign/segment.",
         why: "Shift commanders need clean compact seats, accurate 24-hour coverage indicators, and fast one-click auto-segmenting.",
         fix: "BUILT 2026-12-11 (no schema, no migration, no auth change). Info dedup, compact clock, and 24h green tracking passed click check. 3 follow-up fixes BUILT 2026-12-11: (1) setSegmentsForSlot uses a functional state update, so auto-segment keeps the person on 19:00-07:00 of their original seat; (2) the day block shows segments on extra (non-required) apparatus seats once the checkbox is ticked; (3) auto-segment into a seat the person is under-qualified for shows the normal 'Place in seat' prompt first, and the original seat is split only after they are placed (cancel leaves everything as it was). Round 2: an extra seat stays visible on the calendar while anyone holds it (including only in a timed piece); open time on an extra seat shows '--'; the light red day-block background no longer counts approved out-of-rank placements as a gap. Round 3: clicking an open Kelly slot on the calendar or dropping someone on one in the day block opens the same Comp Time prompt as the year view; empty required seats show HIRE / HIRE when scheduled overtime is allowed (OPEN / OPEN when it is not).",
         who: "Agent",
-        done: "Operator re-check of the 3 follow-up fixes on kankakee staging.",
+        done: "Operator click check passed for all 3 rounds on kankakee staging (2026-12-11).",
       },
       {
         n: "3.6",
@@ -198,7 +198,6 @@ const decided = [
 ];
 
 const stillOpen = [
-  ["3.5 follow-up re-check", "Rounds 1 and 2 passed 2026-12-11. Re-check round 3: Comp Time prompt from an open Kelly slot (calendar click, day block drop) and HIRE / HIRE fallback."],
   ["CT on extra seats", "Comp time still refuses a person sitting in an extra (non-required) seat. Now that extra seats can be segmented, should CT split them too?"],
   ["Hours reporting", "CT start/end is stored; any hours report that should count it is later work."],
 ];
@@ -245,7 +244,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Branch feature/demo-modules · Batches 1 and 2 done; Batch 3 built; 3.5 follow-up fixes built (re-check on kankakee), then 3.6 Manual Trade Entry</Text>
+        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Branch feature/demo-modules · Batches 1 and 2 done; Batch 3.1–3.5 done (click-checked on kankakee); Next = 3.6 Manual Trade Entry</Text>
         <H1>Kelly Rotation and Vacation/Kelly year view</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -257,7 +256,7 @@ export default function Plan() {
       {tab === "Start here" ? (
         <Stack gap={12}>
           <Callout tone="info" title="Next">
-            Batches 1 and 2 are done. Batch 3 through 3.5 is built; the 3 follow-up fixes from the 3.5 click check are on staging for an operator re-check on kankakee. Next build: 3.6 Admin / Shift Commander Manual Trade Entry. Groups Stage 10 waits until all Kelly items are done.
+            Batches 1 and 2 and Batch 3.1–3.5 are done and click-checked on kankakee staging. Next: 3.6 Admin / Shift Commander Manual Trade Entry. Groups Stage 10 waits until all Kelly items are done.
           </Callout>
           <Callout tone="warning" title="Hard rules">
             No schema, migration, or auth changes without approval. 24-hour time. Tenant isolation. Staging-only click checks.
