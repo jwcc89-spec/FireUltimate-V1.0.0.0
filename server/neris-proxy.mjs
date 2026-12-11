@@ -6731,6 +6731,50 @@ app.get("/api/schedule-assignments", async (request, response) => {
   }
 });
 
+const STAGING_HOST_SUFFIX = ".staging.fireultimate.app";
+
+/**
+ * Staging test cleanup: wipes every saved schedule day, trade, and qualification override request
+ * for this department so the calendar falls back to Schedule Settings (personnel seats and the
+ * Kelly rotation). Refused on any host outside staging, on the demo tenant, and for non-superadmins.
+ */
+app.post("/api/schedule/staging-reset", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const host = publicHostname(request) || normalizeHostname(request.hostname);
+    if (!host.endsWith(STAGING_HOST_SUFFIX) || String(request.tenant?.slug ?? "").toLowerCase() === "demo") {
+      response.status(404).json({ ok: false, message: "Not found." });
+      return;
+    }
+    if (canonicalRole(request.auth?.role) !== "superadmin") {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can reset the schedule." });
+      return;
+    }
+    const [days, trades, overrides] = await prisma.$transaction([
+      prisma.scheduleAssignments.deleteMany({ where: { tenantId } }),
+      prisma.tradeRequest.deleteMany({ where: { tenantId } }),
+      prisma.qualificationOverrideRequest.deleteMany({ where: { tenantId } }),
+    ]);
+    await auditAccountChange(
+      tenantId,
+      request.auth,
+      "schedule_reset",
+      "",
+      `Staging schedule reset: ${days.count} days, ${trades.count} trades, ${overrides.count} override requests removed.`,
+    ).catch(() => undefined);
+    response.json({ ok: true, removed: { days: days.count, trades: trades.count, overrides: overrides.count } });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Unexpected schedule reset error."),
+    });
+  }
+});
+
 function collectScheduleNames(assignments) {
   const names = new Set();
   if (!assignments || typeof assignments !== "object" || Array.isArray(assignments)) return names;

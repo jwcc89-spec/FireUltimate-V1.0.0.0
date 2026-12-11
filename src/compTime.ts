@@ -200,6 +200,32 @@ function namesIn(slot: unknown): string[] {
     .filter(Boolean);
 }
 
+function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+  return Math.max(aStart, bStart) < Math.min(aEnd, bEnd);
+}
+
+/**
+ * Open hours left in one Kelly slot that holds Comp Time, so someone else can take the rest
+ * of that Kelly slot with CT (Heid CT 07:00-19:00 leaves 19:00-07:00 open).
+ */
+export function compTimeOpenGaps(
+  pieces: ScheduleSegment[],
+  windowStart: number,
+  windowEnd: number,
+): Array<{ start: number; end: number }> {
+  const sorted = pieces
+    .filter((piece) => piece.source === COMP_TIME_SOURCE && piece.endMinutes > piece.startMinutes)
+    .sort((left, right) => left.startMinutes - right.startMinutes);
+  const gaps: Array<{ start: number; end: number }> = [];
+  let cursor = windowStart;
+  for (const piece of sorted) {
+    if (piece.startMinutes > cursor) gaps.push({ start: cursor, end: Math.min(piece.startMinutes, windowEnd) });
+    cursor = Math.max(cursor, piece.endMinutes);
+  }
+  if (cursor < windowEnd) gaps.push({ start: cursor, end: windowEnd });
+  return gaps.filter((gap) => gap.end > gap.start);
+}
+
 /** Saved Kelly row index holding this person's CT, or -1. */
 function compTimeSlotIndex(day: DayParts, personName: string): number {
   const rows = day.slotSegments[KELLY_ROW_ID];
@@ -239,6 +265,11 @@ export interface AddCompTimeArgs {
   /** The seat rows as the calendar shows them, used when the day has nothing saved for a unit yet. */
   effectiveSeats: Record<string, string[]>;
   id: string;
+  /**
+   * Kelly slot to use. It must be empty, or hold only CT whose hours do not overlap these hours
+   * (the open remainder of a split Kelly slot). Without it the first empty Kelly slot is used.
+   */
+  slotIndex?: number;
 }
 
 /** Puts the person in an open Kelly slot with CT hours and opens those hours on their seat. */
@@ -246,22 +277,40 @@ export function addCompTime(source: DayParts, args: AddCompTimeArgs): DayEdit {
   const { personName, start, end, windowStart, windowEnd, seats, effectiveSeats, id } = args;
   const day = cloneDay(source);
   const kelly = Array.isArray(day.assignments[KELLY_ROW_ID]) ? [...day.assignments[KELLY_ROW_ID]!] : [];
-  if (kelly.some((name) => sameName(name, personName)) || compTimeSlotIndex(day, personName) >= 0) {
+  if (kelly.some((slot) => namesIn(slot).some((name) => sameName(name, personName))) || compTimeSlotIndex(day, personName) >= 0) {
     return { ok: false, message: `${personName} is already on the Kelly row that day.` };
   }
-  let slotIndex = kelly.findIndex((name) => !String(name ?? "").trim());
-  if (slotIndex < 0) slotIndex = kelly.length;
-  padTo(kelly, slotIndex + 1, () => "");
-  kelly[slotIndex] = personName;
-  day.assignments[KELLY_ROW_ID] = kelly;
-
   if (!Array.isArray(day.slotSegments[KELLY_ROW_ID])) day.slotSegments[KELLY_ROW_ID] = [];
   const kellySegments = day.slotSegments[KELLY_ROW_ID]!;
+  let slotIndex: number;
+  if (typeof args.slotIndex === "number" && args.slotIndex >= 0) {
+    slotIndex = args.slotIndex;
+    const names = namesIn(kelly[slotIndex]);
+    const pieces = Array.isArray(kellySegments[slotIndex]) ? kellySegments[slotIndex]! : [];
+    const ctNames = pieces.filter((piece) => piece.source === COMP_TIME_SOURCE).map((piece) => piece.personnelName);
+    const holdsFullKelly = names.some((name) => !ctNames.some((ctName) => sameName(ctName, name)));
+    if (holdsFullKelly) {
+      return { ok: false, message: "That Kelly slot is taken for the whole shift." };
+    }
+    if (pieces.some((piece) => piece.source === COMP_TIME_SOURCE && overlaps(piece.startMinutes, piece.endMinutes, start, end))) {
+      return { ok: false, message: "Those hours are already taken on that Kelly slot." };
+    }
+  } else {
+    slotIndex = kelly.findIndex((name) => !String(name ?? "").trim());
+    if (slotIndex < 0) slotIndex = kelly.length;
+  }
+  padTo(kelly, slotIndex + 1, () => "");
+  kelly[slotIndex] = [...namesIn(kelly[slotIndex]), personName].join(OT_DELIMITER);
+  day.assignments[KELLY_ROW_ID] = kelly;
+
   padTo(kellySegments, slotIndex + 1, () => []);
   kellySegments[slotIndex] = [
+    ...(Array.isArray(kellySegments[slotIndex]) ? kellySegments[slotIndex]! : []).filter(
+      (piece) => piece.source === COMP_TIME_SOURCE,
+    ),
     {
       id,
-      assigneeType: "personnel",
+      assigneeType: "personnel" as const,
       personnelName: personName,
       startMinutes: start,
       endMinutes: end,
@@ -269,7 +318,7 @@ export function addCompTime(source: DayParts, args: AddCompTimeArgs): DayEdit {
       overtime: false,
       compTimeSeats: seats.map((seat) => ({ ...seat })),
     },
-  ];
+  ].sort((left, right) => left.startMinutes - right.startMinutes);
 
   for (const seat of seats) {
     if (!Array.isArray(day.assignments[seat.unitId])) {
@@ -296,7 +345,9 @@ export function removeCompTime(
   const seats = Array.isArray(piece.compTimeSeats) ? piece.compTimeSeats : [];
 
   const kelly = [...(day.assignments[KELLY_ROW_ID] ?? [])];
-  if (sameName(kelly[slotIndex] ?? "", personName)) kelly[slotIndex] = "";
+  kelly[slotIndex] = namesIn(kelly[slotIndex])
+    .filter((name) => !sameName(name, personName))
+    .join(OT_DELIMITER);
   day.assignments[KELLY_ROW_ID] = kelly;
   day.slotSegments[KELLY_ROW_ID]![slotIndex] = day.slotSegments[KELLY_ROW_ID]![slotIndex]!.filter(
     (segment) => segment !== piece && !(segment.source === COMP_TIME_SOURCE && sameName(segment.personnelName, personName)),

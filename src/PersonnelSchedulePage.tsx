@@ -251,6 +251,8 @@ function computeCrossApparatusOverlapMessage(params: {
     scheduleSlotSegments,
     storageDateKey,
   } = params;
+  const target = personName.trim().toLowerCase();
+  const isPerson = (name: string) => name.trim().toLowerCase() === target;
   for (const row of scheduleRows) {
     if (row.rowType !== "apparatus") continue;
     for (let si = 0; si < row.slotCount; si += 1) {
@@ -259,7 +261,7 @@ function computeCrossApparatusOverlapMessage(params: {
       const segsRaw = Array.isArray(unitSegRows[si]) ? unitSegRows[si]! : [];
       const personSegs = segsRaw.filter(
         (s) =>
-          s.personnelName === personName &&
+          isPerson(s.personnelName) &&
           s.assigneeType !== "hire" &&
           s.source !== "auto_hire",
       );
@@ -274,13 +276,13 @@ function computeCrossApparatusOverlapMessage(params: {
               seg.endMinutes,
             )
           ) {
-            return `${personName} already assigned to ${row.label}. Remove or segment assignments so times do not overlap.`;
+            return seatConflictMessage(personName, row.label);
           }
         }
       } else {
         const slotVal = dayData[row.unitId]?.[si] ?? "";
         if (
-          parseAssignedNames(slotVal).includes(personName) &&
+          parseAssignedNames(slotVal).some(isPerson) &&
           schedulesIntervalOverlap(
             proposedStart,
             proposedEnd,
@@ -288,12 +290,16 @@ function computeCrossApparatusOverlapMessage(params: {
             shiftWindowEnd,
           )
         ) {
-          return `${personName} already assigned to ${row.label}. Remove or segment assignments so times do not overlap.`;
+          return seatConflictMessage(personName, row.label);
         }
       }
     }
   }
   return null;
+}
+
+function seatConflictMessage(personName: string, placeLabel: string): string {
+  return `${personName.trim()} already on ${placeLabel}, remove or segment first`;
 }
 
 type ScheduleRowLabelTone =
@@ -410,6 +416,11 @@ export function PersonnelSchedulePage({
   const scheduleViewOnly = !viewerIsReviewer && !departmentData.allowSelfSchedule;
   const canEditSchedule = permissionGrants?.["schedule.edit"] === true && !scheduleViewOnly;
   const [viewerIsAdmin, setViewerIsAdmin] = useState(false);
+  const [viewerIsSuperadmin, setViewerIsSuperadmin] = useState(false);
+  const showStagingReset =
+    viewerIsSuperadmin &&
+    !isDemoTenant &&
+    window.location.hostname.toLowerCase().endsWith(".staging.fireultimate.app");
   const navigate = useNavigate();
   /** Day block and changing other people. Self-fill and own-name cancellation stay available without this. */
   const canManageSchedule = canEditSchedule && viewerIsReviewer;
@@ -438,9 +449,15 @@ export function PersonnelSchedulePage({
       ) => void)
     | null
   >(null);
+  const overrideBlockRef = useRef<
+    | ((dateKey: string, personName: string, startMinutes?: number, endMinutes?: number) => string | null)
+    | null
+  >(null);
   const [pendingOverrides, setPendingOverrides] = useState<QualificationOverrideRow[]>([]);
   const [yearViewOpen, setYearViewOpen] = useState(false);
   const [scheduleTrades, setScheduleTrades] = useState<ScheduleTradeLike[]>([]);
+  /** Trades still waiting on an answer. The person who would work them cannot be seated over those hours. */
+  const [pendingTrades, setPendingTrades] = useState<ScheduleTradeLike[]>([]);
   const [scheduleUndoStack, setScheduleUndoStack] = useState<
     Array<{
       assignments: ScheduleAssignments;
@@ -492,6 +509,45 @@ export function PersonnelSchedulePage({
       setLastScheduleAction(`Undid: ${snapshot.message}`);
       return previous.slice(0, -1);
     });
+  }, []);
+
+  const resetStagingSchedule = useCallback(async () => {
+    const confirmed = window.confirm(
+      "Reset the schedule for this department on staging?\n\nThis removes every trade, qualification override request, vacation pick, comp time, and manual seat change on every date. Seats rebuild from Schedule Settings > Personnel and the Kelly rotation. This cannot be undone.",
+    );
+    if (!confirmed) return;
+    try {
+      const response = await fetch("/api/schedule/staging-reset", { method: "POST" });
+      const json = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+        removed?: { days: number; trades: number; overrides: number };
+      } | null;
+      if (!response.ok || !json?.ok) {
+        setScheduleNotice(json?.message || "The schedule was not reset.");
+        return;
+      }
+      setScheduleAssignments({});
+      setScheduleOvertimeSplit({});
+      setScheduleSlotSegments({});
+      saveScheduleAssignments({});
+      saveScheduleOvertimeSplit({});
+      saveScheduleSlotSegments({});
+      setScheduleUndoStack([]);
+      setScheduleTrades([]);
+      setPendingTrades([]);
+      pendingOverrideRef.current = [];
+      setPendingOverrides([]);
+      setLastScheduleAction("Schedule reset to Schedule Settings defaults.");
+      const removed = json.removed;
+      setScheduleNotice(
+        removed
+          ? `Schedule reset. Removed ${removed.days} saved days, ${removed.trades} trades, and ${removed.overrides} override requests.`
+          : "Schedule reset.",
+      );
+    } catch {
+      setScheduleNotice("The schedule was not reset.");
+    }
   }, []);
 
   useEffect(() => {
@@ -1020,7 +1076,17 @@ export function PersonnelSchedulePage({
     ],
   );
   /** Year view edits (Vacation picks, Comp Time) on the shift this page is showing. */
-  const yearViewEditor: YearViewEditor | undefined = canManageSchedule
+  const yearViewEditor:
+    | (YearViewEditor & {
+        addCompTimeAt: (
+          dateKey: string,
+          name: string,
+          startMinutes: number,
+          endMinutes: number,
+          slotIndex: number,
+        ) => string;
+      })
+    | undefined = canManageSchedule
     ? (() => {
         const apparatusRows = scheduleRows.filter((row) => row.rowType === "apparatus");
         const sameText = (left: string, right: string) =>
@@ -1082,6 +1148,33 @@ export function PersonnelSchedulePage({
           }
           return { seats, error: "" };
         };
+        const placeCompTime = (
+          dateKey: string,
+          name: string,
+          start: number,
+          end: number,
+          slotIndex?: number,
+        ): string => {
+          const away = overrideBlockRef.current?.(dateKey, name, start, end);
+          if (away) return away;
+          const { seats, error } = seatsForPerson(dateKey, name);
+          if (error) return error;
+          return commitDay(
+            dateKey,
+            addCompTime(readDay(dateKey), {
+              personName: name,
+              start,
+              end,
+              windowStart: shiftWindowStartMinutes,
+              windowEnd: shiftWindowEndMinutes,
+              seats,
+              effectiveSeats: effectiveApparatus(dateKey),
+              id: `ct-${dateKey}-${Date.now().toString(36)}`,
+              slotIndex,
+            }),
+            `Comp time: ${name} on ${dateKey}`,
+          );
+        };
         return {
           shiftType: effectiveShift,
           defaultStart: /^\d{2}:\d{2}$/.test(String(effectiveShiftEntry?.startTime ?? "").trim())
@@ -1103,23 +1196,10 @@ export function PersonnelSchedulePage({
           addCompTime: (dateKey, name, startTime, endTime) => {
             const interval = compTimeInterval(startTime, endTime, shiftWindowStartMinutes, shiftWindowEndMinutes);
             if (!interval) return "Those hours are not inside this shift.";
-            const { seats, error } = seatsForPerson(dateKey, name);
-            if (error) return error;
-            return commitDay(
-              dateKey,
-              addCompTime(readDay(dateKey), {
-                personName: name,
-                start: interval.start,
-                end: interval.end,
-                windowStart: shiftWindowStartMinutes,
-                windowEnd: shiftWindowEndMinutes,
-                seats,
-                effectiveSeats: effectiveApparatus(dateKey),
-                id: `ct-${dateKey}-${Date.now().toString(36)}`,
-              }),
-              `Comp time: ${name} on ${dateKey}`,
-            );
+            return placeCompTime(dateKey, name, interval.start, interval.end);
           },
+          addCompTimeAt: (dateKey, name, startMinutes, endMinutes, slotIndex) =>
+            placeCompTime(dateKey, name, startMinutes, endMinutes, slotIndex),
           removeCompTime: (dateKey, name) =>
             commitDay(
               dateKey,
@@ -1321,6 +1401,7 @@ export function PersonnelSchedulePage({
         setViewerName(String(json.user.name ?? "").trim());
         setViewerIsReviewer(hasAtLeastRole(json.user.role, "subadmin"));
         setViewerIsAdmin(isAdminOrHigher(json.user.role));
+        setViewerIsSuperadmin(hasAtLeastRole(json.user.role, "superadmin"));
       })
       .catch(() => undefined);
     return () => {
@@ -1359,6 +1440,15 @@ export function PersonnelSchedulePage({
         .then((json: { ok?: boolean; trades?: ScheduleTradeLike[] } | null) => {
           if (!active || !json?.ok || !Array.isArray(json.trades)) return;
           setScheduleTrades(json.trades);
+        })
+        .catch(() => undefined);
+      void fetch("/api/trades")
+        .then(async (response) => (response.ok ? response.json() : null))
+        .then((json: { ok?: boolean; trades?: Array<ScheduleTradeLike & { status?: string }> } | null) => {
+          if (!active || !json?.ok || !Array.isArray(json.trades)) return;
+          setPendingTrades(
+            json.trades.filter((trade) => trade.status === "requested" || trade.status === "awaiting_admin"),
+          );
         })
         .catch(() => undefined);
     };
@@ -1673,9 +1763,133 @@ export function PersonnelSchedulePage({
     [personnelByName, qualificationRankMap, scheduleRows],
   );
 
+  /**
+   * Blocks a person from apparatus hours they are already away for: an Apparatus override row
+   * (Kelly Day, Vacation, Sick, ...) or a pending trade they would work. Timed pieces on those rows
+   * (Comp Time on the Kelly row, a split Sick slot) block only their own hours.
+   */
+  const apparatusOverrideBlockMessage = useCallback(
+    (dateKey: string, personName: string, startMinutes?: number, endMinutes?: number): string | null => {
+      const trimmed = personName.trim();
+      if (!trimmed) return null;
+      const start = startMinutes ?? shiftWindowStartMinutes;
+      const end = endMinutes ?? shiftWindowEndMinutes;
+      const isPerson = (name: string) => name.trim().toLowerCase() === trimmed.toLowerCase();
+      const storageDateKey = toScheduleStorageDateKey(effectiveShift, dateKey);
+      for (const row of scheduleRows) {
+        if (!isOverrideSupportPersonnelRow(row)) continue;
+        const slots = getAssignmentsForDay(dateKey, row.unitId, row.maximumRows ?? row.slotCount, true, false);
+        const segRows = scheduleSlotSegments[storageDateKey]?.[row.unitId] ?? [];
+        const slotTotal = Math.max(slots.length, segRows.length);
+        for (let slotIndex = 0; slotIndex < slotTotal; slotIndex += 1) {
+          const pieces = (Array.isArray(segRows[slotIndex]) ? segRows[slotIndex]! : []).filter(
+            (segment) => isPerson(segment.personnelName) && segment.endMinutes > segment.startMinutes,
+          );
+          if (pieces.length > 0) {
+            if (pieces.some((piece) => schedulesIntervalOverlap(start, end, piece.startMinutes, piece.endMinutes))) {
+              return seatConflictMessage(trimmed, row.label);
+            }
+            continue;
+          }
+          if (parseAssignedNames(slots[slotIndex] ?? "").some(isPerson)) {
+            return seatConflictMessage(trimmed, row.label);
+          }
+        }
+      }
+      for (const trade of pendingTrades) {
+        if (trade.shiftType && trade.shiftType !== effectiveShift) continue;
+        const kellyTrade = trade.kind === "kelly";
+        const tradeDayWorker = kellyTrade ? trade.requesterName : trade.counterpartName;
+        const paybackWorker = kellyTrade ? trade.counterpartName : trade.requesterName;
+        const worksTradeDay = trade.tradeDate === dateKey && isPerson(tradeDayWorker);
+        const worksPayback = trade.paybackRequired && trade.paybackDate === dateKey && isPerson(paybackWorker);
+        if (!worksTradeDay && !worksPayback) continue;
+        const hours = worksTradeDay
+          ? compTimeInterval(trade.startTime ?? "", trade.endTime ?? "", shiftWindowStartMinutes, shiftWindowEndMinutes)
+          : null;
+        const tradeStart = hours?.start ?? shiftWindowStartMinutes;
+        const tradeEnd = hours?.end ?? shiftWindowEndMinutes;
+        if (schedulesIntervalOverlap(start, end, tradeStart, tradeEnd)) {
+          return `${trimmed} has a pending trade on this date, resolve it first`;
+        }
+      }
+      return null;
+    },
+    [
+      effectiveShift,
+      getAssignmentsForDay,
+      pendingTrades,
+      scheduleRows,
+      scheduleSlotSegments,
+      shiftWindowEndMinutes,
+      shiftWindowStartMinutes,
+    ],
+  );
+  overrideBlockRef.current = apparatusOverrideBlockMessage;
+
+  const assertApparatusTimeOverlap = useCallback(
+    (
+      dateKey: string,
+      personName: string,
+      excludeUnitId: string,
+      excludeSlotIndex: number,
+      proposedStart: number,
+      proposedEnd: number,
+    ): string | null => {
+      const trimmed = personName.trim();
+      if (!trimmed) return null;
+      const storageDateKey = toScheduleStorageDateKey(effectiveShift, dateKey);
+      const dayData: Record<string, string[]> = {};
+      scheduleRows.forEach((row) => {
+        if (row.rowType === "apparatus") {
+          dayData[row.unitId] = getAssignmentsForDay(dateKey, row.unitId, row.slotCount);
+        }
+      });
+      return computeCrossApparatusOverlapMessage({
+        personName: trimmed,
+        excludeUnitId,
+        excludeSlotIndex,
+        proposedStart,
+        proposedEnd,
+        shiftWindowStart: shiftWindowStartMinutes,
+        shiftWindowEnd: shiftWindowEndMinutes,
+        scheduleRows,
+        dayData,
+        scheduleSlotSegments,
+        storageDateKey,
+      });
+    },
+    [
+      effectiveShift,
+      getAssignmentsForDay,
+      scheduleSlotSegments,
+      scheduleRows,
+      shiftWindowStartMinutes,
+      shiftWindowEndMinutes,
+    ],
+  );
+
   const assignPersonToSlot = useCallback(
     (dateKey: string, unitId: string, slotIndex: number, personName: string, bypassQualification = false) => {
       const targetRowForMode = scheduleRows.find((row) => row.unitId === unitId);
+      // Seat moves clear the old seat first (state not updated yet); the save step below still checks them.
+      if (targetRowForMode?.rowType === "apparatus" && personName.trim() && !bypassQualification) {
+        const conflict =
+          apparatusOverrideBlockMessage(dateKey, personName) ??
+          assertApparatusTimeOverlap(
+            dateKey,
+            personName,
+            unitId,
+            slotIndex,
+            shiftWindowStartMinutes,
+            shiftWindowEndMinutes,
+          );
+        if (conflict) {
+          openScheduleNotice(conflict);
+          setLastScheduleAction(conflict);
+          return;
+        }
+      }
       if (
         limitedScheduleEditor &&
         !bypassQualification &&
@@ -1765,38 +1979,9 @@ export function PersonnelSchedulePage({
           slotIndex < (targetRow.minimumPersonnel ?? 0) &&
           isOvertimeEnabledForSlot(dateKey, unitId, slotIndex);
         if (isTargetApparatusRow) {
-          const existsInOverrideSupport = scheduleRows.some((row) => {
-            if (!isOverrideSupportPersonnelRow(row)) return false;
-            const rowSlots = dayData[row.unitId] ?? [];
-            return rowSlots.some((slotValue) => parseAssignedNames(slotValue).includes(personName));
-          });
-          const existsInOverrideSupportSegments = scheduleRows.some((row) => {
-            if (!isOverrideSupportPersonnelRow(row)) return false;
-            const rowSlots = scheduleSlotSegments[storageDateKey]?.[row.unitId] ?? [];
-            return rowSlots.some((segments) =>
-              Array.isArray(segments)
-                ? segments.some((segment) => segment.personnelName === personName)
-                : false,
-            );
-          });
-          if (existsInOverrideSupport || existsInOverrideSupportSegments) {
-            const overrideRow = scheduleRows.find((row) => {
-              if (!isOverrideSupportPersonnelRow(row)) return false;
-              const rowSlots = dayData[row.unitId] ?? [];
-              const onRow = rowSlots.some((slotValue) =>
-                parseAssignedNames(slotValue).includes(personName),
-              );
-              const segRows = scheduleSlotSegments[storageDateKey]?.[row.unitId] ?? [];
-              const onSeg = segRows.some((segments) =>
-                Array.isArray(segments)
-                  ? segments.some((segment) => segment.personnelName === personName)
-                  : false,
-              );
-              return onRow || onSeg;
-            });
-            blockedAssignmentReason = overrideRow
-              ? `${personName} is on ${overrideRow.label}. Remove them from ${overrideRow.label} before scheduling them on apparatus.`
-              : `${personName} is on an Apparatus override row. Remove them from that row before scheduling them on apparatus.`;
+          const awayMessage = apparatusOverrideBlockMessage(dateKey, personName);
+          if (awayMessage) {
+            blockedAssignmentReason = awayMessage;
             return prev;
           }
           const overlapMsg = computeCrossApparatusOverlapMessage({
@@ -1978,18 +2163,12 @@ export function PersonnelSchedulePage({
         return next;
       });
       if (blockedAssignmentReason) {
-        if (
-          blockedAssignmentReason === "You do not meet the minimum qualifications." ||
-          blockedAssignmentReason.includes("no open seat") ||
-          blockedAssignmentReason.includes("already assigned to")
-        ) {
-          openScheduleNotice(
-            blockedAssignmentReason,
-            blockedAssignmentReason === "You do not meet the minimum qualifications."
-              ? { dateKey, personName, unitId, slotIndex: blockedSeatIndex }
-              : null,
-          );
-        }
+        openScheduleNotice(
+          blockedAssignmentReason,
+          blockedAssignmentReason === "You do not meet the minimum qualifications."
+            ? { dateKey, personName, unitId, slotIndex: blockedSeatIndex }
+            : null,
+        );
         setLastScheduleAction(blockedAssignmentReason);
         return;
       }
@@ -2038,80 +2217,11 @@ export function PersonnelSchedulePage({
       viewerName,
       pendingOverrides,
       apparatusSeatQualificationMessage,
+      apparatusOverrideBlockMessage,
+      assertApparatusTimeOverlap,
     ],
   );
   assignPersonToSlotRef.current = assignPersonToSlot;
-
-  const apparatusOverrideBlockMessage = useCallback(
-    (dateKey: string, personName: string): string | null => {
-      const trimmed = personName.trim();
-      if (!trimmed) return null;
-      const storageDateKey = toScheduleStorageDateKey(effectiveShift, dateKey);
-      const dayData = scheduleAssignments[storageDateKey] ?? {};
-      const overrideRow = scheduleRows.find((row) => {
-        if (!isOverrideSupportPersonnelRow(row)) return false;
-        const slots = dayData[row.unitId] ?? [];
-        const onRow = slots.some((slotValue) => parseAssignedNames(slotValue).includes(trimmed));
-        const segRows = scheduleSlotSegments[storageDateKey]?.[row.unitId] ?? [];
-        const onSeg = segRows.some((segments) =>
-          Array.isArray(segments)
-            ? segments.some((segment) => segment.personnelName.trim() === trimmed)
-            : false,
-        );
-        return onRow || onSeg;
-      });
-      if (!overrideRow) return null;
-      return `${trimmed} is on ${overrideRow.label}. Remove them from ${overrideRow.label} before scheduling them on apparatus.`;
-    },
-    [effectiveShift, scheduleAssignments, scheduleRows, scheduleSlotSegments],
-  );
-
-  const assertApparatusTimeOverlap = useCallback(
-    (
-      dateKey: string,
-      personName: string,
-      excludeUnitId: string,
-      excludeSlotIndex: number,
-      proposedStart: number,
-      proposedEnd: number,
-    ): string | null => {
-      const trimmed = personName.trim();
-      if (!trimmed) return null;
-      const storageDateKey = toScheduleStorageDateKey(effectiveShift, dateKey);
-      const dayData = { ...(scheduleAssignments[storageDateKey] ?? {}) } as Record<
-        string,
-        string[]
-      >;
-      const dayDefaults = buildDefaultAssignmentsForDate(dateKey);
-      scheduleRows.forEach((row) => {
-        if (!dayData[row.unitId]) {
-          dayData[row.unitId] = (dayDefaults[row.unitId] ?? []).slice(0, row.slotCount);
-        }
-      });
-      return computeCrossApparatusOverlapMessage({
-        personName: trimmed,
-        excludeUnitId,
-        excludeSlotIndex,
-        proposedStart,
-        proposedEnd,
-        shiftWindowStart: shiftWindowStartMinutes,
-        shiftWindowEnd: shiftWindowEndMinutes,
-        scheduleRows,
-        dayData,
-        scheduleSlotSegments,
-        storageDateKey,
-      });
-    },
-    [
-      effectiveShift,
-      scheduleAssignments,
-      scheduleSlotSegments,
-      scheduleRows,
-      buildDefaultAssignmentsForDate,
-      shiftWindowStartMinutes,
-      shiftWindowEndMinutes,
-    ],
-  );
 
   /** Limited user takes one already-open time block on a split seat without changing the other person. */
   const claimOpenTimeBlock = useCallback(
@@ -3202,6 +3312,16 @@ export function PersonnelSchedulePage({
             >
               Vacation/Kelly
             </button>
+            {showStagingReset ? (
+              <button
+                type="button"
+                className="secondary-button compact-button"
+                title="Staging only: removes every trade, override request, and manual schedule change for this department. Seats rebuild from Schedule Settings."
+                onClick={() => void resetStagingSchedule()}
+              >
+                Reset Schedule (staging)
+              </button>
+            ) : null}
             <div className="personnel-schedule-month-nav">
               <button
                 type="button"
@@ -4357,6 +4477,8 @@ export function PersonnelSchedulePage({
             )
           }
           collapseSegmentModeToSingleSlot={collapseSegmentModeToSingleSlot}
+          onAddKellyCompTime={yearViewEditor?.addCompTimeAt}
+          onRemoveKellyCompTime={yearViewEditor?.removeCompTime}
           onClose={() => {
             normalizeDayAssignmentsForRequirements(editDayBlock.dateKey);
             setEditDayBlock(null);

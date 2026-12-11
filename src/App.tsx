@@ -11424,7 +11424,7 @@ function DepartmentDetailsPage({
                     </select>
                   </label>
                   <div className="additional-field-checks">
-                  <label className="field-hint additional-field-check" title="When checked, a person placed here is taken off the apparatus for those hours. The apparatus keeps them only for the hours outside this row.">
+                  <label className="field-hint additional-field-check" title="Apparatus override: a person on this row is away from the apparatus. Placing them here takes them out of their apparatus seat, and they cannot be put on an apparatus for the same hours until they are removed from this row (for example Vacation, Sick, Kelly Day). Timed pieces, such as Comp Time, block only their own hours. Leave it off for rows like Chief on Call, where someone can be listed here and still ride an apparatus.">
                     <input
                       type="checkbox"
                       checked={
@@ -11513,7 +11513,9 @@ function DepartmentDetailsPage({
                           <th>Rows visible</th>
                           <th>Maximum rows</th>
                           <th>Type</th>
-                          <th>Apparatus override</th>
+                          <th title="Yes: a person on this row is away from the apparatus and cannot be seated on one for the same hours (Vacation, Sick, Kelly Day). No: they can be listed here and still ride an apparatus (Chief on Call).">
+                            Apparatus override
+                          </th>
                           <th>Segmented mode</th>
                           <th>Show times in</th>
                           <th>On schedule</th>
