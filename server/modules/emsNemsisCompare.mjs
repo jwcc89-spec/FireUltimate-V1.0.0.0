@@ -92,6 +92,17 @@ export function parseXmlTree(xml) {
   return root.children[0];
 }
 
+const OFFSET_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/** Two values match when they are equal, or when both are offset timestamps for the same moment (for example -04:00 and -05:00). */
+function sameValue(expected, actual) {
+  if (expected === actual) return true;
+  if (OFFSET_STAMP.test(expected) && OFFSET_STAMP.test(actual)) {
+    return new Date(expected).getTime() === new Date(actual).getTime();
+  }
+  return false;
+}
+
 function isPlaceholder(value) {
   return /^\s*\[Your\b[\s\S]*\]\s*$/i.test(value);
 }
@@ -135,7 +146,7 @@ function compareNodes(expected, actual, path, diffs) {
       diffs.extra.push({ path: `${path}/@${key}`, actual: actVal });
     } else if (expVal !== undefined && actVal === undefined) {
       diffs.missing.push({ path: `${path}/@${key}`, expected: expVal });
-    } else if (expVal !== actVal) {
+    } else if (!sameValue(expVal, actVal)) {
       diffs.mismatch.push({ path: `${path}/@${key}`, expected: expVal, actual: actVal });
     }
   }
@@ -144,7 +155,7 @@ function compareNodes(expected, actual, path, diffs) {
   const expText = expected.text.trim();
   const actText = actual.text.trim();
   if (expected.children.length === 0 && actual.children.length === 0) {
-    if (!isPlaceholder(expText) && expText !== actText) {
+    if (!isPlaceholder(expText) && !sameValue(expText, actText)) {
       diffs.mismatch.push({ path, expected: expText, actual: actText });
     }
     return;

@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import {
   createEmsReport,
   emsStatusTone,
   getEmsReports,
+  getEmsSettings,
+  importEmsNemsisXml,
   patientName,
   type EmsReportSummary,
 } from "../../api/ems";
@@ -124,6 +126,42 @@ export function EmsReportsPage() {
   const [filter, setFilter] = useState<ListFilter>("mine");
   const [creating, setCreating] = useState(false);
   const [viewer, setViewer] = useState("");
+  const [importAllowed, setImportAllowed] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const importInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getEmsSettings()
+      .then((settings) => {
+        if (active) setImportAllowed(Boolean(settings.nemsisImportAllowed));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const importFile = async (file: File) => {
+    setImporting(true);
+    setError("");
+    try {
+      const report = await importEmsNemsisXml(await file.text());
+      if (report.importSkipped.length > 0) {
+        window.alert(
+          `Imported ${report.reportNumber}. These parts of the file were not kept:\n\n${report.importSkipped
+            .map((item) => `• ${item.element}: ${item.reason}`)
+            .join("\n")}`,
+        );
+      }
+      navigate(`/reporting/ems/${encodeURIComponent(report.id)}`);
+    } catch (importError) {
+      setError(errorText(importError, "Could not import the NEMSIS file."));
+    } finally {
+      setImporting(false);
+      if (importInput.current) importInput.current.value = "";
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -267,6 +305,28 @@ export function EmsReportsPage() {
           <p>Patient care reports. Each EHR can be linked to an incident.</p>
         </div>
         <div className="header-actions">
+          {importAllowed ? (
+            <>
+              <button
+                type="button"
+                className="secondary-button compact-button maintenance-icon-button"
+                disabled={importing}
+                onClick={() => importInput.current?.click()}
+              >
+                <Upload size={14} aria-hidden="true" /> {importing ? "Importing…" : "Import NEMSIS XML"}
+              </button>
+              <input
+                ref={importInput}
+                type="file"
+                accept=".xml,text/xml,application/xml"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void importFile(file);
+                }}
+              />
+            </>
+          ) : null}
           <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={() => setCreating(true)}>
             <Plus size={14} aria-hidden="true" /> New EHR
           </button>
