@@ -141,7 +141,17 @@ const stages: StageDef[] = [
         why: "Shift commanders draw CT into open Kelly slots.",
         fix: "BUILT. Click an open K cell (CT only fits an open Kelly slot), pick the person, enter required 24-hour start and end (end earlier than start runs into the next morning). The person fills that Kelly slot on the schedule as 'WICJ CT 7A-7P'. Their own apparatus seat splits: CT hours open, the rest of the shift stays theirs; a full-shift CT opens the whole seat. Exact start/end minutes are stored on the Kelly row's comp_time piece for hours reporting. Click a CT to remove it and the seat is restored. A person with CT on a date cannot be traded on or off that date.",
         who: "Agent",
-        done: "CT shows in the year view and on the schedule; seat splits and restores. (Click check on kankakee staging pending.)",
+        done: "CT shows in the year view and on the schedule; seat splits and restores. Click check 2026-12-11 passed in the year view and calendar; day block issues fixed in 3.4.",
+      },
+      {
+        n: "3.4",
+        title: "Click-check fixes: CT in the day block, seat conflicts, staging reset",
+        status: "New",
+        problem: "Click check 2026-12-11 (Heid CT 07:00-19:00): the day block showed only Heid's 19:00-07:00 piece on Car6, not the open 07:00-19:00 piece; the Kelly Day slot was not split; Wulff could be double-booked from E6 into Car6 after the qualification 'Place in seat' prompt; Heid could not go back into his 19:00-07:00 piece because the Kelly row blocked him all day. Testing left the staging schedule cluttered.",
+        why: "Comp time and seat fills must agree everywhere, and a person can never be in two places at once.",
+        fix: "BUILT 2026-12-11 (no schema, no migration, no auth change). Day block fills the hours nobody holds on a split apparatus seat as open pieces, in time order. The Kelly slot with CT shows as pieces: 'HEIA CT 07:00-19:00' plus an open remainder that takes another person's CT (drag or dropdown; their own seat splits the same way); trash on a CT piece removes it. Two CT people can share one Kelly slot (names joined with ||OT||, which the server already splits). Seat conflicts are checked before the qualification prompt, for every piece including OT: other apparatus seats, Apparatus override rows (Kelly Day, Vacation, Sick, ...; timed pieces such as CT block only their hours), and pending trades the person would work. Error: '[user] already on [apparatus], remove or segment first'. Segment editor treats a time before shift start as next morning. Staging-only 'Reset Schedule (staging)' button for superadmins (POST /api/schedule/staging-reset): deletes the department's saved schedule days, trades and qualification override requests; refused outside *.staging.fireultimate.app, on the demo tenant, and for non-superadmins; writes an account audit row. Apparatus override hover text reworded.",
+        who: "Agent",
+        done: "Operator click check on kankakee staging (Heid / Wulff scenario, reset button).",
       },
     ],
   },
@@ -159,10 +169,14 @@ const decided = [
   ["2026-12-10", "Read-only copy", "Vacation/Kelly button on Personnel > Schedule, left of the month/week switch."],
   ["2026-12-10", "Storage", "Department settings payload (kellyShiftSettings, kellyAssignments). No Prisma schema change."],
   ["2026-12-10", "Re-trading", "A Kelly day received in a trade can be traded again. Earlier trade cannot be cancelled while a later one re-trades its day."],
+  ["2026-12-11", "Removing a vacation", "Leaves the seat open for now; a refill rule may come later."],
+  ["2026-12-11", "Kelly slot with CT", "Split into pieces; someone else can take the remainder with CT. The CT person counts as CT for those hours and on duty for the rest."],
+  ["2026-12-11", "Seat conflicts", "Never two overlapping seats. Block on: same seat overlap, another apparatus seat, Kelly/Vacation/Sick or other Apparatus override row, pending trade. Message: '[user] already on [apparatus], remove or segment first'."],
+  ["2026-12-11", "Staging reset", "Superadmin-only, staging hosts only, all dates. Clears trades, override requests, and every saved schedule day; seats rebuild from Schedule Settings > Personnel and the Kelly rotation."],
 ];
 
 const stillOpen = [
-  ["Batch 3 click check", "Operator checks vacation picks, CT add/remove, seat split and trade block on kankakee staging."],
+  ["3.4 click check", "Operator re-runs the Heid CT / Wulff double-book scenario and tries the staging reset on kankakee."],
   ["Hours reporting", "CT start/end is stored; any hours report that should count it is later work."],
 ];
 
@@ -208,7 +222,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 10, 2026 (Chicago) · Branch feature/demo-modules · Batches 1 and 2 done; Batch 3 built (vacation picks, comp time), click check on kankakee next</Text>
+        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Branch feature/demo-modules · Batches 1 and 2 done; Batch 3 built; 3.4 click-check fixes built, re-check on kankakee next</Text>
         <H1>Kelly Rotation and Vacation/Kelly year view</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -220,7 +234,7 @@ export default function Plan() {
       {tab === "Start here" ? (
         <Stack gap={12}>
           <Callout tone="info" title="Next">
-            Batches 1 and 2 are done. Batch 3 (vacation picks, comp time) is built; operator click check on kankakee staging is next. Groups Stage 10 waits unless the operator switches plans.
+            Batches 1 and 2 are done. Batch 3 is built and its 3.4 click-check fixes (CT in the day block, seat conflicts, staging reset) are on staging; operator re-check on kankakee is next. Groups Stage 10 waits unless the operator switches plans.
           </Callout>
           <Callout tone="warning" title="Hard rules">
             No schema, migration, or auth changes without approval. 24-hour time. Tenant isolation. Staging-only click checks.

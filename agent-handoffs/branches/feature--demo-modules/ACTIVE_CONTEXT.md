@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-11 (America/Chicago) — Kelly Batch 3 built (vacation picks + comp time; 3.2 dropped). Next = operator click check on `kankakee` staging.
+Updated: 2026-12-11 (America/Chicago) — Kelly 3.4 click-check fixes built (CT in day block, seat conflicts, staging reset). Next = operator re-check on `kankakee` staging.
 
 ---
 
@@ -13,13 +13,14 @@ Updated: 2026-12-11 (America/Chicago) — Kelly Batch 3 built (vacation picks + 
 - After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- Batch 3 code is on staging via merge `6724f91` (later parallel commits, e.g. `646c7d0`, sit on top). Always fetch and quote the latest tip after pushing.
-- **Next:** operator click check on `https://kankakee.staging.fireultimate.app` (Schedule > Vacation/Kelly): V pick/remove, open K -> comp time (seat splits, shows `WICJ CT 7A-7P`), remove CT, trade blocked on CT date. Batch 2 polish check also still open.
+- Kelly 3.4 (commit `04c4504` on this branch) merged to staging. Always fetch and quote the latest tip after pushing.
+- Batch 3 click check 2026-12-11: year view + calendar CT passed. Day block bugs fixed in 3.4 (see `sessions/2026-12-11-kelly-3-4-ct-conflicts-reset.md`).
+- **Next:** operator re-check on `https://kankakee.staging.fireultimate.app`: Heid CT 07:00-19:00 day block (Car6 open piece + Kelly slot split), Wulff double-book now blocked, Heid back into 19:00-07:00, staging reset button (superadmin only).
 - **Then (Kelly):** only parked/later items (hours reporting for CT).
 - **Next (Groups):** Stage 10 (group conversations) when operator switches — schema approved; apply `20261206100000_add_conversations` to staging **before** merging that code.
 
 ## Active plan
-- Kelly canvas (Batch 3 built; click check next): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
+- Kelly canvas (3.4 built; re-check next): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
 - Groups canvas (Next = Stage 10): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
 
 ## Do not re-do
@@ -40,6 +41,8 @@ Updated: 2026-12-11 (America/Chicago) — Kelly Batch 3 built (vacation picks + 
 
 ## Open decisions / Later
 - CT hours reporting (start/end stored on the Kelly row `comp_time` segment) is later work.
+- Removing a vacation leaves the seat open (operator OK for now; refill rule later).
+- Staging reset button must never reach production: it is gated on `*.staging.fireultimate.app` host, non-demo tenant, superadmin (server and UI).
 - Live Twilio test (operator when ready).
 - Groups Stage 10 migration on staging before code merge.
 - EMS / other parked items: see archive.
