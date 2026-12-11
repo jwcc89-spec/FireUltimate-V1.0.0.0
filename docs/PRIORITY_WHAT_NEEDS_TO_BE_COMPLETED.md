@@ -1,7 +1,7 @@
 # What needs to be completed
 
-**Updated:** 2026-12-07, evening America/Chicago (KANCOMM CAD session end: BI-2 built on staging, click-check and occupancy migration still open).  
-**Branch:** `feature/demo-modules`. Staging still builds `submenu/neris-golive-cifpd`.  
+**Updated:** 2026-12-11, morning America/Chicago (Fire Recovery Eric Hoffmann reply filed; Twilio number Registered; ESO and PSTRAX parked).  
+**Branch:** `submenu/neris-golive-cifpd`.  
 **How to use this file:** open work from the plan review, grouped by topic. Do not start coding an item until the operator names it. Each ID appears once. Rows marked **Waiting on click check** are listed with steps in `docs/click_by_click_checks.md`. Older incident and NERIS UX history (items 2–11) stays in `docs/completed/BACKLOG_INCIDENTS_NERIS_UX.md`.
 
 **Group order:** Backlog integration (new top priority) → Canvas open-item inventory → Open docs/plans inventory → Completed docs cross-reference → NERIS → Fire Recovery → Incidents and dashboard → UI and layout → Roles, admin, and security → Scheduling → CAD → Waiting on Fire Recovery → Much later → Not scheduled → Marked done.
@@ -57,7 +57,7 @@ Primary touchpoints for BI items:
 | `backlog-integration-plan.canvas.tsx` | Active planning-only handoff | BI-0.1 through BI-6.2 (all items listed in top-priority section above). |
 | `weekday-schedule-test-plan.canvas.tsx` | Active | Step 7 (Next): push and run Watseka staging trial (`watsekademo.staging.fireultimate.app`). |
 | `schedule-mobile-plan.canvas.tsx` | Parked (do not start until asked) | M1–M5 (all New): choose phone layout, then mobile header/day list/pickers/day-block modal sequence. |
-| `repair-plan.canvas.tsx` | Mixed historical plan (many done; remaining items still tracked) | 9C (New), 10/11/13/15/17/18/20/21/23/26/27/28 (Updated), 21A (New). |
+| `repair-plan.canvas.tsx` | Mixed historical plan (many done; remaining items still tracked). Updated 2026-12-11 with Eric Hoffmann FR answers; ESO/PSTRAX parked. | 9C (New), 10/11/13/15/17/18/20/21/23/26/27/28 (Updated), 21A (New). FR vendor wait is A3 only. |
 | `step-5-6-secure-sessions-design.canvas.tsx` | Older design reference | Design reference only; implementation status tracked in security/task plans and completed archive docs. |
 
 ---
@@ -70,7 +70,7 @@ Primary touchpoints for BI items:
 | `docs/plans/CONDITIONAL_REQUIRED_FIELDS_MULTI_LAYER_PLAN.md` | Execution plan ready | Phased implementation still pending; handoff checklist remains unchecked (`lint/build`, tenant isolation validation, deferred tracking). |
 | `docs/plans/FIRE_RECOVERY_INCIDENT_BILLING_UX_PLAN.md` | Product direction approved | Verify/finish any remaining queue send + list amount/tracking details that are still open in this priority file (see G9). |
 | `docs/plans/NERIS_N13_SCHEMA_VERSION_FINDINGS.md` | Findings only | Operator must choose which 1.5 additions to implement before form changes begin. |
-| `docs/plans/PHASE_C_FIRE_RECOVERY_PLAN.md` | Active until closeout | Wave 5b and vendor follow-ups (email items 5/6/8) remain open; archive only after those close and operator confirms. |
+| `docs/plans/PHASE_C_FIRE_RECOVERY_PLAN.md` | Active until closeout | Wave 5b still open. Nov 17 follow-up: A2/A4/A5/A6 answered 2026-12-11 (Eric Hoffmann); A3 (Is Resident No) still with Fire Recovery development. Archive only after A3 closes and the operator confirms. |
 | `docs/plans/ROLE_HIERARCHY_PHASE1_IMPLEMENTATION_GUIDE.md` | Partially implemented guide | Continue replacing direct `role === "admin"` patterns with level-threshold checks; run staged click checks. |
 | `docs/plans/SCHEDULE_OVERTIME_IMPLEMENTATION_SPEC.md` | Spec with partial build | Phase 1 UI completion and Phase 2 hour-accounting are still pending. |
 | `docs/plans/TENANT_ROLES_AND_PERMISSIONS_PLAN.md` | Long-term plan | Tenant-configurable hierarchy + capability UI/enforcement remains later-phase work. |
@@ -128,8 +128,8 @@ Purpose: make sure every item in `docs/completed/` is represented in this priori
 
 | ID | Status | Item |
 |----|--------|------|
-| A2 | Open / Waiting on Email Reply | Time Call Cleared stayed blank in Recovery Hub on the live bill. Their website only accepts `HH:MM`. We sent seconds (`2025-11-11T13:59:45`), same shape as Alarm. Follow-up email sent 2026-11-17. Do not change the mapping until Fire Recovery answers. |
-| A3 | Open / Waiting on Email Reply | Is Resident **No** (`Isresident: false`) did not show in Recovery Hub. **Yes** does show when resident is true. Follow-up email sent 2026-11-17. Do not change the mapping until they answer. |
+| A2 | Answered — monitor (2026-12-11) | Time Call Cleared stayed blank in Recovery Hub on the live bill. We sent ISO with seconds (`2025-11-11T13:59:45`), same shape as Alarm. **Eric Hoffmann (Fire Recovery, 2026-12-11):** cleared times should still come through in ISO; if the blank continues, they will correct it on their side. **No mapping change.** Re-check a bill in Recovery Hub later; only change our code if they ask for a different format. |
+| A3 | Open / Waiting on vendor development | Is Resident **No** (`Isresident: false`) did not show in Recovery Hub. **Yes** does show when resident is true. Follow-up email sent 2026-11-17. **Eric Hoffmann (2026-12-11):** elevated to their development team. **No mapping change** until they finish that work or ask us to change the payload. |
 | G9 | Open | Finish any pieces of the April Fire Recovery billing screens that are still missing. Phase C already shipped preview, Sent / Failed / Needs review, the billing list, and Update billing status (replacing the old “DataSent” label). The View Exports **Not sent** box is done. Still confirm amount due, amount paid, and tracking ID on the list, and a manual send from the incident queue. |
 
 ---
@@ -209,20 +209,20 @@ Every CAD item below is still open. Do not start coding until the operator names
 | C12 | Open | Automatic email cleanup after N days or M stored emails, with an admin setting. |
 | C13 | Open | Apparatus matching polish (own units vs mutual aid) and duplicate-call tuning. |
 | C14 | Open | Optional: the Cloudflare Worker drops a disallowed sender before it calls the API. |
-| F7 | Open / later | After CAD is reliable: in-app alerts, dispatcher-note alerts, a map, optional text messages, a mobile app, and a station-log summary. Depends on C1–C4 working first. **2026-12-05:** in-app alerts, email and optional text messages are now planned in `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` (Stages 7–9, Resend + Twilio). The "new incident or CAD dispatch" alert there still depends on C1–C4. |
+| F7 | Open / later | After CAD is reliable: in-app alerts, dispatcher-note alerts, a map, optional text messages, a mobile app, and a station-log summary. Depends on C1–C4 working first. **2026-12-05:** in-app alerts, email and optional text messages are planned in `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` (Stages 7–9, Resend + Twilio). The "new incident or CAD dispatch" alert there still depends on C1–C4. **2026-12-11:** Twilio A2P 10DLC campaign is approved and the messaging number shows **Registered** in Twilio. Carrier registration is ready; app send code still waits on the messaging plan (Stage 8+) and operator go-ahead. See `docs/integrations.md` (Email and text messaging). |
 
 ---
 
 ## Waiting on Fire Recovery
 
-Follow-up email sent to Fire Recovery on **2026-11-17** (cleared time, Is Resident No, commercial trucking, lost tracking ID, billing status timing). Do not change code until they reply.
+Follow-up email sent to Fire Recovery on **2026-11-17** (cleared time, Is Resident No, commercial trucking, lost tracking ID, billing status timing). **Eric Hoffmann replied 2026-12-11** (points 1–5 map to A2–A6). Do not change billing mapping code for A2 or A3 until Recovery Hub display is confirmed or they request a format change.
 
 | ID | Status | Item |
 |----|--------|------|
-| A4 | Open / Waiting on Email Reply | How to mark a commercial trucking incident through the API. They said they will add fields later and notify. Asked again in the 2026-11-17 email. Park until they send field names. |
-| A5 | Open / Waiting on Email Reply | How to find a tracking ID after a timeout. Get Incident Tracking Id still lists a SubscriptionKey we do not have. Asked again in the 2026-11-17 email. Keep Needs review plus admin resolve until they answer. |
-| A6 | Open / Waiting on Email Reply | How soon billing status is available after submit, and how often we may check it. Asked again in the 2026-11-17 email. Keep manual **Update billing status** until then. |
-| A11 | Open / Waiting on Email Reply | Archive the Phase C plan (`docs/plans/PHASE_C_FIRE_RECOVERY_PLAN.md`) only after A2, A3, A4, A5, and A6 are closed and the operator says the Recovery Hub follow-ups are finished. |
+| A4 | Answered — park API mark (2026-12-11) | How to mark a commercial trucking incident through the API. **Eric Hoffmann:** keep sending as we do; staff can update the run in Recovery Hub to a commercial trucking incident. **No API commercial-mark fields yet.** Park API work until Fire Recovery ships field names. Manual Recovery Hub update is the process until then. |
+| A5 | Answered — verify when needed (2026-12-11) | How to find a tracking ID after a timeout. **Eric Hoffmann:** subscription key should no longer be required (given to their development team as well). Keep **Needs review** plus admin resolve until we confirm **Get Incident Tracking Id** works with Bearer-only auth. Update `docs/procedures/FIRE_RECOVERY_USA_API_REFERENCE.md` accordingly. |
+| A6 | Answered (2026-12-11) | How soon billing status is available after submit, and how often we may check it. **Eric Hoffmann:** status is available immediately; call as often as needed; **Draft** is the expected early status (not an error). Keep manual **Update billing status** for now; automatic refresh stays under F8. |
+| A11 | Open / Waiting on A3 + operator | Archive the Phase C plan (`docs/plans/PHASE_C_FIRE_RECOVERY_PLAN.md`) only after A2, A3, A4, A5, and A6 are closed and the operator says the Recovery Hub follow-ups are finished. A2/A4/A5/A6 answered 2026-12-11; **A3 still open** (vendor development). |
 
 ---
 
@@ -230,7 +230,9 @@ Follow-up email sent to Fire Recovery on **2026-11-17** (cleared time, Is Reside
 
 | ID | Status | Item |
 |----|--------|------|
-| F8 | Much later | Fire Recovery attachments, address validation, incident search, structure-fire and other run types, automatic billing-status refresh, bulk status, payment reconciliation, invoices, and inspection billing. Not for the current go-live. |
+| F8 | Much later | Fire Recovery attachments, address validation, incident search, structure-fire and other run types, automatic billing-status refresh, bulk status, payment reconciliation, invoices, and inspection billing. Not for the current go-live. A6 confirms Draft is immediate and polling is allowed; auto-refresh remains later. |
+| F9 | Parked / research | **ESO** agency forms and auto-generated narratives (product research, not an integration). Links noted 2026-12-11: [agency forms intro](https://www.eso.com/introducing-agency-forms-for-eso-ehr/), [ESO EHR other videos / help](https://www.esosuite.net/fileserver/api/public/TrainingMaterials/AllHelpSets/Content/ESO_MoreResourcesTab/Content/MoreResourcesTab/EHR/EHR_OtherVideos.htm). Compare later to our Narrative Builder (N14 done). Also parked on the repair plan **Parked & future** tab. Do not build until scheduled. |
+| F10 | Parked / research | **PSTRAX** — program some local departments use. No demo seen yet; unknown how it works (API vs export vs other). Parked 2026-12-11 as a future integration and selling point. Gather vendor docs, data model, and auth before any plan or code. Listed in `docs/integrations.md`. Also parked on the repair plan **Parked & future** tab. |
 
 ---
 
@@ -249,7 +251,7 @@ Explained in the 2026-11-13 review. Not on the build list until the operator sch
 | B7 | Developer-tool warnings and session tests that skip when the local test database is not running. People using the department site never see this. |
 | E20 | The website currently downloads as a large file. Splitting it into smaller pieces can make the first page open faster. The screens would look the same. Not requested. |
 | G6 | Pretend-Fire-Recovery tests already live in `server/fireRecovery.test.mjs`. They run with `npm test` so a bug can be found without a real invoice. There is no screen for them. Treated as done; listed here so the ID is explained. |
-| G7 | The remaining email questions are A3, A4, A5, and A6. The staging sandbox test itself is done (tracking ID `c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418`). |
+| G7 | After Eric Hoffmann’s 2026-12-11 reply, the remaining open Fire Recovery email item is **A3** (Is Resident No — vendor development). A2/A4/A5/A6 are answered. The staging sandbox test itself is done (tracking ID `c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418`). |
 
 ---
 
@@ -285,6 +287,6 @@ Explained in the 2026-11-13 review. Not on the build list until the operator sch
 
 - **Now:** open rows above, one item at a time, after you name it. Prefer NERIS and Fire Recovery first unless you say otherwise.
 - **Waiting on click check:** E2, N6, N19. Steps are in `docs/click_by_click_checks.md`. After a pass, mark Done. After a fail, move back to Open.
-- **Waiting on email reply (sent 2026-11-17):** A2, A3, A4, A5, A6, A11.
-- **Later:** F8 and anything under Not scheduled, until you say to schedule it.
+- **Waiting on Fire Recovery:** A3 (vendor development — Is Resident No). A2/A4/A5/A6 answered 2026-12-11. A11 waits on A3 plus your archive go-ahead.
+- **Later:** F8, F9 (ESO research), F10 (PSTRAX research), and anything under Not scheduled, until you say to schedule it.
 - **CAD:** listed because it is not done. Coding waits until you name the first CAD step and lift the hold.

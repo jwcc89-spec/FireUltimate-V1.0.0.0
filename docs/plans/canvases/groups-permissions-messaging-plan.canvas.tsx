@@ -30,7 +30,7 @@ const stages: StageDef[] = [
         files: ["docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx", "docs/plans/canvases/README.md", "docs/plans/task-2-multitenant-domain-plan.md", "docs/integrations.md", "docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md", ".env.server.example", "agent-handoffs/branches/feature--demo-modules/ACTIVE_CONTEXT.md + sessions/"],
         who: "Agent (docs) and operator (vendor accounts).",
         agent: "Auto",
-        done: "Done December 6, 2026. Operator finished the Twilio A2P campaign submission, Resend, and Render staging env vars. Public Privacy Policy, Terms & Conditions, and text alert sign-up pages are live on fireultimatehq.com (website/ folder, Cloudflare Pages) and on staging (public/)." },
+        done: "Done December 6, 2026. Operator finished the Twilio A2P campaign submission, Resend, and Render staging env vars. Public Privacy Policy, Terms & Conditions, and text alert sign-up pages are live on fireultimatehq.com (website/ folder, Cloudflare Pages) and on staging (public/). Updated December 11, 2026: A2P campaign approved and the messaging number shows Registered in Twilio (PRIORITY F7 / integrations.md). App text send still waits on Stage 8+." },
       { n: "1", title: "Personnel details: phone, email, names, IDs, EMS license", status: "Done",
         problem: "The User table has only username, role, and password. Settings > Profile shows a made-up email and phone that are never saved.",
         why: "Email and text alerts need a real, confirmed address for each person. The operator already decided (2026-11-29) that person fields live in Personnel Management > Users.",
@@ -226,6 +226,7 @@ const decided: string[][] = [
   ["2026-12-06", "PR #51", "Close PR #51. (Its branch was already deleted; legal pages are already in staging and on fireultimatehq.com.)"],
   ["2026-12-06", "Access", "Stage 2 foundation merged and validated on staging: catalog/resolver/routes/migration/test, migration 20261203100000_add_groups_access applied in staging Neon, and PR #54 merged to submenu/neris-golive-cifpd."],
   ["2026-12-05", "Texting", "Twilio brand is Wichtner Enterprises, LLC, doing business as Fire Ultimate. Business website fireultimatehq.com (website/ folder on Cloudflare Pages) hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stage 8 must use the exact consent text and HELP/STOP/START replies on sms-opt-in.html."],
+  ["2026-12-11", "Texting", "Twilio A2P 10DLC campaign is approved and the messaging number shows Registered. Carrier registration is ready; app send code still waits on Stage 8+ and operator go-ahead (PRIORITY F7)."],
   ["2026-11-30", "Plan choice", "Group conversations follow live membership. Staging stays in MESSAGING_MODE=log. Twilio webhooks are Later (no new public routes)."],
   ["2026-12-08", "Alerts", "Enabling an alert for a group or person starts that member with In-app, Email and Text on; each person can switch channels off. Person Disabled removes them from the rule (group enable still covers other members)."],
   ["2026-12-08", "Notifications UI", "Admin Notifications matches Access/Restrictions: side nav by area, Groups/People drawer with Enabled/Disabled."],  ["2026-12-10", "Stage 10 schema", "Operator approved the add_conversations schema: Conversation, ConversationGroup, ConversationParticipant (lastReadAt), ConversationMessage, all tenant-scoped. Stage 10 moved to the next session; Kelly Rotation redesign (kelly-vacation-plan) went first."],
@@ -421,11 +422,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 10, 2026 (Chicago) · Branch feature/demo-modules · Stages 0–9 passed on staging; Stage 10 next (schema approved Dec 10; starts next session after the Kelly batch)</Text>
+        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Twilio A2P approved and number Registered · Stages 0–9 passed on staging; Stage 10 next when named</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
-      <Callout tone="success" title="Stage 0 is done (December 6, 2026)">
-        Plan, docs, and handoff notes are on feature/demo-modules. The operator submitted the Twilio A2P campaign (brand Wichtner Enterprises, LLC, DBA Fire Ultimate) and set up Resend and Render. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stages 1 to 7 do not need Twilio approval, so work continues while it is reviewed.
+      <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
+        Plan, docs, and handoff notes are in the repo. Resend and Render staging messaging env vars are set. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. December 11, 2026: the Twilio A2P 10DLC campaign is approved and the messaging number shows Registered. App text sending still waits on Stage 8+.
       </Callout>
       <Callout tone="success" title="Stage 1 passed on staging">
         Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) passed the re-check on submenu/neris-golive-cifpd. Production needs the same migration before this code reaches main.

@@ -1,18 +1,18 @@
 # Phase C — Fire Recovery billing go-live plan
 
-**Status:** Wave 8 production release is done. One real Crescent bill was accepted. Tracking ID `412c2d90-6489-4b63-9fa0-6570adf33bb2` (run `2026-006`). Recovery Hub shows that run as a Draft. Wave 5b still waits. Email items 5, 6, and 8 still wait on Fire Recovery’s development team. The plan stays here until those follow-ups are closed or the operator says to archive it.
-**Updated:** 2026-11-13, afternoon America/Chicago.
+**Status:** Wave 8 production release is done. One real Crescent bill was accepted. Tracking ID `412c2d90-6489-4b63-9fa0-6570adf33bb2` (run `2026-006`). Recovery Hub shows that run as a Draft (expected early status per Eric Hoffmann 2026-12-11). Wave 5b still waits. Nov 17 follow-up: A2/A4/A5/A6 answered; **A3 (Is Resident No) still with Fire Recovery development**. The plan stays here until A3 closes and the operator says to archive it.
+**Updated:** 2026-12-11, morning America/Chicago.
 
 **Next agent:** stay on `submenu/neris-golive-cifpd` unless asked to switch. Read `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-11-13-wave8-session.md`. Do not click Confirm and send on this Mac. Do not send another live bill unless the operator asks.
-**Target:** first real production bill is sent. Remaining work is Recovery Hub display follow-ups (cleared time, Is Resident No) and parked vendor items.
+**Target:** first real production bill is sent. Remaining vendor display item is Is Resident No (A3). Cleared-time blank is with Fire Recovery if it continues.
 **Branch:** `submenu/neris-golive-cifpd`. Production `main` includes this branch through `b60eb44`. Practice history: `cursor/stage-b-foundation-b5ff`.
 
-**Still open after the 2026-11-13 release:**
+**Still open after the 2026-11-13 release (updated 2026-12-11):**
 1. ~~Merge foundation-only commits onto staging~~ — done via PR #43, then PR #44 to `main`.
 2. Wave 5b — older-incident NERIS re-export check (operator asks first).
 3. ~~Wave 8 production release + one real bill~~ — bill sent. Recovery Hub status is Draft, not a finished invoice.
-4. Park vendor follow-ups that are still waiting on Fire Recovery’s development team (email items 5, 6, and 8).
-5. Ask Fire Recovery why `ClearedDateTime` did not fill Time Call Cleared, and how `Isresident: false` should show as No. Do not change those mappings until they answer.
+4. ~~Park vendor follow-ups for commercial mark / lost tracking ID / billing status timing~~ — answered 2026-12-11 (see §13a). Commercial mark stays Recovery Hub manual until API fields ship.
+5. ~~Ask Fire Recovery about `ClearedDateTime`~~ — answered 2026-12-11 (ISO should work; they fix if blank continues). **Still open:** Is Resident No (`Isresident: false`) with their development team — do not change that mapping until they finish or ask.
 
 > **When this plan is complete:** move this file to `docs/plans/completed/PHASE_C_FIRE_RECOVERY_PLAN.md` (create the folder if it does not exist) using `git mv`. Then update every link to it (`agent-handoffs/branches/cursor--stage-b-foundation-b5ff/ACTIVE_CONTEXT.md`, `docs/plans/task-2-multitenant-domain-plan.md`, the latest session note) and commit. "Complete" means §12's done list is fully checked and one real production bill has a tracking ID.
 
@@ -654,6 +654,18 @@ Then:
 
 Sandbox import confirmation (same reply thread): staging test “successfully imported without errors.” Tracking ID remains `c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418`.
 
+### 13a. Vendor answers received 2026-12-11 (Eric Hoffmann — Nov 17 follow-up)
+
+Operator pasted Fire Recovery support reply. Points 1–5 map to PRIORITY **A2–A6**.
+
+| # | Topic (PRIORITY) | Answer | What we do |
+|---|---|---|---|
+| 1 | Cleared time ISO (A2) | Call cleared times should still come through even in ISO; if the blank continues, Fire Recovery will correct it. | **Monitor.** No mapping change. Re-check Recovery Hub later. |
+| 2 | Is Resident No (A3) | Elevated to their development team. | **Wait.** No mapping change until they finish or ask. |
+| 3 | Commercial trucking (A4) | Continue sending; staff can update the run in Recovery Hub to a commercial trucking incident. | **Park API mark.** Manual Recovery Hub update until they ship field names. |
+| 4 | Subscription key / lost tracking ID (A5) | Subscription key should no longer be required (also given to their development team). | Document in API reference. Keep Needs review + admin resolve until Get Incident Tracking Id is verified Bearer-only. |
+| 5 | Billing status timing (A6) | Status available immediately; call as often as desired; Draft is expected. | Keep manual **Update billing status**. Draft after submit is normal. Auto-refresh stays F8. |
+
 ---
 
 ## 14. Open questions (need the operator's answer before the named wave)
@@ -685,6 +697,7 @@ Sandbox import confirmation (same reply thread): staging test “successfully im
 - 2026-11-02 — Wave 7 sandbox bill on Crescent staging. Tracking ID `c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418`. Invoice status Unassigned. Second send stayed one Sent row. Export-stamp fix `746ed5e` stayed on the practice branch only.
 - 2026-11-13 — Fire Recovery replied to the §13 email. Q5 closed (Welcome login works for real bills). Sandbox import confirmed without errors. Commercial mark, lost-tracking-ID recovery, and billing-status poll timing remain parked until Fire Recovery’s development team answers.
 - 2026-11-13 — Wave 8 production release. Backup `backup-2026-11-13-wave8-fire-recovery` (63 incidents). PR #44 merged to `main`. Real Crescent bill tracking ID `412c2d90-6489-4b63-9fa0-6570adf33bb2` (run `2026-006`). Recovery Hub shows Draft. Later the same day: Filed By uses the full name; a successful NERIS export marks the report Exported on the server; the NERIS Reporting Incident Type column shows the last primary-type segment as words (Motor Vehicle Collision). Cleared time and Is Resident No still need a vendor answer before code changes.
+- 2026-12-11 — Eric Hoffmann (Fire Recovery) replied to the 2026-11-17 follow-up. Filed in PRIORITY A2–A6, §13a above, API reference, and repair-plan Decisions. A2/A4/A5/A6 answered; A3 still with their development team. No billing mapping code changes in this docs pass.
 - 2026-11-02 — Wave 7 click stopped at Preview & Send. The Crescent test report had a NERIS 201 receipt, but the saved report stayed In Review because the export stamp also writes the NERIS id and the locked-report save rejected that change. Preview then said "Export this report to NERIS first." That one saved report was set to Exported so Preview & Send can open without another deploy. The yellow banner and FD12345678 are inside that window on the current site. Tracking ID and Update billing status stay empty until Confirm and send. The practice branch now lets the export stamp save, treats a successful receipt plus In Review as ready to preview, and shows the banner on the panel after the next deploy. Do not start Wave 5b. Do not click Confirm and send on this Mac.
 - 2026-11-02 — Wave 7 sandbox bill accepted on cifpdil staging at 12:21 p.m. America/Chicago. Yellow SANDBOX banner and FD12345678 were in the preview. Party, run number, incident type, alarm, cleared time, location, and personnel looked correct. Status Sent. Tracking ID `c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418`. A second Confirm and send closed the window. One Sent row is stored. Update billing status at 12:22 p.m. said "Billing status updated." Invoice status Unassigned. Amount due and amount paid were blank. Last updated changed to that time. Do not start Wave 5b. Production is not updated.
 - 2026-11-02 — Handoff. The operator sent the Fire Recovery email the night of 2026-11-01 and is waiting. Q5 blocks Wave 8. Do not start Wave 8, Wave 5b, or production until the vendor answers and the operator says to go ahead. Staging is pull request 34 at `4c80de8`. The practice branch is two commits ahead (`746ed5e`, `286051c`). Those two are not deployed. The next agent starts at `agent-handoffs/branches/cursor--stage-b-foundation-b5ff/sessions/2026-11-02-wave-7-handoff.md`.

@@ -329,22 +329,23 @@ const decided = [
   ["November 1, 2026", "Fire Recovery", "An unclear vendor reply shows 'Needs review: check Recovery Hub' and blocks resending until an admin clears it.", "12, 14"],
   ["November 1, 2026", "Fire Recovery", "Older incidents are billed with a button that exports to NERIS again and then opens the billing preview.", "11"],
   ["November 1, 2026", "Fire Recovery", "Billing is granted to officers at Crescent. Billing status and amounts are also shown in the NERIS report's export view.", "11, 14"],
+  ["December 11, 2026", "Fire Recovery", "Eric Hoffmann answered the November 17 follow-up: ISO cleared times should work (they fix if blank continues); Is Resident No is with their development team; keep sending commercial runs and update in Recovery Hub until API fields ship; subscription key should no longer be required; billing status is immediate, Draft is expected, poll as needed. No mapping code change in this docs pass.", "12, 14, 15, 17"],
+  ["December 11, 2026", "Integrations", "ESO agency forms / auto narratives parked as product research (PRIORITY F9). PSTRAX parked as a future local-department integration and selling point with no demo yet (PRIORITY F10).", "Parked & future"],
 ];
 
 const decisions = [
-  ["Fire Recovery", "Wait for Fire Recovery USA to answer the November 1 email. The open question is whether the Welcome login can create Crescent's real bills. That answer blocks Wave 8. Do not start Wave 8, Wave 5b, or a production release while waiting."],
-  ["Fire Recovery", "Sandbox bill is done. Tracking ID c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418. Invoice status Unassigned. One Sent row on cifpdil. Do not click Confirm and send on this Mac."],
+  ["Fire Recovery", "Is Resident No (Isresident: false) still does not show in Recovery Hub. Eric Hoffmann elevated it to Fire Recovery development on December 11, 2026. Do not change the mapping until they finish or ask."],
+  ["Fire Recovery", "Sandbox bill is done. Tracking ID c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418. Production bill tracking ID 412c2d90-6489-4b63-9fa0-6570adf33bb2. Draft early status is expected. Do not click Confirm and send on this Mac unless the operator asks."],
 ];
 
 const fireRecoveryEmail = [
-  ["Corrections", "Are corrections and resubmissions made only in Recovery Hub (therecoveryhub.com), or is there an API method? How should a corrected report be matched to the original tracking ID?"],
-  ["Billing status", "When does billing status become available after submission, and how often may we check it?"],
-  ["Parties", "We plan to leave InvolvementType and InvolTypeDescript blank. Is that okay? (Minimum fields, local-time dates, one law enforcement number and the run number were answered by the operator on November 1; see docs/plans/PHASE_C_FIRE_RECOVERY_PLAN.md section 13.)"],
-  ["Lost tracking ID", "Get Incident Tracking Id still lists a SubscriptionKey. If a submission times out, how do we look up its tracking ID without one?"],
-  ["NERIS code", "Should IncidentType and PrincipleIncidentType hold the full NERIS incident type value? Which format matches the NERIS Code dropdown in Recovery Hub?"],
-  ["Commercial trucking", "How is a Commercial Trucking Incident marked through the API?"],
-  ["Sandbox", "Confirm that submissions using FD12345678 are never billed, and whether sandbox incidents can be cleared after testing."],
-  ["Test results", "November 2, 2026 sandbox bill accepted. Department ID FD12345678. Tracking ID c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418. Billing status Unassigned, with no amount due and no amount paid."],
+  ["Cleared time (A2) — answered 2026-12-11", "ISO cleared times should still come through; Fire Recovery will correct if the blank continues. No mapping change."],
+  ["Is Resident No (A3) — open", "Elevated to Fire Recovery development. Waiting."],
+  ["Commercial trucking (A4) — answered 2026-12-11", "Continue sending; update to commercial trucking in Recovery Hub until API fields ship."],
+  ["Subscription key / lost tracking ID (A5) — answered 2026-12-11", "Subscription key should no longer be required. Keep Needs review until Get Incident Tracking Id is verified Bearer-only."],
+  ["Billing status (A6) — answered 2026-12-11", "Available immediately; poll as often as needed; Draft is expected. Keep manual Update billing status; auto-refresh stays later."],
+  ["Corrections (earlier Nov 13 reply)", "Re-submit via API if never edited in Recovery Hub; if already edited there, fix in Recovery Hub."],
+  ["Test results", "November 2 sandbox Tracking ID c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418. November 13 production Tracking ID 412c2d90-6489-4b63-9fa0-6570adf33bb2 (Draft)."],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -625,12 +626,22 @@ function Parked() {
           ["In-app alerts", "Notify responders when a call is dispatched", "Each email processed once (19) and one incident per call (20), or people get duplicate alerts"],
           ["Dispatcher note updates", "Notify responders when dispatch adds new notes", "Only new notes detected (21)"],
           ["Map location", "Show the call on a map for the future mobile app", "Address read reliably, with the department's state filled in when CAD leaves it out"],
-          ["Text messages", "Optional texts in addition to app alerts", "Alerts working, plus each person's consent and a texting service (has a per-message cost)"],
+          ["Text messages", "Optional texts in addition to app alerts. December 11, 2026: Twilio A2P campaign approved and the number shows Registered. App send code still waits on the messaging plan (PRIORITY F7).", "Alerts working, plus each person's consent and Twilio (per-message cost). See groups-permissions-messaging-plan."],
           ["Mobile app", "Alerts, map and incident details on phones", "Stages B and D complete; a separate design project"],
           ["Station log reference", "Read-only incident summary with times for handwritten logs", "CAD activity log and unit times (21, 21A)"],
         ]}
         striped
       />
+      <Divider />
+      <H2>Parked: ESO agency forms and auto narratives (research)</H2>
+      <Text>
+        Noted December 11, 2026. ESO publishes agency forms and auto-generated narrative features for their EHR. This is competitive / product research only, not a Fire Ultimate connector. Links: eso.com introducing agency forms for ESO EHR; esosuite EHR Other Videos help set. Compare later to Narrative Builder (PRIORITY N14 done). PRIORITY F9. Do not build until scheduled.
+      </Text>
+      <Divider />
+      <H2>Parked: PSTRAX integration (research)</H2>
+      <Text>
+        Noted December 11, 2026. Local departments use PSTRAX. No demo has been seen yet and how it works is unknown (API, export, equipment or training data, auth). Parked as a future integration and selling point. PRIORITY F10 and docs/integrations.md. Gather vendor information before any plan or code.
+      </Text>
       <Divider />
       <H2>Parked: recover a deleted NERIS report</H2>
       <Text>
@@ -702,7 +713,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated November 13, 2026 · Wave 8 production bill sent · Tracking ID 412c2d90-6489-4b63-9fa0-6570adf33bb2 · Recovery Hub shows Draft · Wave 5b still parked · Live canvas was not republished with this copy</Text>
+        <Text size="small" tone="tertiary">Updated December 11, 2026 · Eric Hoffmann reply filed (A2/A4/A5/A6 answered; A3 vendor-dev) · ESO and PSTRAX parked · Twilio number Registered · Wave 5b still parked · Trust this repo copy if the live canvas lags</Text>
         <H1>Fire Ultimate — step-by-step repair plan</H1>
       </Stack>
       <Callout tone="success" title="Stage B is on Crescent staging (November 1, 2026)">
