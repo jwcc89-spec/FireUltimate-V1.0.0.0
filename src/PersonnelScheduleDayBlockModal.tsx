@@ -131,6 +131,8 @@ interface PersonnelScheduleDayBlockModalProps {
     slotIndex: number,
   ) => string;
   onRemoveKellyCompTime?: (dateKey: string, personName: string) => string;
+  /** Opens the Comp Time prompt for someone dropped into an open Kelly slot. */
+  onPromptKellyCompTime?: (personName: string) => void;
   apparatusSeatQualificationMessage?: (
     unitId: string,
     slotIndex: number,
@@ -200,6 +202,7 @@ export function PersonnelScheduleDayBlockModal({
   collapseSegmentModeToSingleSlot,
   onAddKellyCompTime,
   onRemoveKellyCompTime,
+  onPromptKellyCompTime,
   onClose,
 }: PersonnelScheduleDayBlockModalProps) {
   const [draggedPerson, setDraggedPerson] = useState<string | null>(null);
@@ -283,6 +286,18 @@ export function PersonnelScheduleDayBlockModal({
   const handleDrop = useCallback(
     (unitId: string, slotIndex: number) => {
       if (!draggedPerson) return;
+      if (unitId === KELLY_ROW_ID && onPromptKellyCompTime && !selfFillOnly) {
+        const kellyRow = scheduleRows.find((r) => r.unitId === unitId);
+        const current = (getAssignmentsForDay(dateKey, unitId, kellyRow?.slotCount ?? slotIndex + 1)[slotIndex] ?? "").trim();
+        if (!current) {
+          const personName = draggedPerson;
+          setDraggedPerson(null);
+          setDragSource(null);
+          setDragOverSlot(null);
+          onPromptKellyCompTime(personName);
+          return;
+        }
+      }
       if (dragSource) {
         const source = dragSource;
         setDraggedPerson(null);
@@ -326,7 +341,7 @@ export function PersonnelScheduleDayBlockModal({
       setDraggedPerson(null);
       setDragOverSlot(null);
     },
-    [draggedPerson, dragSource, moveFromSeat, dateKey, scheduleRows, getAssignmentsForDay, assignPersonToSlot, selfFillOnly, onOpenSelfFill, pendingHolds, onScheduleNotice],
+    [draggedPerson, dragSource, moveFromSeat, dateKey, scheduleRows, getAssignmentsForDay, assignPersonToSlot, selfFillOnly, onOpenSelfFill, onPromptKellyCompTime, pendingHolds, onScheduleNotice],
   );
 
   const handleRemoveFromSlot = useCallback(
