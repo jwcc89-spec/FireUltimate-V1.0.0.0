@@ -104,7 +104,7 @@ const stages: StageDef[] = [
         who: "Me.", done: "Every section shows cards that look like the EMS chart." },
       { n: "3.2", title: "Red and green required dots", status: "Done", problem: "Required fields show a plain *.",
         why: "Dots show at a glance what is still needed.",
-        fix: "Replaced * with ems-required / ems-required done; legend 'Required · Filled in' at the top of each tab. Same required rules as Validate. Built December 13, 2026.",
+        fix: "Replaced * with ems-required / ems-required done; legend removed after operator feedback (dots are self-explanatory). Same required rules as Validate. Built December 13, 2026.",
         who: "Me.", done: "No * remains; dots turn green as you type." },
       { n: "3.3", title: "EMS-style inputs and dropdowns", status: "Done", problem: "NERIS uses boxed inputs.",
         why: "You chose the EMS look.",
@@ -112,7 +112,7 @@ const stages: StageDef[] = [
         who: "Me.", done: "Inputs match EMS; Admin Functions dropdowns look unchanged." },
       { n: "3.4", title: "Special sections fit the new look", status: "Next", problem: "Resources unit cards, Person/Owner, Motor Vehicle Collision, Emerging Hazards and Risk Reduction have their own layouts.",
         why: "They must look consistent and keep working.",
-        fix: "Wrapped Emerging Hazards, Risk Reduction, Resources units, Person, and MVC in ems-ehr-group cards without changing add/edit/delete behavior. Built December 13, 2026; awaiting cifpdil staging click check.",
+        fix: "Cards for special sections plus Stage 3 polish (Dec 13): removed Required/Filled legend and bottom required-field matrix; Risk Reduction Copy from Person when Contact Made = Yes; Resources modes/ID/type on one wrapping row; MVC EMS underline inputs, dots, and cards. Awaiting cifpdil staging click check.",
         who: "Me.", done: "Each of these sections adds, edits and deletes items exactly as before." },
     ],
   },
@@ -175,6 +175,8 @@ const decided: string[][] = [
   ["Dec 12, 2026", "Admin tab", "Only admins and super admins see the Admin tab.", "4.1"],
   ["Dec 12, 2026", "Save button", "Remove Save once autosave passes on staging.", "5.3"],
   ["Dec 12, 2026", "Change history", "Accept one history entry per autosave, same as EMS. No server change.", "Stage 5"],
+  ["Dec 13, 2026", "Required legend", "Remove the Required / Filled in legend; dots are enough.", "3.2"],
+  ["Dec 13, 2026", "Required matrix box", "Remove bottom NERIS required field matrix from the form; Validate list stays; Admin tab can host matrix later.", "3.4 / 4.1"],
 ];
 
 
@@ -289,7 +291,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 built (3.1–3.4) incl. Primary location use dropdown fix · Awaiting cifpdil staging click check · Next after pass: Stage 4 Admin tab</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 polish built (legend/matrix/copy-from-person/resources row/MVC restyle) · Awaiting cifpdil staging click check · Next after pass: Stage 4 Admin tab</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">

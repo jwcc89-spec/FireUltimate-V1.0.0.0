@@ -4390,11 +4390,64 @@ body.resource-personnel-modal-open {
 }
 
 .fr-party-card {
-  background: #f3f4f6;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  padding: 0.8rem;
-  margin-bottom: 0.8rem;
+  background: #ffffff;
+  border: 1px solid var(--ems-line, #d5dce6);
+  border-radius: 10px;
+  padding: 0;
+  margin-bottom: 1.1rem;
+  overflow: hidden;
+}
+
+.neris-mvc-module .fr-run-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  grid-template-columns: none;
+  margin: 0 0 0.9rem;
+}
+
+.neris-mvc-module .fr-run-type button {
+  width: auto;
+}
+
+.neris-mvc-module .fr-bill-bar input[type="text"] {
+  border: 0;
+  border-bottom: 1px solid #aab4c3;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.4rem 0.1rem;
+  font-size: 0.95rem;
+  box-shadow: none;
+}
+
+.neris-mvc-module .fr-bill-bar input[type="text"]:focus {
+  outline: none;
+  border-bottom: 2px solid var(--ems-accent, #1d4ed8);
+  padding-bottom: calc(0.4rem - 1px);
+}
+
+.neris-mvc-module .fr-bill-bar input[type="text"][readonly] {
+  color: #64748b;
+  border-bottom-style: dashed;
+}
+
+.neris-mvc-module .fr-party-card .ems-ehr-group-body {
+  max-width: none;
+}
+
+.neris-mvc-module .fr-party-heading.ems-ehr-group-head {
+  margin-bottom: 0;
+  padding-right: 0.75rem;
+}
+
+.neris-mvc-module .fr-party-toggle.ems-ehr-group-title {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.neris-mvc-call-card {
+  margin-bottom: 1.1rem;
 }
 
 .fr-party-heading {
@@ -5444,6 +5497,21 @@ body.resource-personnel-modal-open {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.62rem;
+}
+
+.neris-resource-mode-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+}
+
+.neris-resource-mode-row .neris-single-choice-row {
+  flex-wrap: wrap;
+}
+
+.neris-risk-reduction-contact-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.55rem;
 }
 
 .neris-resource-field {
@@ -8527,6 +8595,10 @@ button.personnel-schedule-open-token-claim {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .neris-resource-mode-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .neris-resource-time-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
@@ -11330,10 +11402,6 @@ body.neris-ehr-open .page-content {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 0.5rem;
-}
-
-.neris-ehr .ems-required-legend {
-  margin: 0 0 0.75rem;
 }
 
 .neris-ehr .ems-field-label {
