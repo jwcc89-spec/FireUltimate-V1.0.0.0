@@ -8,17 +8,19 @@
 - `feature/ui-changes-NEMSIS`
 
 ## Staging tip
-- Stage 1 (commit 53c7cd3) merged to `submenu/neris-golive-cifpd` on 2026-12-12; awaiting cifpdil click check.
+- Stage 1 (53c7cd3) passed cifpdil click check. Stage 2 (3f76834) merged to `submenu/neris-golive-cifpd` on 2026-12-12; awaiting cifpdil click check.
 
 ## Active plan / Next
 - Plan: [NERIS report — EMS look and layout](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/b083a835-5aeb-4b3d-a283-c41b6ec6b7f7) — repo copy `docs/plans/canvases/neris-ems-look-plan.canvas.tsx`
-- **Next:** operator click-checks Stage 1 on cifpdil staging; then build Stage 2 (Step 2.1 sub-section groups).
+- **Next:** operator click-checks Stage 2 on cifpdil staging; then build Stage 3 (Step 3.1 group cards).
 
 ## Do not re-do
 - Screen comparison and all layout decisions are done (see canvas 'Decisions').
 - Stage 1 built: `neris-ehr-open` body class, EMS-style header, RequiredFields button.
+- Stage 2 built: `src/nerisFormGroups.ts` (sub-section groups), header icon tabs with red counts/green checks, pinned `ems-ehr-subnav` with scroll-spy and filled/total, Previous/Next pager (Save kept until Stage 5).
 
 ## Hard rules
+- No screenshots or videos (operator request 2026-12-12).
 - Operator tests on staging (`https://cifpdil.staging.fireultimate.app`), not local, unless there is no other way.
 - No Prisma schema / migration / auth without explicit approval.
 - Tenant isolation; NERIS export / NerisDraft / sign-in untouched unless approved; 24h time; no secrets in `payloadJson`; demo tenant persistent.
