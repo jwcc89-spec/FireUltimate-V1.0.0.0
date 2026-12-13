@@ -191,11 +191,26 @@ const stages: StageDef[] = [
         why: "The schedule already says who is on each unit.",
         fix: "'Populate from schedule' to the left of Add Personnel. It reads the shift covering the unit's dispatch time (then Call Created time, then now) with the same schedule logic as EMS Fill from Schedule, and adds those people. People already on another unit, or not in the personnel list, are skipped and named in a note. New read-only route GET /api/neris/schedule-crew (department-scoped, open to signed-in members like the schedule itself). Built December 13, 2026.",
         who: "Me.", done: "Engine 1 fills with the crew on today's schedule." },
-      { n: "7.7", title: "Stage 7 click check on kankakee staging", status: "Next",
+      { n: "7.7", title: "Stage 7 click check on kankakee staging", status: "Done",
         problem: "Stage 7 is built but not yet checked on staging.",
         why: "One click check covers 7.1–7.6.",
-        fix: "Follow the click-check list given in chat on December 13, 2026.",
-        who: "You on kankakee staging.", done: "Every item passes." },
+        fix: "Click-checked December 13, 2026 on kankakee staging: 7.1–7.6 passed. Three leftover items became 7.8–7.10.",
+        who: "You on kankakee staging.", done: "Every item on that list passes except the three named in 7.8–7.10." },
+      { n: "7.8", title: "Unit Narrative section, collapsed until opened", status: "New",
+        problem: "Unit Report Writer sat above Unit Narrative, both always open.",
+        why: "Less clutter on each apparatus card.",
+        fix: "Each unit has a collapsed Unit Narrative section. Clicking the heading opens the narrative box, then Unit Report Writer underneath. Opening it does not mark the report dirty. Built December 13, 2026.",
+        who: "Me.", done: "Cards start with Unit Narrative collapsed; click opens writer under the text box." },
+      { n: "7.9", title: "Validator is the person who clicks Validate", status: "New",
+        problem: "Export history Validator was blank, and the NERIS report writer was not the person who validated.",
+        why: "The person who clicks Validate is the report writer NERIS should record.",
+        fix: "A successful Validate (or Validate/Export) stores that signed-in member in Narrative → Report Writer. Export sends that name as both validatorName and reportWriterName. The server no longer writes an empty validator. No permission rules changed. Built December 13, 2026.",
+        who: "Me.", done: "Adam Heid clicks Validate; Narrative Report Writer, export history Validator, and report writer all show Adam Heid." },
+      { n: "7.10", title: "First dropdown click does not jump the page", status: "Next",
+        problem: "After open or refresh, the first dropdown click scrolled that field to the top and put the list at the top of the screen.",
+        why: "The card uses scroll-margin-top for the left-menu jump. Focusing the dropdown trigger (and then the search box) made the browser scroll that card to the header.",
+        fix: "Inspected before changing: left-menu jump still uses scrollIntoView + scroll-margin. Dropdowns now preventDefault on mouse down (standard combobox), place the portal before opening, and focus the search box with preventScroll. Shared dropdown, so EMS and other screens get the same. Built December 13, 2026.",
+        who: "Me; you click-check.", done: "Refresh, click Primary Incident Type (and a dropdown lower on the page): the page stays put; the list opens next to the field. Left menu still jumps to groups." },
     ],
   },
 ];
@@ -342,7 +357,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (America/Chicago) · Branch feature/ui-changes-NEMSIS · Stages 1–6 passed staging click-check · Stage 7 (click-check findings) built in one batch · Next: Step 7.7 Stage 7 click check (operator) · Ambulance unit-type after select parked</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (America/Chicago) · Branch feature/ui-changes-NEMSIS · Stages 1–7.7 passed staging click-check · Stage 7.8–7.10 built December 13 · Next: Step 7.10 click check (operator) · Ambulance unit-type after select parked</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
@@ -363,7 +378,7 @@ export default function Plan() {
               ["4 — Admin tab", "Change history and admin tools", "4.1"],
               ["5 — Autosave", "Save on its own, save indicator", "5.1–5.3"],
               ["6 — Final checks", "Full staging click-through", "6.1"],
-              ["7 — Click-check findings", "CAD times, permission pop-up, placeholders, dropdown space, ZIP lookup, schedule crew", "7.1–7.7"],
+              ["7 — Click-check findings", "CAD times, permission pop-up, placeholders, dropdown space, ZIP lookup, schedule crew, unit narrative, validator, dropdown jump", "7.1–7.10"],
             ]}
           />
           <Text tone="secondary">Each stage is merged into submenu/neris-golive-cifpd and click-checked on cifpdil staging before the next starts.</Text>
