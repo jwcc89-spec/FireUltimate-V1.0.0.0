@@ -24,6 +24,7 @@ import {
   Handshake,
   HeartPulse,
   LifeBuoy,
+  LoaderCircle,
   MapPin,
   NotebookPen,
   Paperclip,
@@ -54,6 +55,13 @@ import {
 } from "../appData";
 import { isAdminOrHigher, isSuperadmin } from "../roleHierarchy";
 import { getNerisDraftHistory, type NerisReportChangeEntry } from "../api/nerisDrafts";
+import {
+  NERIS_AUTOSAVE_DELAY_MS,
+  formatNerisSaveClock,
+  nerisDraftSignature,
+  nerisSaveClockLabel,
+  type NerisSaveState,
+} from "../nerisAutosave";
 import { geocodeAddress } from "../api/maps";
 import {
   NERIS_FORM_SECTIONS,
@@ -147,6 +155,11 @@ export interface NerisReportFormPageProps {
     draft: NerisStoredDraft,
     seedFormValues?: Record<string, string>,
   ) => void | Promise<void>;
+  writeNerisDraftOnLeave?: (
+    callNumber: string,
+    draft: NerisStoredDraft,
+    seedFormValues?: Record<string, string>,
+  ) => void;
   unlockNerisDraft?: () => Promise<void>;
   appendNerisExportRecord: (record: NerisExportRecord) => void;
   onServerExportRecorded?: () => void | Promise<void>;
@@ -432,6 +445,60 @@ function AddUnitControl({
   );
 }
 
+function NerisSaveIndicator({
+  state,
+  savedClock,
+  onRetry,
+}: {
+  state: NerisSaveState;
+  savedClock: string;
+  onRetry: () => void;
+}) {
+  if (state === "saving") {
+    return (
+      <span className="ems-save-indicator saving" role="status" aria-live="polite">
+        <LoaderCircle size={14} className="ems-spin" aria-hidden="true" /> Saving…
+      </span>
+    );
+  }
+  if (state === "pending") {
+    return (
+      <span className="ems-save-indicator pending" role="status" aria-live="polite">
+        Unsaved changes…
+      </span>
+    );
+  }
+  if (state === "error") {
+    return (
+      <span className="ems-save-indicator error" role="status" aria-live="polite">
+        Not saved{" "}
+        <button type="button" className="link-button" onClick={onRetry}>
+          Retry
+        </button>
+      </span>
+    );
+  }
+  if (state === "conflict") {
+    return (
+      <span className="ems-save-indicator error" role="status" aria-live="polite">
+        Not saved: changed elsewhere
+      </span>
+    );
+  }
+  if (!savedClock) {
+    return (
+      <span className="ems-save-indicator pending" role="status" aria-live="polite">
+        Not saved yet
+      </span>
+    );
+  }
+  return (
+    <span className="ems-save-indicator saved" role="status" aria-live="polite">
+      <Check size={14} aria-hidden="true" /> All changes saved {savedClock}
+    </span>
+  );
+}
+
 function NerisReportFormPage({
   callNumber,
   role,
@@ -442,6 +509,7 @@ function NerisReportFormPage({
   nerisExportSettings,
   readNerisDraft,
   writeNerisDraft,
+  writeNerisDraftOnLeave,
   unlockNerisDraft,
   appendNerisExportRecord,
   onServerExportRecorded,
@@ -726,6 +794,7 @@ function NerisReportFormPage({
   const [lastSavedAt, setLastSavedAt] = useState<string>(
     () => persistedDraft?.lastSavedAt ?? "Not saved",
   );
+  const [saveState, setSaveState] = useState<NerisSaveState>("saved");
 
   useEffect(() => {
     if (!callNumber || !isAdminOrHigher(role)) {
@@ -3029,30 +3098,200 @@ function NerisReportFormPage({
     markNerisFormDirty();
   };
 
-  const persistNerisDraft = (draft: NerisStoredDraft) => {
-    const result = writeNerisDraft(callNumber, draft, autoFillSeedRef.current);
-    if (result && typeof result.then === "function") {
-      void result.catch((error: unknown) => {
+  const NERIS_SAVE_CONFLICT_MESSAGE =
+    "Someone else saved this report while you were editing. Reload to see their changes before saving again.";
+
+  const autosaveArmedRef = useRef(false);
+  const autosaveSuspendedRef = useRef(false);
+  const lastSavedSignatureRef = useRef("");
+  const pendingSavesRef = useRef(0);
+  const lastSavePromiseRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const saveConflictRef = useRef(false);
+  const reportRemoved = Boolean(persistedDraft?.reportRemoved);
+  const currentDraftSignature = nerisDraftSignature(
+    formValues,
+    additionalAidEntries,
+    additionalNonFdAidEntries,
+  );
+  const latestDraftRef = useRef({
+    signature: currentDraftSignature,
+    formValues,
+    reportStatus,
+    additionalAidEntries,
+    additionalNonFdAidEntries,
+    locked: isLocked,
+    removed: reportRemoved,
+  });
+  useEffect(() => {
+    latestDraftRef.current = {
+      signature: currentDraftSignature,
+      formValues,
+      reportStatus,
+      additionalAidEntries,
+      additionalNonFdAidEntries,
+      locked: isLocked,
+      removed: reportRemoved,
+    };
+  });
+
+  const buildLatestDraft = (savedAt: string): NerisStoredDraft => {
+    const latest = latestDraftRef.current;
+    return {
+      formValues: latest.formValues,
+      reportStatus: latest.reportStatus,
+      lastSavedAt: savedAt,
+      additionalAidEntries: latest.additionalAidEntries.map((entry) => ({
+        aidDirection: entry.aidDirection,
+        aidType: entry.aidType,
+        aidDepartment: entry.aidDepartment,
+      })),
+      additionalNonFdAidEntries: latest.additionalNonFdAidEntries.map((entry) => ({
+        aidType: entry.aidType,
+      })),
+    };
+  };
+
+  /** Writes the draft and keeps the save indicator in step. Resolves true when the server accepted it. */
+  const persistNerisDraft = (draft: NerisStoredDraft): Promise<boolean> => {
+    const signature = nerisDraftSignature(
+      draft.formValues,
+      draft.additionalAidEntries,
+      draft.additionalNonFdAidEntries,
+    );
+    lastSavedSignatureRef.current = signature;
+    pendingSavesRef.current += 1;
+    setSaveState("saving");
+    const markFailed = () => {
+      autosaveArmedRef.current = true;
+      if (lastSavedSignatureRef.current === signature) lastSavedSignatureRef.current = "";
+    };
+    const finish = (state: NerisSaveState | "auto") => {
+      pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
+      if (pendingSavesRef.current > 0) return;
+      if (state === "auto") {
+        setSaveState(latestDraftRef.current.signature === lastSavedSignatureRef.current ? "saved" : "pending");
+        return;
+      }
+      setSaveState(state);
+    };
+    const run = (async (): Promise<boolean> => {
+      try {
+        await writeNerisDraft(callNumber, draft, autoFillSeedRef.current);
+        finish("auto");
+        return true;
+      } catch (error: unknown) {
         const message = error instanceof Error ? error.message : "The report was not saved.";
-        if (
-          message ===
-          "Someone else saved this report while you were editing. Reload to see their changes before saving again."
-        ) {
+        if (message === NERIS_SAVE_CONFLICT_MESSAGE) {
           // Successful NERIS export marks Exported on the server first. A follow-up browser
           // save can hit a revision conflict; keep the local Exported status and do not block the user.
           if (draft.reportStatus === "Exported") {
-            return;
+            finish("auto");
+            return true;
           }
+          markFailed();
+          saveConflictRef.current = true;
+          finish("conflict");
           setSaveMessage("");
           setErrorMessage("");
           setConflictDialogOpen(true);
-          return;
+          return false;
         }
+        markFailed();
+        finish("error");
         setSaveMessage("");
         setErrorMessage(message);
-      });
-    }
+        return false;
+      }
+    })();
+    lastSavePromiseRef.current = run;
+    return run;
   };
+
+  /** Saves now if there is something new to save. Resolves false when the save did not go through. */
+  const flushAutosave = async (): Promise<boolean> => {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const latest = latestDraftRef.current;
+      if (autosaveSuspendedRef.current || latest.locked || latest.removed) return true;
+      if (saveConflictRef.current) return false;
+      if (latest.signature === lastSavedSignatureRef.current) {
+        if (pendingSavesRef.current === 0) return true;
+        const inFlightOk = await lastSavePromiseRef.current;
+        if (!inFlightOk) return false;
+        continue;
+      }
+      if (pendingSavesRef.current > 0) {
+        await lastSavePromiseRef.current;
+        continue;
+      }
+      const savedAt = formatNerisSaveClock();
+      const ok = await persistNerisDraft(buildLatestDraft(savedAt));
+      if (!ok) return false;
+      setLastSavedAt(savedAt);
+    }
+    return true;
+  };
+  const flushAutosaveRef = useRef(flushAutosave);
+  useEffect(() => {
+    flushAutosaveRef.current = flushAutosave;
+  });
+
+  const armAutosave = (event: { target: EventTarget | null }) => {
+    if (autosaveArmedRef.current) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest(".ems-ehr-header")) return;
+    autosaveArmedRef.current = true;
+  };
+
+  useEffect(() => {
+    if (!autosaveArmedRef.current || isLocked) {
+      lastSavedSignatureRef.current = currentDraftSignature;
+      return;
+    }
+    if (reportRemoved) return;
+    if (currentDraftSignature === lastSavedSignatureRef.current) {
+      if (pendingSavesRef.current === 0) {
+        setSaveState((previous) => (previous === "pending" ? "saved" : previous));
+      }
+      return;
+    }
+    setSaveState((previous) => (previous === "conflict" ? previous : "pending"));
+    if (saveConflictRef.current) return;
+    const timer = window.setTimeout(() => {
+      void flushAutosaveRef.current();
+    }, NERIS_AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [currentDraftSignature, isLocked, reportRemoved]);
+
+  useEffect(() => {
+    const isDirty = () => {
+      const latest = latestDraftRef.current;
+      if (autosaveSuspendedRef.current || latest.locked || latest.removed) return false;
+      return latest.signature !== lastSavedSignatureRef.current;
+    };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!isDirty() && pendingSavesRef.current === 0) return;
+      event.preventDefault();
+    };
+    const saveOnLeave = () => {
+      if (!isDirty()) return;
+      const latest = latestDraftRef.current;
+      writeNerisDraftOnLeave?.(
+        callNumber,
+        buildLatestDraft(formatNerisSaveClock()),
+        autoFillSeedRef.current,
+      );
+      lastSavedSignatureRef.current = latest.signature;
+    };
+    window.addEventListener("beforeunload", warn);
+    window.addEventListener("pagehide", saveOnLeave);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("pagehide", saveOnLeave);
+      void flushAutosaveRef.current();
+    };
+    // Registered once. The handlers read the latest values through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callNumber]);
 
   const stampSavedAt = (
     mode: "manual" | "auto",
@@ -3060,12 +3299,7 @@ function NerisReportFormPage({
     messageOverride?: string,
     formValuesOverride?: Partial<NerisFormValues>,
   ) => {
-    const savedAt = new Date().toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    });
+    const savedAt = formatNerisSaveClock();
     const valuesToWrite: NerisFormValues =
       formValuesOverride != null && Object.keys(formValuesOverride).length > 0
         ? ({ ...formValues, ...formValuesOverride } as NerisFormValues)
@@ -4358,6 +4592,10 @@ function NerisReportFormPage({
       setErrorMessage("Validate the report before exporting.");
       return;
     }
+    if (!(await flushAutosave())) {
+      setErrorMessage("The report could not be saved. Fix the save problem before exporting.");
+      return;
+    }
     setValidationModal(null);
     setErrorMessage("");
     setSaveMessage("Export in progress...");
@@ -4524,11 +4762,13 @@ function NerisReportFormPage({
       alert("This report is locked. Unlock it before deleting.");
       return;
     }
+    autosaveSuspendedRef.current = true;
     try {
       await onDeleteIncidentCall(callNumber);
       setDeleteConfirmOpen(false);
       navigate("/reporting/neris");
     } catch (error) {
+      autosaveSuspendedRef.current = false;
       setDeleteConfirmOpen(false);
       setSaveMessage("");
       setErrorMessage(error instanceof Error ? error.message : "The report was not deleted.");
@@ -4694,6 +4934,7 @@ function NerisReportFormPage({
 
   const handlePrintSummary = () => {
     if (typeof window === "undefined") return;
+    void flushAutosave();
     setPrintSummaryOpen(true);
     document.body.classList.add("printing-neris");
     requestAnimationFrame(() => {
@@ -4801,6 +5042,7 @@ function NerisReportFormPage({
   };
 
   const goToPreviousSection = () => {
+    void flushAutosave();
     const previousSection = visibleNerisSections[sectionIndex - 1];
     if (previousSection) {
       setActiveSectionId(previousSection.id);
@@ -5003,6 +5245,7 @@ function NerisReportFormPage({
   };
 
   const openSection = (sectionId: NerisSectionId) => {
+    void flushAutosave();
     setActiveSectionId(sectionId);
     window.scrollTo({ top: 0 });
   };
@@ -5952,6 +6195,10 @@ function NerisReportFormPage({
     <section
       className="page-section neris-ehr"
       style={{ "--ems-header-height": `${ehrHeaderHeight}px` } as CSSProperties}
+      onInputCapture={armAutosave}
+      onChangeCapture={armAutosave}
+      onKeyDownCapture={armAutosave}
+      onClickCapture={armAutosave}
     >
       <header className="ems-ehr-header" ref={ehrHeaderRef}>
         <div className="ems-ehr-topline">
@@ -5971,9 +6218,11 @@ function NerisReportFormPage({
           <span className={`neris-status-pill ${toToneClass(toneFromNerisStatus(reportStatus))}`}>
             {reportStatus}
           </span>
-          <span className={`ems-save-indicator ${lastSavedAt === "Not saved" ? "pending" : "saved"}`}>
-            {lastSavedAt === "Not saved" ? "Not saved yet" : `Last saved ${lastSavedAt}`}
-          </span>
+          <NerisSaveIndicator
+            state={saveState}
+            savedClock={nerisSaveClockLabel(lastSavedAt)}
+            onRetry={() => void flushAutosave()}
+          />
           <div className="ems-ehr-actions neris-ehr-actions">
             <button
               type="button"

@@ -51,6 +51,7 @@ import {
   getNerisDraft,
   getRemovedNerisReportCallNumbers,
   patchNerisDraft,
+  patchNerisDraftOnLeave,
   unlockNerisDraft,
 } from "./api/nerisDrafts";
 import { patchSharedDepartmentSettings } from "./api/sharedDepartmentSettings";
@@ -6277,6 +6278,14 @@ function NerisReportFormPage(props: NerisReportFormRouteProps) {
     [callNumber],
   );
 
+  const writeNerisDraftOnLeaveForForm = useCallback(
+    (cn: string, draft: NerisStoredDraft, seedFormValues?: Record<string, string>) => {
+      writeNerisDraft(cn, draft);
+      patchNerisDraftOnLeave(cn, draft, draftUpdatedAtRef.current, seedFormValues);
+    },
+    [],
+  );
+
   const unlockNerisDraftForForm = useCallback(async () => {
     const saved = await unlockNerisDraft(callNumber, draftUpdatedAtRef.current);
     draftUpdatedAtRef.current = saved.updatedAt;
@@ -6310,6 +6319,7 @@ function NerisReportFormPage(props: NerisReportFormRouteProps) {
       {...props}
       readNerisDraft={readNerisDraftForForm}
       writeNerisDraft={writeNerisDraftForForm}
+      writeNerisDraftOnLeave={writeNerisDraftOnLeaveForForm}
       unlockNerisDraft={unlockNerisDraftForForm}
       appendNerisExportRecord={appendAndSync}
       parseAssignedUnits={parseAssignedUnits}
