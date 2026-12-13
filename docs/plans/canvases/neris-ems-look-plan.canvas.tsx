@@ -150,7 +150,7 @@ const stages: StageDef[] = [
     id: "6", name: "Stage 6 — Final checks",
     summary: "Make sure nothing the NERIS report already did was lost.",
     steps: [
-      { n: "6.1", title: "Full NERIS click-through on staging",
+      { n: "6.1", title: "Full NERIS click-through on staging", status: "Next",
         problem: "The form file is large and has many show/hide rules.",
         why: "A restyle must not change what is exported to NERIS.",
         fix: "Walk a test incident through every tab: fill, Validate, Print, confirm the print summary still lists every filled value, unlock, and check change history. Run npm run lint, npm run build and npm test on every stage.",
@@ -294,12 +294,12 @@ export default function Plan() {
   const theme = useHostTheme();
   const tabs = ["Start here", "Findings", "Stage 0", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
-  const [tab, setTab] = useState<T>("Stage 5");
+  const [tab, setTab] = useState<T>("Stage 6");
   const st = stages.find((s) => `Stage ${s.id}` === tab);
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stages 1–4 passed staging click-check · Stage 5.1–5.2 passed staging click-check · Stage 5.3 (Save removed) built, awaiting click-check · Next: Stage 6 final checks · Ambulance unit-type after select parked</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (America/Chicago) · Branch feature/ui-changes-NEMSIS · Stages 1–5.2 passed staging click-check · Stage 5.3 on staging, operator click-check in progress · Next: Stage 6.1 (operator) · Ambulance unit-type after select parked</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
