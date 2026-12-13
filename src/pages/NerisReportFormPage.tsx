@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
   Fragment,
@@ -85,11 +86,28 @@ import {
   type NarrativeTemplate,
 } from "../narrativeBuilder";
 import {
-  NerisFlatMultiOptionSelect,
-  NerisFlatSingleOptionSelect,
+  NerisFlatMultiOptionSelect as NerisFlatMultiOptionSelectBase,
+  NerisFlatSingleOptionSelect as NerisFlatSingleOptionSelectBase,
 } from "../NerisFlatSelects";
-import { NerisGroupedOptionSelect } from "../NerisGroupedOptionSelect";
+import { NerisGroupedOptionSelect as NerisGroupedOptionSelectBase } from "../NerisGroupedOptionSelect";
 import { NerisPropertyContactPicker } from "./prevention/NerisPropertyContactPicker";
+
+/** NERIS EHR always portals dropdowns so ems-ehr-group overflow does not clip them. */
+function NerisFlatMultiOptionSelect(
+  props: ComponentProps<typeof NerisFlatMultiOptionSelectBase>,
+) {
+  return <NerisFlatMultiOptionSelectBase {...props} usePortal />;
+}
+function NerisFlatSingleOptionSelect(
+  props: ComponentProps<typeof NerisFlatSingleOptionSelectBase>,
+) {
+  return <NerisFlatSingleOptionSelectBase {...props} usePortal />;
+}
+function NerisGroupedOptionSelect(
+  props: ComponentProps<typeof NerisGroupedOptionSelectBase>,
+) {
+  return <NerisGroupedOptionSelectBase {...props} usePortal />;
+}
 
 type PrintSummaryRow = { label: string; value: string };
 type PrintSummarySection = { id: string; title: string; rows: PrintSummaryRow[] };
@@ -4938,6 +4956,13 @@ function NerisReportFormPage({
       formValues,
       adminRequiredFieldIds,
     );
+    const isRequiredFilled = value.trim().length > 0;
+    const requiredMark = isRequired ? (
+      <span
+        className={`ems-required${isRequiredFilled ? " done" : ""}`}
+        aria-label={isRequiredFilled ? "required filled" : "required"}
+      />
+    ) : null;
     const options = field.optionsKey ? getNerisValueOptions(field.optionsKey) : [];
     const error = sectionErrors[field.id];
     const wrapperClassName = field.layout === "full" ? "field-span-two" : undefined;
@@ -5127,10 +5152,10 @@ function NerisReportFormPage({
         {!isAidGivenQuestionField && !isLocationSummary ? (
           <label
             htmlFor={inputId}
-            className={isNoActionReasonField ? "neris-field-label-italic" : undefined}
+            className={`ems-field-label${isNoActionReasonField ? " neris-field-label-italic" : ""}`}
           >
             {field.label}
-            {isRequired ? " *" : ""}
+            {requiredMark}
           </label>
         ) : null}
         {isLocationSummary ? (
@@ -5144,9 +5169,9 @@ function NerisReportFormPage({
               <span className="fr-party-chevron" aria-hidden="true">
                 {incidentLocationOpen ? "▾" : "▸"}
               </span>
-              <span>
+              <span className="ems-field-label">
                 {field.label}
-                {isRequired ? " *" : ""}
+                {requiredMark}
               </span>
             </button>
             {field.id === "incident_location_address" ? (
@@ -5307,9 +5332,9 @@ function NerisReportFormPage({
         {isAidGivenQuestionField ? (
           <div className="neris-aid-block">
             <div className="neris-aid-question">
-              <label>
+              <label className="ems-field-label">
                 Was aid given or received?
-                {isRequired ? " *" : ""}
+                {requiredMark}
               </label>
               <div className="neris-single-choice-row" role="group" aria-label="Was aid given or received?">
                 {getNerisValueOptions("yes_no").map((option) => {
@@ -6287,17 +6312,21 @@ function NerisReportFormPage({
           {currentSection.id !== "core" && currentSection.helper.trim().length > 0 ? (
             <p className="panel-description">{currentSection.helper}</p>
           ) : null}
+          <p className="ems-required-legend">
+            <span className="ems-required" aria-hidden="true" /> Required
+            <span className="ems-required done" aria-hidden="true" /> Filled in
+          </p>
           <div className="neris-ehr-groups">
             {currentSection.id === "emergingHazards" ? (
-              <section className="field-span-two neris-emerging-hazard-layout">
-                <div className="neris-core-field-heading">EMERGING HAZARDS</div>
-
-                <article
-                  className="neris-emerging-hazard-group"
-                  id={groupAnchorId("emerging-electrocution")}
+              <>
+                <section
+                  className="ems-ehr-group"
+                  id={groupAnchorId("emerging-electrocution") ?? nerisGroupDomId("emerging-electrocution")}
                 >
-                  <div className="neris-emerging-hazard-group-header">
-                    <h3 className="neris-core-field-heading">ELECTROCUTION</h3>
+                  <div className="ems-ehr-group-head">
+                    <h3 className="ems-ehr-group-title">
+                      <Zap size={16} aria-hidden="true" /> Electrocution
+                    </h3>
                     <button
                       type="button"
                       className="rl-box-button"
@@ -6306,6 +6335,8 @@ function NerisReportFormPage({
                       + Add item
                     </button>
                   </div>
+                  <div className="ems-ehr-group-body">
+                  <div className="neris-emerging-hazard-group">
 
                   {emergingElectrocutionItems.length ? (
                     <div className="neris-emerging-hazard-item-list">
@@ -6364,11 +6395,18 @@ function NerisReportFormPage({
                       ))}
                     </div>
                   ) : null}
-                </article>
+                  </div>
+                  </div>
+                </section>
 
-                <article className="neris-emerging-hazard-group" id={groupAnchorId("emerging-power")}>
-                  <div className="neris-emerging-hazard-group-header">
-                    <h3 className="neris-core-field-heading">POWER GENERATION</h3>
+                <section
+                  className="ems-ehr-group"
+                  id={groupAnchorId("emerging-power") ?? nerisGroupDomId("emerging-power")}
+                >
+                  <div className="ems-ehr-group-head">
+                    <h3 className="ems-ehr-group-title">
+                      <Sun size={16} aria-hidden="true" /> Power Generation
+                    </h3>
                     <button
                       type="button"
                       className="rl-box-button"
@@ -6377,6 +6415,8 @@ function NerisReportFormPage({
                       + Add item
                     </button>
                   </div>
+                  <div className="ems-ehr-group-body">
+                  <div className="neris-emerging-hazard-group">
 
                   {emergingPowerGenerationItems.length ? (
                     <div className="neris-emerging-hazard-item-list">
@@ -6460,12 +6500,21 @@ function NerisReportFormPage({
                       ))}
                     </div>
                   ) : null}
-                </article>
-              </section>
+                  </div>
+                  </div>
+                </section>
+              </>
             ) : null}
             {currentSection.id === "riskReduction" ? (
-              <section className="field-span-two neris-risk-reduction-layout">
-                <div className="neris-core-field-heading">RISK REDUCTION</div>
+              <section
+                className="ems-ehr-group"
+                id={nerisGroupDomId("riskReduction")}
+              >
+                <h3 className="ems-ehr-group-title">
+                  <ShieldCheck size={16} aria-hidden="true" /> Risk Reduction
+                </h3>
+                <div className="ems-ehr-group-body">
+              <div className="neris-risk-reduction-layout">
 
                 {showRequiredOnly ? null : (
                 <>
@@ -6629,7 +6678,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Was there at least one smoke alarm present?
-                        {protectionFieldRequired("risk_reduction_smoke_alarm_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_smoke_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -6717,7 +6766,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Was there at least one fire alarm present?
-                        {protectionFieldRequired("risk_reduction_fire_alarm_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_fire_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -6768,7 +6817,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Were there any other alarms present?
-                        {protectionFieldRequired("risk_reduction_other_alarm_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_other_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_other_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_other_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -6819,7 +6868,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Were there any fire suppression systems present?
-                        {protectionFieldRequired("risk_reduction_fire_suppression_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_fire_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -6946,7 +6995,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Was there at least one cooking fire suppression system present?
-                        {protectionFieldRequired("risk_reduction_cooking_suppression_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_cooking_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -7001,10 +7050,12 @@ function NerisReportFormPage({
                     ) : null}
                   </div>
                 ) : null}
+              </div>
+                </div>
               </section>
             ) : null}
             {currentSection.id === "resources" ? (
-              <section className="field-span-two neris-resource-unit-list">
+              <section className="neris-resource-unit-list">
                 <div className="neris-resource-add-unit-row">
                   <AddUnitControl
                     apparatusFromDept={apparatusFromDept}
@@ -7060,12 +7111,13 @@ function NerisReportFormPage({
                     return (
                       <article
                         key={unitEntry.id}
-                        className="neris-resource-unit-card"
-                        id={groupAnchorId(`unit-${unitEntry.id}`)}
+                        className="ems-ehr-group neris-resource-unit-card"
+                        id={groupAnchorId(`unit-${unitEntry.id}`) ?? nerisGroupDomId(`unit-${unitEntry.id}`)}
                       >
-                        <header className="neris-resource-unit-header">
+                        <header className="neris-resource-unit-header ems-ehr-group-head">
                           <div className="neris-resource-unit-summary">
-                            <strong className="neris-resource-unit-name">
+                            <strong className="neris-resource-unit-name ems-ehr-group-title">
+                              <Truck size={16} aria-hidden="true" />{" "}
                               {unitEntry.unitId || "Unassigned unit"}
                             </strong>
                             <button
@@ -8070,15 +8122,13 @@ function NerisReportFormPage({
               </div>
             ) : null}
             {currentSection.id === "personOwner" ? (
-              <div className="field-span-two neris-person-owner-module">
-                <div className="panel-header" style={{ marginBottom: "0.72rem" }}>
-                  <h2 style={{ margin: 0, fontSize: "0.98rem" }}>Person/Owner</h2>
-                </div>
-
-                <div className="panel-grid two-column" style={{ marginBottom: "0.85rem" }}>
-                  <div className="panel">
-                    <h3 style={{ margin: 0, fontSize: "0.92rem" }}>Person</h3>
-                    <div style={{ height: "0.55rem" }} />
+              <div className="neris-person-owner-module">
+                <div className="neris-ehr-person-owner-grid">
+                  <section className="ems-ehr-group" id={nerisGroupDomId("personOwner-person")}>
+                    <h3 className="ems-ehr-group-title">
+                      <User size={16} aria-hidden="true" /> Person
+                    </h3>
+                    <div className="ems-ehr-group-body">
                     <div className="neris-person-add-row">
                       <button
                         type="button"
@@ -8173,7 +8223,8 @@ function NerisReportFormPage({
                         <p>No people added yet.</p>
                       </div>
                     )}
-                  </div>
+                    </div>
+                  </section>
 
                 </div>
                 {personOwnerAddPersonModalOpen ? (
@@ -8445,25 +8496,35 @@ function NerisReportFormPage({
               </div>
             ) : null}
             {currentSection.id === "fireRecoveryBilling" ? (
-              <FireRecoveryBillingSection
-                rawJson={formValues.fire_recovery_billing_json ?? ""}
-                formValues={formValues}
-                readOnly={reportStatus === "In Review" || reportStatus === "Exported"}
-                persons={personOwnerPersons.map(
-                  (person): CopyContact => ({
-                    firstName: person.firstName,
-                    lastName: person.lastName,
-                    phone: person.phone,
-                    street: person.address.streetHighwayName,
-                    city: person.address.city,
-                    state: person.address.state,
-                    zip: person.address.zipCode,
-                  }),
-                )}
-                owners={[]}
-                onChange={(json) => updateFieldValue("fire_recovery_billing_json", json)}
-                requirementSettings={fireRecoveryRequirementSettings}
-              />
+              <section
+                className="ems-ehr-group"
+                id={nerisGroupDomId("fireRecoveryBilling")}
+              >
+                <h3 className="ems-ehr-group-title">
+                  <Car size={16} aria-hidden="true" /> Motor Vehicle Collision
+                </h3>
+                <div className="ems-ehr-group-body">
+                  <FireRecoveryBillingSection
+                    rawJson={formValues.fire_recovery_billing_json ?? ""}
+                    formValues={formValues}
+                    readOnly={reportStatus === "In Review" || reportStatus === "Exported"}
+                    persons={personOwnerPersons.map(
+                      (person): CopyContact => ({
+                        firstName: person.firstName,
+                        lastName: person.lastName,
+                        phone: person.phone,
+                        street: person.address.streetHighwayName,
+                        city: person.address.city,
+                        state: person.address.state,
+                        zip: person.address.zipCode,
+                      }),
+                    )}
+                    owners={[]}
+                    onChange={(json) => updateFieldValue("fire_recovery_billing_json", json)}
+                    requirementSettings={fireRecoveryRequirementSettings}
+                  />
+                </div>
+              </section>
             ) : null}
             {currentSection.id !== "personOwner" &&
             currentSection.id !== "fireRecoveryBilling" &&

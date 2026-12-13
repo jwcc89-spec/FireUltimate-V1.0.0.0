@@ -11332,6 +11332,93 @@ body.neris-ehr-open .page-content {
   margin-bottom: 0.5rem;
 }
 
+.neris-ehr .ems-required-legend {
+  margin: 0 0 0.75rem;
+}
+
+.neris-ehr .ems-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.neris-ehr-person-owner-grid {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+/* Stage 3.3 — EMS underline inputs / dropdown triggers, scoped to NERIS report only */
+.neris-ehr .settings-form input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.neris-ehr .settings-form select,
+.neris-ehr .neris-field-grid input:not([type="checkbox"]):not([type="radio"]),
+.neris-ehr .neris-field-grid textarea,
+.neris-ehr .neris-emerging-hazard-field input,
+.neris-ehr .neris-risk-reduction-contact-grid input,
+.neris-ehr .neris-risk-reduction-subfields input {
+  border: 0;
+  border-bottom: 1px solid #aab4c3;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.4rem 0.1rem;
+  font-size: 0.95rem;
+  box-shadow: none;
+}
+
+.neris-ehr .settings-form textarea,
+.neris-ehr .neris-field-grid textarea {
+  border: 1px solid #aab4c3;
+  border-radius: 6px;
+  padding: 0.5rem;
+  background: #fff;
+}
+
+.neris-ehr .settings-form input:not([type="checkbox"]):not([type="radio"]):focus,
+.neris-ehr .neris-field-grid input:not([type="checkbox"]):not([type="radio"]):focus {
+  outline: none;
+  border-bottom: 2px solid var(--ems-accent);
+  padding-bottom: calc(0.4rem - 1px);
+}
+
+.neris-ehr .neris-incident-type-select-trigger {
+  border: 0;
+  border-bottom: 1px solid #aab4c3;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.neris-ehr .neris-single-choice-button {
+  border-radius: 6px;
+  border-color: #c3ccd8;
+  background: #f8fafc;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-height: 38px;
+}
+
+.neris-ehr .neris-single-choice-button.selected {
+  border-color: var(--ems-accent);
+  background: var(--ems-accent);
+  color: #ffffff;
+}
+
+.neris-ehr .neris-resource-unit-card.ems-ehr-group {
+  overflow: visible;
+}
+
+.neris-ehr .neris-resource-unit-card .ems-ehr-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: inherit;
+}
+
 .neris-ehr .ems-ehr-pager {
   max-width: none;
   justify-content: space-between;

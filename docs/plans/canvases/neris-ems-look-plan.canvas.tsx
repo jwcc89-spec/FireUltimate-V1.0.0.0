@@ -99,20 +99,20 @@ const stages: StageDef[] = [
     id: "3", name: "Stage 3 — EMS field look and red/green dots",
     summary: "Groups become white cards with gray title bars, required fields get red/green dots, and inputs use the EMS underline style. The styling only applies inside the NERIS report.",
     steps: [
-      { n: "3.1", title: "Group cards", status: "Next", problem: "Fields sit in one flat grid.", why: "EMS groups fields in white cards with gray title bars and icons.",
-        fix: "Wrap each fields group in ems-ehr-group / title / body (reuse EMS classes; NERIS-scoped panel chrome cleared). Uppercase headings are now card titles with icons. Special layouts (Resources, Person/Owner, MVC, Emerging Hazards custom blocks, Risk Reduction) stay for Step 3.4. Built December 13, 2026; lint + build clean. Awaiting cifpdil staging click check before marking Done.",
+      { n: "3.1", title: "Group cards", status: "Done", problem: "Fields sit in one flat grid.", why: "EMS groups fields in white cards with gray title bars and icons.",
+        fix: "Wrap each fields group in ems-ehr-group / title / body. Passed cifpdil staging click check December 13, 2026 (with Primary location use dropdown follow-up fixed in the same Stage 3 batch).",
         who: "Me.", done: "Every section shows cards that look like the EMS chart." },
-      { n: "3.2", title: "Red and green required dots", problem: "Required fields show a plain *.",
+      { n: "3.2", title: "Red and green required dots", status: "Done", problem: "Required fields show a plain *.",
         why: "Dots show at a glance what is still needed.",
-        fix: "Red dot = required and empty, green dot = required and filled, no dot on optional fields. Add the EMS legend line 'Required · Filled in' at the top of each tab. Same required rules as Validate.",
+        fix: "Replaced * with ems-required / ems-required done; legend 'Required · Filled in' at the top of each tab. Same required rules as Validate. Built December 13, 2026.",
         who: "Me.", done: "No * remains; dots turn green as you type." },
-      { n: "3.3", title: "EMS-style inputs and dropdowns", problem: "NERIS uses boxed inputs.",
+      { n: "3.3", title: "EMS-style inputs and dropdowns", status: "Done", problem: "NERIS uses boxed inputs.",
         why: "You chose the EMS look.",
-        fix: "Underline text boxes, EMS dropdown triggers, chips and pills, all scoped to the NERIS report so other screens that use the shared NERIS dropdowns do not change. Dropdowns inside cards keep opening above the page (portal) so they are not cut off.",
+        fix: "Underline inputs and EMS triggers scoped under .neris-ehr. All NERIS report selects portal to document.body. Fixed Primary location use: single-option subgroups promote to clickable rows; portal panels get an explicit height so the list scrolls. Built December 13, 2026.",
         who: "Me.", done: "Inputs match EMS; Admin Functions dropdowns look unchanged." },
-      { n: "3.4", title: "Special sections fit the new look", problem: "Resources unit cards, Person/Owner, Motor Vehicle Collision, Emerging Hazards and Risk Reduction have their own layouts.",
+      { n: "3.4", title: "Special sections fit the new look", status: "Next", problem: "Resources unit cards, Person/Owner, Motor Vehicle Collision, Emerging Hazards and Risk Reduction have their own layouts.",
         why: "They must look consistent and keep working.",
-        fix: "Fit each one into cards without changing how it works. Check the phone layout.",
+        fix: "Wrapped Emerging Hazards, Risk Reduction, Resources units, Person, and MVC in ems-ehr-group cards without changing add/edit/delete behavior. Built December 13, 2026; awaiting cifpdil staging click check.",
         who: "Me.", done: "Each of these sections adds, edits and deletes items exactly as before." },
     ],
   },
@@ -289,7 +289,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Step 3.1 built (awaiting cifpdil staging click check) · Next after click-check: Step 3.2 (required dots)</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 built (3.1–3.4) incl. Primary location use dropdown fix · Awaiting cifpdil staging click check · Next after pass: Stage 4 Admin tab</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
