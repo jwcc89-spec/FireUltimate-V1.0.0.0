@@ -11277,7 +11277,7 @@ body.neris-ehr-open .page-content {
 }
 
 .neris-ehr {
-  --ems-header-height: 64px;
+  --ems-header-height: 124px;
   --ems-accent: #1d4ed8;
   --ems-accent-soft: #e8efff;
   --ems-line: #d5dce6;
@@ -11293,8 +11293,37 @@ body.neris-ehr-open .page-content {
   margin: 0 1rem;
 }
 
-.neris-ehr .neris-sidebar {
-  top: calc(var(--ems-header-height) + 0.75rem);
+.neris-ehr > .neris-ehr-body {
+  margin: 0;
+}
+
+.neris-ehr-content > .neris-form-panel {
+  min-width: 0;
+}
+
+.neris-ehr [id^="neris-group-"] {
+  scroll-margin-top: calc(var(--ems-header-height) + 12px);
+}
+
+.neris-ehr-group {
+  display: grid;
+  gap: 0.62rem;
+}
+
+.neris-ehr-group + .neris-ehr-group {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--ems-line);
+}
+
+.neris-ehr .ems-ehr-pager {
+  max-width: none;
+  justify-content: space-between;
+}
+
+.neris-ehr .ems-ehr-pager button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .neris-ehr .ems-ehr-back,
