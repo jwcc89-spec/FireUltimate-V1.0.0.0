@@ -120,18 +120,18 @@ const stages: StageDef[] = [
     id: "4", name: "Stage 4 — Admin tab",
     summary: "Instead of an EMS Review tab, the last tab is Admin. The Validate buttons stay in the header, so no Review tab is needed.",
     steps: [
-      { n: "4.1", title: "Admin tab with change history and admin tools", status: "Next",
+      { n: "4.1", title: "Admin tab with change history and admin tools", status: "Done",
         problem: "Change history, Submitted vs Retrieved, the required-field matrix and the test tools crowd the header and the bottom of the form.",
         why: "These are admin items, not crew items.",
-        fix: "Admin tab groups (left menu): Change History, Submitted vs Retrieved (only after a Get Incident), Get Incident test response (super admin), and Required Field Matrix. Only admins and super admins see the tab. Import and Get Incident (Test) stay in the header. The 'Required fields to complete' list stays in the Validate pop-up; 'Fix issues now' jumps to the first missing field's group.",
-        who: "Me.", done: "Header and form bottom are clean; every admin item is still reachable in the Admin tab." },
+        fix: "Added Admin as the last NERIS tab (admins/super admins only). Left menu: Change History, Submitted vs Retrieved (after Get Incident), Get Incident Test Response (super admin, after a test), Required Field Matrix. Moved those blocks out of the header extras strip. Import and Get Incident (Test) stay in the header. Validate pop-up kept; Fix issues now jumps to the first missing field's section/group. Built December 13, 2026.",
+        who: "Me.", done: "Header and form bottom are clean; every admin item is still reachable in the Admin tab. Awaiting staging click-check." },
     ],
   },
   {
     id: "5", name: "Stage 5 — Autosave like EMS",
     summary: "The report saves on its own about 1.5 seconds after you stop typing, with the EMS save indicator. Uses the existing server save, which already refuses to overwrite someone else's newer save.",
     steps: [
-      { n: "5.1", title: "Save on its own after typing stops",
+      { n: "5.1", title: "Save on its own after typing stops", status: "Next",
         problem: "NERIS saves only on Save, Next, or some actions.",
         why: "You chose EMS-style autosave so work is not lost.",
         fix: "After a change, wait 1.5 seconds, then run the existing save (the same server save and conflict check used today). Only one save runs at a time. No autosave while the report is locked (In Review or Exported).",
@@ -183,6 +183,7 @@ const decided: string[][] = [
   ["Dec 13, 2026", "GIS city/ZIP", "Same as dispatch calls Census geocode to fill missing city, state, and ZIP.", "3.4"],
   ["Dec 13, 2026", "Incident type search", "Promote single-option subgroups only for 2-segment values (location_use); keep 3-segment incident-type leaf labels after search.", "3.3 / 3.4"],
   ["Dec 13, 2026", "Street suffix Ct", "Do not peel Ct/Court as Connecticut unless a ZIP is present; Census state wins over a suffix false state.", "3.4"],
+  ["Dec 13, 2026", "Admin tab delivery", "Admin tab hosts Change History, Submitted vs Retrieved, Get Incident test response, and Required Field Matrix; Fix issues jumps to first missing group.", "4.1"],
 ];
 
 
@@ -293,12 +294,12 @@ export default function Plan() {
   const theme = useHostTheme();
   const tabs = ["Start here", "Findings", "Stage 0", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
-  const [tab, setTab] = useState<T>("Stage 4");
+  const [tab, setTab] = useState<T>("Stage 5");
   const st = stages.find((s) => `Stage ${s.id}` === tab);
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 passed staging click-check · Next: Stage 4.1 Admin tab · Ambulance unit-type after select parked</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 4.1 Admin tab built · Next: Stage 5.1 autosave · Awaiting Stage 4 staging click-check · Ambulance unit-type after select parked</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">

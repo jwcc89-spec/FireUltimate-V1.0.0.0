@@ -27,8 +27,10 @@ import {
   MapPin,
   NotebookPen,
   Paperclip,
+  History,
   Pencil,
   Radio,
+  Settings,
   ShieldCheck,
   Sun,
   Trash2,
@@ -55,6 +57,7 @@ import { getNerisDraftHistory, type NerisReportChangeEntry } from "../api/nerisD
 import { geocodeAddress } from "../api/maps";
 import {
   NERIS_FORM_SECTIONS,
+  NERIS_REQUIRED_FIELD_MATRIX,
   createDefaultNerisFormValues,
   getNerisFieldsForSection,
   getNerisValueOptions,
@@ -327,6 +330,7 @@ const SECTION_ICONS: Partial<Record<NerisSectionId, LucideIcon>> = {
   medical: HeartPulse,
   rescuesCasualties: LifeBuoy,
   attachments: Paperclip,
+  admin: Settings,
 };
 
 const GROUP_ICONS: Record<string, LucideIcon> = {
@@ -339,6 +343,10 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   "emerging-electrocution": Zap,
   "emerging-power": Sun,
   "emerging-notes": NotebookPen,
+  "admin-change-history": History,
+  "admin-submitted-vs-retrieved": ClipboardList,
+  "admin-get-incident-test": FileText,
+  "admin-required-matrix": ShieldCheck,
 };
 
 /** Missing required items and how many required items exist, using the same rules as Validate. */
@@ -360,6 +368,8 @@ interface NonFdAidEntry {
 interface ValidationModalState {
   mode: "issues" | "checkSuccess" | "adminConfirm" | "adminSuccess";
   issues: string[];
+  /** First missing field/error key so Fix issues can open that section/group. */
+  firstIssueFieldId?: string;
 }
 
 const EMPTY_AID_ENTRY: AidEntry = {
@@ -612,12 +622,18 @@ function NerisReportFormPage({
       "medical",
       "rescuesCasualties",
       "attachments",
+      "admin",
     ];
     return allowed.includes(requested as NerisSectionId) ? (requested as NerisSectionId) : "core";
   });
   const [showRequiredOnly, setShowRequiredOnly] = useState(false);
   const [activeGroupId, setActiveGroupId] = useState("");
   const groupSpyPausedUntilRef = useRef(0);
+  const pendingFixJumpRef = useRef<{
+    sectionId: NerisSectionId;
+    groupId?: string;
+    fieldId?: string;
+  } | null>(null);
   const ehrHeaderRef = useRef<HTMLElement | null>(null);
   const [ehrHeaderHeight, setEhrHeaderHeight] = useState(124);
   const [reportStatus, setReportStatus] = useState<string>(() =>
@@ -1527,6 +1543,9 @@ function NerisReportFormPage({
   }, [formValues.primary_incident_type, normalizeNerisEnumValue]);
   const visibleNerisSections = useMemo(() => {
     let sections = NERIS_FORM_SECTIONS.filter((section) => {
+      if (section.id === "admin") {
+        return isAdminOrHigher(role);
+      }
       if (section.id === "fire") {
         return primaryIncidentCategory === "FIRE";
       }
@@ -1551,6 +1570,8 @@ function NerisReportFormPage({
         // This section is client-only (not NERIS required fields), but should remain visible
         // even when the user toggles "Show required fields only".
         if (section.id === "personOwner" || section.id === "fireRecoveryBilling") return true;
+        // Admin tools stay available for admins while RequiredFields is on.
+        if (section.id === "admin") return true;
         const fields = getNerisFieldsForSection(section.id);
         return fields.some((field) =>
           isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds),
@@ -1558,7 +1579,7 @@ function NerisReportFormPage({
       });
     }
     return sections;
-  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds]);
+  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds, role]);
   const activeVisibleSectionId =
     visibleNerisSections.find((section) => section.id === activeSectionId)?.id ??
     visibleNerisSections[0]?.id ??
@@ -1665,6 +1686,22 @@ function NerisReportFormPage({
       ) as Record<NerisSectionId, string>,
     [],
   );
+  const requiredMatrixRows = useMemo(() => {
+    const coreRows = NERIS_REQUIRED_FIELD_MATRIX.coreMinimum.map((fieldId) => ({
+      fieldId,
+      label: nerisFieldLabelById[fieldId] ?? fieldId,
+    }));
+    const familyRows =
+      primaryIncidentCategory in NERIS_REQUIRED_FIELD_MATRIX.byIncidentFamily
+        ? NERIS_REQUIRED_FIELD_MATRIX.byIncidentFamily[
+            primaryIncidentCategory as keyof typeof NERIS_REQUIRED_FIELD_MATRIX.byIncidentFamily
+          ].map((fieldId) => ({
+            fieldId,
+            label: nerisFieldLabelById[fieldId] ?? fieldId,
+          }))
+        : [];
+    return { coreRows, familyRows };
+  }, [nerisFieldLabelById, primaryIncidentCategory]);
   const sectionIndex = visibleNerisSections.findIndex(
     (section) => section.id === currentSection.id,
   );
@@ -3082,6 +3119,7 @@ function NerisReportFormPage({
     const mergedErrors: Record<string, string> = {};
     const customIssueLabelsByFieldId: Record<string, string> = {};
     for (const section of NERIS_FORM_SECTIONS) {
+      if (section.id === "admin") continue;
       const validation = validateNerisSection(
         section.id,
         requiredCheckValues,
@@ -3150,7 +3188,11 @@ function NerisReportFormPage({
       .join(" ");
   };
 
-  const applyValidationFailure = (issueLabels: string[], valuesToSave: NerisFormValues = formValues) => {
+  const applyValidationFailure = (
+    issueLabels: string[],
+    valuesToSave: NerisFormValues = formValues,
+    firstIssueFieldId?: string,
+  ) => {
     if (issueLabels.length === 0) {
       return;
     }
@@ -3169,6 +3211,7 @@ function NerisReportFormPage({
     setValidationModal({
       mode: "issues",
       issues: issueLabels,
+      firstIssueFieldId,
     });
   };
 
@@ -3178,7 +3221,7 @@ function NerisReportFormPage({
     setSectionErrors(mergedErrors);
 
     if (issueLabels.length > 0) {
-      applyValidationFailure(issueLabels, syncedValues);
+      applyValidationFailure(issueLabels, syncedValues, Object.keys(mergedErrors)[0]);
       return;
     }
 
@@ -4365,7 +4408,7 @@ function NerisReportFormPage({
     setSectionErrors(mergedErrors);
 
     if (issueLabels.length > 0) {
-      applyValidationFailure(issueLabels, syncedValues);
+      applyValidationFailure(issueLabels, syncedValues, Object.keys(mergedErrors)[0]);
       return;
     }
 
@@ -4437,16 +4480,26 @@ function NerisReportFormPage({
         responseJson?.neris && typeof responseJson.neris === "object"
           ? (responseJson.neris as Record<string, unknown>)
           : null;
+      let openedCompare = false;
       if (retrievedIncident) {
         const submittedPayload = readLatestSubmittedPayloadForCompare();
         if (submittedPayload) {
           setIncidentCompareRows(buildIncidentCompareRows(submittedPayload, retrievedIncident));
+          openedCompare = true;
         }
       }
       setUnmappedFilledFieldLabels(collectUnmappedFilledFieldLabels());
       setSaveMessage(
-        `Get Incident succeeded for ${responseIncidentId}. Full response is shown below.`,
+        `Get Incident succeeded for ${responseIncidentId}. Open the Admin tab for Submitted vs Retrieved and the test response.`,
       );
+      pendingFixJumpRef.current = {
+        sectionId: "admin",
+        groupId: openedCompare
+          ? "admin-submitted-vs-retrieved"
+          : "admin-get-incident-test",
+      };
+      setActiveSectionId("admin");
+      window.scrollTo({ top: 0 });
     } catch (error) {
       setSaveMessage("");
       setErrorMessage(
@@ -4671,9 +4724,40 @@ function NerisReportFormPage({
     navigate("/reporting/neris");
   };
 
+  const resolveFixJumpTarget = (
+    fieldId: string | undefined,
+  ): { sectionId: NerisSectionId; groupId?: string; fieldId?: string } => {
+    if (!fieldId) {
+      return { sectionId: "core" };
+    }
+    const resourceMatch = fieldId.match(
+      /^resource_unit_validation_(.+)_(personnel|dispatchTime|enrouteTime|stagedTime|onSceneTime|returningTime|canceledTime|clearTime)$/,
+    );
+    if (resourceMatch) {
+      return { sectionId: "resources", groupId: `unit-${resourceMatch[1]}` };
+    }
+    if (fieldId.startsWith("fire_recovery_billing_gap_")) {
+      return { sectionId: "fireRecoveryBilling" };
+    }
+    const sectionId = nerisFieldSectionById[fieldId] ?? "core";
+    const groups = nerisSectionGroups(sectionId, nerisSectionLabelById[sectionId] ?? sectionId);
+    const partitioned = partitionFieldsByGroup(groups, getNerisFieldsForSection(sectionId));
+    let groupId: string | undefined;
+    for (const [candidateGroupId, fields] of partitioned) {
+      if (fields.some((field) => field.id === fieldId)) {
+        groupId = candidateGroupId;
+        break;
+      }
+    }
+    return { sectionId, groupId, fieldId };
+  };
+
   const handleValidationModalFixIssues = () => {
+    const target = resolveFixJumpTarget(validationModal?.firstIssueFieldId);
     setValidationModal(null);
-    setActiveSectionId("core");
+    pendingFixJumpRef.current = target;
+    setActiveSectionId(target.sectionId);
+    window.scrollTo({ top: 0 });
   };
 
   const handleSaveDraft = () => {
@@ -4803,6 +4887,9 @@ function NerisReportFormPage({
     ]),
   );
   const sectionProgress = (sectionId: NerisSectionId): NerisProgress => {
+    if (sectionId === "admin") {
+      return { missing: 0, total: 0 };
+    }
     const counts = fieldProgress(getNerisFieldsForSection(sectionId));
     if (sectionId === "resources") {
       unitMissingById.forEach((missing) => {
@@ -4829,9 +4916,18 @@ function NerisReportFormPage({
       : nerisSectionGroups(currentSection.id, currentSection.label);
   const fieldsByGroup = partitionFieldsByGroup(currentGroups, displayedSectionFieldsFiltered);
   const allFieldsByGroup = partitionFieldsByGroup(currentGroups, displayedSectionFields);
-  const visibleGroups = currentGroups.filter(
-    (group) => group.kind === "custom" || (fieldsByGroup.get(group.id)?.length ?? 0) > 0,
-  );
+  const visibleGroups = currentGroups.filter((group) => {
+    if (currentSection.id === "admin") {
+      if (group.id === "admin-submitted-vs-retrieved") {
+        return incidentCompareRows.length > 0;
+      }
+      if (group.id === "admin-get-incident-test") {
+        return isSuperadmin(role) && incidentTestResponseDetail.trim().length > 0;
+      }
+      return true;
+    }
+    return group.kind === "custom" || (fieldsByGroup.get(group.id)?.length ?? 0) > 0;
+  });
   const hasGroupAnchors = visibleGroups.length > 1;
   const groupAnchorId = (groupId: string) =>
     hasGroupAnchors ? nerisGroupDomId(groupId) : undefined;
@@ -4943,6 +5039,30 @@ function NerisReportFormPage({
     targets.forEach((target) => observer.observe(target));
     return () => observer.disconnect();
   }, [visibleGroupKey]);
+
+  useEffect(() => {
+    const pending = pendingFixJumpRef.current;
+    if (!pending || currentSection.id !== pending.sectionId) {
+      return;
+    }
+    pendingFixJumpRef.current = null;
+    const runJump = () => {
+      if (pending.groupId) {
+        groupSpyPausedUntilRef.current = Date.now() + 900;
+        setActiveGroupId(pending.groupId);
+        document
+          .getElementById(nerisGroupDomId(pending.groupId))
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      if (pending.fieldId) {
+        document
+          .getElementById(`neris-field-${pending.fieldId}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    };
+    requestAnimationFrame(() => requestAnimationFrame(runJump));
+  }, [currentSection.id, visibleGroupKey]);
 
   const hasReportDetail = Boolean(detail);
   useEffect(() => {
@@ -6000,108 +6120,6 @@ function NerisReportFormPage({
           {errorMessage}
         </div>
       ) : null}
-      <div className="neris-ehr-extras">
-          {isAdminOrHigher(role) ? (
-          <details className="panel neris-change-history">
-            <summary>Change history</summary>
-            {changeHistory.length === 0 ? (
-              <p className="field-hint">No saved changes yet.</p>
-            ) : (
-              <ul>
-                {changeHistory.map((entry) => {
-                  const when = new Date(entry.createdAt);
-                  const label = Number.isNaN(when.getTime())
-                    ? entry.createdAt
-                    : when.toLocaleString("en-US", {
-                        year: "numeric",
-                        month: "2-digit",
-                        day: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: false,
-                      });
-                  const fields =
-                    entry.fieldNames.length > 0
-                      ? entry.fieldNames.map((fieldId) => historyFieldLabel(fieldId)).join(", ")
-                      : "Saved";
-                  return (
-                    <li key={entry.id}>
-                      {label} — {entry.actorUsername} — {fields}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </details>
-          ) : null}
-          {incidentCompareRows.length > 0 ? (
-            <section className="neris-incident-compare panel" aria-live="polite">
-              <div className="neris-incident-compare-header">
-                <h2>Submitted vs Retrieved</h2>
-                <p>
-                  {compareMatchedCount} matched • {compareNeedsReviewCount} need review
-                </p>
-              </div>
-              <div className="neris-incident-compare-list">
-                {incidentCompareRows.map((row) => (
-                  <article
-                    key={row.id}
-                    className={`neris-incident-compare-row neris-incident-compare-row-${row.status}`}
-                  >
-                    <div className="neris-incident-compare-row-top">
-                      <h3>{row.label}</h3>
-                      <span
-                        className={`neris-incident-compare-badge neris-incident-compare-badge-${row.status}`}
-                      >
-                        {row.status === "match" ? "Matched" : "Needs review"}
-                      </span>
-                    </div>
-                    <div className="neris-incident-compare-values">
-                      <div>
-                        <span>Submitted</span>
-                        <p>{row.submittedValue}</p>
-                      </div>
-                      <div>
-                        <span>Retrieved</span>
-                        <p>{row.retrievedValue}</p>
-                      </div>
-                    </div>
-                    {row.helpText ? (
-                      <p className="neris-incident-compare-help-text">{row.helpText}</p>
-                    ) : null}
-                  </article>
-                ))}
-              </div>
-              {visibleUnmappedFieldLabels.length > 0 ? (
-                <div className="neris-incident-compare-unmapped">
-                  <h3>Form fields with values not yet sent to NERIS</h3>
-                  <p>
-                    These fields currently have values in Fire Ultimate, but are not mapped into
-                    the export payload yet.
-                  </p>
-                  <div className="neris-incident-compare-unmapped-list">
-                    {visibleUnmappedFieldLabels.map((label) => (
-                      <span key={`unmapped-${label}`} className="neris-incident-compare-unmapped-pill">
-                        {label}
-                      </span>
-                    ))}
-                    {hiddenUnmappedFieldCount > 0 ? (
-                      <span className="neris-incident-compare-unmapped-pill">
-                        +{hiddenUnmappedFieldCount} more
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-            </section>
-          ) : null}
-          {isSuperadmin(role) && incidentTestResponseDetail ? (
-            <details className="neris-incident-test-response">
-              <summary>Get Incident test response</summary>
-              <pre className="export-attempt-json">{incidentTestResponseDetail}</pre>
-            </details>
-          ) : null}
-      </div>
 
       {conflictDialogOpen ? (
         <div className="validation-modal-backdrop" role="dialog" aria-modal="true">
@@ -6318,6 +6336,175 @@ function NerisReportFormPage({
             <p className="panel-description">{currentSection.helper}</p>
           ) : null}
           <div className="neris-ehr-groups">
+            {currentSection.id === "admin" ? (
+              <>
+                <section
+                  className="ems-ehr-group"
+                  id={nerisGroupDomId("admin-change-history")}
+                >
+                  <h3 className="ems-ehr-group-title">
+                    <History size={16} aria-hidden="true" /> Change History
+                  </h3>
+                  <div className="ems-ehr-group-body">
+                    {changeHistory.length === 0 ? (
+                      <p className="field-hint">No saved changes yet.</p>
+                    ) : (
+                      <ul className="neris-admin-change-history-list">
+                        {changeHistory.map((entry) => {
+                          const when = new Date(entry.createdAt);
+                          const label = Number.isNaN(when.getTime())
+                            ? entry.createdAt
+                            : when.toLocaleString("en-US", {
+                                year: "numeric",
+                                month: "2-digit",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: false,
+                              });
+                          const fields =
+                            entry.fieldNames.length > 0
+                              ? entry.fieldNames
+                                  .map((fieldId) => historyFieldLabel(fieldId))
+                                  .join(", ")
+                              : "Saved";
+                          return (
+                            <li key={entry.id}>
+                              {label} — {entry.actorUsername} — {fields}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </section>
+
+                {incidentCompareRows.length > 0 ? (
+                  <section
+                    className="ems-ehr-group"
+                    id={nerisGroupDomId("admin-submitted-vs-retrieved")}
+                    aria-live="polite"
+                  >
+                    <h3 className="ems-ehr-group-title">
+                      <ClipboardList size={16} aria-hidden="true" /> Submitted vs Retrieved
+                    </h3>
+                    <div className="ems-ehr-group-body">
+                      <div className="neris-incident-compare">
+                        <div className="neris-incident-compare-header">
+                          <p>
+                            {compareMatchedCount} matched • {compareNeedsReviewCount} need review
+                          </p>
+                        </div>
+                        <div className="neris-incident-compare-list">
+                          {incidentCompareRows.map((row) => (
+                            <article
+                              key={row.id}
+                              className={`neris-incident-compare-row neris-incident-compare-row-${row.status}`}
+                            >
+                              <div className="neris-incident-compare-row-top">
+                                <h3>{row.label}</h3>
+                                <span
+                                  className={`neris-incident-compare-badge neris-incident-compare-badge-${row.status}`}
+                                >
+                                  {row.status === "match" ? "Matched" : "Needs review"}
+                                </span>
+                              </div>
+                              <div className="neris-incident-compare-values">
+                                <div>
+                                  <span>Submitted</span>
+                                  <p>{row.submittedValue}</p>
+                                </div>
+                                <div>
+                                  <span>Retrieved</span>
+                                  <p>{row.retrievedValue}</p>
+                                </div>
+                              </div>
+                              {row.helpText ? (
+                                <p className="neris-incident-compare-help-text">{row.helpText}</p>
+                              ) : null}
+                            </article>
+                          ))}
+                        </div>
+                        {visibleUnmappedFieldLabels.length > 0 ? (
+                          <div className="neris-incident-compare-unmapped">
+                            <h3>Form fields with values not yet sent to NERIS</h3>
+                            <p>
+                              These fields currently have values in Fire Ultimate, but are not
+                              mapped into the export payload yet.
+                            </p>
+                            <div className="neris-incident-compare-unmapped-list">
+                              {visibleUnmappedFieldLabels.map((label) => (
+                                <span
+                                  key={`unmapped-${label}`}
+                                  className="neris-incident-compare-unmapped-pill"
+                                >
+                                  {label}
+                                </span>
+                              ))}
+                              {hiddenUnmappedFieldCount > 0 ? (
+                                <span className="neris-incident-compare-unmapped-pill">
+                                  +{hiddenUnmappedFieldCount} more
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
+
+                {isSuperadmin(role) && incidentTestResponseDetail ? (
+                  <section
+                    className="ems-ehr-group"
+                    id={nerisGroupDomId("admin-get-incident-test")}
+                  >
+                    <h3 className="ems-ehr-group-title">
+                      <FileText size={16} aria-hidden="true" /> Get Incident Test Response
+                    </h3>
+                    <div className="ems-ehr-group-body">
+                      <pre className="export-attempt-json">{incidentTestResponseDetail}</pre>
+                    </div>
+                  </section>
+                ) : null}
+
+                <section
+                  className="ems-ehr-group"
+                  id={nerisGroupDomId("admin-required-matrix")}
+                >
+                  <h3 className="ems-ehr-group-title">
+                    <ShieldCheck size={16} aria-hidden="true" /> Required Field Matrix
+                  </h3>
+                  <div className="ems-ehr-group-body">
+                    <div className="neris-required-matrix-grid">
+                      <div>
+                        <strong>Core minimum</strong>
+                        <ul>
+                          {requiredMatrixRows.coreRows.map((row) => (
+                            <li key={`required-core-${row.fieldId}`}>{row.label}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <strong>
+                          Incident family:{" "}
+                          {primaryIncidentCategory || "Select Primary Incident Type"}
+                        </strong>
+                        <ul>
+                          {requiredMatrixRows.familyRows.length ? (
+                            requiredMatrixRows.familyRows.map((row) => (
+                              <li key={`required-family-${row.fieldId}`}>{row.label}</li>
+                            ))
+                          ) : (
+                            <li>No additional family-specific requirements yet.</li>
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </>
+            ) : null}
             {currentSection.id === "emergingHazards" ? (
               <>
                 <section
@@ -8608,7 +8795,8 @@ function NerisReportFormPage({
                 />
               </div>
             ) : null}
-            {currentSection.id !== "personOwner" &&
+            {currentSection.id !== "admin" &&
+            currentSection.id !== "personOwner" &&
             currentSection.id !== "fireRecoveryBilling" &&
             currentSection.id !== "riskReduction"
               ? visibleGroups

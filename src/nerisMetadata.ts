@@ -13,7 +13,8 @@ export type NerisSectionId =
   | "riskReduction"
   | "medical"
   | "rescuesCasualties"
-  | "attachments";
+  | "attachments"
+  | "admin";
 
 export type NerisFieldInputKind =
   | "text"
@@ -189,6 +190,11 @@ export const NERIS_FORM_SECTIONS: NerisSectionConfig[] = [
     id: "attachments",
     label: "Attachments",
     helper: "Attach CAD notes, photos, diagrams, and supporting files.",
+  },
+  {
+    id: "admin",
+    label: "Admin",
+    helper: "Change history, compare tools, and required-field reference for admins.",
   },
 ];
 
