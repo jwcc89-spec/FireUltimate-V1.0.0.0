@@ -4,11 +4,11 @@
 
 ## Tip
 - Branch `feature/ui-changes-NEMSIS`; merge to `submenu/neris-golive-cifpd` (staging cifpdil / kankakee).
-- NERIS EMS-look Stages 1–3 built. Latest: Colli search leaf labels restored; Ct/Court no longer peels as CT; Census overwrites suffix false states. Ambulance unit-type-after-select is parked.
+- NERIS EMS-look Stages 1–3 built. Latest: Person → Add Person “Same as Incident” uses the same Ct-safe address helpers + Census gap fill as Location. Ambulance unit-type-after-select remains parked.
 
 ## Next
 - Plan: [NERIS report — EMS look and layout](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/b083a835-5aeb-4b3d-a283-c41b6ec6b7f7) — repo copy `docs/plans/canvases/neris-ems-look-plan.canvas.tsx`
-- **Next:** Operator re-check Colli search + Navaho Ct state on staging. Then Stage 4. Wait for operator go.
+- **Next:** Operator re-check Person → Add Person → Same as Incident (Navaho Ct → not CT). Then Stage 4. Wait for operator go.
 - **Parked:** Resources — selecting Ambulance 1/2 shows type in the unit dropdown but Unit Type field stays empty (engines OK). Hand to a focused agent later.
 
 ## Hard rules

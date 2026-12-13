@@ -15,6 +15,8 @@ import {
   onScenePersonnel,
   parseBilling,
   parseRequirementSettings,
+  personOwnerAddressFromIncidentLine,
+  personOwnerAddressFromIncidentValues,
   requirementLevel,
   serializeBilling,
   splitAddressLine,
@@ -175,6 +177,36 @@ describe("fire recovery billing requirements", () => {
     assert.equal(cleaned.incident_location_state, "");
     assert.equal(cleaned.incident_location_zip, "60901");
     assert.equal(cleaned.incident_location_city, "Kankakee");
+  });
+
+  it("Person Same as Incident does not take Ct from the street as Connecticut", () => {
+    assert.deepEqual(
+      personOwnerAddressFromIncidentLine("1401 Navaho Ct, Kankakee, IL 60901"),
+      {
+        streetHighwayName: "1401 Navaho Ct",
+        poBox: "",
+        apartmentNumber: "",
+        city: "Kankakee",
+        state: "IL",
+        zipCode: "60901",
+      },
+    );
+    assert.deepEqual(
+      personOwnerAddressFromIncidentValues({
+        incident_location_street: "1401 Navaho Ct",
+        incident_location_city: "Kankakee",
+        incident_location_state: "CT",
+        incident_location_zip: "60901",
+      }),
+      {
+        streetHighwayName: "1401 Navaho Ct",
+        poBox: "",
+        apartmentNumber: "",
+        city: "Kankakee",
+        state: "",
+        zipCode: "60901",
+      },
+    );
   });
 
   it("reads city from a street, city, state address", () => {
