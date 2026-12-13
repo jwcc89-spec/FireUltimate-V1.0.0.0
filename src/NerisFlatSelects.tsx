@@ -90,9 +90,11 @@ export function NerisFlatMultiOptionSelect({
       left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8)),
       width: Math.max(rect.width, 280),
       minHeight: `${Math.min(minPanelHeight, maxPanelHeight)}px`,
+      height: `${maxPanelHeight}px`,
       maxHeight: `${maxPanelHeight}px`,
       display: "flex",
       flexDirection: "column",
+      overflow: "hidden",
       zIndex: 100000,
     });
   }, [isOpen, usePortal]);
@@ -360,23 +362,33 @@ function singlePanelStyle(rect: DOMRect): CSSProperties {
   const spaceBelow = window.innerHeight - rect.bottom - 12;
   const spaceAbove = rect.top - 12;
   if (spaceBelow < 280 && spaceAbove > spaceBelow) {
+    const height = Math.min(480, spaceAbove);
     return {
       position: "fixed",
       top: "auto",
       bottom: window.innerHeight - rect.top + 4,
       left,
       width,
-      maxHeight: `${Math.min(480, spaceAbove)}px`,
+      height: `${height}px`,
+      maxHeight: `${height}px`,
+      display: "flex",
+      flexDirection: "column",
+      overflow: "hidden",
       zIndex: 100000,
     };
   }
+  const height = Math.min(480, Math.max(160, spaceBelow));
   return {
     position: "fixed",
     top: rect.bottom + 4,
     bottom: "auto",
     left,
     width,
-    maxHeight: `${Math.min(480, Math.max(160, spaceBelow))}px`,
+    height: `${height}px`,
+    maxHeight: `${height}px`,
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
     zIndex: 100000,
   };
 }

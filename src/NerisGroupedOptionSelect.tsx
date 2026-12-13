@@ -287,7 +287,9 @@ export function NerisGroupedOptionSelect({
           subgroupOptions.forEach((item) => directOptions.push(item));
           return groupAccumulator;
         }
-        if (variant === "actionTactic" && subgroupOptions.length === 1) {
+        // One option under a subgroup (2-segment enums like location_use): show as a
+        // direct clickable row so users do not have to expand a nested header.
+        if (subgroupOptions.length === 1) {
           const onlyOption = subgroupOptions[0];
           if (onlyOption) {
             directOptions.push({
@@ -338,6 +340,9 @@ export function NerisGroupedOptionSelect({
         top,
         left: Math.max(margin, rect.left),
         width: Math.max(rect.width, 280),
+        // Explicit height so the flex scroll child gets a definite size (max-height alone
+        // can leave the options list unscrollable in some browsers).
+        height: `${maxPanelHeight}px`,
         maxHeight: `${maxPanelHeight}px`,
         display: "flex",
         flexDirection: "column",
