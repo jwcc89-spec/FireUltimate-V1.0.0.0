@@ -552,9 +552,9 @@ const stages: StageDef[] = [
         title: "QM (quality management) queue",
         problem: "Locked reports have nowhere to go for review.",
         why: "Agencies review charts after they are done.",
-        fix: "A QM section modeled on ESO's. Locked charts arrive here; QM can send a chart back to the crew with a note (an admin unlocks it). Waiting for the operator's ESO screenshots.",
-        who: "Agent; operator sends screenshots",
-        done: "To be written after the screenshots.",
+        fix: "Moved to Stage 13 (Quality Management) after the operator sent ESO screenshots on 2026-12-13.",
+        who: "Agent",
+        done: "See Stage 13.",
       },
     ],
   },
@@ -599,6 +599,80 @@ const stages: StageDef[] = [
       },
     ],
   },
+  {
+    id: "13",
+    name: "Stage 13 — Quality Management (QM) and the print view",
+    summary:
+      "Locked charts go to QM for documentation, clinical and billing review, modeled on ESO. QM is its own submenu under Reporting. The print view is redesigned first because the QM PCR tab shows it. Decided with the operator 2026-12-13.",
+    steps: [
+      {
+        n: "13.1",
+        status: "New",
+        title: "Print view redesign (ESO-style PCR)",
+        problem: "Our print view is hard to read and does not look like the PCR reviewers are used to.",
+        why: "Reviewers read the chart in QM through this view, and agencies print or fax it.",
+        fix:
+          "Lay out the print view like ESO's PCR: header (department, patient name, incident #, date, patient 1 of 1); boxed sections for Patient Information, Clinical Impression, Medications/Allergies/History, Vital Signs, Vitals Calculations, ECG, Flow Chart, Assessments, Narrative, Incident / Destination / Times, Crew Members, Insurance, Mileage and Delays, Next of Kin, Patient Transport, Billing Authorization and signature pages. Footer: Report #, Page X of Y, Printed on (24-hour), Locked by, and our report ID. Not ESO's PCRID, Template Version or Data Version; no rule requires them.",
+        who: "Agent",
+        done: "A full made-up chart prints on staging in the new layout, all times in 24-hour format.",
+      },
+      {
+        n: "13.2",
+        status: "New",
+        title: "QM tables and permission (migration)",
+        problem: "Nothing stores reviews, feedback, notes or messages.",
+        why: "QM history must be kept and stay within each department.",
+        fix:
+          "New tables, every row tagged with the department (tenant): review types (name, statuses, auto-create on lock, reviewer groups), reviews (chart, type, status, reviewer, rating), feedback (category, text, sent to crew), notes (reviewers only), messages (thread with the crew). Admin pick lists (feedback categories, ratings) can live in EMS settings JSON. New permission 'EMS Quality Management' given through Groups & Permissions; admins always have it. Approved in principle 2026-12-13; the operator reviews the migration before it is applied (Neon backup, staging first).",
+        who: "Agent; operator reviews and applies the migration",
+        done: "Migration applied on staging; a second department cannot see the first department's reviews.",
+      },
+      {
+        n: "13.3",
+        status: "New",
+        title: "QM admin settings",
+        problem: "Each agency reviews charts differently.",
+        why: "Admins decide which reviews happen and who does them.",
+        fix:
+          "QM settings: review types start as Documentation (Info Needed, Approved, Approved - Do Not Bill), Clinical (In Progress, Review Committee, Review Complete, Closed) and Billing (Incomplete, Pending, Reviewed, Billed, Do Not Bill). The admin can rename, add or remove types and edit each type's statuses, and marks one status per type as 'needs feedback' (Info Needed). Per type: create automatically on lock (yes/no) and the reviewer groups (for example Billing staff see only Billing Reviews). Feedback categories start with ESO's list (Assessment, Billing Details, Consumables, Impressions/S&S, Incomplete Vitals, Insufficient Narrative, Interventions, Less than 2 Sets of Vitals, Medical Necessity, Patient Demographics, Patient Refusal, Signatures, Spelling/Typos, Times/Mileage). Ratings default to Meets Standard, Needs Improvement, Exceeds Standard.",
+        who: "Agent",
+        done: "An admin on staging adds a review type with its own statuses and limits it to one group.",
+      },
+      {
+        n: "13.4",
+        status: "New",
+        title: "QM list (Reporting > Quality Management)",
+        problem: "Reviewers have nowhere to find charts waiting for review.",
+        why: "This is the reviewer's work queue.",
+        fix:
+          "New Reporting submenu, shown only with the QM permission. Top bar like ESO: Reviews (My Reviews / All), Type (the review types the user may see), Status (Show All or one status), and the Filters panel. Locked charts get the auto-create types; reviewers can add other types by hand. Anyone in a type's reviewer group can claim a review, or an admin can assign it to a person.",
+        who: "Agent",
+        done: "Locking a chart on staging puts its reviews in the list; a crew member without the permission cannot see the submenu or the API.",
+      },
+      {
+        n: "13.5",
+        status: "New",
+        title: "Review screen: Summary, PCR, Files, Messages",
+        problem: "Reviewers need the chart and their tools on one screen.",
+        why: "Matches how reviewers work in ESO today.",
+        fix:
+          "Header: review type and number (switch between this chart's reviews), incident #, review status dropdown. Tabs: Summary (reviewer, rating; incident date, unit, lead provider; patient age, gender and sex only, no name; dispatch complaint, impressions, dispositions), PCR (the 13.1 print view with zoom and Pop out PCR), Files (chart attachments), Messages (thread with the crew). Right side: Add Feedback (category plus required text), Add Note, and the Feedback and Notes lists. Billing statuses are labels only for now (they can feed a billing export later). Every opening is written to the who-viewed-what log (9.2).",
+        who: "Agent",
+        done: "A reviewer on staging opens a review, reads the PCR, adds feedback and a note, and changes the status.",
+      },
+      {
+        n: "13.6",
+        status: "New",
+        title: "Info Needed: feedback, notification and the fix loop",
+        problem: "Crews are not told when a chart needs fixing.",
+        why: "Charts get corrected quickly and the fix is recorded.",
+        fix:
+          "Setting a 'needs feedback' status (Info Needed) requires at least one feedback item. The crew member who locked the chart gets an in-app alert (badge on the EMS menu plus a 'Needs my fix' list) and an email showing only the report or incident number and that feedback is waiting, never patient information. The chart unlocks for its crew only; they fix it and click Lock again, and the review returns to the reviewer as In Progress.",
+        who: "Agent",
+        done: "On staging: Info Needed with feedback, the author gets the alert and email, fixes, re-locks, and the reviewer sees In Progress.",
+      },
+    ],
+  },
 ];
 
 const timeline = [
@@ -610,6 +684,7 @@ const timeline = [
   ["Stage 9", "BAAs start now; code parts fit between stages", "Depends on vendors"],
   ["Stage 10", "After IDPH approval and HIPAA sign-off", "After approvals"],
   ["Stages 11 and 12", "Operator review fixes (2026-12-13) and the admin field editor", "Order set by the operator"],
+  ["Stage 13", "QM and print view redesign (needs a migration)", "After the Lock button (11.8)"],
 ];
 
 const decided = [
@@ -637,6 +712,7 @@ const decided = [
   ["Storage (2026-12-10)", "Per-department settings (Illinois EMS System Number, IDPH unit numbers, an imported StateDataSet) go in EmsAgencySettings.detailsJson, no migration. Statewide lists (Illinois agencies, hospitals, EMS systems) stay as server data files from docs/ems/illinois/, not copied per department. New tables only for growing records: EmsSubmission (8.1) and EmsAccessLog (9.2), each needs migration approval."],
   ["8.1 + 9.2 (2026-12-11)", "Approved with Neon backup. EmsSubmission and EmsAccessLog keep their rows if a department is deleted (onDelete Restrict, HIPAA retention). EMS pages sign out after 15 minutes idle (client side, input in any app tab counts; server session stays 60 minutes). Viewing the change history or the access list is not logged; the DEM file is not logged (no patient data)."],
   ["Stage 11/12 decisions (2026-12-13)", "Order: 11.1 and 11.2 first, then the rest of Stage 11; 9.3 continues alongside. Lock: a top-bar 'Lock' button (grey open padlock, blue closed padlock) replaces Validate / Approve and Lock; it locks right away once all required fields (except admin-only) are filled and there are no Errors; only admins edit or unlock a locked chart; it then goes to QM, which can send it back. Gender: buttons, not exported. Ethnicity: none (already a Race choice). Height: feet and inches custom field, not exported. Non-crew members: chart and printout only. Maps: US Census lookup plus a free routing service, scene to hospital only until BAAs. Edit Fields demo: the EMS chart's Incident tab. Storage: new tables for custom fields and links (migration to be reviewed before applying). Admin-only fields: through existing Groups & Permissions. 11.9 locked-chart view limits: approved."],
+  ["QM (2026-12-13)", "Own submenu under Reporting, gated by a new 'EMS Quality Management' permission through Groups & Permissions (approved). Admin-editable review types (defaults Documentation, Clinical, Billing with ESO's statuses); the admin picks which types are created automatically on lock; reviewer groups per type; claim or admin-assign. Info Needed requires feedback, notifies the crew member who locked the chart (in-app plus email, no patient information), and unlocks the chart for its crew until they lock it again. Feedback goes to the crew; notes stay with reviewers. Admin rating list. All four tabs (Summary, PCR, Files, Messages) in the first version. Billing statuses are labels only. New tables approved in principle; the migration is reviewed before it is applied. Print view redesigned before or alongside QM; footer = Report #, Page X of Y, Printed on, Locked by, our report ID (ESO's PCRID, Template Version and Data Version are not required)."],
   ["NEMSIS vendor accounts (2026-12-10)", "Requested from Bengie Alexandre (NEMSIS TAC): Vendor 'Fire Ultimate HQ', Software 'Fire Ultimate', jeremy@fireultimatehq.com."],
 ];
 
@@ -654,7 +730,7 @@ const stillOpen = [
   ["Software identity", "Match the NEMSIS vendor account: Creator (dRecord.01 / eRecord.02) = 'Fire Ultimate HQ', Name (dRecord.02 / eRecord.03) = 'Fire Ultimate', Version = a real release number (package.json says 0.0.0). Operator to confirm 'Fire Ultimate HQ' is the legal name. Illinois collects dRecord.01-03."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
   ["Requirement answers (2026-12-13)", "Secondary Impressions (eSituation.12), Other Associated Symptoms (eSituation.10), Primary Method of Payment (ePayment.01) and CMS Service Level (ePayment.50) are 'Required' in both NEMSIS and Illinois. Required means the field must be answered, but Not Recorded or Not Applicable are accepted. They are not Mandatory. Crew Role (eCrew.03) can repeat. Gender (ePatient.13) is no longer used in 3.5.1 (Sex replaces it). Ethnicity is part of Race. NEMSIS has no patient height element."],
-  ["Still waiting (Stage 11/12)", "ESO screenshots of the QM section, Quick Assess and Anatomical Assessment. Migration review for the Stage 12 custom-field tables before it is applied."]
+  ["Still waiting (Stage 11/12/13)", "ESO screenshots of Quick Assess and Anatomical Assessment (QM screenshots received 2026-12-13). Migration review for the Stage 12 custom-field tables and the Stage 13 QM tables before they are applied."]
 ];
 
 const safety = [
@@ -704,7 +780,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 13, 2026 afternoon (America/Chicago) — Added Stage 11 (chart fixes from the operator review) and Stage 12 (admin Edit Fields), with open questions under Decisions. Stages 0–6b.1, 8.1, and 9.2 remain Done. Operator answered the questions: Next is 11.1 quick fixes and 11.2 time-then-date with order checks; 9.3 continues alongside; 9.1 BAAs (Render) and 8.2 (Kelly credentials) continue. Branch NEMSIS/compliance.
+          Updated Dec 13, 2026 afternoon (America/Chicago) — Added Stage 11 (chart fixes from the operator review) and Stage 12 (admin Edit Fields), with open questions under Decisions. Later added Stage 13 (QM and print view redesign) from the operator's ESO screenshots. Stages 0–6b.1, 8.1, and 9.2 remain Done. Operator answered the questions: Next is 11.1 quick fixes and 11.2 time-then-date with order checks; 9.3 continues alongside; 9.1 BAAs (Render) and 8.2 (Kelly credentials) continue. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
