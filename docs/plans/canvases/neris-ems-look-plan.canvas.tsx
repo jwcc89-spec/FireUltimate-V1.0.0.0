@@ -124,7 +124,7 @@ const stages: StageDef[] = [
         problem: "Change history, Submitted vs Retrieved, the required-field matrix and the test tools crowd the header and the bottom of the form.",
         why: "These are admin items, not crew items.",
         fix: "Added Admin as the last NERIS tab (admins/super admins only). Left menu: Change History, Submitted vs Retrieved (after Get Incident), Get Incident Test Response (super admin, after a test), Required Field Matrix. Moved those blocks out of the header extras strip. Import and Get Incident (Test) stay in the header. Validate pop-up kept; Fix issues now jumps to the first missing field's section/group. Built December 13, 2026.",
-        who: "Me.", done: "Header and form bottom are clean; every admin item is still reachable in the Admin tab. Awaiting staging click-check." },
+        who: "Me.", done: "Header and form bottom are clean; every admin item is still reachable in the Admin tab. Passed kankakee staging click-check December 13, 2026." },
     ],
   },
   {
@@ -299,7 +299,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 4.1 Admin tab built · Next: Stage 5.1 autosave · Awaiting Stage 4 staging click-check · Ambulance unit-type after select parked</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stages 1–4 passed staging click-check · Next: Stage 5.1 autosave · Ambulance unit-type after select parked</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
