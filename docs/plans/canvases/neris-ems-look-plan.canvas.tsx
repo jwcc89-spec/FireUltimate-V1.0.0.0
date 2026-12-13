@@ -63,34 +63,34 @@ const stages: StageDef[] = [
     id: "2", name: "Stage 2 — Tabs across the top and pinned left menu",
     summary: "Each NERIS section becomes an icon tab across the top, same names and order as today. The left menu is pinned and lists the sub-sections of the open tab, following your scroll like EMS.",
     steps: [
-      { n: "2.1", title: "Name the sub-sections inside each NERIS section", status: "Updated",
+      { n: "2.1", title: "Name the sub-sections inside each NERIS section", status: "Done",
         problem: "NERIS sections are flat lists of fields with a few uppercase headings. EMS sections are made of named groups.",
         why: "The pinned left menu needs a list of sub-sections to show and jump to.",
         fix: "Add one small file that lists the groups for each section, using the headings that exist today. Core: Incident, Dispatch, Aid Given / Received, People / Displacement. Location: Incident Location, Location / Usage (the imported dispatch address stays in Core → Dispatch, where it shows today). Emerging Hazards: Electrocution, Power Generation, Notes. Resources: one group per unit (a single 'Units' entry when there are none). Sections with no headings today get one group with the section's name. Field rules (show, hide, required) are not changed. Built December 12, 2026 (src/nerisFormGroups.ts, commit 3f76834).",
         who: "Me; you approve the group names on staging.",
         done: "Every field on the form belongs to exactly one group." },
-      { n: "2.2", title: "Icon tabs across the top", status: "Updated",
+      { n: "2.2", title: "Icon tabs across the top", status: "Done",
         problem: "Sections are a plain list in a left panel.",
         why: "EMS uses icon tabs across the top.",
         fix: "One tab per NERIS section, same order and names: Core, Location, Incident Times, Resources, Narrative, Person/Owner, Motor Vehicle Collision, Emerging Hazards, Hazards, Fire, Exposures, Risk Reduction, Medical, Rescues/Casualties, Attachments, then Admin (Stage 4). Sections that only show for certain incident types (Fire, Medical, Hazards, Motor Vehicle Collision) still show and hide the same way. Built December 12, 2026 (commit 3f76834). Switching tabs does not save; Next still saves like today.",
         who: "Me.",
         done: "Clicking a tab opens that section at the top; hidden sections stay hidden." },
-      { n: "2.3", title: "Pinned left menu that follows your scroll", status: "Updated",
+      { n: "2.3", title: "Pinned left menu that follows your scroll", status: "Done",
         problem: "No sub-section menu exists.",
         why: "Long sections (Core, Resources) need a quick way to jump.",
         fix: "Left menu pinned under the header lists the open tab's groups. Clicking jumps to that group. Scrolling highlights the group on screen. On narrow screens it becomes a row of buttons above the form, like EMS. Built December 12, 2026 (commit 3f76834).",
         who: "Me.",
         done: "Jumping and scroll highlighting work in Core and Resources." },
-      { n: "2.4", title: "Progress counts on tabs and in the left menu", status: "Updated",
+      { n: "2.4", title: "Progress counts on tabs and in the left menu", status: "Done",
         problem: "There is no way to see which sections still need required fields.",
         why: "EMS shows a red count on tabs and '3/5' or a green check per group.",
         fix: "Tab: red number of missing required fields, or a green check when all are filled. Left menu: filled/total, or a green check. Counts use the same required-field rules as Validate (including Admin Functions → Reporting → NERIS Required Fields), so the counts and Validate always agree. Resources also count each unit's problems, and Motor Vehicle Collision counts its billing gaps. Built December 12, 2026 (commit 3f76834).",
         who: "Me.",
         done: "Filling a required field lowers the red count right away; a finished section shows a green check." },
-      { n: "2.5", title: "Previous / Next buttons at the bottom", status: "Updated",
+      { n: "2.5", title: "Previous / Next buttons at the bottom", status: "Done",
         problem: "The bottom row is Back / Save / Next.",
         why: "EMS uses Previous and Next buttons named after the neighboring tabs.",
-        fix: "Replace with EMS-style pager buttons. The Save button is removed in Stage 5 when autosave exists; until then it stays. Built December 12, 2026 (commit 3f76834).",
+        fix: "Replace with EMS-style pager buttons. The Save button is removed in Stage 5 when autosave exists; until then it stays. Built December 12, 2026 (commit 3f76834). Passed the cifpdil staging click check.",
         who: "Me.",
         done: "Buttons show the neighbor tab names and skip hidden sections." },
     ],
@@ -99,7 +99,7 @@ const stages: StageDef[] = [
     id: "3", name: "Stage 3 — EMS field look and red/green dots",
     summary: "Groups become white cards with gray title bars, required fields get red/green dots, and inputs use the EMS underline style. The styling only applies inside the NERIS report.",
     steps: [
-      { n: "3.1", title: "Group cards", problem: "Fields sit in one flat grid.", why: "EMS groups fields in white cards with gray title bars and icons.",
+      { n: "3.1", title: "Group cards", status: "Next", problem: "Fields sit in one flat grid.", why: "EMS groups fields in white cards with gray title bars and icons.",
         fix: "Wrap each group from 2.1 in the EMS card style, reusing the EMS classes. Uppercase headings become card titles.",
         who: "Me.", done: "Every section shows cards that look like the EMS chart." },
       { n: "3.2", title: "Red and green required dots", problem: "Required fields show a plain *.",
@@ -284,12 +284,12 @@ export default function Plan() {
   const theme = useHostTheme();
   const tabs = ["Start here", "Findings", "Stage 0", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
-  const [tab, setTab] = useState<T>("Stage 2");
+  const [tab, setTab] = useState<T>("Stage 3");
   const st = stages.find((s) => `Stage ${s.id}` === tab);
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 12, 2026, late night Chicago · Branch feature/ui-changes-NEMSIS · Stage 1 passed the staging click check · Stage 2 built (commit 3f76834) and merged to submenu/neris-golive-cifpd · Next: cifpdil staging click check for Stage 2, then Stage 3</Text>
+        <Text size="small" tone="tertiary">Updated December 12, 2026, late night Chicago · Branch feature/ui-changes-NEMSIS · Stages 1 and 2 passed the cifpdil staging click check · Next: Step 3.1 (group cards)</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
