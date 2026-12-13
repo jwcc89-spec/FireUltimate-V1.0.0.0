@@ -136,11 +136,24 @@ test("an outline left open is closed, and a point inside it is found", () => {
 test("census lookup reads the matched point and says when nothing matched", async () => {
   const found = await censusGeocode("1995 S Schuyler Ave", async () => ({
     ok: true,
-    json: async () => ({ result: { addressMatches: [{ matchedAddress: "1995 S SCHUYLER AVE", coordinates: { x: -87.86, y: 41.12 } }] } }),
+    json: async () => ({
+      result: {
+        addressMatches: [
+          {
+            matchedAddress: "1995 S SCHUYLER AVE, KANKAKEE, IL, 60901",
+            coordinates: { x: -87.86, y: 41.12 },
+            addressComponents: { city: "KANKAKEE", state: "IL", zip: "60901" },
+          },
+        ],
+      },
+    }),
   }));
   assert.equal(found.source, "census");
   assert.equal(found.latitude, 41.12);
   assert.equal(found.longitude, -87.86);
+  assert.equal(found.city, "Kankakee");
+  assert.equal(found.state, "IL");
+  assert.equal(found.zip, "60901");
   await assert.rejects(
     () => censusGeocode("1995 S Schuyler Ave", async () => ({ ok: true, json: async () => ({ result: { addressMatches: [] } }) })),
     /No map point/,

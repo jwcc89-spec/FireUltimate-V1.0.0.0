@@ -2,7 +2,7 @@
  * Fire Recovery billing rules shared by the report tab and, later, the server.
  * Requirement levels live here so the screen and the submit check stay the same.
  */
-import { toNerisStateCode } from "../nerisMetadata";
+import { toUsAddressStateCode } from "../nerisMetadata";
 
 export type FireRecoveryRunType = "MOTOR_VEHICLE" | "COMMERCIAL_TRUCKING";
 export type YesNoBlank = "" | "YES" | "NO";
@@ -295,7 +295,7 @@ function peelStateAndZip(value: string): { before: string; state: string; zip: s
   const words = withoutZip.split(/\s+/).filter(Boolean);
   for (let count = Math.min(3, words.length); count >= 1; count -= 1) {
     const candidate = words.slice(-count).join(" ");
-    const state = toNerisStateCode(candidate);
+    const state = toUsAddressStateCode(candidate);
     if (state) {
       return { before: words.slice(0, -count).join(" "), state, zip };
     }
@@ -359,15 +359,20 @@ export function ensureStructuredLocations(values: Record<string, string>): Recor
     next[stateKey] = split.state;
     next[zipKey] = split.zip;
   }
-  const stateCode = toNerisStateCode(String(next[stateKey] ?? ""));
-  if (stateCode) next[stateKey] = stateCode;
+  const stateCode = toUsAddressStateCode(String(next[stateKey] ?? ""));
+  if (stateCode) {
+    next[stateKey] = stateCode;
+  } else if (text(next[stateKey])) {
+    // Drop international / street-suffix codes (e.g. ST from "Main St") for US addresses.
+    next[stateKey] = "";
+  }
   next[addressKey] = composeAddressLine(
     String(next[streetKey] ?? ""),
     String(next[cityKey] ?? ""),
     String(next[stateKey] ?? ""),
     String(next[zipKey] ?? ""),
   );
-  const incidentState = toNerisStateCode(next.incident_location_state ?? "");
+  const incidentState = toUsAddressStateCode(next.incident_location_state ?? "");
   if (incidentState) next.location_state = incidentState;
   if (text(next.incident_location_zip)) {
     next.location_postal_code = text(next.incident_location_zip);
@@ -447,10 +452,8 @@ function timeSortKey(value: string): string {
   return "";
 }
 
-/** Incident clear time, then the latest Resources clear time, then Incident Times unit clear time. */
+/** Latest Resources clear time, then Incident Times clear, then unit clear. */
 export function callClearedValue(formValues: Record<string, string>): string {
-  const incidentClear = text(formValues.incident_time_clear) || text(formValues.time_incident_clear);
-  if (incidentClear) return incidentClear;
   const resourceClears: string[] = [];
   const raw = formValues.resource_units_json ?? "";
   if (text(raw)) {
@@ -461,7 +464,8 @@ export function callClearedValue(formValues: Record<string, string>): string {
           if (!unit || typeof unit !== "object") continue;
           const row = unit as Record<string, unknown>;
           if (row.isCanceledEnroute === true) continue;
-          const clear = text(row.clearTime);
+          const clear =
+            text(row.clearTime) || text(row.clear) || text(row.unitClearTime);
           if (clear) resourceClears.push(clear);
         }
       }
@@ -470,8 +474,16 @@ export function callClearedValue(formValues: Record<string, string>): string {
     }
   }
   if (resourceClears.length > 0) {
-    return resourceClears.slice().sort((left, right) => timeSortKey(left).localeCompare(timeSortKey(right))).at(-1) ?? "";
+    return (
+      resourceClears
+        .slice()
+        .sort((left, right) => timeSortKey(left).localeCompare(timeSortKey(right)))
+        .at(-1) ?? ""
+    );
   }
+  const incidentClear =
+    text(formValues.incident_time_clear) || text(formValues.time_incident_clear);
+  if (incidentClear) return incidentClear;
   return text(formValues.incident_time_unit_clear);
 }
 

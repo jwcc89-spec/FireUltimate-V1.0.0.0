@@ -86,6 +86,12 @@ export interface GeocodeResult {
   longitude: number;
   matchedAddress: string;
   source: string;
+  /** City from Census addressComponents when present. */
+  city?: string;
+  /** Two-letter state from Census addressComponents when present. */
+  state?: string;
+  /** ZIP from Census addressComponents when present. */
+  zip?: string;
 }
 
 export interface DistrictMatch {

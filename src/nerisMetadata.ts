@@ -1330,6 +1330,26 @@ export function toNerisStateCode(value: string): string {
   return "";
 }
 
+/**
+ * US states and territories only (for address peeling).
+ * NERIS also lists international codes such as ST; those must not be taken from
+ * street suffixes like "Main St".
+ */
+const US_ADDRESS_STATE_CODES = new Set([
+  ...Object.values(NERIS_STATE_NAMES),
+  "DC",
+  "PR",
+  "GU",
+  "VI",
+  "AS",
+  "MP",
+]);
+
+export function toUsAddressStateCode(value: string): string {
+  const code = toNerisStateCode(value);
+  return code && US_ADDRESS_STATE_CODES.has(code) ? code : "";
+}
+
 const NERIS_SECTION_NOTE_IDS: NerisSectionId[] = [
   "location",
   "incidentTimes",

@@ -146,10 +146,21 @@ export async function censusGeocode(address, fetchImpl = fetch) {
   if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
     throw new PublicError("No map point was found for that address. Pick the district by hand.");
   }
+  const components = match?.addressComponents ?? {};
+  const cityRaw = String(components.city ?? "").trim();
+  const stateRaw = String(components.state ?? "").trim().toUpperCase();
+  const zipRaw = String(components.zip ?? "").trim();
+  const city =
+    cityRaw && cityRaw === cityRaw.toUpperCase()
+      ? cityRaw.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+      : cityRaw;
   return {
     longitude: round6(longitude),
     latitude: round6(latitude),
     matchedAddress: String(match.matchedAddress ?? query),
     source: "census",
+    city,
+    state: /^[A-Z]{2}$/.test(stateRaw) ? stateRaw : "",
+    zip: /^\d{5}(?:-\d{4})?$/.test(zipRaw) ? zipRaw : "",
   };
 }
