@@ -6,3 +6,4 @@ Finished history moved out of `ACTIVE_CONTEXT.md`. Do not append full stage logs
 - 2026-12-12: Plan and all layout decisions recorded (canvas 'Decisions').
 - Stage 1 (commit 53c7cd3): `neris-ehr-open` body class hides main menu/top bar, EMS-style pinned header with all buttons + Close, RequiredFields toggle. Passed cifpdil click check.
 - Stage 2 (commit 3f76834): `src/nerisFormGroups.ts` sub-section groups, header icon tabs with red counts/green checks, pinned `ems-ehr-subnav` with scroll-spy and filled/total, Previous/Save/Next pager. Passed cifpdil click check.
+- Stage 3 (2026-12-13): EMS cards/dots/inputs/special sections; click-check follow-ups (Colli search, Ct≠CT, Person Same as Incident, MVC clear time, Census). Passed staging. Tip merge `f3d97ae`. Ambulance unit-type-after-select parked.
