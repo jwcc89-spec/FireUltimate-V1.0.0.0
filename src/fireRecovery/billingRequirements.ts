@@ -289,6 +289,88 @@ export function composeAddressLine(street: string, city: string, state: string, 
   return [text(street), text(city), stateZip].filter(Boolean).join(", ");
 }
 
+/**
+ * Street suffixes that must not be peeled as US state codes.
+ * CT (Court) collides with Connecticut; ST (Street) was already blocked as non-US.
+ */
+const ADDRESS_STREET_SUFFIXES = new Set([
+  "ST",
+  "STR",
+  "STREET",
+  "CT",
+  "COURT",
+  "AVE",
+  "AV",
+  "AVENUE",
+  "RD",
+  "ROAD",
+  "DR",
+  "DRIVE",
+  "LN",
+  "LANE",
+  "PL",
+  "PLACE",
+  "BLVD",
+  "BOULEVARD",
+  "WAY",
+  "WY",
+  "CIR",
+  "CIRCLE",
+  "TER",
+  "TERR",
+  "TERRACE",
+  "HWY",
+  "HIGHWAY",
+  "PKWY",
+  "PARKWAY",
+  "ALY",
+  "ALLEY",
+  "SQ",
+  "SQUARE",
+  "TRL",
+  "TRAIL",
+  "PASS",
+  "PATH",
+  "PIKE",
+  "ROW",
+  "EXT",
+  "EXPY",
+  "EXPRESSWAY",
+  "FWY",
+  "FREEWAY",
+  "TPKE",
+  "TURNPIKE",
+  "CV",
+  "COVE",
+  "PT",
+  "POINT",
+  "RUN",
+  "LOOP",
+  "XING",
+  "CROSSING",
+  "WALK",
+]);
+
+function normalizeAddressToken(value: string): string {
+  return String(value ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\./g, "");
+}
+
+function isAddressStreetSuffix(value: string): boolean {
+  return ADDRESS_STREET_SUFFIXES.has(normalizeAddressToken(value));
+}
+
+/** True when state matches the street's last token and that token is a street suffix (e.g. Ct → CT). */
+export function stateLooksLikeStreetSuffix(street: string, state: string): boolean {
+  const stateCode = toUsAddressStateCode(state);
+  if (!stateCode) return false;
+  const last = text(street).split(/\s+/).filter(Boolean).at(-1) ?? "";
+  if (!isAddressStreetSuffix(last)) return false;
+  return toUsAddressStateCode(last) === stateCode;
+}
+
 function peelStateAndZip(value: string): { before: string; state: string; zip: string } {
   const zip = value.match(/\b\d{5}(?:-\d{4})?\b/)?.[0] ?? "";
   const withoutZip = zip ? value.replace(zip, " ").replace(/\s+/g, " ").trim() : value.trim();
@@ -296,9 +378,13 @@ function peelStateAndZip(value: string): { before: string; state: string; zip: s
   for (let count = Math.min(3, words.length); count >= 1; count -= 1) {
     const candidate = words.slice(-count).join(" ");
     const state = toUsAddressStateCode(candidate);
-    if (state) {
-      return { before: words.slice(0, -count).join(" "), state, zip };
+    if (!state) continue;
+    // "1401 Navaho Ct" has no ZIP — CT is Court, not Connecticut.
+    // "Hartford CT 06103" has a ZIP — CT is the state.
+    if (isAddressStreetSuffix(candidate) && !zip && words.length > count) {
+      continue;
     }
+    return { before: words.slice(0, -count).join(" "), state, zip };
   }
   return { before: withoutZip, state: "", zip };
 }
@@ -360,10 +446,10 @@ export function ensureStructuredLocations(values: Record<string, string>): Recor
     next[zipKey] = split.zip;
   }
   const stateCode = toUsAddressStateCode(String(next[stateKey] ?? ""));
-  if (stateCode) {
+  if (stateCode && !stateLooksLikeStreetSuffix(String(next[streetKey] ?? ""), stateCode)) {
     next[stateKey] = stateCode;
   } else if (text(next[stateKey])) {
-    // Drop international / street-suffix codes (e.g. ST from "Main St") for US addresses.
+    // Drop international codes and street-suffix false states (St → ST, Ct → CT).
     next[stateKey] = "";
   }
   next[addressKey] = composeAddressLine(
