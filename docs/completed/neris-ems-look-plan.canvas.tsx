@@ -112,7 +112,7 @@ const stages: StageDef[] = [
         who: "Me.", done: "Inputs match EMS; Admin Functions dropdowns look unchanged." },
       { n: "3.4", title: "Special sections fit the new look", status: "Done", problem: "Resources unit cards, Person/Owner, Motor Vehicle Collision, Emerging Hazards and Risk Reduction have their own layouts.",
         why: "They must look consistent and keep working.",
-        fix: "Cards for special sections plus Stage 3 polish and click-check fixes (Dec 13): bottom required list removed; MVC clear time; Census city/ZIP; street-suffix state peel (St/Ct) for Location and Person Same as Incident; Colli search keeps leaf labels. Ambulance unit-type after select parked. Passed staging click-check December 13, 2026.",
+        fix: "Cards for special sections plus Stage 3 polish and click-check fixes (Dec 13): bottom required list removed; MVC clear time; Census city/ZIP; street-suffix state peel (St/Ct) for Location and Person Same as Incident; Colli search keeps leaf labels. Ambulance unit-type after select later resolved itself (closed Dec 13). Passed staging click-check December 13, 2026.",
         who: "Me.", done: "Each of these sections adds, edits and deletes items exactly as before; click-check items above pass." },
     ],
   },
@@ -333,14 +333,17 @@ function Parked() {
   return (
     <Stack gap={14}>
       <H2>Parked & future</H2>
+      <Callout tone="success" title="Plan complete">
+        Stages 1–7.10 passed on kankakee staging (December 13, 2026). The Ambulance unit-type-after-select issue resolved itself and is closed. Remaining out-of-scope items moved to the backlog integration plan.
+      </Callout>
       <Table
-        headers={["Item", "Why parked"]}
+        headers={["Item", "Outcome"]}
         rows={[
-          ["NERIS report queue (list) in EMS style", "Out of scope (form only, decided Dec 12, 2026)."],
-          ["Fire Recovery incident detail page", "Out of scope."],
-          ["NERIS export detail page", "Out of scope."],
-          ["Shared report-frame component for EMS and NERIS", "Decided to reuse EMS styles without changing EMS code. Revisit if both keep growing."],
-          ["Resources: Ambulance unit type after select", "Dropdown shows Ambulance 1 (ALS_AMB) but Unit Type field stays empty after select; engines work. Parked Dec 13, 2026 for a focused follow-up agent."],
+          ["Resources: Ambulance unit type after select", "Closed December 13, 2026 — operator confirmed it resolved itself on staging."],
+          ["NERIS report queue (list) in EMS style", "Moved to backlog integration plan (out of scope for this form-only plan)."],
+          ["Fire Recovery incident detail page", "Moved to backlog integration plan."],
+          ["NERIS export detail page", "Moved to backlog integration plan."],
+          ["Shared report-frame component for EMS and NERIS", "Moved to backlog integration plan."],
         ]}
         striped
       />
@@ -357,7 +360,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (America/Chicago) · Branch feature/ui-changes-NEMSIS · Stages 1–7.10 passed staging click-check December 13 · Next: none on this plan (Ambulance unit-type after select parked)</Text>
+        <Text size="small" tone="tertiary">Completed December 13, 2026 (America/Chicago) · Branch feature/ui-changes-NEMSIS · Stages 1–7.10 passed staging · Archived to docs/completed · Ambulance unit-type closed (resolved itself)</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
