@@ -141,8 +141,8 @@ const stages: StageDef[] = [
         why: "Users need to know their work is saved.",
         fix: "EMS indicator: 'Unsaved changes…', 'Saving…', 'All changes saved HH:MM' (24-hour), 'Not saved · Retry'. Save before switching tabs, Close, Validate, Validate/Export, Export and Print, and when the browser tab closes. A conflict still opens today's 'This report was not saved' pop-up. Built December 13, 2026: the header indicator shows the four states in 24-hour time; tabs, Previous, Print, Export, Close and the back button save first; closing the browser tab sends a last save and asks before leaving while changes are unsaved. Passed kankakee staging click-check December 13, 2026.",
         who: "Me.", done: "Closing right after typing keeps the change; two people editing still get the conflict pop-up." },
-      { n: "5.3", title: "Remove the Save button", status: "Updated", problem: "Save is no longer needed once autosave works.",
-        why: "EMS has no Save button.", fix: "Remove it after 5.1 and 5.2 pass on staging (decided December 12, 2026). Built December 13, 2026: the bottom row is now Previous / Next only. A report that is off the NERIS list is no longer blocked from autosave; the first change puts it back, and the notice now says 'Making a change puts it back.' Waiting for the staging click-check.",
+      { n: "5.3", title: "Remove the Save button", status: "Done", problem: "Save is no longer needed once autosave works.",
+        why: "EMS has no Save button.", fix: "Remove it after 5.1 and 5.2 pass on staging (decided December 12, 2026). Built December 13, 2026: the bottom row is now Previous / Next only. A report that is off the NERIS list is no longer blocked from autosave; the first change puts it back, and the notice now says 'Making a change puts it back.' Passed kankakee staging click-check December 13, 2026.",
         who: "Me.", done: "No Save button; nothing is lost." },
     ],
   },
@@ -150,11 +150,52 @@ const stages: StageDef[] = [
     id: "6", name: "Stage 6 — Final checks",
     summary: "Make sure nothing the NERIS report already did was lost.",
     steps: [
-      { n: "6.1", title: "Full NERIS click-through on staging", status: "Next",
+      { n: "6.1", title: "Full NERIS click-through on staging", status: "Done",
         problem: "The form file is large and has many show/hide rules.",
         why: "A restyle must not change what is exported to NERIS.",
-        fix: "Walk a test incident through every tab: fill, Validate, Print, confirm the print summary still lists every filled value, unlock, and check change history. Run npm run lint, npm run build and npm test on every stage.",
+        fix: "Walk a test incident through every tab: fill, Validate, Print, confirm the print summary still lists every filled value, unlock, and check change history. Run npm run lint, npm run build and npm test on every stage. Walked December 13, 2026 on kankakee staging: earlier checks pass; seven findings became Stage 7.",
         who: "You on cifpdil staging, with my checklist.", done: "Every item on the checklist passes." },
+    ],
+  },
+  {
+    id: "7", name: "Stage 7 — Click-check findings from Stage 6",
+    summary: "Fixes and small additions from the December 13 full click-through. Built in one batch at your request; one click check covers all of them.",
+    steps: [
+      { n: "7.1", title: "Incident Times come from the CAD email, on one row", status: "New",
+        problem: "Every Incident Time showed 15:30:13 (for example 26-00007573 was created 11:03:30).",
+        why: "The CAD parser saves '2026-12-13 11:03:30' with a space; the default-value code only read a 'T' between date and time and fell back to a made-up 15:30:13 on today's date.",
+        fix: "Read both formats in src/nerisMetadata.ts; with no CAD time the boxes stay blank instead of 15:30:13. Drafts already saved with 15:30:13 take the CAD time when opened (onset date and time too when onset was 00:00:00). Call Created, Call Answered and Call Arrival sit on one row. Unit test src/nerisDefaultTimes.test.ts. Built December 13, 2026.",
+        who: "Me.", done: "26-00007573 shows 11:03:30 in all three call times, on one row." },
+      { n: "7.2", title: "Adding a unit as a regular user", status: "New",
+        problem: "Adam Heid (regular user) got 'You do not have permission to do that' after adding a unit.",
+        why: "Adding a unit also copies the unit list to the incident record, and changing the incident needs 'Create or edit an incident by hand' (admin by default).",
+        fix: "You chose to skip that copy when the user lacks the permission (same for the incident/dispatch ID copy). The unit still saves in the NERIS report. No permission rules changed. Built December 13, 2026.",
+        who: "Me.", done: "A regular user adds a unit with no pop-up and the unit stays after reload." },
+      { n: "7.3", title: "00:00:00 is a grey placeholder", status: "New",
+        problem: "Time boxes showed 00:00:00 as typed text, so you had to delete it first.",
+        why: "Faster data entry.",
+        fix: "Every NERIS time box (Incident Times, onset time, all Resources unit times) shows an empty box with a grey 00:00:00 placeholder when the time is 00:00:00 or blank. Stored values do not change; 24-hour entry unchanged. Built December 13, 2026.",
+        who: "Me.", done: "Clicking Enroute gives an empty box; typing 1105 becomes 11:05:00." },
+      { n: "7.4", title: "No white space at the bottom of dropdowns", status: "New",
+        problem: "Dropdown panels had a large blank area under the list.",
+        why: "The panel was a fixed 480 px tall while the list inside stopped at 320 px.",
+        fix: "Panels now shrink to their list and cap at 480 px; the list scrolls inside. This is the shared dropdown, so it applies app-wide (EMS, Admin Functions, Maintenance too). Built December 13, 2026.",
+        who: "Me.", done: "Open Suppression appliance(s): the list ends at the panel bottom, and long lists still scroll." },
+      { n: "7.5", title: "Magnifying glass next to Incident ZIP", status: "New",
+        problem: "No way to fill city, state, country and county from the street and ZIP.",
+        why: "Faster, more accurate location entry.",
+        fix: "Button next to Location → Incident Location → ZIP. It looks up street + ZIP with the US Census service and fills city, state, country (US) and county (for example 'Kankakee County'). The maps lookup gained an optional county flag; other map lookups are unchanged. Built December 13, 2026.",
+        who: "Me.", done: "Street + ZIP, click the glass: city, state, country and county fill in." },
+      { n: "7.6", title: "Populate from schedule", status: "New",
+        problem: "Personnel had to be added one by one on each unit.",
+        why: "The schedule already says who is on each unit.",
+        fix: "'Populate from schedule' to the left of Add Personnel. It reads the shift covering the unit's dispatch time (then Call Created time, then now) with the same schedule logic as EMS Fill from Schedule, and adds those people. People already on another unit, or not in the personnel list, are skipped and named in a note. New read-only route GET /api/neris/schedule-crew (department-scoped, open to signed-in members like the schedule itself). Built December 13, 2026.",
+        who: "Me.", done: "Engine 1 fills with the crew on today's schedule." },
+      { n: "7.7", title: "Stage 7 click check on kankakee staging", status: "Next",
+        problem: "Stage 7 is built but not yet checked on staging.",
+        why: "One click check covers 7.1–7.6.",
+        fix: "Follow the click-check list given in chat on December 13, 2026.",
+        who: "You on kankakee staging.", done: "Every item passes." },
     ],
   },
 ];
@@ -183,6 +224,8 @@ const decided: string[][] = [
   ["Dec 13, 2026", "GIS city/ZIP", "Same as dispatch calls Census geocode to fill missing city, state, and ZIP.", "3.4"],
   ["Dec 13, 2026", "Incident type search", "Promote single-option subgroups only for 2-segment values (location_use); keep 3-segment incident-type leaf labels after search.", "3.3 / 3.4"],
   ["Dec 13, 2026", "Street suffix Ct", "Do not peel Ct/Court as Connecticut unless a ZIP is present; Census state wins over a suffix false state.", "3.4"],
+  ["Dec 13, 2026", "Unit add permission", "Regular users: skip the incident Assigned Units / ID copy instead of changing permissions; the NERIS draft keeps the units.", "7.2"],
+  ["Dec 13, 2026", "Stage 7 delivery", "Build all Stage 7 items in one sweep with one click check.", "Stage 7"],
   ["Dec 13, 2026", "Admin tab delivery", "Admin tab hosts Change History, Submitted vs Retrieved, Get Incident test response, and Required Field Matrix; Fix issues jumps to first missing group.", "4.1"],
 ];
 
@@ -255,7 +298,7 @@ function Safety() {
       <Table
         headers={["Rule", "What it means"]}
         rows={[
-          ["Look, not data", "No Prisma schema changes, no migrations, no auth or permission changes."],
+          ["Look, not data", "No Prisma schema changes, no migrations, no auth or permission changes. Stage 7 adds one read-only, department-scoped schedule route and an optional county flag on the maps lookup; no permission rules changed."],
           ["NERIS export unchanged", "The payload sent to NERIS, validation and required-field rules must not change. Only how the form looks and how often it saves."],
           ["Same save path", "Autosave uses the existing server save and its conflict check. A newer save by someone else is never overwritten."],
           ["Locked stays locked", "No autosave on In Review or Exported reports."],
@@ -292,14 +335,14 @@ function Parked() {
 
 export default function Plan() {
   const theme = useHostTheme();
-  const tabs = ["Start here", "Findings", "Stage 0", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Decisions", "Data safety", "Parked & future"] as const;
+  const tabs = ["Start here", "Findings", "Stage 0", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Stage 7", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
-  const [tab, setTab] = useState<T>("Stage 6");
+  const [tab, setTab] = useState<T>("Stage 7");
   const st = stages.find((s) => `Stage ${s.id}` === tab);
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (America/Chicago) · Branch feature/ui-changes-NEMSIS · Stages 1–5.2 passed staging click-check · Stage 5.3 on staging, operator click-check in progress · Next: Stage 6.1 (operator) · Ambulance unit-type after select parked</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (America/Chicago) · Branch feature/ui-changes-NEMSIS · Stages 1–6 passed staging click-check · Stage 7 (click-check findings) built in one batch · Next: Step 7.7 Stage 7 click check (operator) · Ambulance unit-type after select parked</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
@@ -320,6 +363,7 @@ export default function Plan() {
               ["4 — Admin tab", "Change history and admin tools", "4.1"],
               ["5 — Autosave", "Save on its own, save indicator", "5.1–5.3"],
               ["6 — Final checks", "Full staging click-through", "6.1"],
+              ["7 — Click-check findings", "CAD times, permission pop-up, placeholders, dropdown space, ZIP lookup, schedule crew", "7.1–7.7"],
             ]}
           />
           <Text tone="secondary">Each stage is merged into submenu/neris-golive-cifpd and click-checked on cifpdil staging before the next starts.</Text>

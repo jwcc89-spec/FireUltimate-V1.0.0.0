@@ -124,13 +124,22 @@ export function pointInGeofences(latitude, longitude, rows) {
 /**
  * US Census one-line address lookup. Free, no key, and the coordinates may be stored.
  * fetchImpl is injectable so tests do not call the network.
+ * `county: true` asks the slower geographies service so the county name comes back too.
  */
-export async function censusGeocode(address, fetchImpl = fetch) {
+export async function censusGeocode(address, fetchImpl = fetch, { county: withCounty = false } = {}) {
   const query = String(address ?? "").trim();
   if (query.length < 5) throw new PublicError("Enter a street address to look up.");
-  const url = new URL("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress");
+  const url = new URL(
+    withCounty
+      ? "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
+      : "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress",
+  );
   url.searchParams.set("address", query);
   url.searchParams.set("benchmark", "Public_AR_Current");
+  if (withCounty) {
+    url.searchParams.set("vintage", "Current_Current");
+    url.searchParams.set("layers", "Counties");
+  }
   url.searchParams.set("format", "json");
   let response;
   try {
@@ -162,5 +171,6 @@ export async function censusGeocode(address, fetchImpl = fetch) {
     city,
     state: /^[A-Z]{2}$/.test(stateRaw) ? stateRaw : "",
     zip: /^\d{5}(?:-\d{4})?$/.test(zipRaw) ? zipRaw : "",
+    ...(withCounty ? { county: String(match?.geographies?.Counties?.[0]?.NAME ?? "").trim() } : {}),
   };
 }

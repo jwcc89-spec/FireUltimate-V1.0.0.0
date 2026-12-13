@@ -83,14 +83,11 @@ export function NerisFlatMultiOptionSelect({
     const spaceAbove = rect.top - 12;
     const openAbove = spaceBelow < 280 && spaceAbove > spaceBelow;
     const maxPanelHeight = openAbove ? Math.min(480, spaceAbove) : Math.min(480, Math.max(320, spaceBelow));
-    const minPanelHeight = 280;
     setPanelStyle({
       position: "fixed",
       ...(openAbove ? { top: "auto", bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4, bottom: "auto" }),
       left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8)),
       width: Math.max(rect.width, 280),
-      minHeight: `${Math.min(minPanelHeight, maxPanelHeight)}px`,
-      height: `${maxPanelHeight}px`,
       maxHeight: `${maxPanelHeight}px`,
       display: "flex",
       flexDirection: "column",
@@ -369,7 +366,6 @@ function singlePanelStyle(rect: DOMRect): CSSProperties {
       bottom: window.innerHeight - rect.top + 4,
       left,
       width,
-      height: `${height}px`,
       maxHeight: `${height}px`,
       display: "flex",
       flexDirection: "column",
@@ -384,7 +380,6 @@ function singlePanelStyle(rect: DOMRect): CSSProperties {
     bottom: "auto",
     left,
     width,
-    height: `${height}px`,
     maxHeight: `${height}px`,
     display: "flex",
     flexDirection: "column",

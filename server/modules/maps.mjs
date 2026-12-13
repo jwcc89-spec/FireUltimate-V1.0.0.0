@@ -584,7 +584,7 @@ export function register(app, prisma) {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const result = await censusGeocode(request.body?.address);
+      const result = await censusGeocode(request.body?.address, fetch, { county: request.body?.county === true });
       response.json({ ok: true, data: result });
     } catch (error) {
       sendError(response, error, "Could not look up that address.");

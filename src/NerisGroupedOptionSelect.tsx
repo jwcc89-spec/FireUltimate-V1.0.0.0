@@ -334,17 +334,13 @@ export function NerisGroupedOptionSelect({
       const openAbove = spaceBelow < 220 && spaceAbove > spaceBelow;
       const available = Math.max(160, openAbove ? spaceAbove : spaceBelow);
       const maxPanelHeight = Math.min(480, available);
-      const top = openAbove
-        ? Math.max(margin, rect.top - gap - maxPanelHeight)
-        : rect.bottom + gap;
       setPanelStyle({
         position: "fixed",
-        top,
+        ...(openAbove
+          ? { top: "auto", bottom: window.innerHeight - rect.top + gap }
+          : { top: rect.bottom + gap, bottom: "auto" }),
         left: Math.max(margin, rect.left),
         width: Math.max(rect.width, 280),
-        // Explicit height so the flex scroll child gets a definite size (max-height alone
-        // can leave the options list unscrollable in some browsers).
-        height: `${maxPanelHeight}px`,
         maxHeight: `${maxPanelHeight}px`,
         display: "flex",
         flexDirection: "column",

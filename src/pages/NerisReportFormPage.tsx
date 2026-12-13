@@ -31,6 +31,7 @@ import {
   History,
   Pencil,
   Radio,
+  Search,
   Settings,
   ShieldCheck,
   Sun,
@@ -67,6 +68,7 @@ import {
   NERIS_FORM_SECTIONS,
   NERIS_REQUIRED_FIELD_MATRIX,
   createDefaultNerisFormValues,
+  repairFallbackCallTimes,
   getNerisFieldsForSection,
   getNerisValueOptions,
   isFieldEffectivelyRequired,
@@ -105,6 +107,7 @@ import {
 } from "../NerisFlatSelects";
 import { NerisGroupedOptionSelect as NerisGroupedOptionSelectBase } from "../NerisGroupedOptionSelect";
 import { NerisPropertyContactPicker } from "./prevention/NerisPropertyContactPicker";
+import { useMyPermissions } from "../useMyPermissions";
 
 /** NERIS EHR always portals dropdowns so ems-ehr-group overflow does not clip them. */
 function NerisFlatMultiOptionSelect(
@@ -499,6 +502,11 @@ function NerisSaveIndicator({
   );
 }
 
+/** Show an unset 00:00:00 as the grey placeholder so typing starts from an empty box. */
+function blankMidnightTime(time: string): string {
+  return time === "00:00:00" ? "" : time;
+}
+
 function NerisReportFormPage({
   callNumber,
   role,
@@ -552,6 +560,10 @@ function NerisReportFormPage({
   narrativeBuilderEnabled = false,
   narrativeTemplates = [],
 }: NerisReportFormPageProps) {
+  const timeInputText = (value: string) => blankMidnightTime(formatResourceTimePart(value));
+  const permissionGrants = useMyPermissions();
+  // Report editors without incident-edit rights still keep units and IDs in the NERIS draft.
+  const canEditIncidentRecord = permissionGrants?.["incidents.create"] === true;
   const [narrativeBuilderModalOpen, setNarrativeBuilderModalOpen] = useState(false);
   const [narrativeBuilderSelectedId, setNarrativeBuilderSelectedId] = useState<string | null>(null);
   const [narrativeBuilderUserValues, setNarrativeBuilderUserValues] = useState<string[]>([]);
@@ -714,10 +726,15 @@ function NerisReportFormPage({
     reportStatus === "In Review" || (reportStatus === "Exported" && isAdminOrHigher(role));
   const [changeHistory, setChangeHistory] = useState<NerisReportChangeEntry[]>([]);
   const [formValues, setFormValues] = useState<NerisFormValues>(() =>
-    ensureStructuredLocations({
-      ...defaultFormValues,
-      ...(persistedDraft?.formValues ?? {}),
-    }),
+    ensureStructuredLocations(
+      repairFallbackCallTimes(
+        {
+          ...defaultFormValues,
+          ...(persistedDraft?.formValues ?? {}),
+        },
+        defaultFormValues,
+      ),
+    ),
   );
   const [incidentLocationOpen, setIncidentLocationOpen] = useState(true);
   const autoFillSeedRef = useRef<NerisFormValues>({ ...defaultFormValues });
@@ -760,6 +777,7 @@ function NerisReportFormPage({
       lastSyncedIncidentIdPair.current = syncPair;
       return;
     }
+    if (!canEditIncidentRecord) return;
     onUpdateIncidentCall(callNumber, {
       incident_internal_id: incidentInternalId,
       dispatch_internal_id: dispatchInternalId,
@@ -769,6 +787,7 @@ function NerisReportFormPage({
     lastSyncedIncidentIdPair.current = syncPair;
   }, [
     callNumber,
+    canEditIncidentRecord,
     detail?.dispatchNumber,
     detail?.dispatch_internal_id,
     detail?.incidentNumber,
@@ -1997,6 +2016,54 @@ function NerisReportFormPage({
     }
   };
 
+  const [zipLookupState, setZipLookupState] = useState<{ busy: boolean; message: string }>({
+    busy: false,
+    message: "",
+  });
+  const lookupIncidentLocationFromZip = async () => {
+    const street = String(formValues.incident_location_street ?? "").trim();
+    const zip = String(formValues.incident_location_zip ?? "").trim();
+    if (!street || !zip) {
+      setZipLookupState({ busy: false, message: "Enter the street and ZIP first." });
+      return;
+    }
+    setZipLookupState({ busy: true, message: "" });
+    try {
+      const found = await geocodeAddress(`${street}, ${zip}`, { county: true });
+      const foundCity = String(found.city ?? "").trim();
+      const foundState = toUsAddressStateCode(String(found.state ?? ""));
+      const foundZip = String(found.zip ?? "").trim();
+      const foundCounty = String(found.county ?? "").trim();
+      markNerisFormDirty();
+      setFormValues((previous) => {
+        const city = foundCity || String(previous.incident_location_city ?? "").trim();
+        const state = foundState || toUsAddressStateCode(String(previous.incident_location_state ?? ""));
+        const nextZip = String(previous.incident_location_zip ?? "").trim() || foundZip;
+        const nextStreet = String(previous.incident_location_street ?? "").trim();
+        return {
+          ...previous,
+          incident_location_city: city,
+          incident_location_state: state,
+          incident_location_zip: nextZip,
+          incident_location_address: composeAddressLine(nextStreet, city, state, nextZip),
+          location_state: state || String(previous.location_state ?? ""),
+          location_postal_code: nextZip || String(previous.location_postal_code ?? ""),
+          location_country: "US",
+          location_county: foundCounty || String(previous.location_county ?? ""),
+        };
+      });
+      setZipLookupState({ busy: false, message: "" });
+    } catch (error) {
+      setZipLookupState({
+        busy: false,
+        message:
+          error instanceof Error && /No map point/.test(error.message)
+            ? "No match for that street and ZIP. Fill the fields by hand."
+            : "The address lookup is unavailable. Fill the fields by hand.",
+      });
+    }
+  };
+
   const updateFieldValue = (fieldId: string, value: string) => {
     userEditedReportRef.current = true;
     const sanitizedValue =
@@ -2602,6 +2669,7 @@ function NerisReportFormPage({
   };
 
   const syncResourceUnitsToIncident = (unitIds: string[]) => {
+    if (!canEditIncidentRecord) return;
     const next = dedupeAndCleanStrings(unitIds).filter((id) => id.length > 0);
     onUpdateIncidentCall(callNumber, { assignedUnits: next.join(", ") });
   };
@@ -2776,6 +2844,90 @@ function NerisReportFormPage({
 
   const closeResourcePersonnelModal = () => {
     setActiveResourcePersonnelUnitId(null);
+  };
+
+  const [schedulePopulateState, setSchedulePopulateState] = useState<
+    Record<string, { busy: boolean; message: string }>
+  >({});
+  const populateResourcePersonnelFromSchedule = async (unitEntryId: string) => {
+    const entry = resourceUnits.find((unit) => unit.id === unitEntryId);
+    if (!entry?.unitId.trim()) return;
+    const setState = (busy: boolean, message: string) =>
+      setSchedulePopulateState((previous) => ({ ...previous, [unitEntryId]: { busy, message } }));
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const nowLocal = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(
+      now.getHours(),
+    )}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const at =
+      toResourceDateTimeInputValue(entry.dispatchTime, resourceFallbackDate) ||
+      toResourceDateTimeInputValue(formValues.incident_time_call_create ?? "", resourceFallbackDate) ||
+      nowLocal;
+    setState(true, "");
+    try {
+      const response = await fetch(
+        `/api/neris/schedule-crew?${new URLSearchParams({ unit: entry.unitId.trim(), at }).toString()}`,
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+        data?: { found?: boolean; people?: Array<{ name?: string }> };
+      } | null;
+      if (!response.ok || !payload?.ok) {
+        setState(false, payload?.message || "Could not read the schedule.");
+        return;
+      }
+      const names = (payload.data?.people ?? [])
+        .map((person) => String(person?.name ?? "").trim())
+        .filter(Boolean);
+      if (!payload.data?.found || names.length === 0) {
+        setState(false, `No one is scheduled on ${entry.unitId} for that shift.`);
+        return;
+      }
+      const onOtherUnits = new Set<string>();
+      resourceUnits.forEach((unit) => {
+        if (unit.id === unitEntryId) return;
+        unit.personnel
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean)
+          .forEach((value) => onOtherUnits.add(value));
+      });
+      const current = entry.personnel
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const next = [...current];
+      const notMatched: string[] = [];
+      const elsewhere: string[] = [];
+      for (const name of names) {
+        const key = name.toLowerCase();
+        const option = effectivePersonnelOptions.find(
+          (candidate) =>
+            candidate.label.trim().toLowerCase() === key || candidate.value.trim().toLowerCase() === key,
+        );
+        if (!option) {
+          notMatched.push(name);
+        } else if (onOtherUnits.has(option.value)) {
+          elsewhere.push(name);
+        } else if (!next.includes(option.value)) {
+          next.push(option.value);
+        }
+      }
+      if (next.length !== current.length) {
+        updateResourceUnitField(unitEntryId, "personnel", next.join(","));
+      }
+      const notes = [
+        notMatched.length ? `Not in the personnel list: ${notMatched.join(", ")}.` : "",
+        elsewhere.length ? `Already on another unit: ${elsewhere.join(", ")}.` : "",
+        next.length === current.length && !notMatched.length && !elsewhere.length
+          ? "Everyone scheduled is already listed."
+          : "",
+      ].filter(Boolean);
+      setState(false, notes.join(" "));
+    } catch {
+      setState(false, "Could not read the schedule.");
+    }
   };
 
   const removeResourcePersonnel = (unitEntryId: string, personnelValue: string) => {
@@ -5575,7 +5727,7 @@ function NerisReportFormPage({
               const currentTimePart =
                 incidentTimeDraft?.key === timeDraftKey
                   ? incidentTimeDraft.value
-                  : formatResourceTimePart(value);
+                  : timeInputText(value);
 
               return (
                 <span className="neris-resource-datetime-inputs">
@@ -5596,12 +5748,12 @@ function NerisReportFormPage({
                   <input
                     type="text"
                     inputMode="numeric"
-                    placeholder="HH:mm:ss (24h)"
+                    placeholder="00:00:00"
                     value={currentTimePart}
                     onFocus={() =>
                       setIncidentTimeDraft({
                         key: timeDraftKey,
-                        value: formatResourceTimePart(value),
+                        value: timeInputText(value),
                       })
                     }
                     onChange={(e) =>
@@ -5615,7 +5767,7 @@ function NerisReportFormPage({
                       const raw =
                         incidentTimeDraft?.key === timeDraftKey
                           ? incidentTimeDraft.value
-                          : formatResourceTimePart(value);
+                          : timeInputText(value);
                       const normalized = parseTimeInput24h(raw);
                       updateFieldValue(
                         field.id,
@@ -5631,19 +5783,21 @@ function NerisReportFormPage({
             if (isIncidentOnsetTimeField) {
               const timeDraftKey = `core:${field.id}`;
               const shown =
-                incidentTimeDraft?.key === timeDraftKey ? incidentTimeDraft.value : value;
+                incidentTimeDraft?.key === timeDraftKey
+                  ? incidentTimeDraft.value
+                  : blankMidnightTime(value);
               return (
                 <input
                   id={inputId}
                   type="text"
                   inputMode="numeric"
-                  placeholder="HH:mm:ss (24h)"
+                  placeholder="00:00:00"
                   readOnly={isReadonlyField}
                   value={shown}
                   onFocus={() =>
                     setIncidentTimeDraft({
                       key: timeDraftKey,
-                      value,
+                      value: blankMidnightTime(value),
                     })
                   }
                   onChange={(event) =>
@@ -5662,7 +5816,7 @@ function NerisReportFormPage({
                 />
               );
             }
-            return (
+            const genericInput = (
           <input
             id={inputId}
             className={isLocationSummary ? "neris-location-locked" : undefined}
@@ -5682,6 +5836,27 @@ function NerisReportFormPage({
               updateFieldValue(field.id, event.target.value);
             }}
           />
+            );
+            if (field.id !== "incident_location_zip") return genericInput;
+            return (
+              <>
+                <span className="neris-zip-lookup-row">
+                  {genericInput}
+                  <button
+                    type="button"
+                    className="neris-zip-lookup-button"
+                    title="Look up city, state, country and county from the street and ZIP"
+                    aria-label="Look up city, state, country and county from the street and ZIP"
+                    disabled={!canEdit || zipLookupState.busy}
+                    onClick={() => void lookupIncidentLocationFromZip()}
+                  >
+                    <Search size={16} aria-hidden="true" />
+                  </button>
+                </span>
+                {zipLookupState.message ? (
+                  <small className="field-error">{zipLookupState.message}</small>
+                ) : null}
+              </>
             );
           })()
         ) : null}
@@ -7864,16 +8039,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:dispatchTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.dispatchTime)
+                                            : timeInputText(unitEntry.dispatchTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:dispatchTime`,
-                                            value: formatResourceTimePart(unitEntry.dispatchTime),
+                                            value: timeInputText(unitEntry.dispatchTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -7887,7 +8062,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:dispatchTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.dispatchTime);
+                                              : timeInputText(unitEntry.dispatchTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -7953,16 +8128,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:enrouteTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.enrouteTime)
+                                            : timeInputText(unitEntry.enrouteTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:enrouteTime`,
-                                            value: formatResourceTimePart(unitEntry.enrouteTime),
+                                            value: timeInputText(unitEntry.enrouteTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -7976,7 +8151,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:enrouteTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.enrouteTime);
+                                              : timeInputText(unitEntry.enrouteTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -8042,16 +8217,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:stagedTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.stagedTime)
+                                            : timeInputText(unitEntry.stagedTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:stagedTime`,
-                                            value: formatResourceTimePart(unitEntry.stagedTime),
+                                            value: timeInputText(unitEntry.stagedTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -8065,7 +8240,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:stagedTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.stagedTime);
+                                              : timeInputText(unitEntry.stagedTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -8131,16 +8306,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:onSceneTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.onSceneTime)
+                                            : timeInputText(unitEntry.onSceneTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:onSceneTime`,
-                                            value: formatResourceTimePart(unitEntry.onSceneTime),
+                                            value: timeInputText(unitEntry.onSceneTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -8154,7 +8329,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:onSceneTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.onSceneTime);
+                                              : timeInputText(unitEntry.onSceneTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -8220,16 +8395,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:returningTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.returningTime)
+                                            : timeInputText(unitEntry.returningTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:returningTime`,
-                                            value: formatResourceTimePart(unitEntry.returningTime),
+                                            value: timeInputText(unitEntry.returningTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -8243,7 +8418,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:returningTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.returningTime);
+                                              : timeInputText(unitEntry.returningTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -8309,16 +8484,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:canceledTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.canceledTime)
+                                            : timeInputText(unitEntry.canceledTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:canceledTime`,
-                                            value: formatResourceTimePart(unitEntry.canceledTime),
+                                            value: timeInputText(unitEntry.canceledTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -8332,7 +8507,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:canceledTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.canceledTime);
+                                              : timeInputText(unitEntry.canceledTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -8398,16 +8573,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:clearTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.clearTime)
+                                            : timeInputText(unitEntry.clearTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:clearTime`,
-                                            value: formatResourceTimePart(unitEntry.clearTime),
+                                            value: timeInputText(unitEntry.clearTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -8421,7 +8596,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:clearTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.clearTime);
+                                              : timeInputText(unitEntry.clearTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -8464,14 +8639,31 @@ function NerisReportFormPage({
                             <section className="neris-resource-personnel-panel">
                               <div className="neris-resource-personnel-header-row">
                                 <h4>Personnel</h4>
-                                <button
-                                  type="button"
-                                  className="link-button"
-                                  onClick={() => openResourcePersonnelModal(unitEntry.id)}
-                                >
-                                  Add Personnel
-                                </button>
+                                <span className="neris-resource-personnel-header-actions">
+                                  <button
+                                    type="button"
+                                    className="link-button"
+                                    disabled={schedulePopulateState[unitEntry.id]?.busy}
+                                    onClick={() => void populateResourcePersonnelFromSchedule(unitEntry.id)}
+                                  >
+                                    {schedulePopulateState[unitEntry.id]?.busy
+                                      ? "Reading schedule..."
+                                      : "Populate from schedule"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="link-button"
+                                    onClick={() => openResourcePersonnelModal(unitEntry.id)}
+                                  >
+                                    Add Personnel
+                                  </button>
+                                </span>
                               </div>
+                              {schedulePopulateState[unitEntry.id]?.message ? (
+                                <small className="field-hint">
+                                  {schedulePopulateState[unitEntry.id]?.message}
+                                </small>
+                              ) : null}
                               <div className="neris-resource-personnel-table-head">
                                 <span>Name</span>
                               </div>
@@ -9054,7 +9246,11 @@ function NerisReportFormPage({
                           <GroupIcon size={16} aria-hidden="true" /> {group.label}
                         </h3>
                         <div className="ems-ehr-group-body">
-                          <div className="settings-form neris-field-grid">
+                          <div
+                            className={`settings-form neris-field-grid${
+                              currentSection.id === "incidentTimes" ? " neris-field-grid-thirds" : ""
+                            }`}
+                          >
                             {(fieldsByGroup.get(group.id) ?? []).flatMap(renderSectionFieldNodes)}
                           </div>
                         </div>
