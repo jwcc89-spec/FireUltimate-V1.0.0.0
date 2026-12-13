@@ -74,6 +74,7 @@ import {
   composeAddressLine,
   ensureStructuredLocations,
   incidentLocationParts,
+  personOwnerAddressFromIncidentValues,
   splitAddressLine,
   stateLooksLikeStreetSuffix,
   isFireRecoveryBillable,
@@ -812,77 +813,54 @@ function NerisReportFormPage({
     address: PersonOwnerAddress;
   };
 
-  const parseIncidentLocationAddressToPersonAddress = (
-    rawIncidentLocationAddress: string,
-  ): PersonOwnerAddress => {
-    const incidentAddress = (rawIncidentLocationAddress ?? "").trim();
-    const empty: PersonOwnerAddress = {
-      streetHighwayName: "",
-      poBox: "",
-      apartmentNumber: "",
-      city: "",
-      state: "",
-      zipCode: "",
-    };
-    if (!incidentAddress) return empty;
+  const fillPersonAddressSameAsIncident = async () => {
+    const parsed = personOwnerAddressFromIncidentValues(formValues);
+    setPersonOwnerAddPersonDraft((prev) => ({
+      ...prev,
+      address: parsed,
+    }));
 
-    const upper = incidentAddress.toUpperCase();
-    const zipMatch = incidentAddress.match(/\b(\d{5}(?:-\d{4})?)\b/);
-    const zipCode = zipMatch?.[1] ?? "";
+    const lookupAddress =
+      composeAddressLine(
+        parsed.streetHighwayName,
+        parsed.city,
+        parsed.state,
+        parsed.zipCode,
+      ) ||
+      String(formValues.incident_location_address ?? "").trim() ||
+      String(formValues.dispatch_location_address ?? "").trim();
+    if (!lookupAddress) return;
+    if (parsed.city.trim() && parsed.state.trim() && parsed.zipCode.trim()) return;
 
-    const poBoxMatch = incidentAddress.match(
-      /\b(?:P\.?\s*O\.?\s*BOX|PO\s*BOX|POST\s*OFFICE\s*BOX)\s*([A-Z0-9-]+)\b/i,
-    );
-    const poBox = poBoxMatch?.[1] ?? "";
-
-    const apartmentMatch = incidentAddress.match(
-      /\b(?:APT|APARTMENT|UNIT|STE|SUITE)\s*([A-Z0-9-]+)\b/i,
-    );
-    const apartmentNumber = apartmentMatch?.[1] ?? "";
-
-    const stateCandidates = upper.match(/\b[A-Z]{2}\b/g) ?? [];
-    const state =
-      stateCandidates.find((code) => locationStateOptionValues.has(code)) ?? "";
-
-    // Common format: "Street, City, ST 12345"
-    const commaParts = incidentAddress
-      .split(",")
-      .map((p) => p.trim())
-      .filter((p) => p.length > 0);
-
-    const city = commaParts.length >= 3 ? commaParts[1] : "";
-    const lastPart = commaParts[commaParts.length - 1] ?? "";
-    const stateZipMatch = lastPart.match(/\b([A-Z]{2})\s*(\d{5}(?:-\d{4})?)\b/i);
-    const parsedState = stateZipMatch?.[1]?.toUpperCase() ?? "";
-    const parsedZip = stateZipMatch?.[2] ?? "";
-
-    let nextState = state;
-    let nextZip = zipCode;
-    if (!nextState && parsedState && locationStateOptionValues.has(parsedState)) {
-      nextState = parsedState;
+    try {
+      const found = await geocodeAddress(lookupAddress);
+      const foundCity = String(found.city ?? "").trim();
+      const foundState = toUsAddressStateCode(String(found.state ?? ""));
+      const foundZip = String(found.zip ?? "").trim();
+      if (!foundCity && !foundState && !foundZip) return;
+      setPersonOwnerAddPersonDraft((prev) => {
+        const street = prev.address.streetHighwayName.trim() || parsed.streetHighwayName;
+        const city = prev.address.city.trim() || foundCity;
+        const existingState = toUsAddressStateCode(prev.address.state);
+        const existingLooksLikeSuffix =
+          Boolean(existingState) && stateLooksLikeStreetSuffix(street, existingState);
+        const state =
+          foundState || (existingLooksLikeSuffix ? "" : existingState) || "";
+        const zipCode = prev.address.zipCode.trim() || foundZip;
+        return {
+          ...prev,
+          address: {
+            ...prev.address,
+            streetHighwayName: street,
+            city,
+            state,
+            zipCode,
+          },
+        };
+      });
+    } catch {
+      // Census is optional; keep the local parse.
     }
-    if (!nextZip && parsedZip) {
-      nextZip = parsedZip;
-    }
-
-    const streetBlock = commaParts[0] ?? "";
-    let streetHighwayName = streetBlock;
-    if (poBoxMatch?.[0]) {
-      streetHighwayName = streetHighwayName.replace(poBoxMatch[0], "").trim();
-    }
-    if (apartmentMatch?.[0]) {
-      streetHighwayName = streetHighwayName.replace(apartmentMatch[0], "").trim();
-    }
-    streetHighwayName = streetHighwayName.replace(/^[,\s]+|[,\s]+$/g, "").trim();
-
-    return {
-      streetHighwayName,
-      poBox,
-      apartmentNumber,
-      city,
-      state: nextState,
-      zipCode: nextZip,
-    };
   };
   const responseModeOptions = useMemo(() => getNerisValueOptions("response_mode"), []);
   const unitTypeOptions = useMemo(() => getNerisValueOptions("unit_type"), []);
@@ -8442,14 +8420,7 @@ function NerisReportFormPage({
                             type="button"
                             className="link-button"
                             onClick={() => {
-                              const source =
-                                (formValues.incident_location_address ?? "").trim() ||
-                                (formValues.dispatch_location_address ?? "").trim();
-                              const parsed = parseIncidentLocationAddressToPersonAddress(source);
-                              setPersonOwnerAddPersonDraft((prev) => ({
-                                ...prev,
-                                address: parsed,
-                              }));
+                              void fillPersonAddressSameAsIncident();
                             }}
                           >
                             Same as Incident

@@ -389,6 +389,92 @@ function peelStateAndZip(value: string): { before: string; state: string; zip: s
   return { before: withoutZip, state: "", zip };
 }
 
+export type PersonOwnerAddressParts = {
+  streetHighwayName: string;
+  poBox: string;
+  apartmentNumber: string;
+  city: string;
+  state: string;
+  zipCode: string;
+};
+
+/**
+ * Person/Owner "Same as Incident" address fill.
+ * Uses the shared street/city/state/ZIP peel (street suffixes like Ct are not states)
+ * and keeps PO Box / apartment tokens when present in the line.
+ */
+export function personOwnerAddressFromIncidentLine(address: string): PersonOwnerAddressParts {
+  const empty: PersonOwnerAddressParts = {
+    streetHighwayName: "",
+    poBox: "",
+    apartmentNumber: "",
+    city: "",
+    state: "",
+    zipCode: "",
+  };
+  const incidentAddress = text(address);
+  if (!incidentAddress) return empty;
+
+  const poBoxMatch = incidentAddress.match(
+    /\b(?:P\.?\s*O\.?\s*BOX|PO\s*BOX|POST\s*OFFICE\s*BOX)\s*([A-Z0-9-]+)\b/i,
+  );
+  const poBox = poBoxMatch?.[1] ?? "";
+  const apartmentMatch = incidentAddress.match(
+    /\b(?:APT|APARTMENT|UNIT|STE|SUITE)\s*([A-Z0-9-]+)\b/i,
+  );
+  const apartmentNumber = apartmentMatch?.[1] ?? "";
+
+  const split = splitAddressLine(incidentAddress);
+  let streetHighwayName = split.street;
+  if (poBoxMatch?.[0]) {
+    streetHighwayName = streetHighwayName.replace(poBoxMatch[0], "").trim();
+  }
+  if (apartmentMatch?.[0]) {
+    streetHighwayName = streetHighwayName.replace(apartmentMatch[0], "").trim();
+  }
+  streetHighwayName = streetHighwayName.replace(/^[,\s]+|[,\s]+$/g, "").trim();
+
+  let state = toUsAddressStateCode(split.state);
+  if (state && stateLooksLikeStreetSuffix(streetHighwayName, state)) {
+    state = "";
+  }
+
+  return {
+    streetHighwayName,
+    poBox,
+    apartmentNumber,
+    city: split.city,
+    state,
+    zipCode: split.zip,
+  };
+}
+
+/** Prefer structured incident location fields; fall back to parsing the one-line address. */
+export function personOwnerAddressFromIncidentValues(
+  formValues: Record<string, string>,
+): PersonOwnerAddressParts {
+  const street = text(formValues.incident_location_street);
+  const city = text(formValues.incident_location_city);
+  let state = toUsAddressStateCode(formValues.incident_location_state ?? "");
+  const zip = text(formValues.incident_location_zip);
+  if (street || city || state || zip) {
+    if (state && stateLooksLikeStreetSuffix(street, state)) {
+      state = "";
+    }
+    return {
+      streetHighwayName: street,
+      poBox: "",
+      apartmentNumber: "",
+      city,
+      state,
+      zipCode: zip,
+    };
+  }
+  const line =
+    text(formValues.incident_location_address) || text(formValues.dispatch_location_address);
+  return personOwnerAddressFromIncidentLine(line);
+}
+
 export function splitAddressLine(address: string): {
   street: string;
   city: string;
