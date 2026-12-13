@@ -17,6 +17,7 @@ import {
   parseRequirementSettings,
   requirementLevel,
   serializeBilling,
+  splitAddressLine,
   type FireRecoveryBilling,
 } from "./billingRequirements.ts";
 
@@ -98,7 +99,7 @@ describe("fire recovery billing requirements", () => {
     assert.equal(result.count, 3);
   });
 
-  it("reads Time Call Cleared from Incident Times, then the latest Resources clear time", () => {
+  it("reads Time Call Cleared from the latest Resources clear time, then Incident Times", () => {
     assert.equal(
       displayClock(
         callClearedValue({
@@ -106,7 +107,7 @@ describe("fire recovery billing requirements", () => {
           resource_units_json: JSON.stringify([{ clearTime: "2026-11-01T16:00:00" }]),
         }),
       ),
-      "15:10",
+      "16:00",
     );
     assert.equal(
       displayClock(
@@ -121,9 +122,28 @@ describe("fire recovery billing requirements", () => {
       "16:40",
     );
     assert.equal(
+      displayClock(callClearedValue({ incident_time_clear: "2026-11-01T15:10:00" })),
+      "15:10",
+    );
+    assert.equal(
       displayClock(callClearedValue({ incident_time_unit_clear: "2026-11-01T17:05:00" })),
       "17:05",
     );
+  });
+
+  it("does not treat street suffix St as a US state", () => {
+    assert.deepEqual(splitAddressLine("123 Main St"), {
+      street: "123 Main St",
+      city: "",
+      state: "",
+      zip: "",
+    });
+    assert.deepEqual(splitAddressLine("123 Main St, Kankakee, IL 60901"), {
+      street: "123 Main St",
+      city: "Kankakee",
+      state: "IL",
+      zip: "60901",
+    });
   });
 
   it("reads city from a street, city, state address", () => {

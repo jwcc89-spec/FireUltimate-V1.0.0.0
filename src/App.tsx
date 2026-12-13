@@ -1980,11 +1980,28 @@ function inferResourceUnitTypeValue(
   if (normalizedUnitId.startsWith("rescue ") || normalizedUnitId.startsWith("r")) {
     preferred.push("RESCUE");
   }
-  if (normalizedUnitId.startsWith("medic ") || normalizedUnitId.startsWith("m")) {
+  if (
+    normalizedUnitId.startsWith("medic ") ||
+    normalizedUnitId.startsWith("m") ||
+    normalizedUnitId.startsWith("ambulance ") ||
+    normalizedUnitId.startsWith("amb ") ||
+    normalizedUnitId.includes("ambulance")
+  ) {
     preferred.push("ALS_AMB");
   }
-  if (normalizedUnitId.startsWith("chief ")) {
+  if (
+    normalizedUnitId.startsWith("chief ") ||
+    normalizedUnitId.includes("shift commander") ||
+    normalizedUnitId.includes("command")
+  ) {
     preferred.push("CHIEF_STAFF_COMMAND");
+  }
+  if (
+    normalizedUnitId.startsWith("tower ") ||
+    normalizedUnitId.includes("tower ladder") ||
+    normalizedUnitId.includes("ladder")
+  ) {
+    preferred.push("TRUCK");
   }
 
   const matchedPreferred = preferred.find((value) => optionValues.has(value));

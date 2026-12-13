@@ -52,6 +52,7 @@ import {
 } from "../appData";
 import { isAdminOrHigher, isSuperadmin } from "../roleHierarchy";
 import { getNerisDraftHistory, type NerisReportChangeEntry } from "../api/nerisDrafts";
+import { geocodeAddress } from "../api/maps";
 import {
   NERIS_FORM_SECTIONS,
   createDefaultNerisFormValues,
@@ -59,6 +60,7 @@ import {
   getNerisValueOptions,
   isFieldEffectivelyRequired,
   toNerisStateCode,
+  toUsAddressStateCode,
   validateNerisSection,
   type NerisFieldMetadata,
   type NerisFormValues,
@@ -690,7 +692,6 @@ function NerisReportFormPage({
     onUpdateIncidentCall,
   ]);
   const [sectionErrors, setSectionErrors] = useState<Record<string, string>>({});
-  const [validationIssues, setValidationIssues] = useState<string[]>([]);
   const [validationModal, setValidationModal] = useState<ValidationModalState | null>(
     null,
   );
@@ -1823,35 +1824,83 @@ function NerisReportFormPage({
     });
   }, [nerisExportSettings.vendorCode, formValues.fd_neris_id]);
 
-  const fillIncidentLocationFromDispatch = () => {
+  const fillIncidentLocationFromDispatch = async () => {
     userEditedReportRef.current = true;
+    let seed = { street: "", city: "", state: "", zip: "", address: "" };
     setFormValues((previous) => {
       const street = String(previous.dispatch_location_street ?? "").trim();
       const city = String(previous.dispatch_location_city ?? "").trim();
-      const state = String(previous.dispatch_location_state ?? "").trim();
+      const stateRaw = String(previous.dispatch_location_state ?? "").trim();
       const zip = String(previous.dispatch_location_zip ?? "").trim();
-      const hasParts = Boolean(street || city || state || zip);
+      const hasParts = Boolean(street || city || stateRaw || zip);
       const address = hasParts
-        ? composeAddressLine(street, city, state, zip)
+        ? composeAddressLine(street, city, stateRaw, zip)
         : String(previous.dispatch_location_address ?? "").trim();
       const parsed = hasParts
-        ? { street, city, state, zip }
+        ? { street, city, state: stateRaw, zip }
         : incidentLocationParts({
             incident_location_address: address,
             location_state: String(previous.location_state ?? ""),
             location_postal_code: String(previous.location_postal_code ?? ""),
           });
+      const state =
+        toUsAddressStateCode(parsed.state) ||
+        toUsAddressStateCode(String(previous.location_state ?? "")) ||
+        "";
+      const nextAddress =
+        address || composeAddressLine(parsed.street, parsed.city, state, parsed.zip);
+      seed = {
+        street: parsed.street,
+        city: parsed.city,
+        state,
+        zip: parsed.zip,
+        address: nextAddress,
+      };
       return {
         ...previous,
         incident_location_street: parsed.street,
         incident_location_city: parsed.city,
-        incident_location_state: parsed.state,
+        incident_location_state: state,
         incident_location_zip: parsed.zip,
-        incident_location_address: address || composeAddressLine(parsed.street, parsed.city, parsed.state, parsed.zip),
-        location_state: parsed.state || String(previous.location_state ?? ""),
+        incident_location_address: nextAddress,
+        location_state: state || String(previous.location_state ?? ""),
         location_postal_code: parsed.zip || String(previous.location_postal_code ?? ""),
       };
     });
+
+    const lookupAddress =
+      composeAddressLine(seed.street, seed.city, seed.state, seed.zip) || seed.address;
+    if (!lookupAddress.trim()) return;
+    if (seed.city.trim() && seed.state.trim() && seed.zip.trim()) return;
+
+    try {
+      const found = await geocodeAddress(lookupAddress);
+      const foundCity = String(found.city ?? "").trim();
+      const foundState = toUsAddressStateCode(String(found.state ?? ""));
+      const foundZip = String(found.zip ?? "").trim();
+      if (!foundCity && !foundState && !foundZip) return;
+      setFormValues((previous) => {
+        const street = String(previous.incident_location_street ?? seed.street).trim();
+        const city = String(previous.incident_location_city ?? "").trim() || foundCity;
+        const state =
+          toUsAddressStateCode(String(previous.incident_location_state ?? "")) ||
+          foundState ||
+          "";
+        const zip = String(previous.incident_location_zip ?? "").trim() || foundZip;
+        return {
+          ...previous,
+          incident_location_street: street,
+          incident_location_city: city,
+          incident_location_state: state,
+          incident_location_zip: zip,
+          incident_location_address: composeAddressLine(street, city, state, zip),
+          location_state: state || String(previous.location_state ?? ""),
+          location_postal_code: zip || String(previous.location_postal_code ?? ""),
+        };
+      });
+    } catch {
+      // Census is optional; keep the local street / city / state / ZIP parse.
+    }
   };
 
   const updateFieldValue = (fieldId: string, value: string) => {
@@ -1935,10 +1984,14 @@ function NerisReportFormPage({
           nextValues[`${prefix}_state`] = state;
           nextValues[`${prefix}_zip`] = zip;
         }
-        const stateCode = toNerisStateCode(state);
+        const stateCode = toUsAddressStateCode(state);
         if (stateCode) {
           state = stateCode;
           nextValues[`${prefix}_state`] = stateCode;
+        } else if (state.trim() && toNerisStateCode(state) && !toUsAddressStateCode(state)) {
+          // Reject street-suffix / non-US codes (e.g. ST from "Main St").
+          state = "";
+          nextValues[`${prefix}_state`] = "";
         }
         nextValues[`${prefix}_address`] = composeAddressLine(street, city, state, zip);
         if (incidentPart && stateCode) nextValues.location_state = stateCode;
@@ -2041,7 +2094,6 @@ function NerisReportFormPage({
     });
     setSaveMessage("");
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     if (reportStatus !== "Draft") {
       setReportStatus("Draft");
@@ -2098,7 +2150,6 @@ function NerisReportFormPage({
     userEditedReportRef.current = true;
     setSaveMessage("");
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     if (reportStatus !== "Draft") {
       setReportStatus("Draft");
@@ -2772,7 +2823,7 @@ function NerisReportFormPage({
       return;
     }
     const unitEntry = resourceUnits[unitIndex]!;
-    const { errors, customIssueLabelsByFieldId } = validateResourceUnit(unitEntry, unitIndex);
+    const { errors } = validateResourceUnit(unitEntry, unitIndex);
     const hasErrors = Object.keys(errors).length > 0;
     if (hasErrors) {
       const unitErrorKeyPrefix = `resource_unit_validation_${unitEntryId}_`;
@@ -2789,15 +2840,7 @@ function NerisReportFormPage({
           ...errors,
         };
       });
-      setValidationIssues(
-        Array.from(
-          new Set(
-            Object.keys(errors).map((fieldId) =>
-              toValidationIssueLabel(fieldId, customIssueLabelsByFieldId),
-            ),
-          ),
-        ),
-      );
+
       setValidationModal(null);
       setSaveMessage("");
       setErrorMessage(
@@ -3145,7 +3188,6 @@ function NerisReportFormPage({
     const { mergedErrors, issueLabels, syncedValues } = buildValidationSnapshot();
     setFormValues(syncedValues);
     setSectionErrors(mergedErrors);
-    setValidationIssues(issueLabels);
 
     if (issueLabels.length > 0) {
       applyValidationFailure(issueLabels, syncedValues);
@@ -3153,7 +3195,6 @@ function NerisReportFormPage({
     }
 
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal({
       mode: "checkSuccess",
       issues: [],
@@ -4334,7 +4375,6 @@ function NerisReportFormPage({
     const { mergedErrors, issueLabels, syncedValues } = buildValidationSnapshot();
     setFormValues(syncedValues);
     setSectionErrors(mergedErrors);
-    setValidationIssues(issueLabels);
 
     if (issueLabels.length > 0) {
       applyValidationFailure(issueLabels, syncedValues);
@@ -4342,7 +4382,6 @@ function NerisReportFormPage({
     }
 
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     await handleExportReport(syncedValues, { alreadyValidated: true });
   };
@@ -4652,7 +4691,6 @@ function NerisReportFormPage({
   const handleSaveDraft = () => {
     setSectionErrors({});
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     stampSavedAt("manual");
   };
@@ -4681,7 +4719,6 @@ function NerisReportFormPage({
     }
     setSectionErrors({});
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     stampSavedAt("auto");
     const nextSection = visibleNerisSections[sectionIndex + 1];
@@ -4721,7 +4758,6 @@ function NerisReportFormPage({
     );
     setSaveMessage("");
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     if (reportStatus !== "Draft") {
       setReportStatus("Draft");
@@ -4756,7 +4792,6 @@ function NerisReportFormPage({
     );
     setSaveMessage("");
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     if (reportStatus !== "Draft") {
       setReportStatus("Draft");
@@ -8560,7 +8595,10 @@ function NerisReportFormPage({
               <div id={nerisGroupDomId("fireRecoveryBilling")}>
                 <FireRecoveryBillingSection
                   rawJson={formValues.fire_recovery_billing_json ?? ""}
-                  formValues={formValues}
+                  formValues={{
+                    ...formValues,
+                    resource_units_json: JSON.stringify(resourceUnits),
+                  }}
                   readOnly={reportStatus === "In Review" || reportStatus === "Exported"}
                   persons={personOwnerPersons.map(
                     (person): CopyContact => ({
@@ -8618,17 +8656,6 @@ function NerisReportFormPage({
                   })
               : null}
           </div>
-
-          {validationIssues.length ? (
-            <div className="validation-issue-list">
-              <p>Required fields to complete:</p>
-              <ul>
-                {validationIssues.map((fieldLabel) => (
-                  <li key={`validation-issue-${fieldLabel}`}>{fieldLabel}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
 
           <div className="ems-ehr-pager neris-form-actions">
             <button

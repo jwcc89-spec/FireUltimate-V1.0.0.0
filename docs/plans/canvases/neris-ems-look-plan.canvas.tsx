@@ -110,17 +110,17 @@ const stages: StageDef[] = [
         why: "You chose the EMS look.",
         fix: "Underline inputs and EMS triggers scoped under .neris-ehr. All NERIS report selects portal to document.body. Fixed Primary location use: single-option subgroups promote to clickable rows; portal panels get an explicit height so the list scrolls. Built December 13, 2026.",
         who: "Me.", done: "Inputs match EMS; Admin Functions dropdowns look unchanged." },
-      { n: "3.4", title: "Special sections fit the new look", status: "Next", problem: "Resources unit cards, Person/Owner, Motor Vehicle Collision, Emerging Hazards and Risk Reduction have their own layouts.",
+      { n: "3.4", title: "Special sections fit the new look", status: "Updated", problem: "Resources unit cards, Person/Owner, Motor Vehicle Collision, Emerging Hazards and Risk Reduction have their own layouts.",
         why: "They must look consistent and keep working.",
-        fix: "Cards for special sections plus Stage 3 polish (Dec 13): removed Required/Filled legend and bottom required-field matrix; Risk Reduction Copy from Person when Contact Made = Yes; Resources modes/ID/type on one wrapping row; MVC EMS underline inputs, dots, and cards. Awaiting cifpdil staging click check.",
-        who: "Me.", done: "Each of these sections adds, edits and deletes items exactly as before." },
+        fix: "Cards for special sections plus Stage 3 polish and click-check fixes (Dec 13): removed legend, bottom matrix, and bottom 'Required fields to complete' list (Validate pop-up kept); Risk Reduction Copy from Person; Resources one-line modes; MVC EMS restyle; Ambulance unit-type inference; MVC Time Call Cleared from latest Resources clearTime; Same as dispatch uses US-only state parse (no ST from 'Main St') and Census geocode to fill city/state/ZIP. Awaiting re-check on kankakee/cifpdil staging.",
+        who: "Me.", done: "Each of these sections adds, edits and deletes items exactly as before; click-check items above pass." },
     ],
   },
   {
     id: "4", name: "Stage 4 — Admin tab",
     summary: "Instead of an EMS Review tab, the last tab is Admin. The Validate buttons stay in the header, so no Review tab is needed.",
     steps: [
-      { n: "4.1", title: "Admin tab with change history and admin tools",
+      { n: "4.1", title: "Admin tab with change history and admin tools", status: "Next",
         problem: "Change history, Submitted vs Retrieved, the required-field matrix and the test tools crowd the header and the bottom of the form.",
         why: "These are admin items, not crew items.",
         fix: "Admin tab groups (left menu): Change History, Submitted vs Retrieved (only after a Get Incident), Get Incident test response (super admin), and Required Field Matrix. Only admins and super admins see the tab. Import and Get Incident (Test) stay in the header. The 'Required fields to complete' list stays in the Validate pop-up; 'Fix issues now' jumps to the first missing field's group.",
@@ -177,6 +177,10 @@ const decided: string[][] = [
   ["Dec 12, 2026", "Change history", "Accept one history entry per autosave, same as EMS. No server change.", "Stage 5"],
   ["Dec 13, 2026", "Required legend", "Remove the Required / Filled in legend; dots are enough.", "3.2"],
   ["Dec 13, 2026", "Required matrix box", "Remove bottom NERIS required field matrix from the form; Validate list stays; Admin tab can host matrix later.", "3.4 / 4.1"],
+  ["Dec 13, 2026", "Bottom required list", "Remove tab-bottom 'Required fields to complete'; keep Validate pop-up only.", "3.4"],
+  ["Dec 13, 2026", "MVC Time Call Cleared", "Use the latest Resources unit clearTime (not canceled enroute), then Incident Times.", "3.4"],
+  ["Dec 13, 2026", "Address state peel", "US states/territories only when peeling addresses so 'Main St' does not become ST.", "3.4"],
+  ["Dec 13, 2026", "GIS city/ZIP", "Same as dispatch calls Census geocode to fill missing city, state, and ZIP.", "3.4"],
 ];
 
 
@@ -291,7 +295,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 polish built (legend/matrix/copy-from-person/resources row/MVC restyle) · Awaiting cifpdil staging click check · Next after pass: Stage 4 Admin tab</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 click-check fixes built (bottom required list, Ambulance type, MVC clear time, Census city/state/ZIP, ST peel) · Re-check on staging · Next after pass: Stage 4 Admin tab</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
