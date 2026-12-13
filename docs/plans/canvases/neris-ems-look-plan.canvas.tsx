@@ -110,9 +110,9 @@ const stages: StageDef[] = [
         why: "You chose the EMS look.",
         fix: "Underline inputs and EMS triggers scoped under .neris-ehr. All NERIS report selects portal to document.body. Fixed Primary location use: single-option subgroups promote to clickable rows; portal panels get an explicit height so the list scrolls. Built December 13, 2026.",
         who: "Me.", done: "Inputs match EMS; Admin Functions dropdowns look unchanged." },
-      { n: "3.4", title: "Special sections fit the new look", status: "Updated", problem: "Resources unit cards, Person/Owner, Motor Vehicle Collision, Emerging Hazards and Risk Reduction have their own layouts.",
+      { n: "3.4", title: "Special sections fit the new look", status: "Done", problem: "Resources unit cards, Person/Owner, Motor Vehicle Collision, Emerging Hazards and Risk Reduction have their own layouts.",
         why: "They must look consistent and keep working.",
-        fix: "Cards for special sections plus Stage 3 polish and click-check fixes (Dec 13): bottom required list removed; MVC clear time; Census city/ZIP; street-suffix state peel (St/Ct); incident-type search no longer promotes 3-segment leaves (Colli shows Motor Vehicle Collision again). Ambulance unit-type auto-fill after select is parked. Awaiting staging re-check.",
+        fix: "Cards for special sections plus Stage 3 polish and click-check fixes (Dec 13): bottom required list removed; MVC clear time; Census city/ZIP; street-suffix state peel (St/Ct) for Location and Person Same as Incident; Colli search keeps leaf labels. Ambulance unit-type after select parked. Passed staging click-check December 13, 2026.",
         who: "Me.", done: "Each of these sections adds, edits and deletes items exactly as before; click-check items above pass." },
     ],
   },
@@ -293,12 +293,12 @@ export default function Plan() {
   const theme = useHostTheme();
   const tabs = ["Start here", "Findings", "Stage 0", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
-  const [tab, setTab] = useState<T>("Stage 3");
+  const [tab, setTab] = useState<T>("Stage 4");
   const st = stages.find((s) => `Stage ${s.id}` === tab);
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 re-check fixes: Colli search leaf labels, Ct≠CT peel, Census state overwrite · Ambulance unit-type select parked · Re-check on staging · Next after pass: Stage 4</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 passed staging click-check · Next: Stage 4.1 Admin tab · Ambulance unit-type after select parked</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
