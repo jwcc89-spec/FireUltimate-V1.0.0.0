@@ -4,11 +4,11 @@
 
 ## Tip
 - Branch `feature/ui-changes-NEMSIS`; merged to `submenu/neris-golive-cifpd` (staging cifpdil).
-- NERIS EMS-look Stages 1–2 passed staging. Stage 3 (3.1–3.4) built, including Primary location use dropdown fix.
+- NERIS EMS-look Stages 1–3 built. Stage 3 click-check mostly passed; polish batch: legend removed, Risk Reduction Copy from Person, Resources one-line modes, matrix removed, MVC EMS restyle.
 
 ## Next
 - Plan: [NERIS report — EMS look and layout](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/b083a835-5aeb-4b3d-a283-c41b6ec6b7f7) — repo copy `docs/plans/canvases/neris-ems-look-plan.canvas.tsx`
-- **Next:** Operator click-check Stage 3 on cifpdil staging (cards, dots, underline inputs, special tabs, Primary location use dropdown). Then Stage 4. Wait for operator go.
+- **Next:** Operator click-check Stage 3 polish on cifpdil staging. Then Stage 4. Wait for operator go.
 
 ## Hard rules
 - Operator tests on cifpdil staging. No screenshots or videos.

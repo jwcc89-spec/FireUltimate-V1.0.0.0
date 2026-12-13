@@ -53,7 +53,6 @@ import {
 import { isAdminOrHigher, isSuperadmin } from "../roleHierarchy";
 import { getNerisDraftHistory, type NerisReportChangeEntry } from "../api/nerisDrafts";
 import {
-  NERIS_REQUIRED_FIELD_MATRIX,
   NERIS_FORM_SECTIONS,
   createDefaultNerisFormValues,
   getNerisFieldsForSection,
@@ -1272,6 +1271,8 @@ function NerisReportFormPage({
     },
   }));
   const [personOwnerEditIndex, setPersonOwnerEditIndex] = useState<number | null>(null);
+  const [riskReductionCopyOpen, setRiskReductionCopyOpen] = useState(false);
+  const [riskReductionCopyNote, setRiskReductionCopyNote] = useState("");
   const resetPersonOwnerAddPersonDraft = () => {
     setPersonOwnerEditIndex(null);
     setPersonOwnerAddPersonDraft({
@@ -1684,25 +1685,6 @@ function NerisReportFormPage({
       ) as Record<NerisSectionId, string>,
     [],
   );
-  const requiredMatrixRows = useMemo(() => {
-    const coreRows = NERIS_REQUIRED_FIELD_MATRIX.coreMinimum.map((fieldId) => ({
-      fieldId,
-      label: nerisFieldLabelById[fieldId] ?? fieldId,
-    }));
-    const familyRows =
-      primaryIncidentCategory in NERIS_REQUIRED_FIELD_MATRIX.byIncidentFamily
-        ? NERIS_REQUIRED_FIELD_MATRIX.byIncidentFamily[
-            primaryIncidentCategory as keyof typeof NERIS_REQUIRED_FIELD_MATRIX.byIncidentFamily
-          ].map((fieldId) => ({
-            fieldId,
-            label: nerisFieldLabelById[fieldId] ?? fieldId,
-          }))
-        : [];
-    return {
-      coreRows,
-      familyRows,
-    };
-  }, [nerisFieldLabelById, primaryIncidentCategory]);
   const sectionIndex = visibleNerisSections.findIndex(
     (section) => section.id === currentSection.id,
   );
@@ -6312,10 +6294,6 @@ function NerisReportFormPage({
           {currentSection.id !== "core" && currentSection.helper.trim().length > 0 ? (
             <p className="panel-description">{currentSection.helper}</p>
           ) : null}
-          <p className="ems-required-legend">
-            <span className="ems-required" aria-hidden="true" /> Required
-            <span className="ems-required done" aria-hidden="true" /> Filled in
-          </p>
           <div className="neris-ehr-groups">
             {currentSection.id === "emergingHazards" ? (
               <>
@@ -6597,6 +6575,89 @@ function NerisReportFormPage({
 
                 {riskReductionContactMadeValue === "YES" ? (
                   <section className="neris-risk-reduction-contact-box">
+                    <div className="neris-risk-reduction-contact-actions">
+                      <button
+                        type="button"
+                        className="secondary-button compact-button"
+                        disabled={!canEdit}
+                        onClick={() => {
+                          if (personOwnerPersons.length === 0 && personOwnerOwners.length === 0) {
+                            setRiskReductionCopyNote(
+                              "No people were found on Person/Owner. Add someone there first.",
+                            );
+                            setRiskReductionCopyOpen(false);
+                            return;
+                          }
+                          setRiskReductionCopyNote("");
+                          setRiskReductionCopyOpen(true);
+                        }}
+                      >
+                        Copy from Person
+                      </button>
+                    </div>
+                    {riskReductionCopyNote ? (
+                      <p className="field-hint">{riskReductionCopyNote}</p>
+                    ) : null}
+                    {riskReductionCopyOpen ? (
+                      <NerisFlatSingleOptionSelect
+                        inputId="risk-reduction-copy-from-person"
+                        value=""
+                        options={[
+                          ...personOwnerPersons.map((person, index) => ({
+                            value: `person:${index}`,
+                            label:
+                              [person.firstName, person.lastName]
+                                .filter((part) => part.trim())
+                                .join(" ") || `Person ${index + 1}`,
+                          })),
+                          ...personOwnerOwners.map((owner, index) => ({
+                            value: `owner:${index}`,
+                            label:
+                              [owner.firstName, owner.lastName]
+                                .filter((part) => part.trim())
+                                .join(" ") || `Owner ${index + 1}`,
+                          })),
+                        ]}
+                        disabled={!canEdit}
+                        placeholder="Select a person or owner"
+                        searchPlaceholder="Search people"
+                        onChange={(nextValue) => {
+                          const [kind, rawIndex] = nextValue.split(":");
+                          const index = Number.parseInt(rawIndex ?? "", 10);
+                          const person =
+                            kind === "owner"
+                              ? personOwnerOwners[index]
+                              : personOwnerPersons[index];
+                          if (!person) return;
+                          const fullName = [person.firstName, person.lastName]
+                            .filter((part) => part.trim())
+                            .join(" ");
+                          updateFieldValue("risk_reduction_contact_full_name", fullName);
+                          updateFieldValue(
+                            "risk_reduction_contact_phone_number",
+                            person.phone ?? "",
+                          );
+                          updateFieldValue(
+                            "risk_reduction_contact_street",
+                            person.address.streetHighwayName ?? "",
+                          );
+                          updateFieldValue(
+                            "risk_reduction_contact_city",
+                            person.address.city ?? "",
+                          );
+                          updateFieldValue(
+                            "risk_reduction_contact_state",
+                            person.address.state ?? "",
+                          );
+                          updateFieldValue(
+                            "risk_reduction_contact_zip_code",
+                            person.address.zipCode ?? "",
+                          );
+                          setRiskReductionCopyOpen(false);
+                          setRiskReductionCopyNote("");
+                        }}
+                      />
+                    ) : null}
                     <div className="neris-risk-reduction-contact-grid">
                       <label>
                         Full Name
@@ -7197,8 +7258,8 @@ function NerisReportFormPage({
                         </header>
                         {unitEntry.isExpanded ? (
                           <div className="neris-resource-unit-body">
-                            <div className="neris-resource-field-grid">
-                              <div className="neris-resource-field field-span-two">
+                            <div className="neris-resource-field-grid neris-resource-mode-row">
+                              <div className="neris-resource-field">
                                 <label>Unit Response Mode</label>
                                 <div className="neris-single-choice-row" role="group" aria-label="Unit response mode">
                                   {responseModeOptions.map((option) => {
@@ -7225,7 +7286,7 @@ function NerisReportFormPage({
                                   })}
                                 </div>
                               </div>
-                              <div className="neris-resource-field field-span-two">
+                              <div className="neris-resource-field">
                                 <label>Transport Mode (to hospital)</label>
                                 <div className="neris-single-choice-row" role="group" aria-label="Unit transport mode">
                                   {responseModeOptions.map((option) => {
@@ -8496,35 +8557,37 @@ function NerisReportFormPage({
               </div>
             ) : null}
             {currentSection.id === "fireRecoveryBilling" ? (
-              <section
-                className="ems-ehr-group"
-                id={nerisGroupDomId("fireRecoveryBilling")}
-              >
-                <h3 className="ems-ehr-group-title">
-                  <Car size={16} aria-hidden="true" /> Motor Vehicle Collision
-                </h3>
-                <div className="ems-ehr-group-body">
-                  <FireRecoveryBillingSection
-                    rawJson={formValues.fire_recovery_billing_json ?? ""}
-                    formValues={formValues}
-                    readOnly={reportStatus === "In Review" || reportStatus === "Exported"}
-                    persons={personOwnerPersons.map(
-                      (person): CopyContact => ({
-                        firstName: person.firstName,
-                        lastName: person.lastName,
-                        phone: person.phone,
-                        street: person.address.streetHighwayName,
-                        city: person.address.city,
-                        state: person.address.state,
-                        zip: person.address.zipCode,
-                      }),
-                    )}
-                    owners={[]}
-                    onChange={(json) => updateFieldValue("fire_recovery_billing_json", json)}
-                    requirementSettings={fireRecoveryRequirementSettings}
-                  />
-                </div>
-              </section>
+              <div id={nerisGroupDomId("fireRecoveryBilling")}>
+                <FireRecoveryBillingSection
+                  rawJson={formValues.fire_recovery_billing_json ?? ""}
+                  formValues={formValues}
+                  readOnly={reportStatus === "In Review" || reportStatus === "Exported"}
+                  persons={personOwnerPersons.map(
+                    (person): CopyContact => ({
+                      firstName: person.firstName,
+                      lastName: person.lastName,
+                      phone: person.phone,
+                      street: person.address.streetHighwayName,
+                      city: person.address.city,
+                      state: person.address.state,
+                      zip: person.address.zipCode,
+                    }),
+                  )}
+                  owners={personOwnerOwners.map(
+                    (owner): CopyContact => ({
+                      firstName: owner.firstName,
+                      lastName: owner.lastName,
+                      phone: owner.phone,
+                      street: owner.address.streetHighwayName,
+                      city: owner.address.city,
+                      state: owner.address.state,
+                      zip: owner.address.zipCode,
+                    }),
+                  )}
+                  onChange={(json) => updateFieldValue("fire_recovery_billing_json", json)}
+                  requirementSettings={fireRecoveryRequirementSettings}
+                />
+              </div>
             ) : null}
             {currentSection.id !== "personOwner" &&
             currentSection.id !== "fireRecoveryBilling" &&
@@ -8566,34 +8629,6 @@ function NerisReportFormPage({
               </ul>
             </div>
           ) : null}
-
-          <details className="neris-required-matrix">
-            <summary>NERIS required field matrix (minimum + incident-family)</summary>
-            <div className="neris-required-matrix-grid">
-              <div>
-                <strong>Core minimum</strong>
-                <ul>
-                  {requiredMatrixRows.coreRows.map((row) => (
-                    <li key={`required-core-${row.fieldId}`}>{row.label}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <strong>
-                  Incident family: {primaryIncidentCategory || "Select Primary Incident Type"}
-                </strong>
-                <ul>
-                  {requiredMatrixRows.familyRows.length ? (
-                    requiredMatrixRows.familyRows.map((row) => (
-                      <li key={`required-family-${row.fieldId}`}>{row.label}</li>
-                    ))
-                  ) : (
-                    <li>No additional family-specific requirements yet.</li>
-                  )}
-                </ul>
-              </div>
-            </div>
-          </details>
 
           <div className="ems-ehr-pager neris-form-actions">
             <button
