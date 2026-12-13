@@ -4881,6 +4881,11 @@ async function writeNerisExportReceipt({
   const reportWriterName = await resolveExportReportWriterName(tenantId, auth, body);
   const callNumber = trimValue(body.callNumber) ?? "";
   const nerisId = nerisIdFromReply(responseBody, fallback);
+  const validatorName =
+    displayNameFromUsernameMap(
+      await getTenantUserFullNameMap(tenantId),
+      trimValue(body.validatorName) || reportWriterName,
+    ).slice(0, 200) || reportWriterName;
   const row = await prisma.nerisExportHistory.create({
     data: {
       tenantId,
@@ -4894,7 +4899,7 @@ async function writeNerisExportReceipt({
       httpStatusText: String(httpStatusText ?? "").slice(0, 200),
       statusLabel: `${httpStatus} ${httpStatusText}`.trim(),
       reportStatusAtExport: succeeded ? "Exported" : trimValue(body.reportStatus) || "Draft",
-      validatorName: "",
+      validatorName,
       reportWriterName,
       submittedEntityId: trimValue(entityId) ?? "",
       submittedDepartmentNerisId:

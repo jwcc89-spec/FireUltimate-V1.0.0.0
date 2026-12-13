@@ -2016,6 +2016,7 @@ function NerisReportFormPage({
     }
   };
 
+  const [openUnitNarrativeIds, setOpenUnitNarrativeIds] = useState<Record<string, boolean>>({});
   const [zipLookupState, setZipLookupState] = useState<{ busy: boolean; message: string }>({
     busy: false,
     message: "",
@@ -3549,13 +3550,24 @@ function NerisReportFormPage({
       aidType: entry.aidType,
     }));
 
-  const buildReportWriterName = () => {
-    const narrativeWriter = (formValues.narrative_report_writer ?? "").trim();
+  const signedInDisplayName = () => {
+    const key = username.trim().toLowerCase();
+    if (!key) return "";
+    const option = effectivePersonnelOptions.find(
+      (candidate) =>
+        candidate.value.trim().toLowerCase() === key || candidate.label.trim().toLowerCase() === key,
+    );
+    return option?.label.trim() || username.trim();
+  };
+
+  const buildReportWriterName = (values: NerisFormValues = formValues) => {
+    const narrativeWriter = (values.narrative_report_writer ?? "").trim();
     const rawReportWriter =
       narrativeWriter ||
       resourceUnits
         .map((unit) => unit.reportWriter.trim())
         .find((candidate) => candidate.length > 0) ||
+      signedInDisplayName() ||
       username.trim();
     if (!rawReportWriter) {
       return "";
@@ -3612,11 +3624,15 @@ function NerisReportFormPage({
       mode: "checkSuccess",
       issues: [],
     });
+    const validatorName = signedInDisplayName();
     stampSavedAt(
       "manual",
       "In Review",
       "Check for Errors passed. Status updated to In Review.",
-      syncedValues,
+      {
+        ...syncedValues,
+        narrative_report_writer: validatorName || syncedValues.narrative_report_writer,
+      },
     );
   };
 
@@ -3810,6 +3826,8 @@ function NerisReportFormPage({
       reportStatus,
       exportedAt: new Date().toISOString(),
       source: "Fire Ultimate Prototype",
+      reportWriterName: buildReportWriterName(values),
+      validatorName: (values.narrative_report_writer ?? "").trim() || buildReportWriterName(values),
       formValues: values,
       incidentSnapshot: {
         incidentType: detailForSideEffects.incidentType,
@@ -4800,7 +4818,13 @@ function NerisReportFormPage({
 
     setErrorMessage("");
     setValidationModal(null);
-    await handleExportReport(syncedValues, { alreadyValidated: true });
+    const validatorName = signedInDisplayName();
+    const valuesWithWriter = {
+      ...syncedValues,
+      narrative_report_writer: validatorName || syncedValues.narrative_report_writer,
+    };
+    setFormValues(valuesWithWriter);
+    await handleExportReport(valuesWithWriter, { alreadyValidated: true });
   };
 
   const handleGetIncidentTest = async () => {
@@ -8708,42 +8732,65 @@ function NerisReportFormPage({
                               ) : null}
                             </section>
 
-                            <div className="neris-resource-field">
-                              <label>Unit Report Writer</label>
-                              <NerisFlatSingleOptionSelect
-                                inputId={`${unitEntry.id}-report-writer`}
-                                value={unitEntry.reportWriter}
-                                options={reportWriterOptions}
-                                onChange={(nextValue) =>
-                                  updateResourceUnitField(
-                                    unitEntry.id,
-                                    "reportWriter",
-                                    nextValue,
-                                  )
+                            <section className="neris-unit-narrative-section">
+                              <button
+                                type="button"
+                                className="neris-unit-narrative-toggle"
+                                aria-expanded={Boolean(openUnitNarrativeIds[unitEntry.id])}
+                                onClick={() =>
+                                  setOpenUnitNarrativeIds((previous) => ({
+                                    ...previous,
+                                    [unitEntry.id]: !previous[unitEntry.id],
+                                  }))
                                 }
-                                placeholder="Select report writer"
-                                searchPlaceholder="Search personnel..."
-                                allowClear
-                              />
-                            </div>
-
-                            <div className="neris-resource-unit-narrative">
-                              <div className="neris-core-field-heading neris-resource-unit-narrative-heading">
-                                UNIT NARRATIVE
-                              </div>
-                              <textarea
-                                rows={6}
-                                value={unitEntry.unitNarrative}
-                                placeholder="Insert text here..."
-                                onChange={(event) =>
-                                  updateResourceUnitField(
-                                    unitEntry.id,
-                                    "unitNarrative",
-                                    event.target.value,
-                                  )
-                                }
-                              />
-                            </div>
+                              >
+                                {openUnitNarrativeIds[unitEntry.id] ? (
+                                  <ChevronDown size={16} aria-hidden="true" />
+                                ) : (
+                                  <ChevronRight size={16} aria-hidden="true" />
+                                )}
+                                Unit Narrative
+                                {unitEntry.unitNarrative.trim() || unitEntry.reportWriter.trim()
+                                  ? " · filled"
+                                  : ""}
+                              </button>
+                              {openUnitNarrativeIds[unitEntry.id] ? (
+                                <div className="neris-unit-narrative-body">
+                                  <div className="neris-resource-unit-narrative">
+                                    <textarea
+                                      rows={6}
+                                      value={unitEntry.unitNarrative}
+                                      placeholder="Insert text here..."
+                                      onChange={(event) =>
+                                        updateResourceUnitField(
+                                          unitEntry.id,
+                                          "unitNarrative",
+                                          event.target.value,
+                                        )
+                                      }
+                                    />
+                                  </div>
+                                  <div className="neris-resource-field">
+                                    <label>Unit Report Writer</label>
+                                    <NerisFlatSingleOptionSelect
+                                      inputId={`${unitEntry.id}-report-writer`}
+                                      value={unitEntry.reportWriter}
+                                      options={reportWriterOptions}
+                                      onChange={(nextValue) =>
+                                        updateResourceUnitField(
+                                          unitEntry.id,
+                                          "reportWriter",
+                                          nextValue,
+                                        )
+                                      }
+                                      placeholder="Select report writer"
+                                      searchPlaceholder="Search personnel..."
+                                      allowClear
+                                    />
+                                  </div>
+                                </div>
+                              ) : null}
+                            </section>
 
                             <div className="neris-resource-footer-actions">
                               <button

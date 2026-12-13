@@ -129,9 +129,34 @@ export function NerisFlatMultiOptionSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         disabled={disabled}
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
         onClick={() => {
           if (disabled) {
             return;
+          }
+          if (!isOpen && usePortal && triggerRef.current) {
+            const rect = triggerRef.current.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom - 12;
+            const spaceAbove = rect.top - 12;
+            const openAbove = spaceBelow < 280 && spaceAbove > spaceBelow;
+            const maxPanelHeight = openAbove
+              ? Math.min(480, spaceAbove)
+              : Math.min(480, Math.max(320, spaceBelow));
+            setPanelStyle({
+              position: "fixed",
+              ...(openAbove
+                ? { top: "auto", bottom: window.innerHeight - rect.top + 4 }
+                : { top: rect.bottom + 4, bottom: "auto" }),
+              left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8)),
+              width: Math.max(rect.width, 280),
+              maxHeight: `${maxPanelHeight}px`,
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              zIndex: 100000,
+            });
           }
           setIsOpen((previous) => !previous);
           if (isOpen) {
@@ -507,6 +532,9 @@ export function NerisFlatSingleOptionSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         disabled={disabled}
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
         onClick={() => {
           if (disabled) {
             return;
