@@ -39,19 +39,19 @@ const stages: StageDef[] = [
     id: "1", name: "Stage 1 — Full-screen report and EMS-style header",
     summary: "Opening a NERIS report hides the main menu and top bar (desktop), like the EMS chart, and shows the thin pinned EMS header.",
     steps: [
-      { n: "1.1", title: "Hide the main menu sidebar while a NERIS report is open", status: "Updated",
+      { n: "1.1", title: "Hide the main menu sidebar while a NERIS report is open", status: "Done",
         problem: "The main menu and top bar stay on screen and take space from the report.",
         why: "The EMS chart hides them so the whole screen is the report.",
-        fix: "When the NERIS report opens, add a page marker (neris-ehr-open) and remove it on close, the same way EMS uses ems-ehr-open. Add matching CSS next to the EMS rules in src/App.css. EMS files are not changed. Built December 12, 2026 (commit 53c7cd3); checked in a local browser. Waiting for the cifpdil staging click check.",
+        fix: "When the NERIS report opens, add a page marker (neris-ehr-open) and remove it on close, the same way EMS uses ems-ehr-open. Add matching CSS next to the EMS rules in src/App.css. EMS files are not changed. Built December 12, 2026 (commit 53c7cd3); checked in a local browser. Passed the cifpdil staging click check.",
         who: "Me.",
         done: "On staging (cifpdil): open a NERIS report and the left main menu and top bar disappear; close it and they come back. EMS charts still behave the same." },
-      { n: "1.2", title: "EMS-style pinned header", status: "Updated",
+      { n: "1.2", title: "EMS-style pinned header", status: "Done",
         problem: "The NERIS header is a tall page header with change history and the compare panel stacked inside it.",
         why: "The EMS header is one thin bar pinned to the top, so actions are always reachable.",
         fix: "Header line: back button 'NERIS Queue', incident number with incident type, address and incident date beneath it, status pill (Draft, In Review, Exported), last-saved text (becomes the live save indicator in Stage 5), then every current button: RequiredFields, Import and Get Incident (Test) (super admin), Print and Delete (admin), Validate, Validate/Export and Export (admin), Unlock (when allowed), and Close. Buttons keep their current role rules. Errors, save messages and the 'report is off the NERIS list' notice show below the header. Built December 12, 2026 (commit 53c7cd3). Change history and Submitted vs Retrieved stay just below the header until Stage 4 moves them to the Admin tab.",
         who: "Me.",
         done: "Header stays pinned while scrolling, and every button does exactly what it did before." },
-      { n: "1.3", title: "RequiredFields button", status: "Updated",
+      { n: "1.3", title: "RequiredFields button", status: "Done",
         problem: "'Show Required Fields Only' is a checkbox in the old left panel, which goes away.",
         why: "You asked for a header button.",
         fix: "A header button labeled RequiredFields. White when off, green when on. It does the same thing as the old checkbox: hides sections and fields that are not required. Built December 12, 2026 (commit 53c7cd3).",
@@ -63,34 +63,34 @@ const stages: StageDef[] = [
     id: "2", name: "Stage 2 — Tabs across the top and pinned left menu",
     summary: "Each NERIS section becomes an icon tab across the top, same names and order as today. The left menu is pinned and lists the sub-sections of the open tab, following your scroll like EMS.",
     steps: [
-      { n: "2.1", title: "Name the sub-sections inside each NERIS section", status: "Next",
+      { n: "2.1", title: "Name the sub-sections inside each NERIS section", status: "Updated",
         problem: "NERIS sections are flat lists of fields with a few uppercase headings. EMS sections are made of named groups.",
         why: "The pinned left menu needs a list of sub-sections to show and jump to.",
-        fix: "Add one small file that lists the groups for each section, using the headings that exist today. Core: Incident, Dispatch, People / Displacement, Aid Given / Received. Location: Dispatch Location, Incident Location, Location / Usage. Emerging Hazards: Electrocution, Power Generation. Resources: one group per unit. Sections with no headings today get one group with the section's name. Field rules (show, hide, required) are not changed.",
+        fix: "Add one small file that lists the groups for each section, using the headings that exist today. Core: Incident, Dispatch, Aid Given / Received, People / Displacement. Location: Incident Location, Location / Usage (the imported dispatch address stays in Core → Dispatch, where it shows today). Emerging Hazards: Electrocution, Power Generation, Notes. Resources: one group per unit (a single 'Units' entry when there are none). Sections with no headings today get one group with the section's name. Field rules (show, hide, required) are not changed. Built December 12, 2026 (src/nerisFormGroups.ts, commit 3f76834).",
         who: "Me; you approve the group names on staging.",
         done: "Every field on the form belongs to exactly one group." },
-      { n: "2.2", title: "Icon tabs across the top",
+      { n: "2.2", title: "Icon tabs across the top", status: "Updated",
         problem: "Sections are a plain list in a left panel.",
         why: "EMS uses icon tabs across the top.",
-        fix: "One tab per NERIS section, same order and names: Core, Location, Incident Times, Resources, Narrative, Person/Owner, Motor Vehicle Collision, Emerging Hazards, Hazards, Fire, Exposures, Risk Reduction, Medical, Rescues/Casualties, Attachments, then Admin (Stage 4). Sections that only show for certain incident types (Fire, Medical, Hazards, Motor Vehicle Collision) still show and hide the same way.",
+        fix: "One tab per NERIS section, same order and names: Core, Location, Incident Times, Resources, Narrative, Person/Owner, Motor Vehicle Collision, Emerging Hazards, Hazards, Fire, Exposures, Risk Reduction, Medical, Rescues/Casualties, Attachments, then Admin (Stage 4). Sections that only show for certain incident types (Fire, Medical, Hazards, Motor Vehicle Collision) still show and hide the same way. Built December 12, 2026 (commit 3f76834). Switching tabs does not save; Next still saves like today.",
         who: "Me.",
         done: "Clicking a tab opens that section at the top; hidden sections stay hidden." },
-      { n: "2.3", title: "Pinned left menu that follows your scroll",
+      { n: "2.3", title: "Pinned left menu that follows your scroll", status: "Updated",
         problem: "No sub-section menu exists.",
         why: "Long sections (Core, Resources) need a quick way to jump.",
-        fix: "Left menu pinned under the header lists the open tab's groups. Clicking jumps to that group. Scrolling highlights the group on screen. On narrow screens it becomes a row of buttons above the form, like EMS.",
+        fix: "Left menu pinned under the header lists the open tab's groups. Clicking jumps to that group. Scrolling highlights the group on screen. On narrow screens it becomes a row of buttons above the form, like EMS. Built December 12, 2026 (commit 3f76834).",
         who: "Me.",
         done: "Jumping and scroll highlighting work in Core and Resources." },
-      { n: "2.4", title: "Progress counts on tabs and in the left menu",
+      { n: "2.4", title: "Progress counts on tabs and in the left menu", status: "Updated",
         problem: "There is no way to see which sections still need required fields.",
         why: "EMS shows a red count on tabs and '3/5' or a green check per group.",
-        fix: "Tab: red number of missing required fields, or a green check when all are filled. Left menu: filled/total, or a green check. Counts use the same required-field rules as Validate (including Admin Functions → Reporting → NERIS Required Fields), so the counts and Validate always agree.",
+        fix: "Tab: red number of missing required fields, or a green check when all are filled. Left menu: filled/total, or a green check. Counts use the same required-field rules as Validate (including Admin Functions → Reporting → NERIS Required Fields), so the counts and Validate always agree. Resources also count each unit's problems, and Motor Vehicle Collision counts its billing gaps. Built December 12, 2026 (commit 3f76834).",
         who: "Me.",
         done: "Filling a required field lowers the red count right away; a finished section shows a green check." },
-      { n: "2.5", title: "Previous / Next buttons at the bottom",
+      { n: "2.5", title: "Previous / Next buttons at the bottom", status: "Updated",
         problem: "The bottom row is Back / Save / Next.",
         why: "EMS uses Previous and Next buttons named after the neighboring tabs.",
-        fix: "Replace with EMS-style pager buttons. The Save button is removed in Stage 5 when autosave exists; until then it stays.",
+        fix: "Replace with EMS-style pager buttons. The Save button is removed in Stage 5 when autosave exists; until then it stays. Built December 12, 2026 (commit 3f76834).",
         who: "Me.",
         done: "Buttons show the neighbor tab names and skip hidden sections." },
     ],
@@ -284,12 +284,12 @@ export default function Plan() {
   const theme = useHostTheme();
   const tabs = ["Start here", "Findings", "Stage 0", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
-  const [tab, setTab] = useState<T>("Stage 1");
+  const [tab, setTab] = useState<T>("Stage 2");
   const st = stages.find((s) => `Stage ${s.id}` === tab);
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 12, 2026, night Chicago · Branch feature/ui-changes-NEMSIS · Stage 1 built (commit 53c7cd3) and merged to submenu/neris-golive-cifpd · Next: cifpdil staging click check for Stage 1, then Stage 2</Text>
+        <Text size="small" tone="tertiary">Updated December 12, 2026, late night Chicago · Branch feature/ui-changes-NEMSIS · Stage 1 passed the staging click check · Stage 2 built (commit 3f76834) and merged to submenu/neris-golive-cifpd · Next: cifpdil staging click check for Stage 2, then Stage 3</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">

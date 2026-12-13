@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type ReactNode,
   Fragment,
   useCallback,
@@ -8,7 +9,41 @@ import {
   useState,
 } from "react";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronLeft, Pencil, Trash2, Users } from "lucide-react";
+import {
+  Building2,
+  Car,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  FileText,
+  Flame,
+  Handshake,
+  HeartPulse,
+  LifeBuoy,
+  MapPin,
+  NotebookPen,
+  Paperclip,
+  Pencil,
+  Radio,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  TriangleAlert,
+  Truck,
+  User,
+  Users,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  nerisGroupDomId,
+  nerisSectionGroups,
+  partitionFieldsByGroup,
+  type NerisFormGroup,
+} from "../nerisFormGroups";
 import {
   getIncidentCallDetail,
   type IncidentCallSummary,
@@ -255,12 +290,41 @@ interface FireSuppressionSystemEntry {
   suppressionCoverage: string;
 }
 
-const CORE_SECTION_FIELD_HEADERS: Record<string, string> = {
-  incident_neris_id: "INCIDENT",
-  fd_neris_id: "DISPATCH",
-  incident_people_present: "PEOPLE / DISPLACEMENT",
-  incident_has_aid: "AID GIVEN / RECEIVED",
+const SECTION_ICONS: Partial<Record<NerisSectionId, LucideIcon>> = {
+  core: ClipboardList,
+  location: MapPin,
+  incidentTimes: Clock,
+  resources: Truck,
+  narrative: NotebookPen,
+  personOwner: User,
+  fireRecoveryBilling: Car,
+  emergingHazards: Zap,
+  hazards: TriangleAlert,
+  fire: Flame,
+  exposures: Building2,
+  riskReduction: ShieldCheck,
+  medical: HeartPulse,
+  rescuesCasualties: LifeBuoy,
+  attachments: Paperclip,
 };
+
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  "core-incident": FileText,
+  "core-dispatch": Radio,
+  "core-aid": Handshake,
+  "core-people": Users,
+  "location-incident": MapPin,
+  "location-usage": Building2,
+  "emerging-electrocution": Zap,
+  "emerging-power": Sun,
+  "emerging-notes": NotebookPen,
+};
+
+/** Missing required items and how many required items exist, using the same rules as Validate. */
+interface NerisProgress {
+  missing: number;
+  total: number;
+}
 
 interface AidEntry {
   aidDirection: string;
@@ -531,6 +595,10 @@ function NerisReportFormPage({
     return allowed.includes(requested as NerisSectionId) ? (requested as NerisSectionId) : "core";
   });
   const [showRequiredOnly, setShowRequiredOnly] = useState(false);
+  const [activeGroupId, setActiveGroupId] = useState("");
+  const groupSpyPausedUntilRef = useRef(0);
+  const ehrHeaderRef = useRef<HTMLElement | null>(null);
+  const [ehrHeaderHeight, setEhrHeaderHeight] = useState(124);
   const [reportStatus, setReportStatus] = useState<string>(() =>
     persistedDraft?.reportStatus ?? "Draft",
   );
@@ -4619,18 +4687,16 @@ function NerisReportFormPage({
     const nextSection = visibleNerisSections[sectionIndex + 1];
     if (nextSection) {
       setActiveSectionId(nextSection.id);
+      window.scrollTo({ top: 0 });
     }
   };
 
-  const handleBack = () => {
-    if (sectionIndex > 0) {
-      const previousSection = visibleNerisSections[sectionIndex - 1];
-      if (previousSection) {
-        setActiveSectionId(previousSection.id);
-      }
-      return;
+  const goToPreviousSection = () => {
+    const previousSection = visibleNerisSections[sectionIndex - 1];
+    if (previousSection) {
+      setActiveSectionId(previousSection.id);
+      window.scrollTo({ top: 0 });
     }
-    navigate("/reporting/neris");
   };
 
   const addAdditionalAidEntry = () => {
@@ -4696,6 +4762,173 @@ function NerisReportFormPage({
       setReportStatus("Draft");
     }
   };
+
+  const progressValues = ensureStructuredLocations(validationValues);
+  const fieldProgress = (fields: NerisFieldMetadata[]): NerisProgress =>
+    fields.reduce(
+      (sum, field) => {
+        if (!isFieldEffectivelyRequired(field, progressValues, adminRequiredFieldIds)) return sum;
+        const filled = (progressValues[field.id] ?? "").trim().length > 0;
+        return { missing: sum.missing + (filled ? 0 : 1), total: sum.total + 1 };
+      },
+      { missing: 0, total: 0 },
+    );
+  const unitMissingById = new Map(
+    resourceUnits.map((unitEntry, unitIndex) => [
+      unitEntry.id,
+      Object.keys(validateResourceUnit(unitEntry, unitIndex).errors).length,
+    ]),
+  );
+  const sectionProgress = (sectionId: NerisSectionId): NerisProgress => {
+    const counts = fieldProgress(getNerisFieldsForSection(sectionId));
+    if (sectionId === "resources") {
+      unitMissingById.forEach((missing) => {
+        counts.missing += missing;
+        counts.total += 1;
+      });
+    }
+    if (sectionId === "fireRecoveryBilling") {
+      counts.missing += billingValidationIssueLabels(formValues, fireRecoveryRequirementSettings).length;
+      counts.total += 1;
+    }
+    return counts;
+  };
+
+  const currentGroups: NerisFormGroup[] =
+    currentSection.id === "resources"
+      ? resourceUnits.length
+        ? resourceUnits.map((unitEntry, unitIndex) => ({
+            id: `unit-${unitEntry.id}`,
+            label: unitEntry.unitId.trim() || `Unit ${unitIndex + 1}`,
+            kind: "custom" as const,
+          }))
+        : [{ id: "resources", label: "Units", kind: "custom" as const }]
+      : nerisSectionGroups(currentSection.id, currentSection.label);
+  const fieldsByGroup = partitionFieldsByGroup(currentGroups, displayedSectionFieldsFiltered);
+  const allFieldsByGroup = partitionFieldsByGroup(currentGroups, displayedSectionFields);
+  const visibleGroups = currentGroups.filter(
+    (group) => group.kind === "custom" || (fieldsByGroup.get(group.id)?.length ?? 0) > 0,
+  );
+  const hasGroupAnchors = visibleGroups.length > 1;
+  const groupAnchorId = (groupId: string) =>
+    hasGroupAnchors ? nerisGroupDomId(groupId) : undefined;
+  const groupProgress = (group: NerisFormGroup): NerisProgress | null => {
+    if (!hasGroupAnchors) return sectionProgress(currentSection.id);
+    if (group.id.startsWith("unit-")) {
+      return { missing: unitMissingById.get(group.id.slice("unit-".length)) ?? 0, total: 1 };
+    }
+    if (group.kind === "fields") return fieldProgress(allFieldsByGroup.get(group.id) ?? []);
+    return null;
+  };
+  const visibleGroupKey = visibleGroups.map((group) => group.id).join("|");
+
+  const renderSectionFieldNodes = (field: NerisFieldMetadata): ReactNode[] => {
+    const nodes: ReactNode[] = [];
+    if (currentSection.id === "core" && field.id === "dispatch_location_address") {
+      nodes.push(
+        <div
+          key="location-imported-address"
+          className="field-span-two neris-imported-address-block"
+        >
+          <div className="neris-imported-address-header">
+            <label htmlFor="location-imported-address-box">
+              Imported address/dispatch location
+            </label>
+          </div>
+          <div id="location-imported-address-box" className="neris-imported-address">
+            {importedLocationAddress}
+          </div>
+        </div>,
+      );
+    }
+    if (currentSection.id === "location" && field.id === "location_direction_of_travel") {
+      nodes.push(
+        <div
+          key="location-direction-of-travel-link"
+          className="field-span-two neris-location-add-links"
+        >
+          <button
+            type="button"
+            className="link-button"
+            aria-expanded={showDirectionOfTravelField}
+            onClick={() =>
+              setShowDirectionOfTravelField((previous) => !previous)
+            }
+          >
+            Add Direction of Travel
+          </button>
+        </div>,
+      );
+    }
+    if (currentSection.id === "location" && field.id === "location_cross_street_type") {
+      nodes.push(
+        <div
+          key="location-cross-street-link"
+          className="field-span-two neris-location-add-links"
+        >
+          <button
+            type="button"
+            className="link-button"
+            aria-expanded={showCrossStreetTypeField}
+            onClick={() =>
+              setShowCrossStreetTypeField((previous) => !previous)
+            }
+          >
+            Add Cross Street -&gt; RL
+          </button>
+        </div>,
+      );
+    }
+    nodes.push(renderNerisField(field, `field-${field.id}`));
+    return nodes;
+  };
+
+  const openSection = (sectionId: NerisSectionId) => {
+    setActiveSectionId(sectionId);
+    window.scrollTo({ top: 0 });
+  };
+
+  const jumpToGroup = (groupId: string) => {
+    groupSpyPausedUntilRef.current = Date.now() + 900;
+    setActiveGroupId(groupId);
+    if (!hasGroupAnchors) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    document
+      .getElementById(nerisGroupDomId(groupId))
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  useEffect(() => {
+    const groupIds = visibleGroupKey.split("|").filter((id) => id.length > 0);
+    setActiveGroupId(groupIds[0] ?? "");
+    const targets = groupIds
+      .map((id) => document.getElementById(nerisGroupDomId(id)))
+      .filter((element): element is HTMLElement => Boolean(element));
+    if (targets.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (Date.now() < groupSpyPausedUntilRef.current) return;
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActiveGroupId(visible[0].target.id.replace("neris-group-", ""));
+      },
+      { rootMargin: "-130px 0px -55% 0px" },
+    );
+    targets.forEach((target) => observer.observe(target));
+    return () => observer.disconnect();
+  }, [visibleGroupKey]);
+
+  const hasReportDetail = Boolean(detail);
+  useEffect(() => {
+    const header = ehrHeaderRef.current;
+    if (!header) return;
+    const observer = new ResizeObserver(() => setEhrHeaderHeight(Math.ceil(header.offsetHeight)));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [hasReportDetail]);
 
   const renderNerisField = (field: NerisFieldMetadata, fieldKey?: string) => {
     const inputId = `neris-field-${field.id}`;
@@ -5566,8 +5799,11 @@ function NerisReportFormPage({
   }
 
   return (
-    <section className="page-section neris-ehr">
-      <header className="ems-ehr-header">
+    <section
+      className="page-section neris-ehr"
+      style={{ "--ems-header-height": `${ehrHeaderHeight}px` } as CSSProperties}
+    >
+      <header className="ems-ehr-header" ref={ehrHeaderRef}>
         <div className="ems-ehr-topline">
           <button type="button" className="ems-ehr-back" onClick={() => navigate("/reporting/neris")}>
             <ChevronLeft size={18} aria-hidden="true" /> NERIS Queue
@@ -5688,6 +5924,34 @@ function NerisReportFormPage({
             </button>
           </div>
         </div>
+        <nav className="ems-ehr-tabs" aria-label="NERIS report tabs">
+          {visibleNerisSections.map((section) => {
+            const TabIcon = SECTION_ICONS[section.id] ?? FileText;
+            const counts = sectionProgress(section.id);
+            return (
+              <button
+                key={section.id}
+                type="button"
+                className={`ems-ehr-tab${section.id === currentSection.id ? " active" : ""}`}
+                aria-current={section.id === currentSection.id ? "page" : undefined}
+                onClick={() => openSection(section.id)}
+              >
+                <TabIcon size={20} aria-hidden="true" />
+                <span>{section.label}</span>
+                {counts.total > 0 && counts.missing === 0 ? (
+                  <Check size={12} className="ems-ehr-tab-done" aria-label="required fields complete" />
+                ) : counts.missing > 0 ? (
+                  <span
+                    className="ems-ehr-tab-missing"
+                    aria-label={`${counts.missing} required fields missing`}
+                  >
+                    {counts.missing}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
       {persistedDraft?.reportRemoved ? (
@@ -5963,26 +6227,42 @@ function NerisReportFormPage({
           This report is locked. Only an admin or super admin can unlock it for editing.
         </div>
       ) : null}
-      <section className="neris-report-layout">
-        <aside className="panel neris-sidebar">
-          <div className="neris-sidebar-header">
-            <h2>Fire Incidents</h2>
-            <p>NERIS sections</p>
-          </div>
-          <nav className="neris-section-nav" aria-label="NERIS section navigation">
-            {visibleNerisSections.map((section) => (
-              <button
-                key={section.id}
-                type="button"
-                className={section.id === currentSection.id ? "active" : ""}
-                onClick={() => setActiveSectionId(section.id)}
-              >
-                {section.label}
-              </button>
-            ))}
-          </nav>
+      <div className="ems-ehr-body neris-ehr-body">
+        <aside className="ems-ehr-subnav" aria-label={`${currentSection.label} sub-sections`}>
+          <h2>{currentSection.label}</h2>
+          <ul>
+            {visibleGroups.map((group) => {
+              const GroupIcon =
+                GROUP_ICONS[group.id] ??
+                (group.id.startsWith("unit-") ? Truck : SECTION_ICONS[currentSection.id] ?? FileText);
+              const counts = groupProgress(group);
+              const done = counts !== null && counts.total > 0 && counts.missing === 0;
+              return (
+                <li key={group.id}>
+                  <button
+                    type="button"
+                    className={group.id === activeGroupId ? "active" : ""}
+                    onClick={() => jumpToGroup(group.id)}
+                  >
+                    <GroupIcon size={16} aria-hidden="true" />
+                    <span>{group.label}</span>
+                    {done ? (
+                      <Check size={14} className="ems-subnav-done" aria-label="complete" />
+                    ) : counts && counts.missing > 0 ? (
+                      <small>
+                        {group.id.startsWith("unit-")
+                          ? `${counts.missing} missing`
+                          : `${counts.total - counts.missing}/${counts.total}`}
+                      </small>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </aside>
 
+        <main className="ems-ehr-content neris-ehr-content">
         <article
           className={`panel neris-form-panel${!canEdit ? " neris-form-locked" : ""}`}
         >
@@ -6013,12 +6293,18 @@ function NerisReportFormPage({
           {currentSection.id !== "core" && currentSection.helper.trim().length > 0 ? (
             <p className="panel-description">{currentSection.helper}</p>
           ) : null}
-          <div className="settings-form neris-field-grid">
+          <div
+            className="settings-form neris-field-grid"
+            id={hasGroupAnchors ? undefined : nerisGroupDomId(visibleGroups[0]?.id ?? currentSection.id)}
+          >
             {currentSection.id === "emergingHazards" ? (
               <section className="field-span-two neris-emerging-hazard-layout">
                 <div className="neris-core-field-heading">EMERGING HAZARDS</div>
 
-                <article className="neris-emerging-hazard-group">
+                <article
+                  className="neris-emerging-hazard-group"
+                  id={groupAnchorId("emerging-electrocution")}
+                >
                   <div className="neris-emerging-hazard-group-header">
                     <h3 className="neris-core-field-heading">ELECTROCUTION</h3>
                     <button
@@ -6089,7 +6375,7 @@ function NerisReportFormPage({
                   ) : null}
                 </article>
 
-                <article className="neris-emerging-hazard-group">
+                <article className="neris-emerging-hazard-group" id={groupAnchorId("emerging-power")}>
                   <div className="neris-emerging-hazard-group-header">
                     <h3 className="neris-core-field-heading">POWER GENERATION</h3>
                     <button
@@ -6781,7 +7067,11 @@ function NerisReportFormPage({
                       sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "clearTime")] ?? "";
 
                     return (
-                      <article key={unitEntry.id} className="neris-resource-unit-card">
+                      <article
+                        key={unitEntry.id}
+                        className="neris-resource-unit-card"
+                        id={groupAnchorId(`unit-${unitEntry.id}`)}
+                      >
                         <header className="neris-resource-unit-header">
                           <div className="neris-resource-unit-summary">
                             <strong className="neris-resource-unit-name">
@@ -8185,95 +8475,24 @@ function NerisReportFormPage({
               />
             ) : null}
             {currentSection.id !== "personOwner" && currentSection.id !== "fireRecoveryBilling"
-              ? displayedSectionFieldsFiltered.flatMap((field) => {
-                  const nodes: ReactNode[] = [];
-                  const headingLabel =
-                    currentSection.id === "core" ? CORE_SECTION_FIELD_HEADERS[field.id] : undefined;
-                  if (headingLabel) {
-                    nodes.push(
-                      <div key={`heading-${field.id}`} className="field-span-two neris-core-field-heading">
-                        {headingLabel}
-                      </div>,
-                    );
-                  }
-                  if (currentSection.id === "core" && field.id === "dispatch_location_address") {
-                    nodes.push(
-                      <div
-                        key="location-imported-address"
-                        className="field-span-two neris-imported-address-block"
+              ? hasGroupAnchors
+                ? visibleGroups
+                    .filter((group) => group.kind === "fields")
+                    .map((group) => (
+                      <section
+                        key={group.id}
+                        id={nerisGroupDomId(group.id)}
+                        className="field-span-two neris-ehr-group"
                       >
-                        <div className="neris-imported-address-header">
-                          <label htmlFor="location-imported-address-box">
-                            Imported address/dispatch location
-                          </label>
+                        {group.showTitle ? (
+                          <div className="neris-core-field-heading">{group.label.toUpperCase()}</div>
+                        ) : null}
+                        <div className="settings-form neris-field-grid">
+                          {(fieldsByGroup.get(group.id) ?? []).flatMap(renderSectionFieldNodes)}
                         </div>
-                        <div id="location-imported-address-box" className="neris-imported-address">
-                          {importedLocationAddress}
-                        </div>
-                      </div>,
-                    );
-                  }
-                  if (currentSection.id === "location" && field.id === "incident_location_address") {
-                    nodes.push(
-                      <div
-                        key="heading-incident-location"
-                        className="field-span-two neris-core-field-heading"
-                      >
-                        INCIDENT LOCATION
-                      </div>,
-                    );
-                  }
-                  if (currentSection.id === "location" && field.id === "location_use_primary") {
-                    nodes.push(
-                      <div
-                        key="heading-location-usage"
-                        className="field-span-two neris-core-field-heading"
-                      >
-                        LOCATION / USAGE
-                      </div>,
-                    );
-                  }
-                  if (currentSection.id === "location" && field.id === "location_direction_of_travel") {
-                    nodes.push(
-                      <div
-                        key="location-direction-of-travel-link"
-                        className="field-span-two neris-location-add-links"
-                      >
-                        <button
-                          type="button"
-                          className="link-button"
-                          aria-expanded={showDirectionOfTravelField}
-                          onClick={() =>
-                            setShowDirectionOfTravelField((previous) => !previous)
-                          }
-                        >
-                          Add Direction of Travel
-                        </button>
-                      </div>,
-                    );
-                  }
-                  if (currentSection.id === "location" && field.id === "location_cross_street_type") {
-                    nodes.push(
-                      <div
-                        key="location-cross-street-link"
-                        className="field-span-two neris-location-add-links"
-                      >
-                        <button
-                          type="button"
-                          className="link-button"
-                          aria-expanded={showCrossStreetTypeField}
-                          onClick={() =>
-                            setShowCrossStreetTypeField((previous) => !previous)
-                          }
-                        >
-                          Add Cross Street -&gt; RL
-                        </button>
-                      </div>,
-                    );
-                  }
-                  nodes.push(renderNerisField(field, `field-${field.id}`));
-                  return nodes;
-                })
+                      </section>
+                    ))
+                : displayedSectionFieldsFiltered.flatMap(renderSectionFieldNodes)
               : null}
           </div>
 
@@ -8316,13 +8535,19 @@ function NerisReportFormPage({
             </div>
           </details>
 
-          <div className="neris-form-actions">
-            <button type="button" className="secondary-button compact-button" onClick={handleBack}>
-              Back
+          <div className="ems-ehr-pager neris-form-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={goToPreviousSection}
+              disabled={sectionIndex <= 0}
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+              {visibleNerisSections[sectionIndex - 1]?.label ?? "Previous"}
             </button>
             <button
               type="button"
-              className="secondary-button compact-button"
+              className="secondary-button"
               onClick={handleSaveDraft}
               disabled={!canEdit}
             >
@@ -8330,15 +8555,17 @@ function NerisReportFormPage({
             </button>
             <button
               type="button"
-              className="primary-button compact-button"
+              className="primary-button"
               onClick={goToNextSection}
               disabled={!hasNextSection}
             >
-              Next
+              {visibleNerisSections[sectionIndex + 1]?.label ?? "Next"}
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
         </article>
-      </section>
+        </main>
+      </div>
 
       {narrativeBuilderModalOpen ? (
         <div

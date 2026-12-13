@@ -35,3 +35,9 @@
 - Second-round answers: keep every header button; Admin tab admins only; remove Save after autosave passes; accept one history entry per autosave.
 - Stage 1 commit 53c7cd3: `src/pages/NerisReportFormPage.tsx` (body class `neris-ehr-open`, EMS-style pinned header with all buttons + Close, RequiredFields toggle, alerts under header; old checkbox removed), `src/App.css` (NERIS full-screen block after the EMS sidebar rules; removed unused `neris-show-required-only`, `neris-report-title-row`, `neris-incident-meta`, `neris-header-feedback`).
 - Verified: `npm run lint` pass, `npm run build` pass, `npm test` 290/292 (2 failures need a local Postgres test DB on 5432 with user fu; unrelated). Local Playwright walkthrough: sidebar hidden on open, back on Close, RequiredFields toggles green and filters.
+
+## Update — Stage 2 built (2026-12-13 UTC)
+- Stage 1 passed the cifpdil click check. Operator asked for no screenshots or videos.
+- Stage 2 commit 3f76834: new `src/nerisFormGroups.ts`; `src/pages/NerisReportFormPage.tsx` (header `ems-ehr-tabs` per visible section with icons and progress, `ems-ehr-body` + pinned `ems-ehr-subnav` with IntersectionObserver scroll-spy, groups wrap fields in `neris-ehr-group` sections when a section has more than one group, resource units and emerging-hazard articles are anchors, header height measured with ResizeObserver into `--ems-header-height`, Previous/Save/Next pager; old left section panel and `CORE_SECTION_FIELD_HEADERS` removed); `src/App.css` (NERIS layout rules).
+- Progress counts use `isFieldEffectivelyRequired` on `ensureStructuredLocations(validationValues)`, plus `validateResourceUnit` errors (Resources) and `billingValidationIssueLabels` (Motor Vehicle Collision).
+- Verified: `npm run lint` pass, `npm run build` pass; local headless check of tabs, subnav jump/highlight, pager names, sidebar hidden (no artifacts).
