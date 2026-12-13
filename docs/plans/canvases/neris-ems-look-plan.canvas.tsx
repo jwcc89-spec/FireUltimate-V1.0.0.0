@@ -131,18 +131,18 @@ const stages: StageDef[] = [
     id: "5", name: "Stage 5 — Autosave like EMS",
     summary: "The report saves on its own about 1.5 seconds after you stop typing, with the EMS save indicator. Uses the existing server save, which already refuses to overwrite someone else's newer save.",
     steps: [
-      { n: "5.1", title: "Save on its own after typing stops", status: "Updated",
+      { n: "5.1", title: "Save on its own after typing stops", status: "Done",
         problem: "NERIS saves only on Save, Next, or some actions.",
         why: "You chose EMS-style autosave so work is not lost.",
-        fix: "After a change, wait 1.5 seconds, then run the existing save (the same server save and conflict check used today). Only one save runs at a time. No autosave while the report is locked (In Review or Exported). Built December 13, 2026: autosave arms on the first edit or click in the form body (not the header), so opening a report never writes by itself. Reports that are off the NERIS list are not autosaved (Save puts them back). Waiting for the staging click-check.",
+        fix: "After a change, wait 1.5 seconds, then run the existing save (the same server save and conflict check used today). Only one save runs at a time. No autosave while the report is locked (In Review or Exported). Built December 13, 2026: autosave arms on the first edit or click in the form body (not the header), so opening a report never writes by itself. Passed kankakee staging click-check December 13, 2026.",
         who: "Me.", done: "Typing and pausing shows 'Saving…' then 'All changes saved HH:MM'." },
-      { n: "5.2", title: "Save indicator and save before leaving", status: "Updated",
+      { n: "5.2", title: "Save indicator and save before leaving", status: "Done",
         problem: "There is no live save status.",
         why: "Users need to know their work is saved.",
-        fix: "EMS indicator: 'Unsaved changes…', 'Saving…', 'All changes saved HH:MM' (24-hour), 'Not saved · Retry'. Save before switching tabs, Close, Validate, Validate/Export, Export and Print, and when the browser tab closes. A conflict still opens today's 'This report was not saved' pop-up. Built December 13, 2026: the header indicator shows the four states in 24-hour time; tabs, Previous, Print, Export, Close and the back button save first; closing the browser tab sends a last save and asks before leaving while changes are unsaved. Waiting for the staging click-check.",
+        fix: "EMS indicator: 'Unsaved changes…', 'Saving…', 'All changes saved HH:MM' (24-hour), 'Not saved · Retry'. Save before switching tabs, Close, Validate, Validate/Export, Export and Print, and when the browser tab closes. A conflict still opens today's 'This report was not saved' pop-up. Built December 13, 2026: the header indicator shows the four states in 24-hour time; tabs, Previous, Print, Export, Close and the back button save first; closing the browser tab sends a last save and asks before leaving while changes are unsaved. Passed kankakee staging click-check December 13, 2026.",
         who: "Me.", done: "Closing right after typing keeps the change; two people editing still get the conflict pop-up." },
-      { n: "5.3", title: "Remove the Save button", status: "Next", problem: "Save is no longer needed once autosave works.",
-        why: "EMS has no Save button.", fix: "Remove it after 5.1 and 5.2 pass on staging (decided December 12, 2026).",
+      { n: "5.3", title: "Remove the Save button", status: "Updated", problem: "Save is no longer needed once autosave works.",
+        why: "EMS has no Save button.", fix: "Remove it after 5.1 and 5.2 pass on staging (decided December 12, 2026). Built December 13, 2026: the bottom row is now Previous / Next only. A report that is off the NERIS list is no longer blocked from autosave; the first change puts it back, and the notice now says 'Making a change puts it back.' Waiting for the staging click-check.",
         who: "Me.", done: "No Save button; nothing is lost." },
     ],
   },
@@ -299,7 +299,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stages 1–4 passed staging click-check · Stage 5.1–5.2 built, awaiting staging click-check · Next: 5.3 remove Save after they pass · Ambulance unit-type after select parked</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stages 1–4 passed staging click-check · Stage 5.1–5.2 passed staging click-check · Stage 5.3 (Save removed) built, awaiting click-check · Next: Stage 6 final checks · Ambulance unit-type after select parked</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">
