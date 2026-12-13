@@ -7,7 +7,7 @@ Optional paste template. The operator usually asks the ending agent for a fresh 
 ## Start prompt (cheap default)
 
 ```text
-Branch: feature/demo-modules.
+Branch: feature/ui-changes-NEMSIS.
 At session start (before reading/editing): `git fetch origin && git pull --ff-only` on this branch.
 After EVERY response that changes files: lint/build/test (if code) → `git pull --ff-only` on this branch → commit + push this branch → check out `submenu/neris-golive-cifpd`, `git pull --ff-only` right before merging (multiple worktrees push staging), merge this branch in (FF if possible, else `--no-ff`), push staging, switch back. Never force-push. No PR unless asked. No schema/migration/auth without my OK.
 Before ending ANY response: `git status` must be clean (never leave work uncommitted), and if you updated a plan canvas, sync both the repo copy and the live Cursor canvas (`~/.cursor/projects/.../canvases/<plan>.canvas.tsx`).
