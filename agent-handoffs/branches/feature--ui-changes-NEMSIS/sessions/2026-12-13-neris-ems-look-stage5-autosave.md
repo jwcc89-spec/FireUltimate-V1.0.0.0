@@ -12,3 +12,8 @@
 
 ## Next
 - Operator click-check on kankakee staging, then Stage 5.3.
+
+## Update — Stage 5.3
+- 5.1/5.2 passed staging click-check. Save button and `handleSaveDraft` removed; bottom row is Previous / Next.
+- Reports off the NERIS list (`reportRemoved`) are no longer skipped by autosave: the first change (or Next) puts them back. Notice text now says "Making a change puts it back."
+- Next: operator click-check 5.3, then Stage 6.1.

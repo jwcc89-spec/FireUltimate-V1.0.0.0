@@ -3107,7 +3107,6 @@ function NerisReportFormPage({
   const pendingSavesRef = useRef(0);
   const lastSavePromiseRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const saveConflictRef = useRef(false);
-  const reportRemoved = Boolean(persistedDraft?.reportRemoved);
   const currentDraftSignature = nerisDraftSignature(
     formValues,
     additionalAidEntries,
@@ -3120,7 +3119,6 @@ function NerisReportFormPage({
     additionalAidEntries,
     additionalNonFdAidEntries,
     locked: isLocked,
-    removed: reportRemoved,
   });
   useEffect(() => {
     latestDraftRef.current = {
@@ -3130,8 +3128,7 @@ function NerisReportFormPage({
       additionalAidEntries,
       additionalNonFdAidEntries,
       locked: isLocked,
-      removed: reportRemoved,
-    };
+      };
   });
 
   const buildLatestDraft = (savedAt: string): NerisStoredDraft => {
@@ -3211,7 +3208,7 @@ function NerisReportFormPage({
   const flushAutosave = async (): Promise<boolean> => {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const latest = latestDraftRef.current;
-      if (autosaveSuspendedRef.current || latest.locked || latest.removed) return true;
+      if (autosaveSuspendedRef.current || latest.locked) return true;
       if (saveConflictRef.current) return false;
       if (latest.signature === lastSavedSignatureRef.current) {
         if (pendingSavesRef.current === 0) return true;
@@ -3247,7 +3244,6 @@ function NerisReportFormPage({
       lastSavedSignatureRef.current = currentDraftSignature;
       return;
     }
-    if (reportRemoved) return;
     if (currentDraftSignature === lastSavedSignatureRef.current) {
       if (pendingSavesRef.current === 0) {
         setSaveState((previous) => (previous === "pending" ? "saved" : previous));
@@ -3260,12 +3256,12 @@ function NerisReportFormPage({
       void flushAutosaveRef.current();
     }, NERIS_AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [currentDraftSignature, isLocked, reportRemoved]);
+  }, [currentDraftSignature, isLocked]);
 
   useEffect(() => {
     const isDirty = () => {
       const latest = latestDraftRef.current;
-      if (autosaveSuspendedRef.current || latest.locked || latest.removed) return false;
+      if (autosaveSuspendedRef.current || latest.locked) return false;
       return latest.signature !== lastSavedSignatureRef.current;
     };
     const warn = (event: BeforeUnloadEvent) => {
@@ -5001,13 +4997,6 @@ function NerisReportFormPage({
     window.scrollTo({ top: 0 });
   };
 
-  const handleSaveDraft = () => {
-    setSectionErrors({});
-    setErrorMessage("");
-    setValidationModal(null);
-    stampSavedAt("manual");
-  };
-
   const handleUnlock = () => {
     setSectionErrors({});
     setErrorMessage("");
@@ -6355,7 +6344,7 @@ function NerisReportFormPage({
 
       {persistedDraft?.reportRemoved ? (
         <div className="ems-ehr-alert neris-ehr-notice" role="status">
-          This report is off the NERIS list. Click Save to put it back. The incident was not
+          This report is off the NERIS list. Making a change puts it back. The incident was not
           deleted.
         </div>
       ) : null}
@@ -9084,14 +9073,6 @@ function NerisReportFormPage({
             >
               <ChevronLeft size={16} aria-hidden="true" />
               {visibleNerisSections[sectionIndex - 1]?.label ?? "Previous"}
-            </button>
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={handleSaveDraft}
-              disabled={!canEdit}
-            >
-              Save
             </button>
             <button
               type="button"
