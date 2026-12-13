@@ -4,11 +4,11 @@
 
 ## Tip
 - Branch `feature/ui-changes-NEMSIS`; merge to `submenu/neris-golive-cifpd` (staging cifpdil / kankakee).
-- NERIS EMS-look Stages 1–4 built. Stages 1–3 passed staging click-check (Dec 13). Stage 4.1 built — awaiting staging click-check. Ambulance unit-type-after-select parked.
+- NERIS EMS-look Stages 1–4 passed staging click-check (Dec 13). Ambulance unit-type-after-select parked.
 
 ## Next
 - Plan: [NERIS report — EMS look and layout](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/b083a835-5aeb-4b3d-a283-c41b6ec6b7f7) — repo copy `docs/plans/canvases/neris-ems-look-plan.canvas.tsx`
-- **Next after Stage 4 click-check:** Stage 5.1 Autosave. Wait for operator go.
+- **Next:** Stage 5.1 Autosave. Wait for operator go.
 - **Parked:** Resources — Ambulance 1/2 unit type shows in unit dropdown but Unit Type field empty after select (engines OK).
 
 ## Hard rules
