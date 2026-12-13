@@ -30,3 +30,8 @@
 1. Read the canvas 'Decisions' → Still open; confirm answers are recorded.
 2. Build Step 1.1–1.3 (Stage 1) on this branch; run `npm run lint` and `npm run build`.
 3. Merge to `submenu/neris-golive-cifpd` and give the cifpdil staging click-check.
+
+## Update — Stage 1 built (2026-12-13 UTC)
+- Second-round answers: keep every header button; Admin tab admins only; remove Save after autosave passes; accept one history entry per autosave.
+- Stage 1 commit 53c7cd3: `src/pages/NerisReportFormPage.tsx` (body class `neris-ehr-open`, EMS-style pinned header with all buttons + Close, RequiredFields toggle, alerts under header; old checkbox removed), `src/App.css` (NERIS full-screen block after the EMS sidebar rules; removed unused `neris-show-required-only`, `neris-report-title-row`, `neris-incident-meta`, `neris-header-feedback`).
+- Verified: `npm run lint` pass, `npm run build` pass, `npm test` 290/292 (2 failures need a local Postgres test DB on 5432 with user fu; unrelated). Local Playwright walkthrough: sidebar hidden on open, back on Close, RequiredFields toggles green and filters.

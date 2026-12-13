@@ -27,34 +27,34 @@ const stages: StageDef[] = [
         fix: "Reviewed src/pages/ems/EmsReportFormPage.tsx, the EMS styles in src/App.css (the ems-ehr classes), and src/pages/NerisReportFormPage.tsx (8,531 lines). Findings are in the 'Findings' tab.",
         who: "Me.",
         done: "Completed December 12, 2026 (Chicago)." },
-      { n: "0.2", title: "Answer the layout questions", status: "Updated",
+      { n: "0.2", title: "Answer the layout questions", status: "Done",
         problem: "Several choices change what gets built (tabs, saving, where the admin items go).",
         why: "Building the wrong layout in an 8,500-line file is expensive to undo.",
-        fix: "First round answered December 12, 2026 (see 'Decisions'). A short second round is listed under 'Still open' in the 'Decisions' tab.",
+        fix: "Both rounds answered December 12, 2026 (see 'Decisions').",
         who: "You.",
-        done: "Every row in 'Still open' has an answer." },
+        done: "Completed December 12, 2026 (Chicago)." },
     ],
   },
   {
     id: "1", name: "Stage 1 — Full-screen report and EMS-style header",
     summary: "Opening a NERIS report hides the main menu and top bar (desktop), like the EMS chart, and shows the thin pinned EMS header.",
     steps: [
-      { n: "1.1", title: "Hide the main menu sidebar while a NERIS report is open", status: "Next",
+      { n: "1.1", title: "Hide the main menu sidebar while a NERIS report is open", status: "Updated",
         problem: "The main menu and top bar stay on screen and take space from the report.",
         why: "The EMS chart hides them so the whole screen is the report.",
-        fix: "When the NERIS report opens, add a page marker (neris-ehr-open) and remove it on close, the same way EMS uses ems-ehr-open. Add matching CSS next to the EMS rules in src/App.css. On phones and small tablets (1024 px and narrower) the menu button keeps working, as in EMS. EMS files are not changed.",
+        fix: "When the NERIS report opens, add a page marker (neris-ehr-open) and remove it on close, the same way EMS uses ems-ehr-open. Add matching CSS next to the EMS rules in src/App.css. EMS files are not changed. Built December 12, 2026 (commit 53c7cd3); checked in a local browser. Waiting for the cifpdil staging click check.",
         who: "Me.",
         done: "On staging (cifpdil): open a NERIS report and the left main menu and top bar disappear; close it and they come back. EMS charts still behave the same." },
-      { n: "1.2", title: "EMS-style pinned header", status: "New",
+      { n: "1.2", title: "EMS-style pinned header", status: "Updated",
         problem: "The NERIS header is a tall page header with change history and the compare panel stacked inside it.",
         why: "The EMS header is one thin bar pinned to the top, so actions are always reachable.",
-        fix: "Header line: back button 'NERIS Queue', incident number with incident type, address and incident date beneath it, status pill (Draft, In Review, Exported), save indicator, then the header buttons: RequiredFields, Print, Delete, Validate, Validate/Export (and Export, pending the 'Still open' answer), and Close. Buttons keep their current role rules (for example Print and Delete stay admin-only). Errors, the lock notice and the 'report is off the NERIS list' notice use the EMS alert style below the header.",
+        fix: "Header line: back button 'NERIS Queue', incident number with incident type, address and incident date beneath it, status pill (Draft, In Review, Exported), last-saved text (becomes the live save indicator in Stage 5), then every current button: RequiredFields, Import and Get Incident (Test) (super admin), Print and Delete (admin), Validate, Validate/Export and Export (admin), Unlock (when allowed), and Close. Buttons keep their current role rules. Errors, save messages and the 'report is off the NERIS list' notice show below the header. Built December 12, 2026 (commit 53c7cd3). Change history and Submitted vs Retrieved stay just below the header until Stage 4 moves them to the Admin tab.",
         who: "Me.",
         done: "Header stays pinned while scrolling, and every button does exactly what it did before." },
-      { n: "1.3", title: "RequiredFields button", status: "New",
+      { n: "1.3", title: "RequiredFields button", status: "Updated",
         problem: "'Show Required Fields Only' is a checkbox in the old left panel, which goes away.",
         why: "You asked for a header button.",
-        fix: "A header button labeled RequiredFields. White when off, green when on. It does the same thing as the old checkbox: hides sections and fields that are not required.",
+        fix: "A header button labeled RequiredFields. White when off, green when on. It does the same thing as the old checkbox: hides sections and fields that are not required. Built December 12, 2026 (commit 53c7cd3).",
         who: "Me.",
         done: "Clicking it turns it green and hides non-required sections; clicking again turns it white and shows everything." },
     ],
@@ -63,7 +63,7 @@ const stages: StageDef[] = [
     id: "2", name: "Stage 2 — Tabs across the top and pinned left menu",
     summary: "Each NERIS section becomes an icon tab across the top, same names and order as today. The left menu is pinned and lists the sub-sections of the open tab, following your scroll like EMS.",
     steps: [
-      { n: "2.1", title: "Name the sub-sections inside each NERIS section",
+      { n: "2.1", title: "Name the sub-sections inside each NERIS section", status: "Next",
         problem: "NERIS sections are flat lists of fields with a few uppercase headings. EMS sections are made of named groups.",
         why: "The pinned left menu needs a list of sub-sections to show and jump to.",
         fix: "Add one small file that lists the groups for each section, using the headings that exist today. Core: Incident, Dispatch, People / Displacement, Aid Given / Received. Location: Dispatch Location, Incident Location, Location / Usage. Emerging Hazards: Electrocution, Power Generation. Resources: one group per unit. Sections with no headings today get one group with the section's name. Field rules (show, hide, required) are not changed.",
@@ -123,7 +123,7 @@ const stages: StageDef[] = [
       { n: "4.1", title: "Admin tab with change history and admin tools",
         problem: "Change history, Submitted vs Retrieved, the required-field matrix and the test tools crowd the header and the bottom of the form.",
         why: "These are admin items, not crew items.",
-        fix: "Admin tab groups (left menu): Change History, Submitted vs Retrieved (only after a Get Incident), Required Field Matrix, and super-admin tools (Import, Get Incident Test). Visibility follows 'Still open'. The 'Required fields to complete' list stays in the Validate pop-up; 'Fix issues now' jumps to the first missing field's group.",
+        fix: "Admin tab groups (left menu): Change History, Submitted vs Retrieved (only after a Get Incident), Get Incident test response (super admin), and Required Field Matrix. Only admins and super admins see the tab. Import and Get Incident (Test) stay in the header. The 'Required fields to complete' list stays in the Validate pop-up; 'Fix issues now' jumps to the first missing field's group.",
         who: "Me.", done: "Header and form bottom are clean; every admin item is still reachable in the Admin tab." },
     ],
   },
@@ -142,7 +142,7 @@ const stages: StageDef[] = [
         fix: "EMS indicator: 'Unsaved changes…', 'Saving…', 'All changes saved HH:MM' (24-hour), 'Not saved · Retry'. Save before switching tabs, Close, Validate, Validate/Export, Export and Print, and when the browser tab closes. A conflict still opens today's 'This report was not saved' pop-up.",
         who: "Me.", done: "Closing right after typing keeps the change; two people editing still get the conflict pop-up." },
       { n: "5.3", title: "Remove the Save button", problem: "Save is no longer needed once autosave works.",
-        why: "EMS has no Save button.", fix: "Remove it after 5.1 and 5.2 pass on staging (pending 'Still open').",
+        why: "EMS has no Save button.", fix: "Remove it after 5.1 and 5.2 pass on staging (decided December 12, 2026).",
         who: "Me.", done: "No Save button; nothing is lost." },
     ],
   },
@@ -171,14 +171,12 @@ const decided: string[][] = [
   ["Dec 12, 2026", "Code approach", "Reuse EMS styles from NERIS; do not change EMS files.", "All"],
   ["Dec 12, 2026", "Scope", "NERIS report form only (/reporting/neris/<call>).", "All"],
   ["Dec 12, 2026", "Delivery", "Merge into submenu/neris-golive-cifpd and click-check on cifpdil staging after each stage.", "All"],
+  ["Dec 12, 2026", "Header buttons", "Keep every current button in the header, including super-admin Import and Get Incident (Test).", "1.2"],
+  ["Dec 12, 2026", "Admin tab", "Only admins and super admins see the Admin tab.", "4.1"],
+  ["Dec 12, 2026", "Save button", "Remove Save once autosave passes on staging.", "5.3"],
+  ["Dec 12, 2026", "Change history", "Accept one history entry per autosave, same as EMS. No server change.", "Stage 5"],
 ];
 
-const stillOpen: string[][] = [
-  ["Header buttons", "You said keep 'the 4 buttons'. Today the header has Print, Delete, Validate, Validate/Export and Export (plus super-admin Import and Get Incident Test). Plan: keep Print, Delete, Validate, Validate/Export and Export in the header; move Import and Get Incident Test to the Admin tab."],
-  ["Admin tab", "Who sees the Admin tab? Change history is admin-only today, so the plan shows the tab to admins and super admins only."],
-  ["Save button", "Remove Save once autosave passes on staging (EMS has none), or keep it as a backup?"],
-  ["Change history", "Each autosave writes a change-history entry, so history gets longer. Accept that (EMS works the same way), or group rapid saves into one entry (a server change that needs your approval)?"],
-];
 
 function StepCard({ s }: { s: Step }) {
   return (
@@ -237,8 +235,6 @@ function DecisionsTab() {
     <Stack gap={14}>
       <H2>Decided</H2>
       <Table headers={["Date", "Area", "Decision", "Step"]} rows={decided} striped />
-      <H2>Still open</H2>
-      <Table headers={["Area", "Question"]} rows={stillOpen} striped />
     </Stack>
   );
 }
@@ -277,7 +273,6 @@ function Parked() {
           ["Fire Recovery incident detail page", "Out of scope."],
           ["NERIS export detail page", "Out of scope."],
           ["Shared report-frame component for EMS and NERIS", "Decided to reuse EMS styles without changing EMS code. Revisit if both keep growing."],
-          ["Grouping rapid autosaves into one history entry", "Needs a server change; waits on 'Still open'."],
         ]}
         striped
       />
@@ -294,7 +289,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 12, 2026, evening Chicago · Branch feature/ui-changes-NEMSIS · Next: Step 1.1 after the 'Still open' answers · No app code changed yet</Text>
+        <Text size="small" tone="tertiary">Updated December 12, 2026, night Chicago · Branch feature/ui-changes-NEMSIS · Stage 1 built (commit 53c7cd3) and merged to submenu/neris-golive-cifpd · Next: cifpdil staging click check for Stage 1, then Stage 2</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">

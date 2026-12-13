@@ -8,14 +8,15 @@
 - `feature/ui-changes-NEMSIS`
 
 ## Staging tip
-- Nothing from this branch merged to `submenu/neris-golive-cifpd` yet (plan only).
+- Stage 1 (commit 53c7cd3) merged to `submenu/neris-golive-cifpd` on 2026-12-12; awaiting cifpdil click check.
 
 ## Active plan / Next
 - Plan: [NERIS report — EMS look and layout](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/b083a835-5aeb-4b3d-a283-c41b6ec6b7f7) — repo copy `docs/plans/canvases/neris-ems-look-plan.canvas.tsx`
-- **Next:** get answers to the 4 'Still open' rows (header buttons, Admin tab visibility, Save button removal, autosave change-history volume), then Step 1.1 (hide main menu while a NERIS report is open).
+- **Next:** operator click-checks Stage 1 on cifpdil staging; then build Stage 2 (Step 2.1 sub-section groups).
 
 ## Do not re-do
-- Screen comparison and first-round layout decisions are done (see canvas 'Decisions').
+- Screen comparison and all layout decisions are done (see canvas 'Decisions').
+- Stage 1 built: `neris-ehr-open` body class, EMS-style header, RequiredFields button.
 
 ## Hard rules
 - Operator tests on staging (`https://cifpdil.staging.fireultimate.app`), not local, unless there is no other way.
@@ -27,7 +28,8 @@
 - End responses with **Agent used for this response:** and the **model actually used** (never hardcode a model name in start prompts).
 
 ## Open decisions / Later
-- See canvas 'Decisions' → Still open, and 'Parked & future'.
+- None open. See canvas 'Parked & future'.
+- Local check setup (cloud VM only): Postgres `fu_local`, `.env.server` (gitignored), demo tenant admin login; tmux sessions `fu-proxy`, `fu-vite`.
 
 ## Session end checklist (agents)
 1. Update this file — keep it short; archive old detail if needed.
