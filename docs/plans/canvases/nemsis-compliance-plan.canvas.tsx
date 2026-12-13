@@ -387,7 +387,6 @@ const stages: StageDef[] = [
       },
       {
         n: "9.3",
-        status: "Next",
         title: "Data handling review",
         problem: "Charts can hold SSN (ePatient.12), signatures, and other sensitive data.",
         why: "Minimum necessary, encryption, and no patient data in texts, emails, or logs.",
@@ -423,7 +422,7 @@ const stages: StageDef[] = [
     steps: [
       {
         n: "11.1",
-        status: "New",
+        status: "Next",
         title: "Quick chart fixes",
         problem:
           "The red dot stays on Additional Response Mode and Additional Transport Mode after a value is entered. Number of Patients at Scene buttons are in the wrong order. Long Personnel > Level text runs over. Complaint Type starts blank. Initial Patient Acuity is a dropdown. The Flowchart timeline shows every time. The signature label says 'Primary Provider (Crew)'.",
@@ -435,7 +434,7 @@ const stages: StageDef[] = [
       },
       {
         n: "11.2",
-        status: "New",
+        status: "Next",
         title: "Time first, then date, and times checked for order",
         problem:
           "In Times, typing '20' in the year jumps out of the box. The date fills in by itself once a time is entered. Times are never checked for order, and Last Known Well can be later than Symptom Onset.",
@@ -448,13 +447,13 @@ const stages: StageDef[] = [
       {
         n: "11.3",
         status: "New",
-        title: "Patient tab: gender, height, ethnicity, address lookup",
+        title: "Patient tab: gender, height, address lookup",
         problem:
           "Gender is a dropdown. The chart has no height field. Ethnicity has no Hispanic or Latino choice. Country does not fill itself. Out-of-town addresses need city, state and county typed by hand.",
         why: "Faster entry and complete demographics.",
         fix:
-          "Gender buttons like Sex. NEMSIS 3.5.1 has marked Gender (ePatient.13) as no longer used; Sex (ePatient.25) replaces it. NEMSIS has no patient height element, so height would be a custom field. NEMSIS merged ethnicity into Race (ePatient.14, multi-select), so 'Hispanic or Latino' is a Race value. Country fills from the state. A small search button beside County fills city, state, county and country from the street and ZIP (County plus the button are as wide as State).",
-        who: "Agent; operator decides gender, height and the lookup service",
+          "Decided 2026-12-13: Gender becomes buttons (Female, Male, Unknown, Other) for the agency and is not exported (NEMSIS 3.5.1 has marked ePatient.13 as no longer used; Sex replaces it). Height is a custom field in feet and inches, not exported. No ethnicity field: 'Hispanic or Latino' is already a Race choice. Country fills from the state. A small search button beside County fills city, state, county and country from the street and ZIP using the US Census lookup we already use (County plus the button are as wide as State). Until the BAAs are done, the lookup sends only addresses that are not a patient's home.",
+        who: "Agent",
         done: "Patient tab on staging has the new controls and exports valid XML.",
       },
       {
@@ -464,7 +463,7 @@ const stages: StageDef[] = [
         problem: "Crew Role allows one choice. Students and ride-alongs have no place on the chart.",
         why: "NEMSIS eCrew.03 Crew Member Response Role can repeat, so multiple roles are allowed. No Illinois limit was found in our files.",
         fix:
-          "Role becomes a multi-select. Add '+ Non Crew Member' under '+ Add Crew Member', with a free-text name.",
+          "Role becomes a multi-select. Add '+ Non Crew Member' under '+ Add Crew Member', with a free-text name. Decided 2026-12-13: non-crew members show on the chart and the printout only, not in the NEMSIS file.",
         who: "Agent",
         done: "Two roles on one crew member export as two eCrew.03 values. A non-crew member appears on the chart and on the printout.",
       },
@@ -505,14 +504,14 @@ const stages: StageDef[] = [
       {
         n: "11.8",
         status: "New",
-        title: "Validate and lock from the top bar; header buttons",
+        title: "Lock button in the top bar; header buttons",
         problem:
           "Locking is on the Review tab ('Approve and Lock', reviewers only). 'Crew member completing this report' can be changed. Print Chart is on the Review tab. Every user sees Change Incident and NEMSIS XML.",
         why: "Clear finish step and a fixed author for the record.",
         fix:
-          "Validate button in the top bar: runs the check, then locks the report. Only an admin can unlock. 'Crew member completing this report' is filled automatically with whoever clicks Validate and cannot be edited. Print Chart moves to the top bar, left of Close. Change Incident and NEMSIS XML show for admins only.",
-        who: "Agent; operator confirms the lock flow (Still open)",
-        done: "On staging, a crew member validates and the chart locks with them as author. An admin can unlock.",
+          "Decided 2026-12-13: a 'Lock' button in the top bar, grey with an open padlock; once locked it turns blue with a closed padlock. It locks right away, but only when every required field is filled (admin-only fields do not count) and the check shows no Errors. Locked means no one without admin rights can edit; only an admin can unlock. The locked chart goes to QM (11.12). 'Crew member completing this report' is filled automatically with whoever clicks Lock and cannot be edited. Print Chart moves to the top bar, left of Close. Change Incident and NEMSIS XML show for admins only.",
+        who: "Agent",
+        done: "On staging, a crew member locks a complete chart and is recorded as author; an incomplete chart cannot be locked; an admin can unlock.",
       },
       {
         n: "11.9",
@@ -521,8 +520,8 @@ const stages: StageDef[] = [
         problem: "Any member with EMS access can open any chart.",
         why: "HIPAA minimum necessary rule.",
         fix:
-          "Once locked, only admins (or a group given EMS review, such as an EMS Review Group) and the members on that call's crew (Incident > Personnel) can open it. This changes who can access what, so it needs operator approval before any code.",
-        who: "Agent; operator approves the access change",
+          "Once locked, only admins (or a group given EMS review, such as an EMS Review Group) and the members on that call's crew (Incident > Personnel) can open it. Approved by the operator 2026-12-13 (access change).",
+        who: "Agent",
         done: "On staging, a member not on the crew cannot open a locked chart; the list hides it too.",
       },
       {
@@ -533,8 +532,8 @@ const stages: StageDef[] = [
           "Billing > Primary Method of Payment (ePayment.01) and CMS Service Level (ePayment.50) are required by both NEMSIS and Illinois (Not Values allowed), but crews do not know these answers.",
         why: "Billing staff finish these after the crew is done.",
         fix:
-          "Admins mark fields as 'admin only'. Crews do not see them. Admins or assigned staff (for example a secretary) can still edit them after the chart is locked. Settings decide which group can edit them.",
-        who: "Agent; operator decides how staff are assigned",
+          "Admins mark fields as 'admin only'. Crews do not see them. Admins or assigned staff (for example a secretary) can still edit them after the chart is locked. Decided 2026-12-13: access comes from the existing Groups & Permissions (for example a Billing group gets the admin-only EMS fields permission).",
+        who: "Agent",
         done: "A locked chart lets billing staff fill payment fields; crews do not see them.",
       },
       {
@@ -543,8 +542,8 @@ const stages: StageDef[] = [
         title: "Loaded miles from scene to hospital",
         problem: "Loaded miles are typed by hand.",
         why: "Fewer billing errors.",
-        fix: "Work out the driving distance from the scene address to the destination and fill Loaded Miles (the crew can change it). Needs a mapping service.",
-        who: "Agent; operator picks the mapping service",
+        fix: "Work out the driving distance from the scene address to the destination and fill Loaded Miles (the crew can change it). Decided 2026-12-13: a free routing service, scene to hospital only (no patient home address).",
+        who: "Agent",
         done: "A transport chart on staging fills Loaded Miles after the destination is chosen.",
       },
       {
@@ -553,7 +552,7 @@ const stages: StageDef[] = [
         title: "QM (quality management) queue",
         problem: "Locked reports have nowhere to go for review.",
         why: "Agencies review charts after they are done.",
-        fix: "A QM section modeled on ESO's. Waiting for the operator's ESO screenshots.",
+        fix: "A QM section modeled on ESO's. Locked charts arrive here; QM can send a chart back to the crew with a note (an admin unlocks it). Waiting for the operator's ESO screenshots.",
         who: "Agent; operator sends screenshots",
         done: "To be written after the screenshots.",
       },
@@ -583,9 +582,9 @@ const stages: StageDef[] = [
         problem: "Admins cannot hide unused fields, require fields, or add their own.",
         why: "Each agency collects different things.",
         fix:
-          "An 'Edit Fields' button at the top of the screen (Incident screen first) turns on edit mode. In edit mode the admin can add a custom field, make a field required or required only when another answer is given, and hide a field. NEMSIS Mandatory and state-required fields cannot be hidden. Custom fields stay out of the NEMSIS and NERIS exports unless they are linked to a real element.",
-        who: "Agent; operator approves where settings are stored",
-        done: "On the Incident screen on staging, an admin adds a field, hides one, and makes one required.",
+          "An 'Edit Fields' button at the top of the screen turns on edit mode; the demo starts with the Incident tab of the EMS chart (decided 2026-12-13). In edit mode the admin can add a custom field, make a field required or required only when another answer is given, and hide a field. NEMSIS Mandatory and state-required fields cannot be hidden. Custom fields stay out of the NEMSIS and NERIS exports unless they are linked to a real element.",
+        who: "Agent; operator approves the migration (new tables decided 2026-12-13)",
+        done: "On the EMS Incident tab on staging, an admin adds a field, hides one, and makes one required.",
       },
       {
         n: "12.3",
@@ -595,7 +594,7 @@ const stages: StageDef[] = [
         why: "Enter it once, use it everywhere.",
         fix:
           "A list of custom fields already added. The admin can reuse one on another screen, or link a field to an existing field, and give it a different label there (for example 'District' on NERIS shown as 'In District Engine Response' on NEMSIS). A change on one updates the other. Charts not yet started get the change automatically. Started charts get a Sync button at the top that lists the fields that will change before they update. The NERIS export and NerisDraft are not changed.",
-        who: "Agent; operator approves storage",
+        who: "Agent; operator approves the migration",
         done: "District entered on NERIS shows on the linked NEMSIS chart after Sync.",
       },
     ],
@@ -637,6 +636,7 @@ const decided = [
   ["Order of work (2026-12-10)", "Illinois first: 3.3, then Stage 4, then the Illinois-list part of Stage 5, then 6b. STATE-1 import (3.1, 3.2), TAC-only gaps, Stage 6 and Stage 7 come after."],
   ["Storage (2026-12-10)", "Per-department settings (Illinois EMS System Number, IDPH unit numbers, an imported StateDataSet) go in EmsAgencySettings.detailsJson, no migration. Statewide lists (Illinois agencies, hospitals, EMS systems) stay as server data files from docs/ems/illinois/, not copied per department. New tables only for growing records: EmsSubmission (8.1) and EmsAccessLog (9.2), each needs migration approval."],
   ["8.1 + 9.2 (2026-12-11)", "Approved with Neon backup. EmsSubmission and EmsAccessLog keep their rows if a department is deleted (onDelete Restrict, HIPAA retention). EMS pages sign out after 15 minutes idle (client side, input in any app tab counts; server session stays 60 minutes). Viewing the change history or the access list is not logged; the DEM file is not logged (no patient data)."],
+  ["Stage 11/12 decisions (2026-12-13)", "Order: 11.1 and 11.2 first, then the rest of Stage 11; 9.3 continues alongside. Lock: a top-bar 'Lock' button (grey open padlock, blue closed padlock) replaces Validate / Approve and Lock; it locks right away once all required fields (except admin-only) are filled and there are no Errors; only admins edit or unlock a locked chart; it then goes to QM, which can send it back. Gender: buttons, not exported. Ethnicity: none (already a Race choice). Height: feet and inches custom field, not exported. Non-crew members: chart and printout only. Maps: US Census lookup plus a free routing service, scene to hospital only until BAAs. Edit Fields demo: the EMS chart's Incident tab. Storage: new tables for custom fields and links (migration to be reviewed before applying). Admin-only fields: through existing Groups & Permissions. 11.9 locked-chart view limits: approved."],
   ["NEMSIS vendor accounts (2026-12-10)", "Requested from Bengie Alexandre (NEMSIS TAC): Vendor 'Fire Ultimate HQ', Software 'Fire Ultimate', jeremy@fireultimatehq.com."],
 ];
 
@@ -654,7 +654,7 @@ const stillOpen = [
   ["Software identity", "Match the NEMSIS vendor account: Creator (dRecord.01 / eRecord.02) = 'Fire Ultimate HQ', Name (dRecord.02 / eRecord.03) = 'Fire Ultimate', Version = a real release number (package.json says 0.0.0). Operator to confirm 'Fire Ultimate HQ' is the legal name. Illinois collects dRecord.01-03."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
   ["Requirement answers (2026-12-13)", "Secondary Impressions (eSituation.12), Other Associated Symptoms (eSituation.10), Primary Method of Payment (ePayment.01) and CMS Service Level (ePayment.50) are 'Required' in both NEMSIS and Illinois. Required means the field must be answered, but Not Recorded or Not Applicable are accepted. They are not Mandatory. Crew Role (eCrew.03) can repeat. Gender (ePatient.13) is no longer used in 3.5.1 (Sex replaces it). Ethnicity is part of Race. NEMSIS has no patient height element."],
-  ["Stage 11/12 questions (2026-12-13)", "What comes first: 9.3 or Stage 11. Lock flow: Validate locks right away, or still goes through review/QM, and can QM send a chart back. Gender: remove or keep. Height: custom field and which units. Ethnicity: buttons that set the Race value. Non-crew members in the export. Mapping service for the address lookup and loaded miles (sending a patient's home address to an outside service is a HIPAA question). Edit Fields: does 'Incident screen' mean the fire Incident (NERIS) screen or the EMS Incident tab. Where admin field settings and custom values are stored: settings JSON (no migration) or new tables (migration). How billing staff or a secretary are assigned: existing Groups permissions or an EMS-only list. Who can see locked charts (11.9) needs access-change approval."],
+  ["Still waiting (Stage 11/12)", "ESO screenshots of the QM section, Quick Assess and Anatomical Assessment. Migration review for the Stage 12 custom-field tables before it is applied."]
 ];
 
 const safety = [
@@ -704,7 +704,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 13, 2026 afternoon (America/Chicago) — Added Stage 11 (chart fixes from the operator review) and Stage 12 (admin Edit Fields), with open questions under Decisions. Stages 0–6b.1, 8.1, and 9.2 remain Done. Next is still 9.3 until the operator sets the order; 9.1 BAAs (Render) and 8.2 (Kelly credentials) continue. Branch NEMSIS/compliance.
+          Updated Dec 13, 2026 afternoon (America/Chicago) — Added Stage 11 (chart fixes from the operator review) and Stage 12 (admin Edit Fields), with open questions under Decisions. Stages 0–6b.1, 8.1, and 9.2 remain Done. Operator answered the questions: Next is 11.1 quick fixes and 11.2 time-then-date with order checks; 9.3 continues alongside; 9.1 BAAs (Render) and 8.2 (Kelly credentials) continue. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
