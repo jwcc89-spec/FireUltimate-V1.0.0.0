@@ -2707,7 +2707,7 @@ function normalizeNerisTime(receivedAt: string | undefined): string {
     return "00:00:00";
   }
   const s = receivedAt.trim();
-  const iso = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})$/);
+  const iso = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})$/);
   if (iso) {
     return iso[2];
   }
@@ -2719,7 +2719,7 @@ function normalizeNerisTime(receivedAt: string | undefined): string {
 }
 
 function incidentOnsetDateFromReceivedAt(receivedAt: string | undefined): string {
-  const iso = receivedAt?.trim().match(/^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}$/);
+  const iso = receivedAt?.trim().match(/^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}:\d{2}$/);
   if (iso) {
     return iso[1];
   }
@@ -2732,7 +2732,7 @@ function toDateTimeLocal(value: string | undefined, fallback: string): string {
     return fallback;
   }
   const s = value.trim();
-  const full = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})$/);
+  const full = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})$/);
   if (full) {
     return `${full[1]}T${full[2]}`;
   }
@@ -2790,6 +2790,37 @@ function inferLocationStateAndCountry(address: string | undefined): {
   };
 }
 
+const CALL_TIME_KEYS = [
+  "incident_time_call_create",
+  "incident_time_call_answered",
+  "incident_time_call_arrival",
+] as const;
+
+/**
+ * Drafts created before CAD "YYYY-MM-DD HH:MM:SS" times were readable were seeded with a
+ * made-up 15:30:13 on the day the report was opened. Swap those for the CAD time.
+ */
+export function repairFallbackCallTimes(
+  values: NerisFormValues,
+  defaults: NerisFormValues,
+): NerisFormValues {
+  let repaired = false;
+  const next: NerisFormValues = { ...values };
+  for (const key of CALL_TIME_KEYS) {
+    const current = String(values[key] ?? "");
+    const seeded = String(defaults[key] ?? "");
+    if (/T15:30:13$/.test(current) && seeded && seeded !== current) {
+      next[key] = seeded;
+      repaired = true;
+    }
+  }
+  if (repaired && String(values.incident_onset_time ?? "") === "00:00:00") {
+    next.incident_onset_date = defaults.incident_onset_date;
+    next.incident_onset_time = defaults.incident_onset_time;
+  }
+  return repaired ? next : values;
+}
+
 export function createDefaultNerisFormValues({
   callNumber,
   incidentInternalId,
@@ -2800,7 +2831,7 @@ export function createDefaultNerisFormValues({
 }: CreateNerisDefaultsInput): NerisFormValues {
   const onsetDate = incidentOnsetDateFromReceivedAt(receivedAt);
   const onsetTime = normalizeNerisTime(receivedAt);
-  const dispatchDateTime = toDateTimeLocal(receivedAt, `${onsetDate}T15:30:13`);
+  const dispatchDateTime = toDateTimeLocal(receivedAt, "");
   const { locationState, locationCountry } = inferLocationStateAndCountry(address);
 
   return {

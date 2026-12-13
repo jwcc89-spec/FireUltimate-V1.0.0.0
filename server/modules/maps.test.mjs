@@ -160,6 +160,35 @@ test("census lookup reads the matched point and says when nothing matched", asyn
   );
 });
 
+test("census lookup returns the county only when asked", async () => {
+  const urls = [];
+  const fakeFetch = async (url) => {
+    urls.push(String(url));
+    return {
+      ok: true,
+      json: async () => ({
+        result: {
+          addressMatches: [
+            {
+              matchedAddress: "209 S ALMA AVE, KANKAKEE, IL, 60901",
+              coordinates: { x: -87.86, y: 41.12 },
+              addressComponents: { city: "KANKAKEE", state: "IL", zip: "60901" },
+              geographies: { Counties: [{ NAME: "Kankakee County", GEOID: "17091" }] },
+            },
+          ],
+        },
+      }),
+    };
+  };
+  const plain = await censusGeocode("209 S Alma Ave 60901", fakeFetch);
+  assert.equal(plain.county, undefined);
+  assert.match(urls[0], /\/locations\/onelineaddress/);
+  const withCounty = await censusGeocode("209 S Alma Ave 60901", fakeFetch, { county: true });
+  assert.equal(withCounty.county, "Kankakee County");
+  assert.equal(withCounty.city, "Kankakee");
+  assert.match(urls[1], /\/geographies\/onelineaddress.*layers=Counties/);
+});
+
 test("map routes keep each department's markers and areas separate", async () => {
   const { call, close } = await startServer();
   try {
