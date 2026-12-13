@@ -11301,18 +11301,35 @@ body.neris-ehr-open .page-content {
   min-width: 0;
 }
 
+.neris-ehr .neris-form-panel.panel {
+  border: none;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
 .neris-ehr [id^="neris-group-"] {
   scroll-margin-top: calc(var(--ems-header-height) + 12px);
 }
 
-.neris-ehr-group {
+.neris-ehr-groups {
   display: grid;
-  gap: 0.62rem;
+  gap: 0;
+  min-width: 0;
 }
 
-.neris-ehr-group + .neris-ehr-group {
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--ems-line);
+.neris-ehr .ems-ehr-group-body {
+  max-width: none;
+}
+
+.neris-ehr .ems-ehr-group-body > .neris-field-grid {
+  max-width: none;
+}
+
+.neris-ehr-section-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
 }
 
 .neris-ehr .ems-ehr-pager {
