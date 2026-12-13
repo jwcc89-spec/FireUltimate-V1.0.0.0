@@ -152,6 +152,29 @@ function getNerisGroupedSelectedLabel(
   return `${categoryLabel} / ${subgroupLabel} / ${leafLabel}`;
 }
 
+function groupedPortalStyle(rect: DOMRect): CSSProperties {
+  const gap = 4;
+  const margin = 12;
+  const spaceBelow = window.innerHeight - rect.bottom - margin;
+  const spaceAbove = rect.top - margin;
+  const openAbove = spaceBelow < 220 && spaceAbove > spaceBelow;
+  const available = Math.max(160, openAbove ? spaceAbove : spaceBelow);
+  const maxPanelHeight = Math.min(480, available);
+  return {
+    position: "fixed",
+    ...(openAbove
+      ? { top: "auto", bottom: window.innerHeight - rect.top + gap }
+      : { top: rect.bottom + gap, bottom: "auto" }),
+    left: Math.max(margin, rect.left),
+    width: Math.max(rect.width, 280),
+    maxHeight: `${maxPanelHeight}px`,
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+    zIndex: 100000,
+  };
+}
+
 interface NerisGroupedOptionSelectProps {
   inputId: string;
   value: string;
@@ -324,29 +347,18 @@ export function NerisGroupedOptionSelect({
 
   useLayoutEffect(() => {
     if (!isOpen || !usePortal || !triggerRef.current) return;
-    const update = () => {
+    const update = (event?: Event) => {
+      if (
+        event &&
+        panelRef.current &&
+        event.target instanceof Node &&
+        panelRef.current.contains(event.target)
+      ) {
+        return;
+      }
       const rect = triggerRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const gap = 4;
-      const margin = 12;
-      const spaceBelow = window.innerHeight - rect.bottom - margin;
-      const spaceAbove = rect.top - margin;
-      const openAbove = spaceBelow < 220 && spaceAbove > spaceBelow;
-      const available = Math.max(160, openAbove ? spaceAbove : spaceBelow);
-      const maxPanelHeight = Math.min(480, available);
-      setPanelStyle({
-        position: "fixed",
-        ...(openAbove
-          ? { top: "auto", bottom: window.innerHeight - rect.top + gap }
-          : { top: rect.bottom + gap, bottom: "auto" }),
-        left: Math.max(margin, rect.left),
-        width: Math.max(rect.width, 280),
-        maxHeight: `${maxPanelHeight}px`,
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-        zIndex: 100000,
-      });
+      setPanelStyle(groupedPortalStyle(rect));
     };
     update();
     window.addEventListener("resize", update);
@@ -377,7 +389,7 @@ export function NerisGroupedOptionSelect({
     if (!isOpen || disabled) {
       return;
     }
-    searchInputRef.current?.focus();
+    searchInputRef.current?.focus({ preventScroll: true });
   }, [isOpen, disabled]);
 
   const handleToggleCategory = (categoryKey: string) => {
@@ -416,9 +428,16 @@ export function NerisGroupedOptionSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         disabled={disabled}
+        onMouseDown={(event) => {
+          // Keep the page from scrolling the card to the top (scroll-margin on ems-ehr-group).
+          event.preventDefault();
+        }}
         onClick={() => {
           if (disabled) {
             return;
+          }
+          if (!isOpen && usePortal && triggerRef.current) {
+            setPanelStyle(groupedPortalStyle(triggerRef.current.getBoundingClientRect()));
           }
           setIsOpen((previous) => !previous);
           if (isOpen) {
