@@ -5860,6 +5860,23 @@ body.resource-personnel-modal-open {
   color: #0f172a;
 }
 
+.neris-admin-change-history-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.neris-ehr .neris-incident-compare {
+  margin: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
 .neris-required-matrix-grid {
   margin-top: 0.56rem;
   display: grid;

@@ -30,6 +30,12 @@ const SECTION_GROUPS: Partial<Record<NerisSectionId, NerisFormGroup[]>> = {
     { id: "emerging-power", label: "Power Generation", kind: "custom" },
     { id: "emerging-notes", label: "Notes", kind: "fields" },
   ],
+  admin: [
+    { id: "admin-change-history", label: "Change History", kind: "custom" },
+    { id: "admin-submitted-vs-retrieved", label: "Submitted vs Retrieved", kind: "custom" },
+    { id: "admin-get-incident-test", label: "Get Incident Test", kind: "custom" },
+    { id: "admin-required-matrix", label: "Required Field Matrix", kind: "custom" },
+  ],
 };
 
 /** Groups for a section. Resources are listed per unit by the form, so they are not defined here. */
