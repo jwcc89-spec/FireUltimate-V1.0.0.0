@@ -18,6 +18,7 @@ Updated: 2026-12-13 (America/Chicago). Stages 0–6b.1, 8.1, and 9.2 done on sta
 ## Plan and Next
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
 - Done: 0.1-0.4, 1.1, 1.2, 2.1, 2.2, 3.3, 4.1, 4.1b, 4.2, 5.1, 5.2, 6.1, 6b.1, 8.1, 9.2. No pending click tests.
+- Added 2026-12-13 afternoon: Stage 11 (11.1–11.12 chart fixes from the operator review) and Stage 12 (admin Edit Fields, linking custom fields between NERIS and NEMSIS). Open questions are in canvas Decisions > Still open ("Stage 11/12 questions"). The operator sets the order. 11.9 (who can see locked charts) is an access change and needs approval.
 - **Next:** Stage 9.3 data handling review (first pass 2026-12-11: no patient values in new server logs; confirm whether SSN ePatient.12 is stored; encryption decision). Operator in parallel: 9.1 BAAs (Neon signed; Render pending; Cloudflare check). 8.2 waits for Kelly's credentials. `EMS_TEST_IMPORT_SLUGS=ciems` stays on staging until closer to go-live. Deferred: 3.1/3.2 STATE-1, 6b.2 production, optional TAC XML attributes, Stage 7.
 - Findings to remember: Mandatory elements cannot be Not Recorded (crew must fill them); pertinent negatives on non-nillable elements (e.g. eExam.07) are dropped on export (decided in Stage 5: hidden on non-nillable elements); the IDPH 3.5.0 Schematron XPTY0004 is rule 200 (fixed in our copy; tell Kelly with the rule 3 typo and rules 39/42 having no level).
 
