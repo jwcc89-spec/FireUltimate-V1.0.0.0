@@ -4,13 +4,12 @@
 
 ## Tip
 - Branch `feature/ui-changes-NEMSIS`; merge to `submenu/neris-golive-cifpd` (staging cifpdil / kankakee).
-- NERIS EMS-look Stages 1–7.7 passed staging click-check (Dec 13). Stage 7.8–7.10 built the same day: collapsed Unit Narrative (writer under the box), validator = person who clicks Validate (also NERIS report writer), first-dropdown page jump (mousedown preventDefault + preventScroll; left-menu jump unchanged). Ambulance unit-type-after-select parked.
+- NERIS EMS-look Stages 1–7.10 passed staging click-check (Dec 13, America/Chicago). Ambulance unit-type-after-select parked.
 
 ## Next
 - Plan: [NERIS report — EMS look and layout](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/b083a835-5aeb-4b3d-a283-c41b6ec6b7f7) — repo copy `docs/plans/canvases/neris-ems-look-plan.canvas.tsx`
-- **Next:** Step 7.10 — operator click-checks Unit Narrative, validator/report writer, and the dropdown jump on kankakee staging.
+- **Next:** None on this plan. Wait for operator go before new form work.
 - **Parked:** Resources — Ambulance 1/2 unit type shows in unit dropdown but Unit Type field empty after select (engines OK).
-- **Notes:** Old drafts with 15:30:13 call times are repaired on open (only that exact fallback). Two `npm test` cases need local Postgres (ECONNREFUSED 5432) and fail in cloud VMs without a DB.
 
 ## Hard rules
 - Operator tests on cifpdil / kankakee staging. No screenshots or videos.
