@@ -112,7 +112,7 @@ const stages: StageDef[] = [
         who: "Me.", done: "Inputs match EMS; Admin Functions dropdowns look unchanged." },
       { n: "3.4", title: "Special sections fit the new look", status: "Updated", problem: "Resources unit cards, Person/Owner, Motor Vehicle Collision, Emerging Hazards and Risk Reduction have their own layouts.",
         why: "They must look consistent and keep working.",
-        fix: "Cards for special sections plus Stage 3 polish and click-check fixes (Dec 13): removed legend, bottom matrix, and bottom 'Required fields to complete' list (Validate pop-up kept); Risk Reduction Copy from Person; Resources one-line modes; MVC EMS restyle; Ambulance unit-type inference; MVC Time Call Cleared from latest Resources clearTime; Same as dispatch uses US-only state parse (no ST from 'Main St') and Census geocode to fill city/state/ZIP. Awaiting re-check on kankakee/cifpdil staging.",
+        fix: "Cards for special sections plus Stage 3 polish and click-check fixes (Dec 13): bottom required list removed; MVC clear time; Census city/ZIP; street-suffix state peel (St/Ct); incident-type search no longer promotes 3-segment leaves (Colli shows Motor Vehicle Collision again). Ambulance unit-type auto-fill after select is parked. Awaiting staging re-check.",
         who: "Me.", done: "Each of these sections adds, edits and deletes items exactly as before; click-check items above pass." },
     ],
   },
@@ -181,6 +181,8 @@ const decided: string[][] = [
   ["Dec 13, 2026", "MVC Time Call Cleared", "Use the latest Resources unit clearTime (not canceled enroute), then Incident Times.", "3.4"],
   ["Dec 13, 2026", "Address state peel", "US states/territories only when peeling addresses so 'Main St' does not become ST.", "3.4"],
   ["Dec 13, 2026", "GIS city/ZIP", "Same as dispatch calls Census geocode to fill missing city, state, and ZIP.", "3.4"],
+  ["Dec 13, 2026", "Incident type search", "Promote single-option subgroups only for 2-segment values (location_use); keep 3-segment incident-type leaf labels after search.", "3.3 / 3.4"],
+  ["Dec 13, 2026", "Street suffix Ct", "Do not peel Ct/Court as Connecticut unless a ZIP is present; Census state wins over a suffix false state.", "3.4"],
 ];
 
 
@@ -279,6 +281,7 @@ function Parked() {
           ["Fire Recovery incident detail page", "Out of scope."],
           ["NERIS export detail page", "Out of scope."],
           ["Shared report-frame component for EMS and NERIS", "Decided to reuse EMS styles without changing EMS code. Revisit if both keep growing."],
+          ["Resources: Ambulance unit type after select", "Dropdown shows Ambulance 1 (ALS_AMB) but Unit Type field stays empty after select; engines work. Parked Dec 13, 2026 for a focused follow-up agent."],
         ]}
         striped
       />
@@ -295,7 +298,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 click-check fixes built (bottom required list, Ambulance type, MVC clear time, Census city/state/ZIP, ST peel) · Re-check on staging · Next after pass: Stage 4 Admin tab</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Stage 3 re-check fixes: Colli search leaf labels, Ct≠CT peel, Census state overwrite · Ambulance unit-type select parked · Re-check on staging · Next after pass: Stage 4</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">

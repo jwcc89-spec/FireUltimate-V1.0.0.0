@@ -75,6 +75,7 @@ import {
   ensureStructuredLocations,
   incidentLocationParts,
   splitAddressLine,
+  stateLooksLikeStreetSuffix,
   isFireRecoveryBillable,
   parseRequirementSettings,
   type CopyContact,
@@ -1843,10 +1844,13 @@ function NerisReportFormPage({
             location_state: String(previous.location_state ?? ""),
             location_postal_code: String(previous.location_postal_code ?? ""),
           });
-      const state =
+      let state =
         toUsAddressStateCode(parsed.state) ||
         toUsAddressStateCode(String(previous.location_state ?? "")) ||
         "";
+      if (state && stateLooksLikeStreetSuffix(parsed.street, state)) {
+        state = "";
+      }
       const nextAddress =
         address || composeAddressLine(parsed.street, parsed.city, state, parsed.zip);
       seed = {
@@ -1863,7 +1867,7 @@ function NerisReportFormPage({
         incident_location_state: state,
         incident_location_zip: parsed.zip,
         incident_location_address: nextAddress,
-        location_state: state || String(previous.location_state ?? ""),
+        location_state: state || "",
         location_postal_code: parsed.zip || String(previous.location_postal_code ?? ""),
       };
     });
@@ -1882,9 +1886,15 @@ function NerisReportFormPage({
       setFormValues((previous) => {
         const street = String(previous.incident_location_street ?? seed.street).trim();
         const city = String(previous.incident_location_city ?? "").trim() || foundCity;
+        const existingState = toUsAddressStateCode(
+          String(previous.incident_location_state ?? ""),
+        );
+        const existingLooksLikeSuffix =
+          Boolean(existingState) && stateLooksLikeStreetSuffix(street, existingState);
+        // Prefer Census state when filling gaps, and always replace a street-suffix false state (Ct → CT).
         const state =
-          toUsAddressStateCode(String(previous.incident_location_state ?? "")) ||
           foundState ||
+          (existingLooksLikeSuffix ? "" : existingState) ||
           "";
         const zip = String(previous.incident_location_zip ?? "").trim() || foundZip;
         return {
@@ -1894,7 +1904,7 @@ function NerisReportFormPage({
           incident_location_state: state,
           incident_location_zip: zip,
           incident_location_address: composeAddressLine(street, city, state, zip),
-          location_state: state || String(previous.location_state ?? ""),
+          location_state: state || "",
           location_postal_code: zip || String(previous.location_postal_code ?? ""),
         };
       });

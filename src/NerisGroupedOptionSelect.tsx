@@ -9,6 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { type NerisValueOption } from "./nerisMetadata";
+import { shouldPromoteSingleOptionSubgroup } from "./nerisGroupedOptionUtils";
 
 type NerisGroupedOptionVariant = "incidentType" | "actionTactic" | "entityByState";
 
@@ -287,17 +288,18 @@ export function NerisGroupedOptionSelect({
           subgroupOptions.forEach((item) => directOptions.push(item));
           return groupAccumulator;
         }
-        // One option under a subgroup (2-segment enums like location_use): show as a
-        // direct clickable row so users do not have to expand a nested header.
+        // Promote only true 2-segment values (e.g. location_use CATEGORY||LEAF).
+        // Incident types are 3-segment; after search narrows to one leaf, promoting
+        // replaced "Motor Vehicle Collision" with the subgroup label ("Hazard Nonchem").
         if (subgroupOptions.length === 1) {
           const onlyOption = subgroupOptions[0];
-          if (onlyOption) {
+          if (onlyOption && shouldPromoteSingleOptionSubgroup(onlyOption.option.value)) {
             directOptions.push({
               option: onlyOption.option,
               leafLabel: getNerisGroupedSubgroupLabel(categoryKey, subgroupKey, variant),
             });
+            return groupAccumulator;
           }
-          return groupAccumulator;
         }
         groupAccumulator.push({
           subgroupKey,
