@@ -5,10 +5,11 @@
 ## Tip
 - Branch `feature/ui-changes-NEMSIS`; merged to `submenu/neris-golive-cifpd` (staging cifpdil).
 - NERIS EMS-look Stages 1–2 done and passed staging click checks.
+- Step 3.1 (group cards) built; awaiting cifpdil staging click check before 3.2.
 
 ## Next
 - Plan: [NERIS report — EMS look and layout](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/b083a835-5aeb-4b3d-a283-c41b6ec6b7f7) — repo copy `docs/plans/canvases/neris-ems-look-plan.canvas.tsx`
-- **Next:** Step 3.1 (group cards), then 3.2–3.4. Wait for operator go.
+- **Next:** Operator click-check Step 3.1 on cifpdil staging, then Step 3.2 (required dots). Wait for operator go.
 
 ## Hard rules
 - Operator tests on cifpdil staging. No screenshots or videos.

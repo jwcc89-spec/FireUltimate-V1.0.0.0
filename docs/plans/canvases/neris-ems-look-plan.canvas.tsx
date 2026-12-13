@@ -100,7 +100,7 @@ const stages: StageDef[] = [
     summary: "Groups become white cards with gray title bars, required fields get red/green dots, and inputs use the EMS underline style. The styling only applies inside the NERIS report.",
     steps: [
       { n: "3.1", title: "Group cards", status: "Next", problem: "Fields sit in one flat grid.", why: "EMS groups fields in white cards with gray title bars and icons.",
-        fix: "Wrap each group from 2.1 in the EMS card style, reusing the EMS classes. Uppercase headings become card titles.",
+        fix: "Wrap each fields group in ems-ehr-group / title / body (reuse EMS classes; NERIS-scoped panel chrome cleared). Uppercase headings are now card titles with icons. Special layouts (Resources, Person/Owner, MVC, Emerging Hazards custom blocks, Risk Reduction) stay for Step 3.4. Built December 13, 2026; lint + build clean. Awaiting cifpdil staging click check before marking Done.",
         who: "Me.", done: "Every section shows cards that look like the EMS chart." },
       { n: "3.2", title: "Red and green required dots", problem: "Required fields show a plain *.",
         why: "Dots show at a glance what is still needed.",
@@ -289,7 +289,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 12, 2026, late night Chicago · Branch feature/ui-changes-NEMSIS · Stages 1 and 2 passed the cifpdil staging click check · Next: Step 3.1 (group cards)</Text>
+        <Text size="small" tone="tertiary">Updated December 13, 2026 (UTC) · Branch feature/ui-changes-NEMSIS · Step 3.1 built (awaiting cifpdil staging click check) · Next after click-check: Step 3.2 (required dots)</Text>
         <H1>NERIS report — EMS look and layout</H1>
       </Stack>
       <Callout tone="info" title="Goal">

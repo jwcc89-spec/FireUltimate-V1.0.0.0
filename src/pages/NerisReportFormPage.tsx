@@ -6266,37 +6266,28 @@ function NerisReportFormPage({
         <article
           className={`panel neris-form-panel${!canEdit ? " neris-form-locked" : ""}`}
         >
-          {currentSection.id !== "core" &&
-          currentSection.id !== "location" &&
-          currentSection.id !== "emergingHazards" &&
-          currentSection.id !== "riskReduction" ? (
-            <div className="panel-header panel-header-with-rl">
-              <h2>{currentSection.label}</h2>
-              {currentSection.id === "narrative" &&
-              narrativeBuilderEnabled &&
-              narrativeTemplates.length > 0 ? (
-                <button
-                  type="button"
-                  className="neris-rl-link"
-                  onClick={() => {
-                    setNarrativeBuilderSelectedId(null);
-                    setNarrativeBuilderUserValues([]);
-                    setNarrativeBuilderQuestionAnswers([]);
-                    setNarrativeBuilderModalOpen(true);
-                  }}
-                >
-                  Use Narrative Builder
-                </button>
-              ) : null}
+          {currentSection.id === "narrative" &&
+          narrativeBuilderEnabled &&
+          narrativeTemplates.length > 0 ? (
+            <div className="neris-ehr-section-actions">
+              <button
+                type="button"
+                className="neris-rl-link"
+                onClick={() => {
+                  setNarrativeBuilderSelectedId(null);
+                  setNarrativeBuilderUserValues([]);
+                  setNarrativeBuilderQuestionAnswers([]);
+                  setNarrativeBuilderModalOpen(true);
+                }}
+              >
+                Use Narrative Builder
+              </button>
             </div>
           ) : null}
           {currentSection.id !== "core" && currentSection.helper.trim().length > 0 ? (
             <p className="panel-description">{currentSection.helper}</p>
           ) : null}
-          <div
-            className="settings-form neris-field-grid"
-            id={hasGroupAnchors ? undefined : nerisGroupDomId(visibleGroups[0]?.id ?? currentSection.id)}
-          >
+          <div className="neris-ehr-groups">
             {currentSection.id === "emergingHazards" ? (
               <section className="field-span-two neris-emerging-hazard-layout">
                 <div className="neris-core-field-heading">EMERGING HAZARDS</div>
@@ -8474,25 +8465,33 @@ function NerisReportFormPage({
                 requirementSettings={fireRecoveryRequirementSettings}
               />
             ) : null}
-            {currentSection.id !== "personOwner" && currentSection.id !== "fireRecoveryBilling"
-              ? hasGroupAnchors
-                ? visibleGroups
-                    .filter((group) => group.kind === "fields")
-                    .map((group) => (
+            {currentSection.id !== "personOwner" &&
+            currentSection.id !== "fireRecoveryBilling" &&
+            currentSection.id !== "riskReduction"
+              ? visibleGroups
+                  .filter((group) => group.kind === "fields")
+                  .map((group) => {
+                    const GroupIcon =
+                      GROUP_ICONS[group.id] ??
+                      SECTION_ICONS[currentSection.id] ??
+                      FileText;
+                    return (
                       <section
                         key={group.id}
                         id={nerisGroupDomId(group.id)}
-                        className="field-span-two neris-ehr-group"
+                        className="ems-ehr-group"
                       >
-                        {group.showTitle ? (
-                          <div className="neris-core-field-heading">{group.label.toUpperCase()}</div>
-                        ) : null}
-                        <div className="settings-form neris-field-grid">
-                          {(fieldsByGroup.get(group.id) ?? []).flatMap(renderSectionFieldNodes)}
+                        <h3 className="ems-ehr-group-title">
+                          <GroupIcon size={16} aria-hidden="true" /> {group.label}
+                        </h3>
+                        <div className="ems-ehr-group-body">
+                          <div className="settings-form neris-field-grid">
+                            {(fieldsByGroup.get(group.id) ?? []).flatMap(renderSectionFieldNodes)}
+                          </div>
                         </div>
                       </section>
-                    ))
-                : displayedSectionFieldsFiltered.flatMap(renderSectionFieldNodes)
+                    );
+                  })
               : null}
           </div>
 
