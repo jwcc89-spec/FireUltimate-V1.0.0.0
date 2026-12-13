@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Pencil, Trash2, Users } from "lucide-react";
+import { ChevronDown, ChevronLeft, Pencil, Trash2, Users } from "lucide-react";
 import {
   getIncidentCallDetail,
   type IncidentCallSummary,
@@ -437,6 +437,10 @@ function NerisReportFormPage({
     };
   }, []);
   const navigate = useNavigate();
+  useEffect(() => {
+    document.body.classList.add("neris-ehr-open");
+    return () => document.body.classList.remove("neris-ehr-open");
+  }, []);
   const detail =
     getIncidentCallDetail(callNumber) ??
     (() => {
@@ -5562,34 +5566,147 @@ function NerisReportFormPage({
   }
 
   return (
-    <section className="page-section">
-      <header className="page-header">
-        <div>
-          <div className="neris-report-title-row">
-            <h1 className="page-title-keep">{headerIncidentNumber}</h1>
-            <span className={`neris-status-pill ${toToneClass(toneFromNerisStatus(reportStatus))}`}>
-              {reportStatus}
+    <section className="page-section neris-ehr">
+      <header className="ems-ehr-header">
+        <div className="ems-ehr-topline">
+          <button type="button" className="ems-ehr-back" onClick={() => navigate("/reporting/neris")}>
+            <ChevronLeft size={18} aria-hidden="true" /> NERIS Queue
+          </button>
+          <div className="ems-ehr-identity">
+            <h1>{headerIncidentNumber}</h1>
+            <span
+              title={`${headerIncidentType}${detail.address ? ` · ${detail.address}` : ""} · ${formValues.incident_onset_date || "Date not set"}`}
+            >
+              {headerIncidentType}
+              {detail.address ? ` · ${detail.address}` : ""}
+              {` · ${formValues.incident_onset_date || "Date not set"}`}
             </span>
           </div>
-          <p>
-            <strong>{headerIncidentType}</strong> at {detail.address}
-          </p>
-          {persistedDraft?.reportRemoved ? (
-            <p className="field-hint">
-              This report is off the NERIS list. Click Save to put it back. The incident was not
-              deleted.
-            </p>
-          ) : null}
-          <div className="neris-incident-meta">
-            <span>
-              Incident date <strong>{formValues.incident_onset_date || "Not set"}</strong>
-            </span>
-            <span>
-              Last saved <strong>{lastSavedAt}</strong>
-            </span>
+          <span className={`neris-status-pill ${toToneClass(toneFromNerisStatus(reportStatus))}`}>
+            {reportStatus}
+          </span>
+          <span className={`ems-save-indicator ${lastSavedAt === "Not saved" ? "pending" : "saved"}`}>
+            {lastSavedAt === "Not saved" ? "Not saved yet" : `Last saved ${lastSavedAt}`}
+          </span>
+          <div className="ems-ehr-actions neris-ehr-actions">
+            <button
+              type="button"
+              className={`secondary-button compact-button neris-required-fields-button${showRequiredOnly ? " on" : ""}`}
+              aria-pressed={showRequiredOnly}
+              title={showRequiredOnly ? "Showing required fields only" : "Show required fields only"}
+              onClick={() => setShowRequiredOnly((previous) => !previous)}
+            >
+              RequiredFields
+            </button>
+            {isSuperadmin(role) ? (
+              <>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  disabled
+                  title="Import is not implemented yet."
+                >
+                  Import
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={handleGetIncidentTest}
+                  disabled={isExporting || isFetchingIncidentTest}
+                >
+                  {isFetchingIncidentTest ? "Getting..." : "Get Incident (Test)"}
+                </button>
+              </>
+            ) : null}
+            {isAdminOrHigher(role) ? (
+              <>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={handlePrintSummary}
+                >
+                  Print
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={() => setDeleteConfirmOpen(true)}
+                  disabled={isExporting || isFetchingIncidentTest}
+                >
+                  Delete
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              className="primary-button compact-button"
+              onClick={handleCheckForErrors}
+              disabled={isExporting || !canEdit}
+            >
+              Validate
+            </button>
+            {isAdminOrHigher(role) ? (
+              <>
+                <button
+                  type="button"
+                  className="primary-button compact-button"
+                  onClick={() => void handleValidateAndExport()}
+                  disabled={isExporting || !canEdit}
+                >
+                  {isExporting ? "Exporting..." : "Validate/Export"}
+                </button>
+                <button
+                  type="button"
+                  className="primary-button compact-button"
+                  onClick={() => void handleExportReport()}
+                  disabled={isExporting || !reportIsValidated}
+                  title={
+                    reportIsValidated
+                      ? "Export this validated report"
+                      : "Validate the report before exporting"
+                  }
+                >
+                  {isExporting ? "Exporting..." : "Export"}
+                </button>
+              </>
+            ) : null}
+            {canUnlock ? (
+              <button
+                type="button"
+                className="secondary-button compact-button"
+                onClick={handleUnlock}
+              >
+                Unlock
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="primary-button compact-button"
+              onClick={() => navigate("/reporting/neris")}
+            >
+              Close
+            </button>
           </div>
-          {saveMessage ? <p className="save-message neris-header-feedback">{saveMessage}</p> : null}
-          {errorMessage ? <p className="auth-error neris-header-feedback">{errorMessage}</p> : null}
+        </div>
+      </header>
+
+      {persistedDraft?.reportRemoved ? (
+        <div className="ems-ehr-alert neris-ehr-notice" role="status">
+          This report is off the NERIS list. Click Save to put it back. The incident was not
+          deleted.
+        </div>
+      ) : null}
+      {saveMessage ? (
+        <div className="neris-ehr-save-message" role="status">
+          {saveMessage}
+        </div>
+      ) : null}
+      {errorMessage ? (
+        <div className="ems-ehr-alert" role="alert">
+          {errorMessage}
+        </div>
+      ) : null}
+      <div className="neris-ehr-extras">
           {isAdminOrHigher(role) ? (
           <details className="panel neris-change-history">
             <summary>Change history</summary>
@@ -5690,91 +5807,7 @@ function NerisReportFormPage({
               <pre className="export-attempt-json">{incidentTestResponseDetail}</pre>
             </details>
           ) : null}
-        </div>
-        <div className="header-actions">
-          {isSuperadmin(role) ? (
-            <>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                disabled
-                title="Import is not implemented yet."
-              >
-                Import
-              </button>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={handleGetIncidentTest}
-                disabled={isExporting || isFetchingIncidentTest}
-              >
-                {isFetchingIncidentTest ? "Getting..." : "Get Incident (Test)"}
-              </button>
-            </>
-          ) : null}
-          {isAdminOrHigher(role) ? (
-            <>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={handlePrintSummary}
-              >
-                Print
-              </button>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={() => setDeleteConfirmOpen(true)}
-                disabled={isExporting || isFetchingIncidentTest}
-              >
-                Delete
-              </button>
-            </>
-          ) : null}
-          <button
-            type="button"
-            className="primary-button compact-button"
-            onClick={handleCheckForErrors}
-            disabled={isExporting || !canEdit}
-          >
-            Validate
-          </button>
-          {isAdminOrHigher(role) ? (
-            <>
-              <button
-                type="button"
-                className="primary-button compact-button"
-                onClick={() => void handleValidateAndExport()}
-                disabled={isExporting || !canEdit}
-              >
-                {isExporting ? "Exporting..." : "Validate/Export"}
-              </button>
-              <button
-                type="button"
-                className="primary-button compact-button"
-                onClick={() => void handleExportReport()}
-                disabled={isExporting || !reportIsValidated}
-                title={
-                  reportIsValidated
-                    ? "Export this validated report"
-                    : "Validate the report before exporting"
-                }
-              >
-                {isExporting ? "Exporting..." : "Export"}
-              </button>
-            </>
-          ) : null}
-          {canUnlock ? (
-            <button
-              type="button"
-              className="secondary-button compact-button"
-              onClick={handleUnlock}
-            >
-              Unlock
-            </button>
-          ) : null}
-        </div>
-      </header>
+      </div>
 
       {conflictDialogOpen ? (
         <div className="validation-modal-backdrop" role="dialog" aria-modal="true">
@@ -5935,15 +5968,6 @@ function NerisReportFormPage({
           <div className="neris-sidebar-header">
             <h2>Fire Incidents</h2>
             <p>NERIS sections</p>
-            <label className="neris-show-required-only">
-              <input
-                type="checkbox"
-                checked={showRequiredOnly}
-                onChange={(e) => setShowRequiredOnly(e.target.checked)}
-                aria-label="Show required fields only"
-              />
-              Show Required Fields Only
-            </label>
           </div>
           <nav className="neris-section-nav" aria-label="NERIS section navigation">
             {visibleNerisSections.map((section) => (
