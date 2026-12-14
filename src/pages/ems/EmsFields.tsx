@@ -1033,113 +1033,169 @@ function NonCrewMembers({ context }: { context: EmsFieldContext }) {
   );
 }
 
-/** eHistory current medications. The name is free text until RxNorm lookup is added (eHistory.12 needs a code). */
+/** NEMSIS pertinent negative: Current Medications — None Reported (Illinois requires a value or PN when patient contact is made). */
+const HOME_MED_NONE_REPORTED = "8801015";
+
+const emptyHomeMed = (): EmsRow => ({
+  id: newRowId(),
+  "custom.medicationName": "",
+  "eHistory.12": "",
+  "eHistory.13": "",
+  "eHistory.14": "",
+  "eHistory.15": "",
+  "eHistory.20": "",
+});
+
+/** Patient home medications. Pick from EMS Settings > Pick Lists > Medications (fills RxNorm), or mark None Reported. */
 export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
-  const { payload, disabled, patch } = context;
+  const { payload, disabled, patch, lists } = context;
   const rows = rowsOf(payload, HOME_MEDS_GROUP);
+  const catalog = lists.medications ?? [];
   const units = fieldOptions({ key: "eHistory.14" });
   const routes = fieldOptions({ key: "eHistory.15" });
   const frequencies = fieldOptions({ key: "eHistory.20" });
   const write = (next: EmsRow[]) => patch({ [HOME_MEDS_GROUP]: next });
   const update = (id: string, changes: Partial<EmsRow>) =>
     write(rows.map((row) => (row.id === id ? ({ ...row, ...changes } as EmsRow) : row)));
+  const noneReported = rows.length === 1 && asText(rows[0]["eHistory.12"]) === HOME_MED_NONE_REPORTED;
+
+  const setNoneReported = () => {
+    if (noneReported) {
+      write([]);
+      return;
+    }
+    write([{ ...emptyHomeMed(), "eHistory.12": HOME_MED_NONE_REPORTED, "custom.medicationName": "None Reported" }]);
+  };
+
+  const addMedication = () => {
+    write(noneReported ? [emptyHomeMed()] : [...rows, emptyHomeMed()]);
+  };
 
   return (
     <div className="ems-table-block">
-      {rows.length === 0 ? <p className="field-hint">No home medications listed.</p> : null}
-      {rows.map((row, index) => (
-        <div key={row.id} className="ems-med-row">
-          <div>
-            <label htmlFor={`ems-med-${row.id}`}>Medication {index + 1}</label>
-            <input
-              id={`ems-med-${row.id}`}
-              type="text"
-              value={asText(row["custom.medicationName"])}
-              disabled={disabled}
-              placeholder="Name"
-              onChange={(event) => update(row.id, { "custom.medicationName": event.target.value })}
-            />
-          </div>
-          <div>
-            <label htmlFor={`ems-med-rxnorm-${row.id}`}>RxNorm Code</label>
-            <input
-              id={`ems-med-rxnorm-${row.id}`}
-              type="text"
-              inputMode="numeric"
-              value={asText(row["eHistory.12"])}
-              disabled={disabled}
-              placeholder="Look up at RxNav"
-              onChange={(event) => update(row.id, { "eHistory.12": event.target.value.replace(/[^0-9]/g, "") })}
-            />
-          </div>
-          <div>
-            <label htmlFor={`ems-med-dose-${row.id}`}>Dose</label>
-            <input
-              id={`ems-med-dose-${row.id}`}
-              type="number"
-              value={asText(row["eHistory.13"])}
-              disabled={disabled}
-              onChange={(event) => update(row.id, { "eHistory.13": event.target.value })}
-            />
-          </div>
-          <div>
-            <label htmlFor={`ems-med-unit-${row.id}`}>Unit</label>
-            <NerisFlatSingleOptionSelect
-              inputId={`ems-med-unit-${row.id}`}
-              value={asText(row["eHistory.14"])}
-              options={units}
-              usePortal
-              allowClear
-              disabled={disabled}
-              placeholder="Unit"
-              onChange={(code) => update(row.id, { "eHistory.14": code })}
-            />
-          </div>
-          <div>
-            <label htmlFor={`ems-med-route-${row.id}`}>Route</label>
-            <NerisFlatSingleOptionSelect
-              inputId={`ems-med-route-${row.id}`}
-              value={asText(row["eHistory.15"])}
-              options={routes}
-              usePortal
-              allowClear
-              disabled={disabled}
-              placeholder="Route"
-              onChange={(code) => update(row.id, { "eHistory.15": code })}
-            />
-          </div>
-          <div>
-            <label htmlFor={`ems-med-frequency-${row.id}`}>Frequency</label>
-            <NerisFlatSingleOptionSelect
-              inputId={`ems-med-frequency-${row.id}`}
-              value={asText(row["eHistory.20"])}
-              options={frequencies}
-              usePortal
-              allowClear
-              disabled={disabled}
-              placeholder="Frequency"
-              onChange={(code) => update(row.id, { "eHistory.20": code })}
-            />
-          </div>
-          <button
-            type="button"
-            className="secondary-button compact-button ems-row-remove"
-            aria-label={`Remove medication ${index + 1}`}
-            disabled={disabled}
-            onClick={() => write(rows.filter((entry) => entry.id !== row.id))}
-          >
-            <Trash2 size={14} aria-hidden="true" />
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        className="secondary-button compact-button maintenance-icon-button"
-        disabled={disabled}
-        onClick={() => write([...rows, { id: newRowId(), "custom.medicationName": "", "eHistory.12": "", "eHistory.13": "", "eHistory.14": "", "eHistory.15": "", "eHistory.20": "" }])}
-      >
-        <Plus size={14} aria-hidden="true" /> Add Medication
-      </button>
+      {noneReported ? (
+        <p className="field-hint">None Reported — the NEMSIS file will say the patient has no current medications.</p>
+      ) : rows.length === 0 ? (
+        <p className="field-hint">
+          No home medications listed. Pick from the department list (EMS Settings → Pick Lists → Medications), or choose None Reported when the patient takes none.
+        </p>
+      ) : null}
+      {noneReported
+        ? null
+        : rows.map((row, index) => (
+            <div key={row.id} className="ems-med-row">
+              <div>
+                <label htmlFor={`ems-med-${row.id}`}>Medication {index + 1}</label>
+                <NerisFlatSingleOptionSelect
+                  inputId={`ems-med-${row.id}`}
+                  value={asText(row["custom.medicationName"])}
+                  options={catalog.map((item) => ({
+                    value: item.label,
+                    label: item.code ? `${item.label} (${item.code})` : item.label,
+                  }))}
+                  usePortal
+                  allowClear
+                  disabled={disabled}
+                  placeholder={catalog.length ? "Pick from the list or type a name" : "Type the medication name"}
+                  createOption={{
+                    label: "Use this name",
+                    onCreate: (typed) => update(row.id, { "custom.medicationName": typed.trim() }),
+                  }}
+                  onChange={(next) => {
+                    const picked = catalog.find((item) => item.label === next);
+                    update(row.id, {
+                      "custom.medicationName": next,
+                      ...(picked?.code ? { "eHistory.12": picked.code.replace(/[^0-9]/g, "") } : {}),
+                    });
+                  }}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-rxnorm-${row.id}`}>RxNorm Code</label>
+                <input
+                  id={`ems-med-rxnorm-${row.id}`}
+                  type="text"
+                  inputMode="numeric"
+                  value={asText(row["eHistory.12"])}
+                  disabled={disabled}
+                  placeholder="Filled from the list, or type a code"
+                  onChange={(event) => update(row.id, { "eHistory.12": event.target.value.replace(/[^0-9]/g, "") })}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-dose-${row.id}`}>Dose</label>
+                <input
+                  id={`ems-med-dose-${row.id}`}
+                  type="number"
+                  value={asText(row["eHistory.13"])}
+                  disabled={disabled}
+                  onChange={(event) => update(row.id, { "eHistory.13": event.target.value })}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-unit-${row.id}`}>Unit</label>
+                <NerisFlatSingleOptionSelect
+                  inputId={`ems-med-unit-${row.id}`}
+                  value={asText(row["eHistory.14"])}
+                  options={units}
+                  usePortal
+                  allowClear
+                  disabled={disabled}
+                  placeholder="Unit"
+                  onChange={(code) => update(row.id, { "eHistory.14": code })}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-route-${row.id}`}>Route</label>
+                <NerisFlatSingleOptionSelect
+                  inputId={`ems-med-route-${row.id}`}
+                  value={asText(row["eHistory.15"])}
+                  options={routes}
+                  usePortal
+                  allowClear
+                  disabled={disabled}
+                  placeholder="Route"
+                  onChange={(code) => update(row.id, { "eHistory.15": code })}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-frequency-${row.id}`}>Frequency</label>
+                <NerisFlatSingleOptionSelect
+                  inputId={`ems-med-frequency-${row.id}`}
+                  value={asText(row["eHistory.20"])}
+                  options={frequencies}
+                  usePortal
+                  allowClear
+                  disabled={disabled}
+                  placeholder="Frequency"
+                  onChange={(code) => update(row.id, { "eHistory.20": code })}
+                />
+              </div>
+              <button
+                type="button"
+                className="secondary-button compact-button ems-row-remove"
+                aria-label={`Remove medication ${index + 1}`}
+                disabled={disabled}
+                onClick={() => write(rows.filter((entry) => entry.id !== row.id))}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+      <div className="ems-home-med-actions">
+        <button
+          type="button"
+          className={`secondary-button compact-button${noneReported ? " ems-toggle-pill on" : ""}`}
+          disabled={disabled}
+          aria-pressed={noneReported}
+          onClick={setNoneReported}
+        >
+          None Reported
+        </button>
+        <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={disabled} onClick={addMedication}>
+          <Plus size={14} aria-hidden="true" /> Add Medication
+        </button>
+      </div>
     </div>
   );
 }

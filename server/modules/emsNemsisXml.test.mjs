@@ -267,3 +267,13 @@ test("Stage 5 groups export in XSD order: devices, labs (nested), other agencies
   const xsd = result.issues.filter((issue) => issue.source === "xsd");
   assert.deepEqual(xsd, [], JSON.stringify(xsd.slice(0, 5)));
 });
+
+test("home medications None Reported exports as eHistory.12 PN", () => {
+  const xml = buildNemsisXml(
+    { id: "r-home", tenantId: "t1", reportNumber: "26-0002" },
+    { "eHistory.CurrentMedsGroup": [{ id: "m1", "eHistory.12": "8801015", "custom.medicationName": "None Reported" }] },
+    { agencyStateId: "6773", agencyNumber: "6773", agencyState: "IL" },
+  );
+  assert.match(xml, /<eHistory\.12 xsi:nil="true" PN="8801015"\/>/);
+  assert.doesNotMatch(xml, /custom\.medicationName/);
+});
