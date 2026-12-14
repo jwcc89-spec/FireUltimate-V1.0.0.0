@@ -2,11 +2,24 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Activity, Brain, Check, Droplets, Gauge, HeartPulse, Smile, Thermometer, Trash2, Wind, Zap } from "lucide-react";
 import type { EmsRow } from "../../api/ems";
 import { VITALS_GROUP, asList, asText, fieldOptions, optionLabel, type EmsFieldDef } from "../../ems/emsForm";
-import { gcsTotal } from "../../ems/emsClinical";
+import {
+  DEFAULT_REQUIRED_VITALS,
+  VITALS_UTO_KEY,
+  cincinnatiResult,
+  gcsTotal,
+  raceScore,
+  strokeText,
+  utoVitals,
+  vitalCategoryFilled,
+  type VitalCategory,
+} from "../../ems/emsClinical";
 import { EmsField, type EmsFieldContext } from "./EmsFields";
+import { CincinnatiPanel, RacePanel } from "./EmsPanels";
 import { rowContext } from "./emsRows";
 
-type Category = "bp" | "pulse" | "resp" | "spo2" | "temp" | "scoring" | "ecg" | "pain" | "stroke";
+type Category = VitalCategory;
+const CPSS = "3330001";
+const RACE = "3330021";
 
 const CATEGORIES: { id: Category; label: string; icon: ReactNode; firstNumber?: string }[] = [
   { id: "bp", label: "Blood Pressure", icon: <Gauge size={20} />, firstNumber: "eVitals.06" },
@@ -105,7 +118,7 @@ const F: Record<string, EmsFieldDef> = {
   ecgNotes: { key: "custom.ecgNotes", label: "Notes", kind: "textarea" },
   stemi: { key: "custom.stemiSuspected", label: "MI Suspected", kind: "select", options: choice(["Yes", "No"]) },
   painType: { key: "eVitals.28", label: "Type", quick: ["3328003", "3328007", "3328001"], quickLabels: { "3328003": "Numeric", "3328007": "Faces", "3328001": "FLACC" } },
-  strokeType: { key: "eVitals.30", label: "Stroke Scale Type", quick: ["3330001", "3330021", "3330029"], quickLabels: { "3330001": "CPSS", "3330021": "RACE", "3330029": "BEFAST" } },
+  strokeType: { key: "eVitals.30", label: "Stroke Scale Type", quick: ["3330001", "3330021"], quickLabels: { "3330001": "CPSS", "3330021": "RACE" } },
   strokeResult: { key: "eVitals.29", label: "Result" },
   reperfusion: { key: "eVitals.31", label: "Reperfusion Checklist", dropdown: true },
 };
@@ -187,12 +200,31 @@ export function VitalsEditor({
   const [category, setCategory] = useState<Category>("bp");
   const [scoreTab, setScoreTab] = useState<"gcs" | "rts" | "pts" | "apgar">("gcs");
   const [active, setActive] = useState("eVitals.06");
+  const [utoOpen, setUtoOpen] = useState(false);
   const ctx = rowContext(context, VITALS_GROUP, rowId, deriveVitals);
   const row = ctx.payload as EmsRow;
   const disabled = ctx.disabled;
-  const uto = asText(row["custom.vitalsUto"]) === "yes";
+  const uto = utoVitals(row);
+  const required = new Set<string>(context.settings?.requiredVitals ?? DEFAULT_REQUIRED_VITALS);
   const pta = asText(row["eVitals.02"]) === "9923003";
   const current = CATEGORIES.find((entry) => entry.id === category) ?? CATEGORIES[0];
+  const strokeType = asText(row["eVitals.30"]);
+
+  // CPSS and RACE answers live once on the chart (Forms tab); this vital set takes its result from them.
+  const root = context.payload;
+  const cpss = cincinnatiResult(root);
+  const race = raceScore(root);
+  const reperfusion = asText(root["custom.strokeReperfusion"]);
+  useEffect(() => {
+    if (disabled || (strokeType !== CPSS && strokeType !== RACE)) return;
+    const result = strokeType === CPSS ? (cpss === "Positive" ? "3329005" : cpss === "Negative" ? "3329001" : "") : race === null ? "" : race >= 5 ? "3329005" : "3329001";
+    const score = strokeType === RACE && race !== null ? String(race) : "";
+    const changes: Record<string, string> = {};
+    if (asText(row["eVitals.29"]) !== result) changes["eVitals.29"] = result;
+    if (asText(row["eVitals.34"]) !== score) changes["eVitals.34"] = score;
+    if (reperfusion && asText(row["eVitals.31"]) !== reperfusion) changes["eVitals.31"] = reperfusion;
+    if (Object.keys(changes).length) ctx.patch(changes);
+  }, [strokeType, cpss, race, reperfusion, disabled, row, ctx]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -445,16 +477,32 @@ export function VitalsEditor({
         </div>
       </>
     ),
-    stroke: (
-      <>
-        {field(F.strokeType)}
-        {field(F.strokeResult)}
-        <div className="ems-num-grid">{number("eVitals.34", "Score")}</div>
-        {field(F.reperfusion)}
-        <p className="field-hint">The full Cincinnati and RACE worksheets are on the Forms tab and can record their result here.</p>
-      </>
-    ),
+    stroke:
+      strokeType === CPSS || strokeType === RACE ? (
+        <>
+          {field(F.strokeType)}
+          <p className="field-hint">
+            Same questions as the {strokeType === CPSS ? "Cincinnati" : "RACE"} form on the Forms tab. One answer is kept for the chart, and the
+            result fills this vital set.
+          </p>
+          {strokeType === CPSS ? <CincinnatiPanel context={context} embedded /> : <RacePanel context={context} embedded />}
+          <p className="ems-stroke-result">
+            Result on this vital set: <strong>{strokeText(row) || "answer every question"}</strong>
+          </p>
+        </>
+      ) : (
+        <>
+          {field(F.strokeType)}
+          {field(F.strokeResult)}
+          <div className="ems-num-grid">{number("eVitals.34", "Score")}</div>
+          {field(F.reperfusion)}
+        </>
+      ),
   };
+
+  const allUto = CATEGORIES.every((entry) => uto.includes(entry.id));
+  const toggleUto = (category: VitalCategory) =>
+    ctx.patch({ [VITALS_UTO_KEY]: uto.includes(category) ? uto.filter((entry) => entry !== category) : [...uto, category], "custom.vitalsUto": "" });
 
   return (
     <div className="ems-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
@@ -473,15 +521,42 @@ export function VitalsEditor({
           <div className="ems-vitals-top-field">{field(F.avpu)}</div>
           <div className="ems-vitals-top-field">{field(F.side)}</div>
           <div className="ems-vitals-top-field">{field(F.position)}</div>
-          <button
-            type="button"
-            className={`ems-toggle-pill${uto ? " on" : ""}`}
-            disabled={disabled}
-            title="Unable to obtain vitals"
-            onClick={() => ctx.patch({ "custom.vitalsUto": uto ? "" : "yes" })}
-          >
-            UTO
-          </button>
+          <div className="ems-uto-menu">
+            <button
+              type="button"
+              className={`ems-toggle-pill${uto.length ? " on" : ""}`}
+              disabled={disabled}
+              aria-expanded={utoOpen}
+              title="Mark vital boxes Unable to Obtain"
+              onClick={() => setUtoOpen((open) => !open)}
+            >
+              UTO{uto.length ? ` (${uto.length})` : ""}
+            </button>
+            {utoOpen ? (
+              <div className="ems-uto-popup" role="dialog" aria-label="Unable to obtain">
+                <strong>Unable to Obtain</strong>
+                <p className="field-hint">Tick each vital you could not get.</p>
+                <label className="ems-uto-option">
+                  <input
+                    type="checkbox"
+                    checked={allUto}
+                    onChange={() => ctx.patch({ [VITALS_UTO_KEY]: allUto ? [] : CATEGORIES.map((entry) => entry.id), "custom.vitalsUto": "" })}
+                  />
+                  All vitals
+                </label>
+                {CATEGORIES.map((entry) => (
+                  <label key={entry.id} className="ems-uto-option">
+                    <input type="checkbox" checked={uto.includes(entry.id)} onChange={() => toggleUto(entry.id)} />
+                    {entry.label}
+                    {required.has(entry.id) ? <span className="ems-required" aria-label="required" /> : null}
+                  </label>
+                ))}
+                <button type="button" className="primary-button compact-button" onClick={() => setUtoOpen(false)}>
+                  Done
+                </button>
+              </div>
+            ) : null}
+          </div>
           <button
             type="button"
             className="ems-icon-button"
@@ -500,11 +575,16 @@ export function VitalsEditor({
         <div className="ems-vitals-body">
           <nav className="ems-vitals-cats" aria-label="Vital categories">
             {CATEGORIES.map((entry) => {
-              const summary = uto ? "" : summaryOf(entry.id, row);
+              const isUto = uto.includes(entry.id);
+              const summary = isUto ? "UTO" : summaryOf(entry.id, row);
+              const done = isUto || vitalCategoryFilled(row, entry.id);
               return (
                 <button key={entry.id} type="button" className={`ems-vitals-cat${category === entry.id ? " active" : ""}${summary ? " filled" : ""}`} onClick={() => pick(entry.id)}>
                   {entry.icon}
-                  <span>{entry.label}</span>
+                  <span>
+                    {entry.label}
+                    {required.has(entry.id) ? <span className={`ems-required${done ? " done" : ""}`} aria-label="required" /> : null}
+                  </span>
                   {summary ? <small>{summary}</small> : null}
                 </button>
               );
@@ -514,10 +594,21 @@ export function VitalsEditor({
             </p>
           </nav>
           <section className="ems-vitals-pane" aria-label={current.label}>
-            <h3>{current.label}</h3>
-            {uto ? <p className="ems-ehr-na-message">Unable to obtain vitals. Turn off UTO to record values.</p> : panes[category]}
+            <div className="ems-vitals-pane-head">
+              <h3>{current.label}</h3>
+              <button
+                type="button"
+                className={`ems-toggle-pill${uto.includes(category) ? " on" : ""}`}
+                disabled={disabled}
+                title={`Unable to obtain ${current.label.toLowerCase()}`}
+                onClick={() => toggleUto(category)}
+              >
+                UTO
+              </button>
+            </div>
+            {uto.includes(category) ? <p className="ems-ehr-na-message">Unable to obtain. Turn off UTO to record values.</p> : panes[category]}
           </section>
-          {!uto && current.firstNumber ? (
+          {!uto.includes(category) && current.firstNumber ? (
             <div className="ems-keypad" aria-label="Number pad">
               {["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0", "C"].map((keyText) => (
                 <button key={keyText} type="button" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => press(keyText)}>

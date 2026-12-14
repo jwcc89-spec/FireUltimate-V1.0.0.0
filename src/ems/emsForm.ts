@@ -5,6 +5,7 @@
 import type { EmsPayload, EmsRow, EmsValue } from "../api/ems";
 import { NEMSIS_ELEMENTS, type NemsisElement, type NemsisOption } from "./nemsisElements.generated";
 import { XSD_ELEMENTS } from "./nemsisElementsXsd.generated";
+import { ALL_COUNTY_OPTIONS } from "./counties.generated";
 
 export type EmsFieldKind =
   | "text"
@@ -20,6 +21,8 @@ export type EmsFieldKind =
   | "agency"
   | "readonly"
   | "weight"
+  /** Feet and inches, stored as total inches (custom field, not in the NEMSIS file). */
+  | "height"
   | "crew"
   /** A repeating element with no code list (email addresses, ICD-10 codes): type one, press Add. */
   | "list"
@@ -256,7 +259,13 @@ const YES_NO: NemsisOption[] = [
 ];
 const choices = (labels: string[]): NemsisOption[] => labels.map((label) => ({ value: label, label }));
 const yesTo = (key: string) => (payload: EmsPayload) => asText(payload[key]) === "9923003";
-const notMale = (payload: EmsPayload) => asText(payload["ePatient.13"]) !== "9906003";
+const notMale = (payload: EmsPayload) => asText(payload["ePatient.25"]) !== "9919003";
+/** Work-Related Illness/Injury uses the Yes/No/Unknown list, where Yes is 9922005. */
+const WORK_RELATED_YES = "9922005";
+export const HEIGHT_KEY = "custom.heightInches";
+/** Students and ride-alongs: on the chart and the printout only, never in the NEMSIS file. */
+export const NON_CREW_GROUP = "custom.nonCrewGroup";
+export const LOADED_MILES_KEY = "custom.loadedMiles";
 
 /** Groups the crew marked Unable to Obtain (patient unconscious, refused, etc.). */
 export const UTO_KEY = "custom.unableToObtain";
@@ -303,17 +312,29 @@ export const STATE_OPTIONS: NemsisOption[] = [
   { value: "55", label: "Wisconsin" },
 ];
 
+/** Nearby counties first, then every county in the six states (so an address lookup can always show its county). */
+const NEARBY_COUNTIES = ["17091", "17075", "17197", "17063", "17053", "17105", "17031", "18089", "18111"];
 export const COUNTY_OPTIONS: NemsisOption[] = [
-  { value: "17091", label: "Kankakee County, IL" },
-  { value: "17075", label: "Iroquois County, IL" },
-  { value: "17197", label: "Will County, IL" },
-  { value: "17063", label: "Grundy County, IL" },
-  { value: "17053", label: "Ford County, IL" },
-  { value: "17105", label: "Livingston County, IL" },
-  { value: "17031", label: "Cook County, IL" },
-  { value: "18089", label: "Lake County, IN" },
-  { value: "18111", label: "Newton County, IN" },
+  ...NEARBY_COUNTIES.flatMap((code) => ALL_COUNTY_OPTIONS.filter((option) => option.value === code)),
+  ...ALL_COUNTY_OPTIONS.filter((option) => !NEARBY_COUNTIES.includes(option.value)),
 ];
+
+/** State element -> the Country element beside it; picking a state fills the country (US) when it is blank. */
+export const COUNTRY_FOR_STATE: Record<string, string> = {
+  "eScene.18": "eScene.22",
+  "ePatient.08": "ePatient.10",
+  "eDisposition.05": "eDisposition.08",
+  "ePayment.14": "ePayment.16",
+  "ePayment.28": "ePayment.30",
+  "ePayment.36": "ePayment.38",
+};
+
+/** Address groups the County search button can fill from street + ZIP: street, ZIP, city, state, county, country keys. */
+export const ADDRESS_LOOKUP: Record<string, { street: string; zip: string; city: string; state: string; country: string; patientHome?: boolean }> = {
+  "eScene.21": { street: "eScene.15", zip: "eScene.19", city: "eScene.17", state: "eScene.18", country: "eScene.22" },
+  "ePatient.07": { street: "ePatient.05", zip: "ePatient.09", city: "ePatient.06", state: "ePatient.08", country: "ePatient.10", patientHome: true },
+  "eDisposition.06": { street: "eDisposition.03", zip: "eDisposition.07", city: "eDisposition.04", state: "eDisposition.05", country: "eDisposition.08" },
+};
 
 /** ICD-10-CM place-of-occurrence codes (Y92) crews pick most. The full list comes with the NEMSIS export work. */
 export const LOCATION_TYPE_OPTIONS: NemsisOption[] = [
@@ -544,7 +565,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eScene.10", label: "Incident Facility Code", half: true },
           { key: "eScene.13", label: "Incident Facility or Location Name", half: true },
           { key: "eScene.05", label: "Initial Responder Arrived on Scene" },
-          { key: "eScene.06", label: "Number of Patients at Scene" },
+          { key: "eScene.06", label: "Number of Patients at Scene", quick: ["2707005", "2707001", "2707003"] },
           { key: "eScene.07", label: "Mass Casualty" },
           { key: "eScene.08", label: "MCI Triage Classification", applies: (payload) => has(payload, "eScene.07", YES) },
         ],
@@ -664,6 +685,12 @@ export const EMS_SECTIONS: EmsSection[] = [
         applies: transportedByUnit,
         notApplicableMessage: "Mileage is only needed when this unit transports.",
         fields: [
+          {
+            key: LOADED_MILES_KEY,
+            label: "Loaded Miles",
+            kind: "number",
+            hint: "Driving distance from the scene to the destination, filled in from the map when both addresses are known. Change it if the route was different.",
+          },
           { key: "eResponse.19", label: "Odometer at Start (Beginning)", kind: "number", half: true },
           { key: "eResponse.20", label: "Odometer at Scene", kind: "number", half: true },
           { key: "eResponse.21", label: "Odometer at Destination", kind: "number", half: true },
@@ -693,8 +720,15 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePatient.15", label: "Age", kind: "number", half: true },
           { key: "ePatient.16", label: "Age Units", half: true, dropdown: true, defaultValue: "2516009" },
           { key: "ePatient.25", label: "Sex" },
-          { key: "ePatient.13", label: "Gender" },
-          { key: "eExam.01", label: "Weight", kind: "weight" },
+          {
+            key: "ePatient.13",
+            label: "Gender",
+            quick: ["9906001", "9906003", "9906005", "9906011"],
+            quickLabels: { "9906001": "Female", "9906003": "Male", "9906005": "Unknown", "9906011": "Other" },
+            hint: "Illinois still requires Gender when patient contact is made.",
+          },
+          { key: "eExam.01", label: "Weight", kind: "weight", half: true },
+          { key: HEIGHT_KEY, label: "Height", kind: "height", half: true },
           { key: "ePatient.14", label: "Race", kind: "multi" },
           { key: "ePatient.24", label: "Preferred Language", kind: "multi" },
           { key: "ePatient.01", label: "EMS Patient ID", hint: "Your agency's own patient or MRN number, if you use one." },
@@ -710,12 +744,12 @@ export const EMS_SECTIONS: EmsSection[] = [
         icon: "contact",
         summary: "copySceneAddress",
         fields: [
-          { key: "ePatient.10", label: "Country", kind: "text" },
           { key: "ePatient.05", label: "Address" },
           { key: "ePatient.06", label: "City", kind: "text", half: true },
           { key: "ePatient.08", label: "State", options: STATE_OPTIONS, half: true },
           { key: "ePatient.09", label: "ZIP", half: true },
           { key: "ePatient.07", label: "County", options: COUNTY_OPTIONS, half: true },
+          { key: "ePatient.10", label: "Country", kind: "text", half: true, placeholder: "US" },
           { key: "ePatient.11", label: "Home Census Tract", placeholder: "17091010100", check: true },
           { key: "ePatient.18", label: "Phone Number", kind: "text", placeholder: "815-555-0100" },
           { key: "ePatient.19", label: "Email Addresses", placeholder: "name@example.com", check: true },
@@ -917,7 +951,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         icon: "complaint",
         fields: [
           { key: "eSituation.04", label: "Chief Complaint (Patient's Words)" },
-          { key: "eSituation.03", label: "Complaint Type" },
+          { key: "eSituation.03", label: "Complaint Type", defaultValue: "2803001" },
           { key: "eSituation.05", label: "Duration", kind: "number", half: true },
           { key: "eSituation.06", label: "Duration Units", half: true },
           { key: "eSituation.07", label: "Anatomic Location" },
@@ -936,10 +970,15 @@ export const EMS_SECTIONS: EmsSection[] = [
         fields: [
           { key: "eSituation.11", label: "Primary Impression", kind: "select", options: IMPRESSION_OPTIONS },
           { key: "eSituation.12", label: "Secondary Impressions", kind: "multi", options: IMPRESSION_OPTIONS },
-          { key: "eSituation.13", label: "Initial Patient Acuity" },
+          {
+            key: "eSituation.13",
+            label: "Initial Patient Acuity",
+            quick: ["2813001", "2813003", "2813005", "2813009"],
+            quickLabels: { "2813001": "Critical", "2813003": "Emergent", "2813005": "Lower Acuity", "2813009": "Non-Acute" },
+          },
           { key: "eSituation.14", label: "Work-Related" },
-          { key: "eSituation.15", label: "Patient's Occupational Industry", applies: (payload) => has(payload, "eSituation.14", YES) },
-          { key: "eSituation.16", label: "Patient's Occupation", applies: (payload) => has(payload, "eSituation.14", YES) },
+          { key: "eSituation.15", label: "Patient's Occupational Industry", applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES) },
+          { key: "eSituation.16", label: "Patient's Occupation", applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES) },
         ],
       },
       {
@@ -1300,7 +1339,7 @@ export const EMS_SECTIONS: EmsSection[] = [
     id: "signatures",
     label: "Signatures",
     helper: "Add each signature the call needs. If a person can't sign, choose the reason instead.",
-    groups: [{ id: "signatureList", label: "Signatures", icon: "signature", custom: "signatures", requiredRowsKey: SIGNATURE_GROUP }],
+    groups: [{ id: "signatureList", label: "Signatures", icon: "signature", custom: "signatures" }],
   },
   {
     id: "review",
@@ -1459,7 +1498,7 @@ export function fieldApplies(group: EmsGroup, field: EmsFieldDef, payload: EmsPa
   return !field.applies || field.applies(payload);
 }
 
-function stampSeconds(value: EmsValue | undefined): number | null {
+export function stampSeconds(value: EmsValue | undefined): number | null {
   const match = asText(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
   if (!match) return null;
   const [, year, month, day, hours, minutes, seconds] = match.map(Number);

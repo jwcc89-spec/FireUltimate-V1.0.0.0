@@ -13,13 +13,20 @@ import {
 import {
   CPSS_ITEMS,
   RACE_ITEMS,
+  VITAL_CATEGORY_LABELS,
   byTime,
   cincinnatiResult,
   clockOf,
   draftNarrative,
   isAbnormal,
   raceScore,
+  strokeText,
+  utoVitals,
+  vitalCategoryFilled,
+  type VitalCategory,
 } from "../../ems/emsClinical";
+
+const CATEGORY_COUNT = Object.keys(VITAL_CATEGORY_LABELS).length;
 import { NerisFlatMultiOptionSelect, NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { EmsField, type EmsFieldContext } from "./EmsFields";
 import { addRow, nowStamp, removeRow } from "./emsRows";
@@ -95,9 +102,30 @@ const VITAL_COLUMNS: { key: string; label: string }[] = [
   { key: "eVitals.23", label: "GCS" },
   { key: "eVitals.26", label: "AVPU" },
   { key: "eVitals.27", label: "Pain" },
+  { key: "stroke", label: "Stroke" },
 ];
 
+/** Which vital box each column belongs to, so a box marked Unable to Obtain shows UTO. */
+const COLUMN_CATEGORY: Record<string, VitalCategory> = {
+  bp: "bp",
+  "eVitals.10": "pulse",
+  "eVitals.14": "resp",
+  "eVitals.12": "spo2",
+  "eVitals.16": "spo2",
+  "eVitals.18": "temp",
+  "eVitals.24": "temp",
+  "eVitals.23": "scoring",
+  "eVitals.27": "pain",
+  stroke: "stroke",
+};
+
 function vitalCell(row: EmsRow, key: string): { text: string; abnormal: boolean } {
+  const category = COLUMN_CATEGORY[key];
+  if (category && utoVitals(row).includes(category) && !vitalCategoryFilled(row, category)) return { text: "UTO", abnormal: false };
+  if (key === "stroke") {
+    const text = strokeText(row);
+    return { text, abnormal: asText(row["eVitals.29"]) === "3329005" };
+  }
   if (key === "bp") {
     const sbp = asText(row["eVitals.06"]);
     const dbp = asText(row["eVitals.07"]);
@@ -147,12 +175,12 @@ export function VitalsPanel({ context }: { context: EmsFieldContext }) {
                     {clockOf(row["eVitals.01"]) || "--:--"}
                     {asText(row["eVitals.02"]) === "9923003" ? <span className="ems-pta">PTA</span> : null}
                   </td>
-                  {asText(row["custom.vitalsUto"]) === "yes" ? (
+                  {utoVitals(row).length === CATEGORY_COUNT ? (
                     <td colSpan={VITAL_COLUMNS.length} className="ems-uto-cell">
                       Unable to obtain
                     </td>
                   ) : null}
-                  {asText(row["custom.vitalsUto"]) === "yes" ? null : VITAL_COLUMNS.map((column) => {
+                  {utoVitals(row).length === CATEGORY_COUNT ? null : VITAL_COLUMNS.map((column) => {
                     const cell = vitalCell(row, column.key);
                     return (
                       <td key={column.key} className={cell.abnormal ? "abnormal" : undefined}>
@@ -372,7 +400,8 @@ function recordStrokeVitals(context: EmsFieldContext, type: string, result: stri
   });
 }
 
-export function CincinnatiPanel({ context }: { context: EmsFieldContext }) {
+/** `embedded`: shown inside a vital set (Vitals > Stroke Scale), which takes the result itself, so no Record button. */
+export function CincinnatiPanel({ context, embedded = false }: { context: EmsFieldContext; embedded?: boolean }) {
   const { payload, disabled, patch } = context;
   const result = cincinnatiResult(payload);
   return (
@@ -403,20 +432,22 @@ export function CincinnatiPanel({ context }: { context: EmsFieldContext }) {
       <div className={`ems-scale-result${result === "Positive" ? " positive" : ""}`}>
         <span>Result</span>
         <strong>{result || "Score all three items"}</strong>
-        <button
-          type="button"
-          className="secondary-button compact-button"
-          disabled={disabled || !result}
-          onClick={() => recordStrokeVitals(context, "3330001", result === "Positive" ? "3329005" : "3329001", "")}
-        >
-          Record in Vitals
-        </button>
+        {embedded ? null : (
+          <button
+            type="button"
+            className="secondary-button compact-button"
+            disabled={disabled || !result}
+            onClick={() => recordStrokeVitals(context, "3330001", result === "Positive" ? "3329005" : "3329001", "")}
+          >
+            Record in Vitals
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-export function RacePanel({ context }: { context: EmsFieldContext }) {
+export function RacePanel({ context, embedded = false }: { context: EmsFieldContext; embedded?: boolean }) {
   const { payload, disabled, patch } = context;
   const score = raceScore(payload);
   return (
@@ -446,14 +477,16 @@ export function RacePanel({ context }: { context: EmsFieldContext }) {
       <div className={`ems-scale-result${score !== null && score >= 5 ? " positive" : ""}`}>
         <span>RACE Score</span>
         <strong>{score === null ? "Score all five items" : `${score} / 9${score >= 5 ? " – Suspect large vessel occlusion" : ""}`}</strong>
-        <button
-          type="button"
-          className="secondary-button compact-button"
-          disabled={disabled || score === null}
-          onClick={() => recordStrokeVitals(context, "3330021", score !== null && score >= 5 ? "3329005" : "3329001", String(score ?? ""))}
-        >
-          Record in Vitals
-        </button>
+        {embedded ? null : (
+          <button
+            type="button"
+            className="secondary-button compact-button"
+            disabled={disabled || score === null}
+            onClick={() => recordStrokeVitals(context, "3330021", score !== null && score >= 5 ? "3329005" : "3329001", String(score ?? ""))}
+          >
+            Record in Vitals
+          </button>
+        )}
       </div>
     </div>
   );

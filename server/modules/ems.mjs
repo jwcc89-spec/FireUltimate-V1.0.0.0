@@ -10,7 +10,7 @@ import { PublicError } from "../http/publicError.mjs";
 import { cleanDem } from "./emsDem.mjs";
 import { buildDemXml } from "./emsDemXml.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
-import { censusAddressDetails, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
+import { addressLine, censusAddressDetails, censusAddressMatch, drivingMiles, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
 import { illinoisProblems } from "./emsIllinois.mjs";
 import { buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
 import { importNemsisEmsXml } from "./emsNemsisImport.mjs";
@@ -354,6 +354,9 @@ function serializeComment(row) {
   return { id: row.id, body: row.body, authorName: row.authorName, createdAt: row.createdAt.toISOString() };
 }
 
+const VITAL_CATEGORIES = ["bp", "pulse", "resp", "spo2", "temp", "scoring", "ecg", "pain", "stroke"];
+const DEFAULT_REQUIRED_VITALS = ["bp", "pulse", "resp", "scoring", "pain"];
+
 function cleanSettings(raw) {
   if (!isPlainObject(raw)) throw new PublicError("EMS settings are not valid.");
   const units = Array.isArray(raw.units) ? raw.units.slice(0, 100) : [];
@@ -385,6 +388,9 @@ function cleanSettings(raw) {
       .map((agency) => ({ name: text(agency.name, 200), agencyId: text(agency.agencyId, 50), serviceType: text(agency.serviceType, 20) }))
       .filter((agency) => agency.name),
     hiddenFields: [...new Set(hidden.filter((key) => typeof key === "string" && isAllowedKey(key)))],
+    requiredVitals: Array.isArray(raw.requiredVitals)
+      ? [...new Set(raw.requiredVitals.filter((entry) => VITAL_CATEGORIES.includes(entry)))]
+      : DEFAULT_REQUIRED_VITALS,
     dem: cleanDem(raw.dem),
   };
 }
@@ -423,7 +429,47 @@ export function cleanListItem(raw, partial = false) {
   return item;
 }
 
-export function register(app, prisma, { addressLookup = censusAddressDetails } = {}) {
+export function register(app, prisma, { addressLookup = censusAddressDetails, addressMatch = censusAddressMatch, routeMiles = drivingMiles } = {}) {
+  /**
+   * County search button: city, state, county and ZIP for a street + ZIP. Only for addresses that are not a patient's home
+   * (scene, destination) until the vendor agreements are signed; the chart does not offer it on the patient's address.
+   */
+  app.post("/api/ems/address-lookup", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const body = isPlainObject(request.body) ? request.body : {};
+      const street = text(body.street, 200);
+      if (street.length < 3 || (text(body.zip, 10).length < 5 && text(body.city, 100).length < 2)) {
+        throw new PublicError("Enter the street and the ZIP (or city) first.");
+      }
+      const match = await addressMatch(addressLine({ street, city: body.city, state: body.state, zip: body.zip }));
+      response.json({
+        ok: true,
+        data: match.found
+          ? { found: true, city: match.city, state: match.state, county: match.county, zip: match.zip }
+          : { found: false, city: "", state: "", county: "", zip: "" },
+      });
+    } catch (error) {
+      sendError(response, error, "Could not look up the address.");
+    }
+  });
+
+  /** Loaded miles: driving distance from the scene to the destination (both addresses come from the chart). */
+  app.post("/api/ems/route-miles", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const from = text(request.body?.from, 300);
+      const to = text(request.body?.to, 300);
+      if (from.length < 5 || to.length < 5) throw new PublicError("The scene and destination addresses are both needed.");
+      const miles = await routeMiles(from, to);
+      response.json({ ok: true, data: { found: Boolean(miles), miles } });
+    } catch (error) {
+      sendError(response, error, "Could not work out the miles.");
+    }
+  });
+
   app.get("/api/ems/reports", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
@@ -454,8 +500,8 @@ export function register(app, prisma, { addressLookup = censusAddressDetails } =
       const agency = await agencySettingsFor(prisma, tenantId);
       const scene = incident ? await sceneFieldsWithLookup(incident.address, { state: agency.agencyState }, addressLookup) : null;
       const base = incident ? payloadFromIncident(incident, scene) : {};
-      // 2516009 = Years: most patients' age is entered in years.
-      const payload = { "ePatient.16": "2516009", ...base, ...cleanPayload(request.body?.payload) };
+      // 2516009 = Years: most patients' age is entered in years. 2803001 = Complaint Type Chief (Primary).
+      const payload = { "ePatient.16": "2516009", "eSituation.03": "2803001", ...base, ...cleanPayload(request.body?.payload) };
       for (let attempt = 1; attempt <= 3; attempt += 1) {
         const reportNumber = await nextReportNumber(prisma, tenantId, new Date(), agency.reportNumberDigits, agency.reportYearFormat);
         try {

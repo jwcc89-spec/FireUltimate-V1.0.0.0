@@ -99,6 +99,8 @@ export interface EmsAgencySettings {
   otherAgencies?: { name: string; agencyId: string; serviceType: string }[];
   /** Optional fields the department turned off. Illinois-required fields always show. */
   hiddenFields: string[];
+  /** Vital boxes every vital set must have (or mark Unable to Obtain): bp, pulse, resp, spo2, temp, scoring, ecg, pain, stroke. */
+  requiredVitals?: string[];
   /** Agency demographics (NEMSIS DEM), by section; see src/ems/demModel.ts. */
   dem?: DemData;
 }
@@ -161,6 +163,21 @@ export interface EmsImportSkipped {
 }
 export const importEmsNemsisXml = (xml: string) =>
   apiJson<EmsReportDetail & { importSkipped: EmsImportSkipped[] }>("/api/ems/reports/import-nemsis", send("POST", { xml }));
+
+/** City, state (FIPS), county (FIPS) and ZIP for a street address, from the US Census geocoder. Not for a patient's home address. */
+export interface EmsAddressMatch {
+  found: boolean;
+  city: string;
+  state: string;
+  county: string;
+  zip: string;
+}
+export const lookupEmsAddress = (input: { street: string; zip: string; city: string; state: string }) =>
+  apiJson<EmsAddressMatch>("/api/ems/address-lookup", send("POST", input));
+
+/** Driving miles between two addresses (scene to hospital), or found: false. */
+export const getEmsRouteMiles = (input: { from: string; to: string }) =>
+  apiJson<{ found: boolean; miles: string }>("/api/ems/route-miles", send("POST", input));
 
 export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
 export const getAllEmsLists = () => apiJson<EmsLists>("/api/ems/lists?all=1");

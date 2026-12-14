@@ -15044,3 +15044,22 @@ body.neris-ehr-open .page-content {
 .ems-schedule-offer ul { margin: 0; padding-left: 1.1rem; }
 .ems-schedule-offer-actions,
 .ems-schedule-check { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.4rem; }
+
+/* Stage 11 Batch A: chart fixes */
+.ems-crew-level .neris-selected-pill { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; text-align: left; }
+.ems-crew-level .neris-incident-type-select-trigger { height: auto; min-height: 2.3rem; }
+.ems-noncrew-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: center; }
+.field-warning { display: block; margin-top: 0.12rem; color: #b45309; font-size: 0.75rem; font-weight: 600; }
+.ems-county-row { display: flex; gap: 0.35rem; align-items: center; }
+.ems-county-row > :first-child { flex: 1 1 auto; min-width: 0; }
+.ems-lookup-button { flex: 0 0 auto; height: 2.3rem; padding: 0 0.6rem; }
+.ems-lookup-note { display: block; }
+.ems-signature-needed { padding: 0.6rem 0.8rem; border: 1px solid #fcd34d; border-radius: 8px; background: #fffbeb; font-size: 0.85rem; margin-bottom: 0.6rem; }
+.ems-signature-needed ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.ems-uto-menu { position: relative; }
+.ems-uto-popup { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: 250px; display: grid; gap: 0.35rem; padding: 0.75rem; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18); }
+.ems-uto-option { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; }
+.ems-vitals-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ems-vitals-cat .ems-required { margin-left: 0.3rem; }
+.ems-stroke-result { margin: 0.5rem 0 0; font-size: 0.9rem; }
+.ems-time-warnings h4 { color: #b45309; }

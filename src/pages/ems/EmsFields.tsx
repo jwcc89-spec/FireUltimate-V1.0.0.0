@@ -1,11 +1,24 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Paperclip, Plus, Trash2, X } from "lucide-react";
-import { getEmsScheduleCrew, type EmsAgencySettings, type EmsLists, type EmsPayload, type EmsRow, type EmsScheduleCrew, type EmsValue } from "../../api/ems";
+import { Paperclip, Plus, Search, Trash2, X } from "lucide-react";
+import {
+  getEmsScheduleCrew,
+  lookupEmsAddress,
+  type EmsAgencySettings,
+  type EmsLists,
+  type EmsPayload,
+  type EmsRow,
+  type EmsScheduleCrew,
+  type EmsValue,
+} from "../../api/ems";
+import { timeWarnings } from "../../ems/emsClinical";
 import { NerisFlatMultiOptionSelect, NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import type { ModuleLookups } from "../../moduleLookups";
 import {
+  ADDRESS_LOOKUP,
+  COUNTRY_FOR_STATE,
   CREW_GROUP,
   HOME_MEDS_GROUP,
+  NON_CREW_GROUP,
   ageFromBirthDate,
   asList,
   asText,
@@ -88,24 +101,47 @@ function ChoiceButtons({
   );
 }
 
+/** A full date with a 4-digit year from 1900 on; the date box reports "0002-..." while the year is still being typed. */
+const COMPLETE_DATE = /^(19|20)\d{2}-\d{2}-\d{2}$/;
+
+/** The date a new time on this chart most likely belongs to: the dispatch (or call received) date, else today. */
+function chartDate(root: EmsPayload): string {
+  for (const key of ["eTimes.03", "eTimes.01", "eTimes.05", "eTimes.06"]) {
+    const match = asText(root[key]).match(/^(\d{4}-\d{2}-\d{2})T/);
+    if (match) return match[1];
+  }
+  return nowLocalStamp().slice(0, 10);
+}
+
+/** Time first, then date (ESO order). Leaving the time box fills the date from the chart when it is empty. */
 function TimeInput({
   inputId,
   value,
   disabled,
+  fallbackDate,
   onChange,
 }: {
   inputId: string;
   value: string;
   disabled: boolean;
+  fallbackDate: string;
   onChange: (next: string) => void;
 }) {
-  const [datePart, timePart] = value ? value.split("T") : ["", ""];
-  const [timeText, setTimeText] = useState(timePart ?? "");
+  const [savedDate = "", savedTime = ""] = value ? value.split("T") : [];
+  const [timeText, setTimeText] = useState(savedTime);
+  const [dateText, setDateText] = useState(savedDate);
   const [timeError, setTimeError] = useState("");
+  const [syncedValue, setSyncedValue] = useState(value);
+  if (syncedValue !== value) {
+    setSyncedValue(value);
+    setTimeText(savedTime);
+    setDateText(savedDate);
+  }
 
   const commit = (nextDate: string, nextTime: string) => {
     if (!nextDate && !nextTime) {
-      onChange("");
+      setTimeError("");
+      if (value) onChange("");
       return;
     }
     const clock = normalizeClock(nextTime);
@@ -114,8 +150,9 @@ function TimeInput({
       return;
     }
     setTimeError("");
-    const today = nowLocalStamp().slice(0, 10);
-    onChange(`${nextDate || today}T${clock || "00:00:00"}`);
+    const date = COMPLETE_DATE.test(nextDate) ? nextDate : fallbackDate;
+    const next = `${date}T${clock || "00:00:00"}`;
+    if (next !== value) onChange(next);
   };
 
   return (
@@ -123,12 +160,6 @@ function TimeInput({
       <div className="ems-time-row">
         <input
           id={inputId}
-          type="date"
-          value={datePart ?? ""}
-          disabled={disabled}
-          onChange={(event) => commit(event.target.value, timeText)}
-        />
-        <input
           type="text"
           inputMode="numeric"
           placeholder="HH:MM:SS"
@@ -136,7 +167,21 @@ function TimeInput({
           value={timeText}
           disabled={disabled}
           onChange={(event) => setTimeText(event.target.value)}
-          onBlur={() => commit(datePart ?? "", timeText)}
+          onBlur={() => commit(dateText, timeText)}
+        />
+        <input
+          type="date"
+          aria-label="Date"
+          value={dateText}
+          disabled={disabled}
+          onChange={(event) => {
+            const next = event.target.value;
+            setDateText(next);
+            if (COMPLETE_DATE.test(next) && timeText) commit(next, timeText);
+          }}
+          onBlur={() => {
+            if (!dateText || COMPLETE_DATE.test(dateText)) commit(dateText, timeText);
+          }}
         />
         <button
           type="button"
@@ -148,6 +193,86 @@ function TimeInput({
         </button>
       </div>
       {timeError ? <small className="field-error">{timeError}</small> : null}
+    </>
+  );
+}
+
+/** Feet and inches on screen; saved as total inches. */
+function HeightInput({ inputId, value, disabled, onChange }: { inputId: string; value: string; disabled: boolean; onChange: (inches: string) => void }) {
+  const total = Number(value);
+  const known = value !== "" && Number.isFinite(total);
+  const feet = known ? String(Math.floor(total / 12)) : "";
+  const inches = known ? String(Math.round(total % 12)) : "";
+  const write = (nextFeet: string, nextInches: string) => {
+    if (nextFeet === "" && nextInches === "") return onChange("");
+    const sum = (Number(nextFeet) || 0) * 12 + (Number(nextInches) || 0);
+    onChange(Number.isFinite(sum) && sum > 0 ? String(sum) : "");
+  };
+  return (
+    <div className="ems-weight-row">
+      <label className="ems-unit-input">
+        <input id={inputId} type="number" inputMode="numeric" min={0} max={8} value={feet} disabled={disabled} onChange={(event) => write(event.target.value, inches)} />
+        <span>ft</span>
+      </label>
+      <label className="ems-unit-input">
+        <input type="number" inputMode="numeric" min={0} max={11} aria-label="Height inches" value={inches} disabled={disabled} onChange={(event) => write(feet || "0", event.target.value)} />
+        <span>in</span>
+      </label>
+    </div>
+  );
+}
+
+/** Search button beside County: fills city, state, county, ZIP and country from the street and ZIP (US Census). */
+function AddressLookupButton({ countyKey, context }: { countyKey: string; context: EmsFieldContext }) {
+  const keys = ADDRESS_LOOKUP[countyKey];
+  const { payload, disabled, patch } = context;
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  if (!keys) return null;
+  const street = asText(payload[keys.street]).trim();
+  const zip = asText(payload[keys.zip]).trim();
+  const city = asText(payload[keys.city]).trim();
+  const blockedHome = Boolean(keys.patientHome);
+  const ready = street.length >= 3 && (zip.length >= 5 || city.length >= 2);
+  const run = async () => {
+    setBusy(true);
+    setNote("");
+    try {
+      const found = await lookupEmsAddress({ street, zip, city, state: asText(payload[keys.state]) });
+      if (!found.found) {
+        setNote("No match. Check the street and ZIP.");
+        return;
+      }
+      patch({
+        ...(found.city ? { [keys.city]: found.city } : {}),
+        ...(found.state ? { [keys.state]: found.state } : {}),
+        ...(found.county ? { [countyKey]: found.county } : {}),
+        ...(found.zip ? { [keys.zip]: found.zip } : {}),
+        [keys.country]: "US",
+      });
+    } catch (lookupError) {
+      setNote(lookupError instanceof Error ? lookupError.message : "The lookup did not answer. Fill the fields by hand.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="secondary-button compact-button ems-lookup-button"
+        aria-label="Look up city, state and county from the street and ZIP"
+        title={
+          blockedHome
+            ? "A patient's home address is not sent to the lookup until the vendor agreements (BAAs) are signed. Use Same as Scene, or fill the fields by hand."
+            : "Fill city, state, county and country from the street and ZIP"
+        }
+        disabled={disabled || busy || blockedHome || !ready}
+        onClick={() => void run()}
+      >
+        <Search size={14} aria-hidden="true" />
+      </button>
+      {note ? <small className="field-hint ems-lookup-note">{note}</small> : null}
     </>
   );
 }
@@ -343,10 +468,12 @@ export function EmsField({
   const text = asText(value);
   const options = fieldOptions(field);
   const maxLength = fieldMaxLength(field.key);
+  const countryKey = COUNTRY_FOR_STATE[field.key];
   const set = (next: EmsValue) =>
     patch({
       [field.key]: next,
       ...(field.key === "ePatient.15" && !asText(payload["ePatient.16"]) ? { "ePatient.16": "2516009" } : {}),
+      ...(countryKey && next && !asText(payload[countryKey]) ? { [countryKey]: "US" } : {}),
     });
   const className = `ems-field${field.half ? " ems-field-half" : ""}${notApplicable ? " ems-field-na" : ""}`;
 
@@ -410,9 +537,10 @@ export function EmsField({
     );
   } else if (kind === "weight") {
     control = <WeightInput inputId={inputId} value={text} disabled={disabled} onChange={set} />;
+  } else if (kind === "height") {
+    control = <HeightInput inputId={inputId} value={text} disabled={disabled} onChange={set} />;
   } else if (kind === "time") {
-    // Keyed by the saved value so the typed time resets when Now or a reload changes it.
-    control = <TimeInput key={text} inputId={inputId} value={text} disabled={disabled} onChange={set} />;
+    control = <TimeInput inputId={inputId} value={text} disabled={disabled} fallbackDate={chartDate(context.root ?? payload)} onChange={set} />;
   } else if (kind === "date") {
     control = (
       <input
@@ -597,8 +725,18 @@ export function EmsField({
     );
   }
 
+  if (ADDRESS_LOOKUP[field.key]) {
+    control = (
+      <div className="ems-county-row">
+        {control}
+        <AddressLookupButton countyKey={field.key} context={context} />
+      </div>
+    );
+  }
+
   const badFormat = Boolean(field.check) && kind === "text" && !matchesPattern(field.key, text);
-  const filled = text !== "" && kind !== "readonly";
+  const filled = kind !== "readonly" && (asList(value).length > 0 || text.trim() !== "");
+  const timeWarning = kind === "time" && !context.root ? timeWarnings(payload).find((warning) => warning.key === field.key) : undefined;
   return (
     <div className={className}>
       <label htmlFor={inputId} className="ems-field-label">
@@ -606,6 +744,7 @@ export function EmsField({
         {isStateRequired(field.key) && !field.notRequiredWhen?.(payload) ? <span className={`ems-required${filled ? " done" : ""}`} aria-label="required" /> : null}
       </label>
       {control}
+      {timeWarning ? <small className="field-warning">{timeWarning.message}</small> : null}
       {badFormat ? <small className="field-error">That does not look right.{field.placeholder ? ` Example: ${field.placeholder}` : ""}</small> : null}
       {field.hint ? <small className="field-hint">{field.hint}</small> : null}
     </div>
@@ -755,7 +894,7 @@ export function CrewTable({ context }: { context: EmsFieldContext }) {
               onChange={(name) => pickPerson(row.id, name)}
             />
           </div>
-          <div>
+          <div className="ems-crew-level" title={asText(row["eCrew.02"]) ? optionLabel("eCrew.02", asText(row["eCrew.02"])) : undefined}>
             <label htmlFor={`ems-crew-level-${row.id}`}>Level *</label>
             <NerisFlatSingleOptionSelect
               inputId={`ems-crew-level-${row.id}`}
@@ -798,7 +937,69 @@ export function CrewTable({ context }: { context: EmsFieldContext }) {
       >
         <Plus size={14} aria-hidden="true" /> Add Crew Member
       </button>
+      <NonCrewMembers context={context} />
     </div>
+  );
+}
+
+const NON_CREW_TYPES = ["Student", "Ride-Along", "Observer", "Other"].map((label) => ({ value: label, label }));
+
+/** Students, ride-alongs and observers: shown on the chart and printout only, never sent in the NEMSIS file. */
+function NonCrewMembers({ context }: { context: EmsFieldContext }) {
+  const { payload, disabled, patch } = context;
+  const rows = rowsOf(payload, NON_CREW_GROUP);
+  const write = (next: EmsRow[]) => patch({ [NON_CREW_GROUP]: next });
+  const update = (id: string, changes: Partial<EmsRow>) => write(rows.map((row) => (row.id === id ? ({ ...row, ...changes } as EmsRow) : row)));
+  return (
+    <>
+      {rows.map((row, index) => (
+        <div key={row.id} className="ems-crew-row ems-noncrew-row">
+          <div>
+            <label htmlFor={`ems-noncrew-${row.id}`}>Non Crew Member {index + 1}</label>
+            <input
+              id={`ems-noncrew-${row.id}`}
+              type="text"
+              maxLength={120}
+              value={asText(row["custom.nonCrewName"])}
+              disabled={disabled}
+              placeholder="Name"
+              onChange={(event) => update(row.id, { "custom.nonCrewName": event.target.value })}
+            />
+          </div>
+          <div>
+            <label htmlFor={`ems-noncrew-type-${row.id}`}>Type</label>
+            <NerisFlatSingleOptionSelect
+              inputId={`ems-noncrew-type-${row.id}`}
+              value={asText(row["custom.nonCrewType"])}
+              options={NON_CREW_TYPES}
+              usePortal
+              allowClear
+              disabled={disabled}
+              placeholder="Student, ride-along..."
+              onChange={(next) => update(row.id, { "custom.nonCrewType": next })}
+            />
+          </div>
+          <p className="field-hint">Chart and printout only. Not sent to the state.</p>
+          <button
+            type="button"
+            className="secondary-button compact-button ems-row-remove"
+            aria-label={`Remove non crew member ${index + 1}`}
+            disabled={disabled}
+            onClick={() => write(rows.filter((entry) => entry.id !== row.id))}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="secondary-button compact-button maintenance-icon-button"
+        disabled={disabled}
+        onClick={() => write([...rows, { id: newRowId(), "custom.nonCrewName": "", "custom.nonCrewType": "" }])}
+      >
+        <Plus size={14} aria-hidden="true" /> Non Crew Member
+      </button>
+    </>
   );
 }
 

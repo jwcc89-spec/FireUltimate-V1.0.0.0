@@ -92,7 +92,7 @@ import {
   type EmsSection,
 } from "../../ems/emsForm";
 import { NEMSIS_ELEMENTS } from "../../ems/nemsisElements.generated";
-import { hasValue, missingRequired } from "../../ems/emsClinical";
+import { hasValue, missingRequired, timeWarnings } from "../../ems/emsClinical";
 import { useModuleLookups } from "../../moduleLookups";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
@@ -386,7 +386,22 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   }, [section, loading]);
 
   const context: EmsFieldContext = { payload, disabled: !canEdit, lookups, lists, settings, patch };
-  const missing = useMemo(() => missingRequired(payload), [payload]);
+  const missing = useMemo(() => missingRequired(payload, { requiredVitals: settings?.requiredVitals }), [payload, settings]);
+  const warnings = useMemo(() => timeWarnings(payload), [payload]);
+
+  // Fields with a starting value (Complaint Type = Chief, Age Units = Years) are saved once so they count as answered.
+  useEffect(() => {
+    if (!canEdit) return;
+    const defaults: EmsPayload = {};
+    for (const entry of EMS_SECTIONS) {
+      for (const group of entry.groups) {
+        for (const field of group.fields ?? []) {
+          if (field.defaultValue && !asText(payloadRef.current[field.key])) defaults[field.key] = field.defaultValue;
+        }
+      }
+    }
+    if (Object.keys(defaults).length > 0) patch(defaults);
+  }, [canEdit, report?.id, patch]);
   const hidden = useMemo(() => new Set(settings?.hiddenFields ?? []), [settings]);
   const missingBySection = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -790,7 +805,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                   <div className="ems-ehr-group-body">
                     {!groupApplies && group.notApplicableMessage ? <p className="ems-ehr-na-message">{group.notApplicableMessage}</p> : null}
                     {group.summary === "times" ? <TimesSummary payload={payload} /> : null}
-                    {group.summary === "mileage" && groupApplies ? <MileageSummary payload={payload} /> : null}
+                    {group.summary === "mileage" && groupApplies ? <MileageSummary context={context} /> : null}
                     {group.summary === "fireIncident" ? <FireIncidentCard incidentId={report.incidentId} /> : null}
                     {group.summary === "patientLookup" ? <PatientLookupCard context={context} reportId={report.id} /> : null}
                     {group.summary === "copySceneAddress" ? <CopySceneAddress context={context} /> : null}
@@ -804,7 +819,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.custom === "cincinnati" ? <CincinnatiPanel context={context} /> : null}
                     {group.custom === "race" ? <RacePanel context={context} /> : null}
                     {group.custom === "signatures" ? <SignaturesPanel context={context} /> : null}
-                    {group.custom === "missing" ? <MissingPanel missing={missing} onJump={jumpTo} /> : null}
+                    {group.custom === "missing" ? <MissingPanel missing={missing} warnings={warnings} onJump={jumpTo} /> : null}
                     {group.custom === "nemsis" ? <NemsisCheckPanel reportId={report.id} saveFirst={saveFirst} onJump={jumpTo} /> : null}
                     {group.custom === "status" ? (
                       <StatusPanel

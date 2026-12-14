@@ -77,17 +77,25 @@ export interface TimelineEvent {
   rowId?: string;
 }
 
+/** Only the patient-care milestones show on the Flowchart timeline; the full list stays on Incident > Times. */
 const TIME_EVENTS: [string, string][] = [
-  ["eTimes.01", "Call received"],
-  ["eTimes.03", "Dispatched"],
-  ["eTimes.05", "En route"],
   ["eTimes.06", "On scene"],
   ["eTimes.07", "At patient"],
   ["eTimes.09", "Depart scene"],
   ["eTimes.11", "At destination"],
-  ["eTimes.12", "Transfer of care"],
-  ["eTimes.13", "Back in service"],
 ];
+
+const STROKE_TYPE_SHORT: Record<string, string> = { "3330001": "CPSS", "3330021": "RACE", "3330029": "BEFAST", "3330013": "FAST" };
+
+/** "RACE 2 Negative", "CPSS Positive", or "" when the vital set has no stroke result. */
+export function strokeText(row: EmsRow): string {
+  const result = asText(row["eVitals.29"]);
+  if (!result) return "";
+  const type = asText(row["eVitals.30"]);
+  const score = asText(row["eVitals.34"]);
+  const typeLabel = STROKE_TYPE_SHORT[type] ?? (type ? optionLabel("eVitals.30", type) : "Stroke");
+  return [typeLabel, score, optionLabel("eVitals.29", result)].filter(Boolean).join(" ");
+}
 
 export function vitalSummary(row: EmsRow): string {
   const parts: string[] = [];
@@ -105,6 +113,7 @@ export function vitalSummary(row: EmsRow): string {
   add("BGL", "eVitals.18");
   add("GCS", "eVitals.23");
   add("Pain", "eVitals.27", "/10");
+  if (strokeText(row)) parts.push(strokeText(row));
   return parts.join(", ");
 }
 
@@ -183,26 +192,201 @@ export interface MissingItem {
 const ROW_REQUIREMENTS: Record<string, string> = {
   [CREW_GROUP]: "At least one crew member",
   [VITALS_GROUP]: "At least one set of vitals",
-  [SIGNATURE_GROUP]: "At least one signature or a reason it wasn't obtained",
   "eProtocols.ProtocolGroup": "At least one protocol",
 };
 
-/** Illinois-required fields that apply and are still empty, in tab order. */
-export function missingRequired(payload: EmsPayload): MissingItem[] {
+export type VitalCategory = "bp" | "pulse" | "resp" | "spo2" | "temp" | "scoring" | "ecg" | "pain" | "stroke";
+
+export const VITAL_CATEGORY_LABELS: Record<VitalCategory, string> = {
+  bp: "Blood Pressure",
+  pulse: "Pulse",
+  resp: "Respiration",
+  spo2: "SpO2 / EtCO2 / CO",
+  temp: "Temp / Glucose",
+  scoring: "Scoring (GCS)",
+  ecg: "ECG",
+  pain: "Pain Scale",
+  stroke: "Stroke Scale",
+};
+
+/** Required vital boxes when the department has not chosen its own (EMS Settings > Vitals). */
+export const DEFAULT_REQUIRED_VITALS: VitalCategory[] = ["bp", "pulse", "resp", "scoring", "pain"];
+
+const VITAL_CATEGORY_KEYS: Record<VitalCategory, string[]> = {
+  bp: ["eVitals.06"],
+  pulse: ["eVitals.10"],
+  resp: ["eVitals.14"],
+  spo2: ["eVitals.12", "eVitals.16", "eVitals.17"],
+  temp: ["custom.tempF", "eVitals.24", "eVitals.18", "custom.glucoseFlag"],
+  scoring: ["eVitals.23", "eVitals.19"],
+  ecg: ["eVitals.03"],
+  pain: ["eVitals.27"],
+  stroke: ["eVitals.29"],
+};
+
+/** Vital boxes marked Unable to Obtain on one set. The older whole-set UTO counts as every box. */
+export const VITALS_UTO_KEY = "custom.utoVitals";
+export function utoVitals(row: EmsRow): VitalCategory[] {
+  if (asText(row["custom.vitalsUto"]) === "yes") return Object.keys(VITAL_CATEGORY_KEYS) as VitalCategory[];
+  return asList(row[VITALS_UTO_KEY]).filter((entry): entry is VitalCategory => entry in VITAL_CATEGORY_KEYS);
+}
+
+export function vitalCategoryFilled(row: EmsRow, category: VitalCategory): boolean {
+  return VITAL_CATEGORY_KEYS[category].some((key) => hasValue(row, key));
+}
+
+/** Signature buttons on the Signatures tab. `custom.signaturePreset` on each row names which one it is. */
+export const SIGNATURE_PRESETS: { label: string; type: string; reasons: string[] }[] = [
+  { label: "Primary Provider", type: "4512003", reasons: ["4513007"] },
+  { label: "Secondary Provider", type: "4512001", reasons: ["4513007"] },
+  { label: "Patient", type: "4512015", reasons: ["4513003", "4513005", "4513001"] },
+  { label: "Patient Representative", type: "4512017", reasons: ["4513003", "4513005", "4513001"] },
+  { label: "Refusal (Patient)", type: "4512015", reasons: ["4513009", "4513021"] },
+  { label: "Witness", type: "4512019", reasons: ["4513009"] },
+  { label: "Receiving Facility Staff", type: "4512005", reasons: ["4513007"] },
+];
+export const SIGNATURE_PRESET_KEY = "custom.signaturePreset";
+/** Labels saved on older charts before the button was renamed. */
+const OLD_PRESET_LABELS: Record<string, string> = { "Primary Provider (Crew)": "Primary Provider" };
+const SIGNED_STATUSES = ["4515031", "4515033"];
+
+export function signaturePresetOf(row: EmsRow): string {
+  const saved = asText(row[SIGNATURE_PRESET_KEY]);
+  if (saved) return OLD_PRESET_LABELS[saved] ?? saved;
+  return SIGNATURE_PRESETS.find((preset) => preset.type === asText(row["eOther.12"]))?.label ?? "";
+}
+
+/** Signed with a name and an accepted signature, or marked with the reason it wasn't signed. */
+export function isSignatureComplete(row: EmsRow): boolean {
+  const status = asText(row["eOther.15"]);
+  if (!status) return false;
+  if (!SIGNED_STATUSES.includes(status)) return true;
+  return Boolean(asText(row["eOther.21"]) && asText(row["eOther.20"]) && asText(row["eOther.18"]));
+}
+
+const PATIENT_CONTACT = "4227001";
+const REFUSED = "4230009";
+const TRANSPORTED = ["4230001", "4230003"];
+
+/**
+ * Signatures this chart needs (agency policy, 11.7): Primary and Secondary Provider always; a Witness can stand in for the
+ * Secondary Provider on a refusal. Patient contact needs the Patient, a Representative, or a Refusal. Transport needs
+ * Receiving Facility Staff. Returns the requirements that are not met yet.
+ */
+export function missingSignatures(payload: EmsPayload): string[] {
+  const done = new Set(rowsOf(payload, SIGNATURE_GROUP).filter(isSignatureComplete).map(signaturePresetOf));
+  const transport = asText(payload["eDisposition.30"]);
+  const refusal = transport === REFUSED || done.has("Refusal (Patient)");
+  const missing: string[] = [];
+  if (!done.has("Primary Provider")) missing.push("Primary Provider signature");
+  if (!done.has("Secondary Provider") && !(refusal && done.has("Witness"))) {
+    missing.push(refusal ? "Secondary Provider or Witness signature" : "Secondary Provider signature");
+  }
+  if (asText(payload["eDisposition.27"]) === PATIENT_CONTACT && !["Patient", "Patient Representative", "Refusal (Patient)"].some((label) => done.has(label))) {
+    missing.push(refusal ? "Refusal signature (or Patient / Representative)" : "Patient, Patient Representative or Refusal signature");
+  }
+  if (TRANSPORTED.includes(transport) && !done.has("Receiving Facility Staff")) missing.push("Receiving Facility Staff signature");
+  return missing;
+}
+
+/** Sections and groups for items that are not plain fields. */
+const SIGNATURE_PLACE = { sectionId: "signatures", sectionLabel: "Signatures", groupId: "signatureList", groupLabel: "Signatures" };
+const VITALS_PLACE = { sectionId: "vitals", sectionLabel: "Vitals", groupId: "vitalSets", groupLabel: "Vital Signs" };
+
+/** Illinois-required fields that apply and are still empty, plus required vitals and signatures, in tab order. */
+export function missingRequired(payload: EmsPayload, options: { requiredVitals?: string[] } = {}): MissingItem[] {
   const missing: MissingItem[] = [];
+  const requiredVitals = (options.requiredVitals ?? DEFAULT_REQUIRED_VITALS).filter((entry): entry is VitalCategory => entry in VITAL_CATEGORY_KEYS);
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
       if ((group.applies && !group.applies(payload)) || isUnableToObtain(payload, group)) continue;
       const base = { sectionId: section.id, sectionLabel: section.label, groupId: group.id, groupLabel: group.label };
       const rowsKey = group.table === "crew" ? CREW_GROUP : group.requiredRowsKey;
-      if (rowsKey && rowsOf(payload, rowsKey).length === 0) missing.push({ ...base, label: ROW_REQUIREMENTS[rowsKey] ?? group.label });
+      if (rowsKey && ROW_REQUIREMENTS[rowsKey] && rowsOf(payload, rowsKey).length === 0) missing.push({ ...base, label: ROW_REQUIREMENTS[rowsKey] });
       for (const field of group.fields ?? []) {
         if (!isStateRequired(field.key) || !fieldApplies(group, field, payload) || hasValue(payload, field.key)) continue;
         missing.push({ ...base, label: fieldLabel(field) });
       }
+      if (group.id === "vitalSets") {
+        for (const row of rowsOf(payload, VITALS_GROUP).sort(byTime("eVitals.01"))) {
+          if (asText(row["eVitals.02"]) === "9923003") continue;
+          const uto = utoVitals(row);
+          const empty = requiredVitals.filter((category) => !uto.includes(category) && !vitalCategoryFilled(row, category));
+          if (empty.length) {
+            missing.push({ ...VITALS_PLACE, label: `Vitals ${clockOf(row["eVitals.01"]) || "(no time)"}: ${empty.map((category) => VITAL_CATEGORY_LABELS[category]).join(", ")}` });
+          }
+        }
+      }
+      if (group.id === "signatureList") {
+        for (const label of missingSignatures(payload)) missing.push({ ...SIGNATURE_PLACE, label });
+      }
     }
   }
   return missing;
+}
+
+/** Times that must not come before the time listed ahead of them (nearest earlier one that is filled in). */
+const TIME_SEQUENCE: [string, string][] = [
+  ["eTimes.01", "Call Received (PSAP)"],
+  ["eTimes.02", "Dispatch Notified"],
+  ["eTimes.03", "Dispatched"],
+  ["eTimes.04", "Dispatch Acknowledged"],
+  ["eTimes.05", "En Route"],
+  ["eTimes.06", "On Scene"],
+  ["eTimes.07", "At Patient"],
+  ["eTimes.09", "Depart Scene"],
+  ["eTimes.11", "At Destination"],
+  ["eTimes.12", "Transfer of Care at Destination"],
+  ["eTimes.13", "Back in Service"],
+  ["eTimes.15", "Back at Home Location"],
+];
+/** Side times checked against one earlier time: [time, label, must be at or after, its label]. */
+const TIME_AFTER: [string, string, string, string][] = [
+  ["eTimes.08", "Transfer of Care (to other EMS)", "eTimes.06", "On Scene"],
+  ["eTimes.17", "Arrived at Staging Area", "eTimes.03", "Dispatched"],
+  ["eTimes.14", "Unit Canceled", "eTimes.03", "Dispatched"],
+  ["eTimes.16", "EMS Call Completed", "eTimes.03", "Dispatched"],
+];
+
+export interface TimeWarning {
+  key: string;
+  sectionId: string;
+  groupId: string;
+  message: string;
+}
+
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const stampKey = (value: EmsValue | undefined) => {
+  const text = asText(value);
+  return STAMP.test(text) ? text.slice(0, 19).padEnd(19, ":00").slice(0, 19) : "";
+};
+const shortStamp = (key: string) => `${key.slice(11, 16)} on ${key.slice(5, 7)}/${key.slice(8, 10)}`;
+
+/** Times entered out of order (warnings, not errors), in the order they show on the chart. */
+export function timeWarnings(payload: EmsPayload): TimeWarning[] {
+  const warnings: TimeWarning[] = [];
+  let previous: { key: string; label: string; stamp: string } | null = null;
+  for (const [key, label] of TIME_SEQUENCE) {
+    const stamp = stampKey(payload[key]);
+    if (!stamp) continue;
+    if (previous && stamp < previous.stamp) {
+      warnings.push({ key, sectionId: "incident", groupId: "times", message: `${label} (${shortStamp(stamp)}) is before ${previous.label} (${shortStamp(previous.stamp)}).` });
+    }
+    previous = { key, label, stamp };
+  }
+  for (const [key, label, afterKey, afterLabel] of TIME_AFTER) {
+    const stamp = stampKey(payload[key]);
+    const after = stampKey(payload[afterKey]);
+    if (stamp && after && stamp < after) {
+      warnings.push({ key, sectionId: "incident", groupId: "times", message: `${label} (${shortStamp(stamp)}) is before ${afterLabel} (${shortStamp(after)}).` });
+    }
+  }
+  const onset = stampKey(payload["eSituation.01"]);
+  const lastWell = stampKey(payload["eSituation.18"]);
+  if (onset && lastWell && lastWell > onset) {
+    warnings.push({ key: "eSituation.18", sectionId: "narrative", groupId: "complaint", message: `Last Known Well (${shortStamp(lastWell)}) is after Symptom Onset (${shortStamp(onset)}).` });
+  }
+  return warnings;
 }
 
 /** Printable text for a field value: option labels instead of codes, times as "YYYY-MM-DD HH:MM:SS". */
@@ -215,6 +399,7 @@ export function displayValue(field: EmsFieldDef, value: EmsValue | undefined): s
   }
   const text = asText(value);
   if (!text) return "";
+  if (field.kind === "height" && Number.isFinite(Number(text))) return `${Math.floor(Number(text) / 12)} ft ${Math.round(Number(text) % 12)} in`;
   if (options.length) return optionLabel(field.key, text, options);
   return /^\d{4}-\d{2}-\d{2}T/.test(text) ? stampOf(text) : text;
 }

@@ -19,6 +19,7 @@ import {
   EXAM_NOT_ASSESSED,
   HOME_MEDS_GROUP,
   MEDICATIONS_GROUP,
+  NON_CREW_GROUP,
   PROCEDURES_GROUP,
   SIGNATURE_GROUP,
   VITALS_GROUP,
@@ -33,21 +34,64 @@ import {
   rowsOf,
   type EmsRowGroup,
 } from "../../ems/emsForm";
-import { byTime, cincinnatiResult, clockOf, displayValue, raceScore, stampOf, vitalSummary, type MissingItem } from "../../ems/emsClinical";
+import {
+  byTime,
+  cincinnatiResult,
+  clockOf,
+  displayValue,
+  raceScore,
+  stampOf,
+  vitalSummary,
+  type MissingItem,
+  type TimeWarning,
+} from "../../ems/emsClinical";
 import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
 
-export function MissingPanel({ missing, onJump }: { missing: MissingItem[]; onJump: (sectionId: string, groupId: string) => void }) {
+function TimeWarningList({ warnings, onJump }: { warnings: TimeWarning[]; onJump: (sectionId: string, groupId: string) => void }) {
+  if (warnings.length === 0) return null;
+  return (
+    <div className="ems-missing-section ems-time-warnings">
+      <h4>
+        Times out of order <small>{warnings.length}</small>
+      </h4>
+      <ul>
+        {warnings.map((warning) => (
+          <li key={warning.key}>
+            <button type="button" onClick={() => onJump(warning.sectionId, warning.groupId)}>
+              <span>{warning.message}</span>
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function MissingPanel({
+  missing,
+  warnings = [],
+  onJump,
+}: {
+  missing: MissingItem[];
+  warnings?: TimeWarning[];
+  onJump: (sectionId: string, groupId: string) => void;
+}) {
   if (missing.length === 0) {
     return (
-      <p className="ems-all-clear">
-        <CheckCircle2 size={18} aria-hidden="true" /> Every Illinois-required field that applies has a value.
-      </p>
+      <div className="ems-missing">
+        <p className="ems-all-clear">
+          <CheckCircle2 size={18} aria-hidden="true" /> Every required field that applies has a value.
+        </p>
+        <TimeWarningList warnings={warnings} onJump={onJump} />
+      </div>
     );
   }
   const bySection = new Map<string, MissingItem[]>();
   for (const item of missing) bySection.set(item.sectionLabel, [...(bySection.get(item.sectionLabel) ?? []), item]);
   return (
     <div className="ems-missing">
+      <TimeWarningList warnings={warnings} onJump={onJump} />
       <p className="field-hint">
         {missing.length} required item{missing.length === 1 ? "" : "s"} still empty. Click one to go to it.
       </p>
@@ -415,7 +459,10 @@ const label = (key: string, value: unknown) => (asText(value as string) ? option
 
 /** The printable chart. Hidden on screen; the page shows it only while printing. */
 export function EmsPrintView({ report, payload, settings }: { report: EmsReportDetail; payload: EmsPayload; settings: EmsAgencySettings | null }) {
-  const crew = rowsOf(payload, CREW_GROUP).map((row) => [asText(row["eCrew.01"]), label("eCrew.02", row["eCrew.02"]), asList(row["eCrew.03"]).map((code) => optionLabel("eCrew.03", code)).join(", ")]);
+  const crew = [
+    ...rowsOf(payload, CREW_GROUP).map((row) => [asText(row["eCrew.01"]), label("eCrew.02", row["eCrew.02"]), asList(row["eCrew.03"]).map((code) => optionLabel("eCrew.03", code)).join(", ")]),
+    ...rowsOf(payload, NON_CREW_GROUP).map((row) => [asText(row["custom.nonCrewName"]), "Non crew member", asText(row["custom.nonCrewType"])]),
+  ];
   const homeMeds = rowsOf(payload, HOME_MEDS_GROUP).map((row) => [asText(row["custom.medicationName"]), asText(row["eHistory.13"]), label("eHistory.14", row["eHistory.14"]), label("eHistory.15", row["eHistory.15"])]);
   const vitals = rowsOf(payload, VITALS_GROUP)
     .sort(byTime("eVitals.01"))

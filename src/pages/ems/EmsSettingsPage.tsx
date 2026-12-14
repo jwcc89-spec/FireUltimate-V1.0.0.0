@@ -19,13 +19,14 @@ import { useModuleLookups } from "../../moduleLookups";
 import { getNerisValueOptions } from "../../nerisMetadata";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { ILLINOIS_EMS_SYSTEMS } from "../../ems/illinoisEmsSystems";
+import { DEFAULT_REQUIRED_VITALS, VITAL_CATEGORY_LABELS } from "../../ems/emsClinical";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EmsDemEditor } from "./EmsDemEditor";
 import { facilityImporter, personnelImporter, stationImporter, vehicleImporter } from "../../ems/demImport";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
 
-type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields";
+type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "vitals";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "agency", label: "Agency" },
@@ -35,6 +36,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "crew", label: "Crew Roster" },
   { id: "lists", label: "Pick Lists" },
   { id: "fields", label: "Hidden Fields" },
+  { id: "vitals", label: "Required Vitals" },
 ];
 
 const LIST_NAMES: { key: string; label: string }[] = [
@@ -279,6 +281,31 @@ function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (ch
           </details>
         );
       })}
+    </div>
+  );
+}
+
+/** Which vital boxes every vital set must have (or mark Unable to Obtain) before the chart can be locked. */
+function RequiredVitals({ settings, set }: { settings: EmsAgencySettings; set: (changes: Partial<EmsAgencySettings>) => void }) {
+  const required: string[] = settings.requiredVitals ?? DEFAULT_REQUIRED_VITALS;
+  const toggle = (category: string, on: boolean) => set({ requiredVitals: on ? [...required.filter((entry) => entry !== category), category] : required.filter((entry) => entry !== category) });
+  return (
+    <div className="ems-settings-panel">
+      <p className="field-hint">
+        Tick the vitals every vital set must include. The crew can mark any of them Unable to Obtain (UTO) instead. A chart cannot be locked until each set has
+        them.
+      </p>
+      <div className="ems-hidden-group">
+        {(Object.entries(VITAL_CATEGORY_LABELS) as [string, string][]).map(([category, label]) => (
+          <label key={category}>
+            <input type="checkbox" checked={required.includes(category)} onChange={(event) => toggle(category, event.target.checked)} />
+            {label}
+          </label>
+        ))}
+      </div>
+      <button type="button" className="secondary-button compact-button" onClick={() => set({ requiredVitals: [...DEFAULT_REQUIRED_VITALS] })}>
+        Use the defaults (Blood Pressure, Pulse, Respiration, GCS, Pain Scale)
+      </button>
     </div>
   );
 }
@@ -748,6 +775,7 @@ export function EmsSettingsPage() {
           ) : null}
           {tab === "lists" ? <PickLists /> : null}
           {tab === "fields" ? <HiddenFields settings={settings} set={set} /> : null}
+          {tab === "vitals" ? <RequiredVitals settings={settings} set={set} /> : null}
         </article>
       )}
     </section>
