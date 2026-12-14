@@ -28,3 +28,9 @@
 - Operator feedback same day: ESO list + area popup + findings side drawer; Length-Based Tape once per chart (XSD); list bleed/click-anywhere; Findings when Not Assessed; Flowchart bar slightly larger with soft colors; Abdomen/Back Add Location drafts + location picker.
 - Stage 12+13 migration draft approved in principle (Neon backup, staging first; not applied). Next left at 11.8 Lock.
 - Session detail: `sessions/2026-12-14-11-6-assessments.md`.
+
+## Session 2026-12-14 (Batch B + click-test fixes)
+- Built in one wave: 11.8 Lock, 11.9 locked-chart view, 11.10 admin-only fields (`ems.adminFields`), 11.13 Anatomical, 13.1 ESO-style print. No schema change.
+- Click-test fixes: Clear on times; Lock shows/persists NEMSIS errors; home meds None Reported + Settings pick list; destination Clear wiped code/type; server fills `eDisposition.02` from Settings + backfill Riverside/Ascension codes; Lock only crew/reviewer/billing; locked charts read-only for admins until Unlock (admin-only fields still editable).
+- Operator: Batch B click checks passed 2026-12-14 evening. Next left at Batch C / 13.2 migration.
+- Session detail: `sessions/2026-12-14-batch-b.md`.
