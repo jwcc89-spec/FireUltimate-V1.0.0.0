@@ -791,7 +791,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 13, 2026 afternoon (America/Chicago) — Added Stage 11 (chart fixes from the operator review) and Stage 12 (admin Edit Fields), with open questions under Decisions. Later added Stage 13 (QM and print view redesign) from the operator's ESO screenshots. Dec 14: Quick Ax moved up (11.6, after 11.1 and 11.2); Anatomical body picture split out as 11.13, near the end. Stages 0–6b.1, 8.1, and 9.2 remain Done. Operator answered the questions: Next is 11.1 quick fixes and 11.2 time-then-date with order checks; 9.3 continues alongside; 9.1 BAAs (Render) and 8.2 (Kelly credentials) continue. Branch NEMSIS/compliance.
+          Updated Dec 14, 2026 morning (America/Chicago) — Plan-only session closed. Stages 11–13 on the canvas with operator decisions recorded. Next is 11.1 quick fixes and 11.2 time-then-date with order checks (wait for go); then 11.6 Quick Ax. Stages 0–6b.1, 8.1, and 9.2 remain Done. 9.3 continues alongside; 9.1 BAAs (Render) and 8.2 (Kelly) continue. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

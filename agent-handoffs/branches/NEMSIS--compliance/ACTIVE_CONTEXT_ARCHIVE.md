@@ -12,3 +12,8 @@
 - 2.1 `emsNemsisXml.mjs` walks `server/nemsis/emsStructure.generated.json` (`node scripts/ems/build-nemsis-structure.mjs`). Report UUID derived from tenant+report id (SHA-1).
 - 2.2 Empty Required -> Not Recorded (7701003); stored 77xxxxx/88xxxxx -> NV/PN attributes; city names -> GNIS (`server/nemsis/gnis-cities.generated.json`, `node scripts/ems/build-gnis-cities.mjs`); states/counties already FIPS.
 - Tests: `emsNemsisValidate.test.mjs`, `emsNemsisXml.test.mjs` (round trip of 5 pre-test EMS cases passes XSD + national + pre-test rules).
+
+## Session 2026-12-13 afternoon / 2026-12-14 morning (plan only)
+- Operator review list → Stages 11 (chart fixes), 12 (Edit Fields + NERIS/NEMSIS custom-field linking), 13 (QM under Reporting + ESO print view).
+- Decisions recorded in canvas: Lock button (grey/blue padlock) replaces Validate; locked-chart view limits approved; Stage 12/13 new tables (migration review first); Groups & Permissions for admin-only fields and QM; Quick Ax early (11.6), Anatomical body picture late (11.13).
+- No app code. ESO screenshots received (QM, Quick Ax, Anatomical). Staging branch name is `staging/staging-checks`.
