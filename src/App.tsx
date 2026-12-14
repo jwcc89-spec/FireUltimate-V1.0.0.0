@@ -164,6 +164,9 @@ import { PolicyLibraryPage } from "./pages/policies/PolicyLibraryPage";
 import { GroupsPage } from "./pages/groups/GroupsPage";
 import { NotificationBell } from "./pages/notifications/NotificationBell";
 import { NotificationRulesPage } from "./pages/notifications/NotificationRulesPage";
+import { MessagesPage } from "./pages/messaging/MessagesPage";
+import { CREATE_MESSAGE_PATH, VIEW_MESSAGES_PATH } from "./pages/messaging/messagingUtils";
+import { UnreadMessagesBadge } from "./pages/messaging/UnreadMessagesBadge";
 import { NotificationSettingsPage } from "./pages/notifications/NotificationSettingsPage";
 import { getMyGroups } from "./api/groups";
 import { InspectionsPage as FireInspectionsPage } from "./pages/prevention/InspectionsPage";
@@ -3801,6 +3804,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                           }}
                         >
                           {submenu.label}
+                          {submenu.path === VIEW_MESSAGES_PATH ? <UnreadMessagesBadge /> : null}
                         </NavLink>
                       );
                       return submenu.accessKey ? (
@@ -14350,6 +14354,10 @@ function RouteResolver({
     content = <GroupsPage role={role} />;
   } else if (path === NOTIFICATION_RULES_PATH) {
     content = <NotificationRulesPage />;
+  } else if (path === VIEW_MESSAGES_PATH) {
+    content = <MessagesPage key="messages-view" />;
+  } else if (path === CREATE_MESSAGE_PATH) {
+    content = <MessagesPage key="messages-create" startNew />;
   } else if (path === "/personnel/schedule") {
     if (!isAdminOrHigher(role) && !readSchedulerEnabledFromDraft()) {
       content = <Navigate to="/dashboard" replace />;

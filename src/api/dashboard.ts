@@ -14,7 +14,8 @@ export type DashboardWidgetId =
   | "calendar"
   | "map"
   | "quickLinks"
-  | "dtbs";
+  | "dtbs"
+  | "messages";
 
 /** One widget's spot on the 12-column grid. */
 export interface DashboardItem {

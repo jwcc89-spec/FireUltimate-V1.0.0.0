@@ -49,6 +49,10 @@ model Tenant {
   phoneVerifications          PhoneVerification[]
   notifications               Notification[]
   outboundMessages            OutboundMessage[]
+  conversations               Conversation[]
+  conversationGroups          ConversationGroup[]
+  conversationParticipants    ConversationParticipant[]
+  conversationMessages        ConversationMessage[]
   comments                    Comment[]
   maintenanceRecords          MaintenanceRecord[]
   maintenanceTypes            MaintenanceType[]
@@ -1063,6 +1067,9 @@ model User {
   accessGrants     AccessGrant[]
   notificationPreferences NotificationPreference[]
   notifications    Notification[]
+  conversationsCreated     Conversation[]            @relation("ConversationCreator")
+  conversationParticipants ConversationParticipant[]
+  conversationMessages     ConversationMessage[]     @relation("ConversationSender")
 
   @@unique([tenantId, username])
   @@index([tenantId])
@@ -1084,6 +1091,7 @@ model Group {
   members      GroupMember[]
   accessGrants AccessGrant[]
   notificationTargets NotificationRuleTarget[]
+  conversationGroups  ConversationGroup[]
 
   @@index([tenantId])
   @@index([tenantId, name])
@@ -1638,6 +1646,74 @@ model OutboundMessage {
 
   @@index([tenantId])
   @@index([status, nextAttemptAt])
+}
+
+/// A Messaging conversation. Sent to groups (members read live from GroupMember) or to named people.
+model Conversation {
+  id            String    @id @default(cuid())
+  tenantId      String
+  subject       String    @default("")
+  createdById   String
+  lastMessageAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  tenant       Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy    User                      @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  groups       ConversationGroup[]
+  participants ConversationParticipant[]
+  messages     ConversationMessage[]
+
+  @@index([tenantId, lastMessageAt])
+}
+
+/// Group attached to a conversation. Members are resolved live from GroupMember.
+model ConversationGroup {
+  id             String   @id @default(cuid())
+  tenantId       String
+  conversationId String
+  groupId        String
+  createdAt      DateTime @default(now())
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  group        Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, groupId])
+  @@index([tenantId, groupId])
+}
+
+/// Individually addressed person, and each person's read marker.
+model ConversationParticipant {
+  id             String    @id @default(cuid())
+  tenantId       String
+  conversationId String
+  userId         String
+  lastReadAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([tenantId, userId])
+}
+
+model ConversationMessage {
+  id             String   @id @default(cuid())
+  tenantId       String
+  conversationId String
+  senderId       String
+  body           String
+  createdAt      DateTime @default(now())
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("ConversationSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, conversationId, createdAt])
 }
 
 /// Text-message settings for one department. Set by the platform admin; credentials stay in server env vars.

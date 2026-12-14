@@ -35,6 +35,7 @@ export const ACCESS_CATALOG = [
   { key: "ems.write", label: "View, create and edit EMS patient care reports", section: "EMS", kind: "page-edit", minimumRole: "user" },
   { key: "ems.review", label: "Review, lock, unlock and delete EMS reports", section: "EMS", kind: "action", minimumRole: "admin", inherits: "ems.write" },
   { key: "ems.manage", label: "Change EMS settings and pick lists", section: "EMS", kind: "page-edit", minimumRole: "admin", inherits: "ems.write" },
+  { key: "messages.send.group", label: "Send messages to whole groups", section: "Messaging", kind: "action", minimumRole: "subadmin" },
   // Page View keys: who sees a page in the menu and can open it. Defaults match each menu item's old
   // admin-only flag, so nobody gains or loses a page until a department changes it. Saving on a page
   // still needs that module's own key (for example maintenance.manage).
