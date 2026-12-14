@@ -31,18 +31,20 @@ Other migrations already on `main` (EMS, occupancy, table prefs, etc.) are outsi
 
 ## C. Staging final smoke (do this first)
 
+**Passed 2026-12-14 (America/Chicago)** — operator confirmed smoke complete on kankakee.
+
 Sign in on kankakee staging and check each box:
 
-1. [ ] Sign in / sign out works.
-2. [ ] Admin Functions > Manage Groups: open a group, see members.
-3. [ ] Access/Restrictions (or Access page): open catalog; no error.
-4. [ ] Bell shows alerts; Personnel > Notifications shows the same list.
-5. [ ] Messaging > Create Message: group conversation (subadmin) and person-to-person (user).
-6. [ ] Maintenance create (or similar) still saves; alert appears for the right people when rules are on.
-7. [ ] Dashboard: Unread Messages widget optional; **no** Submenu Cards footer.
-8. [ ] `MESSAGING_MODE` on staging Render is still `log` (no surprise live texts).
+1. [x] Sign in / sign out works.
+2. [x] Admin Functions > Manage Groups: open a group, see members.
+3. [x] Access/Restrictions (or Access page): open catalog; no error.
+4. [x] Bell shows alerts; Personnel > Notifications shows the same list.
+5. [x] Messaging > Create Message: group conversation (subadmin) and person-to-person (user).
+6. [x] Maintenance create (or similar) still saves; alert appears for the right people when rules are on.
+7. [x] Dashboard: Unread Messages widget optional; **no** Submenu Cards footer.
+8. [x] `MESSAGING_MODE` on staging Render is still `log` (no surprise live texts).
 
-Stop if any fail. Do not start production.
+Next: sections D–E (backup, migrate, env), then written OK for section F (production merge).
 
 ---
 
