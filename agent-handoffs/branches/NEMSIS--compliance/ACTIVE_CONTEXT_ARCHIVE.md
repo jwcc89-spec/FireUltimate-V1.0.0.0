@@ -22,3 +22,9 @@
 - Batch A Done on staging: 11.1, 11.2, 11.3, 11.4, 11.5, 11.7, 11.11. Gender still exports ePatient.13 (Illinois). Migration draft written, not applied.
 - Click-check follow-ups: weight/height layout, supervisor fields, required-vital field rules (BP/Pulse/Resp/SpO2/Temp/Scoring age), Pain Numeric/Faces/FLACC, Wong-Baker SVG faces, AVPU/Side/Position pickers, PTA timeline, colorful tiles, Now button visible, duplicate ECG label removed.
 - Next left at 11.6 (Batch B). Session detail: `sessions/2026-12-14-batch-a-vitals.md`.
+
+## Session 2026-12-14 (11.6 assessments + ESO UI polish)
+- Built 11.6: multiple timed assessments (`eExam.AssessmentGroup`), Quick Ax, ongoing assessment, timeline/print/narrative; migrate flat exam into first row. No migration.
+- Operator feedback same day: ESO list + area popup + findings side drawer; Length-Based Tape once per chart (XSD); list bleed/click-anywhere; Findings when Not Assessed; Flowchart bar slightly larger with soft colors; Abdomen/Back Add Location drafts + location picker.
+- Stage 12+13 migration draft approved in principle (Neon backup, staging first; not applied). Next left at 11.8 Lock.
+- Session detail: `sessions/2026-12-14-11-6-assessments.md`.
