@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-14 evening (America/Chicago). **Batch B built and on staging, awaiting operator click test.** Next: fix click-test findings, then Batch C (starts with the Stage 12+13 migration).
+Updated: 2026-12-14 evening (America/Chicago). Batch B click-test in progress (destination code + Lock crew rule fixed). Next: finish click checks, then Batch C (13.2 migration).
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://ciems.staging.fireultimate.app` or cifpdil).
@@ -15,8 +15,8 @@ Updated: 2026-12-14 evening (America/Chicago). **Batch B built and on staging, a
 ## Plan and Next
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`.
 - **Next:** operator click-tests Batch B; fix findings. Then Batch C, starting with 13.2 (migration). Wait for operator "go".
-- Batch B map: lock/visibility/admin-only rules in `server/modules/ems.mjs` (`viewerFor`, `canOpenReport`, `openableReport`, `checkReport`, PATCH); permission `ems.adminFields` in `accessCatalog.mjs`; Lock button + gating in `EmsReportFormPage.tsx`; admin-only toggle in `EmsSettingsPage.tsx` (Fields tab, `adminOnlyFields` in settings JSON, default ePayment.01/.50); print in `src/pages/ems/EmsPrintView.tsx` (footer via `@page` margin boxes); Anatomical in `src/ems/emsAnatomy.ts` + `src/pages/ems/EmsAnatomical.tsx`.
-- Required-field gating for Lock is client-side only (form defs are TS); server enforces zero NEMSIS errors and sets `eOther.08`.
+- Batch B map: lock/visibility/admin-only in `server/modules/ems.mjs` (`viewerFor`, `canLockReport`, `canOpenReport`, `checkReport`, PATCH); `ems.adminFields`; print `EmsPrintView.tsx`; Anatomical `emsAnatomy.ts` + `EmsAnatomical.tsx`. Destination IDPH codes: backfill + fill `eDisposition.02` on Validate/Lock from Settings list.
+- Lock who: crew on chart, `ems.review`, or `ems.adminFields` only (403 "not on the crew" otherwise). Required fields client-side; server also enforces zero NEMSIS errors and sets `eOther.08`.
 - Batch C (12–13) after Stage 12+13 migration applied on staging. Operator approved draft 2026-12-14; still: show final SQL → Neon backup → staging first. Draft: `docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md`.
 
 ## Hard rules

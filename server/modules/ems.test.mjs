@@ -361,6 +361,10 @@ test("submit, return, lock and unlock follow the review rules; comments stay wit
     const returned = await call("POST", `${path}/status`, { role: "admin", body: { action: "return", note: "Add the narrative." } });
     assert.equal(returned.json.data.status, "Draft");
     await call("POST", `${path}/status`, { body: { action: "submit" } });
+    // Lock requires the actor to be on the crew (or a reviewer / billing). Put Alice on the crew first.
+    await call("PATCH", path, {
+      body: { payload: { "eCrew.CrewGroup": [{ id: "c1", "eCrew.01": "Alice Medic", "eCrew.02": "9925007", "eCrew.03": [] }] } },
+    });
 
     checkIssues.push({ level: "error", source: "national", element: "eTimes.03", message: "Missing", location: "" });
     const refused = await call("POST", `${path}/status`, { body: { action: "lock" } });
@@ -717,6 +721,38 @@ test("schedule crew: a 07:00 24-hour shift covers the next morning, saved days w
   assert.deepEqual(namesOnUnit({ payload, shiftType: "A Shift", dateKey: "2026-12-10", unitId: "NOPE" }), []);
 });
 
+test("only crew, EMS reviewers or billing staff can lock; a non-crew member with ems.write cannot", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    prisma.accessGrants.push({ tenantId: "tenantA", userId: "bea", permission: "ems.adminFields", effect: "allow" });
+    const report = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
+    const path = `/api/ems/reports/${report.id}`;
+    await call("PATCH", path, {
+      body: {
+        payload: {
+          "eCrew.CrewGroup": [
+            { id: "c1", "eCrew.01": "Landon Leduke", "eCrew.02": "9925007", "eCrew.03": [] },
+            { id: "c2", "eCrew.01": "Bruce Lane", "eCrew.02": "9925005", "eCrew.03": [] },
+          ],
+        },
+      },
+    });
+    const denied = await call("POST", `${path}/status`, { body: { action: "lock" } });
+    assert.equal(denied.status, 403);
+    assert.match(denied.json.message, /not on the crew/i);
+    assert.equal((await call("GET", path)).json.data.status, "Draft", "a refused lock leaves the chart unlocked");
+
+    const asBilling = await call("POST", `${path}/status`, { user: "bea", body: { action: "lock" } });
+    assert.equal(asBilling.status, 200, "billing (admin-only fields) may lock even when not on the crew");
+    assert.equal((await call("POST", `${path}/status`, { role: "admin", body: { action: "unlock" } })).status, 200);
+
+    const asReviewer = await call("POST", `${path}/status`, { role: "admin", body: { action: "lock" } });
+    assert.equal(asReviewer.status, 200, "EMS reviewer / admin may lock");
+  } finally {
+    await close();
+  }
+});
+
 test("a locked chart opens only for reviewers, admin-only-field staff and its crew; the list and patient search hide it from others", async () => {
   const { prisma, call, close } = await startServer();
   try {
@@ -767,6 +803,14 @@ test("admin-only fields: crews cannot change them, billing staff can (also after
     await call("PATCH", path, { body: { payload: { ...current.payload, "ePayment.01": "" } } });
     assert.equal((await read()).payload["ePayment.01"], "2601005", "a crew save keeps the billing answer");
 
+    await call("PATCH", path, {
+      body: {
+        payload: {
+          ...(await read()).payload,
+          "eCrew.CrewGroup": [{ id: "c1", "eCrew.01": "Alice Medic", "eCrew.02": "9925007", "eCrew.03": [] }],
+        },
+      },
+    });
     assert.equal((await call("POST", `${path}/status`, { body: { action: "lock" } })).status, 200);
     current = await read();
     const billing = await call("PATCH", path, { user: "bea", body: { payload: { ...current.payload, "ePayment.50": "2650001", "ePatient.02": "Changed" } } });

@@ -3,9 +3,10 @@
  * Report fields are stored in EmsReport.payload keyed by NEMSIS 3.5.1 element ID (for example "ePatient.02").
  * Permissions are mapped in permissionForRequest: every /api/ems route needs ems.write; delete needs ems.review;
  * changing settings or lists needs ems.manage.
- * Locking: anyone who can edit locks a chart with no NEMSIS errors and becomes its author (eOther.08). A locked chart
- * opens only for reviewers (ems.review), admin-only-field staff (ems.adminFields, e.g. billing) and its crew; only
- * reviewers edit or unlock it, and ems.adminFields holders may still change the admin-only fields.
+ * Locking: a crew member on the chart, an EMS reviewer (ems.review), or admin-only-field staff (ems.adminFields, e.g.
+ * billing) can lock when the NEMSIS check has no errors; the locker becomes the author (eOther.08). A locked chart
+ * opens only for those same groups (plus whoever locked it); only reviewers edit or unlock it, and ems.adminFields
+ * holders may still change the admin-only fields.
  */
 import { hasPermission } from "../auth/access.mjs";
 import { canonicalRole } from "../auth/permissions.mjs";
@@ -343,16 +344,36 @@ async function viewerFor(prisma, request, tenantId) {
   };
 }
 
+/** Crew member names on the chart (Incident > Personnel), lowercased. */
+function crewNamesOf(row) {
+  const payload = payloadOf(row);
+  const crew = Array.isArray(payload["eCrew.CrewGroup"]) ? payload["eCrew.CrewGroup"] : [];
+  return crew.map((member) => str(member?.["eCrew.01"]).toLowerCase()).filter(Boolean);
+}
+
+/** True when the viewer is listed on this chart's crew. */
+export function isOnCrew(row, viewer) {
+  return crewNamesOf(row).some((name) => viewer.names.has(name));
+}
+
+/**
+ * Who may Lock: EMS reviewers, admin-only-field (billing) staff, or a crew member named on this chart.
+ * A non-crew member with only ems.write cannot lock (they must not become the author).
+ */
+export function canLockReport(row, viewer) {
+  return Boolean(viewer.reviewer || viewer.adminFields || isOnCrew(row, viewer));
+}
+
 /** A locked chart opens only for reviewers, admin-only-field staff and the people on its crew (or who locked it). */
 export function canOpenReport(row, viewer) {
   if (row.status !== "Locked" || viewer.reviewer || viewer.adminFields) return true;
-  const payload = payloadOf(row);
-  const crew = Array.isArray(payload["eCrew.CrewGroup"]) ? payload["eCrew.CrewGroup"] : [];
-  const names = [...crew.map((member) => member?.["eCrew.01"]), row.lockedBy].map((name) => str(name).toLowerCase()).filter(Boolean);
+  const names = [...crewNamesOf(row), str(row.lockedBy).toLowerCase()].filter(Boolean);
   return names.some((name) => viewer.names.has(name));
 }
 
 const LOCKED_CHART_MESSAGE = "This chart is locked. Only admins, EMS reviewers and the crew on this call can open it.";
+const LOCK_CREW_MESSAGE =
+  "You are not on the crew for this chart. Only a crew member listed on this call, an EMS reviewer, or billing staff (admin-only EMS fields) can lock it.";
 
 /** The report if it exists in this department and the caller may open it; otherwise answers 404 or 403 and returns null. */
 async function openableReport(prisma, request, response, tenantId) {
@@ -871,7 +892,13 @@ export function register(
       const data = { status: action.to, updatedBy: actor };
       const changed = [`status: ${action.to}`];
       if (action.to === "Locked") {
-        // Whoever locks is the author (Crew Member Completing This Report); the file must pass every check first.
+        // Whoever locks is the author (Crew Member Completing This Report); they must be crew, reviewer or billing.
+        const viewer = await viewerFor(prisma, request, tenantId);
+        if (!canLockReport(row, viewer)) {
+          response.status(403).json({ ok: false, message: LOCK_CREW_MESSAGE });
+          return;
+        }
+        // The file must pass every check first.
         await ensureDefaultLists(prisma, tenantId, actor);
         const settings = await agencySettingsFor(prisma, tenantId);
         const destinations = await destinationsFor(prisma, tenantId);
