@@ -140,7 +140,7 @@ const stages: StageDef[] = [
       { n: "11", title: "Release", status: "Next",
         problem: "Five migrations and two vendors must reach production in the right order.",
         why: "A wrong order breaks sign-in pages or texts real members by accident.",
-        fix: "Started Dec 14: checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (use with RELEASE_CHECKLIST.md). Section C staging smoke passed Dec 14. Section D: production Neon has 20261211180000_add_conversations (operator deploy Dec 14; avoid .env.server staging host). Next: (E) Render MESSAGING_MODE=log → (F) operator yes in writing, merge to main, production smoke → (G) optional one live department after one test text. Docs: data_model, system_architecture, integrations, handoff. Decided: message.new keeps all channel defaults; no groups+people in one conversation.",
+        fix: "Started Dec 14: checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (use with RELEASE_CHECKLIST.md). C smoke passed; D conversations on production Neon; E: production Render has MESSAGING_MODE=log only — no RESEND_API_KEY, EMAIL_FROM, or TWILIO_* vars on production yet (A2P does not set them; copy from staging before G). F: merge staging → main with operator yes, then production smoke in log mode. G later: add Resend/Twilio vars, then optional one live department. Also apply any other pending staging migrations (e.g. 20261214180000_add_custom_fields_and_ems_qm) on production before that code is live.",
         files: ["docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (new)", "docs/data_model.md", "docs/system_architecture.md", "docs/integrations.md", "handoff notes", "docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx"],
         who: "Agent and operator.",
         agent: "Auto",
@@ -240,12 +240,15 @@ const decided: string[][] = [
   ["2026-12-14", "Stage 11 started", "Release checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md. Next = staging smoke (section C), then production only with written OK."],
   ["2026-12-14", "Stage 11 section C", "Operator confirmed kankakee staging smoke complete. Next = production D–E (backup/migrate/env), then written OK for merge (F)."],
   ["2026-12-14", "Stage 11 section D", "Production Neon: applied 20261211180000_add_conversations. Next = E (MESSAGING_MODE=log) then written OK for F."],
+  ["2026-12-14", "Stage 11 section E", "Production Render: MESSAGING_MODE=log is set. RESEND_API_KEY, EMAIL_FROM, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_MESSAGING_SERVICE_SID are NOT set on production (none exist). Live send waits on section G; copy from staging Render when ready."],
+  ["2026-12-14", "Stage 11 section F", "Operator approved merge staging/staging-checks → main (this chat)."],
 ];
 
 const stillOpen: string[][] = [
   ["Audit rows for group create/rename/delete and membership changes", "Later"],
   ["Separate settings.<module> keys, so someone can change a module's settings without managing its records? Needs a server permission change (approval).", "Later"],
   ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead?", "Backlog"],
+  ["Copy Resend + Twilio env vars from staging Render onto production before MESSAGING_MODE=live (section G)", "Before G"],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -347,15 +350,18 @@ function Architecture() {
       <Table headers={["Migration", "Tables", "Stage"]} rows={tables} />
       <H2>Environment variables (Render and .env.server only)</H2>
       <Table
-        headers={["Name", "Purpose"]}
+        headers={["Name", "Purpose", "Production (Dec 14, 2026)"]}
         rows={[
-          ["MESSAGING_MODE", "log (record only, default on staging) or live (actually send)"],
-          ["RESEND_API_KEY", "Resend sending key"],
-          ["NOTIFY_EMAIL_FROM", "Sender, for example Fire Ultimate <alerts@fireultimate.app>"],
-          ["TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN", "Fire Ultimate's Twilio account"],
-          ["TWILIO_MESSAGING_SERVICE_SID", "Messaging Service holding every department number"],
+          ["MESSAGING_MODE", "log (record only) or live (actually send)", "Set to log"],
+          ["RESEND_API_KEY", "Resend sending key", "Not set — no variable on production"],
+          ["EMAIL_FROM", "Sender, for example Fire Ultimate <alerts@fireultimate.app> (code reads EMAIL_FROM)", "Not set — no variable on production"],
+          ["TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN", "Fire Ultimate's Twilio account", "Not set — no variables on production"],
+          ["TWILIO_MESSAGING_SERVICE_SID", "Messaging Service holding every department number", "Not set — no variable on production"],
         ]}
       />
+      <Callout tone="warning" title="Production has no Resend or Twilio env vars yet">
+        {"A2P approval does not add Render keys. Production only has MESSAGING_MODE=log. Real email/text needs the Resend and Twilio variables copied from staging (or from the vendor dashboards) before section G sets live."}
+      </Callout>
     </Stack>
   );
 }
@@ -409,6 +415,7 @@ function Parked() {
           ["Live updates (SSE or WebSocket) for the bell and conversations", "Refreshing every 30–60 seconds is enough for version 1"],
           ["Store a user id for maintenance assignedTo", "Today it is a free-text name"],
           ["Groups and named people in one conversation", "Operator chose groups-or-people only (Dec 14); reopen only if they ask"],
+          ["Production Resend + Twilio env vars", "Not on production yet (Dec 14). Add before MESSAGING_MODE=live; copy from staging Render."],
           ["Attachments in messages", "Waits for R2 file storage"],
           ["Mobile push notifications", "Needs a mobile app"],
           ["Daily digest emails", "Not requested yet"],
@@ -429,7 +436,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 11 D done (conversations on production Neon) — Next = E then written OK for merge (F)</Text>
+        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 11 F: merge to main — production has MESSAGING_MODE=log only (no Resend/Twilio vars)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
