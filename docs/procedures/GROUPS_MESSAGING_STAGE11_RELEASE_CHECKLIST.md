@@ -62,10 +62,14 @@ Next: sections D–E (backup, migrate, env), then written OK for section F (prod
 
 ## E. Production env (Render) before code that sends mail/text
 
-1. [ ] `MESSAGING_MODE=log` (required for first deploy of this feature set).
-2. [ ] `RESEND_API_KEY`, `NOTIFY_EMAIL_FROM` set if email should be recorded/sent later.
-3. [ ] `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` set (still log mode until you flip live).
+A2P approval does **not** add Render env vars. Staging may already have them; production often does not until you copy them.
+
+1. [ ] `MESSAGING_MODE=log` (required for first deploy). If the key is missing, the app still defaults to log — set it explicitly so nobody flips live by accident.
+2. [ ] **Before live email (section G):** `RESEND_API_KEY` and `EMAIL_FROM` (code reads `EMAIL_FROM`, not `NOTIFY_EMAIL_FROM`). Example from: `Fire Ultimate <alerts@fireultimate.app>`.
+3. [ ] **Before live text (section G):** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`. Easiest: copy the three values from **Render staging** env (same Twilio account). Still keep `MESSAGING_MODE=log` until G.
 4. [ ] Do **not** set `MESSAGING_MODE=live` until section G.
+
+**OK to merge (F) with only item 1.** Outbox rows record email/text in log mode without calling Resend/Twilio.
 
 ---
 

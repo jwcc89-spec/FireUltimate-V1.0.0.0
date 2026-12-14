@@ -82,7 +82,7 @@ This document describes how FireUltimate connects to **external systems**. It is
   - One Messaging Service with Advanced Opt-Out on, so STOP replies are handled by Twilio.
   - **One phone number per department.** The number and a monthly text limit per department are set by Fire Ultimate through a platform admin-key route.
   - **2026-12-11:** A2P 10DLC campaign is **approved** and the messaging number shows **Registered** in Twilio.
-- **Secrets:** environment variables only (`.env.server` locally, Render on staging and production). Never in the frontend and never in `DepartmentDetails.payloadJson`. Names: `MESSAGING_MODE`, `RESEND_API_KEY`, `NOTIFY_EMAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` (listed in `.env.server.example`).
+- **Secrets:** environment variables only (`.env.server` locally, Render on staging and production). Never in the frontend and never in `DepartmentDetails.payloadJson`. Names: `MESSAGING_MODE`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` (listed in `.env.server.example`).
 - **Safety switch:** `MESSAGING_MODE=log` records each email or text in the outbox table and the server log without sending it. Staging and the first production deploy stay in `log` until the operator runs one test text.
 - **Consent:** members choose email and text per alert in Settings > Notifications. Text needs a confirmed phone (a 6-digit code). Texts are a convenience, not a replacement for dispatch paging. `message.new` defaults to bell + email + text on.
 - **Conversations:** Messaging > View/Create Messages. A thread is to groups **or** to named people, not both. Group threads follow live membership.
