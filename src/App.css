@@ -12038,13 +12038,13 @@ body.neris-ehr-open .page-content {
 
 .ems-quick-row {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
 }
 
 .ems-quick-row .neris-single-choice-row {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .ems-ehr .ems-quick-row .neris-single-choice-button {

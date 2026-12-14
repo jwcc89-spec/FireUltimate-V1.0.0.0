@@ -23,9 +23,10 @@ const MAX_BUTTONS = 4;
 
 type Option = { value: string; label: string };
 
-/** Pick-list fields (one answer) can show their common answers as buttons. */
+/** Pick-list fields (one answer or several) can show their common answers as buttons. */
 function canUseButtons(field: EmsFieldDef): boolean {
-  return fieldKind(field) === "select" && fieldOptions(field).length > 0;
+  const kind = fieldKind(field);
+  return (kind === "select" || kind === "multi") && fieldOptions(field).length > 0;
 }
 
 /** Fields in this tab whose answers can switch another field to required. */

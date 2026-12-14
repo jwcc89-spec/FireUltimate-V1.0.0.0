@@ -1593,14 +1593,17 @@ function fitsOneRow(labels: string[], withOther: boolean): boolean {
   return count <= ROW_MAX_BUTTONS && chars <= ROW_MAX_CHARS;
 }
 
-/** Which options show as buttons while the field is empty, and which sit behind "Other". null = dropdown only. */
+/** Which options show as buttons while the field is empty, and which sit behind "Other". null = dropdown only.
+ * When the field (or Edit Fields) names specific codes in `quick`, those buttons always show — even if the labels are long.
+ * Auto-picked buttons still shrink to one row so the chart stays readable. */
 export function buttonChoices(field: EmsFieldDef, options: NemsisOption[]): { buttons: NemsisOption[]; rest: NemsisOption[] } | null {
   if (field.dropdown || options.length === 0) return null;
   const short = (option: NemsisOption) => ({ ...option, label: field.quickLabels?.[option.value] ?? option.label });
   const isNegative = (option: NemsisOption) => option.value.startsWith("8801");
   let buttons: NemsisOption[];
-  if (field.quick?.length) {
-    buttons = field.quick.map((code) => options.find((option) => option.value === code)).filter((option): option is NemsisOption => Boolean(option));
+  const explicit = Boolean(field.quick?.length);
+  if (explicit) {
+    buttons = field.quick!.map((code) => options.find((option) => option.value === code)).filter((option): option is NemsisOption => Boolean(option));
   } else {
     const none = options.find((option) => /^None\b/.test(option.label));
     const base = options.filter((option) => !isNegative(option));
@@ -1608,7 +1611,9 @@ export function buttonChoices(field: EmsFieldDef, options: NemsisOption[]): { bu
   }
   buttons = buttons.map(short);
   if (buttons.length === 2 && buttons[0].value === "9923001" && buttons[1].value === "9923003") buttons = [buttons[1], buttons[0]];
-  while (buttons.length > 0 && !fitsOneRow(buttons.map((option) => option.label), buttons.length < options.length)) buttons = buttons.slice(0, -1);
+  if (!explicit) {
+    while (buttons.length > 0 && !fitsOneRow(buttons.map((option) => option.label), buttons.length < options.length)) buttons = buttons.slice(0, -1);
+  }
   if (buttons.length === 0) return null;
   const shown = new Set(buttons.map((option) => option.value));
   return { buttons, rest: options.filter((option) => !shown.has(option.value)) };
