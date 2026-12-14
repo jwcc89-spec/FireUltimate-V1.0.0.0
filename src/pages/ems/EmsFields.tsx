@@ -139,19 +139,22 @@ function TimeInput({
   }
 
   const commit = (nextDate: string, nextTime: string) => {
-    if (!nextDate && !nextTime) {
+    // No clock means the field is blank. Do not keep a date alone as midnight —
+    // that made "empty" times reappear and blocked clearing by deleting the time.
+    if (!nextTime.trim()) {
       setTimeError("");
+      setDateText("");
       if (value) onChange("");
       return;
     }
     const clock = normalizeClock(nextTime);
-    if (nextTime && !clock) {
+    if (!clock) {
       setTimeError("Use 24-hour time, for example 1335 or 13:35:20.");
       return;
     }
     setTimeError("");
     const date = COMPLETE_DATE.test(nextDate) ? nextDate : fallbackDate;
-    const next = `${date}T${clock || "00:00:00"}`;
+    const next = `${date}T${clock}`;
     if (next !== value) onChange(next);
   };
 
@@ -190,6 +193,19 @@ function TimeInput({
           onClick={() => onChange(nowLocalStamp())}
         >
           Now
+        </button>
+        <button
+          type="button"
+          className="secondary-button compact-button"
+          disabled={disabled || (!value && !timeText && !dateText)}
+          onClick={() => {
+            setTimeText("");
+            setDateText("");
+            setTimeError("");
+            if (value) onChange("");
+          }}
+        >
+          Clear
         </button>
       </div>
       {timeError ? <small className="field-error">{timeError}</small> : null}
