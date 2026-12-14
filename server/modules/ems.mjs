@@ -849,11 +849,22 @@ export function register(
       if (action.to === "Locked") {
         // Whoever locks is the author (Crew Member Completing This Report); the file must pass every check first.
         const payload = { ...payloadOf(row), "eOther.08": actor };
-        const { counts } = await checkReport(row, payload, await agencySettingsFor(prisma, tenantId), validate);
+        const { issues, counts, skipped } = await checkReport(row, payload, await agencySettingsFor(prisma, tenantId), validate);
         if (counts.error > 0) {
-          throw new PublicError(
-            `The NEMSIS check found ${counts.error} error${counts.error === 1 ? "" : "s"}. Open Review > NEMSIS File Check, fix ${counts.error === 1 ? "it" : "them"}, then lock again.`,
-          );
+          // Return the same shape as /validate so the chart can list the issues on Review without a second check.
+          response.status(400).json({
+            ok: false,
+            message: `The NEMSIS check found ${counts.error} error${counts.error === 1 ? "" : "s"}. They are listed on Review > NEMSIS File Check — fix ${counts.error === 1 ? "it" : "them"}, then lock again.`,
+            data: {
+              valid: false,
+              counts,
+              skipped,
+              issues: issues.slice(0, MAX_VALIDATION_ISSUES),
+              truncated: issues.length > MAX_VALIDATION_ISSUES,
+              checkedAt: new Date().toISOString(),
+            },
+          });
+          return;
         }
         Object.assign(data, { lockedAt: new Date(), lockedBy: actor, payload });
         if (str(payloadOf(row)["eOther.08"]) !== actor) changed.push("eOther.08");
