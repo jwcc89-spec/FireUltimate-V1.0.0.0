@@ -10,7 +10,7 @@
 ## Current branch
 - `cursor/watseka-scheduling-plan`. Folder slug: `cursor--watseka-scheduling-plan`. Created from the merged practice branch, PR #34, `4c80de8`.
 - Session ended November 4, 2026, about 1:00 a.m. America/Chicago. Confirm the latest commit with `git log -1` after pull. The end-of-session handoff comes after `fc8c953`.
-- This is a practice branch. Do not merge to `main`. Do not touch production or Crescent's live site. The user approved Step 7 on November 4: staging (`submenu/neris-golive-cifpd` and watsekademo.staging.fireultimate.app) is the next release. A push to `submenu/neris-golive-cifpd` redeploys `fireultimate-api-staging`. Take the staging backup and apply the new tables before that push.
+- This is a practice branch. Do not merge to `main`. Do not touch production or Crescent's live site. The user approved Step 7 on November 4: staging (`staging/staging-checks` and watsekademo.staging.fireultimate.app) is the next release. A push to `staging/staging-checks` redeploys `fireultimate-api-staging`. Take the staging backup and apply the new tables before that push.
 - The user is driving this Mac with Cursor Remote Control. Keep editing here. A cloud agent is only a backup if this chat is lost.
 
 ## Current focus
@@ -60,11 +60,11 @@
 - The local database, API (port 8787), and web screen (port 5173) stay on `~/fu-local-db`. Never `npm run proxy` for local testing.
 
 ## Now vs later
-- **Now:** save this branch, back up the staging database, apply the two new tables there, then fast-forward `submenu/neris-golive-cifpd` so Render updates staging. Click-test watsekademo.staging.fireultimate.app. Confirm Crescent's schedule is unchanged.
+- **Now:** save this branch, back up the staging database, apply the two new tables there, then fast-forward `staging/staging-checks` so Render updates staging. Click-test watsekademo.staging.fireultimate.app. Confirm Crescent's schedule is unchanged.
 - **Later:** production. Do not merge to `main` and do not migrate `fireultimate-prod` until the staging trial passes and the user asks.
 
 ## Next agent should do this first
 1. Stay on `cursor/watseka-scheduling-plan` until the staging promote is finished. Do not rebuild the local steps. Those passed.
-2. If staging is not updated yet, follow the release checklist: staging backup, then `prisma migrate deploy` against the staging database only, then push this branch onto `submenu/neris-golive-cifpd`. That push redeploys staging. Do not push `main`.
+2. If staging is not updated yet, follow the release checklist: staging backup, then `prisma migrate deploy` against the staging database only, then push this branch onto `staging/staging-checks`. That push redeploys staging. Do not push `main`.
 3. Update this file and the repo canvas together. Republish the canvas to id `07bcb2d0-f8d5-448e-9b16-a5473b749ecc`. Do not put a password in it.
-4. Pull request #36 was the earlier trades draft. The staging promote is this branch fast-forwarded onto `submenu/neris-golive-cifpd`, not a merge to `main`.
+4. Pull request #36 was the earlier trades draft. The staging promote is this branch fast-forwarded onto `staging/staging-checks`, not a merge to `main`.

@@ -5,7 +5,7 @@ This checklist is split into what we can complete **now** with the latest NERIS 
 ## NOW (while waiting on NERIS support)
 
 1. Confirm branch and deployment target.
-   - Verify work is on `submenu/neris-golive-cifpd`.
+   - Verify work is on `staging/staging-checks`.
    - Confirm staging service points to this branch before validating.
 
 2. Deploy current Phase B backend + queue updates to staging.

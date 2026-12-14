@@ -13,11 +13,11 @@
 - Production is `main`. Do not merge to `main`.
 
 ## Where the code is
-- Staging branch `submenu/neris-golive-cifpd` is pull request 34, commit `4c80de8` (2026-11-02, 11:30 America/Chicago). That deploy includes Fire Recovery through Wave 6 (`3663d26`).
+- Staging branch `staging/staging-checks` is pull request 34, commit `4c80de8` (2026-11-02, 11:30 America/Chicago). That deploy includes Fire Recovery through Wave 6 (`3663d26`).
 - This practice branch is two commits ahead of staging:
   - `746ed5e` — a successful NERIS export may save the NERIS id while marking the report Exported. Preview also accepts a successful receipt when the saved report is still In Review.
   - `286051c` — the sandbox bill record in the plan.
-- Those two commits are not deployed. Do not push this branch onto `submenu/neris-golive-cifpd` unless the operator asks. That push redeploys `fireultimate-api-staging`.
+- Those two commits are not deployed. Do not push this branch onto `staging/staging-checks` unless the operator asks. That push redeploys `fireultimate-api-staging`.
 - `gh` is not installed on the operator's Mac.
 
 ## What already happened

@@ -5,10 +5,10 @@
 - Agent type: Cursor
 - Agent name/label: Auto
 - User request focus: Bootstrap handoff for branch menu-submenu/ui-updates (menu-submenu--ui-updates).
-- Working branch: menu-submenu/ui-updates (handoff created; repo was on submenu/neris-golive-cifpd at creation time).
+- Working branch: menu-submenu/ui-updates (handoff created; repo was on staging/staging-checks at creation time).
 
 ## Starting context
-- Latest known commit at start: 9534874 (on submenu/neris-golive-cifpd) — Session end handoff + CAD email ingest (Part 2/3) and docs
+- Latest known commit at start: 9534874 (on staging/staging-checks) — Session end handoff + CAD email ingest (Part 2/3) and docs
 - Files/areas expected to change: agent-handoffs/branches/menu-submenu--ui-updates (new folder + files)
 - Known blockers at start: None
 

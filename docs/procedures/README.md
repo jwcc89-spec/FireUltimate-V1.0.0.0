@@ -7,7 +7,7 @@ Use these when performing setup, onboarding, or verification.
 | **admin-api-beginner-guide.md** | How to call the platform admin API: `.env.server`, the admin key header, restart, and what success and failure look like. |
 | **RELEASE_CHECKLIST.md** | Approved 2026-10-30. Follow for every release to staging or production: backup, staging first, sign-in check, rollback. |
 | **GO_LIVE_CHECKPOINT_AND_NEXT_STEPS.md** | Resume point for go-live; pre-export verification; NERIS notes. |
-| **STAGING_AND_DEPLOYMENT.md** | Staging branch (`submenu/neris-golive-cifpd`), Render, latest commit; “push” vs “redeploy on Render” explained. |
+| **STAGING_AND_DEPLOYMENT.md** | Staging branch (`staging/staging-checks`), Render, latest commit; “push” vs “redeploy on Render” explained. |
 | **STAGING_VS_PRODUCTION_DATA.md** | Why incidents/export history from staging don't show on production (separate databases). |
 | **TENANT_ONBOARDING_CHECKLIST.md** | Checklist per new tenant (intake, DB, Render env, DNS, NERIS, first export). |
 | **NEON_PRODUCTION_PROJECT_SETUP.md** | Step-by-step: create Neon production project, migrations, seed, domain, Render. |

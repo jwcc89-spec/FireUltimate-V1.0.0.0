@@ -14,7 +14,7 @@ Branch: `feature/demo-modules` · No schema / migration / auth.
 - `npm run lint`: 0 errors, 0 warnings.
 - `npm run build`: clean.
 - `npm test`: 279/281 (2 known local-Postgres failures).
-- Pushed `feature/demo-modules` (`6e3839c`) and merged/pushed staging `submenu/neris-golive-cifpd` (`995c29e`).
+- Pushed `feature/demo-modules` (`6e3839c`) and merged/pushed staging `staging/staging-checks` (`995c29e`).
 
 ## Operator click-check findings (fix next)
 Everything else passed; 3 bugs to fix:

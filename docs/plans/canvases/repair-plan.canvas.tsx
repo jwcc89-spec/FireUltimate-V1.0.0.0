@@ -404,7 +404,7 @@ function Explainer() {
           ["Code", "The program's instructions. Stored on GitHub. Contains no department data."],
           ["Branch", "A named copy of the code. Changes to one copy do not affect the others until someone deliberately copies them over."],
           ["main", "The copy Crescent's real site (production) runs."],
-          ["Staging branch (submenu/neris-golive-cifpd)", "The copy the test site runs. It already includes everything in main, plus the newer CAD and Fire Recovery work."],
+          ["Staging branch (staging/staging-checks)", "The copy the test site runs. It already includes everything in main, plus the newer CAD and Fire Recovery work."],
           ["Practice copy (work branch)", "cursor/stage-b-foundation-b5ff: a fresh copy made from the staging branch where new fixes are written and tested, so neither live site changes by accident. Staging redeploys from its own branch, so work reaches staging only when deliberately combined into it."],
           ["Merge / combine", "Copying the changes from one branch into another, like accepting tracked changes from one document into another."],
           ["Release (deploy)", "Telling Render to run a different copy of the code. Only this changes what a live site does."],
@@ -423,7 +423,7 @@ function Findings() {
         headers={["Item", "Staging (test site)", "Production (Crescent's real site)"]}
         rows={[
           ["Render service", "fireultimate-api-staging", "fireultimate-prod-api"],
-          ["Code branch and version", "submenu/neris-golive-cifpd · 2d985fa", "main · 3f9b97a (deployed April 9, 2026)"],
+          ["Code branch and version", "staging/staging-checks · 2d985fa", "main · 3f9b97a (deployed April 9, 2026)"],
           ["Web addresses", "cifpdil, demo and kankdemo .staging.fireultimate.app", "cifpdil.fireultimate.app"],
           ["NERIS connection", "Test NERIS (api-test)", "Real NERIS (api)"],
           ["Database", "Neon project fireultimate-staging", "Neon project fireultimate-prod (separate)"],

@@ -1,7 +1,7 @@
 # Session Note - Phase B tenant entity support + live queue wiring
 
 ## Branch
-- `submenu/neris-golive-cifpd`
+- `staging/staging-checks`
 
 ## Why this session happened
 - User reported two immediate blockers:

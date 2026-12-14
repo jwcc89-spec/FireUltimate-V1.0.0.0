@@ -13,4 +13,4 @@
 - Other worktrees (feature/demo-modules, features/worktree-3) need the updated QUICK_PROMPTS merged from staging.
 
 ## Git
-- NEMSIS/compliance and submenu/neris-golive-cifpd pushed; staging contains this branch's tip.
+- NEMSIS/compliance and staging/staging-checks pushed; staging contains this branch's tip.

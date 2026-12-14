@@ -2,7 +2,7 @@
 
 **Agent:** Claude Opus 5.5 (Cloud Agent)  
 **Branch:** `feature/demo-modules`  
-**Staging:** push straight to `submenu/neris-golive-cifpd` after lint/build/test (operator rule). No PR unless asked.
+**Staging:** push straight to `staging/staging-checks` after lint/build/test (operator rule). No PR unless asked.
 
 ## What this session shipped (on staging unless noted)
 - **PR #63 / UI follow-ups:** Admin side boxes, narrower main sidebar, Maintenance Scheduled + labor hours, Users table fit, audit log filter, user-types backlog item.
@@ -22,7 +22,7 @@
 ## Copy/paste start prompt for the next agent
 
 ```text
-Which branch am I working on? **feature/demo-modules**. After lint/build/test pass, commit and push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch into it (FF if possible), and **push staging yourself** so the operator does not merge a PR. No PR unless asked. Schema/migration/auth still need explicit approval first.
+Which branch am I working on? **feature/demo-modules**. After lint/build/test pass, commit and push this branch, then fetch `staging/staging-checks`, merge this branch into it (FF if possible), and **push staging yourself** so the operator does not merge a PR. No PR unless asked. Schema/migration/auth still need explicit approval first.
 
 You are continuing Fire Ultimate Groups / Permissions / Messaging. Prefer plain language like the Claude W0/W1 work. End every response with **Agent used for this response:** Claude Opus 5.5 (unless the operator named a different agent).
 
@@ -38,7 +38,7 @@ You are continuing Fire Ultimate Groups / Permissions / Messaging. Prefer plain 
 - Stages 0–5 done and validated or merged on staging.
 - Stage 6 page access is built and pushed to staging; operator click check may still be pending. Keys live in `server/auth/accessCatalog.mjs`; menu wiring in `src/appData.ts`; gates in `src/access/AccessGate.tsx` and ShellLayout.
 - Maintenance Scheduled / labor hours / Performed By default / Add Vendor partial match are done.
-- Another agent may push KANCOMM CAD work to `submenu/neris-golive-cifpd` — always fetch staging before merging.
+- Another agent may push KANCOMM CAD work to `staging/staging-checks` — always fetch staging before merging.
 
 ### Your next work
 1. Confirm branch and tip commits, then restate **Stage 6b** from the canvas (settings gear on module pages + sidebar menus, `ModuleSettingsGear` / drawer / map, `settings.<module>` keys inheriting manage keys so defaults do not change). List files, risks, and whether any schema is needed (expect none).

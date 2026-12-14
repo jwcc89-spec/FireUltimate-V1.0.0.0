@@ -1,6 +1,6 @@
 # Incident Table Proposal (Step 1)
 
-**Branch:** `submenu/neris-golive-cifpd`  
+**Branch:** `staging/staging-checks`  
 **Purpose:** Prisma schema and migration for persisting incidents via API. **Approved;** schema and migration have been added (Step 2: you run the migration when your DB is available).
 
 ---

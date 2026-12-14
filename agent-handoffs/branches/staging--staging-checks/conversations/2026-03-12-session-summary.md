@@ -21,7 +21,7 @@ Summary for handoff; full transcript in Cursor chat history.
 - docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md
 - docs/procedures/NERIS_CROSS_BROWSER_FINDINGS.md
 - docs/procedures/NERIS_SUPPORT_EMAIL_EXPORT_AND_PRODUCTION.md
-- agent-handoffs/branches/submenu--neris-golive-cifpd/ACTIVE_CONTEXT.md
-- agent-handoffs/branches/submenu--neris-golive-cifpd/COPY_PASTE_START_PROMPT.md
-- agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-03-12-cad-email-ingest-handoff.md
-- agent-handoffs/branches/submenu--neris-golive-cifpd/conversations/2026-03-12-session-summary.md
+- agent-handoffs/branches/staging--staging-checks/ACTIVE_CONTEXT.md
+- agent-handoffs/branches/staging--staging-checks/COPY_PASTE_START_PROMPT.md
+- agent-handoffs/branches/staging--staging-checks/sessions/2026-03-12-cad-email-ingest-handoff.md
+- agent-handoffs/branches/staging--staging-checks/conversations/2026-03-12-session-summary.md

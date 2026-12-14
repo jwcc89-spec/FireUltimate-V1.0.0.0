@@ -6,7 +6,7 @@
 - Agent name/label: Grok 4.7
 - User request focus: End the security chat. Record that the allowed-sender screen stays in Stage D. Give the next agent a prompt that starts at Part 3 of `docs/plans/security-remediation-plan.md`.
 - Working branch: `cursor/stage-b-foundation-b5ff`
-- Pull request: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31. **Do not merge.** Base stays `submenu/neris-golive-cifpd`.
+- Pull request: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31. **Do not merge.** Base stays `staging/staging-checks`.
 
 ## Work completed
 Documentation only. No application code. Nothing deployed. The operator decided the one screen that lets an admin add `dispatch@co.iroquois.il.us` waits for Stage D of the repair plan (step 23). They typed `dispatch@co.iroquios.il.us` once; the correct address in the plan is `dispatch@co.iroquois.il.us`.

@@ -1,7 +1,7 @@
 # 2026-12-07 (late) — Stage 6b settings gears, Add Vendor in Add Part, Access/Restrictions move
 
 **Agent:** Claude Opus 5.5  
-**Branch:** `feature/demo-modules`, then merged and pushed straight to `submenu/neris-golive-cifpd` (push rule in `2026-12-07-stage6-page-access.md`).  
+**Branch:** `feature/demo-modules`, then merged and pushed straight to `staging/staging-checks` (push rule in `2026-12-07-stage6-page-access.md`).  
 No Prisma schema, migration, server permission or sign-in change.
 
 ## Start of session
@@ -27,7 +27,7 @@ No Prisma schema, migration, server permission or sign-in change.
 - No local browser run this session (no Playwright on this Mac); the operator's staging check covers the UI.
 
 ## Staging click check (operator)
-Site: `https://cifpdil.staging.fireultimate.app` after Render redeploys `submenu/neris-golive-cifpd`.
+Site: `https://cifpdil.staging.fireultimate.app` after Render redeploys `staging/staging-checks`.
 1. Apparatus > Maintenance Logs > Parts Log > Add Part: type a new vendor name in Vendor, click `+ Add Vendor "..."`, save. The vendor is selected; save the part.
 2. Open a maintenance record > Parts > search a part number that does not exist > `+ Add Part` > in Vendor type a new name > `+ Add Vendor`. Same result.
 3. Admin Functions > Personnel Management: side bar shows Users, User Type, Access/Restrictions. Access/Restrictions opens the access sections. Setup/Configuration no longer lists it.

@@ -1,6 +1,6 @@
 # 2026-11-26 evening — operator follow-up (America/Chicago)
 
-Agent: Claude Opus 5.5. Branch: `feature/demo-modules` → merged `submenu/neris-golive-cifpd` as `70781fa` (code commit `5ce646b`).
+Agent: Claude Opus 5.5. Branch: `feature/demo-modules` → merged `staging/staging-checks` as `70781fa` (code commit `5ce646b`).
 
 ## Asked
 - Near-instant display takeover (CAD email delay already exists).

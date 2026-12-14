@@ -10,7 +10,7 @@
 - Validate "Fix issues now" jumps to the first missing field's section/group.
 - Get Incident success opens Admin and jumps to compare/test group.
 - Lint + build passed. Unit tests: 2 pre-existing DB connection failures (no local Postgres); unrelated to this change.
-- Merged to `submenu/neris-golive-cifpd` for staging click-check.
+- Merged to `staging/staging-checks` for staging click-check.
 
 ## Next
 - Operator Stage 4 click-check on https://kankakee.staging.fireultimate.app

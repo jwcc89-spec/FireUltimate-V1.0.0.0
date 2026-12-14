@@ -4,7 +4,7 @@
 - Date (America/Chicago): 2026-12-07 evening
 - Agent type: Cloud
 - User request focus: KANCOMM CAD parsing for Kankakee, then session-end docs
-- Working branch at end: `submenu/neris-golive-cifpd` (tip `3fae252`)
+- Working branch at end: `staging/staging-checks` (tip `3fae252`)
 
 ## Work completed
 - PR #61: Occupancy column, ICOMM/KANCOMM profile, parser, one Draft per dispatch number. Crescent path unchanged when profile is ICOMM.
