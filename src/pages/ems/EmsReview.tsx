@@ -124,13 +124,17 @@ const SOURCE_LABEL: Record<NemsisIssue["source"], string> = {
 export function NemsisCheckPanel({
   reportId,
   saveFirst,
+  result,
+  onResult,
   onJump,
 }: {
   reportId: string;
   saveFirst: () => Promise<boolean>;
+  /** Last Check or Lock attempt — kept on the chart so leaving this tab does not clear the list. */
+  result: NemsisCheckResult | null;
+  onResult: (next: NemsisCheckResult | null) => void;
   onJump: (sectionId: string, groupId: string) => void;
 }) {
-  const [result, setResult] = useState<NemsisCheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -139,7 +143,7 @@ export function NemsisCheckPanel({
     setError("");
     try {
       if (!(await saveFirst())) return;
-      setResult(await checkEmsReportNemsis(reportId));
+      onResult(await checkEmsReportNemsis(reportId));
     } catch (checkError) {
       setError(errorText(checkError, "Could not check the NEMSIS file."));
     } finally {
@@ -156,7 +160,9 @@ export function NemsisCheckPanel({
   return (
     <div className="ems-panel">
       <p className="field-hint">
-        Builds this report's NEMSIS 3.5.1 file on the server and checks it against the national and Illinois rules. Nothing is sent or stored. Save happens first.
+        Builds this report's NEMSIS 3.5.1 file on the server and checks it against the national and Illinois rules. Nothing is sent or stored. Save
+        happens first. Lock runs the same check. The list below stays while you move around the chart to fix things — it only refreshes when you Check
+        again or click Lock.
       </p>
       <div className="ems-summary-actions">
         <button type="button" className="primary-button compact-button" disabled={busy} onClick={() => void run()}>
@@ -171,6 +177,7 @@ export function NemsisCheckPanel({
             {result.valid ? "No errors." : `${result.counts.error} error${result.counts.error === 1 ? "" : "s"}.`} {result.counts.warning} warning
             {result.counts.warning === 1 ? "" : "s"}. Checked {formatTimestamp24(result.checkedAt)}.
             {result.skipped.length > 0 ? ` Skipped: ${result.skipped.join(", ")} (fix the file format errors first).` : ""}
+            {!result.valid ? " Jump to each item, fix it, then Check again or Lock." : ""}
           </p>
           {groups.map(({ level, title }) => {
             const items = result.issues.filter((issue) => issue.level === level);

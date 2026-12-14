@@ -357,6 +357,8 @@ test("submit, return, lock and unlock follow the review rules; comments stay wit
     const refused = await call("POST", `${path}/status`, { body: { action: "lock" } });
     assert.equal(refused.status, 400);
     assert.match(refused.json.message, /NEMSIS check found 1 error/);
+    assert.equal(refused.json.data.counts.error, 1);
+    assert.equal(refused.json.data.issues[0].element, "eTimes.03");
     checkIssues.length = 0;
 
     const locked = await call("POST", `${path}/status`, { body: { action: "lock" } });

@@ -65,6 +65,7 @@ import {
   getEmsReportHistory,
   getEmsSettings,
   changeEmsReportStatus,
+  EmsNemsisLockError,
   patientName,
   saveEmsReportOnLeave,
   updateEmsReport,
@@ -75,6 +76,7 @@ import {
   type EmsPayload,
   type EmsReportDetail,
   type EmsStatusAction,
+  type NemsisCheckResult,
 } from "../../api/ems";
 import {
   asText,
@@ -247,6 +249,8 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const [exporting, setExporting] = useState(false);
   const [locking, setLocking] = useState(false);
   const [printedAt, setPrintedAt] = useState(() => new Date().toISOString());
+  /** Last NEMSIS Check or Lock attempt — kept here so leaving Review does not clear the list. */
+  const [nemsisResult, setNemsisResult] = useState<NemsisCheckResult | null>(null);
 
   const payloadRef = useRef<EmsPayload>({});
   const reportRef = useRef<EmsReportDetail | null>(null);
@@ -500,9 +504,16 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
       setReport(saved);
       setCommentsKey(`${saved.updatedAt}-${action}`);
       setError("");
+      if (action === "lock") setNemsisResult(null);
       loadHistory();
       return true;
     } catch (statusError) {
+      if (statusError instanceof EmsNemsisLockError) {
+        setNemsisResult(statusError.result);
+        setError(statusError.message);
+        jumpTo("review", "nemsis");
+        return false;
+      }
       setError(errorText(statusError, "Could not change the status."));
       return false;
     }
@@ -547,14 +558,13 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     }
     if (lockMissing.length > 0) {
       setError(`Can't lock yet: ${lockMissing.length} required item${lockMissing.length === 1 ? " is" : "s are"} still empty. They are listed on the Review tab.`);
-      openSection("review");
+      jumpTo("review", "missing");
       return;
     }
     if (!window.confirm("Lock this chart? You will be recorded as the crew member completing it, and only an admin can change or unlock it.")) return;
     setLocking(true);
-    const ok = await changeStatus("lock", "");
+    await changeStatus("lock", "");
     setLocking(false);
-    if (!ok) openSection("review");
   };
 
   const close = async () => {
@@ -899,7 +909,15 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.custom === "race" ? <RacePanel context={context} /> : null}
                     {group.custom === "signatures" ? <SignaturesPanel context={context} /> : null}
                     {group.custom === "missing" ? <MissingPanel missing={missing} warnings={warnings} onJump={jumpTo} /> : null}
-                    {group.custom === "nemsis" ? <NemsisCheckPanel reportId={report.id} saveFirst={saveFirst} onJump={jumpTo} /> : null}
+                    {group.custom === "nemsis" ? (
+                      <NemsisCheckPanel
+                        reportId={report.id}
+                        saveFirst={saveFirst}
+                        result={nemsisResult}
+                        onResult={setNemsisResult}
+                        onJump={jumpTo}
+                      />
+                    ) : null}
                     {group.custom === "status" ? (
                       <StatusPanel
                         key={report.reportNumber}

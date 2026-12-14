@@ -244,8 +244,34 @@ export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/setting
 export const saveEmsSettings = (settings: EmsAgencySettings) => apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", settings));
 
 export type EmsStatusAction = "submit" | "return" | "lock" | "unlock";
-export const changeEmsReportStatus = (id: string, action: EmsStatusAction, note = "") =>
-  apiJson<EmsReportDetail>(`${reportUrl(id)}/status`, send("POST", { action, note }));
+
+/** Thrown when Lock is refused because the NEMSIS check found errors. `result` is the same payload as Check NEMSIS file. */
+export class EmsNemsisLockError extends Error {
+  result: NemsisCheckResult;
+  constructor(message: string, result: NemsisCheckResult) {
+    super(message);
+    this.name = "EmsNemsisLockError";
+    this.result = result;
+  }
+}
+
+export async function changeEmsReportStatus(id: string, action: EmsStatusAction, note = ""): Promise<EmsReportDetail> {
+  const response = await fetch(`${reportUrl(id)}/status`, {
+    ...send("POST", { action, note }),
+    headers: { "Content-Type": "application/json" },
+  });
+  const json = (await response.json().catch(() => null)) as
+    | { data?: EmsReportDetail | NemsisCheckResult; message?: string }
+    | null;
+  if (!response.ok) {
+    const maybe = json?.data as NemsisCheckResult | undefined;
+    if (action === "lock" && maybe && Array.isArray(maybe.issues) && maybe.counts) {
+      throw new EmsNemsisLockError(json?.message ?? "The NEMSIS check found errors.", maybe);
+    }
+    throw new Error(json?.message ?? `Request failed (${response.status}).`);
+  }
+  return json?.data as EmsReportDetail;
+}
 
 export interface EmsComment {
   id: string;
