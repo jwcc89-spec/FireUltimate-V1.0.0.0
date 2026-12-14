@@ -24,7 +24,7 @@
 
 ## Recent key commits (latest first)
 - `b98f695` General UI (L1–L7): login cleanup, brand assets, superadmin + beta behavior
-- `9da9b0c` Merge pull request #18 from jwcc89-spec/submenu/neris-golive-cifpd
+- `9da9b0c` Merge pull request #18 from jwcc89-spec/staging/staging-checks
 - (earlier bootstrap/handoff commits)
 
 ## Next agent should do this first

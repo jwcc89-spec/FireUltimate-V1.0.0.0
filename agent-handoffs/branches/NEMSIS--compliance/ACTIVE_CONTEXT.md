@@ -5,7 +5,7 @@
 Updated: 2026-12-13 (America/Chicago). Stages 0–6b.1, 8.1, and 9.2 done on staging. Operator click-tested OK 2026-12-13: Step 3.3 (IDPH Vehicle # + File Check), Stage 4 polish (scroll-to-error + collapsed Station name), and the ESO-style Filters panel. Next is Stage 11 (11.1 + 11.2). IDPH and NEMSIS replies in `docs/ems/correspondence.md`.
 
 ## Branch and push rule (every response with changes)
-- Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
+- Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `staging/staging-checks` (Render auto-deploys; operator tests only there).
 - Session start: `git fetch origin && git pull --ff-only` on `NEMSIS/compliance`. Every change: lint/build/test if code → `git pull --ff-only` → commit + push `NEMSIS/compliance` → check out staging, `git pull --ff-only` (other worktrees push staging too) → merge `NEMSIS/compliance` (FF if possible, else `--no-ff`) → `npm run build` if code changed → push staging → check out `NEMSIS/compliance`.
 - Plan canvas edits: update the repo copy AND the live Cursor canvas (`~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx`), then `cmp` them. The live copy is not in git. Never force-push; stop and ask on conflicts in files you did not touch. No PR unless asked.
 

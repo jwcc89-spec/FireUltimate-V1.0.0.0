@@ -4,7 +4,7 @@ Use this list when the priority file status is **Waiting on click check**.
 
 Each check has an ID, the item, and numbered steps. After you run a check, tell the agent pass or fail so the priority status can move to Done or back to Open.
 
-**Updated:** 2026-11-25, afternoon America/Chicago. C1, C3, C4, and C7 are waiting on a click check. This work is on `feature/demo-modules`. Staging builds `submenu/neris-golive-cifpd`, so these steps will not show on staging until that branch has this commit.
+**Updated:** 2026-11-25, afternoon America/Chicago. C1, C3, C4, and C7 are waiting on a click check. This work is on `feature/demo-modules`. Staging builds `staging/staging-checks`, so these steps will not show on staging until that branch has this commit.
 
 ---
 
@@ -27,7 +27,7 @@ Each check has an ID, the item, and numbered steps. After you run a check, tell 
 
 **Item:** A repeated CAD email does not create a second row or change the incident again. A later email fills only blank fields. A deleted dispatch number is not recreated. A failed email shows its reason on Raw Email.
 
-1. Wait until Render is building `feature/demo-modules` (or `submenu/neris-golive-cifpd` after this commit is on that branch). Hard-refresh `https://cifpdil.staging.fireultimate.app`.
+1. Wait until Render is building `feature/demo-modules` (or `staging/staging-checks` after this commit is on that branch). Hard-refresh `https://cifpdil.staging.fireultimate.app`.
 2. Open **Dispatch Parsing → Raw Email**. Note the newest row’s time and that the list has one row for that email.
 3. Have dispatch resend that same email, or wait if Cloudflare delivers it again. Hard-refresh Raw Email.
 4. Confirm there is still one row for that email, and the incident’s address and notes did not gain a second copy.

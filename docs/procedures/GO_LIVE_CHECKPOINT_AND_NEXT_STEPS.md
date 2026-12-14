@@ -1,11 +1,11 @@
 # Go-Live Checkpoint and Next Steps (Pick Up Here)
 
 Last updated: 2026-03-15
-Branch: `submenu/neris-golive-cifpd`
+Branch: `staging/staging-checks`
 
 This file is the March 2026 resume note. It is history. Current status as of 2026-11-01 is in `docs/plans/security-remediation-plan.md` and `agent-handoffs/branches/cursor--stage-b-foundation-b5ff/ACTIVE_CONTEXT.md`. Stage B is on staging. Production is not updated. Do not treat the "production missing route" note below as the current production program.
 
-**Staging and deployment:** Staging is **\*.staging.fireultimate.app** (e.g. **cifpdil.staging.fireultimate.app**). It uses branch **`submenu/neris-golive-cifpd`** and is deployed via **Render**. When Render shows the latest commit (e.g. **462f6e2**) as deployed, that is what is running. For “commit before push” and “push” vs “redeploy on Render,” see **STAGING_AND_DEPLOYMENT.md**.
+**Staging and deployment:** Staging is **\*.staging.fireultimate.app** (e.g. **cifpdil.staging.fireultimate.app**). It uses branch **`staging/staging-checks`** and is deployed via **Render**. When Render shows the latest commit (e.g. **462f6e2**) as deployed, that is what is running. For “commit before push” and “push” vs “redeploy on Render,” see **STAGING_AND_DEPLOYMENT.md**.
 
 ## 1) Current verified status
 
@@ -41,7 +41,7 @@ Current state:
 2. ~~Validate staging UX~~ — Done (2.1–2.5 pass).
 3. ~~**Run staging validate/export proof**~~ — **Passed 2026-03-13.** Export returned 201 Created; NERIS `neris_id`: `FD17075450|none|1771420482`, status SUBMITTED. `incident_number` sanitization (Test-_Export) accepted.
 4. ~~**Complete Step 4 (Incident API in frontend)**~~ — **Done.** App loads list from GET /api/incidents on login; create/update/delete use POST/PATCH/DELETE; localStorage used as cache after API success.
-5. ~~**Then:** Open PR branch `submenu/neris-golive-cifpd` → `main` → merge and deploy production.~~
+5. ~~**Then:** Open PR branch `staging/staging-checks` → `main` → merge and deploy production.~~
 6. ~~Re-run production endpoint checks (see §4 below).~~
 7. ~~Perform first controlled production export when ready.~~
 

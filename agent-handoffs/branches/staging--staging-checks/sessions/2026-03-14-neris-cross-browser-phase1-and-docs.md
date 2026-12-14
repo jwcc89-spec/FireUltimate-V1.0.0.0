@@ -19,7 +19,7 @@
 - Two commits were made earlier (docs consolidation; then GIT_WORKTREE, package.json/lock, cad-email-ingest-worker lockfile). **No commit/push this session** per user request (session ending).
 
 ## Branch and status
-- **Branch:** `submenu/neris-golive-cifpd`
+- **Branch:** `staging/staging-checks`
 - **Uncommitted changes:** Phase 1 NERIS cross-browser (Prisma schema, migration, server routes, client API + App wiring, NERIS_CROSS_BROWSER_FINDINGS.md updates). User asked not to commit/push.
 
 ## Next steps (for next agent or user)

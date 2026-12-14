@@ -13,7 +13,7 @@
 - Personnel Schedule visual mockup plan is complete (November 5, 2026) and archived at `docs/completed/schedule-visual-mockup-plan.canvas.tsx`.
 
 ## Latest known status
-- Latest commit at branch tip when work started: `6efda0e` - Merge pull request #37 from jwcc89-spec/submenu/neris-golive-cifpd
+- Latest commit at branch tip when work started: `6efda0e` - Merge pull request #37 from jwcc89-spec/staging/staging-checks
 - Steps 0–6 + 8–13 + 15–16 done on disk (not committed yet unless user asked). Step 7 deferred. Step 14 reverted.
 - Step 16 = Info/Trades coverage lines as soft pill chips.
 - Inline seat select assign is pre-existing (staging/prod); parked for after visual pass.
@@ -28,7 +28,7 @@
 - None.
 
 ## Recent key commits (latest first)
-- `6efda0e` Merge pull request #37 from jwcc89-spec/submenu/neris-golive-cifpd
+- `6efda0e` Merge pull request #37 from jwcc89-spec/staging/staging-checks
 
 ## Next agent should do this first
 1. **Do now:** Read `cursoragent-context.md` and `.cursor/project-context.md`.

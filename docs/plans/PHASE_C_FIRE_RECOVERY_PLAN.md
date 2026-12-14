@@ -3,9 +3,9 @@
 **Status:** Wave 8 production release is done. One real Crescent bill was accepted. Tracking ID `412c2d90-6489-4b63-9fa0-6570adf33bb2` (run `2026-006`). Recovery Hub shows that run as a Draft (expected early status per Eric Hoffmann 2026-12-11). Wave 5b still waits. Nov 17 follow-up: A2/A4/A5/A6 answered; **A3 (Is Resident No) still with Fire Recovery development**. The plan stays here until A3 closes and the operator says to archive it.
 **Updated:** 2026-12-11, morning America/Chicago.
 
-**Next agent:** stay on `submenu/neris-golive-cifpd` unless asked to switch. Read `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-11-13-wave8-session.md`. Do not click Confirm and send on this Mac. Do not send another live bill unless the operator asks.
+**Next agent:** stay on `staging/staging-checks` unless asked to switch. Read `agent-handoffs/branches/staging--staging-checks/sessions/2026-11-13-wave8-session.md`. Do not click Confirm and send on this Mac. Do not send another live bill unless the operator asks.
 **Target:** first real production bill is sent. Remaining vendor display item is Is Resident No (A3). Cleared-time blank is with Fire Recovery if it continues.
-**Branch:** `submenu/neris-golive-cifpd`. Production `main` includes this branch through `b60eb44`. Practice history: `cursor/stage-b-foundation-b5ff`.
+**Branch:** `staging/staging-checks`. Production `main` includes this branch through `b60eb44`. Practice history: `cursor/stage-b-foundation-b5ff`.
 
 **Still open after the 2026-11-13 release (updated 2026-12-11):**
 1. ~~Merge foundation-only commits onto staging~~ — done via PR #43, then PR #44 to `main`.
@@ -488,7 +488,7 @@ Each wave: lint + build + test, commit, push, add a line to §15. Promote to sta
 - [x] Export Details Fire Recovery panel, preview modal, resolve-review modal.
 - [x] Statuses in the queue column and the Fire Recovery list/detail.
 - [x] Update button with a time limit and a clear error.
-- **Promote** Waves 1–5 to staging (pull request into `submenu/neris-golive-cifpd`; operator approves the merge).
+- **Promote** Waves 1–5 to staging (pull request into `staging/staging-checks`; operator approves the merge).
 
 ### Wave 5b — Older incidents (§7.6)
 - [ ] Staging check of NERIS re-export behaviour (operator with agent), recorded in `docs/plans/security-remediation-plan.md` under fix 5b.

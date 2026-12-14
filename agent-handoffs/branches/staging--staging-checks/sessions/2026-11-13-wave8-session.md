@@ -1,6 +1,6 @@
 # Session — 2026-11-13 Wave 8 production bill and follow-up fixes
 
-Branch: `submenu/neris-golive-cifpd`. Production: `main`.
+Branch: `staging/staging-checks`. Production: `main`.
 
 ## What shipped
 

@@ -4,7 +4,7 @@
 - Date (UTC): 2026-03-10 14:44:54Z
 - Agent type: Cursor Desktop
 - User request focus: patch implementation + detailed step-by-step completion and test sequence for cifpdil live rollout.
-- Working branch: submenu/neris-golive-cifpd
+- Working branch: staging/staging-checks
 
 ## Starting context
 - Plans existed for cifpdil go-live and beginner explanation docs.
@@ -28,12 +28,12 @@
     - `cifpdil.fireultimate.app` (secondary)
 
 ## Files changed
-- `agent-handoffs/branches/submenu--neris-golive-cifpd/docs/TENANT_ONBOARDING_CHECKLIST.md`
+- `agent-handoffs/branches/staging--staging-checks/docs/TENANT_ONBOARDING_CHECKLIST.md`
 - `scripts/tenant-create.ts`
-- `agent-handoffs/branches/submenu--neris-golive-cifpd/docs/PHASE_1_CIFPDIL_TENANT_LIVE.md`
-- `agent-handoffs/branches/submenu--neris-golive-cifpd/docs/NERIS_GO_LIVE_CIFPDIL_PLAN.md`
-- `agent-handoffs/branches/submenu--neris-golive-cifpd/ACTIVE_CONTEXT.md`
-- `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-03-10-tenant-create-env-patch.md`
+- `agent-handoffs/branches/staging--staging-checks/docs/PHASE_1_CIFPDIL_TENANT_LIVE.md`
+- `agent-handoffs/branches/staging--staging-checks/docs/NERIS_GO_LIVE_CIFPDIL_PLAN.md`
+- `agent-handoffs/branches/staging--staging-checks/ACTIVE_CONTEXT.md`
+- `agent-handoffs/branches/staging--staging-checks/sessions/2026-03-10-tenant-create-env-patch.md`
 
 ## Verification
 - Ran: `npm run lint`

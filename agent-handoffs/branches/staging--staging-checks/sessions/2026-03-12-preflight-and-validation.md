@@ -2,7 +2,7 @@
 
 ## Session metadata
 - Date (UTC): 2026-03-12
-- Branch: `submenu/neris-golive-cifpd`
+- Branch: `staging/staging-checks`
 - Intent: Follow branch rules (COPY_PASTE_START_PROMPT); continue from current blocker; sync, validate, update handoffs.
 
 ## What was done

@@ -7,7 +7,7 @@
 - Working branch: `feature/demo-modules`
 
 ## Starting context
-- W2 was finished earlier in this chat (`28f2cda`, docs `5d8e6f5`, merged into `submenu/neris-golive-cifpd` as `e34853c`).
+- W2 was finished earlier in this chat (`28f2cda`, docs `5d8e6f5`, merged into `staging/staging-checks` as `e34853c`).
 
 ## Work completed
 - **W3** (code commit on `feature/demo-modules`; see `git log`):
@@ -23,7 +23,7 @@
 - **Not done:** a live browser click-through, because the migration is not applied.
 
 ## Git status
-- **W3 is NOT merged into `submenu/neris-golive-cifpd`.** This is the first migration that changes an existing table (`Incident`). Incident queries read every column, so staging code would fail on incidents until the migration is applied. Merge only after the operator runs `migrate deploy`.
+- **W3 is NOT merged into `staging/staging-checks`.** This is the first migration that changes an existing table (`Incident`). Incident queries read every column, so staging code would fail on incidents until the migration is applied. Merge only after the operator runs `migrate deploy`.
 
 ## Open issues / blockers
 - The operator must back up Neon, apply all five pending migrations, then merge W3 into the staging branch.

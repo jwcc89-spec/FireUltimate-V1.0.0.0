@@ -1,6 +1,6 @@
 # Test steps — backlog fixes (2026-03)
 
-After deploying branch `submenu/neris-golive-cifpd`, use these to verify the changes.
+After deploying branch `staging/staging-checks`, use these to verify the changes.
 
 ---
 

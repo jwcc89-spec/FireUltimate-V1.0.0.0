@@ -13,7 +13,7 @@
 - Full group conversations. In-app + email on by default for targeted groups; text is opt-in with a confirmed phone. Quiet hours in version 1.
 - Resend for email. One Fire Ultimate Twilio account, a number per department, a monthly limit per department.
 - Personnel details table approved.
-- Work on `feature/demo-modules`; merge finished stages into `submenu/neris-golive-cifpd` for staging tests.
+- Work on `feature/demo-modules`; merge finished stages into `staging/staging-checks` for staging tests.
 
 ## Done (Stage 0, docs only)
 - Canvas plan created: https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130

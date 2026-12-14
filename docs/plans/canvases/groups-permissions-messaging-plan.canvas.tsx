@@ -52,11 +52,11 @@ const stages: StageDef[] = [
         files: ["server/auth/accessCatalog.mjs (new)", "server/auth/access.mjs (new)", "server/auth/access.test.mjs (new, add to npm test list)", "server/auth/permissions.mjs", "server/neris-proxy.mjs (permission middleware + access routes)", "server/modules/moduleHelpers.mjs, policies.mjs, ems.mjs, dashboard.mjs, personnel.mjs", "prisma/schema.prisma + migration 20261203100000_add_groups_access", "src/App.tsx roleFromServer/admin-only checks", "src/appData.ts UserRole subadmin"],
         who: "Agent; operator applies the migration and runs the E2 click check.",
         agent: "Claude Opus (authorization — mistakes lock people out or open data).",
-        done: "Done December 6, 2026. Operator applied migration 20261203100000_add_groups_access in Neon SQL Editor, PR #54 merged into submenu/neris-golive-cifpd, and staging checks passed (superadmin permissions payload and new access endpoints available)." },
+        done: "Done December 6, 2026. Operator applied migration 20261203100000_add_groups_access in Neon SQL Editor, PR #54 merged into staging/staging-checks, and staging checks passed (superadmin permissions payload and new access endpoints available)." },
       { n: "3", title: "Manage Groups page", status: "Done",
         problem: "Admin Functions > Manage Groups is a placeholder (isBuilt: false).",
         why: "Groups organize members, receive alerts, join conversations, and can carry permissions.",
-        fix: "Built on feature/demo-modules (December 6) and merged to submenu/neris-golive-cifpd by PR #57 (December 7): real /admin-functions/manage-groups page with Members, Permissions and Notifications tabs. Members tab has person picker + Leader checkbox and enforces group-leader boundaries. Permissions tab sets group Allow/Deny/Inherit overrides by section. Notifications tab is read-only until Stage 7. Added server/modules/groups.mjs with tenant-scoped routes and leader safeguards: GET /api/groups (admin all), GET /api/groups/mine (leader-scoped), POST /api/groups, PATCH/DELETE /api/groups/:groupId, POST/DELETE /api/groups/:groupId/members, GET/PUT /api/groups/:groupId/permissions. Added no-privilege-escalation guard: leaders can only add/remove members for groups whose allowed permissions they already hold without that group's own grants.",
+        fix: "Built on feature/demo-modules (December 6) and merged to staging/staging-checks by PR #57 (December 7): real /admin-functions/manage-groups page with Members, Permissions and Notifications tabs. Members tab has person picker + Leader checkbox and enforces group-leader boundaries. Permissions tab sets group Allow/Deny/Inherit overrides by section. Notifications tab is read-only until Stage 7. Added server/modules/groups.mjs with tenant-scoped routes and leader safeguards: GET /api/groups (admin all), GET /api/groups/mine (leader-scoped), POST /api/groups, PATCH/DELETE /api/groups/:groupId, POST/DELETE /api/groups/:groupId/members, GET/PUT /api/groups/:groupId/permissions. Added no-privilege-escalation guard: leaders can only add/remove members for groups whose allowed permissions they already hold without that group's own grants.",
         files: ["src/appData.ts (Manage Groups isBuilt)", "src/App.tsx RouteResolver", "src/api/groups.ts (new)", "src/pages/groups/GroupsPage.tsx (new)", "server/modules/groups.mjs + groups.test.mjs (new)", "server/modules/registerModuleRoutes.mjs", "server/auth/accessCatalog.mjs + access.test.mjs", "server/auth/permissions.mjs route lines", "package.json test list"],
         who: "Agent.",
         agent: "Auto, Grok, or Sonnet for UI; Claude Opus reviews the leader rule.",
@@ -201,11 +201,11 @@ const decided: string[][] = [
   ["2026-11-30", "Vendors", "One Fire Ultimate Twilio account with a number per department; monthly text limit per department; email through Resend."],
   ["2026-11-30", "Personnel", "Full Personnel details table approved."],
   ["2026-11-30", "Alerts", "Quiet hours in version 1; urgent alerts can break through."],
-  ["2026-12-05", "Branch", "Work on feature/demo-modules and merge each finished stage into submenu/neris-golive-cifpd for staging tests."],
+  ["2026-12-05", "Branch", "Work on feature/demo-modules and merge each finished stage into staging/staging-checks for staging tests."],
   ["2026-12-07", "Maintenance", "New status Scheduled counts as open, needs a Due Date, sorts to the top of the table and the dashboard widget, and has its own count."],
   ["2026-12-07", "Maintenance", "Readings, location, performed by, and labor hours (On Shift / Overtime / Comp Time) show only when the status is Completed; labor hours feed Analytics > Cost and Downtime."],
   ["2026-12-07", "Audit", "Admins and below no longer see account audit rows where a superadmin is the actor or the target."],
-  ["2026-12-07", "Delivery", "Agents merge finished, verified work into submenu/neris-golive-cifpd and push it themselves; no PR unless the operator asks."],
+  ["2026-12-07", "Delivery", "Agents merge finished, verified work into staging/staging-checks and push it themselves; no PR unless the operator asks."],
   ["2026-12-07", "Maintenance", "Performed By defaults to the signed-in member when the work is done by personnel; '+ Add Vendor' and '+ Add Part' show whenever the typed name is not an exact match."],
   ["2026-12-07", "Access", "Stage 6: page View keys default to the old admin-only flags and are checked in the browser; saving stays enforced by module keys on the server."],
   ["2026-12-07", "Access", "Stage 6 click check passed. Access/Restrictions moves from Setup/Configuration to Personnel Management (side bar: Users, User Type, Access/Restrictions); the old address redirects."],
@@ -224,7 +224,7 @@ const decided: string[][] = [
   ["2026-12-06", "Branch", "Operator approved syncing the branches; staging and feature/demo-modules both matched at 6522f91 before Stage 1."],
   ["2026-12-06", "EMS", "Agency custom fields and crew-from-schedule are equal priority and can be built in the same wave."],
   ["2026-12-06", "PR #51", "Close PR #51. (Its branch was already deleted; legal pages are already in staging and on fireultimatehq.com.)"],
-  ["2026-12-06", "Access", "Stage 2 foundation merged and validated on staging: catalog/resolver/routes/migration/test, migration 20261203100000_add_groups_access applied in staging Neon, and PR #54 merged to submenu/neris-golive-cifpd."],
+  ["2026-12-06", "Access", "Stage 2 foundation merged and validated on staging: catalog/resolver/routes/migration/test, migration 20261203100000_add_groups_access applied in staging Neon, and PR #54 merged to staging/staging-checks."],
   ["2026-12-05", "Texting", "Twilio brand is Wichtner Enterprises, LLC, doing business as Fire Ultimate. Business website fireultimatehq.com (website/ folder on Cloudflare Pages) hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. Stage 8 must use the exact consent text and HELP/STOP/START replies on sms-opt-in.html."],
   ["2026-12-11", "Texting", "Twilio A2P 10DLC campaign is approved and the messaging number shows Registered. Carrier registration is ready; app send code still waits on Stage 8+ and operator go-ahead (PRIORITY F7)."],
   ["2026-11-30", "Plan choice", "Group conversations follow live membership. Staging stays in MESSAGING_MODE=log. Twilio webhooks are Later (no new public routes)."],
@@ -430,13 +430,13 @@ export default function Plan() {
         Plan, docs, and handoff notes are in the repo. Resend and Render staging messaging env vars are set. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. December 11, 2026: the Twilio A2P 10DLC campaign is approved and the messaging number shows Registered. App text sending still waits on Stage 8+.
       </Callout>
       <Callout tone="success" title="Stage 1 passed on staging">
-        Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) passed the re-check on submenu/neris-golive-cifpd. Production needs the same migration before this code reaches main.
+        Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) passed the re-check on staging/staging-checks. Production needs the same migration before this code reaches main.
       </Callout>
       <Callout tone="success" title="Stage 2 passed on staging">
-        Access catalog/resolver routes, Group/GroupMember/AccessGrant schema + migration 20261203100000_add_groups_access, and snapshot/precedence/tenant tests are merged to submenu/neris-golive-cifpd (PR #54). Operator applied the migration in staging Neon and confirmed the staging checks passed.
+        Access catalog/resolver routes, Group/GroupMember/AccessGrant schema + migration 20261203100000_add_groups_access, and snapshot/precedence/tenant tests are merged to staging/staging-checks (PR #54). Operator applied the migration in staging Neon and confirmed the staging checks passed.
       </Callout>
       <Callout tone="success" title="Stage 3 passed on staging">
-        PR #57 merged Stage 3 into submenu/neris-golive-cifpd (commit 4dba6d5). Manage Groups UI + groups API routes/tests are on staging with tenant isolation and leader no-escalation checks. Click check round 1 found that non-admin leaders had no menu link to Manage Groups; fixed in e99858d (PR #58) and the re-check passed. Stage 4 (sectioned Access page) is built on feature/demo-modules; next is its staging click check.
+        PR #57 merged Stage 3 into staging/staging-checks (commit 4dba6d5). Manage Groups UI + groups API routes/tests are on staging with tenant isolation and leader no-escalation checks. Click check round 1 found that non-admin leaders had no menu link to Manage Groups; fixed in e99858d (PR #58) and the re-check passed. Stage 4 (sectioned Access page) is built on feature/demo-modules; next is its staging click check.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

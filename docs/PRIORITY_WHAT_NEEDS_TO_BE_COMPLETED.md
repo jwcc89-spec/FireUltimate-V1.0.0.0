@@ -1,7 +1,7 @@
 # What needs to be completed
 
 **Updated:** 2026-12-11, morning America/Chicago (Fire Recovery Eric Hoffmann reply filed; Twilio number Registered; ESO and PSTRAX parked).  
-**Branch:** `submenu/neris-golive-cifpd`.  
+**Branch:** `staging/staging-checks`.  
 **How to use this file:** open work from the plan review, grouped by topic. Do not start coding an item until the operator names it. Each ID appears once. Rows marked **Waiting on click check** are listed with steps in `docs/click_by_click_checks.md`. Older incident and NERIS UX history (items 2–11) stays in `docs/completed/BACKLOG_INCIDENTS_NERIS_UX.md`.
 
 **Group order:** Backlog integration (new top priority) → Canvas open-item inventory → Open docs/plans inventory → Completed docs cross-reference → NERIS → Fire Recovery → Incidents and dashboard → UI and layout → Roles, admin, and security → Scheduling → CAD → Waiting on Fire Recovery → Much later → Not scheduled → Marked done.

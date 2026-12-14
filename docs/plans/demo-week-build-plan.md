@@ -47,7 +47,7 @@ isProject: false
 
 The full build-out plan (`operations_modules_plan_298c9270.plan.md`, Stages A-I) is still the long-term guide. This plan is the shortcut for the demo. Each step says what is real now and what is deferred.
 
-**EMS reporting (EHR)** has its own plan in the same style: [ems-ehr-build-plan.md](ems-ehr-build-plan.md) (steps E0-E7). E0-E7 and the ESO feedback batch were built by 2026-11-29 and are merged to `submenu/neris-golive-cifpd` (staging). Read that plan's Status and "Next agent" sections first.
+**EMS reporting (EHR)** has its own plan in the same style: [ems-ehr-build-plan.md](ems-ehr-build-plan.md) (steps E0-E7). E0-E7 and the ESO feedback batch were built by 2026-11-29 and are merged to `staging/staging-checks` (staging). Read that plan's Status and "Next agent" sections first.
 
 ## Decisions from your latest answers
 - **Storage:** Cloudflare R2.
@@ -85,9 +85,9 @@ The full build-out plan (`operations_modules_plan_298c9270.plan.md`, Stages A-I)
 - **Street View "screenshot":** not possible. The browser blocks a page from copying Google's images (a security rule), and Google's terms forbid saving Street View pictures. Instead:
   - "Use this view as thumbnail" saves the camera angle, and the picture loads live.
   - A **Take Photo** button opens the camera directly on a phone or tablet, so the inspector can snap the building on site in one tap.
-- **Branch:** `submenu/neris-golive-cifpd` deploys to staging.
+- **Branch:** `staging/staging-checks` deploys to staging.
   - Demo work happens on a new branch `feature/demo-modules`, created from it.
-  - Each finished step is merged into `submenu/neris-golive-cifpd` only after lint and build pass, so CIFPD's NERIS go-live testing on staging isn't disturbed by half-finished work.
+  - Each finished step is merged into `staging/staging-checks` only after lint and build pass, so CIFPD's NERIS go-live testing on staging isn't disturbed by half-finished work.
 - **Agent:** the build will be done with Grok 4.7. This plan must stand on its own (see "Handoff for the next agent").
 
 ## How call locations work (no permanent saving needed for calls)
@@ -201,7 +201,7 @@ flowchart LR
 
 **W0.1 Branch.** From `/Users/jeremywichtner/CursorProjects/FireUltimate-V1.0.0.0`:
 ```bash
-git checkout submenu/neris-golive-cifpd
+git checkout staging/staging-checks
 git pull
 git checkout -b feature/demo-modules
 git push -u origin feature/demo-modules
@@ -321,7 +321,7 @@ git push -u origin feature/demo-modules
      ```
 
      Expected result: one migration applied, `20261126090000_add_comment`.
-  3. Merge `feature/demo-modules` into `submenu/neris-golive-cifpd` and push, so staging redeploys.
+  3. Merge `feature/demo-modules` into `staging/staging-checks` and push, so staging redeploys.
   4. Sign in at `cifpdil.staging` (the full staging address) and click each new menu item. Confirm that Incidents and NERIS still open normally.
 - **Do not run** `prisma migrate reset`, `prisma db push` or `db:seed` against staging.
 
@@ -841,8 +841,8 @@ All of these are saved from this chat. The order they arrived in may not match t
 3. **One step (or one approved follow-up batch) per session.** Wait for the user to say "go" on non-trivial work.
 4. **Work on `feature/demo-modules`.**
    - After each batch: `npm run lint` and `npm run build` from `/Users/jeremywichtner/CursorProjects/FireUltimate-V1.0.0.0`. Fix errors before continuing.
-   - Apply any new migration to staging **before** merging code that needs it into `submenu/neris-golive-cifpd`.
-   - Then commit, merge into `submenu/neris-golive-cifpd`, push, and report the commit hash.
+   - Apply any new migration to staging **before** merging code that needs it into `staging/staging-checks`.
+   - Then commit, merge into `staging/staging-checks`, push, and report the commit hash.
 5. **Never:**
    - change the NERIS export or the `NerisDraft` payload shape
    - change sign-in or session code

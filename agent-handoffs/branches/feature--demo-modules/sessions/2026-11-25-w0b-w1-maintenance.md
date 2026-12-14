@@ -3,7 +3,7 @@
 ## Session metadata
 - Date: 2026-11-25 (Chicago afternoon)
 - Agent type: Cursor Desktop
-- User request focus: do W0b and W1 one after the other, commit each, then merge into `submenu/neris-golive-cifpd` and push.
+- User request focus: do W0b and W1 one after the other, commit each, then merge into `staging/staging-checks` and push.
 - Working branch: `feature/demo-modules`
 
 ## Starting context
@@ -37,7 +37,7 @@
 - **Not done:** a live browser or curl check. The only database is Neon staging, and the migration is not applied there yet.
 
 ## Git status
-- `e43ebe3` W0b, `b4afbec` W1, plus a handoff commit. Pushed to `feature/demo-modules`, merged into `submenu/neris-golive-cifpd`, and pushed.
+- `e43ebe3` W0b, `b4afbec` W1, plus a handoff commit. Pushed to `feature/demo-modules`, merged into `staging/staging-checks`, and pushed.
 
 ## Open issues / blockers
 - The operator must apply the migrations to staging. Until then the maintenance pages show a load error, and nothing else is affected.

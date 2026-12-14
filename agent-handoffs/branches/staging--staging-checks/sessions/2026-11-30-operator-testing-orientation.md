@@ -1,7 +1,7 @@
 # Session — 2026-11-30 — Operator testing orientation
 
 ## Branch / tip
-- Branch: `submenu/neris-golive-cifpd`
+- Branch: `staging/staging-checks`
 - Commit at start: `10abaaa` (fix(users): keep calendar data when deleting a sign-in)
 
 ## What this session is
@@ -17,7 +17,7 @@
 - `agent-handoffs/branches/feature--demo-modules/ACTIVE_CONTEXT.md` (demo history; staging merges land here)
 
 ## Ready posture
-- Stay on `submenu/neris-golive-cifpd` unless told to switch.
+- Stay on `staging/staging-checks` unless told to switch.
 - Wait for operator to name the change (single item or batch).
 - Preflight before multi-file edits; lint + build after app/server changes; staging click steps for the operator.
 - Update this session note and ACTIVE_CONTEXT as work lands.

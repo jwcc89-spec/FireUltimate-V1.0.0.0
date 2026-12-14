@@ -1,4 +1,4 @@
-# Copy/Paste Start Prompt (submenu--neris-golive-cifpd)
+# Copy/Paste Start Prompt (staging--staging-checks)
 
 When a new agent starts and the user says **"read the COPY_PASTE_START_PROMPT for this branch"**, read this file first, then read the docs and branch rules below so you are fully up to speed.
 
@@ -7,7 +7,7 @@ The agent will state at the end of each response **which agent/model was used** 
 **Relevant docs to read (in order):**
 1. `.cursor/project-context.md` (or `cursoragent-context.md` if present) — project constraints and time-format convention
 2. `cursoragent-context.md` — session handoff workflow and branch rules
-3. `agent-handoffs/branches/submenu--neris-golive-cifpd/ACTIVE_CONTEXT.md` — current focus, blocker, last session, next steps (**check here for user “hold / pause” on CAD or other work before starting new batches**)
+3. `agent-handoffs/branches/staging--staging-checks/ACTIVE_CONTEXT.md` — current focus, blocker, last session, next steps (**check here for user “hold / pause” on CAD or other work before starting new batches**)
 4. `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` — consolidated priority list and suggested order
 5. `docs/procedures/BACKLOG_INCIDENTS_NERIS_UX.md` — master list for incidents/NERIS UX (backlog #2–#11)
 6. `docs/agent-execution-contract.md` — preflight, delivery, verification, handoff rules
@@ -18,8 +18,8 @@ The agent will state at the end of each response **which agent/model was used** 
 11. `docs/procedures/NERIS_CROSS_BROWSER_FINDINGS.md` — when working on NERIS cross-browser
 12. `docs/procedures/GO_LIVE_CHECKPOINT_AND_NEXT_STEPS.md` — go-live sequence and endpoint checks
 13. `docs/plans/ROLE_HIERARCHY_PHASE1_IMPLEMENTATION_GUIDE.md` — when touching roles/admin/superadmin (number-based hierarchy)
-14. Latest **`sessions/YYYY-MM-DD-session.md`** (or the branch’s most recent session file in `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/`)
-15. Latest **`conversations/YYYY-MM-DD-session-summary.md`** in `agent-handoffs/branches/submenu--neris-golive-cifpd/conversations/` (user-readable summation of that session)
+14. Latest **`sessions/YYYY-MM-DD-session.md`** (or the branch’s most recent session file in `agent-handoffs/branches/staging--staging-checks/sessions/`)
+15. Latest **`conversations/YYYY-MM-DD-session-summary.md`** in `agent-handoffs/branches/staging--staging-checks/conversations/` (user-readable summation of that session)
 
 **Sessions vs conversations (this branch):**
 
@@ -36,7 +36,7 @@ The agent will state at the end of each response **which agent/model was used** 
 ```text
 Before doing any feature work, understand the Branch Rules:
 
-1) Stay on branch: submenu/neris-golive-cifpd unless I explicitly tell you to switch. Use branch slug: submenu--neris-golive-cifpd in paths.
+1) Stay on branch: staging/staging-checks unless I explicitly tell you to switch. Use branch slug: staging--staging-checks in paths.
 2) Read continuity docs (see numbered list above): project-context, cursoragent-context, ACTIVE_CONTEXT, PRIORITY, BACKLOG_INCIDENTS_NERIS_UX, execution contract, task-2 plan, later-changes-backlog; procedures README; EMAIL_AND_CAD_SETUP (if email/CAD); NERIS_CROSS_BROWSER_FINDINGS (if NERIS cross-browser); GO_LIVE_CHECKPOINT (go-live); ROLE_HIERARCHY (if roles/admin); latest sessions/ and conversations/.
 3) Read and follow before any edits:
    - docs/agent-execution-contract.md
@@ -55,11 +55,11 @@ Before doing any feature work, understand the Branch Rules:
 5) If preflight identifies meaningful risk, get explicit user confirmation before making edits.
 6) Follow beginner-friendly communication and explain commands clearly.
 7) After meaningful changes: update **this session’s** single note in `sessions/` (see table above); keep ACTIVE_CONTEXT.md current.
-8) Before stopping: update ACTIVE_CONTEXT.md; finalize **this session’s** `sessions/YYYY-MM-DD-session.md` and (when ending a session) **`conversations/YYYY-MM-DD-session-summary.md`** for the user; commit + push on submenu/neris-golive-cifpd; report branch, commit hash, changed files, and next-step checklist.
+8) Before stopping: update ACTIVE_CONTEXT.md; finalize **this session’s** `sessions/YYYY-MM-DD-session.md` and (when ending a session) **`conversations/YYYY-MM-DD-session-summary.md`** for the user; commit + push on staging/staging-checks; report branch, commit hash, changed files, and next-step checklist.
 
 After acknowledging the rules above:
 1) Continue from the current blocker only (do not restart solved work).
-2) Sync latest code for submenu/neris-golive-cifpd (e.g. git pull).
+2) Sync latest code for staging/staging-checks (e.g. git pull).
 3) Validate changes (build/test/lint as appropriate), then report clearly.
 4) If blocked by external dependency (vendor/API/permissions), state it explicitly and provide exact next action.
 

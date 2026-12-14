@@ -4,10 +4,10 @@
 - Date (UTC): 2026-03-19
 - Agent type: Cursor Desktop
 - User request focus: Personnel Schedule — segmentation, per-segment OT, full-roster dropdowns, qualification/calendar fixes, trash → red ×, greyed duplicate segment assignments, remove “Segment” label from timed-segments checkbox; session closeout (docs + commit + push).
-- Working branch: `submenu/neris-golive-cifpd`
+- Working branch: `staging/staging-checks`
 
 ## Starting context
-- Branch already tracking `origin/submenu/neris-golive-cifpd`.
+- Branch already tracking `origin/staging/staging-checks`.
 - Uncommitted work: schedule UI (`PersonnelSchedulePage`, `PersonnelScheduleDayBlockModal`), storage/utils, CSS, docs (SCHEDULE_OVERTIME spec, task-2 pointer, seed reference).
 
 ## Work completed (summary)
@@ -30,7 +30,7 @@
 - Product priority list unchanged: `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` (CAD parsing, NERIS backlog items).
 
 ## Next steps for next agent
-1. Read `agent-handoffs/branches/submenu--neris-golive-cifpd/ACTIVE_CONTEXT.md` and this session note.
+1. Read `agent-handoffs/branches/staging--staging-checks/ACTIVE_CONTEXT.md` and this session note.
 2. If continuing schedule work: read `docs/plans/SCHEDULE_OVERTIME_IMPLEMENTATION_SPEC.md`; preserve tenant isolation on schedule reads/writes.
 3. If switching to go-live backlog: follow `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` and branch `COPY_PASTE_START_PROMPT.md`.
 

@@ -4,7 +4,7 @@ Audience: the next agent. One note for this working session.
 
 ## What is true now
 - Stage B, security fixes 1–14, and the Allowed Senders screen are on staging.
-- Staging branch `submenu/neris-golive-cifpd` tip for the running program is `d4bbaee`.
+- Staging branch `staging/staging-checks` tip for the running program is `d4bbaee`.
 - Pull request 31 is merged. Do not merge it again. Do not merge to `main`.
 - This practice branch (`cursor/stage-b-foundation-b5ff`) is ahead of `d4bbaee` by documentation commits only. Do not push those onto the staging branch. That push redeploys Render.
 - Production is the pre-Stage-B program plus the Fix 15 one-line hotfix (PR #33). Do not start the production release unless the user asks.
@@ -13,7 +13,7 @@ Audience: the next agent. One note for this working session.
 1. About 1:07 p.m. Created Neon branch `backup-2026-11-01-before-stage-b` in project `fireultimate-staging`. Incident count 22. Leave it alone.
 2. About 1:14 p.m. Saved Crescent sender on the live staging branch named `production`, tenant slug `cifpdil`. Row id `allow-cifpdil-dispatch-20261101`, pattern `dispatch@co.iroquois.il.us`, type `exact_email`, enabled. Do not delete it. CAD mailbox (the To address) is `cifpdil@cad.fireultimate.app`.
 3. About 1:19 p.m. Confirmed tables `Session`, `RolePermission`, `AccountAuditLog`, and `NerisReportChange` after `prisma migrate deploy` against the live staging database only.
-4. About 1:33 p.m. Approved the promote. PR 31 fast-forwarded into `submenu/neris-golive-cifpd` at `d4bbaee`.
+4. About 1:33 p.m. Approved the promote. PR 31 fast-forwarded into `staging/staging-checks` at `d4bbaee`.
 5. First Render build of `d4bbaee` failed: `EBADENGINE` for unused `@prisma/streams-local@0.1.11` (wants Node 22; Render is Node 20.19.0; `.npmrc` has `engine-strict=true`). The operator set the staging build command to `npm ci --engine-strict=false && npm run build` on `fireultimate-api-staging` only. That later build succeeded. Do not upgrade Node or Prisma. Do not change `.npmrc`.
 6. About 2:09 p.m. Crescent staging click test on `https://cifpdil.staging.fireultimate.app` passed. No step failed.
 

@@ -3,7 +3,7 @@
 **Keep this file short.** Finished history goes in `ACTIVE_CONTEXT_ARCHIVE.md`; session detail in `sessions/`.
 
 ## Tip
-- Branch `feature/ui-changes-NEMSIS`; staging merge target `submenu/neris-golive-cifpd` (kankakee / cifpdil).
+- Branch `feature/ui-changes-NEMSIS`; staging merge target `staging/staging-checks` (kankakee / cifpdil).
 - NERIS EMS-look plan **completed** December 13, 2026 (America/Chicago). Stages 1–7.10 passed staging click-check. Ambulance unit-type closed (resolved itself). Plan archived at `docs/completed/neris-ems-look-plan.canvas.tsx`. Remaining parked items live on the backlog plan.
 
 ## Next

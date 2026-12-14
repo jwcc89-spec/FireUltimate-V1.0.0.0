@@ -2,7 +2,7 @@
 
 **Agent:** Codex 5.3 (Cloud Agent)  
 **Branch:** `feature/demo-modules`  
-**Base/staging branch:** `submenu/neris-golive-cifpd`
+**Base/staging branch:** `staging/staging-checks`
 
 ## Request handled
 - Continue after Stage 2 and implement Stage 3 (Manage Groups page) with tenant-safe server routes, UI wiring, and verification.
@@ -68,7 +68,7 @@
 ## Now vs Later
 
 ### Now (next action)
-1. Merge `feature/demo-modules` into `submenu/neris-golive-cifpd`.
+1. Merge `feature/demo-modules` into `staging/staging-checks`.
 2. Operator runs Stage 3 staging click checks:
    - create group,
    - add leader,
