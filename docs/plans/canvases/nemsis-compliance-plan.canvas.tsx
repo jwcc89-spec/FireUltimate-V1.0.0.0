@@ -482,13 +482,13 @@ const stages: StageDef[] = [
       {
         n: "11.6",
         status: "New",
-        title: "Multiple assessments, Quick Assess, Anatomical Assessment",
-        problem: "Only one assessment per chart. Assessments are not on the timeline.",
-        why: "Ongoing assessments are part of patient care and NEMSIS eExam allows repeats.",
+        title: "Multiple assessments and Quick Ax (do early, right after 11.1 and 11.2)",
+        problem: "Only one assessment per chart, entered one body area at a time. Assessments are not on the timeline.",
+        why: "Crews reassess patients; Quick Ax makes a normal exam a few clicks. NEMSIS eExam allows repeated assessment groups, each with its own time (eExam.03).",
         fix:
-          "Add more than one assessment. Each new one starts from the last one's findings. Add Quick Assess and Anatomical Assessment buttons. Each assessment shows on the timeline at its time.",
-        who: "Agent; operator sends ESO screenshots of Quick Assess and Anatomical",
-        done: "Two assessments at different times export as two eExam groups and show on the timeline.",
+          "Assessments tab like ESO (operator screenshots 2026-12-14): each assessment has time then date, Delete Ax and Quick Ax at the top, then rows grouped as Mental Status; Skin; HEENT (Head, Face, Eyes, Neck); Chest (Chest, Heart Sounds, Lung Sounds); Abdomen; Back; Pelvis/GU/GI; Extremities (Left Arm, Right Arm, Left Leg, Right Leg); Neurological. Untouched rows read 'Not Assessed'. The bottom bar shows 'Total N Assessments' with Add Assessment (blank) and Add Ongoing Assessment (copies the last assessment's findings as the starting point). Quick Ax opens a pop-up with 9 cards; each card has Normal Baseline (Mental Status, Neurological) or No Abnormalities (others), Not Assessed (default), and an 'Assess >>' link to the detail rows. The pop-up note says that 'No Abnormalities' means every listed problem for that area was checked and not found. Choosing it fills that area's NEMSIS 'normal' value. Each assessment shows on the timeline at its time.",
+        who: "Agent",
+        done: "On staging, Quick Ax fills a normal exam in a few clicks; two assessments at different times export as two eExam groups and show on the timeline.",
       },
       {
         n: "11.7",
@@ -555,6 +555,17 @@ const stages: StageDef[] = [
         fix: "Moved to Stage 13 (Quality Management) after the operator sent ESO screenshots on 2026-12-13.",
         who: "Agent",
         done: "See Stage 13.",
+      },
+      {
+        n: "11.13",
+        status: "New",
+        title: "Anatomical Assessment (body picture) — nice to have, near the end",
+        problem: "Injuries are picked from lists; there is no body picture.",
+        why: "Faster and clearer injury entry. The operator called it a nicety, not a necessity (2026-12-14), so it comes after the required work.",
+        fix:
+          "An 'Anatomical' button on each assessment opens a body model like ESO's: a list of injury types on the left (Abrasion, Amputation - Acute/Previous, Avulsion, Bleeding - Controlled/Uncontrolled, Burn - Blistering/Charring/Redness/White-Waxy, Contusion, Crush Injury, Decapitation, Deformity, Dislocation, Edema, Flail Segment, Foreign Body, Fracture - Closed/Open, Gunshot Wound, Laceration, Open Globe, Pain, Puncture/Stab Wound, Swelling, Tenderness, Other). Front, back and side views; a male/female model; a zoom button. Pick an injury type, click the body, choose the affected area (for example Right Upper Leg or Right Leg - Whole); a dot is placed and each injury type shows a count. OK adds the findings to that assessment's rows (for example Back > Sacral: Left: Laceration x2, Right: Laceration) using NEMSIS eExam location and finding codes. Use simple flat drawings we can legally use, not ESO's 3D images.",
+        who: "Agent",
+        done: "On staging, clicking the body adds the right findings to the assessment and they export correctly.",
       },
     ],
   },
@@ -711,7 +722,7 @@ const decided = [
   ["Order of work (2026-12-10)", "Illinois first: 3.3, then Stage 4, then the Illinois-list part of Stage 5, then 6b. STATE-1 import (3.1, 3.2), TAC-only gaps, Stage 6 and Stage 7 come after."],
   ["Storage (2026-12-10)", "Per-department settings (Illinois EMS System Number, IDPH unit numbers, an imported StateDataSet) go in EmsAgencySettings.detailsJson, no migration. Statewide lists (Illinois agencies, hospitals, EMS systems) stay as server data files from docs/ems/illinois/, not copied per department. New tables only for growing records: EmsSubmission (8.1) and EmsAccessLog (9.2), each needs migration approval."],
   ["8.1 + 9.2 (2026-12-11)", "Approved with Neon backup. EmsSubmission and EmsAccessLog keep their rows if a department is deleted (onDelete Restrict, HIPAA retention). EMS pages sign out after 15 minutes idle (client side, input in any app tab counts; server session stays 60 minutes). Viewing the change history or the access list is not logged; the DEM file is not logged (no patient data)."],
-  ["Stage 11/12 decisions (2026-12-13)", "Order: 11.1 and 11.2 first, then the rest of Stage 11; 9.3 continues alongside. Lock: a top-bar 'Lock' button (grey open padlock, blue closed padlock) replaces Validate / Approve and Lock; it locks right away once all required fields (except admin-only) are filled and there are no Errors; only admins edit or unlock a locked chart; it then goes to QM, which can send it back. Gender: buttons, not exported. Ethnicity: none (already a Race choice). Height: feet and inches custom field, not exported. Non-crew members: chart and printout only. Maps: US Census lookup plus a free routing service, scene to hospital only until BAAs. Edit Fields demo: the EMS chart's Incident tab. Storage: new tables for custom fields and links (migration to be reviewed before applying). Admin-only fields: through existing Groups & Permissions. 11.9 locked-chart view limits: approved."],
+  ["Stage 11/12 decisions (2026-12-13)", "Order: 11.1 and 11.2 first, then 11.6 Multiple assessments + Quick Ax (2026-12-14), then the rest of Stage 11, with 11.13 Anatomical body picture near the end; 9.3 continues alongside. Lock: a top-bar 'Lock' button (grey open padlock, blue closed padlock) replaces Validate / Approve and Lock; it locks right away once all required fields (except admin-only) are filled and there are no Errors; only admins edit or unlock a locked chart; it then goes to QM, which can send it back. Gender: buttons, not exported. Ethnicity: none (already a Race choice). Height: feet and inches custom field, not exported. Non-crew members: chart and printout only. Maps: US Census lookup plus a free routing service, scene to hospital only until BAAs. Edit Fields demo: the EMS chart's Incident tab. Storage: new tables for custom fields and links (migration to be reviewed before applying). Admin-only fields: through existing Groups & Permissions. 11.9 locked-chart view limits: approved."],
   ["QM (2026-12-13)", "Own submenu under Reporting, gated by a new 'EMS Quality Management' permission through Groups & Permissions (approved). Admin-editable review types (defaults Documentation, Clinical, Billing with ESO's statuses); the admin picks which types are created automatically on lock; reviewer groups per type; claim or admin-assign. Info Needed requires feedback, notifies the crew member who locked the chart (in-app plus email, no patient information), and unlocks the chart for its crew until they lock it again. Feedback goes to the crew; notes stay with reviewers. Admin rating list. All four tabs (Summary, PCR, Files, Messages) in the first version. Billing statuses are labels only. New tables approved in principle; the migration is reviewed before it is applied. Print view redesigned before or alongside QM; footer = Report #, Page X of Y, Printed on, Locked by, our report ID (ESO's PCRID, Template Version and Data Version are not required)."],
   ["NEMSIS vendor accounts (2026-12-10)", "Requested from Bengie Alexandre (NEMSIS TAC): Vendor 'Fire Ultimate HQ', Software 'Fire Ultimate', jeremy@fireultimatehq.com."],
 ];
@@ -730,7 +741,7 @@ const stillOpen = [
   ["Software identity", "Match the NEMSIS vendor account: Creator (dRecord.01 / eRecord.02) = 'Fire Ultimate HQ', Name (dRecord.02 / eRecord.03) = 'Fire Ultimate', Version = a real release number (package.json says 0.0.0). Operator to confirm 'Fire Ultimate HQ' is the legal name. Illinois collects dRecord.01-03."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
   ["Requirement answers (2026-12-13)", "Secondary Impressions (eSituation.12), Other Associated Symptoms (eSituation.10), Primary Method of Payment (ePayment.01) and CMS Service Level (ePayment.50) are 'Required' in both NEMSIS and Illinois. Required means the field must be answered, but Not Recorded or Not Applicable are accepted. They are not Mandatory. Crew Role (eCrew.03) can repeat. Gender (ePatient.13) is no longer used in 3.5.1 (Sex replaces it). Ethnicity is part of Race. NEMSIS has no patient height element."],
-  ["Still waiting (Stage 11/12/13)", "ESO screenshots of Quick Assess and Anatomical Assessment (QM screenshots received 2026-12-13). Migration review for the Stage 12 custom-field tables and the Stage 13 QM tables before they are applied."]
+  ["Still waiting (Stage 11/12/13)", "All requested ESO screenshots received (QM 2026-12-13; Quick Ax and Anatomical 2026-12-14). Migration review for the Stage 12 custom-field tables and the Stage 13 QM tables before they are applied."]
 ];
 
 const safety = [
@@ -780,7 +791,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 13, 2026 afternoon (America/Chicago) — Added Stage 11 (chart fixes from the operator review) and Stage 12 (admin Edit Fields), with open questions under Decisions. Later added Stage 13 (QM and print view redesign) from the operator's ESO screenshots. Stages 0–6b.1, 8.1, and 9.2 remain Done. Operator answered the questions: Next is 11.1 quick fixes and 11.2 time-then-date with order checks; 9.3 continues alongside; 9.1 BAAs (Render) and 8.2 (Kelly credentials) continue. Branch NEMSIS/compliance.
+          Updated Dec 13, 2026 afternoon (America/Chicago) — Added Stage 11 (chart fixes from the operator review) and Stage 12 (admin Edit Fields), with open questions under Decisions. Later added Stage 13 (QM and print view redesign) from the operator's ESO screenshots. Dec 14: Quick Ax moved up (11.6, after 11.1 and 11.2); Anatomical body picture split out as 11.13, near the end. Stages 0–6b.1, 8.1, and 9.2 remain Done. Operator answered the questions: Next is 11.1 quick fixes and 11.2 time-then-date with order checks; 9.3 continues alongside; 9.1 BAAs (Render) and 8.2 (Kelly credentials) continue. Branch NEMSIS/compliance.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
