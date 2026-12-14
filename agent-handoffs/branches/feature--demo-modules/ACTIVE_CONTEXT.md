@@ -4,37 +4,36 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-11 (America/Chicago) — Kelly 3.6 click check passed on kankakee staging (`2e9cd91`); all Kelly items done. Next = Groups Stage 10.
+Updated: 2026-12-14 (America/Chicago) — Stage 11 F: merge to main approved. Production `MESSAGING_MODE=log` only; no Resend/Twilio vars.
 
 ---
 
 ## Current branch
 - `feature/demo-modules` (from `staging/staging-checks`).
-- After lint/build/test: commit + push this branch, then fetch `staging/staging-checks`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
+- After lint/build/test: commit + push this branch, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. No PR unless asked. Never force-push. Production cuts: merge `staging/staging-checks` → `main` when operator says yes.
 
-## Staging tip
-- `2e9cd91` on `staging/staging-checks` (Kelly 3.6 passed + live/repo canvases synced; session-close commit pushed right after). Always fetch and quote the latest tip after pushing.
-- **Next:** **Groups Stage 10** (`docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`) — schema approved; apply `20261206100000_add_conversations` to staging **before** merging Stage 10 code.
+## Staging / production tip
+- **Production env:** `MESSAGING_MODE=log` only. **No** `RESEND_API_KEY`, `EMAIL_FROM`, or `TWILIO_*` on production Render (none exist). Live send = section G after copying from staging.
+- **Production Neon:** `20261211180000_add_conversations` applied. Before/with Stage 11 code from full staging tip, also apply `20261214180000_add_custom_fields_and_ems_qm` if still pending.
+- **Next:** Finish F (pending EMS migration if needed → main deploy → production smoke). Then optional G.
 
 ## Active plan
-- Groups canvas (**Next = Stage 10**): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
+- Groups canvas (**Stage 11** Release / F): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
 - Kelly canvas (**All Done**, 3.6 passed 2026-12-11): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
 
 ## Do not re-do
-- Kelly Batch 1, tweaks, Batch 2, Batch 3.1–3.5 + 3.5 follow-ups (3.2 dropped). Stages 0–9. Old `kellyRotations` ignored. Always fetch staging before merging.
-- 3.6 admin trade entry: admin entries skip accept/approval and save as approved; no trade alert yet (later: notify both people).
+- Groups Stages 0–10. Stage 11 C–E (smoke, conversations migrate, MESSAGING_MODE=log). Decisions: all-channel `message.new`; no groups+people mix.
+- Mac `.env.server` is staging (`ep-delicate-bar`); production migrate uses Render production `DATABASE_URL`.
 
 ## Hard rules
-- Schedule/Kelly click tests only on `https://kankakee.staging.fireultimate.app`. 24-hour time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
+- 24-hour time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
 - No Prisma schema / migration / auth without explicit approval.
 - Staging reset: superadmin + `*.staging.fireultimate.app` + non-demo only (never production).
 - `npm test`: 2 known local-Postgres failures OK.
 
 ## Open decisions / Later
-- CT hours reporting (start/end already stored on Kelly `comp_time` segment).
-- CT on extra (non-required) seats: `seatsForPerson` still refuses extra seats; ask if CT should split them too.
-- Vacation remove leaves seat open (operator OK for now).
-- Live Twilio test. Groups Stage 10 migration before code merge. EMS / other: see archive.
+- Section G: copy Resend/Twilio vars to production, then one live department (optional).
+- Parked: groups+people in one conversation; Twilio webhooks. EMS / other: see archive.
 
 ## Session end checklist (agents)
 1. Update this file (tip, Next, blockers) — keep it short.

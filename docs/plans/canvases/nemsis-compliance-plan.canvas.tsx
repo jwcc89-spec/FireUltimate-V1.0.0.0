@@ -422,7 +422,7 @@ const stages: StageDef[] = [
     steps: [
       {
         n: "11.1",
-        status: "Next",
+        status: "Done",
         title: "Quick chart fixes",
         problem:
           "The red dot stays on Additional Response Mode and Additional Transport Mode after a value is entered. Number of Patients at Scene buttons are in the wrong order. Long Personnel > Level text runs over. Complaint Type starts blank. Initial Patient Acuity is a dropdown. The Flowchart timeline shows every time. The signature label says 'Primary Provider (Crew)'.",
@@ -434,7 +434,7 @@ const stages: StageDef[] = [
       },
       {
         n: "11.2",
-        status: "Next",
+        status: "Done",
         title: "Time first, then date, and times checked for order",
         problem:
           "In Times, typing '20' in the year jumps out of the box. The date fills in by itself once a time is entered. Times are never checked for order, and Last Known Well can be later than Symptom Onset.",
@@ -446,19 +446,19 @@ const stages: StageDef[] = [
       },
       {
         n: "11.3",
-        status: "New",
+        status: "Done",
         title: "Patient tab: gender, height, address lookup",
         problem:
           "Gender is a dropdown. The chart has no height field. Ethnicity has no Hispanic or Latino choice. Country does not fill itself. Out-of-town addresses need city, state and county typed by hand.",
         why: "Faster entry and complete demographics.",
         fix:
-          "Decided 2026-12-13: Gender becomes buttons (Female, Male, Unknown, Other) for the agency and is not exported (NEMSIS 3.5.1 has marked ePatient.13 as no longer used; Sex replaces it). Height is a custom field in feet and inches, not exported. No ethnicity field: 'Hispanic or Latino' is already a Race choice. Country fills from the state. A small search button beside County fills city, state, county and country from the street and ZIP using the US Census lookup we already use (County plus the button are as wide as State). Until the BAAs are done, the lookup sends only addresses that are not a patient's home.",
+          "Decided 2026-12-13: Gender becomes buttons (Female, Male, Unknown, Other). Corrected 2026-12-14: it is still exported as ePatient.13, because NEMSIS marks it deprecated but the Illinois rules still require it when patient contact is made. Height is a custom field in feet and inches, not exported. No ethnicity field: 'Hispanic or Latino' is already a Race choice. Country fills from the state. A small search button beside County fills city, state, county and country from the street and ZIP using the US Census lookup we already use (County plus the button are as wide as State). Until the BAAs are done, the lookup sends only addresses that are not a patient's home.",
         who: "Agent",
         done: "Patient tab on staging has the new controls and exports valid XML.",
       },
       {
         n: "11.4",
-        status: "New",
+        status: "Done",
         title: "Crew: multiple roles and non-crew members",
         problem: "Crew Role allows one choice. Students and ride-alongs have no place on the chart.",
         why: "NEMSIS eCrew.03 Crew Member Response Role can repeat, so multiple roles are allowed. No Illinois limit was found in our files.",
@@ -469,7 +469,7 @@ const stages: StageDef[] = [
       },
       {
         n: "11.5",
-        status: "New",
+        status: "Done",
         title: "Vitals: required vitals, Unable to Obtain, and stroke scale",
         problem:
           "Admins cannot choose which vitals are required. One Unable to Obtain (UTO) button covers everything. The stroke scale is entered twice: in Vitals and on the Forms tab. The vitals row does not show the stroke result.",
@@ -481,18 +481,18 @@ const stages: StageDef[] = [
       },
       {
         n: "11.6",
-        status: "New",
-        title: "Multiple assessments, Quick Assess, Anatomical Assessment",
-        problem: "Only one assessment per chart. Assessments are not on the timeline.",
-        why: "Ongoing assessments are part of patient care and NEMSIS eExam allows repeats.",
+        status: "Done",
+        title: "Multiple assessments and Quick Ax (do early, right after 11.1 and 11.2)",
+        problem: "Only one assessment per chart, entered one body area at a time. Assessments are not on the timeline.",
+        why: "Crews reassess patients; Quick Ax makes a normal exam a few clicks. NEMSIS eExam allows repeated assessment groups, each with its own time (eExam.03).",
         fix:
-          "Add more than one assessment. Each new one starts from the last one's findings. Add Quick Assess and Anatomical Assessment buttons. Each assessment shows on the timeline at its time.",
-        who: "Agent; operator sends ESO screenshots of Quick Assess and Anatomical",
-        done: "Two assessments at different times export as two eExam groups and show on the timeline.",
+          "Assessments tab like ESO (operator screenshots 2026-12-14): each assessment has time then date, Delete Ax and Quick Ax at the top, then rows grouped as Mental Status; Skin; HEENT (Head, Face, Eyes, Neck); Chest (Chest, Heart Sounds, Lung Sounds); Abdomen; Back; Pelvis/GU/GI; Extremities (Left Arm, Right Arm, Left Leg, Right Leg); Neurological. Untouched rows read 'Not Assessed'. The bottom bar shows 'Total N Assessments' with Add Assessment (blank) and Add Ongoing Assessment (copies the last assessment's findings as the starting point). Quick Ax opens a pop-up with 9 cards; each card has Normal Baseline (Mental Status, Neurological) or No Abnormalities (others), Not Assessed (default), and an 'Assess >>' link to the detail rows. The pop-up note says that 'No Abnormalities' means every listed problem for that area was checked and not found. Choosing it fills that area's NEMSIS 'normal' value. Each assessment shows on the timeline at its time.",
+        who: "Agent",
+        done: "On staging, Quick Ax fills a normal exam in a few clicks; two assessments at different times export as two eExam groups and show on the timeline. Built 2026-12-14 (no migration): Assessments as eExam.AssessmentGroup rows; Quick Ax kept. UI polish same day (operator feedback): ESO-style list (blue area links, checkmarks / Not Assessed), area popup with left nav and Normal/Not Assessed always visible, Findings side drawer (not a dropdown), per-assessment comments (custom, not exported). Length-Based Tape (eExam.02) stays once per chart — NEMSIS places it on eExam, not inside AssessmentGroup. Operator click feedback applied same day (list bleed, click-anywhere, Not Assessed findings drawer, Add Location for Abdomen/Back, Flowchart bar). Ready for any remaining click check on ciems staging.",
       },
       {
         n: "11.7",
-        status: "New",
+        status: "Done",
         title: "Signature rules",
         problem: "Only one crew signature. Nothing requires patient or receiving-facility signatures.",
         why: "Agency policy and billing.",
@@ -503,7 +503,7 @@ const stages: StageDef[] = [
       },
       {
         n: "11.8",
-        status: "New",
+        status: "Done",
         title: "Lock button in the top bar; header buttons",
         problem:
           "Locking is on the Review tab ('Approve and Lock', reviewers only). 'Crew member completing this report' can be changed. Print Chart is on the Review tab. Every user sees Change Incident and NEMSIS XML.",
@@ -515,7 +515,7 @@ const stages: StageDef[] = [
       },
       {
         n: "11.9",
-        status: "New",
+        status: "Done",
         title: "Who can see a locked chart (HIPAA)",
         problem: "Any member with EMS access can open any chart.",
         why: "HIPAA minimum necessary rule.",
@@ -526,7 +526,7 @@ const stages: StageDef[] = [
       },
       {
         n: "11.10",
-        status: "New",
+        status: "Done",
         title: "Admin-only fields (billing)",
         problem:
           "Billing > Primary Method of Payment (ePayment.01) and CMS Service Level (ePayment.50) are required by both NEMSIS and Illinois (Not Values allowed), but crews do not know these answers.",
@@ -538,7 +538,7 @@ const stages: StageDef[] = [
       },
       {
         n: "11.11",
-        status: "New",
+        status: "Done",
         title: "Loaded miles from scene to hospital",
         problem: "Loaded miles are typed by hand.",
         why: "Fewer billing errors.",
@@ -555,6 +555,17 @@ const stages: StageDef[] = [
         fix: "Moved to Stage 13 (Quality Management) after the operator sent ESO screenshots on 2026-12-13.",
         who: "Agent",
         done: "See Stage 13.",
+      },
+      {
+        n: "11.13",
+        status: "Done",
+        title: "Anatomical Assessment (body picture) — nice to have, near the end",
+        problem: "Injuries are picked from lists; there is no body picture.",
+        why: "Faster and clearer injury entry. The operator called it a nicety, not a necessity (2026-12-14), so it comes after the required work.",
+        fix:
+          "An 'Anatomical' button on each assessment opens a body model like ESO's: a list of injury types on the left (Abrasion, Amputation - Acute/Previous, Avulsion, Bleeding - Controlled/Uncontrolled, Burn - Blistering/Charring/Redness/White-Waxy, Contusion, Crush Injury, Decapitation, Deformity, Dislocation, Edema, Flail Segment, Foreign Body, Fracture - Closed/Open, Gunshot Wound, Laceration, Open Globe, Pain, Puncture/Stab Wound, Swelling, Tenderness, Other). Front, back and side views; a male/female model; a zoom button. Pick an injury type, click the body, choose the affected area (for example Right Upper Leg or Right Leg - Whole); a dot is placed and each injury type shows a count. OK adds the findings to that assessment's rows (for example Back > Sacral: Left: Laceration x2, Right: Laceration) using NEMSIS eExam location and finding codes. Use simple flat drawings we can legally use, not ESO's 3D images.",
+        who: "Agent",
+        done: "On staging, clicking the body adds the right findings to the assessment and they export correctly.",
       },
     ],
   },
@@ -607,7 +618,7 @@ const stages: StageDef[] = [
     steps: [
       {
         n: "13.1",
-        status: "New",
+        status: "Done",
         title: "Print view redesign (ESO-style PCR)",
         problem: "Our print view is hard to read and does not look like the PCR reviewers are used to.",
         why: "Reviewers read the chart in QM through this view, and agencies print or fax it.",
@@ -618,18 +629,18 @@ const stages: StageDef[] = [
       },
       {
         n: "13.2",
-        status: "New",
+        status: "Updated",
         title: "QM tables and permission (migration)",
         problem: "Nothing stores reviews, feedback, notes or messages.",
         why: "QM history must be kept and stay within each department.",
         fix:
-          "New tables, every row tagged with the department (tenant): review types (name, statuses, auto-create on lock, reviewer groups), reviews (chart, type, status, reviewer, rating), feedback (category, text, sent to crew), notes (reviewers only), messages (thread with the crew). Admin pick lists (feedback categories, ratings) can live in EMS settings JSON. New permission 'EMS Quality Management' given through Groups & Permissions; admins always have it. Approved in principle 2026-12-13; the operator reviews the migration before it is applied (Neon backup, staging first).",
+          "New tables, every row tagged with the department (tenant): review types (name, statuses, auto-create on lock, reviewer groups), reviews (chart, type, status, reviewer, rating), feedback (category, text, sent to crew), notes (reviewers only), messages (thread with the crew). Admin pick lists (feedback categories, ratings) can live in EMS settings JSON. New permission 'EMS Quality Management' given through Groups & Permissions; admins always have it. Approved in principle 2026-12-13; the operator reviews the migration before it is applied (Neon backup, staging first). Built 2026-12-14: schema + migration 20261214180000_add_custom_fields_and_ems_qm (SQL identical to the approved draft, additive only) and permission ems.qm (admin by default, does not include ems.write). Waiting for the operator to take the Neon backup and run migrate deploy on staging.",
         who: "Agent; operator reviews and applies the migration",
         done: "Migration applied on staging; a second department cannot see the first department's reviews.",
       },
       {
         n: "13.3",
-        status: "New",
+        status: "Next",
         title: "QM admin settings",
         problem: "Each agency reviews charts differently.",
         why: "Admins decide which reviews happen and who does them.",
@@ -711,7 +722,12 @@ const decided = [
   ["Order of work (2026-12-10)", "Illinois first: 3.3, then Stage 4, then the Illinois-list part of Stage 5, then 6b. STATE-1 import (3.1, 3.2), TAC-only gaps, Stage 6 and Stage 7 come after."],
   ["Storage (2026-12-10)", "Per-department settings (Illinois EMS System Number, IDPH unit numbers, an imported StateDataSet) go in EmsAgencySettings.detailsJson, no migration. Statewide lists (Illinois agencies, hospitals, EMS systems) stay as server data files from docs/ems/illinois/, not copied per department. New tables only for growing records: EmsSubmission (8.1) and EmsAccessLog (9.2), each needs migration approval."],
   ["8.1 + 9.2 (2026-12-11)", "Approved with Neon backup. EmsSubmission and EmsAccessLog keep their rows if a department is deleted (onDelete Restrict, HIPAA retention). EMS pages sign out after 15 minutes idle (client side, input in any app tab counts; server session stays 60 minutes). Viewing the change history or the access list is not logged; the DEM file is not logged (no patient data)."],
-  ["Stage 11/12 decisions (2026-12-13)", "Order: 11.1 and 11.2 first, then the rest of Stage 11; 9.3 continues alongside. Lock: a top-bar 'Lock' button (grey open padlock, blue closed padlock) replaces Validate / Approve and Lock; it locks right away once all required fields (except admin-only) are filled and there are no Errors; only admins edit or unlock a locked chart; it then goes to QM, which can send it back. Gender: buttons, not exported. Ethnicity: none (already a Race choice). Height: feet and inches custom field, not exported. Non-crew members: chart and printout only. Maps: US Census lookup plus a free routing service, scene to hospital only until BAAs. Edit Fields demo: the EMS chart's Incident tab. Storage: new tables for custom fields and links (migration to be reviewed before applying). Admin-only fields: through existing Groups & Permissions. 11.9 locked-chart view limits: approved."],
+  ["Locked chart read-only (2026-12-14)", "While Locked, regular fields are greyed out and not editable — including for admins — until Unlock. Admin-only fields (billing / ems.adminFields) may still be filled on a locked chart. Decided so admins do not accidentally change crew data."],
+  ["Lock crew rule (2026-12-14)", "Lock is limited to people listed on the chart crew (eCrew), EMS reviewers (ems.review), or holders of ems.adminFields (billing). A non-crew member who only has ems.write gets 403: not on the crew. Decided after Adam Heid locked a chart crewed by Landon Leduke and Bruce Lane."],
+  ["Batch B (2026-12-14)", "Built 11.8, 11.9, 11.10, 11.13 and 13.1 in one wave; click-tested Done on staging 2026-12-14 evening. A crew member on the chart (or an EMS reviewer / billing with admin-only fields) can Lock; a non-crew member with only ems.write cannot; the screen blocks Lock while required fields (not admin-only) are missing, and the server refuses Lock while the NEMSIS check shows Errors. 'Crew member completing this report' (eOther.08) is set to whoever clicks Lock. Locked charts are read-only even for admins until Unlock (admin-only/billing fields may still be filled). Admins unlock via the Lock button. New permission 'See and fill admin-only EMS fields (billing)' (ems.adminFields) lets e.g. a Billing group fill admin-only fields, also on locked charts; defaults are ePayment.01 and ePayment.50, changed in EMS Settings > Fields. A locked chart opens only for admins, EMS reviewers, holders of the admin-fields permission, the crew on the chart and the person who locked it; others do not see it in the list. NEMSIS XML and changing an already linked incident are admin only. Anatomical: dots are not saved; findings go into the assessment rows and counts plus 'Other' go into its comments. Print footer uses the page margin (Report #, Page X of Y, Printed on, Locked by, report ID); signatures print on their own page."],
+  ["Stage 12+13 migration (2026-12-14)", "Operator approved the draft in docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md. Still required before it is applied: show the final SQL, Neon backup, apply on staging first, then merge code. Not applied yet; Batch C starts after Batch B."],
+  ["13.2 built (2026-12-14)", "Migration file written (SQL identical to the draft, 8 new tables, nothing changed or dropped). Render does not run migrations: operator takes a Neon backup and runs migrate deploy from .env.server against staging. Merging the file to staging before apply is safe because no code reads the tables yet; 13.3+ code waits until it is applied. New permission ems.qm: admin by default, does not grant ems.write."],
+  ["Stage 11/12 decisions (2026-12-13)", "Order: 11.1 and 11.2 first, then 11.6 Multiple assessments + Quick Ax (2026-12-14), then the rest of Stage 11, with 11.13 Anatomical body picture near the end; 9.3 continues alongside. Lock: a top-bar 'Lock' button (grey open padlock, blue closed padlock) replaces Validate / Approve and Lock; it locks right away once all required fields (except admin-only) are filled and there are no Errors; only admins edit or unlock a locked chart; it then goes to QM, which can send it back. Gender: buttons (Female, Male, Unknown, Other). Corrected 2026-12-14: still exported as ePatient.13, because the Illinois rules require Gender when patient contact is made. Ethnicity: none (already a Race choice). Height: feet and inches custom field, not exported. Non-crew members: chart and printout only. Maps: US Census lookup plus a free routing service, scene to hospital only until BAAs. Edit Fields demo: the EMS chart's Incident tab. Storage: new tables for custom fields and links (migration to be reviewed before applying). Admin-only fields: through existing Groups & Permissions. 11.9 locked-chart view limits: approved."],
   ["QM (2026-12-13)", "Own submenu under Reporting, gated by a new 'EMS Quality Management' permission through Groups & Permissions (approved). Admin-editable review types (defaults Documentation, Clinical, Billing with ESO's statuses); the admin picks which types are created automatically on lock; reviewer groups per type; claim or admin-assign. Info Needed requires feedback, notifies the crew member who locked the chart (in-app plus email, no patient information), and unlocks the chart for its crew until they lock it again. Feedback goes to the crew; notes stay with reviewers. Admin rating list. All four tabs (Summary, PCR, Files, Messages) in the first version. Billing statuses are labels only. New tables approved in principle; the migration is reviewed before it is applied. Print view redesigned before or alongside QM; footer = Report #, Page X of Y, Printed on, Locked by, our report ID (ESO's PCRID, Template Version and Data Version are not required)."],
   ["NEMSIS vendor accounts (2026-12-10)", "Requested from Bengie Alexandre (NEMSIS TAC): Vendor 'Fire Ultimate HQ', Software 'Fire Ultimate', jeremy@fireultimatehq.com."],
 ];
@@ -730,7 +746,7 @@ const stillOpen = [
   ["Software identity", "Match the NEMSIS vendor account: Creator (dRecord.01 / eRecord.02) = 'Fire Ultimate HQ', Name (dRecord.02 / eRecord.03) = 'Fire Ultimate', Version = a real release number (package.json says 0.0.0). Operator to confirm 'Fire Ultimate HQ' is the legal name. Illinois collects dRecord.01-03."],
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
   ["Requirement answers (2026-12-13)", "Secondary Impressions (eSituation.12), Other Associated Symptoms (eSituation.10), Primary Method of Payment (ePayment.01) and CMS Service Level (ePayment.50) are 'Required' in both NEMSIS and Illinois. Required means the field must be answered, but Not Recorded or Not Applicable are accepted. They are not Mandatory. Crew Role (eCrew.03) can repeat. Gender (ePatient.13) is no longer used in 3.5.1 (Sex replaces it). Ethnicity is part of Race. NEMSIS has no patient height element."],
-  ["Still waiting (Stage 11/12/13)", "ESO screenshots of Quick Assess and Anatomical Assessment (QM screenshots received 2026-12-13). Migration review for the Stage 12 custom-field tables and the Stage 13 QM tables before they are applied."]
+  ["Still waiting (Stage 11/12/13)", "All requested ESO screenshots received (QM 2026-12-13; Quick Ax and Anatomical 2026-12-14). Migration review for the Stage 12 custom-field tables and the Stage 13 QM tables before they are applied."]
 ];
 
 const safety = [
@@ -780,7 +796,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 13, 2026 afternoon (America/Chicago) — Added Stage 11 (chart fixes from the operator review) and Stage 12 (admin Edit Fields), with open questions under Decisions. Later added Stage 13 (QM and print view redesign) from the operator's ESO screenshots. Stages 0–6b.1, 8.1, and 9.2 remain Done. Operator answered the questions: Next is 11.1 quick fixes and 11.2 time-then-date with order checks; 9.3 continues alongside; 9.1 BAAs (Render) and 8.2 (Kelly credentials) continue. Branch NEMSIS/compliance.
+          Updated Dec 14, 2026 evening (America/Chicago) — 13.2 built: migration file + ems.qm permission on staging, not applied to the database. Next: operator takes a Neon backup and runs migrate deploy on staging; then 13.3 QM admin settings. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

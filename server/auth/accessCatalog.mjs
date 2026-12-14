@@ -33,8 +33,11 @@ export const ACCESS_CATALOG = [
   { key: "timesheets.approve", label: "Approve timesheets", section: "Time & Pay", kind: "action", minimumRole: "admin", inherits: "timesheets.submit" },
   { key: "pay.view", label: "View wages and pay totals", section: "Time & Pay", kind: "page-view", minimumRole: "admin" },
   { key: "ems.write", label: "View, create and edit EMS patient care reports", section: "EMS", kind: "page-edit", minimumRole: "user" },
-  { key: "ems.review", label: "Review, lock, unlock and delete EMS reports", section: "EMS", kind: "action", minimumRole: "admin", inherits: "ems.write" },
+  { key: "ems.review", label: "Review, unlock, edit locked and delete EMS reports", section: "EMS", kind: "action", minimumRole: "admin", inherits: "ems.write" },
   { key: "ems.manage", label: "Change EMS settings and pick lists", section: "EMS", kind: "page-edit", minimumRole: "admin", inherits: "ems.write" },
+  { key: "ems.adminFields", label: "See and fill admin-only EMS fields (billing), also on locked charts", section: "EMS", kind: "action", minimumRole: "admin", inherits: "ems.write" },
+  { key: "messages.send.group", label: "Send messages to whole groups", section: "Messaging", kind: "action", minimumRole: "subadmin" },
+  { key: "ems.qm", label: "EMS Quality Management: review locked charts, give feedback and message the crew", section: "EMS", kind: "action", minimumRole: "admin" },
   // Page View keys: who sees a page in the menu and can open it. Defaults match each menu item's old
   // admin-only flag, so nobody gains or loses a page until a department changes it. Saving on a page
   // still needs that module's own key (for example maintenance.manage).
@@ -44,6 +47,7 @@ export const ACCESS_CATALOG = [
   { key: "page.ems.view", label: "Open Reporting > EMS", section: "EMS", kind: "page-view", minimumRole: "user" },
   { key: "page.schedule.view", label: "Open Personnel > Schedule", section: "Scheduling", kind: "page-view", minimumRole: "user" },
   { key: "page.trades.view", label: "Open Personnel > Trades", section: "Scheduling", kind: "page-view", minimumRole: "user" },
+  { key: "page.myNotifications.view", label: "Open Personnel > Notifications", section: "Personnel", kind: "page-view", minimumRole: "user" },
   { key: "page.certifications.view", label: "Open Personnel > Certifications", section: "Personnel", kind: "page-view", minimumRole: "user" },
   { key: "page.apparatusInspections.view", label: "Open Apparatus > Inspections", section: "Apparatus & Maintenance", kind: "page-view", minimumRole: "user" },
   { key: "page.maintenanceLogs.view", label: "Open Apparatus > Maintenance Logs", section: "Apparatus & Maintenance", kind: "page-view", minimumRole: "user" },

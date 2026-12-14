@@ -1,53 +1,65 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, Printer } from "lucide-react";
+import { CheckCircle2, ChevronRight } from "lucide-react";
 import {
   addEmsComment,
   checkEmsReportNemsis,
   emsStatusTone,
   getEmsComments,
-  type EmsAgencySettings,
   type EmsComment,
-  type EmsPayload,
   type EmsReportDetail,
   type EmsStatusAction,
   type NemsisCheckResult,
   type NemsisIssue,
 } from "../../api/ems";
-import {
-  CREW_GROUP,
-  EMS_SECTIONS,
-  EXAM_NOT_ASSESSED,
-  HOME_MEDS_GROUP,
-  MEDICATIONS_GROUP,
-  PROCEDURES_GROUP,
-  SIGNATURE_GROUP,
-  VITALS_GROUP,
-  asList,
-  asText,
-  fieldApplies,
-  fieldLabel,
-  fieldOptions,
-  nemsisElement,
-  optionLabel,
-  rowGroupFieldKeys,
-  rowsOf,
-  type EmsRowGroup,
-} from "../../ems/emsForm";
-import { byTime, cincinnatiResult, clockOf, displayValue, raceScore, stampOf, vitalSummary, type MissingItem } from "../../ems/emsClinical";
-import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
+import { EMS_SECTIONS, nemsisElement, rowGroupFieldKeys } from "../../ems/emsForm";
+import type { MissingItem, TimeWarning } from "../../ems/emsClinical";
+import { errorText, formatTimestamp24 } from "../maintenance/maintenanceUtils";
 
-export function MissingPanel({ missing, onJump }: { missing: MissingItem[]; onJump: (sectionId: string, groupId: string) => void }) {
+function TimeWarningList({ warnings, onJump }: { warnings: TimeWarning[]; onJump: (sectionId: string, groupId: string) => void }) {
+  if (warnings.length === 0) return null;
+  return (
+    <div className="ems-missing-section ems-time-warnings">
+      <h4>
+        Times out of order <small>{warnings.length}</small>
+      </h4>
+      <ul>
+        {warnings.map((warning) => (
+          <li key={warning.key}>
+            <button type="button" onClick={() => onJump(warning.sectionId, warning.groupId)}>
+              <span>{warning.message}</span>
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function MissingPanel({
+  missing,
+  warnings = [],
+  onJump,
+}: {
+  missing: MissingItem[];
+  warnings?: TimeWarning[];
+  onJump: (sectionId: string, groupId: string) => void;
+}) {
   if (missing.length === 0) {
     return (
-      <p className="ems-all-clear">
-        <CheckCircle2 size={18} aria-hidden="true" /> Every Illinois-required field that applies has a value.
-      </p>
+      <div className="ems-missing">
+        <p className="ems-all-clear">
+          <CheckCircle2 size={18} aria-hidden="true" /> Every required field that applies has a value.
+        </p>
+        <TimeWarningList warnings={warnings} onJump={onJump} />
+      </div>
     );
   }
   const bySection = new Map<string, MissingItem[]>();
   for (const item of missing) bySection.set(item.sectionLabel, [...(bySection.get(item.sectionLabel) ?? []), item]);
   return (
     <div className="ems-missing">
+      <TimeWarningList warnings={warnings} onJump={onJump} />
       <p className="field-hint">
         {missing.length} required item{missing.length === 1 ? "" : "s"} still empty. Click one to go to it.
       </p>
@@ -87,7 +99,7 @@ function locateElement(elementId: string): { sectionId: string; groupId: string 
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
       if (group.fields?.some((field) => field.key === elementId)) return { sectionId: section.id, groupId: group.id };
-      if (group.exam && (group.exam.key === elementId || group.exam.locationKey === elementId)) return { sectionId: section.id, groupId: group.id };
+      if (group.custom === "assessments" && elementId.startsWith("eExam.")) return { sectionId: section.id, groupId: group.id };
       if (group.rowGroup && rowGroupFieldKeys(group.rowGroup).includes(elementId)) return { sectionId: section.id, groupId: group.id };
     }
   }
@@ -101,27 +113,6 @@ function locateElement(elementId: string): { sectionId: string; groupId: string 
   return null;
 }
 
-/** Printable lines for a repeating group: one line per card, "Label: value" for each filled field, nested cards after it. */
-function rowGroupLines(def: EmsRowGroup, rows: EmsPayload[], prefix = ""): { label: string; value: string }[] {
-  return rows.flatMap((row, index) => {
-    const parts = def.fields
-      .filter((field) => !field.applies || field.applies(row))
-      .map((field) => {
-        const dataType = nemsisElement(field.key)?.dataType;
-        const isFile = dataType === "WaveformGraphic" || dataType === "FileImage";
-        let value: string;
-        if (field.kind === "readonly") value = asText(row[field.key]);
-        else if (isFile) value = row[field.key] ? "file attached" : "";
-        else value = displayValue(field, row[field.key]);
-        return value ? `${fieldLabel(field)}: ${value}` : "";
-      })
-      .filter(Boolean);
-    const own = parts.length > 0 ? [{ label: `${prefix}${def.itemLabel} ${index + 1}`, value: parts.join("; ") }] : [];
-    const nested = (def.children ?? []).flatMap((child) => rowGroupLines(child, rowsOf(row, child.key), `${prefix}${def.itemLabel} ${index + 1} > `));
-    return [...own, ...nested];
-  });
-}
-
 const SOURCE_LABEL: Record<NemsisIssue["source"], string> = {
   xsd: "File format",
   national: "National rule",
@@ -133,13 +124,17 @@ const SOURCE_LABEL: Record<NemsisIssue["source"], string> = {
 export function NemsisCheckPanel({
   reportId,
   saveFirst,
+  result,
+  onResult,
   onJump,
 }: {
   reportId: string;
   saveFirst: () => Promise<boolean>;
+  /** Last Check or Lock attempt — kept on the chart so leaving this tab does not clear the list. */
+  result: NemsisCheckResult | null;
+  onResult: (next: NemsisCheckResult | null) => void;
   onJump: (sectionId: string, groupId: string) => void;
 }) {
-  const [result, setResult] = useState<NemsisCheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -148,7 +143,7 @@ export function NemsisCheckPanel({
     setError("");
     try {
       if (!(await saveFirst())) return;
-      setResult(await checkEmsReportNemsis(reportId));
+      onResult(await checkEmsReportNemsis(reportId));
     } catch (checkError) {
       setError(errorText(checkError, "Could not check the NEMSIS file."));
     } finally {
@@ -165,7 +160,9 @@ export function NemsisCheckPanel({
   return (
     <div className="ems-panel">
       <p className="field-hint">
-        Builds this report's NEMSIS 3.5.1 file on the server and checks it against the national and Illinois rules. Nothing is sent or stored. Save happens first.
+        Builds this report's NEMSIS 3.5.1 file on the server and checks it against the national and Illinois rules. Nothing is sent or stored. Save
+        happens first. Lock runs the same check. The list below stays while you move around the chart to fix things — it only refreshes when you Check
+        again or click Lock.
       </p>
       <div className="ems-summary-actions">
         <button type="button" className="primary-button compact-button" disabled={busy} onClick={() => void run()}>
@@ -180,6 +177,7 @@ export function NemsisCheckPanel({
             {result.valid ? "No errors." : `${result.counts.error} error${result.counts.error === 1 ? "" : "s"}.`} {result.counts.warning} warning
             {result.counts.warning === 1 ? "" : "s"}. Checked {formatTimestamp24(result.checkedAt)}.
             {result.skipped.length > 0 ? ` Skipped: ${result.skipped.join(", ")} (fix the file format errors first).` : ""}
+            {!result.valid ? " Jump to each item, fix it, then Check again or Lock." : ""}
           </p>
           {groups.map(({ level, title }) => {
             const items = result.issues.filter((issue) => issue.level === level);
@@ -257,8 +255,6 @@ export function StatusPanel({
   const actions: { action: EmsStatusAction; label: string; primary?: boolean }[] = [];
   if (status === "Draft" && canEdit) actions.push({ action: "submit", label: "Submit for Review", primary: true });
   if (status === "In Review" && canReview) actions.push({ action: "return", label: "Return to Crew" });
-  if ((status === "Draft" || status === "In Review") && canReview) actions.push({ action: "lock", label: "Approve and Lock", primary: status === "In Review" });
-  if (status === "Locked" && canReview) actions.push({ action: "unlock", label: "Unlock" });
 
   return (
     <div className="ems-panel">
@@ -267,7 +263,7 @@ export function StatusPanel({
         <span className="field-hint">
           {status === "Draft" ? "The crew is still working on this report." : null}
           {status === "In Review" ? "Waiting for a reviewer to approve or return it. The crew can still edit." : null}
-          {status === "Locked" ? `Locked ${formatTimestamp24(report.lockedAt)} by ${report.lockedBy}. No one can edit until it is unlocked.` : null}
+          {status === "Locked" ? `Locked ${formatTimestamp24(report.lockedAt)} by ${report.lockedBy}. Only an admin can edit or unlock it (Lock button in the top bar).` : null}
         </span>
       </div>
       {actions.length > 0 ? (
@@ -291,7 +287,9 @@ export function StatusPanel({
           </div>
         </>
       ) : (
-        <p className="field-hint">{canReview ? "" : "Only a reviewer (admin) can approve, return, lock or unlock."}</p>
+        <p className="field-hint">
+          {status === "Locked" ? "" : "When every required field is filled and the NEMSIS check has no errors, click Lock in the top bar."}
+        </p>
       )}
       {canReview ? (
         <div className="ems-renumber">
@@ -372,169 +370,6 @@ export function CommentsPanel({ reportId, refreshKey }: { reportId: string; refr
           {saving ? "Adding..." : "Add Comment"}
         </button>
       </div>
-    </div>
-  );
-}
-
-export function PrintPanel({ onPrint }: { onPrint: () => void }) {
-  return (
-    <div className="ems-panel ems-summary-row">
-      <p className="field-hint">Prints the whole chart (every tab with values, vitals, treatments, narrative and signatures).</p>
-      <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={onPrint}>
-        <Printer size={14} aria-hidden="true" /> Print Chart
-      </button>
-    </div>
-  );
-}
-
-function PrintTable({ head, rows }: { head: string[]; rows: string[][] }) {
-  if (rows.length === 0) return null;
-  return (
-    <table className="ems-print-table">
-      <thead>
-        <tr>
-          {head.map((cell) => (
-            <th key={cell}>{cell}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, index) => (
-          <tr key={index}>
-            {row.map((cell, cellIndex) => (
-              <td key={cellIndex}>{cell}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-const label = (key: string, value: unknown) => (asText(value as string) ? optionLabel(key, asText(value as string)) : "");
-
-/** The printable chart. Hidden on screen; the page shows it only while printing. */
-export function EmsPrintView({ report, payload, settings }: { report: EmsReportDetail; payload: EmsPayload; settings: EmsAgencySettings | null }) {
-  const crew = rowsOf(payload, CREW_GROUP).map((row) => [asText(row["eCrew.01"]), label("eCrew.02", row["eCrew.02"]), asList(row["eCrew.03"]).map((code) => optionLabel("eCrew.03", code)).join(", ")]);
-  const homeMeds = rowsOf(payload, HOME_MEDS_GROUP).map((row) => [asText(row["custom.medicationName"]), asText(row["eHistory.13"]), label("eHistory.14", row["eHistory.14"]), label("eHistory.15", row["eHistory.15"])]);
-  const vitals = rowsOf(payload, VITALS_GROUP)
-    .sort(byTime("eVitals.01"))
-    .map((row) => [clockOf(row["eVitals.01"]), vitalSummary(row), label("eVitals.26", row["eVitals.26"])]);
-  const meds = rowsOf(payload, MEDICATIONS_GROUP)
-    .sort(byTime("eMedications.01"))
-    .map((row) => [
-      clockOf(row["eMedications.01"]),
-      asText(row["custom.medicationName"]),
-      `${asText(row["eMedications.05"])} ${label("eMedications.06", row["eMedications.06"])}`.trim(),
-      label("eMedications.04", row["eMedications.04"]),
-      label("eMedications.07", row["eMedications.07"]),
-      asText(row["eMedications.09"]),
-    ]);
-  const procedures = rowsOf(payload, PROCEDURES_GROUP)
-    .sort(byTime("eProcedures.01"))
-    .map((row) => [
-      clockOf(row["eProcedures.01"]),
-      asText(row["custom.procedureName"]),
-      asText(row["eProcedures.05"]),
-      label("eProcedures.06", row["eProcedures.06"]),
-      label("eProcedures.08", row["eProcedures.08"]),
-      asText(row["eProcedures.09"]),
-    ]);
-  const signatures = rowsOf(payload, SIGNATURE_GROUP);
-  const notAssessed = asList(payload[EXAM_NOT_ASSESSED]);
-  const cpss = cincinnatiResult(payload);
-  const race = raceScore(payload);
-
-  return (
-    <div className="ems-print-root" aria-hidden="true">
-      <header className="ems-print-header">
-        <div>
-          <h1>{settings?.agencyName || "EMS Patient Care Report"}</h1>
-          <p>DEMO – made-up patient data</p>
-        </div>
-        <div>
-          <strong>EHR {report.reportNumber}</strong>
-          <span>
-            {report.status} · {formatDateKey(report.serviceDate)}
-          </span>
-          {asText(payload["eResponse.03"]) ? <span>Incident {asText(payload["eResponse.03"])}</span> : null}
-        </div>
-      </header>
-      {EMS_SECTIONS.map((section) => {
-        const blocks = section.groups
-          .map((group) => {
-            const values = (group.fields ?? [])
-              .filter((field) => fieldApplies(group, field, payload))
-              .map((field) => ({ label: fieldLabel(field), value: displayValue(field, payload[field.key]) }))
-              .filter((entry) => entry.value);
-            if (group.rowGroup) values.push(...rowGroupLines(group.rowGroup, rowsOf(payload, group.rowGroup.key)));
-            if (group.exam) {
-              const key = group.exam.key;
-              const text = notAssessed.includes(key)
-                ? "Not assessed"
-                : asList(payload[key])
-                    .map((code) => optionLabel(key, code, group.exam?.options ?? fieldOptions({ key })))
-                    .join(", ");
-              const location = group.exam.locationKey ? label(group.exam.locationKey, payload[group.exam.locationKey]) : "";
-              if (text) values.push({ label: group.label, value: location ? `${text} (${location})` : text });
-            }
-            return { group, values };
-          })
-          .filter((block) => block.values.length > 0);
-        const extra =
-          section.id === "incident" ? (
-            <PrintTable head={["Crew", "Level", "Role"]} rows={crew} />
-          ) : section.id === "patient" ? (
-            <PrintTable head={["Home Medication", "Dose", "Unit", "Route"]} rows={homeMeds} />
-          ) : section.id === "vitals" ? (
-            <PrintTable head={["Time", "Vitals", "AVPU"]} rows={vitals} />
-          ) : section.id === "flowchart" ? (
-            <>
-              <PrintTable head={["Time", "Medication", "Dose", "Route", "Response", "Given By"]} rows={meds} />
-              <PrintTable head={["Time", "Procedure", "Attempts", "Successful", "Response", "By"]} rows={procedures} />
-            </>
-          ) : section.id === "forms" && (cpss || race !== null) ? (
-            <p>
-              {cpss ? `Cincinnati Stroke Scale: ${cpss}. ` : ""}
-              {race !== null ? `RACE score: ${race}/9.` : ""}
-            </p>
-          ) : section.id === "narrative" && asText(payload["eNarrative.01"]) ? (
-            <div className="ems-print-narrative">{asText(payload["eNarrative.01"])}</div>
-          ) : section.id === "signatures" && signatures.length > 0 ? (
-            <div className="ems-print-signatures">
-              {signatures.map((row) => (
-                <div key={row.id}>
-                  {asText(row["eOther.18"]) ? <img src={asText(row["eOther.18"])} alt="" /> : <div className="ems-print-unsigned">{label("eOther.15", row["eOther.15"])}</div>}
-                  <span>
-                    {[asText(row["eOther.21"]), asText(row["eOther.20"])].filter(Boolean).join(" ")} – {label("eOther.12", row["eOther.12"])}
-                    {asText(row["eOther.19"]) ? ` – ${stampOf(row["eOther.19"])}` : ""}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : null;
-        if (blocks.length === 0 && !extra) return null;
-        return (
-          <section key={section.id} className="ems-print-section">
-            <h2>{section.label}</h2>
-            {blocks.map(({ group, values }) => (
-              <div key={group.id} className="ems-print-group">
-                <h3>{group.label}</h3>
-                <dl>
-                  {values.map((entry) => (
-                    <div key={entry.label}>
-                      <dt>{entry.label}</dt>
-                      <dd>{entry.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            ))}
-            {extra}
-          </section>
-        );
-      })}
-      <footer className="ems-print-footer">Printed {formatTimestamp24(new Date().toISOString())}</footer>
     </div>
   );
 }

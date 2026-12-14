@@ -1,11 +1,24 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Paperclip, Plus, Trash2, X } from "lucide-react";
-import { getEmsScheduleCrew, type EmsAgencySettings, type EmsLists, type EmsPayload, type EmsRow, type EmsScheduleCrew, type EmsValue } from "../../api/ems";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Paperclip, Plus, Search, Trash2, X } from "lucide-react";
+import {
+  getEmsScheduleCrew,
+  lookupEmsAddress,
+  type EmsAgencySettings,
+  type EmsLists,
+  type EmsPayload,
+  type EmsRow,
+  type EmsScheduleCrew,
+  type EmsValue,
+} from "../../api/ems";
+import { timeWarnings } from "../../ems/emsClinical";
 import { NerisFlatMultiOptionSelect, NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import type { ModuleLookups } from "../../moduleLookups";
 import {
+  ADDRESS_LOOKUP,
+  COUNTRY_FOR_STATE,
   CREW_GROUP,
   HOME_MEDS_GROUP,
+  NON_CREW_GROUP,
   ageFromBirthDate,
   asList,
   asText,
@@ -88,34 +101,61 @@ function ChoiceButtons({
   );
 }
 
+/** A full date with a 4-digit year from 1900 on; the date box reports "0002-..." while the year is still being typed. */
+const COMPLETE_DATE = /^(19|20)\d{2}-\d{2}-\d{2}$/;
+
+/** The date a new time on this chart most likely belongs to: the dispatch (or call received) date, else today. */
+function chartDate(root: EmsPayload): string {
+  for (const key of ["eTimes.03", "eTimes.01", "eTimes.05", "eTimes.06"]) {
+    const match = asText(root[key]).match(/^(\d{4}-\d{2}-\d{2})T/);
+    if (match) return match[1];
+  }
+  return nowLocalStamp().slice(0, 10);
+}
+
+/** Time first, then date (ESO order). Leaving the time box fills the date from the chart when it is empty. */
 function TimeInput({
   inputId,
   value,
   disabled,
+  fallbackDate,
   onChange,
 }: {
   inputId: string;
   value: string;
   disabled: boolean;
+  fallbackDate: string;
   onChange: (next: string) => void;
 }) {
-  const [datePart, timePart] = value ? value.split("T") : ["", ""];
-  const [timeText, setTimeText] = useState(timePart ?? "");
+  const [savedDate = "", savedTime = ""] = value ? value.split("T") : [];
+  const [timeText, setTimeText] = useState(savedTime);
+  const [dateText, setDateText] = useState(savedDate);
   const [timeError, setTimeError] = useState("");
+  const [syncedValue, setSyncedValue] = useState(value);
+  if (syncedValue !== value) {
+    setSyncedValue(value);
+    setTimeText(savedTime);
+    setDateText(savedDate);
+  }
 
   const commit = (nextDate: string, nextTime: string) => {
-    if (!nextDate && !nextTime) {
-      onChange("");
+    // No clock means the field is blank. Do not keep a date alone as midnight —
+    // that made "empty" times reappear and blocked clearing by deleting the time.
+    if (!nextTime.trim()) {
+      setTimeError("");
+      setDateText("");
+      if (value) onChange("");
       return;
     }
     const clock = normalizeClock(nextTime);
-    if (nextTime && !clock) {
+    if (!clock) {
       setTimeError("Use 24-hour time, for example 1335 or 13:35:20.");
       return;
     }
     setTimeError("");
-    const today = nowLocalStamp().slice(0, 10);
-    onChange(`${nextDate || today}T${clock || "00:00:00"}`);
+    const date = COMPLETE_DATE.test(nextDate) ? nextDate : fallbackDate;
+    const next = `${date}T${clock}`;
+    if (next !== value) onChange(next);
   };
 
   return (
@@ -123,12 +163,6 @@ function TimeInput({
       <div className="ems-time-row">
         <input
           id={inputId}
-          type="date"
-          value={datePart ?? ""}
-          disabled={disabled}
-          onChange={(event) => commit(event.target.value, timeText)}
-        />
-        <input
           type="text"
           inputMode="numeric"
           placeholder="HH:MM:SS"
@@ -136,7 +170,21 @@ function TimeInput({
           value={timeText}
           disabled={disabled}
           onChange={(event) => setTimeText(event.target.value)}
-          onBlur={() => commit(datePart ?? "", timeText)}
+          onBlur={() => commit(dateText, timeText)}
+        />
+        <input
+          type="date"
+          aria-label="Date"
+          value={dateText}
+          disabled={disabled}
+          onChange={(event) => {
+            const next = event.target.value;
+            setDateText(next);
+            if (COMPLETE_DATE.test(next) && timeText) commit(next, timeText);
+          }}
+          onBlur={() => {
+            if (!dateText || COMPLETE_DATE.test(dateText)) commit(dateText, timeText);
+          }}
         />
         <button
           type="button"
@@ -146,8 +194,101 @@ function TimeInput({
         >
           Now
         </button>
+        <button
+          type="button"
+          className="secondary-button compact-button"
+          disabled={disabled || (!value && !timeText && !dateText)}
+          onClick={() => {
+            setTimeText("");
+            setDateText("");
+            setTimeError("");
+            if (value) onChange("");
+          }}
+        >
+          Clear
+        </button>
       </div>
       {timeError ? <small className="field-error">{timeError}</small> : null}
+    </>
+  );
+}
+
+/** Feet and inches on screen; saved as total inches. */
+function HeightInput({ inputId, value, disabled, onChange }: { inputId: string; value: string; disabled: boolean; onChange: (inches: string) => void }) {
+  const total = Number(value);
+  const known = value !== "" && Number.isFinite(total);
+  const feet = known ? String(Math.floor(total / 12)) : "";
+  const inches = known ? String(Math.round(total % 12)) : "";
+  const write = (nextFeet: string, nextInches: string) => {
+    if (nextFeet === "" && nextInches === "") return onChange("");
+    const sum = (Number(nextFeet) || 0) * 12 + (Number(nextInches) || 0);
+    onChange(Number.isFinite(sum) && sum > 0 ? String(sum) : "");
+  };
+  return (
+    <div className="ems-weight-row">
+      <label className="ems-unit-input">
+        <input id={inputId} type="number" inputMode="numeric" min={0} max={8} value={feet} disabled={disabled} onChange={(event) => write(event.target.value, inches)} />
+        <span>ft</span>
+      </label>
+      <label className="ems-unit-input">
+        <input type="number" inputMode="numeric" min={0} max={11} aria-label="Height inches" value={inches} disabled={disabled} onChange={(event) => write(feet || "0", event.target.value)} />
+        <span>in</span>
+      </label>
+    </div>
+  );
+}
+
+/** Search button beside County: fills city, state, county, ZIP and country from the street and ZIP (US Census). */
+function AddressLookupButton({ countyKey, context }: { countyKey: string; context: EmsFieldContext }) {
+  const keys = ADDRESS_LOOKUP[countyKey];
+  const { payload, disabled, patch } = context;
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  if (!keys) return null;
+  const street = asText(payload[keys.street]).trim();
+  const zip = asText(payload[keys.zip]).trim();
+  const city = asText(payload[keys.city]).trim();
+  const blockedHome = Boolean(keys.patientHome);
+  const ready = street.length >= 3 && (zip.length >= 5 || city.length >= 2);
+  const run = async () => {
+    setBusy(true);
+    setNote("");
+    try {
+      const found = await lookupEmsAddress({ street, zip, city, state: asText(payload[keys.state]) });
+      if (!found.found) {
+        setNote("No match. Check the street and ZIP.");
+        return;
+      }
+      patch({
+        ...(found.city ? { [keys.city]: found.city } : {}),
+        ...(found.state ? { [keys.state]: found.state } : {}),
+        ...(found.county ? { [countyKey]: found.county } : {}),
+        ...(found.zip ? { [keys.zip]: found.zip } : {}),
+        [keys.country]: "US",
+      });
+    } catch (lookupError) {
+      setNote(lookupError instanceof Error ? lookupError.message : "The lookup did not answer. Fill the fields by hand.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="secondary-button compact-button ems-lookup-button"
+        aria-label="Look up city, state and county from the street and ZIP"
+        title={
+          blockedHome
+            ? "A patient's home address is not sent to the lookup until the vendor agreements (BAAs) are signed. Use Same as Scene, or fill the fields by hand."
+            : "Fill city, state, county and country from the street and ZIP"
+        }
+        disabled={disabled || busy || blockedHome || !ready}
+        onClick={() => void run()}
+      >
+        <Search size={14} aria-hidden="true" />
+      </button>
+      {note ? <small className="field-hint ems-lookup-note">{note}</small> : null}
     </>
   );
 }
@@ -303,11 +444,8 @@ function WeightInput({ inputId, value, disabled, onChange }: { inputId: string; 
   return (
     <div className="ems-weight-row">
       <label className="ems-unit-input">
-        <input id={inputId} type="number" inputMode="decimal" min={0} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
-        <span>kg</span>
-      </label>
-      <label className="ems-unit-input">
         <input
+          id={inputId}
           type="number"
           inputMode="decimal"
           min={0}
@@ -321,6 +459,18 @@ function WeightInput({ inputId, value, disabled, onChange }: { inputId: string; 
         />
         <span>lbs</span>
       </label>
+      <label className="ems-unit-input">
+        <input
+          type="number"
+          inputMode="decimal"
+          min={0}
+          aria-label="Weight in kilograms"
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <span>kg</span>
+      </label>
     </div>
   );
 }
@@ -330,10 +480,13 @@ export function EmsField({
   field,
   context,
   notApplicable = false,
+  agencyRequired = false,
 }: {
   field: EmsFieldDef;
   context: EmsFieldContext;
   notApplicable?: boolean;
+  /** Agency-required (for example a vital box the department marked required). Shows the same red/green dot. */
+  agencyRequired?: boolean;
 }) {
   const { payload, disabled, patch } = context;
   const kind = fieldKind(field);
@@ -343,10 +496,12 @@ export function EmsField({
   const text = asText(value);
   const options = fieldOptions(field);
   const maxLength = fieldMaxLength(field.key);
+  const countryKey = COUNTRY_FOR_STATE[field.key];
   const set = (next: EmsValue) =>
     patch({
       [field.key]: next,
       ...(field.key === "ePatient.15" && !asText(payload["ePatient.16"]) ? { "ePatient.16": "2516009" } : {}),
+      ...(countryKey && next && !asText(payload[countryKey]) ? { [countryKey]: "US" } : {}),
     });
   const className = `ems-field${field.half ? " ems-field-half" : ""}${notApplicable ? " ems-field-na" : ""}`;
 
@@ -410,9 +565,10 @@ export function EmsField({
     );
   } else if (kind === "weight") {
     control = <WeightInput inputId={inputId} value={text} disabled={disabled} onChange={set} />;
+  } else if (kind === "height") {
+    control = <HeightInput inputId={inputId} value={text} disabled={disabled} onChange={set} />;
   } else if (kind === "time") {
-    // Keyed by the saved value so the typed time resets when Now or a reload changes it.
-    control = <TimeInput key={text} inputId={inputId} value={text} disabled={disabled} onChange={set} />;
+    control = <TimeInput inputId={inputId} value={text} disabled={disabled} fallbackDate={chartDate(context.root ?? payload)} onChange={set} />;
   } else if (kind === "date") {
     control = (
       <input
@@ -492,34 +648,7 @@ export function EmsField({
       />
     );
   } else if (kind === "destination") {
-    const destinations = context.lists.destinations ?? [];
-    control = (
-      <NerisFlatSingleOptionSelect
-        inputId={inputId}
-        value={text}
-        options={destinations.map((item) => ({ value: item.label, label: item.label }))}
-        usePortal
-        allowClear
-        disabled={disabled}
-        placeholder="Pick a hospital or type a name"
-        createOption={{ label: "Use this name", onCreate: (typed) => set(typed.trim()) }}
-        onChange={(next) => {
-          const picked = destinations.find((item) => item.label === next);
-          const details = (picked?.details ?? {}) as Record<string, unknown>;
-          const changes: EmsPayload = { [field.key]: next };
-          if (picked) {
-            if (picked.code) changes["eDisposition.02"] = picked.code;
-            changes["eDisposition.03"] = String(details.address ?? "");
-            changes["eDisposition.04"] = String(details.city ?? "");
-            changes["eDisposition.05"] = String(details.state ?? "");
-            changes["eDisposition.06"] = String(details.county ?? "");
-            changes["eDisposition.07"] = String(details.zip ?? "");
-            if (details.type) changes["eDisposition.21"] = String(details.type);
-          }
-          patch(changes);
-        }}
-      />
-    );
+    control = <DestinationInput inputId={inputId} fieldKey={field.key} value={text} context={context} />;
   } else if (kind === "select") {
     const choices = buttonChoices(field, options);
     const dropdown = (
@@ -597,15 +726,28 @@ export function EmsField({
     );
   }
 
+  if (ADDRESS_LOOKUP[field.key]) {
+    control = (
+      <div className="ems-county-row">
+        {control}
+        <AddressLookupButton countyKey={field.key} context={context} />
+      </div>
+    );
+  }
+
   const badFormat = Boolean(field.check) && kind === "text" && !matchesPattern(field.key, text);
-  const filled = text !== "" && kind !== "readonly";
+  const filled = kind !== "readonly" && (asList(value).length > 0 || text.trim() !== "");
+  const timeWarning = kind === "time" && !context.root ? timeWarnings(payload).find((warning) => warning.key === field.key) : undefined;
   return (
     <div className={className}>
       <label htmlFor={inputId} className="ems-field-label">
         {label}
-        {isStateRequired(field.key) && !field.notRequiredWhen?.(payload) ? <span className={`ems-required${filled ? " done" : ""}`} aria-label="required" /> : null}
+        {(agencyRequired || (isStateRequired(field.key) && !field.notRequiredWhen?.(payload))) ? (
+          <span className={`ems-required${filled ? " done" : ""}`} aria-label="required" />
+        ) : null}
       </label>
       {control}
+      {timeWarning ? <small className="field-warning">{timeWarning.message}</small> : null}
       {badFormat ? <small className="field-error">That does not look right.{field.placeholder ? ` Example: ${field.placeholder}` : ""}</small> : null}
       {field.hint ? <small className="field-hint">{field.hint}</small> : null}
     </div>
@@ -755,7 +897,7 @@ export function CrewTable({ context }: { context: EmsFieldContext }) {
               onChange={(name) => pickPerson(row.id, name)}
             />
           </div>
-          <div>
+          <div className="ems-crew-level" title={asText(row["eCrew.02"]) ? optionLabel("eCrew.02", asText(row["eCrew.02"])) : undefined}>
             <label htmlFor={`ems-crew-level-${row.id}`}>Level *</label>
             <NerisFlatSingleOptionSelect
               inputId={`ems-crew-level-${row.id}`}
@@ -798,102 +940,53 @@ export function CrewTable({ context }: { context: EmsFieldContext }) {
       >
         <Plus size={14} aria-hidden="true" /> Add Crew Member
       </button>
+      <NonCrewMembers context={context} />
     </div>
   );
 }
 
-/** eHistory current medications. The name is free text until RxNorm lookup is added (eHistory.12 needs a code). */
-export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
-  const { payload, disabled, patch } = context;
-  const rows = rowsOf(payload, HOME_MEDS_GROUP);
-  const units = fieldOptions({ key: "eHistory.14" });
-  const routes = fieldOptions({ key: "eHistory.15" });
-  const frequencies = fieldOptions({ key: "eHistory.20" });
-  const write = (next: EmsRow[]) => patch({ [HOME_MEDS_GROUP]: next });
-  const update = (id: string, changes: Partial<EmsRow>) =>
-    write(rows.map((row) => (row.id === id ? ({ ...row, ...changes } as EmsRow) : row)));
+const NON_CREW_TYPES = ["Student", "Ride-Along", "Observer", "Other"].map((label) => ({ value: label, label }));
 
+/** Students, ride-alongs and observers: shown on the chart and printout only, never sent in the NEMSIS file. */
+function NonCrewMembers({ context }: { context: EmsFieldContext }) {
+  const { payload, disabled, patch } = context;
+  const rows = rowsOf(payload, NON_CREW_GROUP);
+  const write = (next: EmsRow[]) => patch({ [NON_CREW_GROUP]: next });
+  const update = (id: string, changes: Partial<EmsRow>) => write(rows.map((row) => (row.id === id ? ({ ...row, ...changes } as EmsRow) : row)));
   return (
-    <div className="ems-table-block">
-      {rows.length === 0 ? <p className="field-hint">No home medications listed.</p> : null}
+    <>
       {rows.map((row, index) => (
-        <div key={row.id} className="ems-med-row">
+        <div key={row.id} className="ems-crew-row ems-noncrew-row">
           <div>
-            <label htmlFor={`ems-med-${row.id}`}>Medication {index + 1}</label>
+            <label htmlFor={`ems-noncrew-${row.id}`}>Non Crew Member {index + 1}</label>
             <input
-              id={`ems-med-${row.id}`}
+              id={`ems-noncrew-${row.id}`}
               type="text"
-              value={asText(row["custom.medicationName"])}
+              maxLength={120}
+              value={asText(row["custom.nonCrewName"])}
               disabled={disabled}
               placeholder="Name"
-              onChange={(event) => update(row.id, { "custom.medicationName": event.target.value })}
+              onChange={(event) => update(row.id, { "custom.nonCrewName": event.target.value })}
             />
           </div>
           <div>
-            <label htmlFor={`ems-med-rxnorm-${row.id}`}>RxNorm Code</label>
-            <input
-              id={`ems-med-rxnorm-${row.id}`}
-              type="text"
-              inputMode="numeric"
-              value={asText(row["eHistory.12"])}
-              disabled={disabled}
-              placeholder="Look up at RxNav"
-              onChange={(event) => update(row.id, { "eHistory.12": event.target.value.replace(/[^0-9]/g, "") })}
-            />
-          </div>
-          <div>
-            <label htmlFor={`ems-med-dose-${row.id}`}>Dose</label>
-            <input
-              id={`ems-med-dose-${row.id}`}
-              type="number"
-              value={asText(row["eHistory.13"])}
-              disabled={disabled}
-              onChange={(event) => update(row.id, { "eHistory.13": event.target.value })}
-            />
-          </div>
-          <div>
-            <label htmlFor={`ems-med-unit-${row.id}`}>Unit</label>
+            <label htmlFor={`ems-noncrew-type-${row.id}`}>Type</label>
             <NerisFlatSingleOptionSelect
-              inputId={`ems-med-unit-${row.id}`}
-              value={asText(row["eHistory.14"])}
-              options={units}
+              inputId={`ems-noncrew-type-${row.id}`}
+              value={asText(row["custom.nonCrewType"])}
+              options={NON_CREW_TYPES}
               usePortal
               allowClear
               disabled={disabled}
-              placeholder="Unit"
-              onChange={(code) => update(row.id, { "eHistory.14": code })}
+              placeholder="Student, ride-along..."
+              onChange={(next) => update(row.id, { "custom.nonCrewType": next })}
             />
           </div>
-          <div>
-            <label htmlFor={`ems-med-route-${row.id}`}>Route</label>
-            <NerisFlatSingleOptionSelect
-              inputId={`ems-med-route-${row.id}`}
-              value={asText(row["eHistory.15"])}
-              options={routes}
-              usePortal
-              allowClear
-              disabled={disabled}
-              placeholder="Route"
-              onChange={(code) => update(row.id, { "eHistory.15": code })}
-            />
-          </div>
-          <div>
-            <label htmlFor={`ems-med-frequency-${row.id}`}>Frequency</label>
-            <NerisFlatSingleOptionSelect
-              inputId={`ems-med-frequency-${row.id}`}
-              value={asText(row["eHistory.20"])}
-              options={frequencies}
-              usePortal
-              allowClear
-              disabled={disabled}
-              placeholder="Frequency"
-              onChange={(code) => update(row.id, { "eHistory.20": code })}
-            />
-          </div>
+          <p className="field-hint">Chart and printout only. Not sent to the state.</p>
           <button
             type="button"
             className="secondary-button compact-button ems-row-remove"
-            aria-label={`Remove medication ${index + 1}`}
+            aria-label={`Remove non crew member ${index + 1}`}
             disabled={disabled}
             onClick={() => write(rows.filter((entry) => entry.id !== row.id))}
           >
@@ -905,10 +998,277 @@ export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
         type="button"
         className="secondary-button compact-button maintenance-icon-button"
         disabled={disabled}
-        onClick={() => write([...rows, { id: newRowId(), "custom.medicationName": "", "eHistory.12": "", "eHistory.13": "", "eHistory.14": "", "eHistory.15": "", "eHistory.20": "" }])}
+        onClick={() => write([...rows, { id: newRowId(), "custom.nonCrewName": "", "custom.nonCrewType": "" }])}
       >
-        <Plus size={14} aria-hidden="true" /> Add Medication
+        <Plus size={14} aria-hidden="true" /> Non Crew Member
       </button>
+    </>
+  );
+}
+
+/** Destination pick list: fills the hospital code and address. Clear must wipe those too, or Illinois still sees Hospital-ED with no code. */
+function DestinationInput({
+  inputId,
+  fieldKey,
+  value,
+  context,
+}: {
+  inputId: string;
+  fieldKey: string;
+  value: string;
+  context: EmsFieldContext;
+}) {
+  const { disabled, lists, payload, patch } = context;
+  const destinations = useMemo(() => lists.destinations ?? [], [lists.destinations]);
+  const code = asText(payload["eDisposition.02"]);
+
+  const matchDestination = useCallback(
+    (label: string) => {
+      const needle = label.trim().toLowerCase();
+      return destinations.find((item) => item.label.trim().toLowerCase() === needle);
+    },
+    [destinations],
+  );
+
+  const applyDestination = useCallback(
+    (next: string) => {
+      const picked = matchDestination(next);
+      const details = (picked?.details ?? {}) as Record<string, unknown>;
+      if (!next) {
+        // Clear selection: wipe the hospital code, address and type so the Illinois hospital-code rule stops firing.
+        patch({
+          [fieldKey]: "",
+          "eDisposition.02": "",
+          "eDisposition.03": "",
+          "eDisposition.04": "",
+          "eDisposition.05": "",
+          "eDisposition.06": "",
+          "eDisposition.07": "",
+          "eDisposition.21": "",
+        });
+        return;
+      }
+      if (!picked) {
+        patch({ [fieldKey]: next, "eDisposition.02": "" });
+        return;
+      }
+      const nextCode = String(picked.code ?? "").trim().replace(/^'+/, "");
+      patch({
+        [fieldKey]: picked.label,
+        "eDisposition.02": nextCode,
+        "eDisposition.03": String(details.address ?? ""),
+        "eDisposition.04": String(details.city ?? ""),
+        "eDisposition.05": String(details.state ?? ""),
+        "eDisposition.06": String(details.county ?? ""),
+        "eDisposition.07": String(details.zip ?? ""),
+        ...(details.type ? { "eDisposition.21": String(details.type) } : {}),
+      });
+    },
+    [matchDestination, fieldKey, patch],
+  );
+
+  // If Settings later gains an IDPH code for the hospital already on this chart, pull it in without forcing Clear + re-pick.
+  useEffect(() => {
+    if (!value || disabled) return;
+    const picked = matchDestination(value);
+    const nextCode = String(picked?.code ?? "").trim().replace(/^'+/, "");
+    if (!nextCode || nextCode === code) return;
+    patch({ "eDisposition.02": nextCode });
+  }, [value, code, matchDestination, disabled, patch]);
+
+  const hospitalType = asText(payload["eDisposition.21"]);
+  const needsCode = hospitalType === "4221003" || hospitalType === "4221005";
+
+  return (
+    <div className="ems-destination-input">
+      <NerisFlatSingleOptionSelect
+        inputId={inputId}
+        value={value}
+        options={destinations.map((item) => ({
+          value: item.label,
+          label: item.code ? `${item.label} (${item.code})` : `${item.label} (no IDPH code)`,
+        }))}
+        usePortal
+        allowClear
+        disabled={disabled}
+        placeholder="Pick a hospital or type a name"
+        createOption={{ label: "Use this name", onCreate: (typed) => applyDestination(typed.trim()) }}
+        onChange={applyDestination}
+      />
+      {needsCode && !code ? (
+        <small className="field-error">
+          Illinois needs an IDPH Destination Code for this Type of Destination. Pick a hospital that shows a code, or add the code in EMS Settings → Pick Lists → Destinations.
+        </small>
+      ) : code ? (
+        <small className="field-hint">IDPH Destination Code on this chart: {code}</small>
+      ) : null}
+    </div>
+  );
+}
+
+/** NEMSIS pertinent negative: Current Medications — None Reported (Illinois requires a value or PN when patient contact is made). */
+const HOME_MED_NONE_REPORTED = "8801015";
+
+const emptyHomeMed = (): EmsRow => ({
+  id: newRowId(),
+  "custom.medicationName": "",
+  "eHistory.12": "",
+  "eHistory.13": "",
+  "eHistory.14": "",
+  "eHistory.15": "",
+  "eHistory.20": "",
+});
+
+/** Patient home medications. Pick from EMS Settings > Pick Lists > Medications (fills RxNorm), or mark None Reported. */
+export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
+  const { payload, disabled, patch, lists } = context;
+  const rows = rowsOf(payload, HOME_MEDS_GROUP);
+  const catalog = lists.medications ?? [];
+  const units = fieldOptions({ key: "eHistory.14" });
+  const routes = fieldOptions({ key: "eHistory.15" });
+  const frequencies = fieldOptions({ key: "eHistory.20" });
+  const write = (next: EmsRow[]) => patch({ [HOME_MEDS_GROUP]: next });
+  const update = (id: string, changes: Partial<EmsRow>) =>
+    write(rows.map((row) => (row.id === id ? ({ ...row, ...changes } as EmsRow) : row)));
+  const noneReported = rows.length === 1 && asText(rows[0]["eHistory.12"]) === HOME_MED_NONE_REPORTED;
+
+  const setNoneReported = () => {
+    if (noneReported) {
+      write([]);
+      return;
+    }
+    write([{ ...emptyHomeMed(), "eHistory.12": HOME_MED_NONE_REPORTED, "custom.medicationName": "None Reported" }]);
+  };
+
+  const addMedication = () => {
+    write(noneReported ? [emptyHomeMed()] : [...rows, emptyHomeMed()]);
+  };
+
+  return (
+    <div className="ems-table-block">
+      {noneReported ? (
+        <p className="field-hint">None Reported — the NEMSIS file will say the patient has no current medications.</p>
+      ) : rows.length === 0 ? (
+        <p className="field-hint">
+          No home medications listed. Pick from the department list (EMS Settings → Pick Lists → Medications), or choose None Reported when the patient takes none.
+        </p>
+      ) : null}
+      {noneReported
+        ? null
+        : rows.map((row, index) => (
+            <div key={row.id} className="ems-med-row">
+              <div>
+                <label htmlFor={`ems-med-${row.id}`}>Medication {index + 1}</label>
+                <NerisFlatSingleOptionSelect
+                  inputId={`ems-med-${row.id}`}
+                  value={asText(row["custom.medicationName"])}
+                  options={catalog.map((item) => ({
+                    value: item.label,
+                    label: item.code ? `${item.label} (${item.code})` : item.label,
+                  }))}
+                  usePortal
+                  allowClear
+                  disabled={disabled}
+                  placeholder={catalog.length ? "Pick from the list or type a name" : "Type the medication name"}
+                  createOption={{
+                    label: "Use this name",
+                    onCreate: (typed) => update(row.id, { "custom.medicationName": typed.trim() }),
+                  }}
+                  onChange={(next) => {
+                    const picked = catalog.find((item) => item.label === next);
+                    update(row.id, {
+                      "custom.medicationName": next,
+                      ...(picked?.code ? { "eHistory.12": picked.code.replace(/[^0-9]/g, "") } : {}),
+                    });
+                  }}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-rxnorm-${row.id}`}>RxNorm Code</label>
+                <input
+                  id={`ems-med-rxnorm-${row.id}`}
+                  type="text"
+                  inputMode="numeric"
+                  value={asText(row["eHistory.12"])}
+                  disabled={disabled}
+                  placeholder="Filled from the list, or type a code"
+                  onChange={(event) => update(row.id, { "eHistory.12": event.target.value.replace(/[^0-9]/g, "") })}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-dose-${row.id}`}>Dose</label>
+                <input
+                  id={`ems-med-dose-${row.id}`}
+                  type="number"
+                  value={asText(row["eHistory.13"])}
+                  disabled={disabled}
+                  onChange={(event) => update(row.id, { "eHistory.13": event.target.value })}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-unit-${row.id}`}>Unit</label>
+                <NerisFlatSingleOptionSelect
+                  inputId={`ems-med-unit-${row.id}`}
+                  value={asText(row["eHistory.14"])}
+                  options={units}
+                  usePortal
+                  allowClear
+                  disabled={disabled}
+                  placeholder="Unit"
+                  onChange={(code) => update(row.id, { "eHistory.14": code })}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-route-${row.id}`}>Route</label>
+                <NerisFlatSingleOptionSelect
+                  inputId={`ems-med-route-${row.id}`}
+                  value={asText(row["eHistory.15"])}
+                  options={routes}
+                  usePortal
+                  allowClear
+                  disabled={disabled}
+                  placeholder="Route"
+                  onChange={(code) => update(row.id, { "eHistory.15": code })}
+                />
+              </div>
+              <div>
+                <label htmlFor={`ems-med-frequency-${row.id}`}>Frequency</label>
+                <NerisFlatSingleOptionSelect
+                  inputId={`ems-med-frequency-${row.id}`}
+                  value={asText(row["eHistory.20"])}
+                  options={frequencies}
+                  usePortal
+                  allowClear
+                  disabled={disabled}
+                  placeholder="Frequency"
+                  onChange={(code) => update(row.id, { "eHistory.20": code })}
+                />
+              </div>
+              <button
+                type="button"
+                className="secondary-button compact-button ems-row-remove"
+                aria-label={`Remove medication ${index + 1}`}
+                disabled={disabled}
+                onClick={() => write(rows.filter((entry) => entry.id !== row.id))}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+      <div className="ems-home-med-actions">
+        <button
+          type="button"
+          className={`secondary-button compact-button${noneReported ? " ems-toggle-pill on" : ""}`}
+          disabled={disabled}
+          aria-pressed={noneReported}
+          onClick={setNoneReported}
+        >
+          None Reported
+        </button>
+        <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={disabled} onClick={addMedication}>
+          <Plus size={14} aria-hidden="true" /> Add Medication
+        </button>
+      </div>
     </div>
   );
 }

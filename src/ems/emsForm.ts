@@ -5,6 +5,7 @@
 import type { EmsPayload, EmsRow, EmsValue } from "../api/ems";
 import { NEMSIS_ELEMENTS, type NemsisElement, type NemsisOption } from "./nemsisElements.generated";
 import { XSD_ELEMENTS } from "./nemsisElementsXsd.generated";
+import { ALL_COUNTY_OPTIONS } from "./counties.generated";
 
 export type EmsFieldKind =
   | "text"
@@ -20,6 +21,8 @@ export type EmsFieldKind =
   | "agency"
   | "readonly"
   | "weight"
+  /** Feet and inches, stored as total inches (custom field, not in the NEMSIS file). */
+  | "height"
   | "crew"
   /** A repeating element with no code list (email addresses, ICD-10 codes): type one, press Add. */
   | "list"
@@ -131,7 +134,7 @@ export type EmsCustomPanel =
   | "medications"
   | "procedures"
   | "timeline"
-  | "exam"
+  | "assessments"
   | "narrative"
   | "cincinnati"
   | "race"
@@ -139,8 +142,7 @@ export type EmsCustomPanel =
   | "missing"
   | "nemsis"
   | "status"
-  | "comments"
-  | "print";
+  | "comments";
 
 export interface EmsGroup {
   id: string;
@@ -152,8 +154,6 @@ export interface EmsGroup {
   custom?: EmsCustomPanel;
   /** A repeating NEMSIS group shown as cards with Add / Remove. */
   rowGroup?: EmsRowGroup;
-  /** For custom "exam": the findings element, and its location element when NEMSIS has one. */
-  exam?: { key: string; locationKey?: string; options?: NemsisOption[] };
   /** The group counts as one required item until this row group has a row. */
   requiredRowsKey?: string;
   /** A summary card above the fields. */
@@ -183,8 +183,21 @@ export const VITALS_GROUP = "eVitals.VitalGroup";
 export const MEDICATIONS_GROUP = "eMedications.MedicationGroup";
 export const PROCEDURES_GROUP = "eProcedures.ProcedureGroup";
 export const SIGNATURE_GROUP = "eOther.SignatureGroup";
-/** Exam regions the crew marked Not Assessed (list of finding element keys). */
-export const EXAM_NOT_ASSESSED = "custom.examNotAssessed";
+/** One row per assessment (time + findings). Regions the crew did not touch are Not Assessed and are not sent. */
+export const ASSESSMENT_GROUP = "eExam.AssessmentGroup";
+/**
+ * Exam groups inside an assessment. Before 2026-12-14 the chart kept one flat assessment (eExam.03 to eExam.25 at the top level);
+ * migrateFlatExam moves those values into the first row of ASSESSMENT_GROUP.
+ */
+const FLAT_EXAM_KEYS = ["eExam.03", "eExam.04", "eExam.05", "eExam.06", "eExam.07", "eExam.09", "eExam.12", "eExam.19", "eExam.20"];
+const FLAT_EXAM_SUBGROUPS: Record<string, [string, string]> = {
+  "eExam.AbdomenGroup": ["eExam.10", "eExam.11"],
+  "eExam.SpineGroup": ["eExam.13", "eExam.14"],
+  "eExam.ExtremityGroup": ["eExam.15", "eExam.16"],
+  "eExam.EyeGroup": ["eExam.17", "eExam.18"],
+  "eExam.LungGroup": ["eExam.22", "eExam.23"],
+  "eExam.ChestGroup": ["eExam.24", "eExam.25"],
+};
 
 const YES = "9923003";
 const has = (payload: EmsPayload, key: string, code: string) => {
@@ -220,12 +233,33 @@ export const FILE_COMPANIONS: Record<string, { type?: string; name?: string }> =
 /** Largest file kept in a chart. The payload is limited to about 1.5 MB in total. */
 export const MAX_FILE_BYTES = 250_000;
 
+/** Moves the old flat exam (one assessment at the top level of the chart) into the first assessment row. Same object when nothing moves. */
+export function migrateFlatExam(payload: EmsPayload): EmsPayload {
+  if (Array.isArray(payload[ASSESSMENT_GROUP])) return payload;
+  const filled = (key: string) => asList(payload[key]).length > 0 || asText(payload[key]).trim() !== "";
+  const flatKeys = [...FLAT_EXAM_KEYS, ...Object.values(FLAT_EXAM_SUBGROUPS).flat()];
+  if (!flatKeys.some(filled)) return payload;
+  const row: EmsRow = { id: "legacy1" } as EmsRow;
+  for (const key of FLAT_EXAM_KEYS) if (filled(key)) row[key] = payload[key] as EmsValue;
+  for (const [group, [locationKey, findingsKey]] of Object.entries(FLAT_EXAM_SUBGROUPS)) {
+    if (!filled(locationKey) && !filled(findingsKey)) continue;
+    const entry: EmsPayload = {};
+    if (filled(locationKey)) entry[locationKey] = payload[locationKey];
+    if (filled(findingsKey)) entry[findingsKey] = payload[findingsKey];
+    row[group] = [entry] as unknown as EmsValue;
+  }
+  const next = { ...payload, [ASSESSMENT_GROUP]: [row] } as EmsPayload;
+  for (const key of flatKeys) delete next[key];
+  delete next["custom.examNotAssessed"];
+  return next;
+}
+
 /**
  * Groups that used to be single-valued keep their old fields flat on the chart. Moves those values into the first row (one row per
  * entry for the split field) so the chart shows them on the cards. Returns the same object when nothing needs to move.
  */
 export function migrateFlatRows(payload: EmsPayload): EmsPayload {
-  let next = payload;
+  let next = migrateFlatExam(payload);
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
       const def = group.rowGroup;
@@ -256,7 +290,13 @@ const YES_NO: NemsisOption[] = [
 ];
 const choices = (labels: string[]): NemsisOption[] => labels.map((label) => ({ value: label, label }));
 const yesTo = (key: string) => (payload: EmsPayload) => asText(payload[key]) === "9923003";
-const notMale = (payload: EmsPayload) => asText(payload["ePatient.13"]) !== "9906003";
+const notMale = (payload: EmsPayload) => asText(payload["ePatient.25"]) !== "9919003";
+/** Work-Related Illness/Injury uses the Yes/No/Unknown list, where Yes is 9922005. */
+const WORK_RELATED_YES = "9922005";
+export const HEIGHT_KEY = "custom.heightInches";
+/** Students and ride-alongs: on the chart and the printout only, never in the NEMSIS file. */
+export const NON_CREW_GROUP = "custom.nonCrewGroup";
+export const LOADED_MILES_KEY = "custom.loadedMiles";
 
 /** Groups the crew marked Unable to Obtain (patient unconscious, refused, etc.). */
 export const UTO_KEY = "custom.unableToObtain";
@@ -303,17 +343,29 @@ export const STATE_OPTIONS: NemsisOption[] = [
   { value: "55", label: "Wisconsin" },
 ];
 
+/** Nearby counties first, then every county in the six states (so an address lookup can always show its county). */
+const NEARBY_COUNTIES = ["17091", "17075", "17197", "17063", "17053", "17105", "17031", "18089", "18111"];
 export const COUNTY_OPTIONS: NemsisOption[] = [
-  { value: "17091", label: "Kankakee County, IL" },
-  { value: "17075", label: "Iroquois County, IL" },
-  { value: "17197", label: "Will County, IL" },
-  { value: "17063", label: "Grundy County, IL" },
-  { value: "17053", label: "Ford County, IL" },
-  { value: "17105", label: "Livingston County, IL" },
-  { value: "17031", label: "Cook County, IL" },
-  { value: "18089", label: "Lake County, IN" },
-  { value: "18111", label: "Newton County, IN" },
+  ...NEARBY_COUNTIES.flatMap((code) => ALL_COUNTY_OPTIONS.filter((option) => option.value === code)),
+  ...ALL_COUNTY_OPTIONS.filter((option) => !NEARBY_COUNTIES.includes(option.value)),
 ];
+
+/** State element -> the Country element beside it; picking a state fills the country (US) when it is blank. */
+export const COUNTRY_FOR_STATE: Record<string, string> = {
+  "eScene.18": "eScene.22",
+  "ePatient.08": "ePatient.10",
+  "eDisposition.05": "eDisposition.08",
+  "ePayment.14": "ePayment.16",
+  "ePayment.28": "ePayment.30",
+  "ePayment.36": "ePayment.38",
+};
+
+/** Address groups the County search button can fill from street + ZIP: street, ZIP, city, state, county, country keys. */
+export const ADDRESS_LOOKUP: Record<string, { street: string; zip: string; city: string; state: string; country: string; patientHome?: boolean }> = {
+  "eScene.21": { street: "eScene.15", zip: "eScene.19", city: "eScene.17", state: "eScene.18", country: "eScene.22" },
+  "ePatient.07": { street: "ePatient.05", zip: "ePatient.09", city: "ePatient.06", state: "ePatient.08", country: "ePatient.10", patientHome: true },
+  "eDisposition.06": { street: "eDisposition.03", zip: "eDisposition.07", city: "eDisposition.04", state: "eDisposition.05", country: "eDisposition.08" },
+};
 
 /** ICD-10-CM place-of-occurrence codes (Y92) crews pick most. The full list comes with the NEMSIS export work. */
 export const LOCATION_TYPE_OPTIONS: NemsisOption[] = [
@@ -544,7 +596,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eScene.10", label: "Incident Facility Code", half: true },
           { key: "eScene.13", label: "Incident Facility or Location Name", half: true },
           { key: "eScene.05", label: "Initial Responder Arrived on Scene" },
-          { key: "eScene.06", label: "Number of Patients at Scene" },
+          { key: "eScene.06", label: "Number of Patients at Scene", quick: ["2707005", "2707001", "2707003"] },
           { key: "eScene.07", label: "Mass Casualty" },
           { key: "eScene.08", label: "MCI Triage Classification", applies: (payload) => has(payload, "eScene.07", YES) },
         ],
@@ -597,6 +649,13 @@ export const EMS_SECTIONS: EmsSection[] = [
         notApplicableMessage: "No destination required for this disposition. To enter one, choose a transport disposition.",
         fields: [
           { key: "eDisposition.01", label: "Destination", kind: "destination" },
+          {
+            key: "eDisposition.02",
+            label: "Destination Code (IDPH)",
+            kind: "text",
+            half: true,
+            hint: "Filled from EMS Settings → Pick Lists → Destinations when you pick a hospital. Illinois needs this when Type of Destination is a hospital.",
+          },
           { key: "eDisposition.03", label: "Street Address" },
           { key: "eDisposition.04", label: "City", kind: "text", half: true },
           { key: "eDisposition.05", label: "State", options: STATE_OPTIONS, half: true },
@@ -664,6 +723,12 @@ export const EMS_SECTIONS: EmsSection[] = [
         applies: transportedByUnit,
         notApplicableMessage: "Mileage is only needed when this unit transports.",
         fields: [
+          {
+            key: LOADED_MILES_KEY,
+            label: "Loaded Miles",
+            kind: "number",
+            hint: "Driving distance from the scene to the destination, filled in from the map when both addresses are known. Change it if the route was different.",
+          },
           { key: "eResponse.19", label: "Odometer at Start (Beginning)", kind: "number", half: true },
           { key: "eResponse.20", label: "Odometer at Scene", kind: "number", half: true },
           { key: "eResponse.21", label: "Odometer at Destination", kind: "number", half: true },
@@ -693,8 +758,15 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "ePatient.15", label: "Age", kind: "number", half: true },
           { key: "ePatient.16", label: "Age Units", half: true, dropdown: true, defaultValue: "2516009" },
           { key: "ePatient.25", label: "Sex" },
-          { key: "ePatient.13", label: "Gender" },
-          { key: "eExam.01", label: "Weight", kind: "weight" },
+          {
+            key: "ePatient.13",
+            label: "Gender",
+            quick: ["9906001", "9906003", "9906005", "9906011"],
+            quickLabels: { "9906001": "Female", "9906003": "Male", "9906005": "Unknown", "9906011": "Other" },
+            hint: "Illinois still requires Gender when patient contact is made.",
+          },
+          { key: "eExam.01", label: "Weight", kind: "weight", half: true },
+          { key: HEIGHT_KEY, label: "Height", kind: "height", half: true },
           { key: "ePatient.14", label: "Race", kind: "multi" },
           { key: "ePatient.24", label: "Preferred Language", kind: "multi" },
           { key: "ePatient.01", label: "EMS Patient ID", hint: "Your agency's own patient or MRN number, if you use one." },
@@ -710,12 +782,12 @@ export const EMS_SECTIONS: EmsSection[] = [
         icon: "contact",
         summary: "copySceneAddress",
         fields: [
-          { key: "ePatient.10", label: "Country", kind: "text" },
           { key: "ePatient.05", label: "Address" },
           { key: "ePatient.06", label: "City", kind: "text", half: true },
           { key: "ePatient.08", label: "State", options: STATE_OPTIONS, half: true },
           { key: "ePatient.09", label: "ZIP", half: true },
           { key: "ePatient.07", label: "County", options: COUNTY_OPTIONS, half: true },
+          { key: "ePatient.10", label: "Country", kind: "text", half: true, placeholder: "US" },
           { key: "ePatient.11", label: "Home Census Tract", placeholder: "17091010100", check: true },
           { key: "ePatient.18", label: "Phone Number", kind: "text", placeholder: "815-555-0100" },
           { key: "ePatient.19", label: "Email Addresses", placeholder: "name@example.com", check: true },
@@ -887,23 +959,10 @@ export const EMS_SECTIONS: EmsSection[] = [
   {
     id: "assessments",
     label: "Assessments",
-    helper: "Head to toe. Tap Normal or Not Assessed, or pick the findings.",
+    helper: "Add an assessment for each exam. Quick Ax fills a normal exam in a few taps; open any row to pick findings.",
     groups: [
-      { id: "examTime", label: "Assessment", icon: "exam", fields: [{ key: "eExam.03", label: "Time of Assessment" }, { key: "eExam.02", label: "Length-Based Tape (Pediatric)" }] },
-      { id: "skin", label: "Skin", icon: "exam", custom: "exam", exam: { key: "eExam.04" } },
-      { id: "head", label: "Head", icon: "exam", custom: "exam", exam: { key: "eExam.05" } },
-      { id: "face", label: "Face", icon: "exam", custom: "exam", exam: { key: "eExam.06" } },
-      { id: "eyes", label: "Eyes", icon: "exam", custom: "exam", exam: { key: "eExam.18", locationKey: "eExam.17" } },
-      { id: "neck", label: "Neck", icon: "exam", custom: "exam", exam: { key: "eExam.07" } },
-      { id: "lungs", label: "Lungs", icon: "exam", custom: "exam", exam: { key: "eExam.23", locationKey: "eExam.22" } },
-      { id: "chest", label: "Chest", icon: "exam", custom: "exam", exam: { key: "eExam.25", locationKey: "eExam.24" } },
-      { id: "heart", label: "Heart", icon: "exam", custom: "exam", exam: { key: "eExam.09" } },
-      { id: "abdomen", label: "Abdomen", icon: "exam", custom: "exam", exam: { key: "eExam.11", locationKey: "eExam.10" } },
-      { id: "pelvis", label: "Pelvis / GU", icon: "exam", custom: "exam", exam: { key: "eExam.12" } },
-      { id: "back", label: "Back / Spine", icon: "exam", custom: "exam", exam: { key: "eExam.14", locationKey: "eExam.13" } },
-      { id: "extremities", label: "Extremities", icon: "exam", custom: "exam", exam: { key: "eExam.16", locationKey: "eExam.15" } },
-      { id: "mental", label: "Mental Status", icon: "exam", custom: "exam", exam: { key: "eExam.19" } },
-      { id: "neuro", label: "Neurological", icon: "exam", custom: "exam", exam: { key: "eExam.20" } },
+      { id: "assessmentList", label: "Assessments", icon: "exam", custom: "assessments" },
+      { id: "examTape", label: "Length-Based Tape (Pediatric)", icon: "exam", fields: [{ key: "eExam.02", label: "Length-Based Tape (Pediatric)", hint: "Once per chart (NEMSIS eExam.02). Not repeated on each assessment." }] },
     ],
   },
   {
@@ -917,7 +976,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         icon: "complaint",
         fields: [
           { key: "eSituation.04", label: "Chief Complaint (Patient's Words)" },
-          { key: "eSituation.03", label: "Complaint Type" },
+          { key: "eSituation.03", label: "Complaint Type", defaultValue: "2803001" },
           { key: "eSituation.05", label: "Duration", kind: "number", half: true },
           { key: "eSituation.06", label: "Duration Units", half: true },
           { key: "eSituation.07", label: "Anatomic Location" },
@@ -936,10 +995,31 @@ export const EMS_SECTIONS: EmsSection[] = [
         fields: [
           { key: "eSituation.11", label: "Primary Impression", kind: "select", options: IMPRESSION_OPTIONS },
           { key: "eSituation.12", label: "Secondary Impressions", kind: "multi", options: IMPRESSION_OPTIONS },
-          { key: "eSituation.13", label: "Initial Patient Acuity" },
+          {
+            key: "eSituation.13",
+            label: "Initial Patient Acuity",
+            quick: ["2813001", "2813003", "2813005", "2813009"],
+            quickLabels: { "2813001": "Critical", "2813003": "Emergent", "2813005": "Lower Acuity", "2813009": "Non-Acute" },
+          },
           { key: "eSituation.14", label: "Work-Related" },
-          { key: "eSituation.15", label: "Patient's Occupational Industry", applies: (payload) => has(payload, "eSituation.14", YES) },
-          { key: "eSituation.16", label: "Patient's Occupation", applies: (payload) => has(payload, "eSituation.14", YES) },
+          { key: "eSituation.15", label: "Patient's Occupational Industry", applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES) },
+          { key: "eSituation.16", label: "Patient's Occupation", applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES) },
+          {
+            key: "custom.supervisorName",
+            label: "Supervisor Name",
+            kind: "text",
+            half: true,
+            applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES),
+            hint: "Chart and printout only. Not sent to the state.",
+          },
+          {
+            key: "custom.supervisorPhone",
+            label: "Supervisor Phone Number",
+            kind: "text",
+            half: true,
+            applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES),
+            hint: "Chart and printout only. Not sent to the state.",
+          },
         ],
       },
       {
@@ -1300,12 +1380,12 @@ export const EMS_SECTIONS: EmsSection[] = [
     id: "signatures",
     label: "Signatures",
     helper: "Add each signature the call needs. If a person can't sign, choose the reason instead.",
-    groups: [{ id: "signatureList", label: "Signatures", icon: "signature", custom: "signatures", requiredRowsKey: SIGNATURE_GROUP }],
+    groups: [{ id: "signatureList", label: "Signatures", icon: "signature", custom: "signatures" }],
   },
   {
     id: "review",
     label: "Review",
-    helper: "Check what's missing, send the report for review, and print.",
+    helper: "Check what's missing and the NEMSIS file, then Lock the chart from the top bar.",
     groups: [
       { id: "missing", label: "Missing Required Fields", icon: "checklist", custom: "missing" },
       { id: "nemsis", label: "NEMSIS File Check", icon: "checklist", custom: "nemsis" },
@@ -1316,7 +1396,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         label: "Report Details",
         icon: "status",
         fields: [
-          { key: "eOther.08", label: "Crew Member Completing This Report", kind: "crew" },
+          { key: "eOther.08", label: "Crew Member Completing This Report", kind: "readonly", hint: "Filled in with whoever clicks Lock. It cannot be changed." },
           { key: "eOther.01", label: "Review Requested" },
         ],
       },
@@ -1337,10 +1417,14 @@ export const EMS_SECTIONS: EmsSection[] = [
           ],
         },
       },
-      { id: "print", label: "Print", icon: "print", custom: "print" },
     ],
   },
 ];
+
+/** Billing answers crews do not know (Primary Method of Payment, CMS Service Level); departments can change the list. */
+export const DEFAULT_ADMIN_ONLY_FIELDS = ["ePayment.01", "ePayment.50"];
+/** Filled by the server when the chart is locked, so they never block Lock. */
+export const LOCK_FILLED_KEYS = ["eOther.08"];
 
 export function nemsisElement(key: string): NemsisElement | undefined {
   return NEMSIS_ELEMENTS[key] ?? XSD_ELEMENTS[key];
@@ -1459,7 +1543,7 @@ export function fieldApplies(group: EmsGroup, field: EmsFieldDef, payload: EmsPa
   return !field.applies || field.applies(payload);
 }
 
-function stampSeconds(value: EmsValue | undefined): number | null {
+export function stampSeconds(value: EmsValue | undefined): number | null {
   const match = asText(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
   if (!match) return null;
   const [, year, month, day, hours, minutes, seconds] = match.map(Number);

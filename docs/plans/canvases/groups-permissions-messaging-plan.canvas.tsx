@@ -129,19 +129,19 @@ const stages: StageDef[] = [
     id: "messaging", name: "Messaging and release",
     summary: "Full group conversations in the Messaging menu, then the staging check list and the production order.",
     steps: [
-      { n: "10", title: "Group conversations", status: "Next",
+      { n: "10", title: "Group conversations", status: "Done",
         problem: "Messaging > View/Create Messages are placeholders.",
         why: "Members need to message a whole group, and everyone sees the replies.",
-        fix: "Migration 20261206100000_add_conversations (Conversation, ConversationGroup, ConversationParticipant, ConversationMessage). Group conversations follow live membership. Routes in server/modules/messages.mjs; picking groups needs messages.send.group (default subadmin); anyone can message individual people. Inbox + thread page, New Message dialog, unread counts in the menu and the dashboard Unread Messages widget, 30 s refresh. Each message calls notifyEvent('message.new').",
-        files: ["prisma/schema.prisma + migration", "server/modules/messages.mjs + test (new)", "src/pages/messaging/MessagesPage.tsx, NewMessageDialog.tsx (new)", "src/appData.ts (isBuilt)", "dashboard Unread Messages widget"],
+        fix: "Built Dec 11 (waiting for staging migration + click check). Migration renamed 20261211180000_add_conversations so it sorts after the Dec 9-11 migrations; same approved tables, additive only. A conversation goes to groups OR people (not both): group conversations = live group members + the starter (participant rows are read markers only); people conversations = participant rows. Routes /api/messages/* check page.viewMessages.view / page.createMessage.view in the route; messages.send.group (new key, subadmin) gates picking groups. message.new is live and goes only to conversation members (sender excluded), link /messaging/view-messages?conversation=<id>. Unread badge on View Messages + 'Unread Messages' dashboard widget (add it from the widget list) share one 30 s poll. Original plan: Migration 20261206100000_add_conversations (Conversation, ConversationGroup, ConversationParticipant, ConversationMessage). Group conversations follow live membership. Routes in server/modules/messages.mjs; picking groups needs messages.send.group (default subadmin); anyone can message individual people. Inbox + thread page, New Message dialog, unread counts in the menu and the dashboard Unread Messages widget, 30 s refresh. Each message calls notifyEvent('message.new').",
+        files: ["prisma/schema.prisma + migrations/20261211180000_add_conversations", "server/modules/messages.mjs + messages.test.mjs (new)", "server/auth/accessCatalog.mjs (messages.send.group), server/notifications/events.mjs (message.new live)", "src/pages/messaging/MessagesPage.tsx, NewMessageDialog.tsx, useUnreadMessages.ts, UnreadMessagesBadge.tsx, messagingUtils.ts (new)", "src/api/messages.ts (new), src/App.tsx (routes + badge), src/appData.ts (isBuilt)", "dashboard 'messages' widget (dashboard.mjs, widgetCatalog.ts, DashboardWidgets.tsx)"],
         who: "Agent.",
         agent: "Grok or Sonnet",
         done: "A subadmin starts a Maintenance group conversation, Tim replies, every member sees both." },
-      { n: "11", title: "Release",
+      { n: "11", title: "Release", status: "Next",
         problem: "Five migrations and two vendors must reach production in the right order.",
         why: "A wrong order breaks sign-in pages or texts real members by accident.",
-        fix: "Full staging click check. Production order: Neon backup → 5 migrations → env vars with MESSAGING_MODE=log → merge → switch a department to live after one test text. Update data_model.md, system_architecture.md, integrations.md, handoff.",
-        files: ["docs/data_model.md", "docs/system_architecture.md", "docs/integrations.md", "handoff notes"],
+        fix: "Started Dec 14: checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (use with RELEASE_CHECKLIST.md). C smoke passed; D conversations on production Neon; E: production Render has MESSAGING_MODE=log only — no RESEND_API_KEY, EMAIL_FROM, or TWILIO_* vars on production yet (A2P does not set them; copy from staging before G). F: merge staging → main with operator yes, then production smoke in log mode. G later: add Resend/Twilio vars, then optional one live department. Also apply any other pending staging migrations (e.g. 20261214180000_add_custom_fields_and_ems_qm) on production before that code is live.",
+        files: ["docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (new)", "docs/data_model.md", "docs/system_architecture.md", "docs/integrations.md", "handoff notes", "docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx"],
         who: "Agent and operator.",
         agent: "Auto",
         done: "Production runs the features with at least one department live." },
@@ -183,8 +183,8 @@ const tables: string[][] = [
   ["20261202100000_add_personnel_details", "PersonnelDetails", "Stage 1"],
   ["20261203100000_add_groups_access", "Group, GroupMember, AccessGrant", "Stage 2"],
   ["20261207220000_add_notifications", "NotificationRule, NotificationRuleTarget, NotificationPreference, NotificationSettings, Notification, OutboundMessage", "Stage 7"],
-  ["20261205100000_add_messaging_settings", "TenantMessagingSettings, PhoneVerification", "Stage 8"],
-  ["20261206100000_add_conversations", "Conversation, ConversationGroup, ConversationParticipant, ConversationMessage", "Stage 10"],
+  ["20261209100000_add_messaging_settings", "TenantMessagingSettings, PhoneVerification", "Stage 8"],
+  ["20261211180000_add_conversations", "Conversation, ConversationGroup, ConversationParticipant, ConversationMessage", "Stage 10"],
 ];
 
 const decided: string[][] = [
@@ -231,16 +231,24 @@ const decided: string[][] = [
   ["2026-12-08", "Alerts", "Enabling an alert for a group or person starts that member with In-app, Email and Text on; each person can switch channels off. Person Disabled removes them from the rule (group enable still covers other members)."],
   ["2026-12-08", "Notifications UI", "Admin Notifications matches Access/Restrictions: side nav by area, Groups/People drawer with Enabled/Disabled."],  ["2026-12-10", "Stage 10 schema", "Operator approved the add_conversations schema: Conversation, ConversationGroup, ConversationParticipant (lastReadAt), ConversationMessage, all tenant-scoped. Stage 10 moved to the next session; Kelly Rotation redesign (kelly-vacation-plan) went first."],
   ["2026-12-11", "Stage 10 sequencing", "All Kelly items in kelly-vacation-plan (including 3.5 polish and 3.6 Admin Manual Trade Entry) will be completed before continuing with Stage 10."],
+  ["2026-12-11", "Stage 10 migration name", "Renamed to 20261211180000_add_conversations (same approved tables) so it sorts after migrations already on staging."],
+  ["2026-12-11", "Stage 10 recipients", "A new message goes to groups or to people, not both (the approved schema has no way to tell a named person from a group member's read marker). Group conversations follow live membership plus the starter."],
+  ["2026-12-14", "Stage 10 session close", "Merged to staging/staging-checks. Next = confirm migrate deploy + operator click check on kankakee. Staging branch rename docs use staging/staging-checks."],
+  ["2026-12-14", "Stage 10 migration", "Operator applied 20261211180000_add_conversations on staging Neon. Next = click check on kankakee."],
+  ["2026-12-14", "message.new channels", "Keep defaulting message.new to all channels (bell, email, text). People can still turn channels off in Settings > Notifications."],
+  ["2026-12-14", "Conversation recipients", "No groups + named people in one conversation. Stay groups-or-people only (parked: mixing them)."],
+  ["2026-12-14", "Stage 11 started", "Release checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md. Next = staging smoke (section C), then production only with written OK."],
+  ["2026-12-14", "Stage 11 section C", "Operator confirmed kankakee staging smoke complete. Next = production D–E (backup/migrate/env), then written OK for merge (F)."],
+  ["2026-12-14", "Stage 11 section D", "Production Neon: applied 20261211180000_add_conversations. Next = E (MESSAGING_MODE=log) then written OK for F."],
+  ["2026-12-14", "Stage 11 section E", "Production Render: MESSAGING_MODE=log is set. RESEND_API_KEY, EMAIL_FROM, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_MESSAGING_SERVICE_SID are NOT set on production (none exist). Live send waits on section G; copy from staging Render when ready."],
+  ["2026-12-14", "Stage 11 section F", "Operator approved merge staging/staging-checks → main (this chat)."],
 ];
 
 const stillOpen: string[][] = [
   ["Audit rows for group create/rename/delete and membership changes", "Later"],
-  ["Rename 'Access/Restrictions' to 'Access/Permissions'?", "Stage 4"],
   ["Separate settings.<module> keys, so someone can change a module's settings without managing its records? Needs a server permission change (approval).", "Later"],
-  ["Text wording and sender name per department", "Stage 8"],
-  ["Default monthly text limit (for example 500)", "Stage 8"],
-  ["Include the address in incident texts?", "Stage 9"],
-  ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead? Operator is deciding.", "Backlog"],
+  ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead?", "Backlog"],
+  ["Copy Resend + Twilio env vars from staging Render onto production before MESSAGING_MODE=live (section G)", "Before G"],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -342,15 +350,18 @@ function Architecture() {
       <Table headers={["Migration", "Tables", "Stage"]} rows={tables} />
       <H2>Environment variables (Render and .env.server only)</H2>
       <Table
-        headers={["Name", "Purpose"]}
+        headers={["Name", "Purpose", "Production (Dec 14, 2026)"]}
         rows={[
-          ["MESSAGING_MODE", "log (record only, default on staging) or live (actually send)"],
-          ["RESEND_API_KEY", "Resend sending key"],
-          ["NOTIFY_EMAIL_FROM", "Sender, for example Fire Ultimate <alerts@fireultimate.app>"],
-          ["TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN", "Fire Ultimate's Twilio account"],
-          ["TWILIO_MESSAGING_SERVICE_SID", "Messaging Service holding every department number"],
+          ["MESSAGING_MODE", "log (record only) or live (actually send)", "Set to log"],
+          ["RESEND_API_KEY", "Resend sending key", "Not set — no variable on production"],
+          ["EMAIL_FROM", "Sender, for example Fire Ultimate <alerts@fireultimate.app> (code reads EMAIL_FROM)", "Not set — no variable on production"],
+          ["TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN", "Fire Ultimate's Twilio account", "Not set — no variables on production"],
+          ["TWILIO_MESSAGING_SERVICE_SID", "Messaging Service holding every department number", "Not set — no variable on production"],
         ]}
       />
+      <Callout tone="warning" title="Production has no Resend or Twilio env vars yet">
+        {"A2P approval does not add Render keys. Production only has MESSAGING_MODE=log. Real email/text needs the Resend and Twilio variables copied from staging (or from the vendor dashboards) before section G sets live."}
+      </Callout>
     </Stack>
   );
 }
@@ -403,6 +414,8 @@ function Parked() {
           ["Twilio delivery and inbound webhooks", "Needs new public routes (an auth change). Advanced Opt-Out handles STOP for now."],
           ["Live updates (SSE or WebSocket) for the bell and conversations", "Refreshing every 30–60 seconds is enough for version 1"],
           ["Store a user id for maintenance assignedTo", "Today it is a free-text name"],
+          ["Groups and named people in one conversation", "Operator chose groups-or-people only (Dec 14); reopen only if they ask"],
+          ["Production Resend + Twilio env vars", "Not on production yet (Dec 14). Add before MESSAGING_MODE=live; copy from staging Render."],
           ["Attachments in messages", "Waits for R2 file storage"],
           ["Mobile push notifications", "Needs a mobile app"],
           ["Daily digest emails", "Not requested yet"],
@@ -423,7 +436,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Twilio A2P approved and number Registered · Stages 0–9 passed on staging; Stage 10 next when named</Text>
+        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 11 F: merge to main — production has MESSAGING_MODE=log only (no Resend/Twilio vars)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">

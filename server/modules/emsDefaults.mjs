@@ -96,14 +96,14 @@ export const DEFAULT_EMS_LIST_ITEMS = [
   {
     listKey: "destinations",
     label: "Riverside Medical Center",
-    code: "",
+    code: "0480",
     levels: "",
     details: { address: "350 N Wall St", city: "Kankakee", state: "17", zip: "60901", county: "17091", type: "4221003" },
   },
   {
     listKey: "destinations",
     label: "Ascension Saint Mary - Kankakee",
-    code: "",
+    code: "0482",
     levels: "",
     details: { address: "500 W Court St", city: "Kankakee", state: "17", zip: "60901", county: "17091", type: "4221003" },
   },

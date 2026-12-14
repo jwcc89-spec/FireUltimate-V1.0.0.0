@@ -146,11 +146,11 @@ export function TimelinePanel({ context }: { context: EmsFieldContext }) {
       ) : (
         <ol className="ems-treatment-list">
           {events.map((event, index) => {
-            const editKind = event.kind === "Time" ? null : kindOf[event.kind];
+            const editKind = event.kind === "Time" || event.kind === "Assessment" ? null : kindOf[event.kind];
             const open = () => editKind && event.rowId && setEditing({ kind: editKind, rowId: event.rowId });
             return (
               <li key={`${event.kind}-${event.rowId ?? index}`} className={`kind-${event.kind.toLowerCase()}`}>
-                <span className="ems-treatment-time">{fullClock(event.time)}</span>
+                <span className="ems-treatment-time">{event.clockLabel ?? fullClock(event.time)}</span>
                 <span className="ems-treatment-kind">{event.kind}</span>
                 <span className="ems-treatment-text" title={event.text}>
                   {event.text}
@@ -279,7 +279,7 @@ export function FlowchartBar({ context }: { context: EmsFieldContext }) {
           const Icon = entry.icon;
           return (
             <button key={entry.id} type="button" disabled={context.disabled} onClick={() => setCategory(entry.id)}>
-              <Icon size={20} aria-hidden="true" />
+              <Icon size={24} aria-hidden="true" />
               <span>{entry.label}</span>
             </button>
           );

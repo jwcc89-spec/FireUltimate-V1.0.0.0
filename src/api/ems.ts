@@ -99,6 +99,10 @@ export interface EmsAgencySettings {
   otherAgencies?: { name: string; agencyId: string; serviceType: string }[];
   /** Optional fields the department turned off. Illinois-required fields always show. */
   hiddenFields: string[];
+  /** Fields only people with ems.adminFields see and fill (billing). They do not block Lock. Defaults to ePayment.01 and ePayment.50. */
+  adminOnlyFields?: string[];
+  /** Vital boxes every vital set must have (or mark Unable to Obtain): bp, pulse, resp, spo2, temp, scoring, ecg, pain, stroke. */
+  requiredVitals?: string[];
   /** Agency demographics (NEMSIS DEM), by section; see src/ems/demModel.ts. */
   dem?: DemData;
 }
@@ -162,6 +166,21 @@ export interface EmsImportSkipped {
 export const importEmsNemsisXml = (xml: string) =>
   apiJson<EmsReportDetail & { importSkipped: EmsImportSkipped[] }>("/api/ems/reports/import-nemsis", send("POST", { xml }));
 
+/** City, state (FIPS), county (FIPS) and ZIP for a street address, from the US Census geocoder. Not for a patient's home address. */
+export interface EmsAddressMatch {
+  found: boolean;
+  city: string;
+  state: string;
+  county: string;
+  zip: string;
+}
+export const lookupEmsAddress = (input: { street: string; zip: string; city: string; state: string }) =>
+  apiJson<EmsAddressMatch>("/api/ems/address-lookup", send("POST", input));
+
+/** Driving miles between two addresses (scene to hospital), or found: false. */
+export const getEmsRouteMiles = (input: { from: string; to: string }) =>
+  apiJson<{ found: boolean; miles: string }>("/api/ems/route-miles", send("POST", input));
+
 export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
 export const getAllEmsLists = () => apiJson<EmsLists>("/api/ems/lists?all=1");
 export type EmsListItemInput = Pick<EmsListItem, "listKey" | "label" | "code" | "levels" | "details" | "enabled" | "sortOrder">;
@@ -200,6 +219,8 @@ export interface NemsisCheckResult {
   issues: NemsisIssue[];
   truncated: boolean;
   checkedAt: string;
+  /** Present when Validate filled eDisposition.02 from the Settings destination list. */
+  destinationCode?: string;
 }
 /** Builds this report's NEMSIS file on the server and checks it. Nothing is stored or sent anywhere. */
 export const checkEmsReportNemsis = (id: string) => apiJson<NemsisCheckResult>(`${reportUrl(id)}/validate`, send("POST", {}));
@@ -225,8 +246,34 @@ export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/setting
 export const saveEmsSettings = (settings: EmsAgencySettings) => apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", settings));
 
 export type EmsStatusAction = "submit" | "return" | "lock" | "unlock";
-export const changeEmsReportStatus = (id: string, action: EmsStatusAction, note = "") =>
-  apiJson<EmsReportDetail>(`${reportUrl(id)}/status`, send("POST", { action, note }));
+
+/** Thrown when Lock is refused because the NEMSIS check found errors. `result` is the same payload as Check NEMSIS file. */
+export class EmsNemsisLockError extends Error {
+  result: NemsisCheckResult;
+  constructor(message: string, result: NemsisCheckResult) {
+    super(message);
+    this.name = "EmsNemsisLockError";
+    this.result = result;
+  }
+}
+
+export async function changeEmsReportStatus(id: string, action: EmsStatusAction, note = ""): Promise<EmsReportDetail> {
+  const response = await fetch(`${reportUrl(id)}/status`, {
+    ...send("POST", { action, note }),
+    headers: { "Content-Type": "application/json" },
+  });
+  const json = (await response.json().catch(() => null)) as
+    | { data?: EmsReportDetail | NemsisCheckResult; message?: string }
+    | null;
+  if (!response.ok) {
+    const maybe = json?.data as NemsisCheckResult | undefined;
+    if (action === "lock" && maybe && Array.isArray(maybe.issues) && maybe.counts) {
+      throw new EmsNemsisLockError(json?.message ?? "The NEMSIS check found errors.", maybe);
+    }
+    throw new Error(json?.message ?? `Request failed (${response.status}).`);
+  }
+  return json?.data as EmsReportDetail;
+}
 
 export interface EmsComment {
   id: string;

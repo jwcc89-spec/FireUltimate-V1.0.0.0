@@ -4,12 +4,13 @@
  * The text split is offline. ZIP and county come from the US Census geocoder (the same free public
  * service the call map uses); if it is slow or down, those two fields stay blank for the crew to fill.
  */
+import { readFileSync } from "node:fs";
 import { text } from "./moduleHelpers.mjs";
 
 /** Two-letter state to the FIPS code NEMSIS uses (the states the chart's State pick list offers). */
 export const STATE_FIPS = { IL: "17", IN: "18", IA: "19", MI: "26", MO: "29", WI: "55" };
-/** Counties the chart's County pick list offers (a code outside this list would show as blank). */
-export const KNOWN_COUNTY_FIPS = new Set(["17091", "17075", "17197", "17063", "17053", "17105", "17031", "18089", "18111"]);
+/** Counties the chart's County pick list offers (every county in the six states; a code outside it would show as blank). */
+export const KNOWN_COUNTY_FIPS = new Set(Object.keys(JSON.parse(readFileSync(new URL("../nemsis/counties.generated.json", import.meta.url), "utf8"))));
 
 function titleCase(value) {
   return value === value.toUpperCase() ? value.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase()) : value;
@@ -75,6 +76,69 @@ export async function censusAddressDetails(address, fetchImpl = fetch) {
     };
   } catch {
     return {};
+  }
+}
+
+const STATE_FROM_FIPS = Object.fromEntries(Object.entries(STATE_FIPS).map(([code, fips]) => [fips, code]));
+
+/**
+ * Census match for one address: city, state FIPS, county FIPS, ZIP and coordinates. `found: false` when nothing matched
+ * or the service did not answer. Never throws.
+ */
+export async function censusAddressMatch(address, fetchImpl = fetch) {
+  const query = text(address, 300);
+  if (query.length < 5) return { found: false };
+  const url = new URL("https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress");
+  url.searchParams.set("address", query);
+  url.searchParams.set("benchmark", "Public_AR_Current");
+  url.searchParams.set("vintage", "Current_Current");
+  url.searchParams.set("layers", "Counties");
+  url.searchParams.set("format", "json");
+  try {
+    const response = await fetchImpl(url, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) return { found: false };
+    const match = (await response.json())?.result?.addressMatches?.[0];
+    if (!match) return { found: false };
+    const parts = match.addressComponents ?? {};
+    const county = String(match.geographies?.Counties?.[0]?.GEOID ?? "");
+    const stateCode = String(parts.state ?? "").toUpperCase();
+    return {
+      found: true,
+      city: parts.city ? titleCase(String(parts.city)) : "",
+      state: STATE_FIPS[stateCode] ?? (/^\d{5}$/.test(county) ? county.slice(0, 2) : ""),
+      county: /^\d{5}$/.test(county) ? county : "",
+      zip: /^\d{5}$/.test(String(parts.zip ?? "")) ? String(parts.zip) : "",
+      lon: Number(match.coordinates?.x),
+      lat: Number(match.coordinates?.y),
+    };
+  } catch {
+    return { found: false };
+  }
+}
+
+/** "209 S Alma Ave" + ZIP / city / state FIPS to one line the Census geocoder understands. */
+export function addressLine({ street, city, state, zip }) {
+  const stateCode = STATE_FROM_FIPS[text(state, 2)] ?? text(state, 2);
+  return [text(street, 200), text(city, 100), [stateCode, text(zip, 10)].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+}
+
+const METERS_PER_MILE = 1609.344;
+
+/**
+ * Driving miles between two addresses (scene to hospital): Census for the coordinates, then the public OSRM route service.
+ * Returns "" when either address or the route cannot be found. Never throws.
+ */
+export async function drivingMiles(from, to, { geocode = censusAddressMatch, fetchImpl = fetch } = {}) {
+  const [start, end] = await Promise.all([geocode(from), geocode(to)]);
+  if (!start.found || !end.found || ![start.lon, start.lat, end.lon, end.lat].every(Number.isFinite)) return "";
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${end.lon},${end.lat}?overview=false`;
+    const response = await fetchImpl(url, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) return "";
+    const meters = Number((await response.json())?.routes?.[0]?.distance);
+    return Number.isFinite(meters) && meters > 0 ? (meters / METERS_PER_MILE).toFixed(1) : "";
+  } catch {
+    return "";
   }
 }
 

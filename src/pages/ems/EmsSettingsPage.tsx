@@ -14,18 +14,19 @@ import {
   type EmsLists,
 } from "../../api/ems";
 import { getPersonnel, savePersonnelEms, type PersonnelDetails } from "../../api/personnel";
-import { capabilityForUnitType, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
+import { capabilityForUnitType, DEFAULT_ADMIN_ONLY_FIELDS, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
 import { useModuleLookups } from "../../moduleLookups";
 import { getNerisValueOptions } from "../../nerisMetadata";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { ILLINOIS_EMS_SYSTEMS } from "../../ems/illinoisEmsSystems";
+import { DEFAULT_REQUIRED_VITALS, VITAL_CATEGORY_LABELS } from "../../ems/emsClinical";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EmsDemEditor } from "./EmsDemEditor";
 import { facilityImporter, personnelImporter, stationImporter, vehicleImporter } from "../../ems/demImport";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
 
-type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields";
+type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "vitals";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "agency", label: "Agency" },
@@ -34,7 +35,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "agencies", label: "Other Agencies" },
   { id: "crew", label: "Crew Roster" },
   { id: "lists", label: "Pick Lists" },
-  { id: "fields", label: "Hidden Fields" },
+  { id: "fields", label: "Fields" },
+  { id: "vitals", label: "Required Vitals" },
 ];
 
 const LIST_NAMES: { key: string; label: string }[] = [
@@ -248,10 +250,17 @@ function PickLists() {
 
 function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (changes: Partial<EmsAgencySettings>) => void }) {
   const hidden = new Set(settings.hiddenFields);
+  const adminOnlyList = settings.adminOnlyFields ?? DEFAULT_ADMIN_ONLY_FIELDS;
+  const adminOnly = new Set(adminOnlyList);
   const toggle = (key: string, show: boolean) => set({ hiddenFields: show ? settings.hiddenFields.filter((entry) => entry !== key) : [...settings.hiddenFields, key] });
+  const toggleAdmin = (key: string, on: boolean) => set({ adminOnlyFields: on ? [...adminOnlyList.filter((entry) => entry !== key), key] : adminOnlyList.filter((entry) => entry !== key) });
   return (
     <div className="ems-settings-panel">
       <p className="field-hint">Untick a field to hide it on every chart. Fields Illinois requires always show and can't be hidden. Hidden fields keep any value already saved.</p>
+      <p className="field-hint">
+        Tick <strong>Admin only</strong> for answers crews don't know (for example billing). Crews don't see those fields and they don't block Lock. Admins and anyone given
+        &quot;See and fill admin-only EMS fields&quot; in Groups &amp; Permissions see them and can fill them in, even after the chart is locked.
+      </p>
       {EMS_SECTIONS.map((section) => {
         const groups = section.groups.filter((group) => (group.fields ?? []).length > 0);
         if (groups.length === 0) return null;
@@ -259,7 +268,10 @@ function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (ch
           <details key={section.id} className="ems-hidden-section">
             <summary>
               {section.label}
-              <small>{groups.flatMap((group) => group.fields ?? []).filter((field) => hidden.has(field.key)).length} hidden</small>
+              <small>
+                {groups.flatMap((group) => group.fields ?? []).filter((field) => hidden.has(field.key)).length} hidden ·{" "}
+                {groups.flatMap((group) => group.fields ?? []).filter((field) => adminOnly.has(field.key)).length} admin only
+              </small>
             </summary>
             {groups.map((group) => (
               <div key={group.id} className="ems-hidden-group">
@@ -267,11 +279,19 @@ function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (ch
                 {(group.fields ?? []).map((field) => {
                   const required = isStateRequired(field.key);
                   return (
-                    <label key={field.key} className={required ? "required" : ""}>
-                      <input type="checkbox" checked={required || !hidden.has(field.key)} disabled={required} onChange={(event) => toggle(field.key, event.target.checked)} />
-                      {fieldLabel(field)}
-                      {required ? <small>Required</small> : null}
-                    </label>
+                    <div key={field.key} className="ems-hidden-field">
+                      <label className={required ? "required" : ""}>
+                        <input type="checkbox" checked={required || !hidden.has(field.key)} disabled={required} onChange={(event) => toggle(field.key, event.target.checked)} />
+                        {fieldLabel(field)}
+                        {required ? <small>Required</small> : null}
+                      </label>
+                      {field.key.startsWith("custom.") ? null : (
+                        <label className="ems-admin-only-toggle">
+                          <input type="checkbox" checked={adminOnly.has(field.key)} onChange={(event) => toggleAdmin(field.key, event.target.checked)} />
+                          Admin only
+                        </label>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -279,6 +299,31 @@ function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (ch
           </details>
         );
       })}
+    </div>
+  );
+}
+
+/** Which vital boxes every vital set must have (or mark Unable to Obtain) before the chart can be locked. */
+function RequiredVitals({ settings, set }: { settings: EmsAgencySettings; set: (changes: Partial<EmsAgencySettings>) => void }) {
+  const required: string[] = settings.requiredVitals ?? DEFAULT_REQUIRED_VITALS;
+  const toggle = (category: string, on: boolean) => set({ requiredVitals: on ? [...required.filter((entry) => entry !== category), category] : required.filter((entry) => entry !== category) });
+  return (
+    <div className="ems-settings-panel">
+      <p className="field-hint">
+        Tick the vitals every vital set must include. The crew can mark any of them Unable to Obtain (UTO) instead. A chart cannot be locked until each set has
+        them.
+      </p>
+      <div className="ems-hidden-group">
+        {(Object.entries(VITAL_CATEGORY_LABELS) as [string, string][]).map(([category, label]) => (
+          <label key={category}>
+            <input type="checkbox" checked={required.includes(category)} onChange={(event) => toggle(category, event.target.checked)} />
+            {label}
+          </label>
+        ))}
+      </div>
+      <button type="button" className="secondary-button compact-button" onClick={() => set({ requiredVitals: [...DEFAULT_REQUIRED_VITALS] })}>
+        Use the defaults (Blood Pressure, Pulse, Respiration, GCS, Pain Scale)
+      </button>
     </div>
   );
 }
@@ -748,6 +793,7 @@ export function EmsSettingsPage() {
           ) : null}
           {tab === "lists" ? <PickLists /> : null}
           {tab === "fields" ? <HiddenFields settings={settings} set={set} /> : null}
+          {tab === "vitals" ? <RequiredVitals settings={settings} set={set} /> : null}
         </article>
       )}
     </section>
