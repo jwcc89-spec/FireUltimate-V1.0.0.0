@@ -234,6 +234,7 @@ const decided: string[][] = [
   ["2026-12-11", "Stage 10 migration name", "Renamed to 20261211180000_add_conversations (same approved tables) so it sorts after migrations already on staging."],
   ["2026-12-11", "Stage 10 recipients", "A new message goes to groups or to people, not both (the approved schema has no way to tell a named person from a group member's read marker). Group conversations follow live membership plus the starter."],
   ["2026-12-14", "Stage 10 session close", "Merged to staging/staging-checks. Next = confirm migrate deploy + operator click check on kankakee. Staging branch rename docs use staging/staging-checks."],
+  ["2026-12-14", "Stage 10 migration", "Operator applied 20261211180000_add_conversations on staging Neon. Next = click check on kankakee."],
 ];
 
 const stillOpen: string[][] = [
@@ -428,7 +429,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 10 merged to staging/staging-checks; Next = confirm migrate deploy + click check on kankakee</Text>
+        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 10 migration applied on staging; Next = kankakee click check</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
