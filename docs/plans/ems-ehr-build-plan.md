@@ -20,7 +20,7 @@ This plan works alongside [docs/plans/demo-week-build-plan.md](demo-week-build-p
 
 ### E0 (2026-11-27)
 - **Approval:** the operator said "start and complete E0 E1 & E2"; that was taken as approval for the four tables and the three `ems.*` keys.
-- **Migration:** `prisma/migrations/20261201100000_add_ems_reports/migration.sql`, Prisma's own output, additive only (4 new tables, no changes to existing tables). **Not applied to staging.** The operator applies it after a Neon backup, before the merge into `submenu/neris-golive-cifpd`.
+- **Migration:** `prisma/migrations/20261201100000_add_ems_reports/migration.sql`, Prisma's own output, additive only (4 new tables, no changes to existing tables). **Not applied to staging.** The operator applies it after a Neon backup, before the merge into `staging/staging-checks`.
 - **Tables:** `EmsReport`, `EmsReportChange`, `EmsListItem`, `EmsAgencySettings`, as in "Database approach" below.
 - **Permissions** (`server/auth/permissions.mjs`): `ems.write` (user), `ems.review` (admin), `ems.manage` (admin).
   - Unlike most modules, **reading** EMS reports also needs `ems.write`, because they hold patient information.
@@ -103,8 +103,8 @@ This plan works alongside [docs/plans/demo-week-build-plan.md](demo-week-build-p
 - **Crew roster and Personnel Management:** see `docs/agent-execution-contract.md` § 4.2. Level, license number and expiration will come from Personnel Management once the operator approves the design (waiting).
 
 ## Next agent: start here (updated 2026-11-29, 5:40 PM Chicago)
-- **Where things are:** work branch `feature/demo-modules`; staging branch `submenu/neris-golive-cifpd` (merge `c8da29f`, Render auto-deploys). Production `main` has no EMS code.
-- **Merge flow:** commit on `feature/demo-modules` and push; then `git checkout submenu/neris-golive-cifpd && git pull --ff-only`, `git merge --no-ff feature/demo-modules`, `npm run build`, push, and check out `feature/demo-modules` again.
+- **Where things are:** work branch `feature/demo-modules`; staging branch `staging/staging-checks` (merge `c8da29f`, Render auto-deploys). Production `main` has no EMS code.
+- **Merge flow:** commit on `feature/demo-modules` and push; then `git checkout staging/staging-checks && git pull --ff-only`, `git merge --no-ff feature/demo-modules`, `npm run build`, push, and check out `feature/demo-modules` again.
 - **Operator is testing** the click-by-click list from the 2026-11-29 evening chat on `kankdemo.staging.fireultimate.app`. Expect feedback on the vitals editor, flowchart bar, one-row buttons and the Settings page first.
 - **Now (open, small):**
   - ESO vitals "Activities" scoring tab: not built. Ask the operator what it holds.
@@ -321,7 +321,7 @@ These tables follow the demo-plan rule: real columns for anything the app search
 
 ## Where this sits in the demo-week order
 - **Recommended order:** W5, then W6, then E0 to E7, then W7.
-- **Branch:** `feature/demo-modules`, with the same merge rule. Merge into `submenu/neris-golive-cifpd` only after lint, build and the staging migration pass.
+- **Branch:** `feature/demo-modules`, with the same merge rule. Merge into `staging/staging-checks` only after lint, build and the staging migration pass.
 - The uncommitted W5 dashboard files on the branch must be committed by their own step before E0 starts.
 - About 16.5 hours in total for E0 to E7. If time runs short:
   - E6 Billing becomes screens with no saving.

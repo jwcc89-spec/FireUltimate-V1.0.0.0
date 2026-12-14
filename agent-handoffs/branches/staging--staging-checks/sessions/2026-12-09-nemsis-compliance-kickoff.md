@@ -4,7 +4,7 @@
 - Date (America/Chicago): 2026-12-09 morning / midday
 - Agent type: Cloud (Auto / Composer)
 - User request focus: Find NEMSIS compliance docs and start the online registration path (NEMSIS TAC + IDPH); no software build this session
-- Working branch: `submenu/neris-golive-cifpd` (tip at session write: `f35da79`)
+- Working branch: `staging/staging-checks` (tip at session write: `f35da79`)
 - Code changes: none
 
 ## Starting context

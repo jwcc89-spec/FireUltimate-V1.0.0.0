@@ -30,7 +30,7 @@ No Prisma schema, migration, server, or auth change. Same API routes as before.
 
 ## Now vs Later
 ### Do now
-1. Merge the Stage 4 PR into `submenu/neris-golive-cifpd` (no migration), wait for Render.
+1. Merge the Stage 4 PR into `staging/staging-checks` (no migration), wait for Render.
 2. Run the Stage 4 click check on staging.
 3. If it passes, start Stage 5 (Edit Access mode).
 

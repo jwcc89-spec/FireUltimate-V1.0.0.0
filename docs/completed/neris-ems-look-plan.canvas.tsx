@@ -226,7 +226,7 @@ const decided: string[][] = [
   ["Dec 12, 2026", "Required only", "Header button named RequiredFields: white when off, green when on.", "1.3"],
   ["Dec 12, 2026", "Code approach", "Reuse EMS styles from NERIS; do not change EMS files.", "All"],
   ["Dec 12, 2026", "Scope", "NERIS report form only (/reporting/neris/<call>).", "All"],
-  ["Dec 12, 2026", "Delivery", "Merge into submenu/neris-golive-cifpd and click-check on cifpdil staging after each stage.", "All"],
+  ["Dec 12, 2026", "Delivery", "Merge into staging/staging-checks and click-check on cifpdil staging after each stage.", "All"],
   ["Dec 12, 2026", "Header buttons", "Keep every current button in the header, including super-admin Import and Get Incident (Test).", "1.2"],
   ["Dec 12, 2026", "Admin tab", "Only admins and super admins see the Admin tab.", "4.1"],
   ["Dec 12, 2026", "Save button", "Remove Save once autosave passes on staging.", "5.3"],
@@ -321,7 +321,7 @@ function Safety() {
           ["Print parity", "Every filled value still appears in Print."],
           ["Tenant isolation", "No change to how reports are read or written per department."],
           ["Test with a test incident", "On cifpdil staging, click-check with a test incident, not a real department report."],
-          ["Small batches", "One stage at a time, merged to submenu/neris-golive-cifpd, click-checked before the next."],
+          ["Small batches", "One stage at a time, merged to staging/staging-checks, click-checked before the next."],
         ]}
         striped
       />
@@ -384,7 +384,7 @@ export default function Plan() {
               ["7 — Click-check findings", "CAD times, permission pop-up, placeholders, dropdown space, ZIP lookup, schedule crew, unit narrative, validator, dropdown jump", "7.1–7.10"],
             ]}
           />
-          <Text tone="secondary">Each stage is merged into submenu/neris-golive-cifpd and click-checked on cifpdil staging before the next starts.</Text>
+          <Text tone="secondary">Each stage is merged into staging/staging-checks and click-checked on cifpdil staging before the next starts.</Text>
         </Stack>
       )}
       {tab === "Findings" && <Findings />}

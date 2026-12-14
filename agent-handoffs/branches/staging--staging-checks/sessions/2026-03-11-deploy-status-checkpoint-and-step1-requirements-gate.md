@@ -2,7 +2,7 @@
 
 ## Session metadata
 - Date (UTC): 2026-03-11
-- Branch: `submenu/neris-golive-cifpd`
+- Branch: `staging/staging-checks`
 - User intent: fix deploy-status confusion first, document exact resume steps, then gather mandatory Step 1 (Incident Detail editable inputs) requirements before implementation.
 
 ## What was verified

@@ -6,7 +6,7 @@
 - Agent name/label: Grok 4.7
 - User request focus: Review `docs/plans/security-remediation-plan.md` and start implementing it so Stage B can finish and Stage C can start. Explain the operator steps in beginner language.
 - Working branch: `cursor/stage-b-foundation-b5ff` (slug `cursor--stage-b-foundation-b5ff`)
-- Pull request: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31 (base `submenu/neris-golive-cifpd`). **Do not merge.**
+- Pull request: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31 (base `staging/staging-checks`). **Do not merge.**
 
 ## Starting context
 - Latest known commit at start: `2643221` (the security plan, docs only). The plan was still marked awaiting approval.

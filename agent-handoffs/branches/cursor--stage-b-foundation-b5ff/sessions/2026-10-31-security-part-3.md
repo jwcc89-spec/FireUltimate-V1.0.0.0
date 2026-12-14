@@ -6,7 +6,7 @@
 - Agent name/label: Grok 4.7
 - User request focus: Build security Part 3 on the practice branch. Fix 5, then Fix 6, then Fix 7. One fix per commit.
 - Working branch: `cursor/stage-b-foundation-b5ff`
-- Pull request: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31. **Do not merge.** Base stays `submenu/neris-golive-cifpd`.
+- Pull request: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31. **Do not merge.** Base stays `staging/staging-checks`.
 
 ## Work completed
 Part 3 code is built, linted, built, and tested. Nothing was deployed. Staging, production, Neon, Render, and Cloudflare were not touched. No Prisma schema or migration change. `FIRE_RECOVERY_CREDENTIAL_KEY` was not created on Render. No Fire Recovery password was saved in production.

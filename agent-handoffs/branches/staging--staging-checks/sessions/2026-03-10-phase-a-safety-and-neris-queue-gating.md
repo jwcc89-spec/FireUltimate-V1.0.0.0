@@ -4,7 +4,7 @@
 - 2026-03-10
 
 ## Branch
-- `submenu/neris-golive-cifpd`
+- `staging/staging-checks`
 
 ## Work completed
 - Verified Phase A production safety checks:

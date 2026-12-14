@@ -1,6 +1,6 @@
 # 2026-12-07 — Maintenance scope, Personnel Management layout, access audit, Stage 5 Edit Access
 
-Branch `feature/demo-modules` → PR into `submenu/neris-golive-cifpd`. No Prisma schema, migration or sign-in change. Operator approved the server changes in chat ("Make the small server change to access routes and then complete stage 5").
+Branch `feature/demo-modules` → PR into `staging/staging-checks`. No Prisma schema, migration or sign-in change. Operator approved the server changes in chat ("Make the small server change to access routes and then complete stage 5").
 
 ## What changed
 1. **Maintenance (`maintenance.manage`)** now also covers the Parts Log and preventive maintenance logging.

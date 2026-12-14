@@ -4,7 +4,7 @@
 - Date (UTC): 2026-03-09
 - Agent type: Cursor Desktop
 - User request focus: Ensure tenant cifpdil is created active and can submit NERIS reports (live); plan for live account, NERIS_BASE_URL switch, form fields, and live push. Align with departmentdetails-ui handoff notes.
-- Working branch: submenu/neris-golive-cifpd
+- Working branch: staging/staging-checks
 
 ## Starting context
 - Latest known commit at start: 6c831b8 - Merge pull request #15 from jwcc89-spec/submenu/departmentdetails-ui
@@ -17,9 +17,9 @@
   - Confirmed from docs/conversations: NERIS_BASE_URL is shared for all tenants (live = https://api.neris.fsri.org/v1); per-tenant are Entity ID, Department NERIS ID, Client ID, Client Secret.
   - Created plan document with step-by-step directions.
 - Files changed:
-  - agent-handoffs/branches/submenu--neris-golive-cifpd/docs/NERIS_GO_LIVE_CIFPDIL_PLAN.md (new)
-  - agent-handoffs/branches/submenu--neris-golive-cifpd/ACTIVE_CONTEXT.md (updated focus, status, next steps)
-  - agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-03-09-neris-golive-plan.md (this file)
+  - agent-handoffs/branches/staging--staging-checks/docs/NERIS_GO_LIVE_CIFPDIL_PLAN.md (new)
+  - agent-handoffs/branches/staging--staging-checks/ACTIVE_CONTEXT.md (updated focus, status, next steps)
+  - agent-handoffs/branches/staging--staging-checks/sessions/2026-03-09-neris-golive-plan.md (this file)
 - Decisions made:
   - Tenant slug used in plan: cifpdil (Crescent-Iroquois Fire Protection District - IL); user wrote "cifdil" but codebase/plan use cifpdil.
   - Plan lives under branch handoff docs/ for continuity.

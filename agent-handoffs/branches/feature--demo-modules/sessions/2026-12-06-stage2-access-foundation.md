@@ -77,7 +77,7 @@
 
 ## Final outcome (same session)
 - Operator applied migration `20261203100000_add_groups_access` in staging Neon SQL Editor.
-- PR #54 merged to `submenu/neris-golive-cifpd`.
+- PR #54 merged to `staging/staging-checks`.
 - Staging click checks passed:
   - `/api/permissions` returns expected superadmin grants from the deployed Stage 2 code.
   - `/api/access/catalog` and `/api/access/grants` are now available on staging after merge.

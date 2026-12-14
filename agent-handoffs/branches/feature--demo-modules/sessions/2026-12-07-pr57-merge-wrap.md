@@ -5,7 +5,7 @@
 **Event:** GitHub PR notification confirmed PR #57 merged.
 
 ## What was updated in this wrap-up
-- Updated branch active context to mark Stage 3 as merged to staging (`submenu/neris-golive-cifpd` commit `4dba6d5`).
+- Updated branch active context to mark Stage 3 as merged to staging (`staging/staging-checks` commit `4dba6d5`).
 - Updated Task 2 plan status line for Stage 3 from "awaiting merge/check" to "merged to staging; click-check pending."
 - Updated the repo canvas copy (`docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`) so Stage 3 reflects merged status and Stage 4 remains Next.
 
@@ -33,7 +33,7 @@ Use this as the first message to the next Cloud Agent:
 
 > Project: FireUltimate (multi-tenant fire department platform)  
 > Branch: feature/demo-modules  
-> Base/staging branch: submenu/neris-golive-cifpd  
+> Base/staging branch: staging/staging-checks  
 >  
 > Read first (required):  
 > 1) cursoragent-context.md  
@@ -43,7 +43,7 @@ Use this as the first message to the next Cloud Agent:
 > 5) agent-handoffs/branches/feature--demo-modules/sessions/2026-12-07-pr57-merge-wrap.md  
 > 6) docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx (and live canvas link in ACTIVE_CONTEXT)  
 >  
-> Context: PR #57 (Stage 3 Manage Groups) is merged into submenu/neris-golive-cifpd at commit 4dba6d5.  
+> Context: PR #57 (Stage 3 Manage Groups) is merged into staging/staging-checks at commit 4dba6d5.  
 >  
 > Do next:  
 > - First, guide/record Stage 3 staging click-check results (browser-first, Neon/browser-only instructions preferred).  

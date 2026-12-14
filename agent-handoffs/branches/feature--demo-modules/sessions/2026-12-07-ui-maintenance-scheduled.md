@@ -1,6 +1,6 @@
 # 2026-12-07 — Admin side boxes, Maintenance Scheduled / labor hours, Users table widths, audit filter
 
-Branch `feature/demo-modules` → PR into `submenu/neris-golive-cifpd`. Merged staging first (PR #61 KANCOMM CAD parsing came in). No Prisma schema, migration or sign-in change. Labor hours are stored in the existing maintenance record `detailsJson`.
+Branch `feature/demo-modules` → PR into `staging/staging-checks`. Merged staging first (PR #61 KANCOMM CAD parsing came in). No Prisma schema, migration or sign-in change. Labor hours are stored in the existing maintenance record `detailsJson`.
 
 ## What changed
 1. **Admin Functions side box.** New `src/components/AdminSideLayout.tsx` (same look as Schedule Settings). Used by Customization (Dispatch Workflow States, Incidents Display Settings, Incident Call Field Visibility & Row Order, Submenu Display Settings — Save still saves all), Hydrants (Records, CSV Upload, Map Editing), Displays (Boards, Messages, Events), Manage Groups (group list moved into the side box) and placeholder Admin Functions pages. The side box is about 25% narrower (`.reporting-admin-layout` 158–195px) with 16px rounded corners.

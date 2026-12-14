@@ -1,6 +1,6 @@
 # Session — 2026-12-09 — KANCOMM parse hardening + Incidents/NERIS tables
 
-Branch: `feature/demo-modules` → merged/pushed `submenu/neris-golive-cifpd`.
+Branch: `feature/demo-modules` → merged/pushed `staging/staging-checks`.
 
 ## Done
 - KANCOMM parser: optional/multi-part codes; exact Initial Dispatch Code from email; multi-word (`MENTAL CASE`); multi-bracket pick KB211; intersection addresses with no house number (`BATTERY E COURT ST @ …`).

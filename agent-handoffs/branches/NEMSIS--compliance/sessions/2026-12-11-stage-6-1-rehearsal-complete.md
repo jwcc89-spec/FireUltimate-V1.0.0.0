@@ -1,6 +1,6 @@
 # Session Note — 2026-12-11 — Stage 6.1 Pre-Test Rehearsal Complete
 
-Branch: `NEMSIS/compliance` (merged to `submenu/neris-golive-cifpd`).
+Branch: `NEMSIS/compliance` (merged to `staging/staging-checks`).
 
 ## What was built & verified
 - **Comparison tooling (`0d458b8`):** `server/modules/emsNemsisCompare.mjs`, `server/modules/emsNemsisCompare.test.mjs`, and `scripts/ems/compare-pretest.mjs` (`npm run ems:compare-pretest`). Self-check passes all 6 official TAC full files (`DEM-1`, `EMS-1`–`EMS-5`) and rejects all 4 official fail files.
