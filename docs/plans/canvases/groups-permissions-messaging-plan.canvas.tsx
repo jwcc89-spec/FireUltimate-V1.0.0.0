@@ -140,7 +140,7 @@ const stages: StageDef[] = [
       { n: "11", title: "Release", status: "Next",
         problem: "Five migrations and two vendors must reach production in the right order.",
         why: "A wrong order breaks sign-in pages or texts real members by accident.",
-        fix: "Started Dec 14: checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (use with RELEASE_CHECKLIST.md). Section C staging smoke passed Dec 14 (operator). Next: (D) production Neon backup then migrate (20261211180000_add_conversations is the Stage 10 migration not yet on main) → (E) Render MESSAGING_MODE=log → (F) operator yes in writing, merge to main, production smoke → (G) optional one live department after one test text. Docs: data_model, system_architecture, integrations, handoff. Decided: message.new keeps all channel defaults; no groups+people in one conversation.",
+        fix: "Started Dec 14: checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (use with RELEASE_CHECKLIST.md). Section C staging smoke passed Dec 14. Section D: production Neon has 20261211180000_add_conversations (operator deploy Dec 14; avoid .env.server staging host). Next: (E) Render MESSAGING_MODE=log → (F) operator yes in writing, merge to main, production smoke → (G) optional one live department after one test text. Docs: data_model, system_architecture, integrations, handoff. Decided: message.new keeps all channel defaults; no groups+people in one conversation.",
         files: ["docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (new)", "docs/data_model.md", "docs/system_architecture.md", "docs/integrations.md", "handoff notes", "docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx"],
         who: "Agent and operator.",
         agent: "Auto",
@@ -239,6 +239,7 @@ const decided: string[][] = [
   ["2026-12-14", "Conversation recipients", "No groups + named people in one conversation. Stay groups-or-people only (parked: mixing them)."],
   ["2026-12-14", "Stage 11 started", "Release checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md. Next = staging smoke (section C), then production only with written OK."],
   ["2026-12-14", "Stage 11 section C", "Operator confirmed kankakee staging smoke complete. Next = production D–E (backup/migrate/env), then written OK for merge (F)."],
+  ["2026-12-14", "Stage 11 section D", "Production Neon: applied 20261211180000_add_conversations. Next = E (MESSAGING_MODE=log) then written OK for F."],
 ];
 
 const stillOpen: string[][] = [
@@ -428,7 +429,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 11 section C smoke passed — Next = production D–E then written OK for merge (F)</Text>
+        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 11 D done (conversations on production Neon) — Next = E then written OK for merge (F)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
