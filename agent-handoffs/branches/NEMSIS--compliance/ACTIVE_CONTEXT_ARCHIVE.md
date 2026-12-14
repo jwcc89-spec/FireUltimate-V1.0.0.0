@@ -17,3 +17,8 @@
 - Operator review list → Stages 11 (chart fixes), 12 (Edit Fields + NERIS/NEMSIS custom-field linking), 13 (QM under Reporting + ESO print view).
 - Decisions recorded in canvas: Lock button (grey/blue padlock) replaces Validate; locked-chart view limits approved; Stage 12/13 new tables (migration review first); Groups & Permissions for admin-only fields and QM; Quick Ax early (11.6), Anatomical body picture late (11.13).
 - No app code. ESO screenshots received (QM, Quick Ax, Anatomical). Staging branch name is `staging/staging-checks`.
+
+## Session 2026-12-14 (Batch A + vitals polish)
+- Batch A Done on staging: 11.1, 11.2, 11.3, 11.4, 11.5, 11.7, 11.11. Gender still exports ePatient.13 (Illinois). Migration draft written, not applied.
+- Click-check follow-ups: weight/height layout, supervisor fields, required-vital field rules (BP/Pulse/Resp/SpO2/Temp/Scoring age), Pain Numeric/Faces/FLACC, Wong-Baker SVG faces, AVPU/Side/Position pickers, PTA timeline, colorful tiles, Now button visible, duplicate ECG label removed.
+- Next left at 11.6 (Batch B). Session detail: `sessions/2026-12-14-batch-a-vitals.md`.
