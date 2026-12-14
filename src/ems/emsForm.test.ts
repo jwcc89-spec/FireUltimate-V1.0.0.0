@@ -5,6 +5,7 @@ import {
   CREW_GROUP,
   EMS_SECTIONS,
   HOME_MEDS_GROUP,
+  buttonChoices,
   fieldKind,
   fieldOptions,
   isStateRequired,
@@ -147,4 +148,24 @@ test("every element the five pre-test charts use has a place on the chart (Stage
     }
   }
   assert.deepEqual([...missing].sort(), []);
+});
+
+test("Edit Fields quick codes keep all buttons even when the labels are long", () => {
+  const field: EmsFieldDef = {
+    key: "eDispatch.02",
+    label: "EMD Performed",
+    quick: ["2302001", "2302003", "2302005", "2302007"],
+  };
+  const choices = buttonChoices(field, fieldOptions(field));
+  assert.ok(choices);
+  assert.equal(choices!.buttons.length, 4, "all four Edit Fields picks must show (do not trim for row width)");
+  assert.deepEqual(
+    choices!.buttons.map((option) => option.value),
+    ["2302001", "2302003", "2302005", "2302007"],
+  );
+});
+
+test("dropdown mode from Edit Fields hides the buttons", () => {
+  const field: EmsFieldDef = { key: "eDispatch.02", label: "EMD Performed", dropdown: true, quick: ["2302001"] };
+  assert.equal(buttonChoices(field, fieldOptions(field)), null);
 });

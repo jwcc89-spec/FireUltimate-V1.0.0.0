@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-14 late evening (America/Chicago). **Batch C built** (12.1–12.3, 13.3–13.6) and merged to staging. 13.2 migration **applied on staging** (not production). Next: operator click-tests Batch C on staging.
+Updated: 2026-12-14 5:45pm (America/Chicago). Batch C click-test in progress. **Edit Fields buttons fix:** long labels no longer trimmed to 1 button. **Batch C built** (12.1–12.3, 13.3–13.6) and merged to staging. 13.2 migration **applied on staging** (not production). Next: operator click-tests Batch C on staging.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://ciems.staging.fireultimate.app` or cifpdil).
