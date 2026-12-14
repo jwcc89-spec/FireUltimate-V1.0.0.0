@@ -11256,6 +11256,14 @@ button.personnel-schedule-open-token-claim {
   color: #334155;
 }
 
+.ems-home-med-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
 .ems-table-block {
   display: grid;
   gap: 0.55rem;
