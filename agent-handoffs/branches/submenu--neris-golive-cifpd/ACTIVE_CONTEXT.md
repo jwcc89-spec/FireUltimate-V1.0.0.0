@@ -1,5 +1,10 @@
 # Active Context Snapshot (submenu/neris-golive-cifpd)
 
+## Tip (2026-12-14, America/Chicago — production catch-up)
+- **Production (`main`)** includes this branch through frozen tip `a1ce93a` via PR [#68](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/68), plus PR [#69](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/69) (Fire Ultimate HQ public pages). Production migrations applied (operator). Crescent smoke: `https://cifpdil.fireultimate.app`.
+- **This branch** remains the Render staging build. New work still merges here first. `main` may be ahead of this tip (SEO + company-name commits). Before the next release to `main`, merge or rebase so staging does not drop those pages, or re-apply them in the release PR.
+- See `.cursor/project-context.md` § Production vs staging.
+
 ## Current focus (2026-12-09, America/Chicago — NEMSIS compliance kickoff)
 - **Branch:** `submenu/neris-golive-cifpd`. No app code changed in this chat.
 - **Operator online kickoff done:** NEMSIS TAC new-vendor account; read compliance overview; downloaded v3.5.1 Pre-Testing Package; emailed IDPH Kelly Vrablic (`Kelly.Vrablic@illinois.gov`) with pilot **Crescent-Iroquois EMS** (not Crescent-Iroquois Fire Department); bookmarked NEMSIS/IDPH pages.
@@ -76,6 +81,11 @@
 - **CAD Batches J/K:** still on hold until the operator lifts it.
 - **Fire Recovery email (A2–A6):** waiting on vendor reply; do not change mappings.
 - **Holds / hard rules:** tenant isolation; no secrets in `payloadJson`; no Prisma/migration/auth without explicit approval; 24-hour time; NERIS print + required-fields parity when form fields change.
+
+## Narrative template persistence (2026-11-30)
+- Cherry-picked to `main` via `cursor/narrative-template-persist-d679`.
+- Setup/Configuration no longer wipes Narrative Builder templates; edits auto-save; server preserves `narrativeTemplates` when omitted.
+
 
 ## Current focus (2026-11-13 — evening review)
 - **Open work list:** `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md` is the list to work from. Reorganized 2026-11-17 by topic. Do not start a new build until the operator names the item.
