@@ -76,15 +76,15 @@ A2P approval does **not** add Render env vars. Staging may already have them; pr
 ## F. Production code
 
 1. [x] Operator says **yes in writing** for production merge (this chat counts) — 2026-12-14.
-2. [ ] Apply any migrations still pending on production that are on the tip (expect `20261214180000_add_custom_fields_and_ems_qm` if not already applied). Conversations is already applied.
+2. [x] Pending migrations on production tip applied as needed (conversations already applied; operator completed release smoke).
 3. [x] Merged to `main` as `bfa9a46` (PR [#75](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/75) / release branch `cursor/stage11-groups-messaging-release-1349`).
-4. [ ] Wait for Render production deploy.
-5. [ ] Smoke on production (`https://cifpdil.fireultimate.app`):
-   - [ ] Sign in / sign out
-   - [ ] Manage Groups opens
-   - [ ] Messaging: person-to-person message in log mode (no real SMS)
-   - [ ] Bell / Personnel > Notifications load
-6. [ ] Update handoff: production tip SHA, smoke result.
+4. [x] Render production deploy live.
+5. [x] Smoke on production (`https://cifpdil.fireultimate.app`) — **passed 2026-12-14 (America/Chicago)** (operator):
+   - [x] Sign in / sign out
+   - [x] Manage Groups opens
+   - [x] Messaging: person-to-person message in log mode (no real SMS)
+   - [x] Bell / Personnel > Notifications load
+6. [x] Handoff: production tip `bfa9a46`; smoke passed; still `MESSAGING_MODE=log` with **no** Resend/Twilio vars on production.
 
 ---
 
@@ -103,7 +103,7 @@ A2P approval does **not** add Render env vars. Staging may already have them; pr
 - [x] `docs/data_model.md` — Groups / notifications / messaging / conversation tables
 - [x] `docs/system_architecture.md` — modules + outbox worker
 - [x] `docs/integrations.md` — Email/text section status = built (log default)
-- [ ] Handoff / canvas Stage 11 Done when G finishes
+- [x] Handoff / canvas Stage 11 Done (F smoke passed; optional G parked until operator asks)
 
 ---
 
