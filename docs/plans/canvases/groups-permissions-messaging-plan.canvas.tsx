@@ -140,8 +140,8 @@ const stages: StageDef[] = [
       { n: "11", title: "Release", status: "Next",
         problem: "Five migrations and two vendors must reach production in the right order.",
         why: "A wrong order breaks sign-in pages or texts real members by accident.",
-        fix: "Full staging click check. Production order: Neon backup → 5 migrations → env vars with MESSAGING_MODE=log → merge → switch a department to live after one test text. Update data_model.md, system_architecture.md, integrations.md, handoff.",
-        files: ["docs/data_model.md", "docs/system_architecture.md", "docs/integrations.md", "handoff notes"],
+        fix: "Started Dec 14: checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (use with RELEASE_CHECKLIST.md). Order: (C) kankakee staging smoke → (D) production Neon backup then migrate (20261211180000_add_conversations is the Stage 10 migration not yet on main) → (E) Render MESSAGING_MODE=log → (F) operator yes in writing, merge to main, production smoke → (G) optional one live department after one test text. Docs: data_model, system_architecture, integrations, handoff. Decided: message.new keeps all channel defaults; no groups+people in one conversation.",
+        files: ["docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (new)", "docs/data_model.md", "docs/system_architecture.md", "docs/integrations.md", "handoff notes", "docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx"],
         who: "Agent and operator.",
         agent: "Auto",
         done: "Production runs the features with at least one department live." },
@@ -235,18 +235,15 @@ const decided: string[][] = [
   ["2026-12-11", "Stage 10 recipients", "A new message goes to groups or to people, not both (the approved schema has no way to tell a named person from a group member's read marker). Group conversations follow live membership plus the starter."],
   ["2026-12-14", "Stage 10 session close", "Merged to staging/staging-checks. Next = confirm migrate deploy + operator click check on kankakee. Staging branch rename docs use staging/staging-checks."],
   ["2026-12-14", "Stage 10 migration", "Operator applied 20261211180000_add_conversations on staging Neon. Next = click check on kankakee."],
+  ["2026-12-14", "message.new channels", "Keep defaulting message.new to all channels (bell, email, text). People can still turn channels off in Settings > Notifications."],
+  ["2026-12-14", "Conversation recipients", "No groups + named people in one conversation. Stay groups-or-people only (parked: mixing them)."],
+  ["2026-12-14", "Stage 11 started", "Release checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md. Next = staging smoke (section C), then production only with written OK."],
 ];
 
 const stillOpen: string[][] = [
   ["Audit rows for group create/rename/delete and membership changes", "Later"],
-  ["Rename 'Access/Restrictions' to 'Access/Permissions'?", "Stage 4"],
   ["Separate settings.<module> keys, so someone can change a module's settings without managing its records? Needs a server permission change (approval).", "Later"],
-  ["Text wording and sender name per department", "Stage 8"],
-  ["Default monthly text limit (for example 500)", "Stage 8"],
-  ["Include the address in incident texts?", "Stage 9"],
-  ["message.new uses the usual channel defaults (bell, email and text all on), so busy threads can send a lot of email/texts once live. Keep, or default message alerts to bell only?", "Stage 10 click check"],
-  ["Allow one message to go to groups and named people together? Needs a small schema addition (a 'named directly' flag on ConversationParticipant).", "Later"],
-  ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead? Operator is deciding.", "Backlog"],
+  ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead?", "Backlog"],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -409,6 +406,7 @@ function Parked() {
           ["Twilio delivery and inbound webhooks", "Needs new public routes (an auth change). Advanced Opt-Out handles STOP for now."],
           ["Live updates (SSE or WebSocket) for the bell and conversations", "Refreshing every 30–60 seconds is enough for version 1"],
           ["Store a user id for maintenance assignedTo", "Today it is a free-text name"],
+          ["Groups and named people in one conversation", "Operator chose groups-or-people only (Dec 14); reopen only if they ask"],
           ["Attachments in messages", "Waits for R2 file storage"],
           ["Mobile push notifications", "Needs a mobile app"],
           ["Daily digest emails", "Not requested yet"],
@@ -429,7 +427,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 10 Done (messaging + UI polish passed on kankakee); Next = Stage 11 Release</Text>
+        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 11 Release started — checklist ready; Next = staging smoke (section C) then production with operator OK</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">

@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-14 (America/Chicago) — Stage 10 Done on kankakee (messaging + UI polish). Next = Groups Stage 11 Release.
+Updated: 2026-12-14 (America/Chicago) — Stage 11 Release started. Checklist ready. Next = staging smoke (section C).
 
 ---
 
@@ -14,7 +14,7 @@ Updated: 2026-12-14 (America/Chicago) — Stage 10 Done on kankakee (messaging +
 
 ## Staging tip
 - Always fetch and quote the latest tip after pushing. Stage 10 migration is on staging Neon.
-- **Next:** Groups Stage 11 (Release) in `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` — full staging checklist, then production order (backup → migrations → env with MESSAGING_MODE=log → merge → one live department after a test text). Docs: data_model, system_architecture, integrations, handoff.
+- **Next:** Operator runs **section C** of `docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md` on kankakee. Production (D–G) only after written OK. Keep `MESSAGING_MODE=log` on first production deploy. Apply `20261211180000_add_conversations` on production Neon **before** Stage 10 code.
 
 ## Active plan
 - Groups canvas (**Next = Stage 11** Release): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
@@ -22,6 +22,7 @@ Updated: 2026-12-14 (America/Chicago) — Stage 10 Done on kankakee (messaging +
 
 ## Do not re-do
 - Groups Stages 0–10 (incl. migrate + UI polish). Kelly all items. Old `kellyRotations` ignored. Always fetch staging before merging.
+- Stage 11 decisions already locked: `message.new` defaults to all channels; no groups+people in one conversation.
 
 ## Hard rules
 - Click tests only on `https://kankakee.staging.fireultimate.app`. 24-hour time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
@@ -30,8 +31,8 @@ Updated: 2026-12-14 (America/Chicago) — Stage 10 Done on kankakee (messaging +
 - `npm test`: 2 known local-Postgres failures OK.
 
 ## Open decisions / Later
-- Stage 10 leftovers (ask before Stage 11 if you want them now): message.new default channels (bell-only vs email/text on); groups+people in one message (needs schema flag).
-- Live Twilio test. CT hours reporting; CT on extra seats; vacation remove leaves seat open (OK for now). EMS / other: see archive.
+- Live Twilio test / one live department (section G) after production smoke.
+- Parked: groups+people in one conversation; Twilio webhooks; CT hours reporting; CT on extra seats. EMS / other: see archive.
 
 ## Session end checklist (agents)
 1. Update this file (tip, Next, blockers) — keep it short.
