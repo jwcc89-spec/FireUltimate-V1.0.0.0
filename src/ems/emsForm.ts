@@ -979,6 +979,22 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eSituation.14", label: "Work-Related" },
           { key: "eSituation.15", label: "Patient's Occupational Industry", applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES) },
           { key: "eSituation.16", label: "Patient's Occupation", applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES) },
+          {
+            key: "custom.supervisorName",
+            label: "Supervisor Name",
+            kind: "text",
+            half: true,
+            applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES),
+            hint: "Chart and printout only. Not sent to the state.",
+          },
+          {
+            key: "custom.supervisorPhone",
+            label: "Supervisor Phone Number",
+            kind: "text",
+            half: true,
+            applies: (payload) => has(payload, "eSituation.14", WORK_RELATED_YES),
+            hint: "Chart and printout only. Not sent to the state.",
+          },
         ],
       },
       {

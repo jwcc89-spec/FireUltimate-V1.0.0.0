@@ -165,7 +165,17 @@ export function SignaturesPanel({ context }: { context: EmsFieldContext }) {
                   reveal(mine[0].id);
                   return;
                 }
-                addRow(context, SIGNATURE_GROUP, { "eOther.12": preset.type, "eOther.13": preset.reasons, "eOther.15": "4515031", [PRESET_KEY]: preset.label });
+                const seed: Omit<EmsRow, "id"> = {
+                  "eOther.12": preset.type,
+                  "eOther.13": preset.reasons,
+                  "eOther.15": "4515031",
+                  [PRESET_KEY]: preset.label,
+                };
+                if (preset.label === "Patient" || preset.label === "Refusal (Patient)") {
+                  seed["eOther.21"] = asText(context.payload["ePatient.03"]);
+                  seed["eOther.20"] = asText(context.payload["ePatient.02"]);
+                }
+                addRow(context, SIGNATURE_GROUP, seed);
               }}
             >
               {done ? <Check size={14} aria-hidden="true" /> : <PenLine size={14} aria-hidden="true" />} {preset.label}

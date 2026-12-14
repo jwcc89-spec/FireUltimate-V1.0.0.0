@@ -428,11 +428,8 @@ function WeightInput({ inputId, value, disabled, onChange }: { inputId: string; 
   return (
     <div className="ems-weight-row">
       <label className="ems-unit-input">
-        <input id={inputId} type="number" inputMode="decimal" min={0} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
-        <span>kg</span>
-      </label>
-      <label className="ems-unit-input">
         <input
+          id={inputId}
           type="number"
           inputMode="decimal"
           min={0}
@@ -445,6 +442,18 @@ function WeightInput({ inputId, value, disabled, onChange }: { inputId: string; 
           }}
         />
         <span>lbs</span>
+      </label>
+      <label className="ems-unit-input">
+        <input
+          type="number"
+          inputMode="decimal"
+          min={0}
+          aria-label="Weight in kilograms"
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <span>kg</span>
       </label>
     </div>
   );
