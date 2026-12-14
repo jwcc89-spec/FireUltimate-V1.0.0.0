@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Send } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   getConversation,
@@ -18,12 +18,16 @@ import { refreshUnreadMessages } from "./useUnreadMessages";
 function audience(thread: ConversationThread): string {
   if (thread.kind === "groups") {
     const groups = thread.groups.map((group) => group.name).join(", ") || "A removed group";
-    return `Groups: ${groups} · ${thread.members.length} member${thread.members.length === 1 ? "" : "s"}`;
+    return `${groups} · ${thread.members.length} member${thread.members.length === 1 ? "" : "s"}`;
   }
-  return `With: ${thread.members.map((member) => member.fullName).join(", ")}`;
+  return thread.members.map((member) => member.fullName).join(", ");
 }
 
-/** Messaging > View Messages (inbox + thread) and Create Message (opens the New Message dialog). */
+function initial(name: string): string {
+  return (name.trim().slice(0, 1) || "?").toUpperCase();
+}
+
+/** Messaging > View Messages (inbox + SMS-style thread) and Create Message (opens the compose dialog). */
 export function MessagesPage({ startNew = false }: { startNew?: boolean }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -39,6 +43,7 @@ export function MessagesPage({ startNew = false }: { startNew?: boolean }) {
   const [composing, setComposing] = useState(startNew);
   const lastMarked = useRef("");
   const endRef = useRef<HTMLDivElement | null>(null);
+  const replyRef = useRef<HTMLTextAreaElement | null>(null);
 
   const selectConversation = useCallback(
     (id: string) => {
@@ -114,6 +119,7 @@ export function MessagesPage({ startNew = false }: { startNew?: boolean }) {
       await sendReply(thread.id, reply);
       setReply("");
       await Promise.all([loadThread(thread.id), loadList()]);
+      replyRef.current?.focus();
     } catch (error) {
       setReplyError(errorText(error, "Could not send the reply."));
     } finally {
@@ -125,7 +131,7 @@ export function MessagesPage({ startNew = false }: { startNew?: boolean }) {
     const last = row.lastMessage ? `${row.lastMessage.senderName}: ${row.lastMessage.body}` : "";
     return {
       id: row.id,
-      label: row.unread > 0 ? `${row.title} (${row.unread > 99 ? "99+" : row.unread} new)` : row.title,
+      label: row.unread > 0 ? `${row.title} (${row.unread > 99 ? "99+" : row.unread})` : row.title,
       hint: [messageTime(row.lastMessageAt), last].filter(Boolean).join(" · "),
     };
   });
@@ -135,7 +141,7 @@ export function MessagesPage({ startNew = false }: { startNew?: boolean }) {
       <header className="page-header">
         <div>
           <h1>Messages</h1>
-          <p>Conversations with your groups and with other members. New messages appear every 30 seconds.</p>
+          <p>Text-style conversations with your groups and other members.</p>
         </div>
         <div className="header-actions">
           <button
@@ -163,7 +169,7 @@ export function MessagesPage({ startNew = false }: { startNew?: boolean }) {
 
       <AdminSideLayout
         title="Inbox"
-        subtitle={`Conversations: ${conversations.length}`}
+        subtitle={`${conversations.length} conversation${conversations.length === 1 ? "" : "s"}`}
         navLabel="Conversations"
         items={navItems}
         activeId={selectedId}
@@ -173,48 +179,63 @@ export function MessagesPage({ startNew = false }: { startNew?: boolean }) {
         {threadError ? <p className="field-error">{threadError}</p> : null}
         {!selectedId ? <p className="field-hint">Choose a conversation, or start a new one.</p> : null}
         {thread ? (
-          <div className="messaging-thread">
-            <div className="panel-header">
-              <h3>{thread.title}</h3>
+          <div className="messaging-thread messaging-thread-sms">
+            <div className="messaging-thread-head">
+              <span className="messaging-avatar messaging-avatar-lg" aria-hidden="true">
+                {initial(thread.title)}
+              </span>
+              <div>
+                <h3>{thread.title}</h3>
+                <p className="field-hint">{audience(thread)}</p>
+              </div>
             </div>
-            <p className="field-hint">{audience(thread)}</p>
-            <div className="messaging-messages" aria-live="polite">
+
+            <div className="messaging-messages messaging-messages-sms" aria-live="polite">
               {thread.messages.map((message) => (
-                <div key={message.id} className={`messaging-message${message.mine ? " messaging-message-mine" : ""}`}>
-                  <div className="messaging-message-meta">
-                    <strong>{message.mine ? "You" : message.senderName}</strong>
-                    <span>{messageTime(message.createdAt)}</span>
+                <div key={message.id} className={`messaging-row${message.mine ? " is-mine" : ""}`}>
+                  {!message.mine ? (
+                    <span className="messaging-avatar" aria-hidden="true" title={message.senderName}>
+                      {initial(message.senderName)}
+                    </span>
+                  ) : null}
+                  <div className={`messaging-bubble${message.mine ? " messaging-bubble-mine" : " messaging-bubble-theirs"}`}>
+                    {!message.mine ? <span className="messaging-bubble-name">{message.senderName}</span> : null}
+                    <p className="messaging-message-body">{message.body}</p>
+                    <time className="messaging-bubble-time" dateTime={message.createdAt}>
+                      {messageTime(message.createdAt)}
+                    </time>
                   </div>
-                  <p className="messaging-message-body">{message.body}</p>
                 </div>
               ))}
               <div ref={endRef} />
             </div>
-            <div className="messaging-reply">
-              <label>
-                Reply
-                <textarea
-                  rows={3}
-                  value={reply}
-                  maxLength={4000}
-                  onChange={(event) => setReply(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submitReply();
-                  }}
-                />
-              </label>
-              {replyError ? <p className="field-error">{replyError}</p> : null}
-              <div className="header-actions">
-                <button
-                  type="button"
-                  className="primary-button compact-button"
-                  disabled={sending}
-                  onClick={() => void submitReply()}
-                >
-                  {sending ? "Sending..." : "Send"}
-                </button>
-              </div>
+
+            <div className="messaging-composer">
+              <textarea
+                ref={replyRef}
+                rows={1}
+                value={reply}
+                maxLength={4000}
+                placeholder="Text message"
+                onChange={(event) => setReply(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void submitReply();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="messaging-send-btn"
+                disabled={sending || !reply.trim()}
+                aria-label="Send"
+                onClick={() => void submitReply()}
+              >
+                <Send size={16} />
+              </button>
             </div>
+            {replyError ? <p className="field-error">{replyError}</p> : null}
           </div>
         ) : null}
       </AdminSideLayout>

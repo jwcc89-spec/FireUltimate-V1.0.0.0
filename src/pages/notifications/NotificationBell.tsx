@@ -99,6 +99,16 @@ export function NotificationBell({ onOpenDashboardAlerts }: { onOpenDashboardAle
               className="settings-dropdown-item"
               onClick={() => {
                 setOpen(false);
+                navigate("/personnel/notifications");
+              }}
+            >
+              <span>View all notifications</span>
+            </button>
+            <button
+              type="button"
+              className="settings-dropdown-item"
+              onClick={() => {
+                setOpen(false);
                 onOpenDashboardAlerts();
               }}
             >

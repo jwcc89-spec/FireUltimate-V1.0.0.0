@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Search, Send, X } from "lucide-react";
 import { createConversation, getMessageRecipients, type MessageRecipients } from "../../api/messages";
 import { errorText } from "../maintenance/maintenanceUtils";
 import { useDialogSave } from "../maintenance/useDialogSave";
@@ -11,7 +12,7 @@ function toggle(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id];
 }
 
-/** Compose a new conversation to whole groups (needs messages.send.group) or to named people. */
+/** Compose a new conversation: pick people or groups, then write the first message like a text thread. */
 export function NewMessageDialog({ onClose, onSent }: { onClose: () => void; onSent: (conversationId: string) => void }) {
   const dialog = useDialogSave();
   const [recipients, setRecipients] = useState<MessageRecipients | null>(null);
@@ -53,6 +54,13 @@ export function NewMessageDialog({ onClose, onSent }: { onClose: () => void; onS
 
   const selected = sendTo === "groups" ? groupIds : userIds;
   const setSelected = sendTo === "groups" ? setGroupIds : setUserIds;
+  const selectedLabels = useMemo(() => {
+    if (!recipients) return [];
+    if (sendTo === "groups") {
+      return recipients.groups.filter((group) => groupIds.includes(group.id)).map((group) => ({ id: group.id, label: group.name }));
+    }
+    return recipients.people.filter((person) => userIds.includes(person.userId)).map((person) => ({ id: person.userId, label: person.fullName }));
+  }, [recipients, sendTo, groupIds, userIds]);
 
   const submit = async () => {
     if (selected.length === 0) {
@@ -78,81 +86,146 @@ export function NewMessageDialog({ onClose, onSent }: { onClose: () => void; onS
 
   return (
     <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-label="New message">
-      <div className="schedule-notice maintenance-dialog messaging-new-dialog">
-        <h3>New message</h3>
+      <div className="messaging-compose-dialog">
+        <header className="messaging-compose-header">
+          <div>
+            <h3>New message</h3>
+            <p className="field-hint">
+              {sendTo === "groups"
+                ? "Everyone in the groups you pick sees this thread."
+                : "Only the people you pick (and you) see this thread."}
+            </p>
+          </div>
+          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </header>
+
         {loadError ? <p className="field-error">{loadError}</p> : null}
         {!recipients && !loadError ? <p className="field-hint">Loading...</p> : null}
+
         {recipients ? (
-          <div className="settings-form">
+          <>
             {recipients.canSendGroup ? (
-              <div className="department-toggle-row">
+              <div className="messaging-segment" role="tablist" aria-label="Recipient type">
                 {(["groups", "people"] as const).map((option) => (
                   <button
                     key={option}
                     type="button"
-                    className={`secondary-button compact-button ${sendTo === option ? "department-toggle-active" : ""}`}
+                    role="tab"
+                    aria-selected={sendTo === option}
+                    className={`messaging-segment-btn${sendTo === option ? " is-active" : ""}`}
                     onClick={() => {
                       setSendTo(option);
                       setSearch("");
                       dialog.setError("");
                     }}
                   >
-                    {option === "groups" ? "To groups" : "To people"}
+                    {option === "groups" ? "Groups" : "People"}
                   </button>
                 ))}
               </div>
             ) : null}
-            <p className="field-hint">
-              {sendTo === "groups"
-                ? "Everyone in the groups you pick sees this conversation, including people added to the group later."
-                : "Only the people you pick (and you) see this conversation."}
-            </p>
-            <label>
-              {sendTo === "groups" ? "Find a group" : "Find a person"}
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-            </label>
-            <div className="messaging-recipient-list" role="group" aria-label={sendTo === "groups" ? "Groups" : "People"}>
+
+            <div className="messaging-compose-to">
+              <span className="messaging-compose-label">To</span>
+              <div className="messaging-chip-row">
+                {selectedLabels.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className="messaging-chip"
+                    onClick={() => setSelected((previous) => toggle(previous, chip.id))}
+                  >
+                    {chip.label}
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                ))}
+                <label className="messaging-compose-search">
+                  <Search size={14} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={search}
+                    placeholder={sendTo === "groups" ? "Add a group" : "Add a person"}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="messaging-recipient-list messaging-recipient-list-compose" role="group" aria-label={sendTo === "groups" ? "Groups" : "People"}>
               {options.length === 0 ? (
                 <p className="field-hint">{sendTo === "groups" ? "No groups match." : "No people match."}</p>
               ) : (
-                options.map((option) => (
-                  <label key={option.id} className="messaging-recipient">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(option.id)}
-                      onChange={() => setSelected((previous) => toggle(previous, option.id))}
-                    />
-                    <span>{option.label}</span>
-                    {option.hint ? <small className="field-hint">{option.hint}</small> : null}
-                  </label>
-                ))
+                options.map((option) => {
+                  const checked = selected.includes(option.id);
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      className={`messaging-recipient-pick${checked ? " is-selected" : ""}`}
+                      onClick={() => setSelected((previous) => toggle(previous, option.id))}
+                    >
+                      <span className="messaging-avatar" aria-hidden="true">
+                        {option.label.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="messaging-recipient-pick-text">
+                        <strong>{option.label}</strong>
+                        {option.hint ? <small>{option.hint}</small> : null}
+                      </span>
+                      <span className="messaging-recipient-check" aria-hidden="true">
+                        {checked ? "✓" : ""}
+                      </span>
+                    </button>
+                  );
+                })
               )}
             </div>
-            <p className="field-hint">{`${selected.length} selected`}</p>
-            <label>
-              Subject (optional)
+
+            <label className="messaging-compose-subject">
+              Subject <span className="field-hint">(optional)</span>
               <input type="text" value={subject} maxLength={150} onChange={(event) => setSubject(event.target.value)} />
             </label>
-            <label>
-              Message
-              <textarea rows={5} value={body} maxLength={MAX_BODY} onChange={(event) => setBody(event.target.value)} />
-            </label>
-          </div>
+
+            <div className="messaging-compose-preview" aria-hidden={body.trim() ? undefined : true}>
+              {body.trim() ? (
+                <div className="messaging-bubble messaging-bubble-mine">
+                  <p>{body}</p>
+                </div>
+              ) : (
+                <p className="field-hint messaging-compose-empty">Your first message will show here.</p>
+              )}
+            </div>
+
+            <div className="messaging-composer">
+              <textarea
+                rows={2}
+                value={body}
+                maxLength={MAX_BODY}
+                placeholder="Type a message"
+                onChange={(event) => setBody(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void submit();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="messaging-send-btn"
+                disabled={dialog.saving || !recipients}
+                aria-label="Send"
+                onClick={() => void submit()}
+              >
+                <Send size={16} />
+              </button>
+            </div>
+          </>
         ) : null}
+
         {dialog.error ? <p className="field-error">{dialog.error}</p> : null}
-        <div className="header-actions">
-          <button
-            type="button"
-            className="primary-button compact-button"
-            disabled={dialog.saving || !recipients}
-            onClick={() => void submit()}
-          >
-            {dialog.saving ? "Sending..." : "Send"}
-          </button>
-          <button type="button" className="secondary-button compact-button" onClick={onClose}>
-            Cancel
-          </button>
-        </div>
+        {dialog.saving ? <p className="field-hint">Sending...</p> : null}
       </div>
     </div>
   );

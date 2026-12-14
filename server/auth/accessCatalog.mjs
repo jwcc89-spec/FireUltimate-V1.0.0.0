@@ -45,6 +45,7 @@ export const ACCESS_CATALOG = [
   { key: "page.ems.view", label: "Open Reporting > EMS", section: "EMS", kind: "page-view", minimumRole: "user" },
   { key: "page.schedule.view", label: "Open Personnel > Schedule", section: "Scheduling", kind: "page-view", minimumRole: "user" },
   { key: "page.trades.view", label: "Open Personnel > Trades", section: "Scheduling", kind: "page-view", minimumRole: "user" },
+  { key: "page.myNotifications.view", label: "Open Personnel > Notifications", section: "Personnel", kind: "page-view", minimumRole: "user" },
   { key: "page.certifications.view", label: "Open Personnel > Certifications", section: "Personnel", kind: "page-view", minimumRole: "user" },
   { key: "page.apparatusInspections.view", label: "Open Apparatus > Inspections", section: "Apparatus & Maintenance", kind: "page-view", minimumRole: "user" },
   { key: "page.maintenanceLogs.view", label: "Open Apparatus > Maintenance Logs", section: "Apparatus & Maintenance", kind: "page-view", minimumRole: "user" },

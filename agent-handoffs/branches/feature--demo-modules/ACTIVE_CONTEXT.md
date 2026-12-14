@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-14 (America/Chicago) — Staging DB has `20261211180000_add_conversations`. Stage 10 code is on `staging/staging-checks` (`3c2ac11`). Next = kankakee click check.
+Updated: 2026-12-14 (America/Chicago) — Stage 10 polish: SMS-style Messages UI, Dashboard submenu cards removed, Personnel > Notifications added. Next = kankakee click check of polish.
 
 ---
 
@@ -13,15 +13,15 @@ Updated: 2026-12-14 (America/Chicago) — Staging DB has `20261211180000_add_con
 - After lint/build/test: commit + push this branch, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. No PR unless asked. Never force-push.
 
 ## Staging tip
-- Tip: `3c2ac11` on `staging/staging-checks` (includes Stage 10). Always fetch and quote the latest tip after pushing.
-- **Next:** Stage 10 click check on `https://kankakee.staging.fireultimate.app` (Groups canvas Done when).
+- Always fetch and quote the latest tip after pushing. Stage 10 migration is applied on staging Neon.
+- **Next:** Click check polish on `https://kankakee.staging.fireultimate.app` — Messages compose/thread look, Dashboard has no Submenu Cards footer, Personnel > Notifications lists bell alerts.
 
 ## Active plan
-- Groups canvas (**Next = Stage 10** click check): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
+- Groups canvas (**Next = Stage 10** polish click check): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
 - Kelly canvas (**All Done**, 3.6 passed 2026-12-11): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
 
 ## Do not re-do
-- Groups Stage 10 code + staging migrate (`sessions/2026-12-14-stage10-migration-applied.md`). Stages 0–9. Kelly all items. Old `kellyRotations` ignored. Always fetch staging before merging.
+- Groups Stage 10 code + staging migrate. Stages 0–9. Kelly all items. Old `kellyRotations` ignored. Always fetch staging before merging.
 
 ## Hard rules
 - Click tests only on `https://kankakee.staging.fireultimate.app`. 24-hour time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
