@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Paperclip, Plus, Search, Trash2, X } from "lucide-react";
 import {
   getEmsScheduleCrew,
@@ -648,34 +648,7 @@ export function EmsField({
       />
     );
   } else if (kind === "destination") {
-    const destinations = context.lists.destinations ?? [];
-    control = (
-      <NerisFlatSingleOptionSelect
-        inputId={inputId}
-        value={text}
-        options={destinations.map((item) => ({ value: item.label, label: item.label }))}
-        usePortal
-        allowClear
-        disabled={disabled}
-        placeholder="Pick a hospital or type a name"
-        createOption={{ label: "Use this name", onCreate: (typed) => set(typed.trim()) }}
-        onChange={(next) => {
-          const picked = destinations.find((item) => item.label === next);
-          const details = (picked?.details ?? {}) as Record<string, unknown>;
-          const changes: EmsPayload = { [field.key]: next };
-          if (picked) {
-            if (picked.code) changes["eDisposition.02"] = picked.code;
-            changes["eDisposition.03"] = String(details.address ?? "");
-            changes["eDisposition.04"] = String(details.city ?? "");
-            changes["eDisposition.05"] = String(details.state ?? "");
-            changes["eDisposition.06"] = String(details.county ?? "");
-            changes["eDisposition.07"] = String(details.zip ?? "");
-            if (details.type) changes["eDisposition.21"] = String(details.type);
-          }
-          patch(changes);
-        }}
-      />
-    );
+    control = <DestinationInput inputId={inputId} fieldKey={field.key} value={text} context={context} />;
   } else if (kind === "select") {
     const choices = buttonChoices(field, options);
     const dropdown = (
@@ -1030,6 +1003,84 @@ function NonCrewMembers({ context }: { context: EmsFieldContext }) {
         <Plus size={14} aria-hidden="true" /> Non Crew Member
       </button>
     </>
+  );
+}
+
+/** Destination pick list: fills the hospital code and address. Clear must wipe those too, or Illinois still sees Hospital-ED with no code. */
+function DestinationInput({
+  inputId,
+  fieldKey,
+  value,
+  context,
+}: {
+  inputId: string;
+  fieldKey: string;
+  value: string;
+  context: EmsFieldContext;
+}) {
+  const { disabled, lists, payload, patch } = context;
+  const destinations = useMemo(() => lists.destinations ?? [], [lists.destinations]);
+  const code = asText(payload["eDisposition.02"]);
+
+  const applyDestination = useCallback(
+    (next: string) => {
+      const picked = destinations.find((item) => item.label === next);
+      const details = (picked?.details ?? {}) as Record<string, unknown>;
+      if (!next) {
+        // Clear selection: wipe the hospital code, address and type so the Illinois hospital-code rule stops firing.
+        patch({
+          [fieldKey]: "",
+          "eDisposition.02": "",
+          "eDisposition.03": "",
+          "eDisposition.04": "",
+          "eDisposition.05": "",
+          "eDisposition.06": "",
+          "eDisposition.07": "",
+          "eDisposition.21": "",
+        });
+        return;
+      }
+      if (!picked) {
+        patch({ [fieldKey]: next });
+        return;
+      }
+      patch({
+        [fieldKey]: next,
+        "eDisposition.02": picked.code ?? "",
+        "eDisposition.03": String(details.address ?? ""),
+        "eDisposition.04": String(details.city ?? ""),
+        "eDisposition.05": String(details.state ?? ""),
+        "eDisposition.06": String(details.county ?? ""),
+        "eDisposition.07": String(details.zip ?? ""),
+        ...(details.type ? { "eDisposition.21": String(details.type) } : {}),
+      });
+    },
+    [destinations, fieldKey, patch],
+  );
+
+  // If Settings later gains an IDPH code for the hospital already on this chart, pull it in without forcing Clear + re-pick.
+  useEffect(() => {
+    if (!value || disabled) return;
+    const picked = destinations.find((item) => item.label === value);
+    if (!picked?.code || picked.code === code) return;
+    patch({ "eDisposition.02": picked.code });
+  }, [value, code, destinations, disabled, patch]);
+
+  return (
+    <NerisFlatSingleOptionSelect
+      inputId={inputId}
+      value={value}
+      options={destinations.map((item) => ({
+        value: item.label,
+        label: item.code ? `${item.label} (${item.code})` : item.label,
+      }))}
+      usePortal
+      allowClear
+      disabled={disabled}
+      placeholder="Pick a hospital or type a name"
+      createOption={{ label: "Use this name", onCreate: (typed) => applyDestination(typed.trim()) }}
+      onChange={applyDestination}
+    />
   );
 }
 
