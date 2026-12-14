@@ -233,6 +233,7 @@ const decided: string[][] = [
   ["2026-12-11", "Stage 10 sequencing", "All Kelly items in kelly-vacation-plan (including 3.5 polish and 3.6 Admin Manual Trade Entry) will be completed before continuing with Stage 10."],
   ["2026-12-11", "Stage 10 migration name", "Renamed to 20261211180000_add_conversations (same approved tables) so it sorts after migrations already on staging."],
   ["2026-12-11", "Stage 10 recipients", "A new message goes to groups or to people, not both (the approved schema has no way to tell a named person from a group member's read marker). Group conversations follow live membership plus the starter."],
+  ["2026-12-14", "Stage 10 session close", "Code still on feature branch pending staging migrate (if needed), merge to staging/staging-checks, and operator click check. Staging branch rename docs use staging/staging-checks."],
 ];
 
 const stillOpen: string[][] = [
@@ -427,7 +428,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Twilio A2P approved and number Registered · Stages 0–9 passed on staging; Stage 10 built (apply 20261211180000_add_conversations to staging, then merge and click check)</Text>
+        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 10 built on feature/demo-modules; Next = staging migrate (if needed) + merge to staging/staging-checks + click check on kankakee</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
