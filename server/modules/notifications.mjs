@@ -39,7 +39,7 @@ export function register(app, prisma) {
     try {
       const userId = userIdOf(request);
       const [rows, unread] = await Promise.all([
-        prisma.notification.findMany({ where: { tenantId, userId }, orderBy: { createdAt: "desc" }, take: 30 }),
+        prisma.notification.findMany({ where: { tenantId, userId }, orderBy: { createdAt: "desc" }, take: 100 }),
         prisma.notification.count({ where: { tenantId, userId, readAt: null } }),
       ]);
       response.json({ ok: true, data: { unread, items: rows.map(serializeNotification) } });

@@ -290,6 +290,13 @@ export const MAIN_MENUS: MainMenu[] = [
         summary: "Shift trade request, response, and captain approval workflow.",
         isBuilt: true,
       },
+      {
+        label: "Notifications",
+        path: "/personnel/notifications",
+        accessKey: "page.myNotifications.view",
+        summary: "Your alerts — the same list as the top-bar bell.",
+        isBuilt: true,
+      },
     ],
   },
   {
