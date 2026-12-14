@@ -50,32 +50,13 @@ Next: sections D–E (backup, migrate, env), then written OK for section F (prod
 
 ## D. Production database (operator)
 
-1. [ ] Neon backup branch on **production**: `backup-YYYY-MM-DD-groups-messaging-stage11`. Open it and note the incident count.
-2. [ ] Point a local shell at **production** `DATABASE_URL` only (not staging). Confirm the host name before continuing.
-   - On this Mac, `.env.server` usually points at **staging** Neon (`ep-delicate-bar-...`). That host is **not** production.
-   - Copy production `DATABASE_URL` from **Render → production Web Service → Environment** (or the Neon production project). Do not paste it into chat.
-3. [ ] From the repo that contains Stage 10 (`feature/demo-modules` has `20261211180000_add_conversations`; `main` may not yet):
+**Passed 2026-12-14 (America/Chicago)** — operator applied `20261211180000_add_conversations` on production Neon (`migrate deploy` succeeded). First attempt used staging via `.env.server`; second run used production URL.
 
-```bash
-cd /Users/jeremywichtner/CursorProjects/FireUltimate-V1.0.0.0
-git fetch origin
-git checkout feature/demo-modules
-git pull --ff-only
-# Paste production URL for this shell only (do not commit .env.server changes):
-export DATABASE_URL='postgresql://…production…'
-# Confirm the printed host is NOT ep-delicate-bar (that is staging)
-python3 -c "import os; u=os.environ.get('DATABASE_URL',''); print(u.split('@')[-1].split('/')[0] if '@' in u else 'DATABASE_URL not set')"
-npx prisma migrate status
-```
-
-4. [ ] Apply only after status looks right:
-
-```bash
-cd /Users/jeremywichtner/CursorProjects/FireUltimate-V1.0.0.0
-npx prisma migrate deploy
-```
-
-5. [ ] Confirm `20261211180000_add_conversations` is applied (and any other pending migrations you intended).
+1. [x] Neon backup branch on **production**: `backup-YYYY-MM-DD-groups-messaging-stage11` (confirm name kept if you used a different label).
+2. [x] Pointed shell at **production** `DATABASE_URL` (not `ep-delicate-bar` staging).
+3. [x] `feature/demo-modules` checkout + production `export DATABASE_URL=…` + `migrate status`.
+4. [x] `npx prisma migrate deploy`
+5. [x] `20261211180000_add_conversations` applied.
 
 ---
 
