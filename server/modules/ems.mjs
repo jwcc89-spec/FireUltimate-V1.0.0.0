@@ -5,8 +5,8 @@
  * changing settings or lists needs ems.manage.
  * Locking: a crew member on the chart, an EMS reviewer (ems.review), or admin-only-field staff (ems.adminFields, e.g.
  * billing) can lock when the NEMSIS check has no errors; the locker becomes the author (eOther.08). A locked chart
- * opens only for those same groups (plus whoever locked it); only reviewers edit or unlock it, and ems.adminFields
- * holders may still change the admin-only fields.
+ * opens only for those same groups (plus whoever locked it). A locked chart is read-only until unlocked — even for
+ * reviewers — except ems.adminFields holders may still change the admin-only fields (billing).
  */
 import { hasPermission } from "../auth/access.mjs";
 import { canonicalRole } from "../auth/permissions.mjs";
@@ -756,13 +756,13 @@ export function register(
       }
       const viewer = await viewerFor(prisma, request, tenantId);
       const adminOnly = new Set((await agencySettingsFor(prisma, tenantId)).adminOnlyFields);
-      // Billing staff may still fill the admin-only fields on a locked chart; nothing else changes.
-      const adminFieldsOnly = row.status === "Locked" && !viewer.reviewer;
+      // Locked charts are read-only for everyone (including admins) except admin-only fields for billing/reviewers.
+      const adminFieldsOnly = row.status === "Locked";
       if (adminFieldsOnly && (!viewer.adminFields || adminOnly.size === 0)) {
-        throw new PublicError("This report is locked. Only an admin can change or unlock it.");
+        throw new PublicError("This report is locked. Unlock it to edit, or use billing permission for admin-only fields.");
       }
       if (adminFieldsOnly && (request.body?.reportNumber !== undefined || request.body?.incidentId !== undefined)) {
-        throw new PublicError("This report is locked. Only an admin can change or unlock it.");
+        throw new PublicError("This report is locked. Unlock it before changing the report number or incident.");
       }
       const expected = text(request.body?.expectedUpdatedAt, 40);
       if (expected && expected !== row.updatedAt.toISOString()) {
