@@ -150,7 +150,7 @@ export function TimelinePanel({ context }: { context: EmsFieldContext }) {
             const open = () => editKind && event.rowId && setEditing({ kind: editKind, rowId: event.rowId });
             return (
               <li key={`${event.kind}-${event.rowId ?? index}`} className={`kind-${event.kind.toLowerCase()}`}>
-                <span className="ems-treatment-time">{fullClock(event.time)}</span>
+                <span className="ems-treatment-time">{event.clockLabel ?? fullClock(event.time)}</span>
                 <span className="ems-treatment-kind">{event.kind}</span>
                 <span className="ems-treatment-text" title={event.text}>
                   {event.text}

@@ -7,6 +7,7 @@ import {
   missingSignatures,
   missingVitalFields,
   requiredVitalFields,
+  timelineOf,
   timeWarnings,
 } from "./emsClinical";
 
@@ -97,6 +98,17 @@ test("time warnings: a time before the one ahead of it is flagged", () => {
     ["eTimes.06"],
   );
   assert.match(warnings[0].message, /On Scene \(12:59 on 12\/14\) is before En Route \(13:02 on 12\/14\)/);
+});
+
+test("timeline: PTA vitals show just before At Patient with a PTA clock label", () => {
+  const events = timelineOf({
+    "eTimes.06": "2026-12-14T13:00:00",
+    "eTimes.07": "2026-12-14T13:10:00",
+    "eVitals.VitalGroup": [{ id: "v1", "eVitals.02": "9923003", "eVitals.06": "120", "eVitals.10": "80" }],
+  });
+  const kinds = events.map((event) => `${event.clockLabel ?? event.time.slice(11, 16)}:${event.kind}`);
+  assert.deepEqual(kinds, ["13:00:Time", "PTA:Vitals", "13:10:Time"]);
+  assert.match(events[1].text, /^PTA ·/);
 });
 
 test("time warnings: in-order times and blanks give no warning; Last Known Well after onset does", () => {
