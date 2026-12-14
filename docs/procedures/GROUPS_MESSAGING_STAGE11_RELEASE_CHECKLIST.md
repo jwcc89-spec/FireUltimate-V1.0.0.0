@@ -64,10 +64,10 @@ Next: sections D–E (backup, migrate, env), then written OK for section F (prod
 
 A2P approval does **not** add Render env vars. Staging may already have them; production often does not until you copy them.
 
-1. [ ] `MESSAGING_MODE=log` (required for first deploy). If the key is missing, the app still defaults to log — set it explicitly so nobody flips live by accident.
-2. [ ] **Before live email (section G):** `RESEND_API_KEY` and `EMAIL_FROM` (code reads `EMAIL_FROM`, not `NOTIFY_EMAIL_FROM`). Example from: `Fire Ultimate <alerts@fireultimate.app>`.
-3. [ ] **Before live text (section G):** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`. Easiest: copy the three values from **Render staging** env (same Twilio account). Still keep `MESSAGING_MODE=log` until G.
-4. [ ] Do **not** set `MESSAGING_MODE=live` until section G.
+1. [x] `MESSAGING_MODE=log` set on production Render (2026-12-14).
+2. [ ] **Before live email (section G):** `RESEND_API_KEY` and `EMAIL_FROM` — **not on production today** (no variables exist).
+3. [ ] **Before live text (section G):** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` — **not on production today** (no variables exist). Copy from staging Render when ready. Keep `MESSAGING_MODE=log` until G.
+4. [x] Do **not** set `MESSAGING_MODE=live` until section G.
 
 **OK to merge (F) with only item 1.** Outbox rows record email/text in log mode without calling Resend/Twilio.
 
@@ -75,15 +75,16 @@ A2P approval does **not** add Render env vars. Staging may already have them; pr
 
 ## F. Production code
 
-1. [ ] Operator says **yes in writing** for production merge (this chat counts).
-2. [ ] Merge `staging/staging-checks` (or the agreed tip that includes Stage 10) into `main` via the usual PR / merge path for this repo. Prefer the tip that already passed kankakee.
-3. [ ] Wait for Render production deploy.
-4. [ ] Smoke on production (cifpdil or Crescent as appropriate):
-   - [ ] Sign in
+1. [x] Operator says **yes in writing** for production merge (this chat counts) — 2026-12-14.
+2. [ ] Apply any migrations still pending on production that are on the staging tip (at merge time: `20261214180000_add_custom_fields_and_ems_qm` if not already applied). Conversations is already applied.
+3. [ ] Merge `staging/staging-checks` into `main`.
+4. [ ] Wait for Render production deploy.
+5. [ ] Smoke on production (`https://cifpdil.fireultimate.app`):
+   - [ ] Sign in / sign out
    - [ ] Manage Groups opens
-   - [ ] Messaging opens; send a **person-to-person** message in log mode (no real SMS)
+   - [ ] Messaging: person-to-person message in log mode (no real SMS)
    - [ ] Bell / Personnel > Notifications load
-5. [ ] Update handoff: production tip SHA, backup name, smoke result.
+6. [ ] Update handoff: production tip SHA, smoke result.
 
 ---
 
