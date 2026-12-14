@@ -1411,6 +1411,7 @@ test("server sign-in passes", async (t) => {
       });
       assert.equal(errorRow.attemptStatus, "failed");
       assert.equal(errorRow.reportWriterName, "chief");
+      assert.equal(errorRow.validatorName, "chief");
       assert.ok(String(errorRow.responseDetail).startsWith("server-receipt:v1"));
       assert.equal(
         await prisma.nerisExportHistory.count({ where: { tenantId: demo.id, callNumber: "26-NERIS-ERROR" } }),
@@ -1432,6 +1433,7 @@ test("server sign-in passes", async (t) => {
       });
       assert.equal(successRow.nerisId, "FD33333333|2026|1710000000");
       assert.equal(successRow.reportWriterName, "chief");
+      assert.equal(successRow.validatorName, "chief");
       assert.ok(String(successRow.responseDetail).startsWith("server-receipt:v1"));
       assert.ok(String(successRow.submittedPayloadPreview).startsWith("{"));
       const listed = await call("/api/neris/export-history", { cookie: exportCookie.pair });

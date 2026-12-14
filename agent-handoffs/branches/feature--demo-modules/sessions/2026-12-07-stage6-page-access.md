@@ -1,12 +1,12 @@
 # 2026-12-07 — Maintenance Performed By / Add Vendor, Stage 6 page access gates
 
-Branch `feature/demo-modules`, then **merged and pushed straight to `submenu/neris-golive-cifpd`** (operator request, see "Push rule" below). No Prisma schema, migration or sign-in change.
+Branch `feature/demo-modules`, then **merged and pushed straight to `staging/staging-checks`** (operator request, see "Push rule" below). No Prisma schema, migration or sign-in change.
 
 ## Push rule (operator, 2026-12-07 — applies to every later session)
 The operator asked: "from now on, commit and push, so I don't have to push it to staging." After lint, build and tests pass:
 1. Commit on `feature/demo-modules` and `git push -u origin feature/demo-modules`.
-2. `git fetch origin submenu/neris-golive-cifpd` (another agent pushes dispatch-parsing work there), then `git checkout submenu/neris-golive-cifpd && git merge --ff-only origin/submenu/neris-golive-cifpd && git merge feature/demo-modules`.
-3. `git push origin submenu/neris-golive-cifpd`, then `git checkout feature/demo-modules`.
+2. `git fetch origin staging/staging-checks` (another agent pushes dispatch-parsing work there), then `git checkout staging/staging-checks && git merge --ff-only origin/staging/staging-checks && git merge feature/demo-modules`.
+3. `git push origin staging/staging-checks`, then `git checkout feature/demo-modules`.
 4. Tell the operator the staging commit. A pull request is not needed unless the operator asks for one. Schema or migration changes still wait for the operator to apply the migration in Neon first.
 
 ## What changed

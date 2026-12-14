@@ -6,7 +6,7 @@
 - Agent name/label: Grok 4.7
 - User request focus: Decide whether the failed-sign-in memory cap and the username/password length caps should be lower. Report Part 1 operator results.
 - Working branch: `cursor/stage-b-foundation-b5ff`
-- Pull request: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31 (base `submenu/neris-golive-cifpd`). **Do not merge.**
+- Pull request: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31 (base `staging/staging-checks`). **Do not merge.**
 
 ## Starting context
 - Fixes 4 and 1 were already committed (`497b667`, `e3c222e`).

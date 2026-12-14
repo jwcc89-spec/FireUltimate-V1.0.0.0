@@ -9,11 +9,11 @@ Updated: 2026-12-11 (America/Chicago) — Groups Stage 10 (conversations) built 
 ---
 
 ## Current branch
-- `feature/demo-modules` (from `submenu/neris-golive-cifpd`).
-- After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
+- `feature/demo-modules` (from `staging/staging-checks`).
+- After lint/build/test: commit + push this branch, then fetch `staging/staging-checks`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- `submenu/neris-golive-cifpd` does **not** have Stage 10 yet (held on purpose). Always fetch and quote the latest tip after pushing.
+- `staging/staging-checks` does **not** have Stage 10 yet (held on purpose). Always fetch and quote the latest tip after pushing.
 - **Next:** operator applies `20261211180000_add_conversations` to the staging DB (renamed from the planned 20261206100000; same approved tables, additive only). Then the agent merges `feature/demo-modules` into staging and pushes, then click check on kankakee staging (Stage 10 "Done when").
 
 ## Active plan

@@ -739,13 +739,6 @@ body.resizing-shell-sidebar {
   display: none;
 }
 
-.neris-report-title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-}
-
 .page-header p {
   margin: 0.3rem 0 0;
   color: #475569;
@@ -3359,14 +3352,12 @@ tbody tr:last-of-type td {
   flex-direction: column;
 }
 
-.neris-single-select-panel-portal .neris-incident-type-options-scroll {
+/* Portal panels shrink to their options and cap at the inline max-height; the list scrolls inside. */
+.neris-single-select-panel-portal .neris-incident-type-options-scroll,
+.neris-incident-type-select-panel-portal .neris-incident-type-options-scroll {
   flex: 0 1 auto;
   min-height: 0;
-}
-
-.neris-incident-type-select-panel-portal .neris-incident-type-options-scroll {
-  flex: 1 1 0;
-  min-height: 0;
+  max-height: none;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -4105,26 +4096,6 @@ body.resource-personnel-modal-open {
   grid-column: 1 / -1;
 }
 
-.neris-incident-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 0.44rem;
-}
-
-.neris-incident-meta span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: #334155;
-  font-size: 0.78rem;
-}
-
-.neris-header-feedback {
-  margin-top: 0.35rem;
-  max-width: 64ch;
-}
-
 .neris-incident-test-response {
   margin-top: 0.4rem;
   max-width: 72ch;
@@ -4417,11 +4388,64 @@ body.resource-personnel-modal-open {
 }
 
 .fr-party-card {
-  background: #f3f4f6;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  padding: 0.8rem;
-  margin-bottom: 0.8rem;
+  background: #ffffff;
+  border: 1px solid var(--ems-line, #d5dce6);
+  border-radius: 10px;
+  padding: 0;
+  margin-bottom: 1.1rem;
+  overflow: hidden;
+}
+
+.neris-mvc-module .fr-run-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  grid-template-columns: none;
+  margin: 0 0 0.9rem;
+}
+
+.neris-mvc-module .fr-run-type button {
+  width: auto;
+}
+
+.neris-mvc-module .fr-bill-bar input[type="text"] {
+  border: 0;
+  border-bottom: 1px solid #aab4c3;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.4rem 0.1rem;
+  font-size: 0.95rem;
+  box-shadow: none;
+}
+
+.neris-mvc-module .fr-bill-bar input[type="text"]:focus {
+  outline: none;
+  border-bottom: 2px solid var(--ems-accent, #1d4ed8);
+  padding-bottom: calc(0.4rem - 1px);
+}
+
+.neris-mvc-module .fr-bill-bar input[type="text"][readonly] {
+  color: #64748b;
+  border-bottom-style: dashed;
+}
+
+.neris-mvc-module .fr-party-card .ems-ehr-group-body {
+  max-width: none;
+}
+
+.neris-mvc-module .fr-party-heading.ems-ehr-group-head {
+  margin-bottom: 0;
+  padding-right: 0.75rem;
+}
+
+.neris-mvc-module .fr-party-toggle.ems-ehr-group-title {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.neris-mvc-call-card {
+  margin-bottom: 1.1rem;
 }
 
 .fr-party-heading {
@@ -4528,20 +4552,6 @@ body.resource-personnel-modal-open {
   margin: 0.28rem 0 0;
   color: #64748b;
   font-size: 0.74rem;
-}
-
-.neris-show-required-only {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0.5rem 0 0;
-  font-size: 0.8rem;
-  color: #334155;
-  cursor: pointer;
-}
-
-.neris-show-required-only input[type="checkbox"] {
-  cursor: pointer;
 }
 
 .neris-section-nav {
@@ -5487,6 +5497,21 @@ body.resource-personnel-modal-open {
   gap: 0.62rem;
 }
 
+.neris-resource-mode-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+}
+
+.neris-resource-mode-row .neris-single-choice-row {
+  flex-wrap: wrap;
+}
+
+.neris-risk-reduction-contact-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.55rem;
+}
+
 .neris-resource-field {
   display: grid;
   gap: 0.28rem;
@@ -5663,6 +5688,39 @@ body.resource-personnel-modal-open {
   margin-top: 0.32rem;
 }
 
+.neris-unit-narrative-section {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.neris-unit-narrative-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.neris-unit-narrative-toggle:hover {
+  background: #eef2f7;
+}
+
+.neris-unit-narrative-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0 0.75rem 0.85rem;
+}
+
 .neris-resource-unit-narrative {
   display: grid;
   gap: 0.35rem;
@@ -5831,6 +5889,23 @@ body.resource-personnel-modal-open {
   font-weight: 700;
   font-size: 0.82rem;
   color: #0f172a;
+}
+
+.neris-admin-change-history-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.neris-ehr .neris-incident-compare {
+  margin: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
 }
 
 .neris-required-matrix-grid {
@@ -8568,6 +8643,10 @@ button.personnel-schedule-open-token-claim {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .neris-resource-mode-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .neris-resource-time-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
@@ -11294,6 +11373,279 @@ body.ems-ehr-open .page-content {
   body.ems-ehr-open .shell-layout > .sidebar-resizer {
     display: none;
   }
+}
+
+/* ---------- NERIS report (full-screen, same frame as the EMS chart) ---------- */
+body.neris-ehr-open .topbar {
+  display: none;
+}
+
+body.neris-ehr-open .page-content {
+  overflow: visible;
+  padding: 0;
+}
+
+@media (min-width: 1025px) {
+  body.neris-ehr-open .shell-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.neris-ehr-open .shell-layout > .sidebar,
+  body.neris-ehr-open .shell-layout > .sidebar-resizer {
+    display: none;
+  }
+}
+
+.neris-ehr {
+  --ems-header-height: 124px;
+  --ems-accent: #1d4ed8;
+  --ems-accent-soft: #e8efff;
+  --ems-line: #d5dce6;
+  align-content: start;
+  gap: 0.75rem;
+  min-height: 100vh;
+  padding-bottom: 2rem;
+  background: #f3f5f8;
+  color: #1f2937;
+}
+
+.neris-ehr > :not(.ems-ehr-header) {
+  margin: 0 1rem;
+}
+
+.neris-ehr > .neris-ehr-body {
+  margin: 0;
+}
+
+.neris-ehr-content > .neris-form-panel {
+  min-width: 0;
+}
+
+.neris-ehr .neris-form-panel.panel {
+  border: none;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
+.neris-ehr [id^="neris-group-"] {
+  scroll-margin-top: calc(var(--ems-header-height) + 12px);
+}
+
+.neris-ehr-groups {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.neris-ehr .ems-ehr-group-body {
+  max-width: none;
+}
+
+.neris-ehr .ems-ehr-group-body > .neris-field-grid {
+  max-width: none;
+}
+
+.neris-ehr .neris-field-grid.neris-field-grid-thirds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.neris-resource-personnel-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.neris-zip-lookup-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.neris-zip-lookup-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.neris-zip-lookup-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1e40af;
+  cursor: pointer;
+}
+
+.neris-zip-lookup-button:hover:not(:disabled) {
+  background: #eff6ff;
+}
+
+.neris-zip-lookup-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 900px) {
+  .neris-ehr .neris-field-grid.neris-field-grid-thirds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.neris-ehr-section-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+
+.neris-ehr .ems-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.neris-ehr-person-owner-grid {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+/* Stage 3.3 — EMS underline inputs / dropdown triggers, scoped to NERIS report only */
+.neris-ehr .settings-form input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.neris-ehr .settings-form select,
+.neris-ehr .neris-field-grid input:not([type="checkbox"]):not([type="radio"]),
+.neris-ehr .neris-field-grid textarea,
+.neris-ehr .neris-emerging-hazard-field input,
+.neris-ehr .neris-risk-reduction-contact-grid input,
+.neris-ehr .neris-risk-reduction-subfields input {
+  border: 0;
+  border-bottom: 1px solid #aab4c3;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.4rem 0.1rem;
+  font-size: 0.95rem;
+  box-shadow: none;
+}
+
+.neris-ehr .settings-form textarea,
+.neris-ehr .neris-field-grid textarea {
+  border: 1px solid #aab4c3;
+  border-radius: 6px;
+  padding: 0.5rem;
+  background: #fff;
+}
+
+.neris-ehr .settings-form input:not([type="checkbox"]):not([type="radio"]):focus,
+.neris-ehr .neris-field-grid input:not([type="checkbox"]):not([type="radio"]):focus {
+  outline: none;
+  border-bottom: 2px solid var(--ems-accent);
+  padding-bottom: calc(0.4rem - 1px);
+}
+
+.neris-ehr .neris-incident-type-select-trigger {
+  border: 0;
+  border-bottom: 1px solid #aab4c3;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.neris-ehr .neris-single-choice-button {
+  border-radius: 6px;
+  border-color: #c3ccd8;
+  background: #f8fafc;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-height: 38px;
+}
+
+.neris-ehr .neris-single-choice-button.selected {
+  border-color: var(--ems-accent);
+  background: var(--ems-accent);
+  color: #ffffff;
+}
+
+.neris-ehr .neris-resource-unit-card.ems-ehr-group {
+  overflow: visible;
+}
+
+.neris-ehr .neris-resource-unit-card .ems-ehr-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: inherit;
+}
+
+.neris-ehr .ems-ehr-pager {
+  max-width: none;
+  justify-content: space-between;
+}
+
+.neris-ehr .ems-ehr-pager button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.neris-ehr .ems-ehr-back,
+.neris-ehr .neris-status-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.neris-ehr .ems-ehr-identity {
+  flex: 1 1 12rem;
+}
+
+.neris-ehr .ems-ehr-identity span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.neris-ehr-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.neris-ehr-actions .compact-button {
+  padding: 0.42rem 0.62rem;
+  white-space: nowrap;
+}
+
+.neris-required-fields-button.on {
+  border-color: #16a34a;
+  background-color: #16a34a;
+  color: #ffffff;
+}
+
+.neris-required-fields-button.on:hover {
+  background-color: #15803d;
+}
+
+.ems-ehr-alert.neris-ehr-notice {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.neris-ehr-save-message {
+  padding: 0.6rem 0.9rem;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #166534;
+  font-weight: 600;
 }
 
 .ems-ehr {

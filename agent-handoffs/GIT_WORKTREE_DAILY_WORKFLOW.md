@@ -8,7 +8,7 @@ Step-by-step guide for keeping your local repo in sync with GitHub. Use one fold
 
 ## 1. Quick Reference: Current Setup
 
-**Typical setup:** One Cursor window, one project folder (e.g. `FireUltimate-V1.0.0.0`), one branch at a time (e.g. `submenu/neris-golive-cifpd` or `main`).
+**Typical setup:** One Cursor window, one project folder (e.g. `FireUltimate-V1.0.0.0`), one branch at a time (e.g. `staging/staging-checks` or `main`).
 
 Before work: confirm branch → `git fetch` → `git pull --rebase`.  
 After work: `git status` → `git add .` → `git commit -m "..."` → `git push`.
@@ -17,7 +17,7 @@ After work: `git status` → `git add .` → `git commit -m "..."` → `git push
 
 ## 2. After Cloning (or New Machine): Get All Branches from GitHub
 
-When you **clone** a repo, Git only checks out the default branch (usually `main`). Other branches exist on the remote but don’t exist as local branches yet. Use this when you see only `main` locally but need another branch (e.g. `submenu/neris-golive-cifpd`).
+When you **clone** a repo, Git only checks out the default branch (usually `main`). Other branches exist on the remote but don’t exist as local branches yet. Use this when you see only `main` locally but need another branch (e.g. `staging/staging-checks`).
 
 ### Step 1 — Fetch from GitHub
 
@@ -43,7 +43,7 @@ Branches listed under `remotes/origin/` are on GitHub. The one with `*` is your 
 To work on a specific branch (creates a local branch that tracks the remote):
 
 ```bash
-git checkout submenu/neris-golive-cifpd   # replace with your branch name
+git checkout staging/staging-checks   # replace with your branch name
 ```
 
 Confirm:
@@ -85,7 +85,7 @@ If you’re on the wrong branch, run `git checkout <correct-branch>` (and stash 
 
 ## 4. Before Work: Sync from GitHub
 
-**Option A — You're already on the branch you'll work on** (e.g. `submenu/neris-golive-cifpd`):
+**Option A — You're already on the branch you'll work on** (e.g. `staging/staging-checks`):
 
 From your project folder:
 
@@ -106,8 +106,8 @@ git pull --rebase
 git fetch origin
 git checkout main
 git pull origin main
-git checkout submenu/neris-golive-cifpd   # or your branch name
-git pull origin submenu/neris-golive-cifpd
+git checkout staging/staging-checks   # or your branch name
+git pull origin staging/staging-checks
 ```
 
 No rebase needed; both branches are updated with the remote.
@@ -156,7 +156,7 @@ If Git says the branch has no upstream (first time pushing this branch from this
 git push -u origin <your-branch-name>
 ```
 
-Example: `git push -u origin submenu/neris-golive-cifpd`
+Example: `git push -u origin staging/staging-checks`
 
 ### Step 3 — Optional: verify on GitHub
 

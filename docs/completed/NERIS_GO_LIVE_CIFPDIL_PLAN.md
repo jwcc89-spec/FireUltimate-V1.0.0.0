@@ -1,6 +1,6 @@
 # NERIS Go-Live Plan: Tenant cifpdil (Live Account + Live NERIS Submissions)
 
-**Branch:** `submenu/neris-golive-cifpd`  
+**Branch:** `staging/staging-checks`  
 **Goal:** Ensure tenant **cifpdil** (Crescent-Iroquois Fire Protection District - IL) is created, active, and can submit NERIS reports through the NERIS menu on the **live** Fire Ultimate app (not `*staging.fireultimate.app`). Switch NERIS from test API to production API and successfully push a live report.
 
 **Alignment:** This plan is aligned with:
@@ -172,7 +172,7 @@ So: **one production base URL for all tenants** — `https://api.neris.fsri.org/
 
 ## 5. References
 
-- **Beginner guide (tenants, NERIS, branches):** `agent-handoffs/branches/submenu--neris-golive-cifpd/docs/TENANTS_NERIS_AND_BRANCHES_EXPLAINED.md` — Where NERIS_ENTITY_ID lives today vs per-tenant, how demo + api-test testing works, branches vs tenants vs environments.
+- **Beginner guide (tenants, NERIS, branches):** `agent-handoffs/branches/staging--staging-checks/docs/TENANTS_NERIS_AND_BRANCHES_EXPLAINED.md` — Where NERIS_ENTITY_ID lives today vs per-tenant, how demo + api-test testing works, branches vs tenants vs environments.
 - `cursoragent-context.md` — UI patterns, branch handoff, NERIS form behavior.
 - **submenu--neris-all:** `agent-handoffs/branches/submenu--neris-all/ACTIVE_CONTEXT.md`, `sessions/*.md`, `conversations/*.md` — NERIS form/proxy implementation (required matrix, conditional validation, Department NERIS ID auto-fill from Admin Vendor/Department Code, aid-flow RL, Cross Street RL, Resource Times Populate Date, personnel de-duplication, mapping).
 - **submenu--departmentdetails-ui:** `ACTIVE_CONTEXT.md`, `sessions/*.md`, `conversations/*.md` — Staging tenant routing, scheduler/UI state, Wave 6/7/8, NERIS/auth.

@@ -23,7 +23,7 @@
 
 ## Now vs Later
 ### Do now
-1. Merge `feature/demo-modules` into `submenu/neris-golive-cifpd`, wait for Render.
+1. Merge `feature/demo-modules` into `staging/staging-checks`, wait for Render.
 2. Re-run the Stage 3 click check as Tim (sign out and back in after being made Leader).
 3. If it passes, start Stage 4.
 

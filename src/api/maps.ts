@@ -86,6 +86,14 @@ export interface GeocodeResult {
   longitude: number;
   matchedAddress: string;
   source: string;
+  /** City from Census addressComponents when present. */
+  city?: string;
+  /** Two-letter state from Census addressComponents when present. */
+  state?: string;
+  /** ZIP from Census addressComponents when present. */
+  zip?: string;
+  /** County name ("Kankakee County"), only when the lookup asked for it. */
+  county?: string;
 }
 
 export interface DistrictMatch {
@@ -149,7 +157,10 @@ export const updateGeofence = (id: string, input: Partial<GeofenceInput>) =>
 export const deleteGeofence = (id: string) =>
   apiJson<void>(`/api/geofences/${encodeURIComponent(id)}`, send("DELETE"));
 
-export const geocodeAddress = (address: string) =>
-  apiJson<GeocodeResult>("/api/maps/geocode", send("POST", { address }));
+export const geocodeAddress = (address: string, options: { county?: boolean } = {}) =>
+  apiJson<GeocodeResult>(
+    "/api/maps/geocode",
+    send("POST", options.county ? { address, county: true } : { address }),
+  );
 export const lookupDistrict = (input: { address?: string; latitude?: number; longitude?: number }) =>
   apiJson<DistrictResult>("/api/maps/district", send("POST", input));

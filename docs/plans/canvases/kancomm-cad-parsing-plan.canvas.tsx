@@ -119,7 +119,7 @@ const stages: StageDef[] = [
   {
     id: "D",
     name: "Stage D — Verification and operator click-check",
-    summary: "Tests + PR to submenu/neris-golive-cifpd for operator push and click check.",
+    summary: "Tests + PR to staging/staging-checks for operator push and click check.",
     steps: [
       {
         n: "D1",
@@ -167,7 +167,7 @@ const stages: StageDef[] = [
         status: "Done",
         problem: "No separate Kankakee staging host.",
         why: "Operator merges/pushes and verifies on staging.",
-        fix: "Merged to submenu/neris-golive-cifpd; Preview + Reprocess verified on kankakee.staging (2026-12-09), including MENTAL CASE, multi-bracket KB211, and intersection BATTERY.",
+        fix: "Merged to staging/staging-checks; Preview + Reprocess verified on kankakee.staging (2026-12-09), including MENTAL CASE, multi-bracket KB211, and intersection BATTERY.",
         who: "Operator",
         done: "Checklist passed on staging for kankakee tenant.",
       },
@@ -190,7 +190,7 @@ const decided = [
   ["Incident number", "26-00007418 (yy-########) from 2026-00007418."],
   ["KB211", "Match-only agency call sign. Not apparatus, not notes."],
   ["Initial Dispatch Code", "Shown exactly as in the email (FIRE:STRUCTURE, MENTAL CASE, BATTERY, ALARM:FIRE)."],
-  ["Staging", "No separate kankakee host; PR to submenu/neris-golive-cifpd; operator click-checks."],
+  ["Staging", "No separate kankakee host; PR to staging/staging-checks; operator click-checks."],
   ["Schema for profile", "dispatchProfile stored in incidentNumberExtractJson — no CadParsingSettings column."],
   ["Crescent", "ICOMM path unchanged when profile is icomm/default."],
   ["HTML-only emails", "Use the text/html body only when no text/plain part exists, so Crescent's text/plain mail reads the same as before."],

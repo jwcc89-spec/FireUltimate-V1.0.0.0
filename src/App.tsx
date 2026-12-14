@@ -51,6 +51,7 @@ import {
   getNerisDraft,
   getRemovedNerisReportCallNumbers,
   patchNerisDraft,
+  patchNerisDraftOnLeave,
   unlockNerisDraft,
 } from "./api/nerisDrafts";
 import { patchSharedDepartmentSettings } from "./api/sharedDepartmentSettings";
@@ -1983,11 +1984,28 @@ function inferResourceUnitTypeValue(
   if (normalizedUnitId.startsWith("rescue ") || normalizedUnitId.startsWith("r")) {
     preferred.push("RESCUE");
   }
-  if (normalizedUnitId.startsWith("medic ") || normalizedUnitId.startsWith("m")) {
+  if (
+    normalizedUnitId.startsWith("medic ") ||
+    normalizedUnitId.startsWith("m") ||
+    normalizedUnitId.startsWith("ambulance ") ||
+    normalizedUnitId.startsWith("amb ") ||
+    normalizedUnitId.includes("ambulance")
+  ) {
     preferred.push("ALS_AMB");
   }
-  if (normalizedUnitId.startsWith("chief ")) {
+  if (
+    normalizedUnitId.startsWith("chief ") ||
+    normalizedUnitId.includes("shift commander") ||
+    normalizedUnitId.includes("command")
+  ) {
     preferred.push("CHIEF_STAFF_COMMAND");
+  }
+  if (
+    normalizedUnitId.startsWith("tower ") ||
+    normalizedUnitId.includes("tower ladder") ||
+    normalizedUnitId.includes("ladder")
+  ) {
+    preferred.push("TRUCK");
   }
 
   const matchedPreferred = preferred.find((value) => optionValues.has(value));
@@ -6264,6 +6282,14 @@ function NerisReportFormPage(props: NerisReportFormRouteProps) {
     [callNumber],
   );
 
+  const writeNerisDraftOnLeaveForForm = useCallback(
+    (cn: string, draft: NerisStoredDraft, seedFormValues?: Record<string, string>) => {
+      writeNerisDraft(cn, draft);
+      patchNerisDraftOnLeave(cn, draft, draftUpdatedAtRef.current, seedFormValues);
+    },
+    [],
+  );
+
   const unlockNerisDraftForForm = useCallback(async () => {
     const saved = await unlockNerisDraft(callNumber, draftUpdatedAtRef.current);
     draftUpdatedAtRef.current = saved.updatedAt;
@@ -6297,6 +6323,7 @@ function NerisReportFormPage(props: NerisReportFormRouteProps) {
       {...props}
       readNerisDraft={readNerisDraftForForm}
       writeNerisDraft={writeNerisDraftForForm}
+      writeNerisDraftOnLeave={writeNerisDraftOnLeaveForForm}
       unlockNerisDraft={unlockNerisDraftForForm}
       appendNerisExportRecord={appendAndSync}
       parseAssignedUnits={parseAssignedUnits}

@@ -8,7 +8,7 @@
 - Working branch: menu-submenu/ui-updates
 
 ## Starting context
-- Latest known commit at start: 9da9b0c (merge PR #18 from submenu/neris-golive-cifpd).
+- Latest known commit at start: 9da9b0c (merge PR #18 from staging/staging-checks).
 - Scope: L1–L4 then L5–L7; login screen visual updates; brand assets (icon, wordmark, feature line); super admin behavior.
 
 ## Work completed

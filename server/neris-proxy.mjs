@@ -95,6 +95,7 @@ import {
   shiftOccursOnDate,
 } from "./trades/scheduleDefaults.mjs";
 import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
+import { scheduleCrew } from "./modules/emsScheduleCrew.mjs";
 import { renamePersonnelEverywhere } from "./personnelRename.mjs";
 import { startOutboxWorker } from "./notifications/outboxWorker.mjs";
 import { notifyIncidentCreated, tradeAlertMiddleware } from "./notifications/moduleAlerts.mjs";
@@ -4880,6 +4881,11 @@ async function writeNerisExportReceipt({
   const reportWriterName = await resolveExportReportWriterName(tenantId, auth, body);
   const callNumber = trimValue(body.callNumber) ?? "";
   const nerisId = nerisIdFromReply(responseBody, fallback);
+  const validatorName =
+    displayNameFromUsernameMap(
+      await getTenantUserFullNameMap(tenantId),
+      trimValue(body.validatorName) || reportWriterName,
+    ).slice(0, 200) || reportWriterName;
   const row = await prisma.nerisExportHistory.create({
     data: {
       tenantId,
@@ -4893,7 +4899,7 @@ async function writeNerisExportReceipt({
       httpStatusText: String(httpStatusText ?? "").slice(0, 200),
       statusLabel: `${httpStatus} ${httpStatusText}`.trim(),
       reportStatusAtExport: succeeded ? "Exported" : trimValue(body.reportStatus) || "Draft",
-      validatorName: "",
+      validatorName,
       reportWriterName,
       submittedEntityId: trimValue(entityId) ?? "",
       submittedDepartmentNerisId:
@@ -6727,6 +6733,29 @@ app.get("/api/schedule-assignments", async (request, response) => {
     response.status(500).json({
       ok: false,
       message: publicErrorMessage(error, "Unexpected schedule assignments read error."),
+    });
+  }
+});
+
+/** NERIS Resources "Populate from schedule": names seated on one unit for the shift covering `at`. */
+app.get("/api/neris/schedule-crew", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const unitId = String(request.query?.unit ?? "").trim().slice(0, 100);
+    const at = String(request.query?.at ?? "").trim().slice(0, 40);
+    if (!unitId || !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(at)) {
+      throw new PublicError("Pick a unit and a dispatch time first.");
+    }
+    const crew = await scheduleCrew(prisma, tenantId, { unitId, at });
+    response.json({ ok: true, data: crew });
+  } catch (error) {
+    response.status(error instanceof PublicError ? 400 : 500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not read the schedule."),
     });
   }
 });

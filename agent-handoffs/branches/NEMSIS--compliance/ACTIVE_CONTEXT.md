@@ -2,24 +2,24 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-11 (America/Chicago). Stages 0-2, 3.3, 4, 5, 6.1, and 6b.1 (`ciems.staging.fireultimate.app`) done and verified on staging (all 6 TAC files `valid=true`, 0 errors; 4/4 fail files rejected). Steps 8.1 + 9.2 **Done** 2026-12-11 (migration `20261211150000_add_ems_submission_and_access_log` applied on staging; click checks passed). IDPH and NEMSIS replies in `docs/ems/correspondence.md`.
+Updated: 2026-12-13 (America/Chicago). Stages 0–6b.1, 8.1, and 9.2 done on staging. Operator click-tested OK 2026-12-13: Step 3.3 (IDPH Vehicle # + File Check), Stage 4 polish (scroll-to-error + collapsed Station name), and the ESO-style Filters panel. Next is Stage 11 (11.1 + 11.2). IDPH and NEMSIS replies in `docs/ems/correspondence.md`.
 
 ## Branch and push rule (every response with changes)
-- Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `submenu/neris-golive-cifpd` (Render auto-deploys; operator tests only there).
+- Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2` (never edit `feature/demo-modules` in the main folder). Staging branch `staging/staging-checks` (Render auto-deploys; operator tests only there).
 - Session start: `git fetch origin && git pull --ff-only` on `NEMSIS/compliance`. Every change: lint/build/test if code → `git pull --ff-only` → commit + push `NEMSIS/compliance` → check out staging, `git pull --ff-only` (other worktrees push staging too) → merge `NEMSIS/compliance` (FF if possible, else `--no-ff`) → `npm run build` if code changed → push staging → check out `NEMSIS/compliance`.
 - Plan canvas edits: update the repo copy AND the live Cursor canvas (`~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx`), then `cmp` them. The live copy is not in git. Never force-push; stop and ask on conflicts in files you did not touch. No PR unless asked.
 
 ## Table views (done 2026-12-10, migration approved and applied to staging)
-- Every `ModuleTable` has a 3-gear Configure Table dialog (show/hide + reorder) and an ESO-style right-side Filters panel (Cancel/Apply; date sections with presets + start/end, then dropdown or text per column). Saved per member + table in `UserTablePreference` (`/api/table-prefs/:tableId`). Columns opt in with `filterType` ("select" | "date" | "none"; default text). EMS Report # and NERIS Onset Date start hidden. First version click-tested OK; ESO-style panel needs a retest.
+- Every `ModuleTable` has a 3-gear Configure Table dialog and an ESO-style Filters panel (Cancel/Apply; date presets + start/end; dropdown or text). Saved per member + table in `UserTablePreference`. EMS Report # and NERIS Onset Date start hidden. Click-tested OK 2026-12-13 (including Filters retest).
 
 ## Tip
-- Staging includes this branch through Stage 6.1 (`ciems.staging.fireultimate.app` live; all 6 TAC files `valid=true`, 0 errors; see `git log origin/submenu/neris-golive-cifpd`).
+- Staging includes this branch through 8.1 / 9.2 (`ciems.staging.fireultimate.app`; all 6 TAC files `valid=true`).
 
 ## Plan and Next
 - Canvas (repo copy is source of truth): `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. Stages 0–10 plus 6b.
-- Done: 0.1-0.4, 1.1, 1.2, 2.1, 2.2, 3.3, 4.1, 4.1b, 4.2, 5.1, 5.2, 6.1, 6b.1 (no migration). Details in the archive, `sessions/`, and `docs/ems/README.md`.
-- **Pending click tests:** Step 3.3 (Units IDPH Vehicle #, chart File Check); Stage 4 final polish (scroll-to-error + collapsed Station name).
-- **Next:** Stage 9.3 data handling review (first pass started 2026-12-11: no patient values in new server logs; no SSN field found in EMS chart code yet, still to confirm) (agent: logs/alerts for patient data, SSN ePatient.12 encryption decision). Operator in parallel: 9.1 BAAs (Neon signed; Render pending; Cloudflare check). 8.2 IDPH client waits for Kelly's credentials. `EMS_TEST_IMPORT_SLUGS=ciems` stays on staging until closer to go-live. Deferred: 3.1/3.2 STATE-1, 6b.2 production (waits for Stages 8–9), optional TAC XML attributes, Stage 7.
+- Done: 0.1-0.4, 1.1, 1.2, 2.1, 2.2, 3.3, 4.1, 4.1b, 4.2, 5.1, 5.2, 6.1, 6b.1, 8.1, 9.2. No pending click tests.
+- Added 2026-12-13 afternoon: Stage 11 (11.1–11.12 chart fixes from the operator review) and Stage 12 (admin Edit Fields, linking custom fields between NERIS and NEMSIS). Operator decisions are in canvas Decisions ("Stage 11/12 decisions"): top-bar Lock button (grey open padlock, blue closed padlock) replaces Validate/Approve and Lock; 11.9 locked-chart view limits approved; Stage 12 uses new tables (migration to be reviewed before applying). Stage 13 (QM submenu under Reporting + ESO-style print view redesign) added from ESO screenshots; decisions in canvas "QM (2026-12-13)"; QM tables need migration review; new "EMS Quality Management" permission approved.
+- **Next:** 11.1 quick chart fixes and 11.2 time-then-date with time-order checks (waiting for operator "go"), then 11.6 multiple assessments + Quick Ax (ESO layout, 2026-12-14). 11.13 Anatomical body picture is nice-to-have, near the end. 9.3 data handling review continues alongside. Operator in parallel: 9.1 BAAs (Neon signed; Render pending; Cloudflare check), all ESO screenshots received. 8.2 waits for Kelly's credentials. `EMS_TEST_IMPORT_SLUGS=ciems` stays on staging until closer to go-live. Deferred: 3.1/3.2 STATE-1, 6b.2 production, optional TAC XML attributes, Stage 7.
 - Findings to remember: Mandatory elements cannot be Not Recorded (crew must fill them); pertinent negatives on non-nillable elements (e.g. eExam.07) are dropped on export (decided in Stage 5: hidden on non-nillable elements); the IDPH 3.5.0 Schematron XPTY0004 is rule 200 (fixed in our copy; tell Kelly with the rule 3 typo and rules 39/42 having no level).
 
 ## Hard rules

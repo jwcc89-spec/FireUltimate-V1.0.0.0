@@ -1,6 +1,6 @@
 # Staging Test Checklist — Detailed & Beginner-Friendly
 
-**Branch:** `submenu/neris-golive-cifpd`  
+**Branch:** `staging/staging-checks`  
 **Last updated:** 2026-03-12  
 **Purpose:** Step-by-step checklist for your staging validation. Everything is split into: **what you do**, **what the agent can do**, and **what the agent needs from you.**
 

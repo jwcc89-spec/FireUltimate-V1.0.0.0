@@ -1,4 +1,6 @@
 import {
+  type ComponentProps,
+  type CSSProperties,
   type ReactNode,
   Fragment,
   useCallback,
@@ -8,7 +10,45 @@ import {
   useState,
 } from "react";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Pencil, Trash2, Users } from "lucide-react";
+import {
+  Building2,
+  Car,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  FileText,
+  Flame,
+  Handshake,
+  HeartPulse,
+  LifeBuoy,
+  LoaderCircle,
+  MapPin,
+  NotebookPen,
+  Paperclip,
+  History,
+  Pencil,
+  Radio,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  TriangleAlert,
+  Truck,
+  User,
+  Users,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  nerisGroupDomId,
+  nerisSectionGroups,
+  partitionFieldsByGroup,
+  type NerisFormGroup,
+} from "../nerisFormGroups";
 import {
   getIncidentCallDetail,
   type IncidentCallSummary,
@@ -17,13 +57,23 @@ import {
 import { isAdminOrHigher, isSuperadmin } from "../roleHierarchy";
 import { getNerisDraftHistory, type NerisReportChangeEntry } from "../api/nerisDrafts";
 import {
-  NERIS_REQUIRED_FIELD_MATRIX,
+  NERIS_AUTOSAVE_DELAY_MS,
+  formatNerisSaveClock,
+  nerisDraftSignature,
+  nerisSaveClockLabel,
+  type NerisSaveState,
+} from "../nerisAutosave";
+import { geocodeAddress } from "../api/maps";
+import {
   NERIS_FORM_SECTIONS,
+  NERIS_REQUIRED_FIELD_MATRIX,
   createDefaultNerisFormValues,
+  repairFallbackCallTimes,
   getNerisFieldsForSection,
   getNerisValueOptions,
   isFieldEffectivelyRequired,
   toNerisStateCode,
+  toUsAddressStateCode,
   validateNerisSection,
   type NerisFieldMetadata,
   type NerisFormValues,
@@ -37,7 +87,9 @@ import {
   composeAddressLine,
   ensureStructuredLocations,
   incidentLocationParts,
+  personOwnerAddressFromIncidentValues,
   splitAddressLine,
+  stateLooksLikeStreetSuffix,
   isFireRecoveryBillable,
   parseRequirementSettings,
   type CopyContact,
@@ -50,11 +102,29 @@ import {
   type NarrativeTemplate,
 } from "../narrativeBuilder";
 import {
-  NerisFlatMultiOptionSelect,
-  NerisFlatSingleOptionSelect,
+  NerisFlatMultiOptionSelect as NerisFlatMultiOptionSelectBase,
+  NerisFlatSingleOptionSelect as NerisFlatSingleOptionSelectBase,
 } from "../NerisFlatSelects";
-import { NerisGroupedOptionSelect } from "../NerisGroupedOptionSelect";
+import { NerisGroupedOptionSelect as NerisGroupedOptionSelectBase } from "../NerisGroupedOptionSelect";
 import { NerisPropertyContactPicker } from "./prevention/NerisPropertyContactPicker";
+import { useMyPermissions } from "../useMyPermissions";
+
+/** NERIS EHR always portals dropdowns so ems-ehr-group overflow does not clip them. */
+function NerisFlatMultiOptionSelect(
+  props: ComponentProps<typeof NerisFlatMultiOptionSelectBase>,
+) {
+  return <NerisFlatMultiOptionSelectBase {...props} usePortal />;
+}
+function NerisFlatSingleOptionSelect(
+  props: ComponentProps<typeof NerisFlatSingleOptionSelectBase>,
+) {
+  return <NerisFlatSingleOptionSelectBase {...props} usePortal />;
+}
+function NerisGroupedOptionSelect(
+  props: ComponentProps<typeof NerisGroupedOptionSelectBase>,
+) {
+  return <NerisGroupedOptionSelectBase {...props} usePortal />;
+}
 
 type PrintSummaryRow = { label: string; value: string };
 type PrintSummarySection = { id: string; title: string; rows: PrintSummaryRow[] };
@@ -88,6 +158,11 @@ export interface NerisReportFormPageProps {
     draft: NerisStoredDraft,
     seedFormValues?: Record<string, string>,
   ) => void | Promise<void>;
+  writeNerisDraftOnLeave?: (
+    callNumber: string,
+    draft: NerisStoredDraft,
+    seedFormValues?: Record<string, string>,
+  ) => void;
   unlockNerisDraft?: () => Promise<void>;
   appendNerisExportRecord: (record: NerisExportRecord) => void;
   onServerExportRecorded?: () => void | Promise<void>;
@@ -255,12 +330,46 @@ interface FireSuppressionSystemEntry {
   suppressionCoverage: string;
 }
 
-const CORE_SECTION_FIELD_HEADERS: Record<string, string> = {
-  incident_neris_id: "INCIDENT",
-  fd_neris_id: "DISPATCH",
-  incident_people_present: "PEOPLE / DISPLACEMENT",
-  incident_has_aid: "AID GIVEN / RECEIVED",
+const SECTION_ICONS: Partial<Record<NerisSectionId, LucideIcon>> = {
+  core: ClipboardList,
+  location: MapPin,
+  incidentTimes: Clock,
+  resources: Truck,
+  narrative: NotebookPen,
+  personOwner: User,
+  fireRecoveryBilling: Car,
+  emergingHazards: Zap,
+  hazards: TriangleAlert,
+  fire: Flame,
+  exposures: Building2,
+  riskReduction: ShieldCheck,
+  medical: HeartPulse,
+  rescuesCasualties: LifeBuoy,
+  attachments: Paperclip,
+  admin: Settings,
 };
+
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  "core-incident": FileText,
+  "core-dispatch": Radio,
+  "core-aid": Handshake,
+  "core-people": Users,
+  "location-incident": MapPin,
+  "location-usage": Building2,
+  "emerging-electrocution": Zap,
+  "emerging-power": Sun,
+  "emerging-notes": NotebookPen,
+  "admin-change-history": History,
+  "admin-submitted-vs-retrieved": ClipboardList,
+  "admin-get-incident-test": FileText,
+  "admin-required-matrix": ShieldCheck,
+};
+
+/** Missing required items and how many required items exist, using the same rules as Validate. */
+interface NerisProgress {
+  missing: number;
+  total: number;
+}
 
 interface AidEntry {
   aidDirection: string;
@@ -275,6 +384,8 @@ interface NonFdAidEntry {
 interface ValidationModalState {
   mode: "issues" | "checkSuccess" | "adminConfirm" | "adminSuccess";
   issues: string[];
+  /** First missing field/error key so Fix issues can open that section/group. */
+  firstIssueFieldId?: string;
 }
 
 const EMPTY_AID_ENTRY: AidEntry = {
@@ -337,6 +448,65 @@ function AddUnitControl({
   );
 }
 
+function NerisSaveIndicator({
+  state,
+  savedClock,
+  onRetry,
+}: {
+  state: NerisSaveState;
+  savedClock: string;
+  onRetry: () => void;
+}) {
+  if (state === "saving") {
+    return (
+      <span className="ems-save-indicator saving" role="status" aria-live="polite">
+        <LoaderCircle size={14} className="ems-spin" aria-hidden="true" /> Saving…
+      </span>
+    );
+  }
+  if (state === "pending") {
+    return (
+      <span className="ems-save-indicator pending" role="status" aria-live="polite">
+        Unsaved changes…
+      </span>
+    );
+  }
+  if (state === "error") {
+    return (
+      <span className="ems-save-indicator error" role="status" aria-live="polite">
+        Not saved{" "}
+        <button type="button" className="link-button" onClick={onRetry}>
+          Retry
+        </button>
+      </span>
+    );
+  }
+  if (state === "conflict") {
+    return (
+      <span className="ems-save-indicator error" role="status" aria-live="polite">
+        Not saved: changed elsewhere
+      </span>
+    );
+  }
+  if (!savedClock) {
+    return (
+      <span className="ems-save-indicator pending" role="status" aria-live="polite">
+        Not saved yet
+      </span>
+    );
+  }
+  return (
+    <span className="ems-save-indicator saved" role="status" aria-live="polite">
+      <Check size={14} aria-hidden="true" /> All changes saved {savedClock}
+    </span>
+  );
+}
+
+/** Show an unset 00:00:00 as the grey placeholder so typing starts from an empty box. */
+function blankMidnightTime(time: string): string {
+  return time === "00:00:00" ? "" : time;
+}
+
 function NerisReportFormPage({
   callNumber,
   role,
@@ -347,6 +517,7 @@ function NerisReportFormPage({
   nerisExportSettings,
   readNerisDraft,
   writeNerisDraft,
+  writeNerisDraftOnLeave,
   unlockNerisDraft,
   appendNerisExportRecord,
   onServerExportRecorded,
@@ -389,6 +560,10 @@ function NerisReportFormPage({
   narrativeBuilderEnabled = false,
   narrativeTemplates = [],
 }: NerisReportFormPageProps) {
+  const timeInputText = (value: string) => blankMidnightTime(formatResourceTimePart(value));
+  const permissionGrants = useMyPermissions();
+  // Report editors without incident-edit rights still keep units and IDs in the NERIS draft.
+  const canEditIncidentRecord = permissionGrants?.["incidents.create"] === true;
   const [narrativeBuilderModalOpen, setNarrativeBuilderModalOpen] = useState(false);
   const [narrativeBuilderSelectedId, setNarrativeBuilderSelectedId] = useState<string | null>(null);
   const [narrativeBuilderUserValues, setNarrativeBuilderUserValues] = useState<string[]>([]);
@@ -437,6 +612,10 @@ function NerisReportFormPage({
     };
   }, []);
   const navigate = useNavigate();
+  useEffect(() => {
+    document.body.classList.add("neris-ehr-open");
+    return () => document.body.classList.remove("neris-ehr-open");
+  }, []);
   const detail =
     getIncidentCallDetail(callNumber) ??
     (() => {
@@ -523,10 +702,20 @@ function NerisReportFormPage({
       "medical",
       "rescuesCasualties",
       "attachments",
+      "admin",
     ];
     return allowed.includes(requested as NerisSectionId) ? (requested as NerisSectionId) : "core";
   });
   const [showRequiredOnly, setShowRequiredOnly] = useState(false);
+  const [activeGroupId, setActiveGroupId] = useState("");
+  const groupSpyPausedUntilRef = useRef(0);
+  const pendingFixJumpRef = useRef<{
+    sectionId: NerisSectionId;
+    groupId?: string;
+    fieldId?: string;
+  } | null>(null);
+  const ehrHeaderRef = useRef<HTMLElement | null>(null);
+  const [ehrHeaderHeight, setEhrHeaderHeight] = useState(124);
   const [reportStatus, setReportStatus] = useState<string>(() =>
     persistedDraft?.reportStatus ?? "Draft",
   );
@@ -537,10 +726,15 @@ function NerisReportFormPage({
     reportStatus === "In Review" || (reportStatus === "Exported" && isAdminOrHigher(role));
   const [changeHistory, setChangeHistory] = useState<NerisReportChangeEntry[]>([]);
   const [formValues, setFormValues] = useState<NerisFormValues>(() =>
-    ensureStructuredLocations({
-      ...defaultFormValues,
-      ...(persistedDraft?.formValues ?? {}),
-    }),
+    ensureStructuredLocations(
+      repairFallbackCallTimes(
+        {
+          ...defaultFormValues,
+          ...(persistedDraft?.formValues ?? {}),
+        },
+        defaultFormValues,
+      ),
+    ),
   );
   const [incidentLocationOpen, setIncidentLocationOpen] = useState(true);
   const autoFillSeedRef = useRef<NerisFormValues>({ ...defaultFormValues });
@@ -583,6 +777,7 @@ function NerisReportFormPage({
       lastSyncedIncidentIdPair.current = syncPair;
       return;
     }
+    if (!canEditIncidentRecord) return;
     onUpdateIncidentCall(callNumber, {
       incident_internal_id: incidentInternalId,
       dispatch_internal_id: dispatchInternalId,
@@ -592,6 +787,7 @@ function NerisReportFormPage({
     lastSyncedIncidentIdPair.current = syncPair;
   }, [
     callNumber,
+    canEditIncidentRecord,
     detail?.dispatchNumber,
     detail?.dispatch_internal_id,
     detail?.incidentNumber,
@@ -601,7 +797,6 @@ function NerisReportFormPage({
     onUpdateIncidentCall,
   ]);
   const [sectionErrors, setSectionErrors] = useState<Record<string, string>>({});
-  const [validationIssues, setValidationIssues] = useState<string[]>([]);
   const [validationModal, setValidationModal] = useState<ValidationModalState | null>(
     null,
   );
@@ -618,6 +813,7 @@ function NerisReportFormPage({
   const [lastSavedAt, setLastSavedAt] = useState<string>(
     () => persistedDraft?.lastSavedAt ?? "Not saved",
   );
+  const [saveState, setSaveState] = useState<NerisSaveState>("saved");
 
   useEffect(() => {
     if (!callNumber || !isAdminOrHigher(role)) {
@@ -721,77 +917,54 @@ function NerisReportFormPage({
     address: PersonOwnerAddress;
   };
 
-  const parseIncidentLocationAddressToPersonAddress = (
-    rawIncidentLocationAddress: string,
-  ): PersonOwnerAddress => {
-    const incidentAddress = (rawIncidentLocationAddress ?? "").trim();
-    const empty: PersonOwnerAddress = {
-      streetHighwayName: "",
-      poBox: "",
-      apartmentNumber: "",
-      city: "",
-      state: "",
-      zipCode: "",
-    };
-    if (!incidentAddress) return empty;
+  const fillPersonAddressSameAsIncident = async () => {
+    const parsed = personOwnerAddressFromIncidentValues(formValues);
+    setPersonOwnerAddPersonDraft((prev) => ({
+      ...prev,
+      address: parsed,
+    }));
 
-    const upper = incidentAddress.toUpperCase();
-    const zipMatch = incidentAddress.match(/\b(\d{5}(?:-\d{4})?)\b/);
-    const zipCode = zipMatch?.[1] ?? "";
+    const lookupAddress =
+      composeAddressLine(
+        parsed.streetHighwayName,
+        parsed.city,
+        parsed.state,
+        parsed.zipCode,
+      ) ||
+      String(formValues.incident_location_address ?? "").trim() ||
+      String(formValues.dispatch_location_address ?? "").trim();
+    if (!lookupAddress) return;
+    if (parsed.city.trim() && parsed.state.trim() && parsed.zipCode.trim()) return;
 
-    const poBoxMatch = incidentAddress.match(
-      /\b(?:P\.?\s*O\.?\s*BOX|PO\s*BOX|POST\s*OFFICE\s*BOX)\s*([A-Z0-9-]+)\b/i,
-    );
-    const poBox = poBoxMatch?.[1] ?? "";
-
-    const apartmentMatch = incidentAddress.match(
-      /\b(?:APT|APARTMENT|UNIT|STE|SUITE)\s*([A-Z0-9-]+)\b/i,
-    );
-    const apartmentNumber = apartmentMatch?.[1] ?? "";
-
-    const stateCandidates = upper.match(/\b[A-Z]{2}\b/g) ?? [];
-    const state =
-      stateCandidates.find((code) => locationStateOptionValues.has(code)) ?? "";
-
-    // Common format: "Street, City, ST 12345"
-    const commaParts = incidentAddress
-      .split(",")
-      .map((p) => p.trim())
-      .filter((p) => p.length > 0);
-
-    const city = commaParts.length >= 3 ? commaParts[1] : "";
-    const lastPart = commaParts[commaParts.length - 1] ?? "";
-    const stateZipMatch = lastPart.match(/\b([A-Z]{2})\s*(\d{5}(?:-\d{4})?)\b/i);
-    const parsedState = stateZipMatch?.[1]?.toUpperCase() ?? "";
-    const parsedZip = stateZipMatch?.[2] ?? "";
-
-    let nextState = state;
-    let nextZip = zipCode;
-    if (!nextState && parsedState && locationStateOptionValues.has(parsedState)) {
-      nextState = parsedState;
+    try {
+      const found = await geocodeAddress(lookupAddress);
+      const foundCity = String(found.city ?? "").trim();
+      const foundState = toUsAddressStateCode(String(found.state ?? ""));
+      const foundZip = String(found.zip ?? "").trim();
+      if (!foundCity && !foundState && !foundZip) return;
+      setPersonOwnerAddPersonDraft((prev) => {
+        const street = prev.address.streetHighwayName.trim() || parsed.streetHighwayName;
+        const city = prev.address.city.trim() || foundCity;
+        const existingState = toUsAddressStateCode(prev.address.state);
+        const existingLooksLikeSuffix =
+          Boolean(existingState) && stateLooksLikeStreetSuffix(street, existingState);
+        const state =
+          foundState || (existingLooksLikeSuffix ? "" : existingState) || "";
+        const zipCode = prev.address.zipCode.trim() || foundZip;
+        return {
+          ...prev,
+          address: {
+            ...prev.address,
+            streetHighwayName: street,
+            city,
+            state,
+            zipCode,
+          },
+        };
+      });
+    } catch {
+      // Census is optional; keep the local parse.
     }
-    if (!nextZip && parsedZip) {
-      nextZip = parsedZip;
-    }
-
-    const streetBlock = commaParts[0] ?? "";
-    let streetHighwayName = streetBlock;
-    if (poBoxMatch?.[0]) {
-      streetHighwayName = streetHighwayName.replace(poBoxMatch[0], "").trim();
-    }
-    if (apartmentMatch?.[0]) {
-      streetHighwayName = streetHighwayName.replace(apartmentMatch[0], "").trim();
-    }
-    streetHighwayName = streetHighwayName.replace(/^[,\s]+|[,\s]+$/g, "").trim();
-
-    return {
-      streetHighwayName,
-      poBox,
-      apartmentNumber,
-      city,
-      state: nextState,
-      zipCode: nextZip,
-    };
   };
   const responseModeOptions = useMemo(() => getNerisValueOptions("response_mode"), []);
   const unitTypeOptions = useMemo(() => getNerisValueOptions("unit_type"), []);
@@ -1182,6 +1355,8 @@ function NerisReportFormPage({
     },
   }));
   const [personOwnerEditIndex, setPersonOwnerEditIndex] = useState<number | null>(null);
+  const [riskReductionCopyOpen, setRiskReductionCopyOpen] = useState(false);
+  const [riskReductionCopyNote, setRiskReductionCopyNote] = useState("");
   const resetPersonOwnerAddPersonDraft = () => {
     setPersonOwnerEditIndex(null);
     setPersonOwnerAddPersonDraft({
@@ -1456,6 +1631,9 @@ function NerisReportFormPage({
   }, [formValues.primary_incident_type, normalizeNerisEnumValue]);
   const visibleNerisSections = useMemo(() => {
     let sections = NERIS_FORM_SECTIONS.filter((section) => {
+      if (section.id === "admin") {
+        return isAdminOrHigher(role);
+      }
       if (section.id === "fire") {
         return primaryIncidentCategory === "FIRE";
       }
@@ -1480,6 +1658,8 @@ function NerisReportFormPage({
         // This section is client-only (not NERIS required fields), but should remain visible
         // even when the user toggles "Show required fields only".
         if (section.id === "personOwner" || section.id === "fireRecoveryBilling") return true;
+        // Admin tools stay available for admins while RequiredFields is on.
+        if (section.id === "admin") return true;
         const fields = getNerisFieldsForSection(section.id);
         return fields.some((field) =>
           isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds),
@@ -1487,7 +1667,7 @@ function NerisReportFormPage({
       });
     }
     return sections;
-  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds]);
+  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds, role]);
   const activeVisibleSectionId =
     visibleNerisSections.find((section) => section.id === activeSectionId)?.id ??
     visibleNerisSections[0]?.id ??
@@ -1608,10 +1788,7 @@ function NerisReportFormPage({
             label: nerisFieldLabelById[fieldId] ?? fieldId,
           }))
         : [];
-    return {
-      coreRows,
-      familyRows,
-    };
+    return { coreRows, familyRows };
   }, [nerisFieldLabelById, primaryIncidentCategory]);
   const sectionIndex = visibleNerisSections.findIndex(
     (section) => section.id === currentSection.id,
@@ -1751,35 +1928,141 @@ function NerisReportFormPage({
     });
   }, [nerisExportSettings.vendorCode, formValues.fd_neris_id]);
 
-  const fillIncidentLocationFromDispatch = () => {
+  const fillIncidentLocationFromDispatch = async () => {
     userEditedReportRef.current = true;
+    let seed = { street: "", city: "", state: "", zip: "", address: "" };
     setFormValues((previous) => {
       const street = String(previous.dispatch_location_street ?? "").trim();
       const city = String(previous.dispatch_location_city ?? "").trim();
-      const state = String(previous.dispatch_location_state ?? "").trim();
+      const stateRaw = String(previous.dispatch_location_state ?? "").trim();
       const zip = String(previous.dispatch_location_zip ?? "").trim();
-      const hasParts = Boolean(street || city || state || zip);
+      const hasParts = Boolean(street || city || stateRaw || zip);
       const address = hasParts
-        ? composeAddressLine(street, city, state, zip)
+        ? composeAddressLine(street, city, stateRaw, zip)
         : String(previous.dispatch_location_address ?? "").trim();
       const parsed = hasParts
-        ? { street, city, state, zip }
+        ? { street, city, state: stateRaw, zip }
         : incidentLocationParts({
             incident_location_address: address,
             location_state: String(previous.location_state ?? ""),
             location_postal_code: String(previous.location_postal_code ?? ""),
           });
+      let state =
+        toUsAddressStateCode(parsed.state) ||
+        toUsAddressStateCode(String(previous.location_state ?? "")) ||
+        "";
+      if (state && stateLooksLikeStreetSuffix(parsed.street, state)) {
+        state = "";
+      }
+      const nextAddress =
+        address || composeAddressLine(parsed.street, parsed.city, state, parsed.zip);
+      seed = {
+        street: parsed.street,
+        city: parsed.city,
+        state,
+        zip: parsed.zip,
+        address: nextAddress,
+      };
       return {
         ...previous,
         incident_location_street: parsed.street,
         incident_location_city: parsed.city,
-        incident_location_state: parsed.state,
+        incident_location_state: state,
         incident_location_zip: parsed.zip,
-        incident_location_address: address || composeAddressLine(parsed.street, parsed.city, parsed.state, parsed.zip),
-        location_state: parsed.state || String(previous.location_state ?? ""),
+        incident_location_address: nextAddress,
+        location_state: state || "",
         location_postal_code: parsed.zip || String(previous.location_postal_code ?? ""),
       };
     });
+
+    const lookupAddress =
+      composeAddressLine(seed.street, seed.city, seed.state, seed.zip) || seed.address;
+    if (!lookupAddress.trim()) return;
+    if (seed.city.trim() && seed.state.trim() && seed.zip.trim()) return;
+
+    try {
+      const found = await geocodeAddress(lookupAddress);
+      const foundCity = String(found.city ?? "").trim();
+      const foundState = toUsAddressStateCode(String(found.state ?? ""));
+      const foundZip = String(found.zip ?? "").trim();
+      if (!foundCity && !foundState && !foundZip) return;
+      setFormValues((previous) => {
+        const street = String(previous.incident_location_street ?? seed.street).trim();
+        const city = String(previous.incident_location_city ?? "").trim() || foundCity;
+        const existingState = toUsAddressStateCode(
+          String(previous.incident_location_state ?? ""),
+        );
+        const existingLooksLikeSuffix =
+          Boolean(existingState) && stateLooksLikeStreetSuffix(street, existingState);
+        // Prefer Census state when filling gaps, and always replace a street-suffix false state (Ct → CT).
+        const state =
+          foundState ||
+          (existingLooksLikeSuffix ? "" : existingState) ||
+          "";
+        const zip = String(previous.incident_location_zip ?? "").trim() || foundZip;
+        return {
+          ...previous,
+          incident_location_street: street,
+          incident_location_city: city,
+          incident_location_state: state,
+          incident_location_zip: zip,
+          incident_location_address: composeAddressLine(street, city, state, zip),
+          location_state: state || "",
+          location_postal_code: zip || String(previous.location_postal_code ?? ""),
+        };
+      });
+    } catch {
+      // Census is optional; keep the local street / city / state / ZIP parse.
+    }
+  };
+
+  const [openUnitNarrativeIds, setOpenUnitNarrativeIds] = useState<Record<string, boolean>>({});
+  const [zipLookupState, setZipLookupState] = useState<{ busy: boolean; message: string }>({
+    busy: false,
+    message: "",
+  });
+  const lookupIncidentLocationFromZip = async () => {
+    const street = String(formValues.incident_location_street ?? "").trim();
+    const zip = String(formValues.incident_location_zip ?? "").trim();
+    if (!street || !zip) {
+      setZipLookupState({ busy: false, message: "Enter the street and ZIP first." });
+      return;
+    }
+    setZipLookupState({ busy: true, message: "" });
+    try {
+      const found = await geocodeAddress(`${street}, ${zip}`, { county: true });
+      const foundCity = String(found.city ?? "").trim();
+      const foundState = toUsAddressStateCode(String(found.state ?? ""));
+      const foundZip = String(found.zip ?? "").trim();
+      const foundCounty = String(found.county ?? "").trim();
+      markNerisFormDirty();
+      setFormValues((previous) => {
+        const city = foundCity || String(previous.incident_location_city ?? "").trim();
+        const state = foundState || toUsAddressStateCode(String(previous.incident_location_state ?? ""));
+        const nextZip = String(previous.incident_location_zip ?? "").trim() || foundZip;
+        const nextStreet = String(previous.incident_location_street ?? "").trim();
+        return {
+          ...previous,
+          incident_location_city: city,
+          incident_location_state: state,
+          incident_location_zip: nextZip,
+          incident_location_address: composeAddressLine(nextStreet, city, state, nextZip),
+          location_state: state || String(previous.location_state ?? ""),
+          location_postal_code: nextZip || String(previous.location_postal_code ?? ""),
+          location_country: "US",
+          location_county: foundCounty || String(previous.location_county ?? ""),
+        };
+      });
+      setZipLookupState({ busy: false, message: "" });
+    } catch (error) {
+      setZipLookupState({
+        busy: false,
+        message:
+          error instanceof Error && /No map point/.test(error.message)
+            ? "No match for that street and ZIP. Fill the fields by hand."
+            : "The address lookup is unavailable. Fill the fields by hand.",
+      });
+    }
   };
 
   const updateFieldValue = (fieldId: string, value: string) => {
@@ -1863,10 +2146,14 @@ function NerisReportFormPage({
           nextValues[`${prefix}_state`] = state;
           nextValues[`${prefix}_zip`] = zip;
         }
-        const stateCode = toNerisStateCode(state);
+        const stateCode = toUsAddressStateCode(state);
         if (stateCode) {
           state = stateCode;
           nextValues[`${prefix}_state`] = stateCode;
+        } else if (state.trim() && toNerisStateCode(state) && !toUsAddressStateCode(state)) {
+          // Reject street-suffix / non-US codes (e.g. ST from "Main St").
+          state = "";
+          nextValues[`${prefix}_state`] = "";
         }
         nextValues[`${prefix}_address`] = composeAddressLine(street, city, state, zip);
         if (incidentPart && stateCode) nextValues.location_state = stateCode;
@@ -1969,7 +2256,6 @@ function NerisReportFormPage({
     });
     setSaveMessage("");
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     if (reportStatus !== "Draft") {
       setReportStatus("Draft");
@@ -2026,7 +2312,6 @@ function NerisReportFormPage({
     userEditedReportRef.current = true;
     setSaveMessage("");
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     if (reportStatus !== "Draft") {
       setReportStatus("Draft");
@@ -2385,6 +2670,7 @@ function NerisReportFormPage({
   };
 
   const syncResourceUnitsToIncident = (unitIds: string[]) => {
+    if (!canEditIncidentRecord) return;
     const next = dedupeAndCleanStrings(unitIds).filter((id) => id.length > 0);
     onUpdateIncidentCall(callNumber, { assignedUnits: next.join(", ") });
   };
@@ -2561,6 +2847,90 @@ function NerisReportFormPage({
     setActiveResourcePersonnelUnitId(null);
   };
 
+  const [schedulePopulateState, setSchedulePopulateState] = useState<
+    Record<string, { busy: boolean; message: string }>
+  >({});
+  const populateResourcePersonnelFromSchedule = async (unitEntryId: string) => {
+    const entry = resourceUnits.find((unit) => unit.id === unitEntryId);
+    if (!entry?.unitId.trim()) return;
+    const setState = (busy: boolean, message: string) =>
+      setSchedulePopulateState((previous) => ({ ...previous, [unitEntryId]: { busy, message } }));
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const nowLocal = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(
+      now.getHours(),
+    )}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const at =
+      toResourceDateTimeInputValue(entry.dispatchTime, resourceFallbackDate) ||
+      toResourceDateTimeInputValue(formValues.incident_time_call_create ?? "", resourceFallbackDate) ||
+      nowLocal;
+    setState(true, "");
+    try {
+      const response = await fetch(
+        `/api/neris/schedule-crew?${new URLSearchParams({ unit: entry.unitId.trim(), at }).toString()}`,
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+        data?: { found?: boolean; people?: Array<{ name?: string }> };
+      } | null;
+      if (!response.ok || !payload?.ok) {
+        setState(false, payload?.message || "Could not read the schedule.");
+        return;
+      }
+      const names = (payload.data?.people ?? [])
+        .map((person) => String(person?.name ?? "").trim())
+        .filter(Boolean);
+      if (!payload.data?.found || names.length === 0) {
+        setState(false, `No one is scheduled on ${entry.unitId} for that shift.`);
+        return;
+      }
+      const onOtherUnits = new Set<string>();
+      resourceUnits.forEach((unit) => {
+        if (unit.id === unitEntryId) return;
+        unit.personnel
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean)
+          .forEach((value) => onOtherUnits.add(value));
+      });
+      const current = entry.personnel
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const next = [...current];
+      const notMatched: string[] = [];
+      const elsewhere: string[] = [];
+      for (const name of names) {
+        const key = name.toLowerCase();
+        const option = effectivePersonnelOptions.find(
+          (candidate) =>
+            candidate.label.trim().toLowerCase() === key || candidate.value.trim().toLowerCase() === key,
+        );
+        if (!option) {
+          notMatched.push(name);
+        } else if (onOtherUnits.has(option.value)) {
+          elsewhere.push(name);
+        } else if (!next.includes(option.value)) {
+          next.push(option.value);
+        }
+      }
+      if (next.length !== current.length) {
+        updateResourceUnitField(unitEntryId, "personnel", next.join(","));
+      }
+      const notes = [
+        notMatched.length ? `Not in the personnel list: ${notMatched.join(", ")}.` : "",
+        elsewhere.length ? `Already on another unit: ${elsewhere.join(", ")}.` : "",
+        next.length === current.length && !notMatched.length && !elsewhere.length
+          ? "Everyone scheduled is already listed."
+          : "",
+      ].filter(Boolean);
+      setState(false, notes.join(" "));
+    } catch {
+      setState(false, "Could not read the schedule.");
+    }
+  };
+
   const removeResourcePersonnel = (unitEntryId: string, personnelValue: string) => {
     setResourceUnits((previous) =>
       previous.map((entry) => {
@@ -2700,7 +3070,7 @@ function NerisReportFormPage({
       return;
     }
     const unitEntry = resourceUnits[unitIndex]!;
-    const { errors, customIssueLabelsByFieldId } = validateResourceUnit(unitEntry, unitIndex);
+    const { errors } = validateResourceUnit(unitEntry, unitIndex);
     const hasErrors = Object.keys(errors).length > 0;
     if (hasErrors) {
       const unitErrorKeyPrefix = `resource_unit_validation_${unitEntryId}_`;
@@ -2717,15 +3087,7 @@ function NerisReportFormPage({
           ...errors,
         };
       });
-      setValidationIssues(
-        Array.from(
-          new Set(
-            Object.keys(errors).map((fieldId) =>
-              toValidationIssueLabel(fieldId, customIssueLabelsByFieldId),
-            ),
-          ),
-        ),
-      );
+
       setValidationModal(null);
       setSaveMessage("");
       setErrorMessage(
@@ -2889,30 +3251,196 @@ function NerisReportFormPage({
     markNerisFormDirty();
   };
 
-  const persistNerisDraft = (draft: NerisStoredDraft) => {
-    const result = writeNerisDraft(callNumber, draft, autoFillSeedRef.current);
-    if (result && typeof result.then === "function") {
-      void result.catch((error: unknown) => {
+  const NERIS_SAVE_CONFLICT_MESSAGE =
+    "Someone else saved this report while you were editing. Reload to see their changes before saving again.";
+
+  const autosaveArmedRef = useRef(false);
+  const autosaveSuspendedRef = useRef(false);
+  const lastSavedSignatureRef = useRef("");
+  const pendingSavesRef = useRef(0);
+  const lastSavePromiseRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const saveConflictRef = useRef(false);
+  const currentDraftSignature = nerisDraftSignature(
+    formValues,
+    additionalAidEntries,
+    additionalNonFdAidEntries,
+  );
+  const latestDraftRef = useRef({
+    signature: currentDraftSignature,
+    formValues,
+    reportStatus,
+    additionalAidEntries,
+    additionalNonFdAidEntries,
+    locked: isLocked,
+  });
+  useEffect(() => {
+    latestDraftRef.current = {
+      signature: currentDraftSignature,
+      formValues,
+      reportStatus,
+      additionalAidEntries,
+      additionalNonFdAidEntries,
+      locked: isLocked,
+      };
+  });
+
+  const buildLatestDraft = (savedAt: string): NerisStoredDraft => {
+    const latest = latestDraftRef.current;
+    return {
+      formValues: latest.formValues,
+      reportStatus: latest.reportStatus,
+      lastSavedAt: savedAt,
+      additionalAidEntries: latest.additionalAidEntries.map((entry) => ({
+        aidDirection: entry.aidDirection,
+        aidType: entry.aidType,
+        aidDepartment: entry.aidDepartment,
+      })),
+      additionalNonFdAidEntries: latest.additionalNonFdAidEntries.map((entry) => ({
+        aidType: entry.aidType,
+      })),
+    };
+  };
+
+  /** Writes the draft and keeps the save indicator in step. Resolves true when the server accepted it. */
+  const persistNerisDraft = (draft: NerisStoredDraft): Promise<boolean> => {
+    const signature = nerisDraftSignature(
+      draft.formValues,
+      draft.additionalAidEntries,
+      draft.additionalNonFdAidEntries,
+    );
+    lastSavedSignatureRef.current = signature;
+    pendingSavesRef.current += 1;
+    setSaveState("saving");
+    const markFailed = () => {
+      autosaveArmedRef.current = true;
+      if (lastSavedSignatureRef.current === signature) lastSavedSignatureRef.current = "";
+    };
+    const finish = (state: NerisSaveState | "auto") => {
+      pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
+      if (pendingSavesRef.current > 0) return;
+      if (state === "auto") {
+        setSaveState(latestDraftRef.current.signature === lastSavedSignatureRef.current ? "saved" : "pending");
+        return;
+      }
+      setSaveState(state);
+    };
+    const run = (async (): Promise<boolean> => {
+      try {
+        await writeNerisDraft(callNumber, draft, autoFillSeedRef.current);
+        finish("auto");
+        return true;
+      } catch (error: unknown) {
         const message = error instanceof Error ? error.message : "The report was not saved.";
-        if (
-          message ===
-          "Someone else saved this report while you were editing. Reload to see their changes before saving again."
-        ) {
+        if (message === NERIS_SAVE_CONFLICT_MESSAGE) {
           // Successful NERIS export marks Exported on the server first. A follow-up browser
           // save can hit a revision conflict; keep the local Exported status and do not block the user.
           if (draft.reportStatus === "Exported") {
-            return;
+            finish("auto");
+            return true;
           }
+          markFailed();
+          saveConflictRef.current = true;
+          finish("conflict");
           setSaveMessage("");
           setErrorMessage("");
           setConflictDialogOpen(true);
-          return;
+          return false;
         }
+        markFailed();
+        finish("error");
         setSaveMessage("");
         setErrorMessage(message);
-      });
-    }
+        return false;
+      }
+    })();
+    lastSavePromiseRef.current = run;
+    return run;
   };
+
+  /** Saves now if there is something new to save. Resolves false when the save did not go through. */
+  const flushAutosave = async (): Promise<boolean> => {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const latest = latestDraftRef.current;
+      if (autosaveSuspendedRef.current || latest.locked) return true;
+      if (saveConflictRef.current) return false;
+      if (latest.signature === lastSavedSignatureRef.current) {
+        if (pendingSavesRef.current === 0) return true;
+        const inFlightOk = await lastSavePromiseRef.current;
+        if (!inFlightOk) return false;
+        continue;
+      }
+      if (pendingSavesRef.current > 0) {
+        await lastSavePromiseRef.current;
+        continue;
+      }
+      const savedAt = formatNerisSaveClock();
+      const ok = await persistNerisDraft(buildLatestDraft(savedAt));
+      if (!ok) return false;
+      setLastSavedAt(savedAt);
+    }
+    return true;
+  };
+  const flushAutosaveRef = useRef(flushAutosave);
+  useEffect(() => {
+    flushAutosaveRef.current = flushAutosave;
+  });
+
+  const armAutosave = (event: { target: EventTarget | null }) => {
+    if (autosaveArmedRef.current) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest(".ems-ehr-header")) return;
+    autosaveArmedRef.current = true;
+  };
+
+  useEffect(() => {
+    if (!autosaveArmedRef.current || isLocked) {
+      lastSavedSignatureRef.current = currentDraftSignature;
+      return;
+    }
+    if (currentDraftSignature === lastSavedSignatureRef.current) {
+      if (pendingSavesRef.current === 0) {
+        setSaveState((previous) => (previous === "pending" ? "saved" : previous));
+      }
+      return;
+    }
+    setSaveState((previous) => (previous === "conflict" ? previous : "pending"));
+    if (saveConflictRef.current) return;
+    const timer = window.setTimeout(() => {
+      void flushAutosaveRef.current();
+    }, NERIS_AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [currentDraftSignature, isLocked]);
+
+  useEffect(() => {
+    const isDirty = () => {
+      const latest = latestDraftRef.current;
+      if (autosaveSuspendedRef.current || latest.locked) return false;
+      return latest.signature !== lastSavedSignatureRef.current;
+    };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!isDirty() && pendingSavesRef.current === 0) return;
+      event.preventDefault();
+    };
+    const saveOnLeave = () => {
+      if (!isDirty()) return;
+      const latest = latestDraftRef.current;
+      writeNerisDraftOnLeave?.(
+        callNumber,
+        buildLatestDraft(formatNerisSaveClock()),
+        autoFillSeedRef.current,
+      );
+      lastSavedSignatureRef.current = latest.signature;
+    };
+    window.addEventListener("beforeunload", warn);
+    window.addEventListener("pagehide", saveOnLeave);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("pagehide", saveOnLeave);
+      void flushAutosaveRef.current();
+    };
+    // Registered once. The handlers read the latest values through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callNumber]);
 
   const stampSavedAt = (
     mode: "manual" | "auto",
@@ -2920,12 +3448,7 @@ function NerisReportFormPage({
     messageOverride?: string,
     formValuesOverride?: Partial<NerisFormValues>,
   ) => {
-    const savedAt = new Date().toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    });
+    const savedAt = formatNerisSaveClock();
     const valuesToWrite: NerisFormValues =
       formValuesOverride != null && Object.keys(formValuesOverride).length > 0
         ? ({ ...formValues, ...formValuesOverride } as NerisFormValues)
@@ -2979,6 +3502,7 @@ function NerisReportFormPage({
     const mergedErrors: Record<string, string> = {};
     const customIssueLabelsByFieldId: Record<string, string> = {};
     for (const section of NERIS_FORM_SECTIONS) {
+      if (section.id === "admin") continue;
       const validation = validateNerisSection(
         section.id,
         requiredCheckValues,
@@ -3026,13 +3550,24 @@ function NerisReportFormPage({
       aidType: entry.aidType,
     }));
 
-  const buildReportWriterName = () => {
-    const narrativeWriter = (formValues.narrative_report_writer ?? "").trim();
+  const signedInDisplayName = () => {
+    const key = username.trim().toLowerCase();
+    if (!key) return "";
+    const option = effectivePersonnelOptions.find(
+      (candidate) =>
+        candidate.value.trim().toLowerCase() === key || candidate.label.trim().toLowerCase() === key,
+    );
+    return option?.label.trim() || username.trim();
+  };
+
+  const buildReportWriterName = (values: NerisFormValues = formValues) => {
+    const narrativeWriter = (values.narrative_report_writer ?? "").trim();
     const rawReportWriter =
       narrativeWriter ||
       resourceUnits
         .map((unit) => unit.reportWriter.trim())
         .find((candidate) => candidate.length > 0) ||
+      signedInDisplayName() ||
       username.trim();
     if (!rawReportWriter) {
       return "";
@@ -3047,7 +3582,11 @@ function NerisReportFormPage({
       .join(" ");
   };
 
-  const applyValidationFailure = (issueLabels: string[], valuesToSave: NerisFormValues = formValues) => {
+  const applyValidationFailure = (
+    issueLabels: string[],
+    valuesToSave: NerisFormValues = formValues,
+    firstIssueFieldId?: string,
+  ) => {
     if (issueLabels.length === 0) {
       return;
     }
@@ -3066,6 +3605,7 @@ function NerisReportFormPage({
     setValidationModal({
       mode: "issues",
       issues: issueLabels,
+      firstIssueFieldId,
     });
   };
 
@@ -3073,24 +3613,26 @@ function NerisReportFormPage({
     const { mergedErrors, issueLabels, syncedValues } = buildValidationSnapshot();
     setFormValues(syncedValues);
     setSectionErrors(mergedErrors);
-    setValidationIssues(issueLabels);
 
     if (issueLabels.length > 0) {
-      applyValidationFailure(issueLabels, syncedValues);
+      applyValidationFailure(issueLabels, syncedValues, Object.keys(mergedErrors)[0]);
       return;
     }
 
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal({
       mode: "checkSuccess",
       issues: [],
     });
+    const validatorName = signedInDisplayName();
     stampSavedAt(
       "manual",
       "In Review",
       "Check for Errors passed. Status updated to In Review.",
-      syncedValues,
+      {
+        ...syncedValues,
+        narrative_report_writer: validatorName || syncedValues.narrative_report_writer,
+      },
     );
   };
 
@@ -3284,6 +3826,8 @@ function NerisReportFormPage({
       reportStatus,
       exportedAt: new Date().toISOString(),
       source: "Fire Ultimate Prototype",
+      reportWriterName: buildReportWriterName(values),
+      validatorName: (values.narrative_report_writer ?? "").trim() || buildReportWriterName(values),
       formValues: values,
       incidentSnapshot: {
         incidentType: detailForSideEffects.incidentType,
@@ -4214,6 +4758,10 @@ function NerisReportFormPage({
       setErrorMessage("Validate the report before exporting.");
       return;
     }
+    if (!(await flushAutosave())) {
+      setErrorMessage("The report could not be saved. Fix the save problem before exporting.");
+      return;
+    }
     setValidationModal(null);
     setErrorMessage("");
     setSaveMessage("Export in progress...");
@@ -4262,17 +4810,21 @@ function NerisReportFormPage({
     const { mergedErrors, issueLabels, syncedValues } = buildValidationSnapshot();
     setFormValues(syncedValues);
     setSectionErrors(mergedErrors);
-    setValidationIssues(issueLabels);
 
     if (issueLabels.length > 0) {
-      applyValidationFailure(issueLabels, syncedValues);
+      applyValidationFailure(issueLabels, syncedValues, Object.keys(mergedErrors)[0]);
       return;
     }
 
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
-    await handleExportReport(syncedValues, { alreadyValidated: true });
+    const validatorName = signedInDisplayName();
+    const valuesWithWriter = {
+      ...syncedValues,
+      narrative_report_writer: validatorName || syncedValues.narrative_report_writer,
+    };
+    setFormValues(valuesWithWriter);
+    await handleExportReport(valuesWithWriter, { alreadyValidated: true });
   };
 
   const handleGetIncidentTest = async () => {
@@ -4338,16 +4890,26 @@ function NerisReportFormPage({
         responseJson?.neris && typeof responseJson.neris === "object"
           ? (responseJson.neris as Record<string, unknown>)
           : null;
+      let openedCompare = false;
       if (retrievedIncident) {
         const submittedPayload = readLatestSubmittedPayloadForCompare();
         if (submittedPayload) {
           setIncidentCompareRows(buildIncidentCompareRows(submittedPayload, retrievedIncident));
+          openedCompare = true;
         }
       }
       setUnmappedFilledFieldLabels(collectUnmappedFilledFieldLabels());
       setSaveMessage(
-        `Get Incident succeeded for ${responseIncidentId}. Full response is shown below.`,
+        `Get Incident succeeded for ${responseIncidentId}. Open the Admin tab for Submitted vs Retrieved and the test response.`,
       );
+      pendingFixJumpRef.current = {
+        sectionId: "admin",
+        groupId: openedCompare
+          ? "admin-submitted-vs-retrieved"
+          : "admin-get-incident-test",
+      };
+      setActiveSectionId("admin");
+      window.scrollTo({ top: 0 });
     } catch (error) {
       setSaveMessage("");
       setErrorMessage(
@@ -4372,11 +4934,13 @@ function NerisReportFormPage({
       alert("This report is locked. Unlock it before deleting.");
       return;
     }
+    autosaveSuspendedRef.current = true;
     try {
       await onDeleteIncidentCall(callNumber);
       setDeleteConfirmOpen(false);
       navigate("/reporting/neris");
     } catch (error) {
+      autosaveSuspendedRef.current = false;
       setDeleteConfirmOpen(false);
       setSaveMessage("");
       setErrorMessage(error instanceof Error ? error.message : "The report was not deleted.");
@@ -4542,6 +5106,7 @@ function NerisReportFormPage({
 
   const handlePrintSummary = () => {
     if (typeof window === "undefined") return;
+    void flushAutosave();
     setPrintSummaryOpen(true);
     document.body.classList.add("printing-neris");
     requestAnimationFrame(() => {
@@ -4572,17 +5137,40 @@ function NerisReportFormPage({
     navigate("/reporting/neris");
   };
 
-  const handleValidationModalFixIssues = () => {
-    setValidationModal(null);
-    setActiveSectionId("core");
+  const resolveFixJumpTarget = (
+    fieldId: string | undefined,
+  ): { sectionId: NerisSectionId; groupId?: string; fieldId?: string } => {
+    if (!fieldId) {
+      return { sectionId: "core" };
+    }
+    const resourceMatch = fieldId.match(
+      /^resource_unit_validation_(.+)_(personnel|dispatchTime|enrouteTime|stagedTime|onSceneTime|returningTime|canceledTime|clearTime)$/,
+    );
+    if (resourceMatch) {
+      return { sectionId: "resources", groupId: `unit-${resourceMatch[1]}` };
+    }
+    if (fieldId.startsWith("fire_recovery_billing_gap_")) {
+      return { sectionId: "fireRecoveryBilling" };
+    }
+    const sectionId = nerisFieldSectionById[fieldId] ?? "core";
+    const groups = nerisSectionGroups(sectionId, nerisSectionLabelById[sectionId] ?? sectionId);
+    const partitioned = partitionFieldsByGroup(groups, getNerisFieldsForSection(sectionId));
+    let groupId: string | undefined;
+    for (const [candidateGroupId, fields] of partitioned) {
+      if (fields.some((field) => field.id === fieldId)) {
+        groupId = candidateGroupId;
+        break;
+      }
+    }
+    return { sectionId, groupId, fieldId };
   };
 
-  const handleSaveDraft = () => {
-    setSectionErrors({});
-    setErrorMessage("");
-    setValidationIssues([]);
+  const handleValidationModalFixIssues = () => {
+    const target = resolveFixJumpTarget(validationModal?.firstIssueFieldId);
     setValidationModal(null);
-    stampSavedAt("manual");
+    pendingFixJumpRef.current = target;
+    setActiveSectionId(target.sectionId);
+    window.scrollTo({ top: 0 });
   };
 
   const handleUnlock = () => {
@@ -4609,24 +5197,22 @@ function NerisReportFormPage({
     }
     setSectionErrors({});
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     stampSavedAt("auto");
     const nextSection = visibleNerisSections[sectionIndex + 1];
     if (nextSection) {
       setActiveSectionId(nextSection.id);
+      window.scrollTo({ top: 0 });
     }
   };
 
-  const handleBack = () => {
-    if (sectionIndex > 0) {
-      const previousSection = visibleNerisSections[sectionIndex - 1];
-      if (previousSection) {
-        setActiveSectionId(previousSection.id);
-      }
-      return;
+  const goToPreviousSection = () => {
+    void flushAutosave();
+    const previousSection = visibleNerisSections[sectionIndex - 1];
+    if (previousSection) {
+      setActiveSectionId(previousSection.id);
+      window.scrollTo({ top: 0 });
     }
-    navigate("/reporting/neris");
   };
 
   const addAdditionalAidEntry = () => {
@@ -4651,7 +5237,6 @@ function NerisReportFormPage({
     );
     setSaveMessage("");
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     if (reportStatus !== "Draft") {
       setReportStatus("Draft");
@@ -4686,12 +5271,215 @@ function NerisReportFormPage({
     );
     setSaveMessage("");
     setErrorMessage("");
-    setValidationIssues([]);
     setValidationModal(null);
     if (reportStatus !== "Draft") {
       setReportStatus("Draft");
     }
   };
+
+  const progressValues = ensureStructuredLocations(validationValues);
+  const fieldProgress = (fields: NerisFieldMetadata[]): NerisProgress =>
+    fields.reduce(
+      (sum, field) => {
+        if (!isFieldEffectivelyRequired(field, progressValues, adminRequiredFieldIds)) return sum;
+        const filled = (progressValues[field.id] ?? "").trim().length > 0;
+        return { missing: sum.missing + (filled ? 0 : 1), total: sum.total + 1 };
+      },
+      { missing: 0, total: 0 },
+    );
+  const unitMissingById = new Map(
+    resourceUnits.map((unitEntry, unitIndex) => [
+      unitEntry.id,
+      Object.keys(validateResourceUnit(unitEntry, unitIndex).errors).length,
+    ]),
+  );
+  const sectionProgress = (sectionId: NerisSectionId): NerisProgress => {
+    if (sectionId === "admin") {
+      return { missing: 0, total: 0 };
+    }
+    const counts = fieldProgress(getNerisFieldsForSection(sectionId));
+    if (sectionId === "resources") {
+      unitMissingById.forEach((missing) => {
+        counts.missing += missing;
+        counts.total += 1;
+      });
+    }
+    if (sectionId === "fireRecoveryBilling") {
+      counts.missing += billingValidationIssueLabels(formValues, fireRecoveryRequirementSettings).length;
+      counts.total += 1;
+    }
+    return counts;
+  };
+
+  const currentGroups: NerisFormGroup[] =
+    currentSection.id === "resources"
+      ? resourceUnits.length
+        ? resourceUnits.map((unitEntry, unitIndex) => ({
+            id: `unit-${unitEntry.id}`,
+            label: unitEntry.unitId.trim() || `Unit ${unitIndex + 1}`,
+            kind: "custom" as const,
+          }))
+        : [{ id: "resources", label: "Units", kind: "custom" as const }]
+      : nerisSectionGroups(currentSection.id, currentSection.label);
+  const fieldsByGroup = partitionFieldsByGroup(currentGroups, displayedSectionFieldsFiltered);
+  const allFieldsByGroup = partitionFieldsByGroup(currentGroups, displayedSectionFields);
+  const visibleGroups = currentGroups.filter((group) => {
+    if (currentSection.id === "admin") {
+      if (group.id === "admin-submitted-vs-retrieved") {
+        return incidentCompareRows.length > 0;
+      }
+      if (group.id === "admin-get-incident-test") {
+        return isSuperadmin(role) && incidentTestResponseDetail.trim().length > 0;
+      }
+      return true;
+    }
+    return group.kind === "custom" || (fieldsByGroup.get(group.id)?.length ?? 0) > 0;
+  });
+  const hasGroupAnchors = visibleGroups.length > 1;
+  const groupAnchorId = (groupId: string) =>
+    hasGroupAnchors ? nerisGroupDomId(groupId) : undefined;
+  const groupProgress = (group: NerisFormGroup): NerisProgress | null => {
+    if (!hasGroupAnchors) return sectionProgress(currentSection.id);
+    if (group.id.startsWith("unit-")) {
+      return { missing: unitMissingById.get(group.id.slice("unit-".length)) ?? 0, total: 1 };
+    }
+    if (group.kind === "fields") return fieldProgress(allFieldsByGroup.get(group.id) ?? []);
+    return null;
+  };
+  const visibleGroupKey = visibleGroups.map((group) => group.id).join("|");
+
+  const renderSectionFieldNodes = (field: NerisFieldMetadata): ReactNode[] => {
+    const nodes: ReactNode[] = [];
+    if (currentSection.id === "core" && field.id === "dispatch_location_address") {
+      nodes.push(
+        <div
+          key="location-imported-address"
+          className="field-span-two neris-imported-address-block"
+        >
+          <div className="neris-imported-address-header">
+            <label htmlFor="location-imported-address-box">
+              Imported address/dispatch location
+            </label>
+          </div>
+          <div id="location-imported-address-box" className="neris-imported-address">
+            {importedLocationAddress}
+          </div>
+        </div>,
+      );
+    }
+    if (currentSection.id === "location" && field.id === "location_direction_of_travel") {
+      nodes.push(
+        <div
+          key="location-direction-of-travel-link"
+          className="field-span-two neris-location-add-links"
+        >
+          <button
+            type="button"
+            className="link-button"
+            aria-expanded={showDirectionOfTravelField}
+            onClick={() =>
+              setShowDirectionOfTravelField((previous) => !previous)
+            }
+          >
+            Add Direction of Travel
+          </button>
+        </div>,
+      );
+    }
+    if (currentSection.id === "location" && field.id === "location_cross_street_type") {
+      nodes.push(
+        <div
+          key="location-cross-street-link"
+          className="field-span-two neris-location-add-links"
+        >
+          <button
+            type="button"
+            className="link-button"
+            aria-expanded={showCrossStreetTypeField}
+            onClick={() =>
+              setShowCrossStreetTypeField((previous) => !previous)
+            }
+          >
+            Add Cross Street -&gt; RL
+          </button>
+        </div>,
+      );
+    }
+    nodes.push(renderNerisField(field, `field-${field.id}`));
+    return nodes;
+  };
+
+  const openSection = (sectionId: NerisSectionId) => {
+    void flushAutosave();
+    setActiveSectionId(sectionId);
+    window.scrollTo({ top: 0 });
+  };
+
+  const jumpToGroup = (groupId: string) => {
+    groupSpyPausedUntilRef.current = Date.now() + 900;
+    setActiveGroupId(groupId);
+    if (!hasGroupAnchors) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    document
+      .getElementById(nerisGroupDomId(groupId))
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  useEffect(() => {
+    const groupIds = visibleGroupKey.split("|").filter((id) => id.length > 0);
+    setActiveGroupId(groupIds[0] ?? "");
+    const targets = groupIds
+      .map((id) => document.getElementById(nerisGroupDomId(id)))
+      .filter((element): element is HTMLElement => Boolean(element));
+    if (targets.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (Date.now() < groupSpyPausedUntilRef.current) return;
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActiveGroupId(visible[0].target.id.replace("neris-group-", ""));
+      },
+      { rootMargin: "-130px 0px -55% 0px" },
+    );
+    targets.forEach((target) => observer.observe(target));
+    return () => observer.disconnect();
+  }, [visibleGroupKey]);
+
+  useEffect(() => {
+    const pending = pendingFixJumpRef.current;
+    if (!pending || currentSection.id !== pending.sectionId) {
+      return;
+    }
+    pendingFixJumpRef.current = null;
+    const runJump = () => {
+      if (pending.groupId) {
+        groupSpyPausedUntilRef.current = Date.now() + 900;
+        setActiveGroupId(pending.groupId);
+        document
+          .getElementById(nerisGroupDomId(pending.groupId))
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      if (pending.fieldId) {
+        document
+          .getElementById(`neris-field-${pending.fieldId}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    };
+    requestAnimationFrame(() => requestAnimationFrame(runJump));
+  }, [currentSection.id, visibleGroupKey]);
+
+  const hasReportDetail = Boolean(detail);
+  useEffect(() => {
+    const header = ehrHeaderRef.current;
+    if (!header) return;
+    const observer = new ResizeObserver(() => setEhrHeaderHeight(Math.ceil(header.offsetHeight)));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [hasReportDetail]);
 
   const renderNerisField = (field: NerisFieldMetadata, fieldKey?: string) => {
     const inputId = `neris-field-${field.id}`;
@@ -4701,6 +5489,13 @@ function NerisReportFormPage({
       formValues,
       adminRequiredFieldIds,
     );
+    const isRequiredFilled = value.trim().length > 0;
+    const requiredMark = isRequired ? (
+      <span
+        className={`ems-required${isRequiredFilled ? " done" : ""}`}
+        aria-label={isRequiredFilled ? "required filled" : "required"}
+      />
+    ) : null;
     const options = field.optionsKey ? getNerisValueOptions(field.optionsKey) : [];
     const error = sectionErrors[field.id];
     const wrapperClassName = field.layout === "full" ? "field-span-two" : undefined;
@@ -4890,10 +5685,10 @@ function NerisReportFormPage({
         {!isAidGivenQuestionField && !isLocationSummary ? (
           <label
             htmlFor={inputId}
-            className={isNoActionReasonField ? "neris-field-label-italic" : undefined}
+            className={`ems-field-label${isNoActionReasonField ? " neris-field-label-italic" : ""}`}
           >
             {field.label}
-            {isRequired ? " *" : ""}
+            {requiredMark}
           </label>
         ) : null}
         {isLocationSummary ? (
@@ -4907,9 +5702,9 @@ function NerisReportFormPage({
               <span className="fr-party-chevron" aria-hidden="true">
                 {incidentLocationOpen ? "▾" : "▸"}
               </span>
-              <span>
+              <span className="ems-field-label">
                 {field.label}
-                {isRequired ? " *" : ""}
+                {requiredMark}
               </span>
             </button>
             {field.id === "incident_location_address" ? (
@@ -4956,7 +5751,7 @@ function NerisReportFormPage({
               const currentTimePart =
                 incidentTimeDraft?.key === timeDraftKey
                   ? incidentTimeDraft.value
-                  : formatResourceTimePart(value);
+                  : timeInputText(value);
 
               return (
                 <span className="neris-resource-datetime-inputs">
@@ -4977,12 +5772,12 @@ function NerisReportFormPage({
                   <input
                     type="text"
                     inputMode="numeric"
-                    placeholder="HH:mm:ss (24h)"
+                    placeholder="00:00:00"
                     value={currentTimePart}
                     onFocus={() =>
                       setIncidentTimeDraft({
                         key: timeDraftKey,
-                        value: formatResourceTimePart(value),
+                        value: timeInputText(value),
                       })
                     }
                     onChange={(e) =>
@@ -4996,7 +5791,7 @@ function NerisReportFormPage({
                       const raw =
                         incidentTimeDraft?.key === timeDraftKey
                           ? incidentTimeDraft.value
-                          : formatResourceTimePart(value);
+                          : timeInputText(value);
                       const normalized = parseTimeInput24h(raw);
                       updateFieldValue(
                         field.id,
@@ -5012,19 +5807,21 @@ function NerisReportFormPage({
             if (isIncidentOnsetTimeField) {
               const timeDraftKey = `core:${field.id}`;
               const shown =
-                incidentTimeDraft?.key === timeDraftKey ? incidentTimeDraft.value : value;
+                incidentTimeDraft?.key === timeDraftKey
+                  ? incidentTimeDraft.value
+                  : blankMidnightTime(value);
               return (
                 <input
                   id={inputId}
                   type="text"
                   inputMode="numeric"
-                  placeholder="HH:mm:ss (24h)"
+                  placeholder="00:00:00"
                   readOnly={isReadonlyField}
                   value={shown}
                   onFocus={() =>
                     setIncidentTimeDraft({
                       key: timeDraftKey,
-                      value,
+                      value: blankMidnightTime(value),
                     })
                   }
                   onChange={(event) =>
@@ -5043,7 +5840,7 @@ function NerisReportFormPage({
                 />
               );
             }
-            return (
+            const genericInput = (
           <input
             id={inputId}
             className={isLocationSummary ? "neris-location-locked" : undefined}
@@ -5064,15 +5861,36 @@ function NerisReportFormPage({
             }}
           />
             );
+            if (field.id !== "incident_location_zip") return genericInput;
+            return (
+              <>
+                <span className="neris-zip-lookup-row">
+                  {genericInput}
+                  <button
+                    type="button"
+                    className="neris-zip-lookup-button"
+                    title="Look up city, state, country and county from the street and ZIP"
+                    aria-label="Look up city, state, country and county from the street and ZIP"
+                    disabled={!canEdit || zipLookupState.busy}
+                    onClick={() => void lookupIncidentLocationFromZip()}
+                  >
+                    <Search size={16} aria-hidden="true" />
+                  </button>
+                </span>
+                {zipLookupState.message ? (
+                  <small className="field-error">{zipLookupState.message}</small>
+                ) : null}
+              </>
+            );
           })()
         ) : null}
 
         {isAidGivenQuestionField ? (
           <div className="neris-aid-block">
             <div className="neris-aid-question">
-              <label>
+              <label className="ems-field-label">
                 Was aid given or received?
-                {isRequired ? " *" : ""}
+                {requiredMark}
               </label>
               <div className="neris-single-choice-row" role="group" aria-label="Was aid given or received?">
                 {getNerisValueOptions("yes_no").map((option) => {
@@ -5562,219 +6380,183 @@ function NerisReportFormPage({
   }
 
   return (
-    <section className="page-section">
-      <header className="page-header">
-        <div>
-          <div className="neris-report-title-row">
-            <h1 className="page-title-keep">{headerIncidentNumber}</h1>
-            <span className={`neris-status-pill ${toToneClass(toneFromNerisStatus(reportStatus))}`}>
-              {reportStatus}
-            </span>
-          </div>
-          <p>
-            <strong>{headerIncidentType}</strong> at {detail.address}
-          </p>
-          {persistedDraft?.reportRemoved ? (
-            <p className="field-hint">
-              This report is off the NERIS list. Click Save to put it back. The incident was not
-              deleted.
-            </p>
-          ) : null}
-          <div className="neris-incident-meta">
-            <span>
-              Incident date <strong>{formValues.incident_onset_date || "Not set"}</strong>
-            </span>
-            <span>
-              Last saved <strong>{lastSavedAt}</strong>
-            </span>
-          </div>
-          {saveMessage ? <p className="save-message neris-header-feedback">{saveMessage}</p> : null}
-          {errorMessage ? <p className="auth-error neris-header-feedback">{errorMessage}</p> : null}
-          {isAdminOrHigher(role) ? (
-          <details className="panel neris-change-history">
-            <summary>Change history</summary>
-            {changeHistory.length === 0 ? (
-              <p className="field-hint">No saved changes yet.</p>
-            ) : (
-              <ul>
-                {changeHistory.map((entry) => {
-                  const when = new Date(entry.createdAt);
-                  const label = Number.isNaN(when.getTime())
-                    ? entry.createdAt
-                    : when.toLocaleString("en-US", {
-                        year: "numeric",
-                        month: "2-digit",
-                        day: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: false,
-                      });
-                  const fields =
-                    entry.fieldNames.length > 0
-                      ? entry.fieldNames.map((fieldId) => historyFieldLabel(fieldId)).join(", ")
-                      : "Saved";
-                  return (
-                    <li key={entry.id}>
-                      {label} — {entry.actorUsername} — {fields}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </details>
-          ) : null}
-          {incidentCompareRows.length > 0 ? (
-            <section className="neris-incident-compare panel" aria-live="polite">
-              <div className="neris-incident-compare-header">
-                <h2>Submitted vs Retrieved</h2>
-                <p>
-                  {compareMatchedCount} matched • {compareNeedsReviewCount} need review
-                </p>
-              </div>
-              <div className="neris-incident-compare-list">
-                {incidentCompareRows.map((row) => (
-                  <article
-                    key={row.id}
-                    className={`neris-incident-compare-row neris-incident-compare-row-${row.status}`}
-                  >
-                    <div className="neris-incident-compare-row-top">
-                      <h3>{row.label}</h3>
-                      <span
-                        className={`neris-incident-compare-badge neris-incident-compare-badge-${row.status}`}
-                      >
-                        {row.status === "match" ? "Matched" : "Needs review"}
-                      </span>
-                    </div>
-                    <div className="neris-incident-compare-values">
-                      <div>
-                        <span>Submitted</span>
-                        <p>{row.submittedValue}</p>
-                      </div>
-                      <div>
-                        <span>Retrieved</span>
-                        <p>{row.retrievedValue}</p>
-                      </div>
-                    </div>
-                    {row.helpText ? (
-                      <p className="neris-incident-compare-help-text">{row.helpText}</p>
-                    ) : null}
-                  </article>
-                ))}
-              </div>
-              {visibleUnmappedFieldLabels.length > 0 ? (
-                <div className="neris-incident-compare-unmapped">
-                  <h3>Form fields with values not yet sent to NERIS</h3>
-                  <p>
-                    These fields currently have values in Fire Ultimate, but are not mapped into
-                    the export payload yet.
-                  </p>
-                  <div className="neris-incident-compare-unmapped-list">
-                    {visibleUnmappedFieldLabels.map((label) => (
-                      <span key={`unmapped-${label}`} className="neris-incident-compare-unmapped-pill">
-                        {label}
-                      </span>
-                    ))}
-                    {hiddenUnmappedFieldCount > 0 ? (
-                      <span className="neris-incident-compare-unmapped-pill">
-                        +{hiddenUnmappedFieldCount} more
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-            </section>
-          ) : null}
-          {isSuperadmin(role) && incidentTestResponseDetail ? (
-            <details className="neris-incident-test-response">
-              <summary>Get Incident test response</summary>
-              <pre className="export-attempt-json">{incidentTestResponseDetail}</pre>
-            </details>
-          ) : null}
-        </div>
-        <div className="header-actions">
-          {isSuperadmin(role) ? (
-            <>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                disabled
-                title="Import is not implemented yet."
-              >
-                Import
-              </button>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={handleGetIncidentTest}
-                disabled={isExporting || isFetchingIncidentTest}
-              >
-                {isFetchingIncidentTest ? "Getting..." : "Get Incident (Test)"}
-              </button>
-            </>
-          ) : null}
-          {isAdminOrHigher(role) ? (
-            <>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={handlePrintSummary}
-              >
-                Print
-              </button>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={() => setDeleteConfirmOpen(true)}
-                disabled={isExporting || isFetchingIncidentTest}
-              >
-                Delete
-              </button>
-            </>
-          ) : null}
-          <button
-            type="button"
-            className="primary-button compact-button"
-            onClick={handleCheckForErrors}
-            disabled={isExporting || !canEdit}
-          >
-            Validate
+    <section
+      className="page-section neris-ehr"
+      style={{ "--ems-header-height": `${ehrHeaderHeight}px` } as CSSProperties}
+      onInputCapture={armAutosave}
+      onChangeCapture={armAutosave}
+      onKeyDownCapture={armAutosave}
+      onClickCapture={armAutosave}
+    >
+      <header className="ems-ehr-header" ref={ehrHeaderRef}>
+        <div className="ems-ehr-topline">
+          <button type="button" className="ems-ehr-back" onClick={() => navigate("/reporting/neris")}>
+            <ChevronLeft size={18} aria-hidden="true" /> NERIS Queue
           </button>
-          {isAdminOrHigher(role) ? (
-            <>
-              <button
-                type="button"
-                className="primary-button compact-button"
-                onClick={() => void handleValidateAndExport()}
-                disabled={isExporting || !canEdit}
-              >
-                {isExporting ? "Exporting..." : "Validate/Export"}
-              </button>
-              <button
-                type="button"
-                className="primary-button compact-button"
-                onClick={() => void handleExportReport()}
-                disabled={isExporting || !reportIsValidated}
-                title={
-                  reportIsValidated
-                    ? "Export this validated report"
-                    : "Validate the report before exporting"
-                }
-              >
-                {isExporting ? "Exporting..." : "Export"}
-              </button>
-            </>
-          ) : null}
-          {canUnlock ? (
+          <div className="ems-ehr-identity">
+            <h1>{headerIncidentNumber}</h1>
+            <span
+              title={`${headerIncidentType}${detail.address ? ` · ${detail.address}` : ""} · ${formValues.incident_onset_date || "Date not set"}`}
+            >
+              {headerIncidentType}
+              {detail.address ? ` · ${detail.address}` : ""}
+              {` · ${formValues.incident_onset_date || "Date not set"}`}
+            </span>
+          </div>
+          <span className={`neris-status-pill ${toToneClass(toneFromNerisStatus(reportStatus))}`}>
+            {reportStatus}
+          </span>
+          <NerisSaveIndicator
+            state={saveState}
+            savedClock={nerisSaveClockLabel(lastSavedAt)}
+            onRetry={() => void flushAutosave()}
+          />
+          <div className="ems-ehr-actions neris-ehr-actions">
             <button
               type="button"
-              className="secondary-button compact-button"
-              onClick={handleUnlock}
+              className={`secondary-button compact-button neris-required-fields-button${showRequiredOnly ? " on" : ""}`}
+              aria-pressed={showRequiredOnly}
+              title={showRequiredOnly ? "Showing required fields only" : "Show required fields only"}
+              onClick={() => setShowRequiredOnly((previous) => !previous)}
             >
-              Unlock
+              RequiredFields
             </button>
-          ) : null}
+            {isSuperadmin(role) ? (
+              <>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  disabled
+                  title="Import is not implemented yet."
+                >
+                  Import
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={handleGetIncidentTest}
+                  disabled={isExporting || isFetchingIncidentTest}
+                >
+                  {isFetchingIncidentTest ? "Getting..." : "Get Incident (Test)"}
+                </button>
+              </>
+            ) : null}
+            {isAdminOrHigher(role) ? (
+              <>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={handlePrintSummary}
+                >
+                  Print
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={() => setDeleteConfirmOpen(true)}
+                  disabled={isExporting || isFetchingIncidentTest}
+                >
+                  Delete
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              className="primary-button compact-button"
+              onClick={handleCheckForErrors}
+              disabled={isExporting || !canEdit}
+            >
+              Validate
+            </button>
+            {isAdminOrHigher(role) ? (
+              <>
+                <button
+                  type="button"
+                  className="primary-button compact-button"
+                  onClick={() => void handleValidateAndExport()}
+                  disabled={isExporting || !canEdit}
+                >
+                  {isExporting ? "Exporting..." : "Validate/Export"}
+                </button>
+                <button
+                  type="button"
+                  className="primary-button compact-button"
+                  onClick={() => void handleExportReport()}
+                  disabled={isExporting || !reportIsValidated}
+                  title={
+                    reportIsValidated
+                      ? "Export this validated report"
+                      : "Validate the report before exporting"
+                  }
+                >
+                  {isExporting ? "Exporting..." : "Export"}
+                </button>
+              </>
+            ) : null}
+            {canUnlock ? (
+              <button
+                type="button"
+                className="secondary-button compact-button"
+                onClick={handleUnlock}
+              >
+                Unlock
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="primary-button compact-button"
+              onClick={() => navigate("/reporting/neris")}
+            >
+              Close
+            </button>
+          </div>
         </div>
+        <nav className="ems-ehr-tabs" aria-label="NERIS report tabs">
+          {visibleNerisSections.map((section) => {
+            const TabIcon = SECTION_ICONS[section.id] ?? FileText;
+            const counts = sectionProgress(section.id);
+            return (
+              <button
+                key={section.id}
+                type="button"
+                className={`ems-ehr-tab${section.id === currentSection.id ? " active" : ""}`}
+                aria-current={section.id === currentSection.id ? "page" : undefined}
+                onClick={() => openSection(section.id)}
+              >
+                <TabIcon size={20} aria-hidden="true" />
+                <span>{section.label}</span>
+                {counts.total > 0 && counts.missing === 0 ? (
+                  <Check size={12} className="ems-ehr-tab-done" aria-label="required fields complete" />
+                ) : counts.missing > 0 ? (
+                  <span
+                    className="ems-ehr-tab-missing"
+                    aria-label={`${counts.missing} required fields missing`}
+                  >
+                    {counts.missing}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
       </header>
+
+      {persistedDraft?.reportRemoved ? (
+        <div className="ems-ehr-alert neris-ehr-notice" role="status">
+          This report is off the NERIS list. Making a change puts it back. The incident was not
+          deleted.
+        </div>
+      ) : null}
+      {saveMessage ? (
+        <div className="neris-ehr-save-message" role="status">
+          {saveMessage}
+        </div>
+      ) : null}
+      {errorMessage ? (
+        <div className="ems-ehr-alert" role="alert">
+          {errorMessage}
+        </div>
+      ) : null}
 
       {conflictDialogOpen ? (
         <div className="validation-modal-backdrop" role="dialog" aria-modal="true">
@@ -5930,73 +6712,246 @@ function NerisReportFormPage({
           This report is locked. Only an admin or super admin can unlock it for editing.
         </div>
       ) : null}
-      <section className="neris-report-layout">
-        <aside className="panel neris-sidebar">
-          <div className="neris-sidebar-header">
-            <h2>Fire Incidents</h2>
-            <p>NERIS sections</p>
-            <label className="neris-show-required-only">
-              <input
-                type="checkbox"
-                checked={showRequiredOnly}
-                onChange={(e) => setShowRequiredOnly(e.target.checked)}
-                aria-label="Show required fields only"
-              />
-              Show Required Fields Only
-            </label>
-          </div>
-          <nav className="neris-section-nav" aria-label="NERIS section navigation">
-            {visibleNerisSections.map((section) => (
-              <button
-                key={section.id}
-                type="button"
-                className={section.id === currentSection.id ? "active" : ""}
-                onClick={() => setActiveSectionId(section.id)}
-              >
-                {section.label}
-              </button>
-            ))}
-          </nav>
+      <div className="ems-ehr-body neris-ehr-body">
+        <aside className="ems-ehr-subnav" aria-label={`${currentSection.label} sub-sections`}>
+          <h2>{currentSection.label}</h2>
+          <ul>
+            {visibleGroups.map((group) => {
+              const GroupIcon =
+                GROUP_ICONS[group.id] ??
+                (group.id.startsWith("unit-") ? Truck : SECTION_ICONS[currentSection.id] ?? FileText);
+              const counts = groupProgress(group);
+              const done = counts !== null && counts.total > 0 && counts.missing === 0;
+              return (
+                <li key={group.id}>
+                  <button
+                    type="button"
+                    className={group.id === activeGroupId ? "active" : ""}
+                    onClick={() => jumpToGroup(group.id)}
+                  >
+                    <GroupIcon size={16} aria-hidden="true" />
+                    <span>{group.label}</span>
+                    {done ? (
+                      <Check size={14} className="ems-subnav-done" aria-label="complete" />
+                    ) : counts && counts.missing > 0 ? (
+                      <small>
+                        {group.id.startsWith("unit-")
+                          ? `${counts.missing} missing`
+                          : `${counts.total - counts.missing}/${counts.total}`}
+                      </small>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </aside>
 
+        <main className="ems-ehr-content neris-ehr-content">
         <article
           className={`panel neris-form-panel${!canEdit ? " neris-form-locked" : ""}`}
         >
-          {currentSection.id !== "core" &&
-          currentSection.id !== "location" &&
-          currentSection.id !== "emergingHazards" &&
-          currentSection.id !== "riskReduction" ? (
-            <div className="panel-header panel-header-with-rl">
-              <h2>{currentSection.label}</h2>
-              {currentSection.id === "narrative" &&
-              narrativeBuilderEnabled &&
-              narrativeTemplates.length > 0 ? (
-                <button
-                  type="button"
-                  className="neris-rl-link"
-                  onClick={() => {
-                    setNarrativeBuilderSelectedId(null);
-                    setNarrativeBuilderUserValues([]);
-                    setNarrativeBuilderQuestionAnswers([]);
-                    setNarrativeBuilderModalOpen(true);
-                  }}
-                >
-                  Use Narrative Builder
-                </button>
-              ) : null}
+          {currentSection.id === "narrative" &&
+          narrativeBuilderEnabled &&
+          narrativeTemplates.length > 0 ? (
+            <div className="neris-ehr-section-actions">
+              <button
+                type="button"
+                className="neris-rl-link"
+                onClick={() => {
+                  setNarrativeBuilderSelectedId(null);
+                  setNarrativeBuilderUserValues([]);
+                  setNarrativeBuilderQuestionAnswers([]);
+                  setNarrativeBuilderModalOpen(true);
+                }}
+              >
+                Use Narrative Builder
+              </button>
             </div>
           ) : null}
           {currentSection.id !== "core" && currentSection.helper.trim().length > 0 ? (
             <p className="panel-description">{currentSection.helper}</p>
           ) : null}
-          <div className="settings-form neris-field-grid">
-            {currentSection.id === "emergingHazards" ? (
-              <section className="field-span-two neris-emerging-hazard-layout">
-                <div className="neris-core-field-heading">EMERGING HAZARDS</div>
+          <div className="neris-ehr-groups">
+            {currentSection.id === "admin" ? (
+              <>
+                <section
+                  className="ems-ehr-group"
+                  id={nerisGroupDomId("admin-change-history")}
+                >
+                  <h3 className="ems-ehr-group-title">
+                    <History size={16} aria-hidden="true" /> Change History
+                  </h3>
+                  <div className="ems-ehr-group-body">
+                    {changeHistory.length === 0 ? (
+                      <p className="field-hint">No saved changes yet.</p>
+                    ) : (
+                      <ul className="neris-admin-change-history-list">
+                        {changeHistory.map((entry) => {
+                          const when = new Date(entry.createdAt);
+                          const label = Number.isNaN(when.getTime())
+                            ? entry.createdAt
+                            : when.toLocaleString("en-US", {
+                                year: "numeric",
+                                month: "2-digit",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: false,
+                              });
+                          const fields =
+                            entry.fieldNames.length > 0
+                              ? entry.fieldNames
+                                  .map((fieldId) => historyFieldLabel(fieldId))
+                                  .join(", ")
+                              : "Saved";
+                          return (
+                            <li key={entry.id}>
+                              {label} — {entry.actorUsername} — {fields}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </section>
 
-                <article className="neris-emerging-hazard-group">
-                  <div className="neris-emerging-hazard-group-header">
-                    <h3 className="neris-core-field-heading">ELECTROCUTION</h3>
+                {incidentCompareRows.length > 0 ? (
+                  <section
+                    className="ems-ehr-group"
+                    id={nerisGroupDomId("admin-submitted-vs-retrieved")}
+                    aria-live="polite"
+                  >
+                    <h3 className="ems-ehr-group-title">
+                      <ClipboardList size={16} aria-hidden="true" /> Submitted vs Retrieved
+                    </h3>
+                    <div className="ems-ehr-group-body">
+                      <div className="neris-incident-compare">
+                        <div className="neris-incident-compare-header">
+                          <p>
+                            {compareMatchedCount} matched • {compareNeedsReviewCount} need review
+                          </p>
+                        </div>
+                        <div className="neris-incident-compare-list">
+                          {incidentCompareRows.map((row) => (
+                            <article
+                              key={row.id}
+                              className={`neris-incident-compare-row neris-incident-compare-row-${row.status}`}
+                            >
+                              <div className="neris-incident-compare-row-top">
+                                <h3>{row.label}</h3>
+                                <span
+                                  className={`neris-incident-compare-badge neris-incident-compare-badge-${row.status}`}
+                                >
+                                  {row.status === "match" ? "Matched" : "Needs review"}
+                                </span>
+                              </div>
+                              <div className="neris-incident-compare-values">
+                                <div>
+                                  <span>Submitted</span>
+                                  <p>{row.submittedValue}</p>
+                                </div>
+                                <div>
+                                  <span>Retrieved</span>
+                                  <p>{row.retrievedValue}</p>
+                                </div>
+                              </div>
+                              {row.helpText ? (
+                                <p className="neris-incident-compare-help-text">{row.helpText}</p>
+                              ) : null}
+                            </article>
+                          ))}
+                        </div>
+                        {visibleUnmappedFieldLabels.length > 0 ? (
+                          <div className="neris-incident-compare-unmapped">
+                            <h3>Form fields with values not yet sent to NERIS</h3>
+                            <p>
+                              These fields currently have values in Fire Ultimate, but are not
+                              mapped into the export payload yet.
+                            </p>
+                            <div className="neris-incident-compare-unmapped-list">
+                              {visibleUnmappedFieldLabels.map((label) => (
+                                <span
+                                  key={`unmapped-${label}`}
+                                  className="neris-incident-compare-unmapped-pill"
+                                >
+                                  {label}
+                                </span>
+                              ))}
+                              {hiddenUnmappedFieldCount > 0 ? (
+                                <span className="neris-incident-compare-unmapped-pill">
+                                  +{hiddenUnmappedFieldCount} more
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
+
+                {isSuperadmin(role) && incidentTestResponseDetail ? (
+                  <section
+                    className="ems-ehr-group"
+                    id={nerisGroupDomId("admin-get-incident-test")}
+                  >
+                    <h3 className="ems-ehr-group-title">
+                      <FileText size={16} aria-hidden="true" /> Get Incident Test Response
+                    </h3>
+                    <div className="ems-ehr-group-body">
+                      <pre className="export-attempt-json">{incidentTestResponseDetail}</pre>
+                    </div>
+                  </section>
+                ) : null}
+
+                <section
+                  className="ems-ehr-group"
+                  id={nerisGroupDomId("admin-required-matrix")}
+                >
+                  <h3 className="ems-ehr-group-title">
+                    <ShieldCheck size={16} aria-hidden="true" /> Required Field Matrix
+                  </h3>
+                  <div className="ems-ehr-group-body">
+                    <div className="neris-required-matrix-grid">
+                      <div>
+                        <strong>Core minimum</strong>
+                        <ul>
+                          {requiredMatrixRows.coreRows.map((row) => (
+                            <li key={`required-core-${row.fieldId}`}>{row.label}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <strong>
+                          Incident family:{" "}
+                          {primaryIncidentCategory || "Select Primary Incident Type"}
+                        </strong>
+                        <ul>
+                          {requiredMatrixRows.familyRows.length ? (
+                            requiredMatrixRows.familyRows.map((row) => (
+                              <li key={`required-family-${row.fieldId}`}>{row.label}</li>
+                            ))
+                          ) : (
+                            <li>No additional family-specific requirements yet.</li>
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </>
+            ) : null}
+            {currentSection.id === "emergingHazards" ? (
+              <>
+                <section
+                  className="ems-ehr-group"
+                  id={groupAnchorId("emerging-electrocution") ?? nerisGroupDomId("emerging-electrocution")}
+                >
+                  <div className="ems-ehr-group-head">
+                    <h3 className="ems-ehr-group-title">
+                      <Zap size={16} aria-hidden="true" /> Electrocution
+                    </h3>
                     <button
                       type="button"
                       className="rl-box-button"
@@ -6005,6 +6960,8 @@ function NerisReportFormPage({
                       + Add item
                     </button>
                   </div>
+                  <div className="ems-ehr-group-body">
+                  <div className="neris-emerging-hazard-group">
 
                   {emergingElectrocutionItems.length ? (
                     <div className="neris-emerging-hazard-item-list">
@@ -6063,11 +7020,18 @@ function NerisReportFormPage({
                       ))}
                     </div>
                   ) : null}
-                </article>
+                  </div>
+                  </div>
+                </section>
 
-                <article className="neris-emerging-hazard-group">
-                  <div className="neris-emerging-hazard-group-header">
-                    <h3 className="neris-core-field-heading">POWER GENERATION</h3>
+                <section
+                  className="ems-ehr-group"
+                  id={groupAnchorId("emerging-power") ?? nerisGroupDomId("emerging-power")}
+                >
+                  <div className="ems-ehr-group-head">
+                    <h3 className="ems-ehr-group-title">
+                      <Sun size={16} aria-hidden="true" /> Power Generation
+                    </h3>
                     <button
                       type="button"
                       className="rl-box-button"
@@ -6076,6 +7040,8 @@ function NerisReportFormPage({
                       + Add item
                     </button>
                   </div>
+                  <div className="ems-ehr-group-body">
+                  <div className="neris-emerging-hazard-group">
 
                   {emergingPowerGenerationItems.length ? (
                     <div className="neris-emerging-hazard-item-list">
@@ -6159,12 +7125,21 @@ function NerisReportFormPage({
                       ))}
                     </div>
                   ) : null}
-                </article>
-              </section>
+                  </div>
+                  </div>
+                </section>
+              </>
             ) : null}
             {currentSection.id === "riskReduction" ? (
-              <section className="field-span-two neris-risk-reduction-layout">
-                <div className="neris-core-field-heading">RISK REDUCTION</div>
+              <section
+                className="ems-ehr-group"
+                id={nerisGroupDomId("riskReduction")}
+              >
+                <h3 className="ems-ehr-group-title">
+                  <ShieldCheck size={16} aria-hidden="true" /> Risk Reduction
+                </h3>
+                <div className="ems-ehr-group-body">
+              <div className="neris-risk-reduction-layout">
 
                 {showRequiredOnly ? null : (
                 <>
@@ -6247,6 +7222,89 @@ function NerisReportFormPage({
 
                 {riskReductionContactMadeValue === "YES" ? (
                   <section className="neris-risk-reduction-contact-box">
+                    <div className="neris-risk-reduction-contact-actions">
+                      <button
+                        type="button"
+                        className="secondary-button compact-button"
+                        disabled={!canEdit}
+                        onClick={() => {
+                          if (personOwnerPersons.length === 0 && personOwnerOwners.length === 0) {
+                            setRiskReductionCopyNote(
+                              "No people were found on Person/Owner. Add someone there first.",
+                            );
+                            setRiskReductionCopyOpen(false);
+                            return;
+                          }
+                          setRiskReductionCopyNote("");
+                          setRiskReductionCopyOpen(true);
+                        }}
+                      >
+                        Copy from Person
+                      </button>
+                    </div>
+                    {riskReductionCopyNote ? (
+                      <p className="field-hint">{riskReductionCopyNote}</p>
+                    ) : null}
+                    {riskReductionCopyOpen ? (
+                      <NerisFlatSingleOptionSelect
+                        inputId="risk-reduction-copy-from-person"
+                        value=""
+                        options={[
+                          ...personOwnerPersons.map((person, index) => ({
+                            value: `person:${index}`,
+                            label:
+                              [person.firstName, person.lastName]
+                                .filter((part) => part.trim())
+                                .join(" ") || `Person ${index + 1}`,
+                          })),
+                          ...personOwnerOwners.map((owner, index) => ({
+                            value: `owner:${index}`,
+                            label:
+                              [owner.firstName, owner.lastName]
+                                .filter((part) => part.trim())
+                                .join(" ") || `Owner ${index + 1}`,
+                          })),
+                        ]}
+                        disabled={!canEdit}
+                        placeholder="Select a person or owner"
+                        searchPlaceholder="Search people"
+                        onChange={(nextValue) => {
+                          const [kind, rawIndex] = nextValue.split(":");
+                          const index = Number.parseInt(rawIndex ?? "", 10);
+                          const person =
+                            kind === "owner"
+                              ? personOwnerOwners[index]
+                              : personOwnerPersons[index];
+                          if (!person) return;
+                          const fullName = [person.firstName, person.lastName]
+                            .filter((part) => part.trim())
+                            .join(" ");
+                          updateFieldValue("risk_reduction_contact_full_name", fullName);
+                          updateFieldValue(
+                            "risk_reduction_contact_phone_number",
+                            person.phone ?? "",
+                          );
+                          updateFieldValue(
+                            "risk_reduction_contact_street",
+                            person.address.streetHighwayName ?? "",
+                          );
+                          updateFieldValue(
+                            "risk_reduction_contact_city",
+                            person.address.city ?? "",
+                          );
+                          updateFieldValue(
+                            "risk_reduction_contact_state",
+                            person.address.state ?? "",
+                          );
+                          updateFieldValue(
+                            "risk_reduction_contact_zip_code",
+                            person.address.zipCode ?? "",
+                          );
+                          setRiskReductionCopyOpen(false);
+                          setRiskReductionCopyNote("");
+                        }}
+                      />
+                    ) : null}
                     <div className="neris-risk-reduction-contact-grid">
                       <label>
                         Full Name
@@ -6328,7 +7386,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Was there at least one smoke alarm present?
-                        {protectionFieldRequired("risk_reduction_smoke_alarm_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_smoke_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -6416,7 +7474,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Was there at least one fire alarm present?
-                        {protectionFieldRequired("risk_reduction_fire_alarm_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_fire_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -6467,7 +7525,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Were there any other alarms present?
-                        {protectionFieldRequired("risk_reduction_other_alarm_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_other_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_other_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_other_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -6518,7 +7576,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Were there any fire suppression systems present?
-                        {protectionFieldRequired("risk_reduction_fire_suppression_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_fire_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -6645,7 +7703,7 @@ function NerisReportFormPage({
                     <section className="neris-risk-reduction-question-card">
                       <label>
                         Was there at least one cooking fire suppression system present?
-                        {protectionFieldRequired("risk_reduction_cooking_suppression_present") ? " *" : ""}
+                        {protectionFieldRequired("risk_reduction_cooking_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
                       <div
                         className="neris-single-choice-row"
@@ -6700,10 +7758,12 @@ function NerisReportFormPage({
                     ) : null}
                   </div>
                 ) : null}
+              </div>
+                </div>
               </section>
             ) : null}
             {currentSection.id === "resources" ? (
-              <section className="field-span-two neris-resource-unit-list">
+              <section className="neris-resource-unit-list">
                 <div className="neris-resource-add-unit-row">
                   <AddUnitControl
                     apparatusFromDept={apparatusFromDept}
@@ -6757,10 +7817,15 @@ function NerisReportFormPage({
                       sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "clearTime")] ?? "";
 
                     return (
-                      <article key={unitEntry.id} className="neris-resource-unit-card">
-                        <header className="neris-resource-unit-header">
+                      <article
+                        key={unitEntry.id}
+                        className="ems-ehr-group neris-resource-unit-card"
+                        id={groupAnchorId(`unit-${unitEntry.id}`) ?? nerisGroupDomId(`unit-${unitEntry.id}`)}
+                      >
+                        <header className="neris-resource-unit-header ems-ehr-group-head">
                           <div className="neris-resource-unit-summary">
-                            <strong className="neris-resource-unit-name">
+                            <strong className="neris-resource-unit-name ems-ehr-group-title">
+                              <Truck size={16} aria-hidden="true" />{" "}
                               {unitEntry.unitId || "Unassigned unit"}
                             </strong>
                             <button
@@ -6840,8 +7905,8 @@ function NerisReportFormPage({
                         </header>
                         {unitEntry.isExpanded ? (
                           <div className="neris-resource-unit-body">
-                            <div className="neris-resource-field-grid">
-                              <div className="neris-resource-field field-span-two">
+                            <div className="neris-resource-field-grid neris-resource-mode-row">
+                              <div className="neris-resource-field">
                                 <label>Unit Response Mode</label>
                                 <div className="neris-single-choice-row" role="group" aria-label="Unit response mode">
                                   {responseModeOptions.map((option) => {
@@ -6868,7 +7933,7 @@ function NerisReportFormPage({
                                   })}
                                 </div>
                               </div>
-                              <div className="neris-resource-field field-span-two">
+                              <div className="neris-resource-field">
                                 <label>Transport Mode (to hospital)</label>
                                 <div className="neris-single-choice-row" role="group" aria-label="Unit transport mode">
                                   {responseModeOptions.map((option) => {
@@ -6998,16 +8063,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:dispatchTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.dispatchTime)
+                                            : timeInputText(unitEntry.dispatchTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:dispatchTime`,
-                                            value: formatResourceTimePart(unitEntry.dispatchTime),
+                                            value: timeInputText(unitEntry.dispatchTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -7021,7 +8086,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:dispatchTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.dispatchTime);
+                                              : timeInputText(unitEntry.dispatchTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -7087,16 +8152,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:enrouteTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.enrouteTime)
+                                            : timeInputText(unitEntry.enrouteTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:enrouteTime`,
-                                            value: formatResourceTimePart(unitEntry.enrouteTime),
+                                            value: timeInputText(unitEntry.enrouteTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -7110,7 +8175,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:enrouteTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.enrouteTime);
+                                              : timeInputText(unitEntry.enrouteTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -7176,16 +8241,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:stagedTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.stagedTime)
+                                            : timeInputText(unitEntry.stagedTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:stagedTime`,
-                                            value: formatResourceTimePart(unitEntry.stagedTime),
+                                            value: timeInputText(unitEntry.stagedTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -7199,7 +8264,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:stagedTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.stagedTime);
+                                              : timeInputText(unitEntry.stagedTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -7265,16 +8330,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:onSceneTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.onSceneTime)
+                                            : timeInputText(unitEntry.onSceneTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:onSceneTime`,
-                                            value: formatResourceTimePart(unitEntry.onSceneTime),
+                                            value: timeInputText(unitEntry.onSceneTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -7288,7 +8353,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:onSceneTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.onSceneTime);
+                                              : timeInputText(unitEntry.onSceneTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -7354,16 +8419,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:returningTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.returningTime)
+                                            : timeInputText(unitEntry.returningTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:returningTime`,
-                                            value: formatResourceTimePart(unitEntry.returningTime),
+                                            value: timeInputText(unitEntry.returningTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -7377,7 +8442,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:returningTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.returningTime);
+                                              : timeInputText(unitEntry.returningTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -7443,16 +8508,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:canceledTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.canceledTime)
+                                            : timeInputText(unitEntry.canceledTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:canceledTime`,
-                                            value: formatResourceTimePart(unitEntry.canceledTime),
+                                            value: timeInputText(unitEntry.canceledTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -7466,7 +8531,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:canceledTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.canceledTime);
+                                              : timeInputText(unitEntry.canceledTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -7532,16 +8597,16 @@ function NerisReportFormPage({
                                       <input
                                         type="text"
                                         inputMode="numeric"
-                                        placeholder="HH:mm:ss (24h)"
+                                        placeholder="00:00:00"
                                         value={
                                           resourceTimeDraft?.key === `${unitEntry.id}:clearTime`
                                             ? resourceTimeDraft.value
-                                            : formatResourceTimePart(unitEntry.clearTime)
+                                            : timeInputText(unitEntry.clearTime)
                                         }
                                         onFocus={() =>
                                           setResourceTimeDraft({
                                             key: `${unitEntry.id}:clearTime`,
-                                            value: formatResourceTimePart(unitEntry.clearTime),
+                                            value: timeInputText(unitEntry.clearTime),
                                           })
                                         }
                                         onChange={(e) =>
@@ -7555,7 +8620,7 @@ function NerisReportFormPage({
                                           const raw =
                                             resourceTimeDraft?.key === `${unitEntry.id}:clearTime`
                                               ? resourceTimeDraft.value
-                                              : formatResourceTimePart(unitEntry.clearTime);
+                                              : timeInputText(unitEntry.clearTime);
                                           const v = parseTimeInput24h(raw);
                                           updateResourceUnitField(
                                             unitEntry.id,
@@ -7598,14 +8663,31 @@ function NerisReportFormPage({
                             <section className="neris-resource-personnel-panel">
                               <div className="neris-resource-personnel-header-row">
                                 <h4>Personnel</h4>
-                                <button
-                                  type="button"
-                                  className="link-button"
-                                  onClick={() => openResourcePersonnelModal(unitEntry.id)}
-                                >
-                                  Add Personnel
-                                </button>
+                                <span className="neris-resource-personnel-header-actions">
+                                  <button
+                                    type="button"
+                                    className="link-button"
+                                    disabled={schedulePopulateState[unitEntry.id]?.busy}
+                                    onClick={() => void populateResourcePersonnelFromSchedule(unitEntry.id)}
+                                  >
+                                    {schedulePopulateState[unitEntry.id]?.busy
+                                      ? "Reading schedule..."
+                                      : "Populate from schedule"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="link-button"
+                                    onClick={() => openResourcePersonnelModal(unitEntry.id)}
+                                  >
+                                    Add Personnel
+                                  </button>
+                                </span>
                               </div>
+                              {schedulePopulateState[unitEntry.id]?.message ? (
+                                <small className="field-hint">
+                                  {schedulePopulateState[unitEntry.id]?.message}
+                                </small>
+                              ) : null}
                               <div className="neris-resource-personnel-table-head">
                                 <span>Name</span>
                               </div>
@@ -7650,42 +8732,65 @@ function NerisReportFormPage({
                               ) : null}
                             </section>
 
-                            <div className="neris-resource-field">
-                              <label>Unit Report Writer</label>
-                              <NerisFlatSingleOptionSelect
-                                inputId={`${unitEntry.id}-report-writer`}
-                                value={unitEntry.reportWriter}
-                                options={reportWriterOptions}
-                                onChange={(nextValue) =>
-                                  updateResourceUnitField(
-                                    unitEntry.id,
-                                    "reportWriter",
-                                    nextValue,
-                                  )
+                            <section className="neris-unit-narrative-section">
+                              <button
+                                type="button"
+                                className="neris-unit-narrative-toggle"
+                                aria-expanded={Boolean(openUnitNarrativeIds[unitEntry.id])}
+                                onClick={() =>
+                                  setOpenUnitNarrativeIds((previous) => ({
+                                    ...previous,
+                                    [unitEntry.id]: !previous[unitEntry.id],
+                                  }))
                                 }
-                                placeholder="Select report writer"
-                                searchPlaceholder="Search personnel..."
-                                allowClear
-                              />
-                            </div>
-
-                            <div className="neris-resource-unit-narrative">
-                              <div className="neris-core-field-heading neris-resource-unit-narrative-heading">
-                                UNIT NARRATIVE
-                              </div>
-                              <textarea
-                                rows={6}
-                                value={unitEntry.unitNarrative}
-                                placeholder="Insert text here..."
-                                onChange={(event) =>
-                                  updateResourceUnitField(
-                                    unitEntry.id,
-                                    "unitNarrative",
-                                    event.target.value,
-                                  )
-                                }
-                              />
-                            </div>
+                              >
+                                {openUnitNarrativeIds[unitEntry.id] ? (
+                                  <ChevronDown size={16} aria-hidden="true" />
+                                ) : (
+                                  <ChevronRight size={16} aria-hidden="true" />
+                                )}
+                                Unit Narrative
+                                {unitEntry.unitNarrative.trim() || unitEntry.reportWriter.trim()
+                                  ? " · filled"
+                                  : ""}
+                              </button>
+                              {openUnitNarrativeIds[unitEntry.id] ? (
+                                <div className="neris-unit-narrative-body">
+                                  <div className="neris-resource-unit-narrative">
+                                    <textarea
+                                      rows={6}
+                                      value={unitEntry.unitNarrative}
+                                      placeholder="Insert text here..."
+                                      onChange={(event) =>
+                                        updateResourceUnitField(
+                                          unitEntry.id,
+                                          "unitNarrative",
+                                          event.target.value,
+                                        )
+                                      }
+                                    />
+                                  </div>
+                                  <div className="neris-resource-field">
+                                    <label>Unit Report Writer</label>
+                                    <NerisFlatSingleOptionSelect
+                                      inputId={`${unitEntry.id}-report-writer`}
+                                      value={unitEntry.reportWriter}
+                                      options={reportWriterOptions}
+                                      onChange={(nextValue) =>
+                                        updateResourceUnitField(
+                                          unitEntry.id,
+                                          "reportWriter",
+                                          nextValue,
+                                        )
+                                      }
+                                      placeholder="Select report writer"
+                                      searchPlaceholder="Search personnel..."
+                                      allowClear
+                                    />
+                                  </div>
+                                </div>
+                              ) : null}
+                            </section>
 
                             <div className="neris-resource-footer-actions">
                               <button
@@ -7765,15 +8870,13 @@ function NerisReportFormPage({
               </div>
             ) : null}
             {currentSection.id === "personOwner" ? (
-              <div className="field-span-two neris-person-owner-module">
-                <div className="panel-header" style={{ marginBottom: "0.72rem" }}>
-                  <h2 style={{ margin: 0, fontSize: "0.98rem" }}>Person/Owner</h2>
-                </div>
-
-                <div className="panel-grid two-column" style={{ marginBottom: "0.85rem" }}>
-                  <div className="panel">
-                    <h3 style={{ margin: 0, fontSize: "0.92rem" }}>Person</h3>
-                    <div style={{ height: "0.55rem" }} />
+              <div className="neris-person-owner-module">
+                <div className="neris-ehr-person-owner-grid">
+                  <section className="ems-ehr-group" id={nerisGroupDomId("personOwner-person")}>
+                    <h3 className="ems-ehr-group-title">
+                      <User size={16} aria-hidden="true" /> Person
+                    </h3>
+                    <div className="ems-ehr-group-body">
                     <div className="neris-person-add-row">
                       <button
                         type="button"
@@ -7868,7 +8971,8 @@ function NerisReportFormPage({
                         <p>No people added yet.</p>
                       </div>
                     )}
-                  </div>
+                    </div>
+                  </section>
 
                 </div>
                 {personOwnerAddPersonModalOpen ? (
@@ -7980,14 +9084,7 @@ function NerisReportFormPage({
                             type="button"
                             className="link-button"
                             onClick={() => {
-                              const source =
-                                (formValues.incident_location_address ?? "").trim() ||
-                                (formValues.dispatch_location_address ?? "").trim();
-                              const parsed = parseIncidentLocationAddressToPersonAddress(source);
-                              setPersonOwnerAddPersonDraft((prev) => ({
-                                ...prev,
-                                address: parsed,
-                              }));
+                              void fillPersonAddressSameAsIncident();
                             }}
                           >
                             Same as Incident
@@ -8140,181 +9237,99 @@ function NerisReportFormPage({
               </div>
             ) : null}
             {currentSection.id === "fireRecoveryBilling" ? (
-              <FireRecoveryBillingSection
-                rawJson={formValues.fire_recovery_billing_json ?? ""}
-                formValues={formValues}
-                readOnly={reportStatus === "In Review" || reportStatus === "Exported"}
-                persons={personOwnerPersons.map(
-                  (person): CopyContact => ({
-                    firstName: person.firstName,
-                    lastName: person.lastName,
-                    phone: person.phone,
-                    street: person.address.streetHighwayName,
-                    city: person.address.city,
-                    state: person.address.state,
-                    zip: person.address.zipCode,
-                  }),
-                )}
-                owners={[]}
-                onChange={(json) => updateFieldValue("fire_recovery_billing_json", json)}
-                requirementSettings={fireRecoveryRequirementSettings}
-              />
+              <div id={nerisGroupDomId("fireRecoveryBilling")}>
+                <FireRecoveryBillingSection
+                  rawJson={formValues.fire_recovery_billing_json ?? ""}
+                  formValues={{
+                    ...formValues,
+                    resource_units_json: JSON.stringify(resourceUnits),
+                  }}
+                  readOnly={reportStatus === "In Review" || reportStatus === "Exported"}
+                  persons={personOwnerPersons.map(
+                    (person): CopyContact => ({
+                      firstName: person.firstName,
+                      lastName: person.lastName,
+                      phone: person.phone,
+                      street: person.address.streetHighwayName,
+                      city: person.address.city,
+                      state: person.address.state,
+                      zip: person.address.zipCode,
+                    }),
+                  )}
+                  owners={personOwnerOwners.map(
+                    (owner): CopyContact => ({
+                      firstName: owner.firstName,
+                      lastName: owner.lastName,
+                      phone: owner.phone,
+                      street: owner.address.streetHighwayName,
+                      city: owner.address.city,
+                      state: owner.address.state,
+                      zip: owner.address.zipCode,
+                    }),
+                  )}
+                  onChange={(json) => updateFieldValue("fire_recovery_billing_json", json)}
+                  requirementSettings={fireRecoveryRequirementSettings}
+                />
+              </div>
             ) : null}
-            {currentSection.id !== "personOwner" && currentSection.id !== "fireRecoveryBilling"
-              ? displayedSectionFieldsFiltered.flatMap((field) => {
-                  const nodes: ReactNode[] = [];
-                  const headingLabel =
-                    currentSection.id === "core" ? CORE_SECTION_FIELD_HEADERS[field.id] : undefined;
-                  if (headingLabel) {
-                    nodes.push(
-                      <div key={`heading-${field.id}`} className="field-span-two neris-core-field-heading">
-                        {headingLabel}
-                      </div>,
-                    );
-                  }
-                  if (currentSection.id === "core" && field.id === "dispatch_location_address") {
-                    nodes.push(
-                      <div
-                        key="location-imported-address"
-                        className="field-span-two neris-imported-address-block"
+            {currentSection.id !== "admin" &&
+            currentSection.id !== "personOwner" &&
+            currentSection.id !== "fireRecoveryBilling" &&
+            currentSection.id !== "riskReduction"
+              ? visibleGroups
+                  .filter((group) => group.kind === "fields")
+                  .map((group) => {
+                    const GroupIcon =
+                      GROUP_ICONS[group.id] ??
+                      SECTION_ICONS[currentSection.id] ??
+                      FileText;
+                    return (
+                      <section
+                        key={group.id}
+                        id={nerisGroupDomId(group.id)}
+                        className="ems-ehr-group"
                       >
-                        <div className="neris-imported-address-header">
-                          <label htmlFor="location-imported-address-box">
-                            Imported address/dispatch location
-                          </label>
+                        <h3 className="ems-ehr-group-title">
+                          <GroupIcon size={16} aria-hidden="true" /> {group.label}
+                        </h3>
+                        <div className="ems-ehr-group-body">
+                          <div
+                            className={`settings-form neris-field-grid${
+                              currentSection.id === "incidentTimes" ? " neris-field-grid-thirds" : ""
+                            }`}
+                          >
+                            {(fieldsByGroup.get(group.id) ?? []).flatMap(renderSectionFieldNodes)}
+                          </div>
                         </div>
-                        <div id="location-imported-address-box" className="neris-imported-address">
-                          {importedLocationAddress}
-                        </div>
-                      </div>,
+                      </section>
                     );
-                  }
-                  if (currentSection.id === "location" && field.id === "incident_location_address") {
-                    nodes.push(
-                      <div
-                        key="heading-incident-location"
-                        className="field-span-two neris-core-field-heading"
-                      >
-                        INCIDENT LOCATION
-                      </div>,
-                    );
-                  }
-                  if (currentSection.id === "location" && field.id === "location_use_primary") {
-                    nodes.push(
-                      <div
-                        key="heading-location-usage"
-                        className="field-span-two neris-core-field-heading"
-                      >
-                        LOCATION / USAGE
-                      </div>,
-                    );
-                  }
-                  if (currentSection.id === "location" && field.id === "location_direction_of_travel") {
-                    nodes.push(
-                      <div
-                        key="location-direction-of-travel-link"
-                        className="field-span-two neris-location-add-links"
-                      >
-                        <button
-                          type="button"
-                          className="link-button"
-                          aria-expanded={showDirectionOfTravelField}
-                          onClick={() =>
-                            setShowDirectionOfTravelField((previous) => !previous)
-                          }
-                        >
-                          Add Direction of Travel
-                        </button>
-                      </div>,
-                    );
-                  }
-                  if (currentSection.id === "location" && field.id === "location_cross_street_type") {
-                    nodes.push(
-                      <div
-                        key="location-cross-street-link"
-                        className="field-span-two neris-location-add-links"
-                      >
-                        <button
-                          type="button"
-                          className="link-button"
-                          aria-expanded={showCrossStreetTypeField}
-                          onClick={() =>
-                            setShowCrossStreetTypeField((previous) => !previous)
-                          }
-                        >
-                          Add Cross Street -&gt; RL
-                        </button>
-                      </div>,
-                    );
-                  }
-                  nodes.push(renderNerisField(field, `field-${field.id}`));
-                  return nodes;
-                })
+                  })
               : null}
           </div>
 
-          {validationIssues.length ? (
-            <div className="validation-issue-list">
-              <p>Required fields to complete:</p>
-              <ul>
-                {validationIssues.map((fieldLabel) => (
-                  <li key={`validation-issue-${fieldLabel}`}>{fieldLabel}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          <details className="neris-required-matrix">
-            <summary>NERIS required field matrix (minimum + incident-family)</summary>
-            <div className="neris-required-matrix-grid">
-              <div>
-                <strong>Core minimum</strong>
-                <ul>
-                  {requiredMatrixRows.coreRows.map((row) => (
-                    <li key={`required-core-${row.fieldId}`}>{row.label}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <strong>
-                  Incident family: {primaryIncidentCategory || "Select Primary Incident Type"}
-                </strong>
-                <ul>
-                  {requiredMatrixRows.familyRows.length ? (
-                    requiredMatrixRows.familyRows.map((row) => (
-                      <li key={`required-family-${row.fieldId}`}>{row.label}</li>
-                    ))
-                  ) : (
-                    <li>No additional family-specific requirements yet.</li>
-                  )}
-                </ul>
-              </div>
-            </div>
-          </details>
-
-          <div className="neris-form-actions">
-            <button type="button" className="secondary-button compact-button" onClick={handleBack}>
-              Back
-            </button>
+          <div className="ems-ehr-pager neris-form-actions">
             <button
               type="button"
-              className="secondary-button compact-button"
-              onClick={handleSaveDraft}
-              disabled={!canEdit}
+              className="secondary-button"
+              onClick={goToPreviousSection}
+              disabled={sectionIndex <= 0}
             >
-              Save
+              <ChevronLeft size={16} aria-hidden="true" />
+              {visibleNerisSections[sectionIndex - 1]?.label ?? "Previous"}
             </button>
             <button
               type="button"
-              className="primary-button compact-button"
+              className="primary-button"
               onClick={goToNextSection}
               disabled={!hasNextSection}
             >
-              Next
+              {visibleNerisSections[sectionIndex + 1]?.label ?? "Next"}
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
         </article>
-      </section>
+        </main>
+      </div>
 
       {narrativeBuilderModalOpen ? (
         <div

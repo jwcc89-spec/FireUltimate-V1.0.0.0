@@ -636,6 +636,27 @@ function Safety() {
   );
 }
 
+function ParkedFromOtherPlans() {
+  return (
+    <Stack gap={12}>
+      <H2>Parked from other plans</H2>
+      <Callout tone="info" title="Source">
+        Moved here December 13, 2026 when the NERIS EMS-look plan was archived to docs/completed. Do not start these until named.
+      </Callout>
+      <Table
+        headers={["Item", "Notes", "From"]}
+        rows={[
+          ["NERIS report queue (list) in EMS style", "Out of scope for the form-only EMS-look plan (decided Dec 12, 2026). Future list restyle.", "NERIS EMS look"],
+          ["Fire Recovery incident detail page", "Out of scope for NERIS form work.", "NERIS EMS look"],
+          ["NERIS export detail page", "Out of scope for NERIS form work.", "NERIS EMS look"],
+          ["Shared report-frame component for EMS and NERIS", "EMS-look reused EMS styles without changing EMS. Revisit if both forms keep growing.", "NERIS EMS look"],
+        ]}
+        striped
+      />
+    </Stack>
+  );
+}
+
 function NowVsLater() {
   return (
     <Stack gap={12}>
@@ -671,6 +692,7 @@ export default function Plan() {
     "Decisions",
     "Data safety",
     "Now vs Later",
+    "Parked from other plans",
   ] as const;
   type Tab = (typeof tabs)[number];
   const [tab, setTab] = useState<Tab>("Start here");
@@ -697,7 +719,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 6, 2026 - planning-only handoff artifact for backlog integration
+          Updated Dec 13, 2026 - planning-only backlog handoff; accepted parked items from completed NERIS EMS-look plan
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>
@@ -725,6 +747,7 @@ export default function Plan() {
       {tab === "Decisions" && <Decisions />}
       {tab === "Data safety" && <Safety />}
       {tab === "Now vs Later" && <NowVsLater />}
+      {tab === "Parked from other plans" && <ParkedFromOtherPlans />}
     </Stack>
   );
 }

@@ -2,7 +2,7 @@
  * Fire Recovery billing rules shared by the report tab and, later, the server.
  * Requirement levels live here so the screen and the submit check stay the same.
  */
-import { toNerisStateCode } from "../nerisMetadata";
+import { toUsAddressStateCode } from "../nerisMetadata";
 
 export type FireRecoveryRunType = "MOTOR_VEHICLE" | "COMMERCIAL_TRUCKING";
 export type YesNoBlank = "" | "YES" | "NO";
@@ -289,18 +289,190 @@ export function composeAddressLine(street: string, city: string, state: string, 
   return [text(street), text(city), stateZip].filter(Boolean).join(", ");
 }
 
+/**
+ * Street suffixes that must not be peeled as US state codes.
+ * CT (Court) collides with Connecticut; ST (Street) was already blocked as non-US.
+ */
+const ADDRESS_STREET_SUFFIXES = new Set([
+  "ST",
+  "STR",
+  "STREET",
+  "CT",
+  "COURT",
+  "AVE",
+  "AV",
+  "AVENUE",
+  "RD",
+  "ROAD",
+  "DR",
+  "DRIVE",
+  "LN",
+  "LANE",
+  "PL",
+  "PLACE",
+  "BLVD",
+  "BOULEVARD",
+  "WAY",
+  "WY",
+  "CIR",
+  "CIRCLE",
+  "TER",
+  "TERR",
+  "TERRACE",
+  "HWY",
+  "HIGHWAY",
+  "PKWY",
+  "PARKWAY",
+  "ALY",
+  "ALLEY",
+  "SQ",
+  "SQUARE",
+  "TRL",
+  "TRAIL",
+  "PASS",
+  "PATH",
+  "PIKE",
+  "ROW",
+  "EXT",
+  "EXPY",
+  "EXPRESSWAY",
+  "FWY",
+  "FREEWAY",
+  "TPKE",
+  "TURNPIKE",
+  "CV",
+  "COVE",
+  "PT",
+  "POINT",
+  "RUN",
+  "LOOP",
+  "XING",
+  "CROSSING",
+  "WALK",
+]);
+
+function normalizeAddressToken(value: string): string {
+  return String(value ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\./g, "");
+}
+
+function isAddressStreetSuffix(value: string): boolean {
+  return ADDRESS_STREET_SUFFIXES.has(normalizeAddressToken(value));
+}
+
+/** True when state matches the street's last token and that token is a street suffix (e.g. Ct → CT). */
+export function stateLooksLikeStreetSuffix(street: string, state: string): boolean {
+  const stateCode = toUsAddressStateCode(state);
+  if (!stateCode) return false;
+  const last = text(street).split(/\s+/).filter(Boolean).at(-1) ?? "";
+  if (!isAddressStreetSuffix(last)) return false;
+  return toUsAddressStateCode(last) === stateCode;
+}
+
 function peelStateAndZip(value: string): { before: string; state: string; zip: string } {
   const zip = value.match(/\b\d{5}(?:-\d{4})?\b/)?.[0] ?? "";
   const withoutZip = zip ? value.replace(zip, " ").replace(/\s+/g, " ").trim() : value.trim();
   const words = withoutZip.split(/\s+/).filter(Boolean);
   for (let count = Math.min(3, words.length); count >= 1; count -= 1) {
     const candidate = words.slice(-count).join(" ");
-    const state = toNerisStateCode(candidate);
-    if (state) {
-      return { before: words.slice(0, -count).join(" "), state, zip };
+    const state = toUsAddressStateCode(candidate);
+    if (!state) continue;
+    // "1401 Navaho Ct" has no ZIP — CT is Court, not Connecticut.
+    // "Hartford CT 06103" has a ZIP — CT is the state.
+    if (isAddressStreetSuffix(candidate) && !zip && words.length > count) {
+      continue;
     }
+    return { before: words.slice(0, -count).join(" "), state, zip };
   }
   return { before: withoutZip, state: "", zip };
+}
+
+export type PersonOwnerAddressParts = {
+  streetHighwayName: string;
+  poBox: string;
+  apartmentNumber: string;
+  city: string;
+  state: string;
+  zipCode: string;
+};
+
+/**
+ * Person/Owner "Same as Incident" address fill.
+ * Uses the shared street/city/state/ZIP peel (street suffixes like Ct are not states)
+ * and keeps PO Box / apartment tokens when present in the line.
+ */
+export function personOwnerAddressFromIncidentLine(address: string): PersonOwnerAddressParts {
+  const empty: PersonOwnerAddressParts = {
+    streetHighwayName: "",
+    poBox: "",
+    apartmentNumber: "",
+    city: "",
+    state: "",
+    zipCode: "",
+  };
+  const incidentAddress = text(address);
+  if (!incidentAddress) return empty;
+
+  const poBoxMatch = incidentAddress.match(
+    /\b(?:P\.?\s*O\.?\s*BOX|PO\s*BOX|POST\s*OFFICE\s*BOX)\s*([A-Z0-9-]+)\b/i,
+  );
+  const poBox = poBoxMatch?.[1] ?? "";
+  const apartmentMatch = incidentAddress.match(
+    /\b(?:APT|APARTMENT|UNIT|STE|SUITE)\s*([A-Z0-9-]+)\b/i,
+  );
+  const apartmentNumber = apartmentMatch?.[1] ?? "";
+
+  const split = splitAddressLine(incidentAddress);
+  let streetHighwayName = split.street;
+  if (poBoxMatch?.[0]) {
+    streetHighwayName = streetHighwayName.replace(poBoxMatch[0], "").trim();
+  }
+  if (apartmentMatch?.[0]) {
+    streetHighwayName = streetHighwayName.replace(apartmentMatch[0], "").trim();
+  }
+  streetHighwayName = streetHighwayName.replace(/^[,\s]+|[,\s]+$/g, "").trim();
+
+  let state = toUsAddressStateCode(split.state);
+  if (state && stateLooksLikeStreetSuffix(streetHighwayName, state)) {
+    state = "";
+  }
+
+  return {
+    streetHighwayName,
+    poBox,
+    apartmentNumber,
+    city: split.city,
+    state,
+    zipCode: split.zip,
+  };
+}
+
+/** Prefer structured incident location fields; fall back to parsing the one-line address. */
+export function personOwnerAddressFromIncidentValues(
+  formValues: Record<string, string>,
+): PersonOwnerAddressParts {
+  const street = text(formValues.incident_location_street);
+  const city = text(formValues.incident_location_city);
+  let state = toUsAddressStateCode(formValues.incident_location_state ?? "");
+  const zip = text(formValues.incident_location_zip);
+  if (street || city || state || zip) {
+    if (state && stateLooksLikeStreetSuffix(street, state)) {
+      state = "";
+    }
+    return {
+      streetHighwayName: street,
+      poBox: "",
+      apartmentNumber: "",
+      city,
+      state,
+      zipCode: zip,
+    };
+  }
+  const line =
+    text(formValues.incident_location_address) || text(formValues.dispatch_location_address);
+  return personOwnerAddressFromIncidentLine(line);
 }
 
 export function splitAddressLine(address: string): {
@@ -359,15 +531,20 @@ export function ensureStructuredLocations(values: Record<string, string>): Recor
     next[stateKey] = split.state;
     next[zipKey] = split.zip;
   }
-  const stateCode = toNerisStateCode(String(next[stateKey] ?? ""));
-  if (stateCode) next[stateKey] = stateCode;
+  const stateCode = toUsAddressStateCode(String(next[stateKey] ?? ""));
+  if (stateCode && !stateLooksLikeStreetSuffix(String(next[streetKey] ?? ""), stateCode)) {
+    next[stateKey] = stateCode;
+  } else if (text(next[stateKey])) {
+    // Drop international codes and street-suffix false states (St → ST, Ct → CT).
+    next[stateKey] = "";
+  }
   next[addressKey] = composeAddressLine(
     String(next[streetKey] ?? ""),
     String(next[cityKey] ?? ""),
     String(next[stateKey] ?? ""),
     String(next[zipKey] ?? ""),
   );
-  const incidentState = toNerisStateCode(next.incident_location_state ?? "");
+  const incidentState = toUsAddressStateCode(next.incident_location_state ?? "");
   if (incidentState) next.location_state = incidentState;
   if (text(next.incident_location_zip)) {
     next.location_postal_code = text(next.incident_location_zip);
@@ -447,10 +624,8 @@ function timeSortKey(value: string): string {
   return "";
 }
 
-/** Incident clear time, then the latest Resources clear time, then Incident Times unit clear time. */
+/** Latest Resources clear time, then Incident Times clear, then unit clear. */
 export function callClearedValue(formValues: Record<string, string>): string {
-  const incidentClear = text(formValues.incident_time_clear) || text(formValues.time_incident_clear);
-  if (incidentClear) return incidentClear;
   const resourceClears: string[] = [];
   const raw = formValues.resource_units_json ?? "";
   if (text(raw)) {
@@ -461,7 +636,8 @@ export function callClearedValue(formValues: Record<string, string>): string {
           if (!unit || typeof unit !== "object") continue;
           const row = unit as Record<string, unknown>;
           if (row.isCanceledEnroute === true) continue;
-          const clear = text(row.clearTime);
+          const clear =
+            text(row.clearTime) || text(row.clear) || text(row.unitClearTime);
           if (clear) resourceClears.push(clear);
         }
       }
@@ -470,8 +646,16 @@ export function callClearedValue(formValues: Record<string, string>): string {
     }
   }
   if (resourceClears.length > 0) {
-    return resourceClears.slice().sort((left, right) => timeSortKey(left).localeCompare(timeSortKey(right))).at(-1) ?? "";
+    return (
+      resourceClears
+        .slice()
+        .sort((left, right) => timeSortKey(left).localeCompare(timeSortKey(right)))
+        .at(-1) ?? ""
+    );
   }
+  const incidentClear =
+    text(formValues.incident_time_clear) || text(formValues.time_incident_clear);
+  if (incidentClear) return incidentClear;
   return text(formValues.incident_time_unit_clear);
 }
 

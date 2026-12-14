@@ -26,8 +26,9 @@ Per branch:
 
 - Convert git branch name to folder slug by replacing `/` with `--`.
 - Example:
-  - Branch: `submenu/neris-ui`
-  - Folder: `agent-handoffs/branches/submenu--neris-ui/`
+  - Branch: `staging/staging-checks`
+  - Folder: `agent-handoffs/branches/staging--staging-checks/`
+  - (Older example: `submenu/neris-ui` → `submenu--neris-ui`)
 
 ## Session start checklist
 
@@ -35,6 +36,7 @@ Per branch:
 2. Compute branch slug.
 3. Read:
    - `cursoragent-context.md`
+   - `.cursor/project-context.md` (includes **Production vs staging** — what is on `main` after the December 14, 2026 release)
    - `agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md`
    - latest note under `agent-handoffs/branches/<branch-slug>/sessions/`
 4. Optional: copy a starter prompt from `agent-handoffs/QUICK_PROMPTS.md`.

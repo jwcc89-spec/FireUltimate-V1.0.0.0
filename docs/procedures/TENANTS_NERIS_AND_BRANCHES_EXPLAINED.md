@@ -81,7 +81,7 @@ So: **demo account testing with api-test = one proxy + one .env.server with api-
 
 ### Branches (Git)
 
-- A **branch** is a line of code changes (e.g. `submenu/neris-golive-cifpd`, `submenu/neris-all`, `submenu/departmentdetails-ui`).
+- A **branch** is a line of code changes (e.g. `staging/staging-checks`, `submenu/neris-all`, `submenu/departmentdetails-ui`).
 - **Use:** Different branches for different **features or goals** (e.g. “NERIS go-live for cifpdil” on one branch, “NERIS form improvements” on another, “department details UI” on another).
 - **Rule of thumb:** Work on **one branch at a time** for a given task. Don’t mix branches in your head for one deployment.
 
@@ -102,7 +102,7 @@ So: **demo account testing with api-test = one proxy + one .env.server with api-
 
 - **One deployment** (e.g. “staging” or “production”) = **one running proxy** = **one** `NERIS_BASE_URL` and **one** set of NERIS credentials from env (until per-tenant DB exists).
 - **Many tenants** can use that **same** deployment (different hostnames → different tenants, same proxy).
-- **Branches** are how you develop **code**; when you deploy, you deploy **one branch** (e.g. `main` or `submenu/neris-golive-cifpd`) to a given environment.
+- **Branches** are how you develop **code**; when you deploy, you deploy **one branch** (e.g. `main` or `staging/staging-checks`) to a given environment.
 
 So:
 
@@ -125,7 +125,7 @@ You keep things separated by:
 | NERIS_ENTITY_ID    | NERIS entity for the department     | **Today:** `.env.server` or from request. **Future:** DB per tenant. |
 | NERIS_BASE_URL     | NERIS API (test vs live)            | **Today:** `.env.server` only. **Future:** Stay in env (shared).     |
 | Tenant             | One agency/customer (demo, cifpdil) | DB (Tenant + TenantDomain); chosen by hostname.                     |
-| Branch             | Line of code (feature/work)          | Git (e.g. `submenu/neris-golive-cifpd`).   |
+| Branch             | Line of code (feature/work)          | Git (e.g. `staging/staging-checks`).   |
 | Demo + api-test    | Test NERIS with demo tenant         | One proxy with `.env.server` = api-test + test credentials; open app as demo (e.g. localhost). |
 
 If you tell me your exact setup (e.g. “I only run proxy locally” or “I have one Render deploy for staging”), I can map this to concrete steps for you.

@@ -124,13 +124,22 @@ export function pointInGeofences(latitude, longitude, rows) {
 /**
  * US Census one-line address lookup. Free, no key, and the coordinates may be stored.
  * fetchImpl is injectable so tests do not call the network.
+ * `county: true` asks the slower geographies service so the county name comes back too.
  */
-export async function censusGeocode(address, fetchImpl = fetch) {
+export async function censusGeocode(address, fetchImpl = fetch, { county: withCounty = false } = {}) {
   const query = String(address ?? "").trim();
   if (query.length < 5) throw new PublicError("Enter a street address to look up.");
-  const url = new URL("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress");
+  const url = new URL(
+    withCounty
+      ? "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
+      : "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress",
+  );
   url.searchParams.set("address", query);
   url.searchParams.set("benchmark", "Public_AR_Current");
+  if (withCounty) {
+    url.searchParams.set("vintage", "Current_Current");
+    url.searchParams.set("layers", "Counties");
+  }
   url.searchParams.set("format", "json");
   let response;
   try {
@@ -146,10 +155,22 @@ export async function censusGeocode(address, fetchImpl = fetch) {
   if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
     throw new PublicError("No map point was found for that address. Pick the district by hand.");
   }
+  const components = match?.addressComponents ?? {};
+  const cityRaw = String(components.city ?? "").trim();
+  const stateRaw = String(components.state ?? "").trim().toUpperCase();
+  const zipRaw = String(components.zip ?? "").trim();
+  const city =
+    cityRaw && cityRaw === cityRaw.toUpperCase()
+      ? cityRaw.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+      : cityRaw;
   return {
     longitude: round6(longitude),
     latitude: round6(latitude),
     matchedAddress: String(match.matchedAddress ?? query),
     source: "census",
+    city,
+    state: /^[A-Z]{2}$/.test(stateRaw) ? stateRaw : "",
+    zip: /^\d{5}(?:-\d{4})?$/.test(zipRaw) ? zipRaw : "",
+    ...(withCounty ? { county: String(match?.geographies?.Counties?.[0]?.NAME ?? "").trim() } : {}),
   };
 }

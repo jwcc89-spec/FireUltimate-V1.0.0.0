@@ -26,4 +26,4 @@
 - CAD Worker to production: URL changed by the operator; first test email had no production Raw Email row. Operator's last reply ("it came in on my personal email") was not clarified. Check Email Routing still sends `cifpdil@cad.fireultimate.app` to the Worker, Worker logs, exact-email allowed senders on production, and the production secret (curl in `EMAIL_AND_CAD_SETUP.md` § B9).
 - Operator to fix CIFPD numbers in the production Incident number table and pick `{yy}-{seq}` or `{yyyy}-{seq}`.
 - Personnel Management additions wait on the operator's yes for a new personnel details table and API read rules.
-- Merge `feature/demo-modules` into `submenu/neris-golive-cifpd` so staging gets PR #48/#49.
+- Merge `feature/demo-modules` into `staging/staging-checks` so staging gets PR #48/#49.
