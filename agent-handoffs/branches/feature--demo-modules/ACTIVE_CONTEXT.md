@@ -13,7 +13,7 @@ Updated: 2026-12-14 (America/Chicago) — Stage 10 polish: SMS-style Messages UI
 - After lint/build/test: commit + push this branch, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. No PR unless asked. Never force-push.
 
 ## Staging tip
-- Always fetch and quote the latest tip after pushing. Stage 10 migration is applied on staging Neon.
+- Tip after polish: `65bf89d` on `staging/staging-checks`. Always fetch and quote the latest tip after pushing. Stage 10 migration is applied on staging Neon.
 - **Next:** Click check polish on `https://kankakee.staging.fireultimate.app` — Messages compose/thread look, Dashboard has no Submenu Cards footer, Personnel > Notifications lists bell alerts.
 
 ## Active plan
