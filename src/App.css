@@ -13148,24 +13148,46 @@ body.neris-ehr-open .page-content {
 }
 
 .ems-vitals-top-field {
-  width: 128px;
+  width: 118px;
+  flex: 0 0 auto;
 }
 
 .ems-vitals-time {
-  width: 250px;
+  width: auto;
+  min-width: 17.5rem;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.ems-vitals-top .ems-vitals-time .ems-field {
+  overflow: visible;
 }
 
 .ems-vitals-top .ems-vitals-time .ems-time-row {
-  gap: 0.35rem;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+  overflow: visible;
 }
 
 .ems-vitals-top .ems-vitals-time .ems-time-row input[type="text"] {
-  width: 88px;
+  flex: 0 0 5.4rem;
+  width: 5.4rem;
+  min-width: 5.4rem;
 }
 
 .ems-vitals-top .ems-vitals-time .ems-time-row input[type="date"] {
-  width: 9.2rem;
-  max-width: 9.2rem;
+  flex: 0 0 8.4rem;
+  width: 8.4rem;
+  min-width: 8.4rem;
+  max-width: 8.4rem;
+}
+
+.ems-vitals-top .ems-vitals-time .ems-time-row .compact-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding-inline: 0.45rem;
 }
 
 .ems-vitals-top .ems-ok-button {
