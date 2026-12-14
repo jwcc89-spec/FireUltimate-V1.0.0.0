@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Menu, Plus, Search, Trash2, X, Zap } from "lucide-react";
+import { Check, Menu, PersonStanding, Plus, Search, Trash2, X, Zap } from "lucide-react";
 import type { EmsPayload, EmsRow } from "../../api/ems";
 import { ASSESSMENT_GROUP, asText, fieldOptions, optionLabel, rowsOf } from "../../ems/emsForm";
 import {
@@ -19,6 +19,7 @@ import {
 } from "../../ems/emsExam";
 import { clockOf, stampOf } from "../../ems/emsClinical";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
+import { AnatomicalDialog } from "./EmsAnatomical";
 import { EmsField, type EmsFieldContext } from "./EmsFields";
 import { newRowId, nowStamp, rowContext } from "./emsRows";
 
@@ -459,6 +460,7 @@ export function AssessmentsPanel({ context }: { context: EmsFieldContext }) {
   const { payload, disabled, patch } = context;
   const rows = rowsOf(payload, ASSESSMENT_GROUP);
   const [quickId, setQuickId] = useState<string | null>(null);
+  const [anatomyId, setAnatomyId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ rowId: string; areaId: string } | null>(null);
 
   const add = (row: EmsRow) => patch({ [ASSESSMENT_GROUP]: [...rows, row] });
@@ -469,6 +471,7 @@ export function AssessmentsPanel({ context }: { context: EmsFieldContext }) {
 
   const editorRow = rows.find((row) => row.id === editor?.rowId);
   const quickRow = rows.find((row) => row.id === quickId);
+  const anatomyRow = rows.find((row) => row.id === anatomyId);
 
   return (
     <div className="ems-panel ems-assessments">
@@ -487,6 +490,9 @@ export function AssessmentsPanel({ context }: { context: EmsFieldContext }) {
                 </button>
                 <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={disabled} onClick={() => setQuickId(row.id)}>
                   <Zap size={14} aria-hidden="true" /> Quick Ax
+                </button>
+                <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={disabled} onClick={() => setAnatomyId(row.id)}>
+                  <PersonStanding size={14} aria-hidden="true" /> Anatomical
                 </button>
               </div>
             </div>
@@ -519,6 +525,7 @@ export function AssessmentsPanel({ context }: { context: EmsFieldContext }) {
                 );
               })}
             </div>
+            {asText(row[COMMENT_KEY]) ? <p className="ems-ax-card-comments">{asText(row[COMMENT_KEY])}</p> : null}
           </div>
         );
       })}
@@ -549,6 +556,7 @@ export function AssessmentsPanel({ context }: { context: EmsFieldContext }) {
           }}
         />
       ) : null}
+      {anatomyRow ? <AnatomicalDialog context={rowContext(context, ASSESSMENT_GROUP, anatomyRow.id)} onClose={() => setAnatomyId(null)} /> : null}
       {editor && editorRow ? (
         <AreaEditor context={rowContext(context, ASSESSMENT_GROUP, editor.rowId)} areaId={editor.areaId} onClose={() => setEditor(null)} />
       ) : null}

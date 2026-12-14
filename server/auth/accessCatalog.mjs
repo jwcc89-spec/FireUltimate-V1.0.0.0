@@ -33,8 +33,9 @@ export const ACCESS_CATALOG = [
   { key: "timesheets.approve", label: "Approve timesheets", section: "Time & Pay", kind: "action", minimumRole: "admin", inherits: "timesheets.submit" },
   { key: "pay.view", label: "View wages and pay totals", section: "Time & Pay", kind: "page-view", minimumRole: "admin" },
   { key: "ems.write", label: "View, create and edit EMS patient care reports", section: "EMS", kind: "page-edit", minimumRole: "user" },
-  { key: "ems.review", label: "Review, lock, unlock and delete EMS reports", section: "EMS", kind: "action", minimumRole: "admin", inherits: "ems.write" },
+  { key: "ems.review", label: "Review, unlock, edit locked and delete EMS reports", section: "EMS", kind: "action", minimumRole: "admin", inherits: "ems.write" },
   { key: "ems.manage", label: "Change EMS settings and pick lists", section: "EMS", kind: "page-edit", minimumRole: "admin", inherits: "ems.write" },
+  { key: "ems.adminFields", label: "See and fill admin-only EMS fields (billing), also on locked charts", section: "EMS", kind: "action", minimumRole: "admin", inherits: "ems.write" },
   // Page View keys: who sees a page in the menu and can open it. Defaults match each menu item's old
   // admin-only flag, so nobody gains or loses a page until a department changes it. Saving on a page
   // still needs that module's own key (for example maintenance.manage).

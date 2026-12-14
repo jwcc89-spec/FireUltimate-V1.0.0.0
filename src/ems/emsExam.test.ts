@@ -3,6 +3,7 @@ import test from "node:test";
 import { ASSESSMENT_GROUP, migrateFlatRows } from "./emsForm";
 import { timelineOf } from "./emsClinical";
 import { EXAM_AREAS, areaState, assessmentSummary, entryIsFilled, newAssessment, normalCode, ongoingAssessment, quickAxPatch, regionEntries, regionText, setRegionEntries } from "./emsExam";
+import { canMark, findingCodeFor, marksPatch, withNote } from "./emsAnatomy";
 import type { EmsPayload } from "../api/ems";
 
 const area = (id: string) => EXAM_AREAS.find((entry) => entry.id === id)!;
@@ -65,4 +66,32 @@ test("Add Location drafts stay visible until a location or finding is picked", (
   assert.equal(areaState(row, EXAM_AREAS.find((area) => area.id === "abdomen")!), "notAssessed");
   const withLoc = { ...row, ...setRegionEntries(region, [{ id: "d1", location: "3510001", findings: [] }]) } as EmsPayload;
   assert.equal(entryIsFilled(regionEntries(withLoc, region)[0]), true);
+});
+
+test("Anatomical marks become NEMSIS findings at the right location; counts and Other go into the comments line", () => {
+  assert.equal(findingCodeFor("sacL", "laceration"), "3514025");
+  assert.equal(findingCodeFor("upperLegR", "fractureOpen"), "3516035");
+  assert.equal(findingCodeFor("pelvis", "fractureClosed"), "3512043", "the pelvis uses Pelvic Fracture");
+  assert.equal(findingCodeFor("eyeL", "openGlobe"), "3518045");
+  assert.equal(findingCodeFor("head", "dislocation"), "", "the head list has no Dislocation");
+  assert.equal(canMark("head", "dislocation"), false);
+  assert.equal(canMark("head", "other"), true);
+
+  const start = { ...newAssessment("2026-12-14T10:00:00"), ...quickAxPatch(area("back"), "normal"), "eExam.05": ["3505033"] } as EmsPayload;
+  const mark = (areaId: string, injuryId: string) => ({ id: `${areaId}${injuryId}${Math.random()}`, view: "back", x: 1, y: 1, areaId, injuryId });
+  const { patch, note } = marksPatch(start, [mark("sacL", "laceration"), mark("sacL", "laceration"), mark("sacR", "laceration"), mark("head", "laceration"), mark("head", "other")]);
+  const row = { ...start, ...patch } as EmsPayload;
+  const back = area("back").regions[0];
+  const entries = regionEntries(row, back).filter(entryIsFilled);
+  assert.deepEqual(
+    entries.map((entry) => [entry.location, entry.findings]),
+    [
+      ["3513001", ["3514027"]],
+      ["3513021", ["3514025"]],
+      ["3513025", ["3514025"]],
+    ],
+  );
+  assert.deepEqual(row["eExam.05"], ["3505029"], "Laceration replaces Normal on the head");
+  assert.equal(note, "Anatomical: Back - Sacral Left: Laceration x2; Back - Sacral Right: Laceration; Head: Laceration; Head: Other");
+  assert.equal(withNote("Patient alert.", note), `Patient alert.\n${note}`);
 });

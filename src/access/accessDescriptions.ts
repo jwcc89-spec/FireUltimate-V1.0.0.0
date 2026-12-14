@@ -33,8 +33,9 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "timesheets.approve": "Approve or return submitted timesheets.",
   "pay.view": "See wages and pay totals.",
   "ems.write": "Open, create, and edit EMS patient care reports.",
-  "ems.review": "Review, lock, unlock, and delete EMS reports.",
+  "ems.review": "Review, unlock, edit locked, and delete EMS reports. Locked charts open for these people.",
   "ems.manage": "Change EMS settings, pick lists, and the crew roster.",
+  "ems.adminFields": "See and fill the EMS fields marked admin only (for example billing), also after a chart is locked. Locked charts open for these people too.",
 };
 
 const PAGE_VIEW_DESCRIPTION =

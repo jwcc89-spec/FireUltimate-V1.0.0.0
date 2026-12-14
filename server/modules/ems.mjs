@@ -3,6 +3,9 @@
  * Report fields are stored in EmsReport.payload keyed by NEMSIS 3.5.1 element ID (for example "ePatient.02").
  * Permissions are mapped in permissionForRequest: every /api/ems route needs ems.write; delete needs ems.review;
  * changing settings or lists needs ems.manage.
+ * Locking: anyone who can edit locks a chart with no NEMSIS errors and becomes its author (eOther.08). A locked chart
+ * opens only for reviewers (ems.review), admin-only-field staff (ems.adminFields, e.g. billing) and its crew; only
+ * reviewers edit or unlock it, and ems.adminFields holders may still change the admin-only fields.
  */
 import { hasPermission } from "../auth/access.mjs";
 import { canonicalRole } from "../auth/permissions.mjs";
@@ -53,7 +56,7 @@ const REPORT_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]{0,29}$/;
 const STATUS_ACTIONS = {
   submit: { from: ["Draft"], to: "In Review", reviewer: false },
   return: { from: ["In Review"], to: "Draft", reviewer: true },
-  lock: { from: ["Draft", "In Review"], to: "Locked", reviewer: true },
+  lock: { from: ["Draft", "In Review"], to: "Locked", reviewer: false },
   unlock: { from: ["Locked"], to: "In Review", reviewer: true },
 };
 
@@ -305,6 +308,54 @@ async function canReview(prisma, request) {
   return hasPermission(prisma, request, "ems.review");
 }
 
+/** Who is asking: reviewer, admin-only-field holder, and the names they may appear under on a crew. */
+async function viewerFor(prisma, request, tenantId) {
+  const username = text(actorOf(request), 120);
+  const reviewer = await canReview(prisma, request);
+  const fullName = username ? await fullNameFor(prisma, tenantId, username) : "";
+  return {
+    reviewer,
+    adminFields: reviewer || (await hasPermission(prisma, request, "ems.adminFields")),
+    names: new Set([username, fullName].map((name) => str(name).toLowerCase()).filter(Boolean)),
+  };
+}
+
+/** A locked chart opens only for reviewers, admin-only-field staff and the people on its crew (or who locked it). */
+export function canOpenReport(row, viewer) {
+  if (row.status !== "Locked" || viewer.reviewer || viewer.adminFields) return true;
+  const payload = payloadOf(row);
+  const crew = Array.isArray(payload["eCrew.CrewGroup"]) ? payload["eCrew.CrewGroup"] : [];
+  const names = [...crew.map((member) => member?.["eCrew.01"]), row.lockedBy].map((name) => str(name).toLowerCase()).filter(Boolean);
+  return names.some((name) => viewer.names.has(name));
+}
+
+const LOCKED_CHART_MESSAGE = "This chart is locked. Only admins, EMS reviewers and the crew on this call can open it.";
+
+/** The report if it exists in this department and the caller may open it; otherwise answers 404 or 403 and returns null. */
+async function openableReport(prisma, request, response, tenantId) {
+  const row = await findReport(prisma, tenantId, request.params.id);
+  if (!row) {
+    response.status(404).json({ ok: false, message: "EMS report not found." });
+    return null;
+  }
+  const viewer = await viewerFor(prisma, request, tenantId);
+  if (!canOpenReport(row, viewer)) {
+    response.status(403).json({ ok: false, message: LOCKED_CHART_MESSAGE });
+    return null;
+  }
+  return { row, viewer };
+}
+
+/** Builds the report's NEMSIS XML and runs every check (XSD, national, Illinois, app checks). */
+async function checkReport(row, payload, settings, validate) {
+  const xml = buildNemsisXml(row, payload, settings);
+  const result = await validate(xml, { dataset: "EMS", illinois: true });
+  const issues = [...illinoisProblems(payload, settings), ...cityProblems(payload, settings), ...result.issues];
+  const counts = { error: 0, warning: 0, info: 0 };
+  for (const issue of issues) counts[issue.level] += 1;
+  return { issues, counts, skipped: result.skipped };
+}
+
 /**
  * NEMSIS file import is for test departments only, and only for a SuperAdmin.
  * Set EMS_TEST_IMPORT_SLUGS on the server to a comma-separated list of department slugs (for example "ciems").
@@ -356,6 +407,8 @@ function serializeComment(row) {
 
 const VITAL_CATEGORIES = ["bp", "pulse", "resp", "spo2", "temp", "scoring", "ecg", "pain", "stroke"];
 const DEFAULT_REQUIRED_VITALS = ["bp", "pulse", "resp", "scoring", "pain"];
+/** Billing answers crews do not know: Primary Method of Payment and CMS Service Level. */
+export const DEFAULT_ADMIN_ONLY_FIELDS = ["ePayment.01", "ePayment.50"];
 
 function cleanSettings(raw) {
   if (!isPlainObject(raw)) throw new PublicError("EMS settings are not valid.");
@@ -388,6 +441,9 @@ function cleanSettings(raw) {
       .map((agency) => ({ name: text(agency.name, 200), agencyId: text(agency.agencyId, 50), serviceType: text(agency.serviceType, 20) }))
       .filter((agency) => agency.name),
     hiddenFields: [...new Set(hidden.filter((key) => typeof key === "string" && isAllowedKey(key)))],
+    adminOnlyFields: Array.isArray(raw.adminOnlyFields)
+      ? [...new Set(raw.adminOnlyFields.slice(0, 200).filter((key) => typeof key === "string" && ELEMENT_KEY.test(key)))]
+      : DEFAULT_ADMIN_ONLY_FIELDS,
     requiredVitals: Array.isArray(raw.requiredVitals)
       ? [...new Set(raw.requiredVitals.filter((entry) => VITAL_CATEGORIES.includes(entry)))]
       : DEFAULT_REQUIRED_VITALS,
@@ -429,7 +485,11 @@ export function cleanListItem(raw, partial = false) {
   return item;
 }
 
-export function register(app, prisma, { addressLookup = censusAddressDetails, addressMatch = censusAddressMatch, routeMiles = drivingMiles } = {}) {
+export function register(
+  app,
+  prisma,
+  { addressLookup = censusAddressDetails, addressMatch = censusAddressMatch, routeMiles = drivingMiles, validate = validateNemsisXml } = {},
+) {
   /**
    * County search button: city, state, county and ZIP for a street + ZIP. Only for addresses that are not a patient's home
    * (scene, destination) until the vendor agreements are signed; the chart does not offer it on the patient's address.
@@ -484,7 +544,8 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
         orderBy: { createdAt: "desc" },
         take: MAX_LIST_RESULTS,
       });
-      response.json({ ok: true, data: rows.map(serializeSummary) });
+      const viewer = await viewerFor(prisma, request, tenantId);
+      response.json({ ok: true, data: rows.filter((row) => canOpenReport(row, viewer)).map(serializeSummary) });
     } catch (error) {
       sendError(response, error, "Could not load EMS reports.");
     }
@@ -597,13 +658,10 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const row = await findReport(prisma, tenantId, request.params.id);
-      if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
-        return;
-      }
-      await logAccess(prisma, tenantId, request, "view", row);
-      response.json({ ok: true, data: serializeDetail(row) });
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      await logAccess(prisma, tenantId, request, "view", found.row);
+      response.json({ ok: true, data: serializeDetail(found.row) });
     } catch (error) {
       sendError(response, error, "Could not load the EMS report.");
     }
@@ -651,7 +709,16 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
         response.status(404).json({ ok: false, message: "EMS report not found." });
         return;
       }
-      if (row.status === "Locked") throw new PublicError("This report is locked. A reviewer must unlock it first.");
+      const viewer = await viewerFor(prisma, request, tenantId);
+      const adminOnly = new Set((await agencySettingsFor(prisma, tenantId)).adminOnlyFields);
+      // Billing staff may still fill the admin-only fields on a locked chart; nothing else changes.
+      const adminFieldsOnly = row.status === "Locked" && !viewer.reviewer;
+      if (adminFieldsOnly && (!viewer.adminFields || adminOnly.size === 0)) {
+        throw new PublicError("This report is locked. Only an admin can change or unlock it.");
+      }
+      if (adminFieldsOnly && (request.body?.reportNumber !== undefined || request.body?.incidentId !== undefined)) {
+        throw new PublicError("This report is locked. Only an admin can change or unlock it.");
+      }
       const expected = text(request.body?.expectedUpdatedAt, 40);
       if (expected && expected !== row.updatedAt.toISOString()) {
         response.status(409).json({
@@ -681,7 +748,15 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
       }
       if (request.body?.payload !== undefined || data.reportNumber) {
         const source = request.body?.payload !== undefined ? cleanPayload(request.body.payload) : before;
-        const payload = { ...source, "eRecord.01": reportNumber };
+        const payload = adminFieldsOnly ? { ...before } : { ...source };
+        // Locked: take only the admin-only fields from the request. Crews without the permission never change them.
+        const takeAdminFields = adminFieldsOnly || viewer.adminFields;
+        for (const key of adminOnly) {
+          const from = takeAdminFields ? source : before;
+          if (from[key] === undefined) delete payload[key];
+          else payload[key] = from[key];
+        }
+        payload["eRecord.01"] = reportNumber;
         fieldNames = [...fieldNames, ...changedKeys(before, payload).filter((key) => key !== "eRecord.01")];
         data.payload = payload;
         Object.assign(data, summaryColumns(payload, request.body?.summary, row.serviceDate ?? row.createdAt));
@@ -689,6 +764,10 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
       if (request.body?.incidentId !== undefined) {
         const incidentId = text(request.body.incidentId, 60) || null;
         const incident = await findIncident(prisma, tenantId, incidentId);
+        if (incidentId !== row.incidentId && row.incidentId && !viewer.reviewer) {
+          response.status(403).json({ ok: false, message: "Only an admin can change the incident on a chart." });
+          return;
+        }
         if (incidentId !== row.incidentId) {
           fieldNames.push("incident link");
           if (incident) {
@@ -766,10 +845,22 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
       if (!action.from.includes(row.status)) throw new PublicError(`A ${row.status} report can't be changed that way.`);
       const actor = await fullNameFor(prisma, tenantId, actorOf(request));
       const data = { status: action.to, updatedBy: actor };
-      if (action.to === "Locked") Object.assign(data, { lockedAt: new Date(), lockedBy: actor });
+      const changed = [`status: ${action.to}`];
+      if (action.to === "Locked") {
+        // Whoever locks is the author (Crew Member Completing This Report); the file must pass every check first.
+        const payload = { ...payloadOf(row), "eOther.08": actor };
+        const { counts } = await checkReport(row, payload, await agencySettingsFor(prisma, tenantId), validate);
+        if (counts.error > 0) {
+          throw new PublicError(
+            `The NEMSIS check found ${counts.error} error${counts.error === 1 ? "" : "s"}. Open Review > NEMSIS File Check, fix ${counts.error === 1 ? "it" : "them"}, then lock again.`,
+          );
+        }
+        Object.assign(data, { lockedAt: new Date(), lockedBy: actor, payload });
+        if (str(payloadOf(row)["eOther.08"]) !== actor) changed.push("eOther.08");
+      }
       if (actionName === "unlock") Object.assign(data, { lockedAt: null, lockedBy: "" });
       const updated = await prisma.emsReport.update({ where: { id: row.id }, data });
-      await logChange(prisma, tenantId, row.id, request, actor, [`status: ${action.to}`]);
+      await logChange(prisma, tenantId, row.id, request, actor, changed);
       const note = text(request.body?.note, 2000);
       if (note) {
         await prisma.comment.create({
@@ -793,11 +884,9 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const row = await findReport(prisma, tenantId, request.params.id);
-      if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
-        return;
-      }
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      const { row } = found;
       const comments = await prisma.comment.findMany({
         where: { tenantId, ownerType: "emsReport", ownerId: row.id, deletedAt: null },
         orderBy: { createdAt: "asc" },
@@ -813,11 +902,9 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const row = await findReport(prisma, tenantId, request.params.id);
-      if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
-        return;
-      }
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      const { row } = found;
       const body = text(request.body?.body, 2000);
       if (!body) throw new PublicError("Write a comment first.");
       const actor = await fullNameFor(prisma, tenantId, actorOf(request));
@@ -835,11 +922,9 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const row = await findReport(prisma, tenantId, request.params.id);
-      if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
-        return;
-      }
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      const { row } = found;
       const changes = await prisma.emsReportChange.findMany({
         where: { tenantId, reportId: row.id },
         orderBy: { createdAt: "desc" },
@@ -876,8 +961,9 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
         orderBy: { updatedAt: "desc" },
         take: MAX_LIST_RESULTS,
       });
+      const viewer = await viewerFor(prisma, request, tenantId);
       const data = rows
-        .filter((row) => row.id !== excludeId)
+        .filter((row) => row.id !== excludeId && canOpenReport(row, viewer))
         .map((row) => ({ row, payload: payloadOf(row) }))
         .filter(({ row, payload }) => {
           if (str(row.patientLastName).toLowerCase() !== lastName) return false;
@@ -980,9 +1066,11 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const row = await findReport(prisma, tenantId, request.params.id);
-      if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      const { row, viewer } = found;
+      if (!viewer.reviewer) {
+        response.status(403).json({ ok: false, message: "Only an admin can download the NEMSIS file." });
         return;
       }
       const settings = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
@@ -1002,25 +1090,18 @@ export function register(app, prisma, { addressLookup = censusAddressDetails, ad
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const row = await findReport(prisma, tenantId, request.params.id);
-      if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
-        return;
-      }
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      const { row } = found;
       const settings = cleanSettings(detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } })));
-      const payload = payloadOf(row);
-      const xml = buildNemsisXml(row, payload, settings);
       await logAccess(prisma, tenantId, request, "check", row);
-      const result = await validateNemsisXml(xml, { dataset: "EMS", illinois: true });
-      const issues = [...illinoisProblems(payload, settings), ...cityProblems(payload, settings), ...result.issues];
-      const counts = { error: 0, warning: 0, info: 0 };
-      for (const issue of issues) counts[issue.level] += 1;
+      const { issues, counts, skipped } = await checkReport(row, payloadOf(row), settings, validate);
       response.json({
         ok: true,
         data: {
           valid: counts.error === 0,
           counts,
-          skipped: result.skipped,
+          skipped,
           issues: issues.slice(0, MAX_VALIDATION_ISSUES),
           truncated: issues.length > MAX_VALIDATION_ISSUES,
           checkedAt: new Date().toISOString(),
