@@ -4,9 +4,11 @@ import type { EmsRow } from "../../api/ems";
 import { VITALS_GROUP, asList, asText, fieldOptions, optionLabel, type EmsFieldDef } from "../../ems/emsForm";
 import {
   DEFAULT_REQUIRED_VITALS,
+  VITAL_CATEGORY_KEYS,
   VITALS_UTO_KEY,
   cincinnatiResult,
   gcsTotal,
+  hasValue,
   raceScore,
   strokeText,
   utoVitals,
@@ -262,9 +264,25 @@ export function VitalsEditor({
   };
 
   const field = (def: EmsFieldDef) => <EmsField key={def.key} field={def} context={ctx} />;
+  const categoryRequiredDone = uto.includes(category) || vitalCategoryFilled(row, category);
+  const requiredDot = (key: string) => {
+    if (!required.has(category) || !VITAL_CATEGORY_KEYS[category].includes(key)) return null;
+    const done = uto.includes(category) || hasValue(row, key) || categoryRequiredDone;
+    return <span className={`ems-required${done ? " done" : ""}`} aria-label="required" />;
+  };
+  const categoryRequiredLabel = (label: string) =>
+    required.has(category) ? (
+      <p className="ems-field-label">
+        {label}
+        <span className={`ems-required${categoryRequiredDone ? " done" : ""}`} aria-label="required" />
+      </p>
+    ) : null;
   const number = (key: string, label: string, unit = "") => (
     <label className={`ems-num-field${active === key ? " active" : ""}`}>
-      <span>{label}</span>
+      <span className="ems-field-label">
+        {label}
+        {requiredDot(key)}
+      </span>
       <span className="ems-num-input">
         <input
           type="text"
@@ -393,6 +411,7 @@ export function VitalsEditor({
               {field(F.qualifier)}
             </div>
             <div className="ems-score-side">
+              {categoryRequiredLabel("GCS total")}
               <ScoreCircle label="GCS" value={gcs} />
               <div className="ems-score-quick">
                 <button type="button" className="secondary-button compact-button" disabled={disabled} onClick={() => ctx.patch({ "eVitals.19": "1", "eVitals.20": "1", "eVitals.21": "1" })}>
@@ -439,6 +458,7 @@ export function VitalsEditor({
     ),
     ecg: (
       <>
+        {categoryRequiredLabel("ECG")}
         {field(F.ecgType)}
         {field(F.ecgRhythm)}
         {field(F.ecgMethod)}
@@ -451,6 +471,7 @@ export function VitalsEditor({
         {field(F.painType)}
         <div className="ems-score-layout">
           <div className="ems-pain-scale">
+            {categoryRequiredLabel("Pain score")}
             <div className="ems-pain-bars" role="group" aria-label="Pain score 0 to 10">
               {Array.from({ length: 11 }, (_, score) => (
                 <button
@@ -480,6 +501,7 @@ export function VitalsEditor({
     stroke:
       strokeType === CPSS || strokeType === RACE ? (
         <>
+          {categoryRequiredLabel("Stroke scale")}
           {field(F.strokeType)}
           <p className="field-hint">
             Same questions as the {strokeType === CPSS ? "Cincinnati" : "RACE"} form on the Forms tab. One answer is kept for the chart, and the
@@ -492,6 +514,7 @@ export function VitalsEditor({
         </>
       ) : (
         <>
+          {categoryRequiredLabel("Stroke scale")}
           {field(F.strokeType)}
           {field(F.strokeResult)}
           <div className="ems-num-grid">{number("eVitals.34", "Score")}</div>

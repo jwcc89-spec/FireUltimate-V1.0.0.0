@@ -212,7 +212,8 @@ export const VITAL_CATEGORY_LABELS: Record<VitalCategory, string> = {
 /** Required vital boxes when the department has not chosen its own (EMS Settings > Vitals). */
 export const DEFAULT_REQUIRED_VITALS: VitalCategory[] = ["bp", "pulse", "resp", "scoring", "pain"];
 
-const VITAL_CATEGORY_KEYS: Record<VitalCategory, string[]> = {
+/** Keys that count toward a vital box being filled (used for required dots and the missing list). */
+export const VITAL_CATEGORY_KEYS: Record<VitalCategory, string[]> = {
   bp: ["eVitals.06"],
   pulse: ["eVitals.10"],
   resp: ["eVitals.14"],

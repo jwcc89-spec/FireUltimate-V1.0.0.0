@@ -12183,14 +12183,26 @@ body.neris-ehr-open .page-content {
 
 .ems-weight-row {
   display: flex;
-  gap: 1rem;
+  gap: 0.55rem;
 }
 
 .ems-unit-input {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  flex: 0 1 150px;
+  gap: 0.25rem;
+  flex: 0 1 75px;
+  max-width: 75px;
+}
+
+.ems-unit-input input {
+  min-width: 0;
+  width: 100%;
+}
+
+/* Keep Weight and Height from blending when they sit side by side. */
+.ems-field-half:has(.ems-weight-row) + .ems-field-half:has(.ems-weight-row) {
+  padding-left: 0.85rem;
+  border-left: 1px solid #d8dee8;
 }
 
 .ems-unit-input span {
