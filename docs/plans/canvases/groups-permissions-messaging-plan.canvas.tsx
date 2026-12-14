@@ -129,7 +129,7 @@ const stages: StageDef[] = [
     id: "messaging", name: "Messaging and release",
     summary: "Full group conversations in the Messaging menu, then the staging check list and the production order.",
     steps: [
-      { n: "10", title: "Group conversations", status: "Next",
+      { n: "10", title: "Group conversations", status: "Done",
         problem: "Messaging > View/Create Messages are placeholders.",
         why: "Members need to message a whole group, and everyone sees the replies.",
         fix: "Built Dec 11 (waiting for staging migration + click check). Migration renamed 20261211180000_add_conversations so it sorts after the Dec 9-11 migrations; same approved tables, additive only. A conversation goes to groups OR people (not both): group conversations = live group members + the starter (participant rows are read markers only); people conversations = participant rows. Routes /api/messages/* check page.viewMessages.view / page.createMessage.view in the route; messages.send.group (new key, subadmin) gates picking groups. message.new is live and goes only to conversation members (sender excluded), link /messaging/view-messages?conversation=<id>. Unread badge on View Messages + 'Unread Messages' dashboard widget (add it from the widget list) share one 30 s poll. Original plan: Migration 20261206100000_add_conversations (Conversation, ConversationGroup, ConversationParticipant, ConversationMessage). Group conversations follow live membership. Routes in server/modules/messages.mjs; picking groups needs messages.send.group (default subadmin); anyone can message individual people. Inbox + thread page, New Message dialog, unread counts in the menu and the dashboard Unread Messages widget, 30 s refresh. Each message calls notifyEvent('message.new').",
@@ -137,7 +137,7 @@ const stages: StageDef[] = [
         who: "Agent.",
         agent: "Grok or Sonnet",
         done: "A subadmin starts a Maintenance group conversation, Tim replies, every member sees both." },
-      { n: "11", title: "Release",
+      { n: "11", title: "Release", status: "Next",
         problem: "Five migrations and two vendors must reach production in the right order.",
         why: "A wrong order breaks sign-in pages or texts real members by accident.",
         fix: "Full staging click check. Production order: Neon backup → 5 migrations → env vars with MESSAGING_MODE=log → merge → switch a department to live after one test text. Update data_model.md, system_architecture.md, integrations.md, handoff.",
@@ -429,7 +429,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 10 UI polish pushed; Next = kankakee polish click check</Text>
+        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 10 Done (messaging + UI polish passed on kankakee); Next = Stage 11 Release</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
