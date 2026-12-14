@@ -956,7 +956,7 @@ export const EMS_SECTIONS: EmsSection[] = [
     helper: "Add an assessment for each exam. Quick Ax fills a normal exam in a few taps; open any row to pick findings.",
     groups: [
       { id: "assessmentList", label: "Assessments", icon: "exam", custom: "assessments" },
-      { id: "examTape", label: "Length-Based Tape (Pediatric)", icon: "exam", fields: [{ key: "eExam.02", label: "Length-Based Tape (Pediatric)" }] },
+      { id: "examTape", label: "Length-Based Tape (Pediatric)", icon: "exam", fields: [{ key: "eExam.02", label: "Length-Based Tape (Pediatric)", hint: "Once per chart (NEMSIS eExam.02). Not repeated on each assessment." }] },
     ],
   },
   {
