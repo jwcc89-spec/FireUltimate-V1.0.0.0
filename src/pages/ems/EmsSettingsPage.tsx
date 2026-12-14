@@ -22,11 +22,12 @@ import { ILLINOIS_EMS_SYSTEMS } from "../../ems/illinoisEmsSystems";
 import { DEFAULT_REQUIRED_VITALS, VITAL_CATEGORY_LABELS } from "../../ems/emsClinical";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EmsDemEditor } from "./EmsDemEditor";
+import { QmSettingsPanel } from "./QmSettingsPanel";
 import { facilityImporter, personnelImporter, stationImporter, vehicleImporter } from "../../ems/demImport";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
 
-type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "vitals";
+type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "vitals" | "qm";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "agency", label: "Agency" },
@@ -37,6 +38,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "lists", label: "Pick Lists" },
   { id: "fields", label: "Fields" },
   { id: "vitals", label: "Required Vitals" },
+  { id: "qm", label: "Quality Management" },
 ];
 
 const LIST_NAMES: { key: string; label: string }[] = [
@@ -469,7 +471,7 @@ export function EmsSettingsPage() {
         </div>
         <div className="header-actions">
           {message ? <span className="field-hint">{message}</span> : null}
-          {tab !== "lists" ? (
+          {tab !== "lists" && tab !== "qm" ? (
             <button type="button" className="primary-button compact-button" disabled={!settings || saving || !dirty} onClick={() => void save()}>
               {saving ? "Saving…" : "Save Settings"}
             </button>
@@ -794,6 +796,7 @@ export function EmsSettingsPage() {
           {tab === "lists" ? <PickLists /> : null}
           {tab === "fields" ? <HiddenFields settings={settings} set={set} /> : null}
           {tab === "vitals" ? <RequiredVitals settings={settings} set={set} /> : null}
+          {tab === "qm" ? <QmSettingsPanel /> : null}
         </article>
       )}
     </section>

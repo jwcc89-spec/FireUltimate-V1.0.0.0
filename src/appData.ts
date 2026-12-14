@@ -259,6 +259,14 @@ export const MAIN_MENUS: MainMenu[] = [
         summary: "EMS patient care reports (EHR).",
         isBuilt: true,
       },
+      {
+        label: "Quality Management",
+        path: "/reporting/qm",
+        accessKey: "ems.qm",
+        summary: "Review locked EMS charts, give the crew feedback and send charts back for fixes.",
+        adminOnly: true,
+        isBuilt: true,
+      },
     ],
   },
   {

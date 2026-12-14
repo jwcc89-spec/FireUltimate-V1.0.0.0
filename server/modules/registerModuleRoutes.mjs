@@ -4,9 +4,11 @@
  * Every query must filter on request.tenant.id, and each route needs a line in permissionForRequest.
  */
 import { register as registerChecklists } from "./checklists.mjs";
+import { register as registerCustomFields } from "./customFields.mjs";
 import { register as registerDashboard } from "./dashboard.mjs";
 import { register as registerDisplays } from "./displays.mjs";
 import { register as registerEms } from "./ems.mjs";
+import { register as registerEmsQm } from "./emsQm.mjs";
 import { register as registerGroups } from "./groups.mjs";
 import { register as registerInspections } from "./inspections.mjs";
 import { register as registerMaintenance } from "./maintenance.mjs";
@@ -44,6 +46,8 @@ export function registerModuleRoutes(app, prisma) {
   registerPrePlans(app, prisma);
   registerFireInspections(app, prisma);
   registerEms(app, prisma);
+  registerEmsQm(app, prisma);
+  registerCustomFields(app, prisma);
   registerPersonnel(app, prisma);
   registerGroups(app, prisma);
   registerNotifications(app, prisma);

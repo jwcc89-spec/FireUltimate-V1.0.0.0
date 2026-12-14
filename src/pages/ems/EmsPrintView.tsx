@@ -168,12 +168,15 @@ export function EmsPrintView({
   settings,
   printedAt,
   hiddenKeys,
+  inline = false,
 }: {
   report: EmsReportDetail;
   payload: EmsPayload;
   settings: EmsAgencySettings | null;
   printedAt: string;
   hiddenKeys: ReadonlySet<string>;
+  /** Shown on screen as a page (QM review), not only when printing. */
+  inline?: boolean;
 }) {
   const [patientOf, setPatientOf] = useState<{ index: number; total: number }>({ index: 1, total: 1 });
   useEffect(() => {
@@ -274,7 +277,7 @@ export function EmsPrintView({
   const pageStyle = `@page { margin: 14mm 12mm 16mm; @bottom-left { content: ${cssString(footerLeft)}; font-size: 7.5pt; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 7.5pt; } }`;
 
   return (
-    <div className="ems-print-root" aria-hidden="true">
+    <div className={`ems-print-root${inline ? " inline" : ""}`} aria-hidden={!inline}>
       <style>{`@media print { ${pageStyle} }`}</style>
       <header className="ems-pcr-header">
         <div>
