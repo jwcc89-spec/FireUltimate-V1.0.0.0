@@ -26,10 +26,12 @@ const COMMENT_KEY = "custom.assessmentComments";
 function areaSummaryLines(row: EmsPayload, area: ExamAreaDef): { label: string; text: string; done: boolean }[] {
   const state = areaState(row, area);
   if (state === "notAssessed") {
-    const presets = area.regions.flatMap((region) => region.presets ?? []);
-    if (presets.length) return presets.map((preset) => ({ label: preset.label, text: "Not Assessed", done: false }));
+    // One line per body part when the area has parts; otherwise just "Not Assessed" (do not repeat the area name — that bled into the status).
+    if (area.regions.length === 1 && area.regions[0].presets?.length) {
+      return area.regions[0].presets.map((preset) => ({ label: preset.label, text: "Not Assessed", done: false }));
+    }
     if (area.regions.length > 1) return area.regions.map((region) => ({ label: region.label, text: "Not Assessed", done: false }));
-    return [{ label: area.label, text: "Not Assessed", done: false }];
+    return [{ label: "", text: "Not Assessed", done: false }];
   }
   if (state === "normal") {
     if (area.regions.length === 1 && !area.regions[0].group) {
@@ -147,7 +149,7 @@ function RegionBlock({
   const normal = normalCode(region.key);
   const findingOptions = fieldOptions({ key: region.key }).filter((option) => option.value !== normal);
   const known = new Set(findingOptions.map((option) => option.value));
-  const [drawer, setDrawer] = useState<{ entryId: string } | null>(null);
+  const [drawer, setDrawer] = useState<{ entryId: string; seed?: ExamEntry } | null>(null);
   const write = (next: ExamEntry[]) => patch(setRegionEntries(region, next));
   const isNotAssessed = entries.length === 0;
   const isNormal = regionIsNormal(payload, region);
@@ -164,7 +166,7 @@ function RegionBlock({
     write(isNormal ? [] : locations.map((location) => ({ id: newRowId(), location, findings: [normal] })));
   };
 
-  const openEntry = drawer ? entries.find((entry) => entry.id === drawer.entryId) : null;
+  const openEntry = drawer?.seed ?? (drawer ? entries.find((entry) => entry.id === drawer.entryId) : null);
 
   if (!region.group) {
     const findings = entries[0]?.findings.filter((code) => known.has(code)) ?? [];
@@ -183,7 +185,7 @@ function RegionBlock({
             </button>
           </div>
         </div>
-        <button type="button" className="ems-ax-findings-field" disabled={disabled || isNotAssessed} onClick={() => setDrawer({ entryId: region.id })}>
+        <button type="button" className="ems-ax-findings-field" disabled={disabled} onClick={() => setDrawer({ entryId: region.id })}>
           <span className="ems-ax-findings-label">Findings</span>
           <span className="ems-ax-findings-value">
             {isNotAssessed ? "Not Assessed" : isNormal ? normalButton : findings.map((code) => optionLabel(region.key, code)).join(", ") || "Pick findings"}
@@ -264,6 +266,22 @@ function RegionBlock({
           </div>
         );
       })}
+      {isNotAssessed ? (
+        <button
+          type="button"
+          className="ems-ax-findings-field"
+          disabled={disabled}
+          onClick={() => {
+            const id = newRowId();
+            const location = region.normalLocations?.[0] ?? region.presets?.[0]?.code ?? "";
+            setDrawer({ entryId: id, seed: { id, location, findings: [] } });
+          }}
+        >
+          <span className="ems-ax-findings-label">Findings</span>
+          <span className="ems-ax-findings-value">Not Assessed — tap to pick</span>
+          <Menu size={16} aria-hidden="true" />
+        </button>
+      ) : null}
       {!region.presets ? (
         <button
           type="button"
@@ -281,7 +299,10 @@ function RegionBlock({
           options={findingOptions}
           selected={openEntry.findings.filter((code) => known.has(code))}
           onClose={() => setDrawer(null)}
-          onChange={(next) => write(entries.map((entry) => (entry.id === drawer.entryId ? { ...entry, findings: next } : entry)))}
+          onChange={(next) => {
+            if (drawer.seed) write([{ ...drawer.seed, findings: next }]);
+            else write(entries.map((entry) => (entry.id === drawer.entryId ? { ...entry, findings: next } : entry)));
+          }}
         />
       ) : null}
     </div>
@@ -459,20 +480,25 @@ export function AssessmentsPanel({ context }: { context: EmsFieldContext }) {
               {EXAM_AREAS.map((area) => {
                 const lines = areaSummaryLines(row, area);
                 return (
-                  <div key={area.id} className="ems-ax-summary-area">
-                    <button type="button" className="ems-ax-summary-link" onClick={() => setEditor({ rowId: row.id, areaId: area.id })}>
-                      {area.label}
-                    </button>
+                  <button
+                    key={area.id}
+                    type="button"
+                    className="ems-ax-summary-area"
+                    onClick={() => setEditor({ rowId: row.id, areaId: area.id })}
+                  >
+                    <span className="ems-ax-summary-link">{area.label}</span>
                     <ul>
                       {lines.map((line, lineIndex) => (
                         <li key={`${area.id}-${lineIndex}`} className={line.done ? "done" : "empty"}>
-                          {line.done ? <Check size={14} className="ems-ax-check" aria-hidden="true" /> : null}
-                          <span className="ems-ax-summary-label">{line.label}</span>
+                          <span className="ems-ax-check-slot" aria-hidden="true">
+                            {line.done ? <Check size={14} className="ems-ax-check" /> : null}
+                          </span>
+                          {line.label ? <span className="ems-ax-summary-label">{line.label}</span> : <span className="ems-ax-summary-label" />}
                           <span className="ems-ax-summary-text">{line.text}</span>
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </button>
                 );
               })}
             </div>

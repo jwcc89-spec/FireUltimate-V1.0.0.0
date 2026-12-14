@@ -279,7 +279,7 @@ export function FlowchartBar({ context }: { context: EmsFieldContext }) {
           const Icon = entry.icon;
           return (
             <button key={entry.id} type="button" disabled={context.disabled} onClick={() => setCategory(entry.id)}>
-              <Icon size={20} aria-hidden="true" />
+              <Icon size={24} aria-hidden="true" />
               <span>{entry.label}</span>
             </button>
           );
