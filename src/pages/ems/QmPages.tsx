@@ -1,0 +1,528 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ChevronLeft, ExternalLink, Minus, Plus } from "lucide-react";
+import { emsStatusTone, getEmsSettings, type EmsAgencySettings } from "../../api/ems";
+import {
+  addQmFeedback,
+  addQmNote,
+  addQmReview,
+  addQmReviewerMessage,
+  getQmPeople,
+  getQmReview,
+  getQmReviews,
+  updateQmReview,
+  type QmReviewDetail,
+  type QmReviewRow,
+  type QmReviewType,
+} from "../../api/qm";
+import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
+import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
+import { EmsPrintView } from "./EmsPrintView";
+import { QmFeedbackList, QmMessageThread } from "./EmsQmPanels";
+
+const START_STATUS = "In Progress";
+
+/** Reporting > Quality Management: reviews of locked EMS charts. */
+export function QmListPage() {
+  const navigate = useNavigate();
+  const [rows, setRows] = useState<QmReviewRow[]>([]);
+  const [types, setTypes] = useState<QmReviewType[]>([]);
+  const [mine, setMine] = useState(false);
+  const [typeId, setTypeId] = useState("");
+  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void getQmReviews({ mine, typeId, status })
+      .then((next) => {
+        if (!active) return;
+        setRows(next.reviews);
+        setTypes(next.reviewTypes);
+        setError("");
+      })
+      .catch((loadError) => {
+        if (active) setError(errorText(loadError, "Could not load reviews."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mine, typeId, status]);
+
+  const statusOptions = useMemo(() => {
+    const pool = typeId ? types.filter((type) => type.id === typeId) : types;
+    return [...new Set([START_STATUS, ...pool.flatMap((type) => type.statuses.map((entry) => entry.name))])];
+  }, [types, typeId]);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return rows;
+    return rows.filter((row) =>
+      [String(row.reviewNumber), row.reportNumber, row.incidentNumber, row.unit, row.lockedBy, row.reviewerName].some((value) =>
+        value.toLowerCase().includes(term),
+      ),
+    );
+  }, [rows, search]);
+
+  const columns: ModuleTableColumn<QmReviewRow>[] = [
+    { id: "number", label: "Review #", width: 100, value: (row) => String(row.reviewNumber).padStart(6, "0"), render: (row) => <strong>{row.reviewNumber}</strong> },
+    { id: "type", label: "Type", width: 130, filterType: "select", value: (row) => row.reviewTypeName, render: (row) => row.reviewTypeName },
+    { id: "status", label: "Status", width: 150, filterType: "select", value: (row) => row.status, render: (row) => row.status },
+    { id: "chart", label: "EHR #", width: 110, value: (row) => row.reportNumber, render: (row) => row.reportNumber },
+    {
+      id: "chartStatus",
+      label: "Chart",
+      width: 110,
+      filterType: "select",
+      value: (row) => row.reportStatus,
+      render: (row) => <span className={`tone tone-${emsStatusTone(row.reportStatus)}`}>{row.reportStatus || "—"}</span>,
+    },
+    { id: "incident", label: "Incident #", width: 120, value: (row) => row.incidentNumber, render: (row) => row.incidentNumber || "—" },
+    { id: "date", label: "Date", width: 110, filterType: "date", value: (row) => row.serviceDate, render: (row) => formatDateKey(row.serviceDate) || "—" },
+    { id: "unit", label: "Unit", width: 90, filterType: "select", value: (row) => row.unit, render: (row) => row.unit || "—" },
+    { id: "crew", label: "Locked By", width: 160, value: (row) => row.lockedBy, render: (row) => row.lockedBy || "—" },
+    { id: "reviewer", label: "Reviewer", width: 160, filterType: "select", value: (row) => row.reviewerName, render: (row) => row.reviewerName || "Unassigned" },
+    { id: "rating", label: "Rating", width: 130, filterType: "select", value: (row) => row.rating, render: (row) => row.rating || "—" },
+  ];
+
+  const toolbar = (
+    <>
+      <input
+        type="search"
+        className="maintenance-search"
+        value={search}
+        placeholder="Search review, EHR, incident, unit, crew"
+        aria-label="Search reviews"
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      <button type="button" className={`secondary-button compact-button ${mine ? "department-toggle-active" : ""}`} onClick={() => setMine(true)}>
+        My Reviews
+      </button>
+      <button type="button" className={`secondary-button compact-button ${mine ? "" : "department-toggle-active"}`} onClick={() => setMine(false)}>
+        All
+      </button>
+      <select aria-label="Review type" value={typeId} onChange={(event) => setTypeId(event.target.value)}>
+        <option value="">All types</option>
+        {types.map((type) => (
+          <option key={type.id} value={type.id}>
+            {type.name}
+          </option>
+        ))}
+      </select>
+      <select aria-label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <option value="">All statuses</option>
+        {statusOptions.map((entry) => (
+          <option key={entry} value={entry}>
+            {entry}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+
+  return (
+    <section className="page-section">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title-keep">Quality Management</h1>
+          <p>Reviews of locked EMS charts. A review starts when a chart is locked; add more review types from inside a review.</p>
+        </div>
+      </header>
+      {error ? <p className="field-error">{error}</p> : null}
+      <article className="panel">
+        {loading && rows.length === 0 ? (
+          <p className="field-hint">Loading...</p>
+        ) : (
+          <ModuleTable
+            tableId="ems-qm-reviews"
+            toolbarStart={toolbar}
+            columns={columns}
+            rows={filtered}
+            rowKey={(row) => row.id}
+            onRowClick={(row) => navigate(`/reporting/qm/${encodeURIComponent(row.id)}`)}
+            emptyText={mine ? "No reviews assigned to you. Try All." : "No reviews yet. Reviews start when a chart is locked."}
+            defaultSort={{ id: "number", direction: "desc" }}
+          />
+        )}
+      </article>
+    </section>
+  );
+}
+
+type ReviewTab = "summary" | "pcr" | "messages";
+
+const ZOOMS = [0.75, 0.9, 1, 1.15, 1.3];
+
+/** One QM review: the chart summary and PCR on the left, the reviewer's work on the right. */
+export function QmReviewPage({ reviewId }: { reviewId: string }) {
+  const navigate = useNavigate();
+  const [detail, setDetail] = useState<QmReviewDetail | null>(null);
+  const [settings, setSettings] = useState<EmsAgencySettings | null>(null);
+  const [people, setPeople] = useState<{ userId: string; name: string }[]>([]);
+  const [tab, setTab] = useState<ReviewTab>("summary");
+  const [zoom, setZoom] = useState(2);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [category, setCategory] = useState("");
+  const [feedbackText, setFeedbackText] = useState("");
+  const [noteText, setNoteText] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const next = await getQmReview(reviewId);
+      setDetail(next);
+      setError("");
+    } catch (loadError) {
+      setError(errorText(loadError, "Could not load this review."));
+    } finally {
+      setLoading(false);
+    }
+  }, [reviewId]);
+
+  useEffect(() => {
+    let active = true;
+    void getQmReview(reviewId)
+      .then((next) => {
+        if (active) setDetail(next);
+      })
+      .catch((loadError) => {
+        if (active) setError(errorText(loadError, "Could not load this review."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reviewId]);
+
+  useEffect(() => {
+    void getEmsSettings()
+      .then(setSettings)
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!detail?.canAssign) return;
+    void getQmPeople()
+      .then(setPeople)
+      .catch(() => setPeople([]));
+  }, [detail?.canAssign]);
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await action();
+      await load();
+    } catch (actionError) {
+      setError(errorText(actionError, "Could not save."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading && !detail) return <section className="page-section"><p className="field-hint">Loading review...</p></section>;
+  if (!detail) {
+    return (
+      <section className="page-section">
+        <h1>Can&apos;t open this review</h1>
+        <p className="field-error">{error || "This review does not exist."}</p>
+        <button type="button" className="secondary-button compact-button" onClick={() => navigate("/reporting/qm")}>
+          Back to Quality Management
+        </button>
+      </section>
+    );
+  }
+
+  const { review, summary, report } = detail;
+  const mineNow = review.reviewerUserId !== "" && review.reviewerUserId === detail.viewerUserId;
+
+  const changeStatus = (next: string) => {
+    if (next === review.status) return;
+    const entry = detail.statuses.find((status) => status.name === next);
+    if (entry?.needsFeedback) {
+      if (detail.feedback.length === 0) {
+        setError(`Add at least one feedback item before setting ${next}.`);
+        return;
+      }
+      if (!window.confirm(`${next} sends your feedback to the crew, reopens chart ${report.reportNumber} for them, and alerts them. Continue?`)) return;
+    }
+    void run(() => updateQmReview(review.id, { status: next }));
+  };
+
+  const summaryRows: [string, string][] = [
+    ["Incident #", summary.incidentNumber],
+    ["Date", formatDateKey(summary.serviceDate)],
+    ["Unit", summary.unit],
+    ["Lead provider", summary.leadProvider],
+    ["Locked by", summary.lockedBy],
+    ["Age", [summary.age, summary.ageUnits].filter(Boolean).join(" ")],
+    ["Gender", summary.gender],
+    ["Sex", summary.sex],
+    ["Dispatch complaint", summary.dispatchComplaint],
+    ["CAD call type", summary.cadCallType],
+    ["Chief complaint", summary.chiefComplaint],
+    ["Primary impression", summary.primaryImpression],
+    ["Secondary impressions", summary.secondaryImpressions.join(", ")],
+    ["Unit disposition", summary.unitDisposition],
+    ["Transport disposition", summary.transportDisposition],
+    ["Disposition", summary.dispositionLabel],
+  ];
+
+  return (
+    <section className="page-section qm-review">
+      <header className="page-header">
+        <div>
+          <button type="button" className="link-button" onClick={() => navigate("/reporting/qm")}>
+            <ChevronLeft size={14} aria-hidden="true" /> Quality Management
+          </button>
+          <h1 className="page-title-keep">
+            Review {review.reviewNumber}: {review.reviewTypeName}
+          </h1>
+          <p>
+            EHR {report.reportNumber} · chart{" "}
+            <span className={`tone tone-${emsStatusTone(report.status)}`}>{report.status}</span>
+          </p>
+        </div>
+        <div className="header-actions qm-review-actions">
+          {detail.otherReviews.length > 1 ? (
+            <label>
+              Reviews on this chart
+              <select value={review.id} onChange={(event) => navigate(`/reporting/qm/${encodeURIComponent(event.target.value)}`)}>
+                {detail.otherReviews.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    #{entry.reviewNumber} {entry.reviewTypeName} ({entry.status})
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {detail.addableTypes.length > 0 ? (
+            <label>
+              Add review
+              <select
+                value=""
+                disabled={busy}
+                onChange={(event) => {
+                  const typeId = event.target.value;
+                  if (!typeId) return;
+                  setBusy(true);
+                  void addQmReview(report.id, typeId)
+                    .then((created) => navigate(`/reporting/qm/${encodeURIComponent(created.id)}`))
+                    .catch((addError) => setError(errorText(addError, "Could not add the review.")))
+                    .finally(() => setBusy(false));
+                }}
+              >
+                <option value="">Pick a type</option>
+                {detail.addableTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <label>
+            Status
+            <select value={review.status} disabled={busy} onChange={(event) => changeStatus(event.target.value)}>
+              {detail.statuses.map((status) => (
+                <option key={status.name} value={status.name}>
+                  {status.name}
+                  {status.needsFeedback ? " (sends to crew)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </header>
+      {error ? (
+        <div className="ems-ehr-alert" role="alert">
+          <span>{error}</span>
+          <button type="button" className="secondary-button compact-button" onClick={() => setError("")}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
+      <div className="qm-review-body">
+        <div className="qm-review-main panel">
+          <nav className="qm-tabs" aria-label="Review tabs">
+            {(
+              [
+                ["summary", "Summary"],
+                ["pcr", "PCR"],
+                ["messages", `Messages (${detail.messages.length})`],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" className={`secondary-button compact-button ${tab === id ? "department-toggle-active" : ""}`} onClick={() => setTab(id)}>
+                {label}
+              </button>
+            ))}
+          </nav>
+          {tab === "summary" ? (
+            <dl className="qm-summary">
+              {summaryRows.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          {tab === "pcr" ? (
+            <>
+              <div className="qm-pcr-tools">
+                <button type="button" className="secondary-button compact-button" disabled={zoom <= 0} aria-label="Zoom out" onClick={() => setZoom(zoom - 1)}>
+                  <Minus size={14} aria-hidden="true" />
+                </button>
+                <span>{Math.round(ZOOMS[zoom] * 100)}%</span>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  disabled={zoom >= ZOOMS.length - 1}
+                  aria-label="Zoom in"
+                  onClick={() => setZoom(zoom + 1)}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                </button>
+                <a className="secondary-button compact-button maintenance-icon-button" href={`/reporting/ems/${encodeURIComponent(report.id)}`} target="_blank" rel="noreferrer">
+                  <ExternalLink size={14} aria-hidden="true" /> Open chart in a new tab
+                </a>
+              </div>
+              <div className="qm-pcr-frame">
+                <div style={{ zoom: ZOOMS[zoom] }}>
+                  <EmsPrintView report={report} payload={report.payload} settings={settings} printedAt={new Date().toISOString()} hiddenKeys={new Set()} inline />
+                </div>
+              </div>
+            </>
+          ) : null}
+          {tab === "messages" ? (
+            <>
+              <p className="field-hint">The crew sees these messages on their chart. Internal notes (right) stay with reviewers.</p>
+              <QmMessageThread
+                messages={detail.messages}
+                onSend={async (text) => {
+                  await addQmReviewerMessage(review.id, text);
+                  await load();
+                }}
+              />
+            </>
+          ) : null}
+        </div>
+
+        <aside className="qm-review-side">
+          <article className="panel">
+            <h2>Reviewer</h2>
+            <p>{review.reviewerName || "Unassigned"}</p>
+            <div className="header-actions">
+              {!mineNow ? (
+                <button type="button" className="primary-button compact-button" disabled={busy} onClick={() => void run(() => updateQmReview(review.id, { reviewerUserId: "me" }))}>
+                  Claim
+                </button>
+              ) : null}
+              {review.reviewerUserId && (mineNow || detail.canAssign) ? (
+                <button type="button" className="secondary-button compact-button" disabled={busy} onClick={() => void run(() => updateQmReview(review.id, { reviewerUserId: "" }))}>
+                  Unassign
+                </button>
+              ) : null}
+            </div>
+            {detail.canAssign ? (
+              <label>
+                Assign to
+                <select
+                  value={review.reviewerUserId}
+                  disabled={busy}
+                  onChange={(event) => void run(() => updateQmReview(review.id, { reviewerUserId: event.target.value }))}
+                >
+                  <option value="">Unassigned</option>
+                  {people.map((person) => (
+                    <option key={person.userId} value={person.userId}>
+                      {person.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <label>
+              Rating
+              <select value={review.rating} disabled={busy} onChange={(event) => void run(() => updateQmReview(review.id, { rating: event.target.value }))}>
+                <option value="">No rating</option>
+                {detail.ratings.map((rating) => (
+                  <option key={rating} value={rating}>
+                    {rating}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </article>
+
+          <article className="panel">
+            <h2>Feedback for the crew</h2>
+            <QmFeedbackList feedback={detail.feedback} empty="No feedback yet." />
+            <label>
+              Category
+              <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                <option value="">Pick a category</option>
+                {detail.feedbackCategories.map((entry) => (
+                  <option key={entry} value={entry}>
+                    {entry}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <textarea rows={3} value={feedbackText} placeholder="What needs fixing or what went well" onChange={(event) => setFeedbackText(event.target.value)} />
+            <button
+              type="button"
+              className="secondary-button compact-button"
+              disabled={busy || !feedbackText.trim()}
+              onClick={() =>
+                void run(async () => {
+                  await addQmFeedback(review.id, category, feedbackText.trim());
+                  setFeedbackText("");
+                })
+              }
+            >
+              Add Feedback
+            </button>
+            <p className="field-hint">Feedback goes to the crew when you pick a status marked &quot;sends to crew&quot;.</p>
+          </article>
+
+          <article className="panel">
+            <h2>Internal notes</h2>
+            {detail.notes.length === 0 ? <p className="field-hint">Reviewers only. The crew never sees notes.</p> : null}
+            <ul className="qm-feedback-list">
+              {detail.notes.map((note) => (
+                <li key={note.id}>
+                  <p>{note.text}</p>
+                  <small>
+                    {note.createdBy} · {formatTimestamp24(note.createdAt)}
+                  </small>
+                </li>
+              ))}
+            </ul>
+            <textarea rows={2} value={noteText} placeholder="Note for other reviewers" onChange={(event) => setNoteText(event.target.value)} />
+            <button
+              type="button"
+              className="secondary-button compact-button"
+              disabled={busy || !noteText.trim()}
+              onClick={() =>
+                void run(async () => {
+                  await addQmNote(review.id, noteText.trim());
+                  setNoteText("");
+                })
+              }
+            >
+              Add Note
+            </button>
+          </article>
+        </aside>
+      </div>
+    </section>
+  );
+}
