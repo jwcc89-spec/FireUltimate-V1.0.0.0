@@ -57,10 +57,62 @@ This document describes how FireUltimate connects to **external systems**. It is
 
 | Status | Notes |
 |--------|--------|
-| **Planned; not implemented** | No NEMSIS integration yet. Do not add NEMSIS API calls, tables, or UI that depend on NEMSIS until it is approved and documented here. |
+| **Demo build in progress; not certified** | FireUltimate has its own EHR (patient care report) under Reporting > EMS, built for Kankakee FD. Fields are stored under NEMSIS 3.5.1 element IDs. A **draft** NEMSIS XML download exists (`GET /api/ems/reports/:id/nemsis.xml`, "NEMSIS XML" button in the chart, built 2026-11-29); it is **not** validated against the XSD or Illinois Schematron, and there is no IDPH submission. |
 
-**Do this now:** Omit NEMSIS from implementation unless explicitly asked.  
-**Do this later:** When NEMSIS is added, update this section and `docs/incident-lifecycle.md`.
+- **Plan:** [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md). Sources and the Illinois field list: `docs/ems/`.
+- **Who collects the data:** IDPH Prehospital Data Program (77 Ill. Adm. Code 515.350), NEMSIS 3.5.1 only since 2026-09-01, EMS and DEM datasets, at least monthly.
+- **Approval path (later):** NEMSIS TAC "Collect Data" compliance, then IDPH validation against the Illinois Schematron, then IDPH submission credentials.
+- **Code:** `server/modules/ems.mjs` (tables `EmsReport`, `EmsReportChange`, `EmsListItem`, `EmsAgencySettings`, `EmsAccessLog` (who opened or exported a chart), `EmsSubmission` (state submission history, used from Stage 8.2)), `src/pages/ems/`, `src/ems/`.
+
+**Do this now:** Demo only, made-up patients only. Do not add calls to NEMSIS or IDPH services.  
+**Do this later:** The export, validation and submission steps in the plan's "Later" list; HIPAA work before any real patient data. Update this section and `docs/incident-lifecycle.md` then.
+
+---
+
+## Email and text messaging (alerts and group messages)
+
+| Status | Notes |
+|--------|--------|
+| **Planned; not implemented** | Nothing in the app sends email or text messages yet. The only email path today is **inbound** CAD email (Cloudflare Worker to `POST /api/cad/inbound-email`). |
+
+- **Plan:** [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx) (Stages 7–8 and 10). Decided 2026-11-30.
+- **Email provider:** Resend. Sends from the `fireultimate.app` domain (SPF and DKIM records in Cloudflare DNS). Called with `fetch` (`POST https://api.resend.com/emails`); no npm package.
+- **Text provider:** Twilio, one account owned by Fire Ultimate.
+  - US carriers require A2P 10DLC registration: one brand (Fire Ultimate) and one "Account notifications" campaign.
+  - One Messaging Service with Advanced Opt-Out on, so STOP replies are handled by Twilio.
+  - **One phone number per department.** The number and a monthly text limit per department are set by Fire Ultimate through a platform admin-key route.
+  - **2026-12-11:** A2P 10DLC campaign is **approved** and the messaging number shows **Registered** in Twilio. Carrier side is ready; the app still does not send texts until messaging Stage 8+ ships (PRIORITY **F7**).
+- **Secrets:** environment variables only (`.env.server` locally, Render on staging and production). Never in the frontend and never in `DepartmentDetails.payloadJson`. Names: `MESSAGING_MODE`, `RESEND_API_KEY`, `NOTIFY_EMAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` (listed in `.env.server.example`).
+- **Safety switch:** `MESSAGING_MODE=log` records each email or text in the outbox table and the server log without sending it. Staging stays in `log` until the operator tests with one phone.
+- **Consent:** members choose email and text per alert in Settings > Notifications. Text needs a confirmed phone (a 6-digit code). Texts are a convenience, not a replacement for dispatch paging.
+- **Later:** Twilio delivery and inbound webhooks. They need new public routes, which is an auth change that needs approval.
+
+**Do this now:** Twilio A2P and number registration are done. Continue messaging plan Stages without inventing send code until Stage 8 is named.  
+**Do this later:** Update this section to "Integrated" when Stage 8 ships, and add the outbox worker to `docs/system_architecture.md`.
+
+---
+
+## ESO (research only — not an integration)
+
+| Status | Notes |
+|--------|--------|
+| **Parked / research** | ESO EHR features (agency forms, auto-generated narratives) noted 2026-12-11 for competitive / product research. Not a Fire Ultimate connector. PRIORITY **F9**. Compare later to Narrative Builder (N14). |
+
+**Links (operator, 2026-12-11):** [Agency forms intro](https://www.eso.com/introducing-agency-forms-for-eso-ehr/), [ESO EHR other videos / help](https://www.esosuite.net/fileserver/api/public/TrainingMaterials/AllHelpSets/Content/ESO_MoreResourcesTab/Content/MoreResourcesTab/EHR/EHR_OtherVideos.htm).
+
+**Do this now:** Leave parked. Do not add ESO APIs, tables, or UI.  
+**Do this later:** If scheduled, start with a short research note, then an approved plan.
+
+---
+
+## PSTRAX (research only — future integration)
+
+| Status | Notes |
+|--------|--------|
+| **Parked / research** | Local departments use **PSTRAX**. No demo seen yet; how it works (API, export, equipment/training data, auth) is unknown. Parked 2026-12-11 as a future integration and selling point. PRIORITY **F10**. |
+
+**Do this now:** Leave parked. Gather vendor docs and a demo before any plan or code.  
+**Do this later:** When scheduled, add a discovery plan, then update this section before any schema or routes.
 
 ---
 
@@ -71,7 +123,10 @@ This document describes how FireUltimate connects to **external systems**. It is
 | CAD | No | — |
 | NERIS | Yes | `server/neris-proxy.mjs`, `Tenant.nerisEntityId`, `POST /api/neris/export` |
 | Fire Recovery USA | In progress / planned | [procedures/FIRE_RECOVERY_USA_API_REFERENCE.md](procedures/FIRE_RECOVERY_USA_API_REFERENCE.md) |
-| NEMSIS | No (planned) | — |
+| NEMSIS | Demo EHR; draft XML download only (not validated); no submission | [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md), `server/modules/ems.mjs` |
+| Resend (email) and Twilio (text) | No (planned; A2P campaign approved, number Registered 2026-12-11) | [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx), PRIORITY F7 |
+| ESO | No (parked research) | PRIORITY F9; repair-plan Parked & future |
+| PSTRAX | No (parked research; future integration) | PRIORITY F10; repair-plan Parked & future |
 
 ---
 

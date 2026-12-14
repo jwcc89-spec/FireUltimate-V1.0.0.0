@@ -13,7 +13,8 @@ export type NerisSectionId =
   | "riskReduction"
   | "medical"
   | "rescuesCasualties"
-  | "attachments";
+  | "attachments"
+  | "admin";
 
 export type NerisFieldInputKind =
   | "text"
@@ -189,6 +190,11 @@ export const NERIS_FORM_SECTIONS: NerisSectionConfig[] = [
     id: "attachments",
     label: "Attachments",
     helper: "Attach CAD notes, photos, diagrams, and supporting files.",
+  },
+  {
+    id: "admin",
+    label: "Admin",
+    helper: "Change history, compare tools, and required-field reference for admins.",
   },
 ];
 
@@ -1328,6 +1334,26 @@ export function toNerisStateCode(value: string): string {
   const stateZip = raw.match(/^([A-Z]{2})\s+\d{5}(?:-\d{4})?$/);
   if (stateZip && codes.has(stateZip[1])) return stateZip[1];
   return "";
+}
+
+/**
+ * US states and territories only (for address peeling).
+ * NERIS also lists international codes such as ST; those must not be taken from
+ * street suffixes like "Main St".
+ */
+const US_ADDRESS_STATE_CODES = new Set([
+  ...Object.values(NERIS_STATE_NAMES),
+  "DC",
+  "PR",
+  "GU",
+  "VI",
+  "AS",
+  "MP",
+]);
+
+export function toUsAddressStateCode(value: string): string {
+  const code = toNerisStateCode(value);
+  return code && US_ADDRESS_STATE_CODES.has(code) ? code : "";
 }
 
 const NERIS_SECTION_NOTE_IDS: NerisSectionId[] = [
@@ -2681,7 +2707,7 @@ function normalizeNerisTime(receivedAt: string | undefined): string {
     return "00:00:00";
   }
   const s = receivedAt.trim();
-  const iso = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})$/);
+  const iso = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})$/);
   if (iso) {
     return iso[2];
   }
@@ -2693,7 +2719,7 @@ function normalizeNerisTime(receivedAt: string | undefined): string {
 }
 
 function incidentOnsetDateFromReceivedAt(receivedAt: string | undefined): string {
-  const iso = receivedAt?.trim().match(/^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}$/);
+  const iso = receivedAt?.trim().match(/^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}:\d{2}$/);
   if (iso) {
     return iso[1];
   }
@@ -2706,7 +2732,7 @@ function toDateTimeLocal(value: string | undefined, fallback: string): string {
     return fallback;
   }
   const s = value.trim();
-  const full = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})$/);
+  const full = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})$/);
   if (full) {
     return `${full[1]}T${full[2]}`;
   }
@@ -2764,6 +2790,37 @@ function inferLocationStateAndCountry(address: string | undefined): {
   };
 }
 
+const CALL_TIME_KEYS = [
+  "incident_time_call_create",
+  "incident_time_call_answered",
+  "incident_time_call_arrival",
+] as const;
+
+/**
+ * Drafts created before CAD "YYYY-MM-DD HH:MM:SS" times were readable were seeded with a
+ * made-up 15:30:13 on the day the report was opened. Swap those for the CAD time.
+ */
+export function repairFallbackCallTimes(
+  values: NerisFormValues,
+  defaults: NerisFormValues,
+): NerisFormValues {
+  let repaired = false;
+  const next: NerisFormValues = { ...values };
+  for (const key of CALL_TIME_KEYS) {
+    const current = String(values[key] ?? "");
+    const seeded = String(defaults[key] ?? "");
+    if (/T15:30:13$/.test(current) && seeded && seeded !== current) {
+      next[key] = seeded;
+      repaired = true;
+    }
+  }
+  if (repaired && String(values.incident_onset_time ?? "") === "00:00:00") {
+    next.incident_onset_date = defaults.incident_onset_date;
+    next.incident_onset_time = defaults.incident_onset_time;
+  }
+  return repaired ? next : values;
+}
+
 export function createDefaultNerisFormValues({
   callNumber,
   incidentInternalId,
@@ -2774,7 +2831,7 @@ export function createDefaultNerisFormValues({
 }: CreateNerisDefaultsInput): NerisFormValues {
   const onsetDate = incidentOnsetDateFromReceivedAt(receivedAt);
   const onsetTime = normalizeNerisTime(receivedAt);
-  const dispatchDateTime = toDateTimeLocal(receivedAt, `${onsetDate}T15:30:13`);
+  const dispatchDateTime = toDateTimeLocal(receivedAt, "");
   const { locationState, locationCountry } = inferLocationStateAndCountry(address);
 
   return {

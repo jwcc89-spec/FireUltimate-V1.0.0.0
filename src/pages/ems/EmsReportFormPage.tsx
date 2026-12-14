@@ -1,0 +1,907 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Activity,
+  Ambulance,
+  BriefcaseBusiness,
+  Building2,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  CreditCard,
+  Brain,
+  Baby,
+  Car,
+  ChevronDown,
+  FileCode,
+  FileText,
+  Flame,
+  Gauge,
+  HardHat,
+  HeartCrack,
+  HeartPulse,
+  History,
+  Hospital,
+  Hourglass,
+  House,
+  ListOrdered,
+  LoaderCircle,
+  MapPin,
+  MessageSquare,
+  NotebookPen,
+  PenLine,
+  Pill,
+  Printer,
+  Radio,
+  Package,
+  Receipt,
+  ShieldAlert,
+  ShieldCheck,
+  Siren,
+  Stethoscope,
+  Syringe,
+  Thermometer,
+  ThermometerSun,
+  TrendingUp,
+  TriangleAlert,
+  User,
+  Users,
+  Wind,
+  Workflow,
+  type LucideProps,
+} from "lucide-react";
+import {
+  deleteEmsReport,
+  downloadNemsisXml,
+  emsStatusTone,
+  getEmsLists,
+  getEmsReport,
+  getEmsReportAccess,
+  getEmsReportHistory,
+  getEmsSettings,
+  changeEmsReportStatus,
+  patientName,
+  saveEmsReportOnLeave,
+  updateEmsReport,
+  type EmsAccessEntry,
+  type EmsAgencySettings,
+  type EmsChange,
+  type EmsLists,
+  type EmsPayload,
+  type EmsReportDetail,
+  type EmsStatusAction,
+} from "../../api/ems";
+import {
+  asText,
+  EMS_SECTIONS,
+  fieldApplies,
+  fieldLabel,
+  isStateRequired,
+  isUnableToObtain,
+  migrateFlatRows,
+  asList,
+  rowsOf,
+  summaryFromPayload,
+  UTO_KEY,
+  type EmsFieldDef,
+  type EmsGroup,
+  type EmsGroupIcon,
+  type EmsSection,
+} from "../../ems/emsForm";
+import { NEMSIS_ELEMENTS } from "../../ems/nemsisElements.generated";
+import { hasValue, missingRequired } from "../../ems/emsClinical";
+import { useModuleLookups } from "../../moduleLookups";
+import { useMyPermissions } from "../../useMyPermissions";
+import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
+import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
+import { CrewTable, EmsField, HomeMedsTable, type EmsFieldContext } from "./EmsFields";
+import { EmsDemoBanner, IncidentPicker } from "./EmsReportsPage";
+import { CopySceneAddress, FireIncidentCard, MileageSummary, PatientLookupCard, TimesSummary } from "./EmsSummaries";
+import { CincinnatiPanel, ExamRegion, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
+import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
+import { SepsisPanel, SuppliesPanel } from "./EmsForms";
+import { RowGroupEditor } from "./EmsRowGroups";
+import { CommentsPanel, EmsPrintView, MissingPanel, NemsisCheckPanel, PrintPanel, StatusPanel } from "./EmsReview";
+import { SignaturesPanel } from "./EmsSignatures";
+
+type Icon = ComponentType<LucideProps>;
+
+const SECTION_ICONS: Record<string, Icon> = {
+  incident: Ambulance,
+  patient: User,
+  vitals: HeartPulse,
+  flowchart: Workflow,
+  assessments: Stethoscope,
+  narrative: FileText,
+  forms: ClipboardList,
+  outcome: Hospital,
+  billing: Receipt,
+  signatures: PenLine,
+  review: ShieldCheck,
+};
+
+const GROUP_ICONS: Record<EmsGroupIcon, Icon> = {
+  response: Siren,
+  dispatch: Radio,
+  scene: MapPin,
+  crew: Users,
+  disposition: ClipboardCheck,
+  destination: Hospital,
+  times: Clock,
+  delays: Hourglass,
+  mileage: Gauge,
+  fire: Flame,
+  patient: User,
+  contact: House,
+  history: History,
+  allergies: TriangleAlert,
+  medications: Pill,
+  vitals: HeartPulse,
+  trend: TrendingUp,
+  medication: Syringe,
+  procedure: Activity,
+  airway: Wind,
+  timeline: ListOrdered,
+  exam: Stethoscope,
+  complaint: MessageSquare,
+  impression: Brain,
+  symptoms: ThermometerSun,
+  injury: TriangleAlert,
+  protocol: ClipboardList,
+  narrative: NotebookPen,
+  arrest: HeartCrack,
+  stroke: Brain,
+  safety: HardHat,
+  payment: CreditCard,
+  insurance: Building2,
+  family: Users,
+  employer: BriefcaseBusiness,
+  checklist: ClipboardCheck,
+  signature: PenLine,
+  status: ShieldCheck,
+  comments: MessageSquare,
+  print: Printer,
+  vehicle: Car,
+  ob: Baby,
+  outbreak: ShieldAlert,
+  sepsis: Thermometer,
+  supplies: Package,
+};
+
+/** Autosave waits this long after the last keystroke. */
+const AUTOSAVE_DELAY_MS = 1500;
+
+type SaveState = "saved" | "pending" | "saving" | "error" | "conflict";
+
+/** Illinois-required fields that apply in a group, and how many have a value. */
+function groupProgress(group: EmsGroup, payload: EmsPayload): { filled: number; total: number } {
+  if (isUnableToObtain(payload, group)) return { filled: 0, total: 0 };
+  let filled = 0;
+  let total = 0;
+  const rowsKey = group.table === "crew" ? "eCrew.CrewGroup" : group.requiredRowsKey;
+  if (rowsKey) {
+    total += 1;
+    if (rowsOf(payload, rowsKey).length > 0) filled += 1;
+  }
+  for (const field of group.fields ?? []) {
+    if (!isStateRequired(field.key) || !fieldApplies(group, field, payload)) continue;
+    total += 1;
+    if (hasValue(payload, field.key)) filled += 1;
+  }
+  return { filled, total };
+}
+
+function sectionProgress(section: EmsSection, payload: EmsPayload): { filled: number; total: number } {
+  return section.groups.reduce(
+    (sum, group) => {
+      const counts = groupProgress(group, payload);
+      return { filled: sum.filled + counts.filled, total: sum.total + counts.total };
+    },
+    { filled: 0, total: 0 },
+  );
+}
+
+function historyLabel(fieldName: string): string {
+  if (fieldName === "eCrew.CrewGroup") return "Crew";
+  if (fieldName === "eHistory.CurrentMedsGroup") return "Current Medications";
+  if (fieldName.startsWith("custom.")) return fieldName.replace("custom.", "");
+  const element = NEMSIS_ELEMENTS[fieldName];
+  return element ? fieldLabel({ key: fieldName }) : fieldName;
+}
+
+const groupDomId = (groupId: string) => `ems-group-${groupId}`;
+
+/** Fields the department hid in EMS Settings. Illinois-required fields always show. */
+function shownFields(group: EmsGroup, hidden: Set<string>): EmsFieldDef[] {
+  return (group.fields ?? []).filter((field) => !hidden.has(field.key) || isStateRequired(field.key));
+}
+
+/** One EHR in a full-screen chart: tabs across the top, the tab's sub-sections pinned on the left, autosave. */
+export function EmsReportFormPage({ reportId }: { reportId: string }) {
+  const navigate = useNavigate();
+  const lookups = useModuleLookups();
+  const grants = useMyPermissions();
+  const [report, setReport] = useState<EmsReportDetail | null>(null);
+  const [payload, setPayload] = useState<EmsPayload>({});
+  const [lists, setLists] = useState<EmsLists>({});
+  const [settings, setSettings] = useState<EmsAgencySettings | null>(null);
+  const [history, setHistory] = useState<EmsChange[]>([]);
+  const [access, setAccess] = useState<EmsAccessEntry[] | null>(null);
+  const [sectionId, setSectionId] = useState(EMS_SECTIONS[0].id);
+  const [activeGroupId, setActiveGroupId] = useState(EMS_SECTIONS[0].groups[0]?.id ?? "");
+  const [loading, setLoading] = useState(true);
+  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [error, setError] = useState("");
+  const [linking, setLinking] = useState(false);
+  const [commentsKey, setCommentsKey] = useState("");
+  const [openedGroups, setOpenedGroups] = useState<Set<string>>(() => new Set());
+  const [exporting, setExporting] = useState(false);
+
+  const payloadRef = useRef<EmsPayload>({});
+  const reportRef = useRef<EmsReportDetail | null>(null);
+  const versionRef = useRef(0);
+  const savedVersionRef = useRef(0);
+  const savingRef = useRef(false);
+
+  const loadHistory = useCallback(() => {
+    void getEmsReportHistory(reportId)
+      .then(setHistory)
+      .catch(() => setHistory([]));
+  }, [reportId]);
+
+  useEffect(() => {
+    document.body.classList.add("ems-ehr-open");
+    return () => document.body.classList.remove("ems-ehr-open");
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void getEmsReport(reportId)
+      .then((detail) => {
+        if (!active) return;
+        reportRef.current = detail;
+        payloadRef.current = migrateFlatRows(detail.payload ?? {});
+        versionRef.current = 0;
+        savedVersionRef.current = 0;
+        setReport(detail);
+        setPayload(payloadRef.current);
+        setSaveState("saved");
+      })
+      .catch((loadError) => {
+        if (active) setError(errorText(loadError, "Could not load this EHR."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    void getEmsLists()
+      .then((next) => {
+        if (active) setLists(next);
+      })
+      .catch(() => undefined);
+    void getEmsSettings()
+      .then((next) => {
+        if (active) setSettings(next);
+      })
+      .catch(() => undefined);
+    loadHistory();
+    return () => {
+      active = false;
+    };
+  }, [reportId, loadHistory]);
+
+  const locked = report?.status === "Locked";
+  const canEdit = Boolean(report) && !locked && grants?.["ems.write"] !== false;
+  const canDelete = grants?.["ems.review"] === true;
+  const canReview = grants?.["ems.review"] === true;
+
+  const patch = useCallback((changes: EmsPayload) => {
+    const next = { ...payloadRef.current, ...changes };
+    payloadRef.current = next;
+    versionRef.current += 1;
+    setPayload(next);
+    setSaveState((previous) => (previous === "conflict" ? previous : "pending"));
+  }, []);
+
+  const flush = useCallback(async (): Promise<boolean> => {
+    const current = reportRef.current;
+    if (!current) return false;
+    if (versionRef.current === savedVersionRef.current) return true;
+    if (savingRef.current) return false;
+    savingRef.current = true;
+    const version = versionRef.current;
+    const body = payloadRef.current;
+    setSaveState("saving");
+    try {
+      const saved = await updateEmsReport(current.id, {
+        payload: body,
+        summary: summaryFromPayload(body),
+        expectedUpdatedAt: current.updatedAt,
+      });
+      reportRef.current = saved;
+      savedVersionRef.current = version;
+      setReport(saved);
+      setError("");
+      setSaveState(versionRef.current === version ? "saved" : "pending");
+      return versionRef.current === version;
+    } catch (saveError) {
+      const message = errorText(saveError, "Could not save this EHR.");
+      setError(message);
+      setSaveState(message.includes("after you opened it") ? "conflict" : "error");
+      return false;
+    } finally {
+      savingRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (saveState !== "pending" || !canEdit) return;
+    const timer = window.setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [payload, saveState, canEdit, flush]);
+
+  useEffect(() => {
+    const unsaved = () => versionRef.current !== savedVersionRef.current && reportRef.current;
+    const saveOnLeave = () => {
+      const current = reportRef.current;
+      if (!current || !unsaved()) return;
+      saveEmsReportOnLeave(current.id, {
+        payload: payloadRef.current,
+        summary: summaryFromPayload(payloadRef.current),
+        expectedUpdatedAt: current.updatedAt,
+      });
+      savedVersionRef.current = versionRef.current;
+    };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!unsaved()) return;
+      saveOnLeave();
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      saveOnLeave();
+    };
+  }, []);
+
+  const sectionIndex = EMS_SECTIONS.findIndex((section) => section.id === sectionId);
+  const section = EMS_SECTIONS[sectionIndex] ?? EMS_SECTIONS[0];
+
+  useEffect(() => {
+    const targets = section.groups
+      .map((group) => document.getElementById(groupDomId(group.id)))
+      .filter((element): element is HTMLElement => Boolean(element));
+    if (targets.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActiveGroupId(visible[0].target.id.replace("ems-group-", ""));
+      },
+      { rootMargin: "-130px 0px -55% 0px" },
+    );
+    targets.forEach((target) => observer.observe(target));
+    return () => observer.disconnect();
+  }, [section, loading]);
+
+  const context: EmsFieldContext = { payload, disabled: !canEdit, lookups, lists, settings, patch };
+  const missing = useMemo(() => missingRequired(payload), [payload]);
+  const hidden = useMemo(() => new Set(settings?.hiddenFields ?? []), [settings]);
+  const missingBySection = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of missing) counts[item.sectionId] = (counts[item.sectionId] ?? 0) + 1;
+    return counts;
+  }, [missing]);
+  const isFolded = (group: EmsGroup) => Boolean(group.collapsed) && !openedGroups.has(group.id);
+  const toggleFolded = (group: EmsGroup) =>
+    setOpenedGroups((current) => {
+      const next = new Set(current);
+      if (isFolded(group)) next.add(group.id);
+      else next.delete(group.id);
+      return next;
+    });
+  const toggleUto = (group: EmsGroup) => {
+    const current = asList(payload[UTO_KEY]);
+    patch({ [UTO_KEY]: current.includes(group.id) ? current.filter((id) => id !== group.id) : [...current, group.id] });
+  };
+  const exportXml = async () => {
+    const current = reportRef.current;
+    if (!current) return;
+    setExporting(true);
+    try {
+      if (await saveFirst()) await downloadNemsisXml(current.id, current.reportNumber);
+    } catch (exportError) {
+      setError(errorText(exportError, "Could not build the NEMSIS file."));
+    } finally {
+      setExporting(false);
+    }
+  };
+  const progress = useMemo(
+    () => Object.fromEntries(EMS_SECTIONS.map((entry) => [entry.id, sectionProgress(entry, payload)])),
+    [payload],
+  );
+
+  const openSection = (id: string) => {
+    const next = EMS_SECTIONS.find((entry) => entry.id === id);
+    if (!next) return;
+    void flush();
+    setSectionId(next.id);
+    setActiveGroupId(next.groups[0]?.id ?? "");
+    window.scrollTo({ top: 0 });
+  };
+
+  const jumpToGroup = (groupId: string) => {
+    setActiveGroupId(groupId);
+    setOpenedGroups((current) => (current.has(groupId) ? current : new Set(current).add(groupId)));
+    document.getElementById(groupDomId(groupId))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const jumpTo = (nextSectionId: string, groupId: string) => {
+    if (nextSectionId !== section.id) openSection(nextSectionId);
+    window.setTimeout(() => jumpToGroup(groupId), 60);
+  };
+
+  const saveFirst = async (): Promise<boolean> => {
+    while (savingRef.current) await new Promise((resolve) => window.setTimeout(resolve, 100));
+    return flush();
+  };
+
+  const changeStatus = async (action: EmsStatusAction, note: string): Promise<boolean> => {
+    const current = reportRef.current;
+    if (!current || !(await saveFirst())) return false;
+    try {
+      const saved = await changeEmsReportStatus(current.id, action, note);
+      reportRef.current = saved;
+      setReport(saved);
+      setCommentsKey(`${saved.updatedAt}-${action}`);
+      setError("");
+      loadHistory();
+      return true;
+    } catch (statusError) {
+      setError(errorText(statusError, "Could not change the status."));
+      return false;
+    }
+  };
+
+  const renumber = async (reportNumber: string): Promise<boolean> => {
+    const current = reportRef.current;
+    if (!current || !(await saveFirst())) return false;
+    try {
+      const saved = await updateEmsReport(current.id, { reportNumber, expectedUpdatedAt: reportRef.current?.updatedAt });
+      reportRef.current = saved;
+      setReport(saved);
+      setError("");
+      loadHistory();
+      return true;
+    } catch (numberError) {
+      setError(errorText(numberError, "Could not change the report number."));
+      return false;
+    }
+  };
+
+  const printChart = () => {
+    const done = () => {
+      document.body.classList.remove("printing-ems");
+      window.removeEventListener("afterprint", done);
+    };
+    document.body.classList.add("printing-ems");
+    window.addEventListener("afterprint", done);
+    window.print();
+  };
+
+  const close = async () => {
+    while (savingRef.current) await new Promise((resolve) => window.setTimeout(resolve, 100));
+    if (versionRef.current !== savedVersionRef.current && saveState !== "conflict") {
+      const ok = await flush();
+      if (!ok && !window.confirm("The latest changes could not be saved. Leave anyway?")) return;
+    } else if (saveState === "conflict" && !window.confirm("The latest changes are not saved. Leave anyway?")) {
+      return;
+    }
+    savedVersionRef.current = versionRef.current;
+    navigate("/reporting/ems");
+  };
+
+  const linkIncident = async (incidentId: string) => {
+    if (!report) return;
+    while (savingRef.current) await new Promise((resolve) => window.setTimeout(resolve, 100));
+    if (!(await flush())) return;
+    try {
+      const saved = await updateEmsReport(report.id, { incidentId });
+      reportRef.current = saved;
+      payloadRef.current = migrateFlatRows(saved.payload ?? {});
+      setReport(saved);
+      setPayload(payloadRef.current);
+      setLinking(false);
+      loadHistory();
+    } catch (linkError) {
+      setError(errorText(linkError, "Could not link the incident."));
+    }
+  };
+
+  const remove = async () => {
+    if (!report || !window.confirm(`Delete EHR ${report.reportNumber}? It will be hidden from the list.`)) return;
+    try {
+      await deleteEmsReport(report.id);
+      savedVersionRef.current = versionRef.current;
+      navigate("/reporting/ems");
+    } catch (deleteError) {
+      setError(errorText(deleteError, "Could not delete this EHR."));
+    }
+  };
+
+  if (loading) {
+    return (
+      <section className="ems-ehr">
+        <p className="field-hint ems-ehr-loading">Loading EHR...</p>
+      </section>
+    );
+  }
+
+  if (!report) {
+    return (
+      <section className="ems-ehr">
+        <div className="ems-ehr-missing">
+          <h1>EHR not found</h1>
+          <p>{error || "This EHR does not exist or was deleted."}</p>
+          <button type="button" className="secondary-button compact-button" onClick={() => navigate("/reporting/ems")}>
+            Back to EMS Reports
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const name = patientName({ patientFirstName: asText(payload["ePatient.03"]), patientLastName: asText(payload["ePatient.02"]) });
+  const unit = asText(payload["eResponse.13"]);
+  const age = asText(payload["ePatient.15"]);
+
+  return (
+    <section className="ems-ehr">
+      <header className="ems-ehr-header">
+        <div className="ems-ehr-topline">
+          <button type="button" className="ems-ehr-back" onClick={() => void close()}>
+            <ChevronLeft size={18} aria-hidden="true" /> EMS Reports
+          </button>
+          <div className="ems-ehr-identity">
+            <h1>{name || "Unnamed Patient"}</h1>
+            <span>
+              EHR {report.reportNumber}
+              {unit ? ` · ${unit}` : ""}
+              {age ? ` · ${age} ${asText(payload["ePatient.16"]) === "2516009" ? "yrs" : ""}`.trimEnd() : ""}
+              {report.serviceDate ? ` · ${formatDateKey(report.serviceDate)}` : ""}
+            </span>
+          </div>
+          <span className={`neris-status-pill tone tone-${emsStatusTone(report.status)}`}>{report.status}</span>
+          <SaveIndicator state={saveState} savedAt={report.updatedAt} onRetry={() => void flush()} />
+          <div className="ems-ehr-actions">
+            {canEdit ? (
+              <button type="button" className="secondary-button compact-button" onClick={() => setLinking(true)}>
+                {report.incidentId ? "Change Incident" : "Link Incident"}
+              </button>
+            ) : null}
+            <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={exporting} onClick={() => void exportXml()}>
+              <FileCode size={14} aria-hidden="true" /> {exporting ? "Building…" : "NEMSIS XML"}
+            </button>
+            {canDelete ? (
+              <button type="button" className="secondary-button compact-button" onClick={() => void remove()}>
+                Delete
+              </button>
+            ) : null}
+            <button type="button" className="primary-button compact-button" onClick={() => void close()}>
+              Close
+            </button>
+          </div>
+        </div>
+        <nav className="ems-ehr-tabs" aria-label="EHR tabs">
+          {EMS_SECTIONS.map((entry) => {
+            const TabIcon = SECTION_ICONS[entry.id] ?? FileText;
+            const counts = progress[entry.id];
+            const done = counts && counts.total > 0 && counts.filled === counts.total;
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                className={`ems-ehr-tab${entry.id === section.id ? " active" : ""}${entry.buildStep ? " upcoming" : ""}`}
+                onClick={() => openSection(entry.id)}
+              >
+                <TabIcon size={20} aria-hidden="true" />
+                <span>{entry.label}</span>
+                {done ? (
+                  <Check size={12} className="ems-ehr-tab-done" aria-label="required fields complete" />
+                ) : missingBySection[entry.id] ? (
+                  <span className="ems-ehr-tab-missing" aria-label={`${missingBySection[entry.id]} required fields missing`}>
+                    {missingBySection[entry.id]}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      {error && saveState !== "conflict" ? (
+        <div className="ems-ehr-alert" role="alert">
+          <span>{error}</span>
+          <button type="button" className="secondary-button compact-button" onClick={() => setError("")}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+      {saveState === "conflict" ? (
+        <div className="ems-ehr-alert" role="alert">
+          <span>{error}</span>
+          <button type="button" className="secondary-button compact-button" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      ) : null}
+      {locked ? (
+        <div className="ems-ehr-alert" role="status">
+          This EHR is locked. A reviewer must unlock it before it can be changed.
+        </div>
+      ) : null}
+      {linking ? (
+        <LinkIncidentDialog current={report.incidentId} onCancel={() => setLinking(false)} onPick={(id) => void linkIncident(id)} />
+      ) : null}
+
+      <div className="ems-ehr-body">
+        <aside className="ems-ehr-subnav" aria-label={`${section.label} sub-sections`}>
+          <h2>{section.label}</h2>
+          {section.buildStep ? (
+            <p className="field-hint">Coming in plan step {section.buildStep}.</p>
+          ) : (
+            <ul>
+              {section.groups.map((group) => {
+                const GroupIcon = GROUP_ICONS[group.icon];
+                const counts = groupProgress(group, payload);
+                const notApplicable = Boolean(group.applies && !group.applies(payload));
+                const done = counts.total > 0 && counts.filled === counts.total;
+                return (
+                  <li key={group.id}>
+                    <button
+                      type="button"
+                      className={`${group.id === activeGroupId ? "active" : ""}${notApplicable ? " na" : ""}`}
+                      onClick={() => jumpToGroup(group.id)}
+                    >
+                      <GroupIcon size={16} aria-hidden="true" />
+                      <span>{group.label}</span>
+                      {done ? (
+                        <Check size={14} className="ems-subnav-done" aria-label="complete" />
+                      ) : counts.total > 0 && !notApplicable ? (
+                        <small>
+                          {counts.filled}/{counts.total}
+                        </small>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <details className="ems-history">
+            <summary>Change history</summary>
+            {history.length === 0 ? (
+              <p className="field-hint">No changes yet.</p>
+            ) : (
+              <ul>
+                {history.slice(0, 30).map((entry) => (
+                  <li key={entry.id}>
+                    <strong>{formatTimestamp24(entry.createdAt)}</strong> {entry.actorUsername}:{" "}
+                    {entry.fieldNames.slice(0, 6).map(historyLabel).join(", ")}
+                    {entry.fieldNames.length > 6 ? ` and ${entry.fieldNames.length - 6} more` : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+          {canReview ? (
+            <details
+              className="ems-history"
+              onToggle={(event) => {
+                if (!event.currentTarget.open) return;
+                void getEmsReportAccess(reportId)
+                  .then(setAccess)
+                  .catch(() => setAccess([]));
+              }}
+            >
+              <summary>Who opened this chart</summary>
+              {access === null ? (
+                <p className="field-hint">Loading...</p>
+              ) : access.length === 0 ? (
+                <p className="field-hint">No one yet.</p>
+              ) : (
+                <ul>
+                  {access.slice(0, 100).map((entry) => (
+                    <li key={entry.id}>
+                      <strong>{formatTimestamp24(entry.createdAt)}</strong> {entry.actorUsername}: {entry.action}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          ) : null}
+        </aside>
+
+        <main className={`ems-ehr-content${section.id === "flowchart" ? " has-flow-bar" : ""}`}>
+          <EmsDemoBanner />
+          {section.id !== "vitals" ? (
+            <p className="ems-required-legend">
+              <span className="ems-required" aria-hidden="true" /> Required by Illinois
+              <span className="ems-required done" aria-hidden="true" /> Filled in
+            </p>
+          ) : null}
+          {section.buildStep ? (
+            <div className="ems-ehr-group">
+              <h3 className="ems-ehr-group-title">
+                <FileText size={16} aria-hidden="true" /> {section.label}
+              </h3>
+              <div className="ems-ehr-group-body">
+                <p>
+                  <strong>This tab is built in plan step {section.buildStep}.</strong>
+                </p>
+                <ul className="ems-upcoming">
+                  {(section.upcoming ?? []).map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            section.groups.map((group) => {
+              const GroupIcon = GROUP_ICONS[group.icon];
+              const groupApplies = !group.applies || group.applies(payload);
+              const folded = isFolded(group);
+              const uto = isUnableToObtain(payload, group);
+              const fields = shownFields(group, hidden);
+              const title = (
+                <>
+                  <GroupIcon size={16} aria-hidden="true" /> {group.label}
+                </>
+              );
+              return (
+                <section key={group.id} id={groupDomId(group.id)} className={`ems-ehr-group${folded ? " folded" : ""}`}>
+                  <div className="ems-ehr-group-head">
+                    {group.collapsed ? (
+                      <button type="button" className="ems-ehr-group-title ems-group-toggle" aria-expanded={!folded} onClick={() => toggleFolded(group)}>
+                        <ChevronDown size={16} className={folded ? "folded" : ""} aria-hidden="true" />
+                        {title}
+                      </button>
+                    ) : (
+                      <h3 className="ems-ehr-group-title">{title}</h3>
+                    )}
+                    {group.uto && !folded ? (
+                      <button
+                        type="button"
+                        className={`ems-toggle-pill${uto ? " on" : ""}`}
+                        disabled={!canEdit}
+                        title="Unable to obtain this information"
+                        onClick={() => toggleUto(group)}
+                      >
+                        UTO
+                      </button>
+                    ) : null}
+                  </div>
+                  {folded ? null : uto ? (
+                    <div className="ems-ehr-group-body">
+                      <p className="ems-ehr-na-message">Unable to obtain. These fields are not required while UTO is on.</p>
+                    </div>
+                  ) : (
+                  <div className="ems-ehr-group-body">
+                    {!groupApplies && group.notApplicableMessage ? <p className="ems-ehr-na-message">{group.notApplicableMessage}</p> : null}
+                    {group.summary === "times" ? <TimesSummary payload={payload} /> : null}
+                    {group.summary === "mileage" && groupApplies ? <MileageSummary payload={payload} /> : null}
+                    {group.summary === "fireIncident" ? <FireIncidentCard incidentId={report.incidentId} /> : null}
+                    {group.summary === "patientLookup" ? <PatientLookupCard context={context} reportId={report.id} /> : null}
+                    {group.summary === "copySceneAddress" ? <CopySceneAddress context={context} /> : null}
+                    {group.custom === "vitals" ? <VitalsPanel context={context} /> : null}
+                    {group.custom === "vitalsTrend" ? <VitalsTrend context={context} /> : null}
+                    {group.custom === "medications" ? <MedicationsPanel context={context} /> : null}
+                    {group.custom === "procedures" ? <ProceduresPanel context={context} /> : null}
+                    {group.custom === "timeline" ? <TimelinePanel context={context} /> : null}
+                    {group.custom === "exam" ? <ExamRegion group={group} context={context} /> : null}
+                    {group.custom === "narrative" ? <NarrativePanel context={context} /> : null}
+                    {group.custom === "cincinnati" ? <CincinnatiPanel context={context} /> : null}
+                    {group.custom === "race" ? <RacePanel context={context} /> : null}
+                    {group.custom === "signatures" ? <SignaturesPanel context={context} /> : null}
+                    {group.custom === "missing" ? <MissingPanel missing={missing} onJump={jumpTo} /> : null}
+                    {group.custom === "nemsis" ? <NemsisCheckPanel reportId={report.id} saveFirst={saveFirst} onJump={jumpTo} /> : null}
+                    {group.custom === "status" ? (
+                      <StatusPanel
+                        key={report.reportNumber}
+                        report={report}
+                        canEdit={canEdit}
+                        canReview={canReview}
+                        missingCount={missing.length}
+                        onAction={changeStatus}
+                        onRenumber={renumber}
+                      />
+                    ) : null}
+                    {group.custom === "comments" ? <CommentsPanel reportId={report.id} refreshKey={commentsKey} /> : null}
+                    {group.custom === "print" ? <PrintPanel onPrint={printChart} /> : null}
+                    {group.custom === "sepsis" ? <SepsisPanel context={context} /> : null}
+                    {group.custom === "supplies" ? <SuppliesPanel context={context} /> : null}
+                    {group.table === "crew" ? <CrewTable context={context} /> : null}
+                    {group.table === "homeMeds" ? <HomeMedsTable context={context} /> : null}
+                    {group.rowGroup ? <RowGroupEditor def={group.rowGroup} context={context} /> : null}
+                    {fields.length > 0 ? (
+                      <div className="ems-ehr-fields">
+                        {fields.map((field) => (
+                          <EmsField key={field.key} field={field} context={context} notApplicable={!fieldApplies(group, field, payload)} />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                  )}
+                </section>
+              );
+            })
+          )}
+
+          <div className="ems-ehr-pager">
+            <button
+              type="button"
+              className="secondary-button compact-button maintenance-icon-button"
+              disabled={sectionIndex <= 0}
+              onClick={() => openSection(EMS_SECTIONS[sectionIndex - 1]?.id ?? "")}
+            >
+              <ChevronLeft size={14} aria-hidden="true" /> {EMS_SECTIONS[sectionIndex - 1]?.label ?? "Previous"}
+            </button>
+            <button
+              type="button"
+              className="primary-button compact-button maintenance-icon-button"
+              disabled={sectionIndex >= EMS_SECTIONS.length - 1}
+              onClick={() => openSection(EMS_SECTIONS[sectionIndex + 1]?.id ?? "")}
+            >
+              {EMS_SECTIONS[sectionIndex + 1]?.label ?? "Next"} <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </main>
+      </div>
+      {section.id === "flowchart" ? <FlowchartBar context={context} /> : null}
+      <EmsPrintView report={report} payload={payload} settings={settings} />
+    </section>
+  );
+}
+
+function SaveIndicator({ state, savedAt, onRetry }: { state: SaveState; savedAt: string; onRetry: () => void }) {
+  if (state === "saving") {
+    return (
+      <span className="ems-save-indicator saving">
+        <LoaderCircle size={14} className="ems-spin" aria-hidden="true" /> Saving…
+      </span>
+    );
+  }
+  if (state === "pending") return <span className="ems-save-indicator pending">Unsaved changes…</span>;
+  if (state === "error") {
+    return (
+      <span className="ems-save-indicator error">
+        Not saved{" "}
+        <button type="button" className="link-button" onClick={onRetry}>
+          Retry
+        </button>
+      </span>
+    );
+  }
+  if (state === "conflict") return <span className="ems-save-indicator error">Not saved: changed elsewhere</span>;
+  return (
+    <span className="ems-save-indicator saved">
+      <Check size={14} aria-hidden="true" /> All changes saved {formatTimestamp24(savedAt).slice(-5)}
+    </span>
+  );
+}
+
+function LinkIncidentDialog({ current, onCancel, onPick }: { current: string; onCancel: () => void; onPick: (incidentId: string) => void }) {
+  const [incidentId, setIncidentId] = useState(current);
+  return (
+    <EditDialog title="Link to Incident" error="" saving={false} onSave={() => onPick(incidentId)} onCancel={onCancel}>
+      <label className="property-form-wide">
+        Incident
+        <IncidentPicker inputId="ems-link-incident" value={incidentId} onChange={setIncidentId} />
+      </label>
+      <p className="field-hint property-form-wide">
+        Linking only connects the two records. Fields already typed in the EHR are not changed. Clear the box and save to unlink.
+      </p>
+    </EditDialog>
+  );
+}

@@ -29,6 +29,13 @@ All paths below are appended to the base host (e.g. `.../Primary/REST/...`).
 
 **Fire Ultimate testing (confirmed by Fire Recovery, 2026-10-29):** We do **not** have access to `process-dev`. Fire Recovery provides a **sandbox inside production**: use the production base URL `https://process.firerecoveryusa.com` with the sandbox department NERIS ID **`FD12345678`** as `NERISDepartmentId`. No subscription key is required for **Add NERIS Incident for Billing**. API login details arrive in Fire Recovery's Welcome Message to the account email; enter them only in the app's settings, never in docs or chat. Because tests and real bills share one host, the department ID is the only separation: never test with a real department's NERIS ID. Corrections are expected to be made in Recovery Hub (`https://therecoveryhub.com/users/login`); confirm with Fire Recovery.
 
+**Vendor follow-up (Eric Hoffmann, 2026-12-11), mapped to PRIORITY A2–A6:**
+- **Cleared time (A2):** ISO cleared times should still display; if blank continues, Fire Recovery will fix on their side — do not change our mapping until they ask.
+- **Is Resident No (A3):** still with their development team.
+- **Commercial trucking (A4):** keep sending current payload; staff may set commercial trucking in Recovery Hub until API fields ship.
+- **Subscription key (A5):** should no longer be required (including lookup flows); verify Get Incident Tracking Id without a key before coding a change.
+- **Billing status (A6):** available immediately; poll as needed; **Draft** is expected early status.
+
 ---
 
 ## Overview (vendor “Getting Started”)
@@ -213,7 +220,7 @@ Use when you **do not already have** a tracking ID.
 **Body (text/JSON):**
 
 - `outputtype`: `"Json"`
-- `SubscriptionKey` (still listed by the vendor on 2026-11-01, even though Add NERIS Incident for Billing no longer needs one; ask the vendor how to look up a tracking ID without it)
+- `SubscriptionKey` (listed in the 2026-11-01 vendor collection). **Eric Hoffmann (Fire Recovery, 2026-12-11):** subscription key should **no longer be required**. Prefer Bearer-only when looking up a tracking ID after a timeout; confirm in a controlled call before changing client code. Keep Needs review + admin resolve until that call succeeds.
 - `IncidentNumber`
 - `AlarmDatetime` (ISO-style datetime string, e.g. `0001-01-01T00:00:00` in template)
 

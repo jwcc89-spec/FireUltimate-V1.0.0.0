@@ -1,4 +1,4 @@
-import { parseAssignedNames } from "./scheduleStorage";
+import { parseAssignedNames, type ScheduleSegment } from "./scheduleStorage";
 
 export interface ScheduleShiftEntryLike {
   recurrence?: string;
@@ -7,6 +7,29 @@ export interface ScheduleShiftEntryLike {
   recurrenceWeekdays?: number[];
   /** YYYY-MM-DD. Blank keeps the January 2026 A/B/C start. */
   rotationStartsOn?: string;
+  /** Hex color (#rrggbb) for this shift, e.g. Red, Black, Gold. */
+  shiftColor?: string;
+}
+
+export const STANDARD_SHIFT_COLORS: Array<{ label: string; hex: string }> = [
+  { label: "Red", hex: "#dc2626" },
+  { label: "Black", hex: "#111827" },
+  { label: "Gold", hex: "#f0b429" },
+];
+
+export function normalizeHexColor(value: unknown): string {
+  const trimmed = String(value ?? "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toLowerCase() : "";
+}
+
+export function contrastingTextColor(hex: string): "#ffffff" | "#0f172a" {
+  const normalized = normalizeHexColor(hex);
+  if (!normalized) return "#0f172a";
+  const r = Number.parseInt(normalized.slice(1, 3), 16);
+  const g = Number.parseInt(normalized.slice(3, 5), 16);
+  const b = Number.parseInt(normalized.slice(5, 7), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.55 ? "#ffffff" : "#0f172a";
 }
 
 /** Monday-first labels. Day numbers match JavaScript: 0 is Sunday. */
@@ -257,6 +280,19 @@ export function formatInfoClock(totalMinutes: number): string {
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
   const minutePart = minutes === 0 ? "" : `:${String(minutes).padStart(2, "0")}`;
   return `${hour12}${minutePart}${suffix}`;
+}
+
+/** Compact seat clock: whole hours use 12h lowercase (7a, 10a, 7p); non-whole hours use 24h without colon (1030, 1930). */
+export function formatCompactScheduleClock(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(2880, Math.floor(Number(totalMinutes) || 0)));
+  const hour24 = Math.floor(clamped / 60) % 24;
+  const minutes = clamped % 60;
+  if (minutes === 0) {
+    const suffix = hour24 >= 12 ? "p" : "a";
+    const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+    return `${hour12}${suffix}`;
+  }
+  return `${String(hour24).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
 }
 
 export interface SegmentCoverageLine {
@@ -665,4 +701,164 @@ export function personCanJoinApparatus(
     qualificationRankMap,
   );
   return unmetRanks.some((requiredRank) => personRank <= requiredRank);
+}
+
+export function isOpenOrHireToken(name: string): boolean {
+  const normalized = name.trim().toUpperCase();
+  return normalized === "OPEN" || normalized === "HIRE";
+}
+
+export function isRealPersonSegment(segment: ScheduleSegment): boolean {
+  const name = segment.personnelName.trim();
+  return (
+    segment.assigneeType !== "hire" &&
+    segment.source !== "auto_hire" &&
+    name.length > 0 &&
+    !isOpenOrHireToken(name) &&
+    segment.endMinutes > segment.startMinutes
+  );
+}
+
+function sortSegmentsByStart(segments: ScheduleSegment[]): ScheduleSegment[] {
+  return [...segments].sort((left, right) => {
+    const startDiff = left.startMinutes - right.startMinutes;
+    if (startDiff !== 0) return startDiff;
+    return left.endMinutes - right.endMinutes;
+  });
+}
+
+function clampShiftMinutes(value: number, shiftStart: number, shiftEnd: number): number {
+  if (!Number.isFinite(value)) return shiftStart;
+  return Math.max(shiftStart, Math.min(shiftEnd, Math.floor(value)));
+}
+
+/** One person covering the whole shift is a normal seat, not split pieces. */
+export function singleSegmentIfPersonCoversShift(
+  segments: ScheduleSegment[],
+  shiftStart: number,
+  shiftEnd: number,
+): ScheduleSegment[] | null {
+  const real = segments.filter(isRealPersonSegment);
+  if (real.length === 0 || !(shiftEnd > shiftStart)) return null;
+  const name = real[0]!.personnelName.trim();
+  if (real.some((segment) => segment.personnelName.trim().toLowerCase() !== name.toLowerCase())) {
+    return null;
+  }
+  const sorted = [...real].sort((left, right) => left.startMinutes - right.startMinutes);
+  let cursor = shiftStart;
+  for (const segment of sorted) {
+    if (segment.startMinutes > cursor) return null;
+    cursor = Math.max(cursor, segment.endMinutes);
+  }
+  if (cursor < shiftEnd) return null;
+  return [
+    {
+      id: `full-${name.toLowerCase().replace(/\s+/g, "-")}`,
+      assigneeType: "personnel",
+      personnelName: name,
+      startMinutes: shiftStart,
+      endMinutes: shiftEnd,
+      source: "manual",
+      overtime: false,
+    },
+  ];
+}
+
+function isHirePlaceholderSegment(segment: ScheduleSegment): boolean {
+  if (!(segment.endMinutes > segment.startMinutes)) return false;
+  if (segment.source === "auto_hire") return false;
+  if (isRealPersonSegment(segment)) return false;
+  const name = segment.personnelName.trim();
+  return (
+    name.length === 0 ||
+    isOpenOrHireToken(name) ||
+    segment.assigneeType === "hire" ||
+    Boolean(segment.overtime)
+  );
+}
+
+/**
+ * Calendar display helper for segmented seats.
+ * Keeps empty OT / HIRE placeholders so split seats can show "HIRE / HIRE".
+ * Only fills uncovered time gaps; gap OT follows any overlapping stored placeholder.
+ */
+export function mergeDynamicHireSegments(
+  segments: ScheduleSegment[],
+  shiftStart: number,
+  shiftEnd: number,
+): ScheduleSegment[] {
+  const effectiveStart = clampShiftMinutes(shiftStart, shiftStart, shiftEnd);
+  const effectiveEnd = clampShiftMinutes(shiftEnd, shiftStart, shiftEnd);
+  if (!(effectiveEnd > effectiveStart)) return [];
+
+  const nonAuto = sortSegmentsByStart(
+    segments.filter((segment) => segment.source !== "auto_hire"),
+  ).map((segment) => ({
+    ...segment,
+    startMinutes: clampShiftMinutes(segment.startMinutes, effectiveStart, effectiveEnd),
+    endMinutes: clampShiftMinutes(segment.endMinutes, effectiveStart, effectiveEnd),
+  })).filter((segment) => segment.endMinutes > segment.startMinutes);
+
+  const real = nonAuto.filter(isRealPersonSegment);
+  const coveredByOnePerson = singleSegmentIfPersonCoversShift(
+    real,
+    effectiveStart,
+    effectiveEnd,
+  );
+  if (coveredByOnePerson) return coveredByOnePerson;
+
+  const placeholders = nonAuto.filter(isHirePlaceholderSegment);
+
+  if (real.length === 0) {
+    if (placeholders.length > 0) return sortSegmentsByStart(placeholders);
+    return [
+      {
+        id: `open-full-${effectiveStart}`,
+        assigneeType: "personnel",
+        personnelName: "",
+        startMinutes: effectiveStart,
+        endMinutes: effectiveEnd,
+        source: "manual",
+        overtime: false,
+      },
+    ];
+  }
+
+  const all: ScheduleSegment[] = [...real];
+  let cursor = effectiveStart;
+  real.forEach((segment, index) => {
+    if (segment.startMinutes > cursor) {
+      const gapEnd = segment.startMinutes;
+      const matchingPlaceholder = placeholders.find(
+        (placeholder) => placeholder.startMinutes < gapEnd && placeholder.endMinutes > cursor,
+      );
+      all.push({
+        id: matchingPlaceholder?.id ?? `open-${index}-${cursor}`,
+        assigneeType: matchingPlaceholder?.assigneeType ?? "personnel",
+        personnelName: matchingPlaceholder?.personnelName ?? "",
+        startMinutes: cursor,
+        endMinutes: gapEnd,
+        source: matchingPlaceholder?.source === "trade" ? "trade" : "manual",
+        overtime: Boolean(matchingPlaceholder?.overtime),
+        ...(matchingPlaceholder?.tradeRef ? { tradeRef: matchingPlaceholder.tradeRef } : {}),
+      });
+    }
+    cursor = Math.max(cursor, segment.endMinutes);
+  });
+  if (cursor < effectiveEnd) {
+    const matchingPlaceholder = placeholders.find(
+      (placeholder) => placeholder.startMinutes < effectiveEnd && placeholder.endMinutes > cursor,
+    );
+    all.push({
+      id: matchingPlaceholder?.id ?? `open-end-${cursor}`,
+      assigneeType: matchingPlaceholder?.assigneeType ?? "personnel",
+      personnelName: matchingPlaceholder?.personnelName ?? "",
+      startMinutes: cursor,
+      endMinutes: effectiveEnd,
+      source: matchingPlaceholder?.source === "trade" ? "trade" : "manual",
+      overtime: Boolean(matchingPlaceholder?.overtime),
+      ...(matchingPlaceholder?.tradeRef ? { tradeRef: matchingPlaceholder.tradeRef } : {}),
+    });
+  }
+  return sortSegmentsByStart(all);
 }

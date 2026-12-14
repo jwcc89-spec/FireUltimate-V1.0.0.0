@@ -100,6 +100,7 @@
 34. PILL behavior must support toggle-off (click selected option again to deselect).
 
 ## 7) Workflow/testing expectations
+34a. **The operator tests on staging, not locally (decided 2026-11-26).** Click-through checks are written for the staging site (`https://cifpdil.staging.fireultimate.app`) after the work is merged into the branch Render builds (`submenu/neris-golive-cifpd`) and Render has redeployed. Do **not** tell the user to run `npm run dev`, `npm run proxy`, or open `localhost` unless a local run is truly the only way, and then say why. Agents still run `npm run lint`, `npm run build` and `npm test` themselves. When a change needs a staging migration first, put the migration and merge order in the steps.
 35. Run lint/build checks after edits when possible.
 36. Provide copy/paste test checklists (with **where / click / type / expect** detail when the user runs them).
 37. If errors occur, request full (not truncated) error output.
@@ -113,6 +114,7 @@
 42a. **Time format:** All time inputs and displays use **24-hour (military)** format app-wide (no AM/PM). See `.cursor/project-context.md` § Time format. When adding or changing time fields, follow this convention.
 42b. **NERIS print parity:** Any field, module, or custom data added to the NERIS report form must be included in the Print summary when it has a value. Agents must update print-summary logic alongside form changes so populated values are printable.
 42c. **NERIS required-fields parity:** Any field, module, or custom data added to the NERIS report form must also be represented in **Admin Functions -> Reporting -> NERIS Required Fields** so admins can mark it required/not required. Agents must update metadata + required-field selection support whenever new NERIS form fields are added.
+42d. **Personnel fields live in Personnel Management (decided 2026-11-29):** any field about a person goes in Admin Functions -> Personnel Management -> Users and is mapped into the modules that use it. Ask the user before adding one. See `docs/agent-execution-contract.md` § 4.2.
 
 ## 9) User environment constraints
 43. Prefer instructions compatible with locked-down/work environments (no admin rights assumed).
@@ -120,17 +122,19 @@
 
 ## 10) Session handoff workflow
 45. At session start, read:
-    - this file
+    - this file (or rely on `.cursor/rules/` when already loaded)
     - `.cursor/project-context.md` (when present — project-level constraints)
-    - `agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md`
-    - latest note in `agent-handoffs/branches/<branch-slug>/sessions/`
+    - `agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md` (**required; keep this the main handoff**)
+    - only if needed for the current step: latest note in `agent-handoffs/branches/<branch-slug>/sessions/`
     - When touching architecture, data, or integrations: `docs/system_architecture.md`, `docs/data_model.md`, `docs/agent-execution-contract.md`; for incident/report/export flow: `docs/incident-lifecycle.md`; for external systems: `docs/integrations.md`.
+    - Do **not** read `ACTIVE_CONTEXT_ARCHIVE.md` at session start unless the task needs older history.
 46. Before ending session:
-    - update branch `ACTIVE_CONTEXT.md`
-    - add a new timestamped session note in that same branch folder
-47. Standard startup/continuation prompts are in `agent-handoffs/QUICK_PROMPTS.md`:
-    - Prompt #2 = new agent bootstrap flow
-    - Prompt #3 = cloud continuation flow after Cursor work
+    - update branch `ACTIVE_CONTEXT.md` and **keep it short** (cost control, decided 2026-12-07): tip, Next step, hard rules, do-not-re-do, open decisions only
+    - move finished long history into `ACTIVE_CONTEXT_ARCHIVE.md` (create if missing); do not re-grow ACTIVE_CONTEXT with full stage logs
+    - add a new timestamped session note in that same branch folder for detail
+47. Standard startup/continuation prompts are in `agent-handoffs/QUICK_PROMPTS.md` or the branch `QUICK_PROMPTS.md`:
+    - Keep start prompts short: ACTIVE_CONTEXT + Next plan/canvas step
+    - When naming the agent footer, write **model actually used** — never hardcode Opus (or any model) into the next start prompt
 48. Include branch, commit hash, blockers, and exact next actions in every handoff.
 49. Always give clear direction: say what to **do now** vs what can be **done later**; use step-by-step instructions and **Now vs Later** callouts so the next agent (or user) knows the path.
 

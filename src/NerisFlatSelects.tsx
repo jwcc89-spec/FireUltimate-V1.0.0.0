@@ -80,17 +80,18 @@ export function NerisFlatMultiOptionSelect({
     if (!isOpen || !usePortal || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const maxPanelHeight = Math.min(480, Math.max(320, spaceBelow));
-    const minPanelHeight = 280;
+    const spaceAbove = rect.top - 12;
+    const openAbove = spaceBelow < 280 && spaceAbove > spaceBelow;
+    const maxPanelHeight = openAbove ? Math.min(480, spaceAbove) : Math.min(480, Math.max(320, spaceBelow));
     setPanelStyle({
       position: "fixed",
-      top: rect.bottom + 4,
-      left: rect.left,
+      ...(openAbove ? { top: "auto", bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4, bottom: "auto" }),
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8)),
       width: Math.max(rect.width, 280),
-      minHeight: `${Math.min(minPanelHeight, maxPanelHeight)}px`,
       maxHeight: `${maxPanelHeight}px`,
       display: "flex",
       flexDirection: "column",
+      overflow: "hidden",
       zIndex: 100000,
     });
   }, [isOpen, usePortal]);
@@ -115,7 +116,7 @@ export function NerisFlatMultiOptionSelect({
     if (!isOpen || disabled) {
       return;
     }
-    searchInputRef.current?.focus();
+    searchInputRef.current?.focus({ preventScroll: true });
   }, [isOpen, disabled]);
 
   return (
@@ -128,9 +129,34 @@ export function NerisFlatMultiOptionSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         disabled={disabled}
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
         onClick={() => {
           if (disabled) {
             return;
+          }
+          if (!isOpen && usePortal && triggerRef.current) {
+            const rect = triggerRef.current.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom - 12;
+            const spaceAbove = rect.top - 12;
+            const openAbove = spaceBelow < 280 && spaceAbove > spaceBelow;
+            const maxPanelHeight = openAbove
+              ? Math.min(480, spaceAbove)
+              : Math.min(480, Math.max(320, spaceBelow));
+            setPanelStyle({
+              position: "fixed",
+              ...(openAbove
+                ? { top: "auto", bottom: window.innerHeight - rect.top + 4 }
+                : { top: rect.bottom + 4, bottom: "auto" }),
+              left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8)),
+              width: Math.max(rect.width, 280),
+              maxHeight: `${maxPanelHeight}px`,
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              zIndex: 100000,
+            });
           }
           setIsOpen((previous) => !previous);
           if (isOpen) {
@@ -347,6 +373,44 @@ interface NerisFlatSingleOptionSelectProps {
   disabled?: boolean;
   isOptionDisabled?: (optionValue: string) => boolean;
   allowClear?: boolean;
+  /** Offered when a search finds nothing, for example "Add Vendor". Receives the typed search text. */
+  createOption?: { label: string; onCreate: (searchTerm: string) => void };
+}
+
+/** Fixed position for a portal panel: below the trigger, or above it when there is more room there. */
+function singlePanelStyle(rect: DOMRect): CSSProperties {
+  const width = Math.max(rect.width, 260);
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+  const spaceBelow = window.innerHeight - rect.bottom - 12;
+  const spaceAbove = rect.top - 12;
+  if (spaceBelow < 280 && spaceAbove > spaceBelow) {
+    const height = Math.min(480, spaceAbove);
+    return {
+      position: "fixed",
+      top: "auto",
+      bottom: window.innerHeight - rect.top + 4,
+      left,
+      width,
+      maxHeight: `${height}px`,
+      display: "flex",
+      flexDirection: "column",
+      overflow: "hidden",
+      zIndex: 100000,
+    };
+  }
+  const height = Math.min(480, Math.max(160, spaceBelow));
+  return {
+    position: "fixed",
+    top: rect.bottom + 4,
+    bottom: "auto",
+    left,
+    width,
+    maxHeight: `${height}px`,
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+    zIndex: 100000,
+  };
 }
 
 export function NerisFlatSingleOptionSelect({
@@ -360,6 +424,7 @@ export function NerisFlatSingleOptionSelect({
   disabled = false,
   isOptionDisabled,
   allowClear = false,
+  createOption,
 }: NerisFlatSingleOptionSelectProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -374,6 +439,30 @@ export function NerisFlatSingleOptionSelect({
     options.find((option) => option.value === value) ??
     options.find((option) => option.value === normalizedValue);
   const normalizedSearch = searchTerm.trim().toLowerCase();
+  const createButton =
+    createOption && searchTerm.trim() ? (
+      <button
+        type="button"
+        className="secondary-button compact-button"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          const typed = searchTerm.trim();
+          setIsOpen(false);
+          setSearchTerm("");
+          createOption.onCreate(typed);
+        }}
+      >
+        + {createOption.label} "{searchTerm.trim()}"
+      </button>
+    ) : null;
+  const emptyState = createButton ? (
+    <div className="neris-single-select-create-row">
+      <p className="neris-incident-type-empty">No options match your search.</p>
+      {createButton}
+    </div>
+  ) : (
+    <p className="neris-incident-type-empty">No options match your search.</p>
+  );
   const filteredOptions = normalizedSearch
     ? options.filter(
         (option) =>
@@ -381,20 +470,33 @@ export function NerisFlatSingleOptionSelect({
           option.value.toLowerCase().includes(normalizedSearch),
       )
     : options;
+  const createAfterMatches =
+    createButton && !options.some((option) => option.label.trim().toLowerCase() === normalizedSearch) ? (
+      <div className="neris-single-select-create-row">{createButton}</div>
+    ) : null;
 
   useLayoutEffect(() => {
-    if (!isOpen || !usePortal || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const maxPanelHeight = Math.min(480, Math.max(280, spaceBelow));
-    setPanelStyle({
-      position: "fixed",
-      top: rect.bottom + 4,
-      left: rect.left,
-      width: rect.width,
-      maxHeight: `${maxPanelHeight}px`,
-      zIndex: 100000,
-    });
+    if (!isOpen || !usePortal) return;
+    const place = () => {
+      if (!triggerRef.current) return;
+      const rect = triggerRef.current.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > window.innerHeight) {
+        setIsOpen(false);
+        return;
+      }
+      setPanelStyle(singlePanelStyle(rect));
+    };
+    place();
+    const onScroll = (event: Event) => {
+      if (panelRef.current && event.target instanceof Node && panelRef.current.contains(event.target)) return;
+      place();
+    };
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", place);
+    };
   }, [isOpen, usePortal]);
 
   useEffect(() => {
@@ -417,7 +519,7 @@ export function NerisFlatSingleOptionSelect({
     if (!isOpen || disabled) {
       return;
     }
-    searchInputRef.current?.focus();
+    searchInputRef.current?.focus({ preventScroll: true });
   }, [isOpen, disabled]);
 
   return (
@@ -430,9 +532,15 @@ export function NerisFlatSingleOptionSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         disabled={disabled}
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
         onClick={() => {
           if (disabled) {
             return;
+          }
+          if (!isOpen && usePortal && triggerRef.current) {
+            setPanelStyle(singlePanelStyle(triggerRef.current.getBoundingClientRect()));
           }
           setIsOpen((previous) => !previous);
           if (isOpen) {
@@ -464,7 +572,7 @@ export function NerisFlatSingleOptionSelect({
           createPortal(
             <div
               ref={panelRef}
-              className="neris-incident-type-select-panel"
+              className="neris-incident-type-select-panel neris-single-select-panel-portal"
               style={panelStyle}
               onWheel={(e) => e.stopPropagation()}
             >
@@ -537,9 +645,10 @@ export function NerisFlatSingleOptionSelect({
                         </button>
                       );
                     })}
+                    {createAfterMatches}
                   </div>
                 ) : (
-                  <p className="neris-incident-type-empty">No options match your search.</p>
+                  emptyState
                 )}
               </div>
             </div>,
@@ -618,9 +727,10 @@ export function NerisFlatSingleOptionSelect({
                       </button>
                     );
                   })}
+                  {createAfterMatches}
                 </div>
               ) : (
-                <p className="neris-incident-type-empty">No options match your search.</p>
+                emptyState
               )}
             </div>
           </div>

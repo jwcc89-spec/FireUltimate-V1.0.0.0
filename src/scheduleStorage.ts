@@ -1,6 +1,6 @@
 export type ScheduleAssignments = Record<string, Record<string, string[]>>;
 export type ScheduleOvertimeSplit = Record<string, Record<string, boolean[]>>;
-export type ScheduleSegmentSource = "manual" | "trade" | "auto_hire";
+export type ScheduleSegmentSource = "manual" | "trade" | "auto_hire" | "comp_time";
 export type ScheduleSegmentAssigneeType = "personnel" | "hire";
 export interface ScheduleSegment {
   id: string;
@@ -12,6 +12,8 @@ export interface ScheduleSegment {
   tradeRef?: string;
   /** True when this slice counts as overtime / hire-back (apparatus segments). */
   overtime?: boolean;
+  /** Comp time (Kelly row only): the apparatus seats opened for these hours, so removing CT can restore them. */
+  compTimeSeats?: Array<{ unitId: string; slotIndex: number }>;
 }
 export type ScheduleSlotSegments = Record<string, Record<string, ScheduleSegment[][]>>;
 

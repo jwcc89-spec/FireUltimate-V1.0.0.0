@@ -53,11 +53,12 @@ Before doing any feature work, understand the Branch Rules:
 6) Follow beginner-friendly communication: step-by-step directions, clear **do this now** vs **do this later**, and explain commands clearly.
 7) After meaningful changes:
    - update **this session’s** single note in agent-handoffs/branches/<branch-slug>/sessions/ (see Sessions vs conversations table above)
-   - keep agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md current
+   - keep agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md current and **short** (tip, Next, hard rules, open decisions only; move long finished history to ACTIVE_CONTEXT_ARCHIVE.md)
 8) Before stopping:
-   - update agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md
+   - update agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md (keep short; do not re-append full stage logs)
    - finalize **this session’s** sessions/YYYY-MM-DD-session.md (agent handoff)
    - when ending a session, add or refresh **one** conversations/YYYY-MM-DD-session-summary.md for the user
+   - if writing a start prompt for the next agent: keep it short (ACTIVE_CONTEXT + Next step); end with Agent used … **model actually used** — never hardcode Opus or any model name
    - commit + push on <branch-name>
    - report branch, commit hash, changed files, and next-step checklist
 

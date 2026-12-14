@@ -1,22 +1,11 @@
 /** Named actions and the lowest role allowed to do each one, until a department changes it. */
+import { ACCESS_CATALOG } from "./accessCatalog.mjs";
 
-export const PERMISSIONS = [
-  { key: "users.manage", label: "Manage accounts", minimumRole: "admin" },
-  { key: "settings.department", label: "Change department settings", minimumRole: "admin" },
-  { key: "incidents.view", label: "View incidents", minimumRole: "user" },
-  { key: "incidents.create", label: "Create or edit an incident by hand", minimumRole: "admin" },
-  { key: "incidents.delete", label: "Delete an incident", minimumRole: "admin" },
-  { key: "reports.edit", label: "Edit NERIS report drafts", minimumRole: "user" },
-  { key: "neris.export", label: "Send a NERIS report", minimumRole: "admin" },
-  { key: "neris.settings", label: "Change NERIS settings", minimumRole: "admin" },
-  { key: "neris.debug", label: "Use NERIS debug tools", minimumRole: "superadmin" },
-  { key: "billing.view", label: "View billing information", minimumRole: "admin" },
-  { key: "billing.submit", label: "Send a NERIS report for billing", minimumRole: "admin" },
-  { key: "billing.settings", label: "Change Fire Recovery settings", minimumRole: "admin" },
-  { key: "cad.rules", label: "Change CAD rules", minimumRole: "admin" },
-  { key: "cad.emails.view", label: "View CAD emails", minimumRole: "admin" },
-  { key: "schedule.edit", label: "Edit the schedule", minimumRole: "user" },
-];
+export const PERMISSIONS = ACCESS_CATALOG.map((item) => ({
+  key: item.key,
+  label: item.label,
+  minimumRole: item.minimumRole,
+}));
 
 const PERMISSION_BY_KEY = new Map(PERMISSIONS.map((item) => [item.key, item]));
 
@@ -58,12 +47,28 @@ export function permissionForRequest(method, path, body) {
   if ((verb === "GET" || verb === "PUT") && route === "/api/permissions/policy") {
     return "settings.department";
   }
+  if (verb === "GET" && route === "/api/access/catalog") return "settings.department";
+  if ((verb === "GET" || verb === "PUT") && route === "/api/access/grants") return "settings.department";
+  if (verb === "GET" && route === "/api/access/who") return "settings.department";
   if (verb === "GET" && route === "/api/account-audit") return "users.manage";
+  // The bell and each person's own channel choices are open to any signed-in member (filtered to that person).
+  if (/^\/api\/notifications\/(rules(\/[^/]+)?|settings|outbox)$/.test(route)) return "notifications.manage";
+  if (verb === "GET" && route === "/api/groups") return "groups.manage";
+  if (verb === "POST" && route === "/api/groups") return "groups.manage";
+  if (verb === "PATCH" && /^\/api\/groups\/[^/]+$/.test(route)) return "groups.manage";
+  if (verb === "DELETE" && /^\/api\/groups\/[^/]+$/.test(route)) return "groups.manage";
+  if (verb === "GET" && /^\/api\/groups\/[^/]+\/permissions$/.test(route)) return "groups.manage";
+  if (verb === "PUT" && /^\/api\/groups\/[^/]+\/permissions$/.test(route)) return "groups.manage";
 
   if (verb === "POST" && route === "/api/users") return "users.manage";
   if (verb === "PATCH" && /^\/api\/users\/[^/]+$/.test(route)) return "users.manage";
   if (verb === "DELETE" && /^\/api\/users\/[^/]+$/.test(route)) return "users.manage";
   if (verb === "POST" && /^\/api\/users\/[^/]+\/reset-password$/.test(route)) return "users.manage";
+
+  // GET /api/personnel picks users.manage or ems.manage fields in the route; /api/personnel/me is each member's own record.
+  if (verb === "POST" && route === "/api/personnel/import") return "users.manage";
+  if (verb === "PATCH" && /^\/api\/personnel\/(?!me$)[^/]+\/ems$/.test(route)) return "ems.manage";
+  if (verb === "PATCH" && /^\/api\/personnel\/(?!me$)[^/]+$/.test(route)) return "users.manage";
 
   if (verb === "POST" && route === "/api/department-details") return "settings.department";
 
@@ -127,6 +132,68 @@ export function permissionForRequest(method, path, body) {
   }
 
   if (verb === "POST" && route === "/api/schedule-assignments") return "schedule.edit";
+
+  if (verb === "POST" && route === "/api/maintenance/records") return "maintenance.submit";
+  if (verb === "PATCH" && /^\/api\/maintenance\/records\/[^/]+$/.test(route)) return "maintenance.submit";
+  if (verb === "POST" && /^\/api\/maintenance\/records\/[^/]+\/comments$/.test(route)) return "maintenance.submit";
+  if (verb === "DELETE" && /^\/api\/maintenance\/records\/[^/]+$/.test(route)) return "maintenance.manage";
+  if (
+    verb !== "GET" &&
+    /^\/api\/(maintenance\/(types|vendors|schedules)|equipment)(\/[^/]+)?$/.test(route)
+  ) {
+    return "maintenance.manage";
+  }
+  if (verb === "POST" && route === "/api/maintenance/parts") return "maintenance.manage";
+  if (verb !== "GET" && /^\/api\/maintenance\/parts\/[^/]+(\/stock)?$/.test(route)) return "maintenance.manage";
+  if (verb === "POST" && route === "/api/inspections") return "maintenance.submit";
+  if (verb === "PATCH" && /^\/api\/inspections\/[^/]+$/.test(route)) return "maintenance.submit";
+  if (verb === "DELETE" && /^\/api\/inspections\/[^/]+$/.test(route)) return "maintenance.manage";
+
+  // Viewing the map, looking up an address, and checking a district are open to any signed-in member.
+  // Geocode and district stay unmapped on purpose: they do not save anything.
+  if (verb !== "GET" && /^\/api\/maps\/marker-types(\/[^/]+)?$/.test(route)) return "maps.manage";
+  if (verb !== "GET" && /^\/api\/maps\/markers(\/[^/]+)?$/.test(route)) return "maps.manage";
+  if (verb !== "GET" && /^\/api\/geofences(\/[^/]+)?$/.test(route)) return "maps.manage";
+  // The call location only caches a map point on the call, so viewing calls is enough.
+  if (verb === "POST" && route === "/api/maps/incident-location") return "incidents.view";
+
+  if (verb === "GET" && /^\/api\/displays\/boards\/[^/]+\/(feed|pulse)$/.test(route)) return "incidents.view";
+  if (verb !== "GET" && /^\/api\/displays\/(boards|announcements|events)(\/[^/]+)?$/.test(route)) {
+    return "displays.manage";
+  }
+
+  if (verb === "POST" && route === "/api/checklists/submissions") return "inventory.complete";
+  if (verb !== "GET" && /^\/api\/checklists\/submissions\/[^/]+(\/review)?$/.test(route)) return "inventory.manage";
+  if (verb !== "GET" && /^\/api\/checklists\/(templates|assignments|kits)(\/[^/]+)?$/.test(route)) {
+    return "inventory.manage";
+  }
+
+  // Each member saves or resets only their own dashboard layout; the department default is admin-only.
+  if (verb !== "GET" && route === "/api/dashboard/layout/default") return "displays.manage";
+
+  // Reading published policies is open to members; drafts are filtered in the route.
+  if (/^\/api\/policies\/(assignments|templates|rules|people)(\/.*)?$/.test(route)) return "policies.manage";
+  if (verb === "GET" && /^\/api\/policies\/[^/]+\/status$/.test(route)) return "policies.manage";
+  if (verb !== "GET" && /^\/api\/policies\/categories(\/[^/]+)?$/.test(route)) return "policies.manage";
+  if (verb === "POST" && /^\/api\/policies\/[^/]+\/acknowledge$/.test(route)) return "policies.acknowledge";
+  if (verb === "POST" && /^\/api\/policies\/[^/]+\/publish$/.test(route)) return "policies.manage";
+  if (verb === "POST" && route === "/api/policies") return "policies.manage";
+  if ((verb === "PATCH" || verb === "DELETE") && /^\/api\/policies\/[^/]+$/.test(route)) return "policies.manage";
+
+  // Properties, contacts, pre-plans and call history are read by anyone who can view calls;
+  // changing them (including import) needs prevention.manage.
+  if (verb === "GET" && /^\/api\/prevention(\/.*)?$/.test(route)) return "incidents.view";
+  // Anyone in the department can start and complete an inspection; scheduling, editing and templates need prevention.manage.
+  if (verb === "POST" && /^\/api\/prevention\/inspections\/[^/]+\/(start|complete)$/.test(route)) return "incidents.view";
+  if (verb !== "GET" && /^\/api\/prevention\/(properties|contacts|preplans|inspections|inspection-templates)(\/.*)?$/.test(route)) {
+    return "prevention.manage";
+  }
+
+  // EMS reports hold patient information, so even reading them needs ems.write (unlike most module reads).
+  if (verb === "DELETE" && /^\/api\/ems\/reports\/[^/]+$/.test(route)) return "ems.review";
+  if (verb !== "GET" && route === "/api/ems/settings") return "ems.manage";
+  if (verb !== "GET" && /^\/api\/ems\/lists(\/.*)?$/.test(route)) return "ems.manage";
+  if (/^\/api\/ems(\/.*)?$/.test(route)) return "ems.write";
   return null;
 }
 
