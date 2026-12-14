@@ -1,6 +1,6 @@
 # Draft migration: Stage 12 custom fields + Stage 13 QM (NOT APPLIED)
 
-Status: waiting for operator review (2026-12-14). Nothing in `prisma/` has changed yet.
+Status (2026-12-14): written to `prisma/schema.prisma` and `prisma/migrations/20261214180000_add_custom_fields_and_ems_qm/migration.sql`. The SQL there is identical to the SQL below. **Not applied to any database yet.**
 
 What it does: adds 8 new tables, every row tagged with the department (tenantId). It does not change or drop any existing table, and it does not touch NerisDraft or the NERIS export.
 
@@ -9,7 +9,7 @@ What it does: adds 8 new tables, every row tagged with the department (tenantId)
 - The new permission "EMS Quality Management" (ems.qm) is a code key like ems.write, so it needs no table.
 - Quick buttons, hidden and required rules for existing fields (12.1/12.2) and QM pick lists (feedback categories, ratings) live in EmsAgencySettings.detailsJson: no table.
 
-Apply order once approved: Neon backup, then staging first (`prisma migrate deploy` runs on the Render build), then check, then production later.
+Apply order: Neon backup, then staging first, then check, then production later. The Render build does **not** run migrations; the operator runs `node --env-file=.env.server ./node_modules/.bin/prisma migrate deploy` from the repo after confirming `.env.server` points at the staging database. No code reads these tables until 13.3, so merging the migration file to staging before it is applied is safe; 13.3+ code must not reach staging until it is applied.
 
 ## Tenant relations added
 

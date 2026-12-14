@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-14 evening (America/Chicago). **Batch B click-tested Done.** Next: Batch C — Stage 12+13 migration (13.2).
+Updated: 2026-12-14 evening (America/Chicago). **13.2 built** (migration file + `ems.qm`), merged to staging, **not applied to the database**. Next: operator Neon backup + `migrate deploy` on staging, then 13.3.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://ciems.staging.fireultimate.app` or cifpdil).
@@ -14,7 +14,8 @@ Updated: 2026-12-14 evening (America/Chicago). **Batch B click-tested Done.** Ne
 
 ## Plan and Next
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`.
-- **Next:** Batch C starts with **13.2** (Stage 12+13 migration). Show final SQL → Neon backup → apply on staging first → then merge code. Wait for operator "go". Draft: `docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md`.
+- **13.2 built:** `prisma/migrations/20261214180000_add_custom_fields_and_ems_qm` (8 additive tables, SQL identical to `docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md`). Permission `ems.qm` (admin default, no `ems.write`). Render does NOT run migrations: operator runs `node --env-file=.env.server ./node_modules/.bin/prisma migrate deploy` after a Neon backup.
+- **Next:** confirm operator applied it on staging, then **13.3** QM admin settings. Do not merge any code that reads the new tables to staging until it is applied.
 - Batch B (do not re-do unless new bug): Lock = crew / `ems.review` / `ems.adminFields` only; locked charts read-only until Unlock (billing admin-only fields still editable); destination IDPH code filled on Validate/Lock from Settings; home meds None Reported; NEMSIS errors persist until Check/Lock again.
 
 ## Hard rules
@@ -27,6 +28,6 @@ Updated: 2026-12-14 evening (America/Chicago). **Batch B click-tested Done.** Ne
 ## Open decisions / do-not-re-do
 - Gender still exports as `ePatient.13` (Illinois requires it on patient contact).
 - Infant under 1 yr → APGAR; pediatric under 15 yr → Pediatric Trauma (confirm cutoffs if needed).
-- Stage 12/13 migration approved in principle; **not applied yet** (Batch C).
+- Stage 12/13 migration file on staging; **not applied to the database yet**.
 - Software identity Version; BAAs (Render pending); Crescent-Iroquois; NEMSIS vendor accounts.
 - Do not re-do Batch A, 11.6, or Batch B unless operator finds a new bug.

@@ -103,6 +103,7 @@ test("baseline access snapshot matches current role policy with no grants", asyn
       "displays.manage",
       "ems.adminFields",
       "ems.manage",
+      "ems.qm",
       "ems.review",
       "ems.write",
       "groups.manage",
