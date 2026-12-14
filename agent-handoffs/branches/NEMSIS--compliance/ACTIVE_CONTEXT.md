@@ -2,21 +2,21 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-14 (America/Chicago). Batch A click-checked. 11.6 built; UI redesigned ESO-style (list + area popup + findings drawer). Awaiting click test. Next is **11.8** Lock.
+Updated: 2026-12-14 afternoon (America/Chicago). 11.6 built + ESO UI polish on staging (operator click feedback). **Next: 11.8 Lock.**
 
 ## Branch and push rule (every response with changes)
-- Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging branch `staging/staging-checks` (Render auto-deploys; operator tests only there: `https://ciems.staging.fireultimate.app` or cifpdil).
-- Session start: `git fetch origin && git pull --ff-only` on `NEMSIS/compliance`. Every change: lint/build/test if code → `git pull --ff-only` → commit + push `NEMSIS/compliance` → check out staging, `git pull --ff-only` → merge `NEMSIS/compliance` (FF if possible, else `--no-ff`) → push staging → check out `NEMSIS/compliance`.
-- Plan canvas: update repo copy AND live Cursor canvas (`~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx`), then `cmp`. Never force-push. No PR unless asked. No schema/migration/auth without operator OK.
+- Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://ciems.staging.fireultimate.app` or cifpdil).
+- Session start: `git fetch origin && git pull --ff-only` on `NEMSIS/compliance`. Every change: lint/build/test if code → `git pull --ff-only` → commit + push → check out staging, `git pull --ff-only` → merge (FF if possible, else `--no-ff`) → push staging → switch back.
+- Plan canvas: repo copy AND live Cursor canvas (`~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx`), then `cmp`. Never force-push. No PR unless asked. No schema/migration/auth without operator OK.
 
 ## Tip
-- Staging tip includes Batch A + vitals UI polish through `f7f9e82` / merge `9f1e752`+ (`staging/staging-checks`). Stages 0–6b.1, 8.1, 9.2 Done. Batch A Done: 11.1, 11.2, 11.3, 11.4, 11.5, 11.7, 11.11.
+- Feature tip `d6e1b71`; staging merge includes it (`8f229ce`+ on `staging/staging-checks`). Stages 0–6b.1, 8.1, 9.2 Done. Batch A Done (11.1–11.5, 11.7, 11.11). **11.6 Done** (code + UI polish on staging).
 
 ## Plan and Next
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`.
-- **Next:** Batch B — **11.8** Lock (top bar), then 11.9 locked-view limits, 11.10 admin-only billing fields, 11.13 Anatomical, 13.1 ESO print view. 11.6 Done (assessments are rows of `eExam.AssessmentGroup`; regions in `src/ems/emsExam.ts`; UI `EmsAssessments.tsx`). Wait for operator "go".
-- After that: Batch C (12.1–12.3, 13.2–13.6) only after Stage 12+13 migration is approved and applied on staging.
-- Operator approved the Stage 12+13 migration draft 2026-12-14; still show final SQL, Neon backup, staging first. Migration draft (not applied): `docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md`.
+- **Next:** Batch B — **11.8** Lock (top bar), then 11.9, 11.10, 11.13, 13.1. Wait for operator "go".
+- 11.6: `eExam.AssessmentGroup` rows; `src/ems/emsExam.ts` + `EmsAssessments.tsx` (ESO list, area popup, findings drawer, Quick Ax). Length-Based Tape (`eExam.02`) once per chart. Operator UI feedback applied (row click, Not Assessed findings, Add Location for Abdomen/Back, Flowchart bar size/color).
+- Batch C (12–13) after Stage 12+13 migration applied on staging. Operator approved draft 2026-12-14; still: show final SQL → Neon backup → staging first. Draft: `docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md`.
 
 ## Hard rules
 - Never leave uncommitted files. Staging-only click tests (numbered). No local `npm run dev` unless no other way.
@@ -26,8 +26,8 @@ Updated: 2026-12-14 (America/Chicago). Batch A click-checked. 11.6 built; UI red
 - End with **Agent used for this response:** + model actually used. Prefer Sonnet + medium unless operator says Opus.
 
 ## Open decisions / do-not-re-do
-- Gender still exports as `ePatient.13` (Illinois requires it on patient contact) — corrected 2026-12-14.
-- Infant under 1 yr → APGAR; pediatric under 15 yr → Pediatric Trauma (confirm if operator wants different cutoffs).
-- Stage 12/13 migration: show draft → Neon backup → staging first. Not applied yet.
+- Gender still exports as `ePatient.13` (Illinois requires it on patient contact).
+- Infant under 1 yr → APGAR; pediatric under 15 yr → Pediatric Trauma (confirm cutoffs if needed).
+- Stage 12/13 migration approved in principle; not applied yet.
 - Software identity Version; BAAs (Render pending); Crescent-Iroquois; NEMSIS vendor accounts.
-- Do not re-do Batch A chart fixes unless operator finds a new bug.
+- Do not re-do Batch A or 11.6 UI unless operator finds a new bug.
