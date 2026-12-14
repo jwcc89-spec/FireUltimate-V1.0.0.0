@@ -307,8 +307,8 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const locked = report?.status === "Locked";
   const canReview = grants?.["ems.review"] === true;
   const canDelete = canReview;
-  // Locked: only admins (reviewers) edit; people with ems.adminFields may still fill the admin-only fields.
-  const canEdit = Boolean(report) && grants?.["ems.write"] !== false && (!locked || canReview);
+  // Locked: all regular fields are read-only (even for admins) until Unlock. Billing / admin-only fields may still be filled.
+  const canEdit = Boolean(report) && grants?.["ems.write"] !== false && !locked;
   const canSeeAdminFields = canReview || grants?.["ems.adminFields"] === true;
   const canEditAdminFields = Boolean(report) && canSeeAdminFields && grants?.["ems.write"] !== false;
   const canSave = canEdit || canEditAdminFields;
@@ -550,7 +550,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const toggleLock = async () => {
     if (locking) return;
     if (locked) {
-      if (!canReview || !window.confirm("Unlock this chart? The crew can edit it again until it is locked.")) return;
+      if (!canReview || !window.confirm("Unlock this chart? Fields can be edited again until it is locked.")) return;
       setLocking(true);
       await changeStatus("unlock", "");
       setLocking(false);
@@ -739,10 +739,10 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         <div className="ems-ehr-alert ems-ehr-locked" role="status">
           <Lock size={14} aria-hidden="true" /> Locked {formatTimestamp24(report.lockedAt)} by {report.lockedBy}.{" "}
           {canReview
-            ? "As an admin you can still edit it, or click Locked to unlock it."
+            ? "Fields are read-only. Click Locked to unlock before editing. Admin-only fields (billing) can still be filled in."
             : canEditAdminFields
               ? "Only the admin-only fields (for example billing) can still be filled in."
-              : "Only an admin can change or unlock it."}
+              : "Only an admin can unlock it."}
         </div>
       ) : null}
       {linking ? (

@@ -819,9 +819,25 @@ test("admin-only fields: crews cannot change them, billing staff can (also after
     assert.equal(billing.json.data.payload["ePatient.02"], "Crewtyped", "billing staff change only admin-only fields on a locked chart");
     assert.equal((await call("PATCH", path, { user: "bea", body: { incidentId: "" } })).status, 400);
     assert.equal((await call("PATCH", path, { body: { payload: current.payload } })).status, 400);
-    const admin = await call("PATCH", path, { role: "admin", body: { payload: { ...billing.json.data.payload, "ePatient.02": "Admin" } } });
-    assert.equal(admin.status, 200);
-    assert.equal(admin.json.data.payload["ePatient.02"], "Admin");
+    const adminBlocked = await call("PATCH", path, {
+      role: "admin",
+      body: { payload: { ...billing.json.data.payload, "ePatient.02": "Admin" } },
+    });
+    assert.equal(adminBlocked.status, 200);
+    assert.equal(adminBlocked.json.data.payload["ePatient.02"], "Crewtyped", "admins cannot change regular fields while locked — unlock first");
+    const adminBilling = await call("PATCH", path, {
+      role: "admin",
+      body: { payload: { ...billing.json.data.payload, "ePayment.01": "2601001" } },
+    });
+    assert.equal(adminBilling.status, 200);
+    assert.equal(adminBilling.json.data.payload["ePayment.01"], "2601001", "admins may still change admin-only fields while locked");
+    assert.equal((await call("POST", `${path}/status`, { role: "admin", body: { action: "unlock" } })).status, 200);
+    const afterUnlock = await call("PATCH", path, {
+      role: "admin",
+      body: { payload: { ...(await read()).payload, "ePatient.02": "Admin" } },
+    });
+    assert.equal(afterUnlock.status, 200);
+    assert.equal(afterUnlock.json.data.payload["ePatient.02"], "Admin", "after unlock, admins can edit again");
 
     await call("PUT", "/api/ems/settings", { role: "admin", body: { adminOnlyFields: ["ePayment.01", "custom.x", "bad"] } });
     assert.deepEqual((await call("GET", "/api/ems/settings")).json.data.adminOnlyFields, ["ePayment.01"]);

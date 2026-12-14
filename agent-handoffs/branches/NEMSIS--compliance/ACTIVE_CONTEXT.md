@@ -16,7 +16,7 @@ Updated: 2026-12-14 evening (America/Chicago). Batch B click-test in progress (d
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`.
 - **Next:** operator click-tests Batch B; fix findings. Then Batch C, starting with 13.2 (migration). Wait for operator "go".
 - Batch B map: lock/visibility/admin-only in `server/modules/ems.mjs` (`viewerFor`, `canLockReport`, `canOpenReport`, `checkReport`, PATCH); `ems.adminFields`; print `EmsPrintView.tsx`; Anatomical `emsAnatomy.ts` + `EmsAnatomical.tsx`. Destination IDPH codes: backfill + fill `eDisposition.02` on Validate/Lock from Settings list.
-- Lock who: crew on chart, `ems.review`, or `ems.adminFields` only (403 "not on the crew" otherwise). Required fields client-side; server also enforces zero NEMSIS errors and sets `eOther.08`.
+- Lock who: crew on chart, `ems.review`, or `ems.adminFields` only (403 "not on the crew" otherwise). Locked charts are read-only even for admins until Unlock (admin-only/billing fields may still be filled). Required fields client-side; server enforces zero NEMSIS errors and sets `eOther.08`.
 - Batch C (12–13) after Stage 12+13 migration applied on staging. Operator approved draft 2026-12-14; still: show final SQL → Neon backup → staging first. Draft: `docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md`.
 
 ## Hard rules
