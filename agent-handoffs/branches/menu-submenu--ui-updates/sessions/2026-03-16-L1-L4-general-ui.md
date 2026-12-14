@@ -8,7 +8,7 @@
 - Working branch: menu-submenu/ui-updates
 
 ## Starting context
-- Latest known commit at start: 9da9b0c (merge PR #18 from submenu/neris-golive-cifpd)
+- Latest known commit at start: 9da9b0c (merge PR #18 from staging/staging-checks)
 - Files/areas expected to change: App.tsx (login, build status, user type visibility), App.css, LATER_TASKS doc
 - Known blockers at start: None
 

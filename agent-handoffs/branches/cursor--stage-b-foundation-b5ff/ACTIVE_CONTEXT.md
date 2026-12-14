@@ -1,6 +1,6 @@
 # Active Context Snapshot (cursor/stage-b-foundation-b5ff)
 
-**Superseded 2026-11-13.** Live work is on `submenu/neris-golive-cifpd` and production `main`. Read `agent-handoffs/branches/submenu--neris-golive-cifpd/ACTIVE_CONTEXT.md` and `sessions/2026-11-13-wave8-session.md`. Do not treat the “wait for Fire Recovery” lines below as current.
+**Superseded 2026-11-13.** Live work is on `staging/staging-checks` and production `main`. Read `agent-handoffs/branches/staging--staging-checks/ACTIVE_CONTEXT.md` and `sessions/2026-11-13-wave8-session.md`. Do not treat the “wait for Fire Recovery” lines below as current.
 
 ## System overview (read this first)
 - **Platform:** FireUltimate — multi-tenant fire department operations.
@@ -11,8 +11,8 @@
 
 ## Current branch
 - `cursor/stage-b-foundation-b5ff` (practice/work branch). Folder slug: `cursor--stage-b-foundation-b5ff`.
-- Created from `submenu/neris-golive-cifpd`. Pull request 31 is **merged** into that staging branch: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31. Merge commit `d4bbaee` (2026-11-01, about 1:33 p.m. America/Chicago). The base was `submenu/neris-golive-cifpd`, never `main`.
-- Staging branch `submenu/neris-golive-cifpd` is pull request 34, commit `4c80de8` (2026-11-02, 11:30 America/Chicago). That merge includes Fire Recovery through Wave 6 (`3663d26`). This practice branch is two commits ahead: `746ed5e` (the export stamp may include the NERIS id) and `286051c` (the sandbox bill record). Those two are not on staging. Do not push them onto `submenu/neris-golive-cifpd` unless the operator asks. That push redeploys `fireultimate-api-staging`.
+- Created from `staging/staging-checks`. Pull request 31 is **merged** into that staging branch: https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31. Merge commit `d4bbaee` (2026-11-01, about 1:33 p.m. America/Chicago). The base was `staging/staging-checks`, never `main`.
+- Staging branch `staging/staging-checks` is pull request 34, commit `4c80de8` (2026-11-02, 11:30 America/Chicago). That merge includes Fire Recovery through Wave 6 (`3663d26`). This practice branch is two commits ahead: `746ed5e` (the export stamp may include the NERIS id) and `286051c` (the sandbox bill record). Those two are not on staging. Do not push them onto `staging/staging-checks` unless the operator asks. That push redeploys `fireultimate-api-staging`.
 - `main` is production. Do not merge to `main`. Do not touch production, `fireultimate-prod`, or `fireultimate-api-prod` unless the user asks for that release.
 
 ## Current focus
@@ -110,7 +110,7 @@ Recorded October 31, 2026 on the repair plan (Decisions and Parked & future):
 ## External dependency status
 - Staging Neon and Render were updated on 2026-11-01 for this release: backup branch, Crescent sender row, four tables, and the `d4bbaee` deploy with build command `npm ci --engine-strict=false && npm run build`. Production Neon, production Render, and Cloudflare were not changed by the Stage B promote. Fix 15 was already on production before that promote. Fire Recovery settings were not changed.
 - Backups from 2026-10-28: `backup-2026-10-28-before-repairs` (prod) and `backup-2026-10-28-before-repairs-staging` (staging). Staging backup for this release: `backup-2026-11-01-before-stage-b` in `fireultimate-staging`, 22 incidents, created 2026-11-01 about 1:07 p.m. America/Chicago. Do not edit or connect the app to a backup branch.
-- Production runs `main`. Staging runs `submenu/neris-golive-cifpd` at `4c80de8` after pull request 34 (2026-11-02, 11:30). The Render build command on `fireultimate-api-staging` is `npm ci --engine-strict=false && npm run build`. Do not add a dashboard `NODE_ENV` variable.
+- Production runs `main`. Staging runs `staging/staging-checks` at `4c80de8` after pull request 34 (2026-11-02, 11:30). The Render build command on `fireultimate-api-staging` is `npm ci --engine-strict=false && npm run build`. Do not add a dashboard `NODE_ENV` variable.
 
 ## Next agent should do this first
 1. **Do now:** Read this file, `docs/plans/PHASE_C_FIRE_RECOVERY_PLAN.md` (status + §13 vendor answers), `cursoragent-context.md`, and `.cursor/project-context.md`. Do not rebuild fixes 8–14 or the Allowed Senders screen. Do not merge to `main` without a written yes.

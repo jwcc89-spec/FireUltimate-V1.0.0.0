@@ -5,7 +5,7 @@
 
 ## This session
 - Built Stage 5.1/5.2 (autosave + EMS save indicator + save before leave). Operator confirmed those click-checks on kankakee staging.
-- Built Stage 5.3: Save button removed; off-list reports restore on first change (notice: "Making a change puts it back."). Merged to `submenu/neris-golive-cifpd`.
+- Built Stage 5.3: Save button removed; off-list reports restore on first change (notice: "Making a change puts it back."). Merged to `staging/staging-checks`.
 - Operator will click-check 5.3 and run Stage 6.1 themselves. Session ended without further code work.
 
 ## Next agent

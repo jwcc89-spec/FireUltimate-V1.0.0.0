@@ -19,7 +19,7 @@
 - **Staging Neon backup:** `backup-2026-11-01-before-stage-b` (22 incidents). Leave alone. Do not connect Render to it.
 - **Staging API build command:** `npm ci --engine-strict=false && npm run build`. Do not add a dashboard `NODE_ENV` variable. Do not upgrade Node or Prisma for the engine warning.
 
-**Practice / code branch:** `cursor/stage-b-foundation-b5ff` → staging `submenu/neris-golive-cifpd` → production `main`.
+**Practice / code branch:** `cursor/stage-b-foundation-b5ff` → staging `staging/staging-checks` → production `main`.
 
 ---
 

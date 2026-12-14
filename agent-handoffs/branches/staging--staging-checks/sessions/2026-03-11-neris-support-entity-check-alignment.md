@@ -4,7 +4,7 @@
 - Date (UTC): 2026-03-11
 - Agent type: Cursor Desktop
 - User request focus: incorporate NERIS support response, locate prior URL/docs context, and define execution path with coding updates where possible.
-- Working branch: `submenu/neris-golive-cifpd`
+- Working branch: `staging/staging-checks`
 
 ## Starting context
 - Existing branch workflow treated `/api/neris/debug/entities` (`GET /entity`) as the main authorization signal.

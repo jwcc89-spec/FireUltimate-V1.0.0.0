@@ -14,7 +14,7 @@ Agent: Claude Opus 5.5.
 - Then W4, with click-by-click staging checks.
 
 ## Done
-- `fe8d559` (no schema), merged into `submenu/neris-golive-cifpd` as `10175f5`:
+- `fe8d559` (no schema), merged into `staging/staging-checks` as `10175f5`:
   - pulse route and 4-second poll
   - `layoutJson.grid` with the editor
   - Routes API directions in `CallMap`
@@ -30,6 +30,6 @@ Agent: Claude Opus 5.5.
   - `npm test` is 98 of 100. The 2 failures are the known tests that need a local Postgres.
 
 ## Not done / waiting
-- W4 migration applied on staging 2026-11-26 (operator asked "Apply the w4 migration"), then merged into `submenu/neris-golive-cifpd`.
+- W4 migration applied on staging 2026-11-26 (operator asked "Apply the w4 migration"), then merged into `staging/staging-checks`.
 - Labor, Groups and Units profile need schema approval. The recommended demo-sized design is in the chat answer and in ACTIVE_CONTEXT.
 - The Google key needs Routes API turned on for directions.

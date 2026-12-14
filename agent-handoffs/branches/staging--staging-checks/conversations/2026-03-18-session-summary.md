@@ -31,6 +31,6 @@
 
 ## Next-step checklist (for next agent / you)
 
-- [ ] Commit + push on `submenu/neris-golive-cifpd`: `src/mutualAidAllowlist.ts`, `src/pages/NerisReportFormPage.tsx`, `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md`, `docs/procedures/BACKLOG_INCIDENTS_NERIS_UX.md`, `docs/task-2-multitenant-domain-plan.md`, `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-03-18-mutual-aid-department-details.md`, `agent-handoffs/branches/submenu--neris-golive-cifpd/ACTIVE_CONTEXT.md`, `agent-handoffs/branches/submenu--neris-golive-cifpd/conversations/2026-03-18-session-summary.md`.
+- [ ] Commit + push on `staging/staging-checks`: `src/mutualAidAllowlist.ts`, `src/pages/NerisReportFormPage.tsx`, `docs/PRIORITY_WHAT_NEEDS_TO_BE_COMPLETED.md`, `docs/procedures/BACKLOG_INCIDENTS_NERIS_UX.md`, `docs/task-2-multitenant-domain-plan.md`, `agent-handoffs/branches/staging--staging-checks/sessions/2026-03-18-mutual-aid-department-details.md`, `agent-handoffs/branches/staging--staging-checks/ACTIVE_CONTEXT.md`, `agent-handoffs/branches/staging--staging-checks/conversations/2026-03-18-session-summary.md`.
 - [ ] Run `npm run lint` and `npm run build` if not already run this session.
 - [ ] Pick next work from PRIORITY (e.g. CAD, NERIS cross-browser, Incident Detail, Aid no self-select #8).

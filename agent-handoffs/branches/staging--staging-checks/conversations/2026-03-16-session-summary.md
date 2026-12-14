@@ -13,6 +13,6 @@
 10. **CAD_EMAIL_INGEST_SETUP_GUIDE.md** — Empty file; content consolidated into EMAIL_AND_CAD_SETUP.md; file removed.
 11. **Session end** — This handoff (session note, ACTIVE_CONTEXT, conversation summary).
 
-## Commits this session (submenu/neris-golive-cifpd)
+## Commits this session (staging/staging-checks)
 - 4f65b55 feat(ui): extract plain-text dispatch content from MIME base64 in CAD emails
 - 162b38c feat(docs+ui): CAD email decode, superadmin script, staging vs prod notes

@@ -9,11 +9,11 @@ Updated: 2026-12-11 (America/Chicago) — Kelly 3.6 click check passed on kankak
 ---
 
 ## Current branch
-- `feature/demo-modules` (from `submenu/neris-golive-cifpd`).
-- After lint/build/test: commit + push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
+- `feature/demo-modules` (from `staging/staging-checks`).
+- After lint/build/test: commit + push this branch, then fetch `staging/staging-checks`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
 
 ## Staging tip
-- `2e9cd91` on `submenu/neris-golive-cifpd` (Kelly 3.6 passed + live/repo canvases synced; session-close commit pushed right after). Always fetch and quote the latest tip after pushing.
+- `2e9cd91` on `staging/staging-checks` (Kelly 3.6 passed + live/repo canvases synced; session-close commit pushed right after). Always fetch and quote the latest tip after pushing.
 - **Next:** **Groups Stage 10** (`docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`) — schema approved; apply `20261206100000_add_conversations` to staging **before** merging Stage 10 code.
 
 ## Active plan

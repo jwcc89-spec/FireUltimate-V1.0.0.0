@@ -20,6 +20,6 @@ Agent: Claude Opus 5.5. Branch: `feature/demo-modules`. Not merged yet (migratio
 - Not click-tested: needs the staging migration and deploy.
 
 ## Not done / next
-- Apply the migration to staging (Neon backup first), merge into `submenu/neris-golive-cifpd`, operator click checks.
+- Apply the migration to staging (Neon backup first), merge into `staging/staging-checks`, operator click checks.
 - W6 Policies: needs a seven-table schema approval.
 - Calendar widget reads `DisplayEvent` until a real Calendar module exists. DTB's widget is a placeholder until W6.

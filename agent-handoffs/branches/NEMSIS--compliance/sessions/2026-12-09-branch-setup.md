@@ -1,7 +1,7 @@
 # Session Note — 2026-12-09 — Branch Setup (`NEMSIS/compliance`)
 
 ## What was done
-- Created branch `NEMSIS/compliance` from `origin/submenu/neris-golive-cifpd` (`df81769`).
+- Created branch `NEMSIS/compliance` from `origin/staging/staging-checks` (`df81769`).
 - Initialized branch handoff structure under `agent-handoffs/branches/NEMSIS--compliance/`:
   - `ACTIVE_CONTEXT.md`
   - `QUICK_PROMPTS.md`

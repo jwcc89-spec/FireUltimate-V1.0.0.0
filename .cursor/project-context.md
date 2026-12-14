@@ -14,7 +14,7 @@ FireUltimate is a **multi-tenant fire department operations platform**. Multiple
 
 - **Production (`main`)** includes the December 14 release: PR [#68](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/68) (staging frozen at `a1ce93a`) and PR [#69](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/69) (public pages name **Fire Ultimate HQ**; legal entity only in one DBA line on Terms/Privacy). Crescent production host: `https://cifpdil.fireultimate.app`.
 - **What’s on production now:** NERIS EMS-look form, EMS/NEMSIS charts, Maintenance, Maps, Displays, Checklists, Dashboard, Policies, Fire Prevention, Personnel details, Groups & Access, Notifications/messaging, Kelly schedule/trades, table preferences — plus 17 additive migrations applied on production Neon.
-- **Staging** still builds from `submenu/neris-golive-cifpd` (`https://cifpdil.staging.fireultimate.app` / kankakee). New feature work usually merges there first; the next production cut is another release PR from staging → `main` (do not assume staging tip equals `main`).
+- **Staging** still builds from `staging/staging-checks` (`https://cifpdil.staging.fireultimate.app` / kankakee). New feature work usually merges there first; the next production cut is another release PR from staging → `main` (do not assume staging tip equals `main`).
 - **Company name:** Prefer **Fire Ultimate HQ** on public pages. Do not put the parent company name in product UI or exports; Terms/Privacy may keep one DBA line for Twilio A2P.
 
 ---
@@ -49,5 +49,5 @@ FireUltimate is a **multi-tenant fire department operations platform**. Multiple
 
 - **Do this now:** Read the docs above when they apply; give step-by-step, beginner-friendly directions; use **Now vs Later** so the next person knows what to do next.
 - **Operator actions (in chat):** Use **exact** steps: full `cd` path + commands for terminal; UI paths and clicks. That is **not** the same as updating plan docs or `EMAIL_AND_CAD_SETUP.md` unless the user asked for doc edits. See `docs/agent-execution-contract.md` § 7 and `cursoragent-context.md` item 13.
-- **Testing is on staging for new work:** the operator click-tests on `https://cifpdil.staging.fireultimate.app` (Render builds `submenu/neris-golive-cifpd`), not on a local server, unless the task is a **production smoke check** after a release (then use `https://cifpdil.fireultimate.app`). Ask for a local run only when there is no other way.
+- **Testing is on staging for new work:** the operator click-tests on `https://cifpdil.staging.fireultimate.app` (Render builds `staging/staging-checks`), not on a local server, unless the task is a **production smoke check** after a release (then use `https://cifpdil.fireultimate.app`). Ask for a local run only when there is no other way.
 - **Do this later:** Don’t add schema/migrations/auth changes or new integrations without explicit user approval.

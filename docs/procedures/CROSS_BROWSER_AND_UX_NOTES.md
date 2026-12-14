@@ -1,6 +1,6 @@
 # Cross-Browser and UX Notes (Staging Feedback)
 
-**Branch:** `submenu/neris-golive-cifpd`  
+**Branch:** `staging/staging-checks`  
 **Purpose:** Record what persists across browsers, what was fixed, and known UX issues.
 
 ---

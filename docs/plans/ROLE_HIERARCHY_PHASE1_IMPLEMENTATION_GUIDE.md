@@ -160,7 +160,7 @@ This phase focuses on:
 
 ## Handoff checklist (for next agent)
 
-- Confirm current branch (`submenu/neris-golive-cifpd` for staging).
+- Confirm current branch (`staging/staging-checks` for staging).
 - Ensure staging deploy includes latest commits.
 - Run `npm run lint` and `npm run build` after each phase.
 - Document any remaining role checks that still use direct string compares.

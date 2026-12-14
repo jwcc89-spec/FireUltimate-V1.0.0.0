@@ -6,11 +6,11 @@ The agent states at the end of each response **which agent/model was used**. The
 
 **Branch:** `cursor/stage-b-foundation-b5ff`  
 **Slug:** `cursor--stage-b-foundation-b5ff`  
-**Pull request 31:** https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31 — **merged** into `submenu/neris-golive-cifpd` at `d4bbaee` on 2026-11-01, about 1:33 p.m. America/Chicago. Do not merge it again. Do not merge to `main`.
+**Pull request 31:** https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/31 — **merged** into `staging/staging-checks` at `d4bbaee` on 2026-11-01, about 1:33 p.m. America/Chicago. Do not merge it again. Do not merge to `main`.
 
 **Where the program is (2026-11-02, 12:29 p.m. America/Chicago):**
 - Staging (`https://cifpdil.staging.fireultimate.app`, Render `fireultimate-api-staging`) runs pull request 34, commit `4c80de8`. The Crescent Stage B click test passed on 2026-11-01. The Fire Recovery sandbox bill passed on 2026-11-02 at 12:21 p.m. Tracking ID `c7aaf46a-fd7b-4ea8-9bd6-d644bbfd3418`.
-- This practice branch is two commits ahead: `746ed5e` and `286051c`. Do not push those onto `submenu/neris-golive-cifpd` unless the operator asks. That push redeploys staging.
+- This practice branch is two commits ahead: `746ed5e` and `286051c`. Do not push those onto `staging/staging-checks` unless the operator asks. That push redeploys staging.
 - Production (`main`) does not have Stage B or Fire Recovery. Do not start Wave 8 until Fire Recovery answers the November 1 email and the operator says to go ahead. The first production step is a fresh backup and a written yes.
 
 **Relevant docs to read (in order):**
@@ -35,7 +35,7 @@ October 31 session files stay as history. They still say "not released." That wa
 | **`conversations/`** | User | Condensed summary of the **full** conversation (decisions, outcomes, what to test) | **One** file: **`YYYY-MM-DD-session-summary.md`** |
 
 **Hard stops until the user says otherwise:**
-- Do not merge to `main`. Do not fast-forward `submenu/neris-golive-cifpd`.
+- Do not merge to `main`. Do not fast-forward `staging/staging-checks`.
 - Do not touch production, `fireultimate-prod`, or `fireultimate-api-prod`.
 - Do not rebuild Stage B, security fixes 1–14, Part 0, or the Allowed Senders screen. They are on staging.
 - Waves 1–7 are done through the staging sandbox bill. Do not start Wave 8 or Wave 5b. The operator is waiting for Fire Recovery USA to answer the November 1 email. Do not create production `FIRE_RECOVERY_CREDENTIAL_KEY` or `FIRE_RECOVERY_MODE`. Staging already has both, with mode `sandbox`. Do not save a Fire Recovery password in production. Do not click Confirm and send on this Mac. Do not build Recover Reports.
@@ -94,7 +94,7 @@ After acknowledging the rules above:
 1) Wait. I am waiting for Fire Recovery USA to answer the November 1 email. Do not start Wave 8 or Wave 5b.
 2) Do not rebuild Stage B, fixes 1–14, Part 0, or the Allowed Senders screen.
 3) Do not create production FIRE_RECOVERY_CREDENTIAL_KEY or FIRE_RECOVERY_MODE. Do not save a Fire Recovery password in production. Do not click Confirm and send on this Mac.
-4) Do not build the parked items. Do not push this practice branch onto submenu/neris-golive-cifpd.
+4) Do not build the parked items. Do not push this practice branch onto staging/staging-checks.
 
 When I say "this session is coming to an end":
 1) Update the one session file for this working session and ACTIVE_CONTEXT.md

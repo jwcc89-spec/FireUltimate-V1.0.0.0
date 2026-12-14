@@ -1,10 +1,12 @@
-# Active Context Snapshot (submenu/neris-golive-cifpd)
+# Active Context Snapshot (staging/staging-checks)
 
-## Tip (2026-12-14 afternoon, America/Chicago)
-- **Crescent production smoke:** passed (operator). Fire Recovery credentials on Admin → Setup/Configuration → Fire Recovery looked empty — restore from vendor Welcome email / Neon Tenant columns / staging if still set; do not paste secrets in chat. Confirm Render has `FIRE_RECOVERY_CREDENTIAL_KEY` and `FIRE_RECOVERY_MODE` (live on prod).
-- **Drift:** `main` merged into this branch (`77cdffe`). Ongoing feature work stays here; next production cut is an intentional staging→main release only.
-- **HIPAA:** BAAs otherwise done; **Render BAA still open** — park hosting alternatives for later (cost).
-- Docs note PR #71 still open for main; this tip is source of truth on staging.
+## Tip (2026-12-14 evening, America/Chicago — staging branch rename)
+- **Git staging branch** is now **`staging/staging-checks`** (was `submenu/neris-golive-cifpd`). Handoff folder: `agent-handoffs/branches/staging--staging-checks/`.
+- Agents merge finished work into **`staging/staging-checks`** and push it. Do not use the old branch name for new merges.
+- Operator: Render staging Web Service **Branch** must be **`staging/staging-checks`**. After that is Live, the old branch name can be deleted on GitHub.
+- **Crescent production smoke:** passed. Fire Recovery credentials may still need restore on CIFPDIL (Welcome email / Neon Tenant columns / staging); confirm Render has `FIRE_RECOVERY_CREDENTIAL_KEY` and `FIRE_RECOVERY_MODE`.
+- **HIPAA:** **Render BAA still open** — park hosting alternatives for later (cost).
+- Ongoing feature work stays on this branch; next production cut is an intentional staging→`main` release only.
 
 ## Tip (2026-12-14, America/Chicago — production catch-up)
 - **Production (`main`)** includes this branch through frozen tip `a1ce93a` via PR [#68](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/68), plus PR [#69](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/69) (Fire Ultimate HQ public pages). Production migrations applied (operator). Crescent smoke: `https://cifpdil.fireultimate.app`.
@@ -12,13 +14,13 @@
 - See `.cursor/project-context.md` § Production vs staging.
 
 ## Current focus (2026-12-09, America/Chicago — NEMSIS compliance kickoff)
-- **Branch:** `submenu/neris-golive-cifpd`. No app code changed in this chat.
+- **Branch:** `staging/staging-checks`. No app code changed in this chat.
 - **Operator online kickoff done:** NEMSIS TAC new-vendor account; read compliance overview; downloaded v3.5.1 Pre-Testing Package; emailed IDPH Kelly Vrablic (`Kelly.Vrablic@illinois.gov`) with pilot **Crescent-Iroquois EMS** (not Crescent-Iroquois Fire Department); bookmarked NEMSIS/IDPH pages.
 - **Waiting:** Okta/CTA account setup; Kelly’s reply on Illinois validation + test credentials.
 - **Do not** submit the formal NEMSIS Compliance Application yet (90-day clock).
 - **Next:** build a dedicated NEMSIS Collect Data + Illinois IDPH **compliance canvas plan**, then software waves (valid EMS+DEM XML, Schematron/XSD, pre-test cases, TAC, IDPH submit, HIPAA). Operator may use Opus for the plan.
 - **Source docs:** `docs/plans/ems-ehr-build-plan.md` (Later §), `docs/ems/README.md`, `docs/integrations.md`. Draft XML only: `server/modules/emsNemsisXml.mjs`.
-- **Handoff:** `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-12-09-nemsis-compliance-kickoff.md`
+- **Handoff:** `agent-handoffs/branches/staging--staging-checks/sessions/2026-12-09-nemsis-compliance-kickoff.md`
 - Older sections below are history. KANCOMM operator follow-ups still open if Incidents/occupancy or Reprocess still need work.
 
 ## Current focus (2026-12-07 evening, America/Chicago — KANCOMM session end)
@@ -27,11 +29,11 @@
 - **Crescent:** stays on ICOMM. Do not change that path unless asked.
 - **Operator still:** (1) apply migration `20261207180000_add_incident_occupancy` on staging Neon if Incidents shows “Unexpected incidents list error”; (2) hard-refresh `https://kankakee.staging.fireultimate.app`, confirm Preview, then Reprocess old Raw Email rows; (3) confirm one Draft per dispatch number.
 - **Later, not now:** map the trailing callback phone; optional Subject/Date header labels.
-- **Read next:** `agent-handoffs/branches/submenu--neris-golive-cifpd/sessions/2026-12-07-kancomm-cad-session-end.md` and `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx`.
+- **Read next:** `agent-handoffs/branches/staging--staging-checks/sessions/2026-12-07-kancomm-cad-session-end.md` and `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx`.
 - Older sections below are history. Do not treat the November tip as current.
 
 ## Current branch
-- `submenu/neris-golive-cifpd`
+- `staging/staging-checks`
 - **Tip (2026-11-30):** `10abaaa` — fix(users): keep calendar data when deleting a sign-in
 
 ## Schedule HIRE / HIRE on split OT seats (2026-11-30)
@@ -115,7 +117,7 @@
 - **File moves:** Task 2 plan is `docs/plans/task-2-multitenant-domain-plan.md`. Wave 6 runbook is `docs/completed/wave-6-domain-routing-runbook.md`. Admin API guide is `docs/procedures/admin-api-beginner-guide.md`.
 
 ## Current focus (2026-11-13 — session end)
-- **Branch:** stay on `submenu/neris-golive-cifpd` unless the user says to switch. Production `main` is at `b60eb44` (merge of this branch). Do not create branches unless asked.
+- **Branch:** stay on `staging/staging-checks` unless the user says to switch. Production `main` is at `b60eb44` (merge of this branch). Do not create branches unless asked.
 - **Wave 8 production release happened.** Neon backup `backup-2026-11-13-wave8-fire-recovery` (63 incidents). Production migrations were already applied. Crescent allowed sender `dispatch@co.iroquois.il.us` (id `allow-cifpdil-dispatch-20261101`) was inserted before the code release. PR #44 merged staging into `main`. Operator set production Fire Recovery to live and sent one real bill. Tracking ID `412c2d90-6489-4b63-9fa0-6570adf33bb2` (run `2026-006`). Recovery Hub shows it as a **Draft**. Fire Ultimate status is **Sent**.
 - **Do not start Wave 5b** or Fire Recovery email items 5, 6, and 8 until asked. Those still wait on Fire Recovery’s development team.
 - **Follow-ups from the live bill (not fixed in code yet):** Recovery Hub left Time Call Cleared blank even though we sent `ClearedDateTime` `2025-11-11T13:59:45` (24-hour ISO, same shape as Alarm). Is Resident **No** was sent as `Isresident: false` and did not show in their UI. A later YES test was not finished. Ask Fire Recovery before changing those mappings.
@@ -147,7 +149,7 @@
   - `/api/neris/health` now exposes `hasTenantEntityId`.
 - Updated frontend error copy in `NerisReportFormPage` to point users to tenant-scoped Department Details entity config.
 - Added step-by-step wait/after-support runbook:
-  - `agent-handoffs/branches/submenu--neris-golive-cifpd/docs/NERIS_WAITING_AND_POST_SUPPORT_STEPS.md`
+  - `agent-handoffs/branches/staging--staging-checks/docs/NERIS_WAITING_AND_POST_SUPPORT_STEPS.md`
 - Updated backend debug flow to match NERIS support guidance:
   - `/api/neris/debug/entities` now clearly reports that `GET /entity` is a directory listing endpoint.
   - Added `/api/neris/debug/entity-check` to run:

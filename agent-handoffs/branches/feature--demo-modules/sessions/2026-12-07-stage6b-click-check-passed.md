@@ -1,6 +1,6 @@
 # 2026-12-07 night — Stage 6b click check passed (session close)
 
-**Branch:** `feature/demo-modules` and `submenu/neris-golive-cifpd` (docs-only follow-up after `ddc84c6`).
+**Branch:** `feature/demo-modules` and `staging/staging-checks` (docs-only follow-up after `ddc84c6`).
 No code, schema, migration, or auth change.
 
 ## Result
@@ -17,7 +17,7 @@ Stage 7 notifications. Wait for the operator to approve migration `2026120410000
 ## Copy/paste start prompt
 
 ```text
-Which branch am I working on? **feature/demo-modules**. After lint/build/test pass, commit and push this branch, then fetch `submenu/neris-golive-cifpd`, merge this branch into it (fast-forward if possible), and push staging. No PR unless asked. Schema, migration, and auth still need explicit approval first.
+Which branch am I working on? **feature/demo-modules**. After lint/build/test pass, commit and push this branch, then fetch `staging/staging-checks`, merge this branch into it (fast-forward if possible), and push staging. No PR unless asked. Schema, migration, and auth still need explicit approval first.
 
 Read `agent-handoffs/branches/feature--demo-modules/ACTIVE_CONTEXT.md`, then the Stage 7 card in `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`. Stages 0–6b passed on staging. Do not start Stage 7's migration until I approve it.
 

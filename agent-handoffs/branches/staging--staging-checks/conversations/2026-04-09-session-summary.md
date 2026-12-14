@@ -33,7 +33,7 @@ Earlier today there were extra files (`batch-e-summary`, `cad-plan-merge`, dupli
 ## Raw Email — copy for testing (2026-04-09 end)
 
 - **Admin Functions → Dispatch Parsing Settings → Raw Email:** expand a row. You can **copy the decoded MIME** (what arrived before parsing rules), **copy JSON** to replay `POST /api/cad/inbound-email` with your ingest secret, or **copy base64** `raw`.
-- **Commit:** `3fa8683` on **`submenu/neris-golive-cifpd`** (pushed).
+- **Commit:** `3fa8683` on **`staging/staging-checks`** (pushed).
 
 ## What you can verify
 
