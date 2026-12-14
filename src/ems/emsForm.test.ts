@@ -14,6 +14,7 @@ import {
   type EmsFieldDef,
   type EmsRowGroup,
 } from "./emsForm";
+import { ALL_EXAM_REGIONS } from "./emsExam";
 
 /** Every field definition on the chart, including the fields inside repeating cards. */
 function allFields(): EmsFieldDef[] {
@@ -25,9 +26,12 @@ function allFields(): EmsFieldDef[] {
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
       fields.push(...(group.fields ?? []));
-      if (group.exam) {
-        fields.push({ key: group.exam.key });
-        if (group.exam.locationKey) fields.push({ key: group.exam.locationKey });
+      if (group.custom === "assessments") {
+        for (const region of ALL_EXAM_REGIONS) {
+          fields.push({ key: region.key });
+          if (region.locationKey) fields.push({ key: region.locationKey });
+        }
+        fields.push({ key: "eExam.03" });
       }
       if (group.rowGroup) addRowGroup(group.rowGroup);
     }
@@ -75,10 +79,9 @@ test("hospital results are never starred or listed as missing (they come back af
 });
 
 test("lung and chest findings use the NEMSIS exam elements", () => {
-  const exams = EMS_SECTIONS.find((section) => section.id === "assessments")?.groups.filter((group) => group.exam) ?? [];
-  const byId = Object.fromEntries(exams.map((group) => [group.id, group.exam]));
-  assert.deepEqual(byId.lungs, { key: "eExam.23", locationKey: "eExam.22" });
-  assert.deepEqual(byId.chest, { key: "eExam.25", locationKey: "eExam.24" });
+  const byId = Object.fromEntries(ALL_EXAM_REGIONS.map((region) => [region.id, region]));
+  assert.deepEqual([byId.lungs.key, byId.lungs.locationKey], ["eExam.23", "eExam.22"]);
+  assert.deepEqual([byId.chest.key, byId.chest.locationKey], ["eExam.25", "eExam.24"]);
 });
 
 test("old flat charts move into rows: one protocol row per protocol, crew safety and other agencies in one row", () => {
@@ -120,6 +123,7 @@ test("every element the five pre-test charts use has a place on the chart (Stage
     "src/pages/ems/EmsSettingsPage.tsx",
     "src/pages/ems/EmsForms.tsx",
     "src/pages/ems/EmsPanels.tsx",
+    "src/ems/emsExam.ts",
     "src/pages/ems/EmsFields.tsx",
     "src/ems/emsClinical.ts",
   ];

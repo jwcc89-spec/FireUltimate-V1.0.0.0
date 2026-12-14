@@ -1,6 +1,8 @@
 /** Clinical helpers for the EHR tabs: GCS, vital flags, timeline, stroke scales, narrative draft, missing fields. */
 import type { EmsPayload, EmsRow, EmsValue } from "../api/ems";
+import { assessmentSummary, assessmentsOf } from "./emsExam";
 import {
+  ASSESSMENT_GROUP,
   CREW_GROUP,
   EMS_SECTIONS,
   HOME_MEDS_GROUP,
@@ -71,7 +73,7 @@ export function isAbnormal(key: string, value: EmsValue | undefined): boolean {
 
 export interface TimelineEvent {
   time: string;
-  kind: "Time" | "Vitals" | "Medication" | "Procedure";
+  kind: "Time" | "Vitals" | "Medication" | "Procedure" | "Assessment";
   text: string;
   /** Row id for vitals, medications and procedures, so the timeline can open the entry. */
   rowId?: string;
@@ -146,7 +148,7 @@ function shiftStamp(stamp: string, deltaSeconds: number): string {
   return `${date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}`;
 }
 
-/** Times, vitals, medications and procedures in time order. PTA vitals sit just before At Patient. */
+/** Times, vitals, medications, procedures and assessments in time order. PTA vitals sit just before At Patient. */
 export function timelineOf(payload: EmsPayload): TimelineEvent[] {
   const events: TimelineEvent[] = [];
   for (const [key, text] of TIME_EVENTS) {
@@ -170,6 +172,10 @@ export function timelineOf(payload: EmsPayload): TimelineEvent[] {
   for (const row of rowsOf(payload, PROCEDURES_GROUP)) {
     events.push({ time: asText(row["eProcedures.01"]), kind: "Procedure", text: procedureSummary(row), rowId: row.id });
   }
+  rowsOf(payload, ASSESSMENT_GROUP).forEach((row, index) => {
+    const summary = assessmentSummary(row);
+    events.push({ time: asText(row["eExam.03"]), kind: "Assessment", text: `Assessment ${index + 1}${summary ? `: ${summary}` : ""}`, rowId: row.id });
+  });
   return events.sort((a, b) => (a.time || "9").localeCompare(b.time || "9"));
 }
 
@@ -558,7 +564,6 @@ function fieldDefFor(key: string): EmsFieldDef {
     for (const group of section.groups) {
       const field = group.fields?.find((entry) => entry.key === key);
       if (field) return field;
-      if (group.exam?.key === key) return { key, options: group.exam.options };
     }
   }
   return { key };
@@ -602,15 +607,14 @@ export function draftNarrative(payload: EmsPayload): string {
     .filter(Boolean)
     .join(", ");
   lines.push(`HISTORY: PMH ${history || "none reported"}. Allergies ${allergies || "none reported"}. Medications ${homeMeds || "none reported"}.`);
-  const exam = EMS_SECTIONS.find((section) => section.id === "assessments")
-    ?.groups.filter((group) => group.exam)
-    .map((group) => {
-      const key = group.exam?.key ?? "";
-      const findings = labelsOf(key, payload);
-      return findings ? `${group.label}: ${findings}` : "";
+  const assessments = assessmentsOf(payload);
+  const exam = assessments
+    .map((row) => {
+      const summary = assessmentSummary(row);
+      return summary ? `${assessments.length > 1 ? `${clockOf(row["eExam.03"]) || "Assessment"} ` : ""}${summary}` : "";
     })
     .filter(Boolean)
-    .join("; ");
+    .join(" | ");
   const firstVitals = rowsOf(payload, VITALS_GROUP).sort(byTime("eVitals.01"))[0];
   lines.push(
     `ASSESSMENT: ${exam || "See assessment tab"}.${firstVitals ? ` Initial vitals ${vitalSummary(firstVitals)}.` : ""}${

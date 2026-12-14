@@ -2,13 +2,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import type { EmsRow } from "../../api/ems";
 import {
-  EXAM_NOT_ASSESSED,
   VITALS_GROUP,
-  asList,
   asText,
   fieldOptions,
   rowsOf,
-  type EmsGroup,
 } from "../../ems/emsForm";
 import {
   CPSS_ITEMS,
@@ -24,8 +21,8 @@ import {
   utoVitals,
   type VitalCategory,
 } from "../../ems/emsClinical";
-import { NerisFlatMultiOptionSelect, NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
-import { EmsField, type EmsFieldContext } from "./EmsFields";
+import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
+import type { EmsFieldContext } from "./EmsFields";
 import { addRow, nowStamp, removeRow } from "./emsRows";
 import { VitalsEditor } from "./EmsVitalsEditor";
 
@@ -257,77 +254,6 @@ export function VitalsTrend({ context }: { context: EmsFieldContext }) {
           })}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-export function ExamRegion({ group, context }: { group: EmsGroup; context: EmsFieldContext }) {
-  const exam = group.exam;
-  if (!exam) return null;
-  const { payload, disabled, patch } = context;
-  const options = exam.options ?? fieldOptions({ key: exam.key });
-  const normal = options.find((option) => option.label === "Normal" || option.label.startsWith("Normal Baseline"));
-  const selected = asList(payload[exam.key]);
-  const notAssessedList = asList(payload[EXAM_NOT_ASSESSED]);
-  const notAssessed = notAssessedList.includes(exam.key);
-  const isNormal = Boolean(normal) && selected.length === 1 && selected[0] === normal?.value;
-  const findings = options.filter((option) => option.value !== normal?.value);
-  const known = new Set(findings.map((option) => option.value));
-  const inputId = `ems-exam-${group.id}`;
-
-  const setNotAssessed = (on: boolean) =>
-    patch({
-      [EXAM_NOT_ASSESSED]: on ? [...notAssessedList.filter((key) => key !== exam.key), exam.key] : notAssessedList.filter((key) => key !== exam.key),
-      ...(on ? { [exam.key]: [] } : {}),
-    });
-
-  return (
-    <div className="ems-exam-region">
-      <div className="neris-single-choice-row" role="group" aria-label={`${group.label} quick answers`}>
-        {normal ? (
-          <button
-            type="button"
-            className={`neris-single-choice-button${isNormal ? " selected" : ""}`}
-            disabled={disabled}
-            onClick={() => patch({ [exam.key]: isNormal ? [] : [normal.value], [EXAM_NOT_ASSESSED]: notAssessedList.filter((key) => key !== exam.key) })}
-          >
-            Normal
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className={`neris-single-choice-button${notAssessed ? " selected" : ""}`}
-          disabled={disabled}
-          onClick={() => setNotAssessed(!notAssessed)}
-        >
-          Not Assessed
-        </button>
-      </div>
-      {notAssessed ? (
-        <div className="ems-field ems-field-na">
-          <span className="ems-field-label">Findings</span>
-          <div className="ems-na-line">Not Assessed</div>
-        </div>
-      ) : (
-        <div className="ems-ehr-fields">
-          {exam.locationKey ? <EmsField field={{ key: exam.locationKey, label: "Location" }} context={context} /> : null}
-          <div className="ems-field">
-            <label className="ems-field-label" htmlFor={inputId}>
-              Findings
-            </label>
-            <NerisFlatMultiOptionSelect
-              inputId={inputId}
-              value={selected.filter((code) => known.has(code)).join(",")}
-              options={findings}
-              usePortal
-              disabled={disabled}
-              placeholder={isNormal ? "Normal (pick findings to change)" : "Pick findings"}
-              searchPlaceholder="Search..."
-              onChange={(next) => patch({ [exam.key]: next.split(",").filter((code) => known.has(code)) })}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

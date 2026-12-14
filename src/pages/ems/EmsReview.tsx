@@ -16,7 +16,6 @@ import {
 import {
   CREW_GROUP,
   EMS_SECTIONS,
-  EXAM_NOT_ASSESSED,
   HOME_MEDS_GROUP,
   MEDICATIONS_GROUP,
   NON_CREW_GROUP,
@@ -27,7 +26,6 @@ import {
   asText,
   fieldApplies,
   fieldLabel,
-  fieldOptions,
   nemsisElement,
   optionLabel,
   rowGroupFieldKeys,
@@ -45,6 +43,7 @@ import {
   type MissingItem,
   type TimeWarning,
 } from "../../ems/emsClinical";
+import { assessmentSummary, assessmentsOf } from "../../ems/emsExam";
 import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
 
 function TimeWarningList({ warnings, onJump }: { warnings: TimeWarning[]; onJump: (sectionId: string, groupId: string) => void }) {
@@ -131,7 +130,7 @@ function locateElement(elementId: string): { sectionId: string; groupId: string 
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
       if (group.fields?.some((field) => field.key === elementId)) return { sectionId: section.id, groupId: group.id };
-      if (group.exam && (group.exam.key === elementId || group.exam.locationKey === elementId)) return { sectionId: section.id, groupId: group.id };
+      if (group.custom === "assessments" && elementId.startsWith("eExam.")) return { sectionId: section.id, groupId: group.id };
       if (group.rowGroup && rowGroupFieldKeys(group.rowGroup).includes(elementId)) return { sectionId: section.id, groupId: group.id };
     }
   }
@@ -488,7 +487,6 @@ export function EmsPrintView({ report, payload, settings }: { report: EmsReportD
       asText(row["eProcedures.09"]),
     ]);
   const signatures = rowsOf(payload, SIGNATURE_GROUP);
-  const notAssessed = asList(payload[EXAM_NOT_ASSESSED]);
   const cpss = cincinnatiResult(payload);
   const race = raceScore(payload);
 
@@ -515,15 +513,12 @@ export function EmsPrintView({ report, payload, settings }: { report: EmsReportD
               .map((field) => ({ label: fieldLabel(field), value: displayValue(field, payload[field.key]) }))
               .filter((entry) => entry.value);
             if (group.rowGroup) values.push(...rowGroupLines(group.rowGroup, rowsOf(payload, group.rowGroup.key)));
-            if (group.exam) {
-              const key = group.exam.key;
-              const text = notAssessed.includes(key)
-                ? "Not assessed"
-                : asList(payload[key])
-                    .map((code) => optionLabel(key, code, group.exam?.options ?? fieldOptions({ key })))
-                    .join(", ");
-              const location = group.exam.locationKey ? label(group.exam.locationKey, payload[group.exam.locationKey]) : "";
-              if (text) values.push({ label: group.label, value: location ? `${text} (${location})` : text });
+            if (group.custom === "assessments") {
+              assessmentsOf(payload).forEach((row, index, all) => {
+                const clock = clockOf(row["eExam.03"]);
+                const summary = assessmentSummary(row);
+                values.push({ label: `Assessment ${index + 1} of ${all.length}${clock ? ` (${clock})` : ""}`, value: summary || "Nothing assessed" });
+              });
             }
             return { group, values };
           })

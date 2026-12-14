@@ -146,7 +146,7 @@ export function TimelinePanel({ context }: { context: EmsFieldContext }) {
       ) : (
         <ol className="ems-treatment-list">
           {events.map((event, index) => {
-            const editKind = event.kind === "Time" ? null : kindOf[event.kind];
+            const editKind = event.kind === "Time" || event.kind === "Assessment" ? null : kindOf[event.kind];
             const open = () => editKind && event.rowId && setEditing({ kind: editKind, rowId: event.rowId });
             return (
               <li key={`${event.kind}-${event.rowId ?? index}`} className={`kind-${event.kind.toLowerCase()}`}>

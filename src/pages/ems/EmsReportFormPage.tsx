@@ -100,7 +100,8 @@ import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/main
 import { CrewTable, EmsField, HomeMedsTable, type EmsFieldContext } from "./EmsFields";
 import { EmsDemoBanner, IncidentPicker } from "./EmsReportsPage";
 import { CopySceneAddress, FireIncidentCard, MileageSummary, PatientLookupCard, TimesSummary } from "./EmsSummaries";
-import { CincinnatiPanel, ExamRegion, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
+import { AssessmentsPanel } from "./EmsAssessments";
+import { CincinnatiPanel, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
 import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
 import { SepsisPanel, SuppliesPanel } from "./EmsForms";
 import { RowGroupEditor } from "./EmsRowGroups";
@@ -814,7 +815,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.custom === "medications" ? <MedicationsPanel context={context} /> : null}
                     {group.custom === "procedures" ? <ProceduresPanel context={context} /> : null}
                     {group.custom === "timeline" ? <TimelinePanel context={context} /> : null}
-                    {group.custom === "exam" ? <ExamRegion group={group} context={context} /> : null}
+                    {group.custom === "assessments" ? <AssessmentsPanel context={context} /> : null}
                     {group.custom === "narrative" ? <NarrativePanel context={context} /> : null}
                     {group.custom === "cincinnati" ? <CincinnatiPanel context={context} /> : null}
                     {group.custom === "race" ? <RacePanel context={context} /> : null}

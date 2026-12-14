@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-14 afternoon (America/Chicago). Batch A shipped and click-checked (with vitals polish). Next is Batch B starting at **11.6**.
+Updated: 2026-12-14 (America/Chicago). Batch A click-checked. 11.6 built and on staging (awaiting click test). Next is **11.8** Lock.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging branch `staging/staging-checks` (Render auto-deploys; operator tests only there: `https://ciems.staging.fireultimate.app` or cifpdil).
@@ -14,9 +14,9 @@ Updated: 2026-12-14 afternoon (America/Chicago). Batch A shipped and click-check
 
 ## Plan and Next
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`.
-- **Next:** Batch B — **11.6** Multiple assessments + Quick Ax, then 11.8 Lock, 11.9 locked-view limits, 11.10 admin-only billing fields, 11.13 Anatomical, 13.1 ESO print view. Wait for operator "go".
+- **Next:** Batch B — **11.8** Lock (top bar), then 11.9 locked-view limits, 11.10 admin-only billing fields, 11.13 Anatomical, 13.1 ESO print view. 11.6 Done (assessments are rows of `eExam.AssessmentGroup`; regions in `src/ems/emsExam.ts`; UI `EmsAssessments.tsx`). Wait for operator "go".
 - After that: Batch C (12.1–12.3, 13.2–13.6) only after Stage 12+13 migration is approved and applied on staging.
-- Migration draft (not applied): `docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md`.
+- Operator approved the Stage 12+13 migration draft 2026-12-14; still show final SQL, Neon backup, staging first. Migration draft (not applied): `docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md`.
 
 ## Hard rules
 - Never leave uncommitted files. Staging-only click tests (numbered). No local `npm run dev` unless no other way.

@@ -237,9 +237,19 @@ test("Stage 5 groups export in XSD order: devices, labs (nested), other agencies
     "eOutcome.EmergencyDepartmentProceduresGroup": [{ id: "e1", "eOutcome.09": "0BH17EZ", "eOutcome.19": "2026-12-10T10:00:00" }],
     "eOutcome.10": ["J18.9", "J96.00"],
     "ePatient.19": ["a@example.com", "b@example.com"],
-    "eExam.AssessmentGroup": [],
-    "eExam.23": ["3523005"],
-    "eExam.22": "3522001",
+    "eExam.AssessmentGroup": [
+      {
+        id: "x1",
+        "eExam.03": "2026-12-10T09:05:00",
+        "eExam.04": ["3504021"],
+        "eExam.LungGroup": [{ id: "l1", "eExam.22": "3522005", "eExam.23": ["3523005"] }],
+        "eExam.ExtremityGroup": [
+          { id: "e1", "eExam.15": "3515097", "eExam.16": ["3516049"] },
+          { id: "e2", "eExam.15": "3515105", "eExam.16": ["3516049"] },
+        ],
+      },
+      { id: "x2", "eExam.03": "2026-12-10T09:40:00", "eExam.19": ["3519007"] },
+    ],
   };
   const xml = buildNemsisXml({ id: "r1", tenantId: "t1", reportNumber: "26-0001" }, payload, { agencyStateId: "1234", agencyNumber: "1234", agencyState: "IL" });
   assert.equal((xml.match(/<eScene\.ResponderGroup>/g) ?? []).length, 2);
@@ -247,6 +257,9 @@ test("Stage 5 groups export in XSD order: devices, labs (nested), other agencies
   assert.match(xml, /<eDevice\.DeviceGroup>\s*<eDevice\.01>SN-1234<\/eDevice\.01>/);
   assert.match(xml, /<eDevice\.05>iVBORw0KGgo=<\/eDevice\.05>/, "a file is written as base64 only, without the data: prefix");
   assert.match(xml, /<eLabs\.LabGroup>[\s\S]*<eLabs\.LabResultGroup>[\s\S]*<eLabs\.LabImageGroup>[\s\S]*<eLabs\.WaveformGraphicGroup>[\s\S]*<eLabs\.08>iVBORw0KGgo=<\/eLabs\.08>/);
+  assert.equal((xml.match(/<eExam\.AssessmentGroup>/g) ?? []).length, 2, "two assessments export as two eExam groups");
+  assert.equal((xml.match(/<eExam\.ExtremityGroup>/g) ?? []).length, 2);
+  assert.match(xml, /<eExam\.LungGroup>\s*<eExam\.22>3522005<\/eExam\.22>\s*<eExam\.23>3523005<\/eExam\.23>/);
   assert.match(xml, /<eOutcome\.10>J18\.9<\/eOutcome\.10>\s*<eOutcome\.10>J96\.00<\/eOutcome\.10>/);
   assert.match(xml, /<ePatient\.19>a@example\.com<\/ePatient\.19>\s*<ePatient\.19>b@example\.com<\/ePatient\.19>/);
   assert.match(xml, /<eOutcome\.01 xsi:nil="true" NV="7701003"\/>/, "hospital results left blank are sent as Not Recorded");

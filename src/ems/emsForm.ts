@@ -134,7 +134,7 @@ export type EmsCustomPanel =
   | "medications"
   | "procedures"
   | "timeline"
-  | "exam"
+  | "assessments"
   | "narrative"
   | "cincinnati"
   | "race"
@@ -155,8 +155,6 @@ export interface EmsGroup {
   custom?: EmsCustomPanel;
   /** A repeating NEMSIS group shown as cards with Add / Remove. */
   rowGroup?: EmsRowGroup;
-  /** For custom "exam": the findings element, and its location element when NEMSIS has one. */
-  exam?: { key: string; locationKey?: string; options?: NemsisOption[] };
   /** The group counts as one required item until this row group has a row. */
   requiredRowsKey?: string;
   /** A summary card above the fields. */
@@ -186,8 +184,21 @@ export const VITALS_GROUP = "eVitals.VitalGroup";
 export const MEDICATIONS_GROUP = "eMedications.MedicationGroup";
 export const PROCEDURES_GROUP = "eProcedures.ProcedureGroup";
 export const SIGNATURE_GROUP = "eOther.SignatureGroup";
-/** Exam regions the crew marked Not Assessed (list of finding element keys). */
-export const EXAM_NOT_ASSESSED = "custom.examNotAssessed";
+/** One row per assessment (time + findings). Regions the crew did not touch are Not Assessed and are not sent. */
+export const ASSESSMENT_GROUP = "eExam.AssessmentGroup";
+/**
+ * Exam groups inside an assessment. Before 2026-12-14 the chart kept one flat assessment (eExam.03 to eExam.25 at the top level);
+ * migrateFlatExam moves those values into the first row of ASSESSMENT_GROUP.
+ */
+const FLAT_EXAM_KEYS = ["eExam.03", "eExam.04", "eExam.05", "eExam.06", "eExam.07", "eExam.09", "eExam.12", "eExam.19", "eExam.20"];
+const FLAT_EXAM_SUBGROUPS: Record<string, [string, string]> = {
+  "eExam.AbdomenGroup": ["eExam.10", "eExam.11"],
+  "eExam.SpineGroup": ["eExam.13", "eExam.14"],
+  "eExam.ExtremityGroup": ["eExam.15", "eExam.16"],
+  "eExam.EyeGroup": ["eExam.17", "eExam.18"],
+  "eExam.LungGroup": ["eExam.22", "eExam.23"],
+  "eExam.ChestGroup": ["eExam.24", "eExam.25"],
+};
 
 const YES = "9923003";
 const has = (payload: EmsPayload, key: string, code: string) => {
@@ -223,12 +234,33 @@ export const FILE_COMPANIONS: Record<string, { type?: string; name?: string }> =
 /** Largest file kept in a chart. The payload is limited to about 1.5 MB in total. */
 export const MAX_FILE_BYTES = 250_000;
 
+/** Moves the old flat exam (one assessment at the top level of the chart) into the first assessment row. Same object when nothing moves. */
+export function migrateFlatExam(payload: EmsPayload): EmsPayload {
+  if (Array.isArray(payload[ASSESSMENT_GROUP])) return payload;
+  const filled = (key: string) => asList(payload[key]).length > 0 || asText(payload[key]).trim() !== "";
+  const flatKeys = [...FLAT_EXAM_KEYS, ...Object.values(FLAT_EXAM_SUBGROUPS).flat()];
+  if (!flatKeys.some(filled)) return payload;
+  const row: EmsRow = { id: "legacy1" } as EmsRow;
+  for (const key of FLAT_EXAM_KEYS) if (filled(key)) row[key] = payload[key] as EmsValue;
+  for (const [group, [locationKey, findingsKey]] of Object.entries(FLAT_EXAM_SUBGROUPS)) {
+    if (!filled(locationKey) && !filled(findingsKey)) continue;
+    const entry: EmsPayload = {};
+    if (filled(locationKey)) entry[locationKey] = payload[locationKey];
+    if (filled(findingsKey)) entry[findingsKey] = payload[findingsKey];
+    row[group] = [entry] as unknown as EmsValue;
+  }
+  const next = { ...payload, [ASSESSMENT_GROUP]: [row] } as EmsPayload;
+  for (const key of flatKeys) delete next[key];
+  delete next["custom.examNotAssessed"];
+  return next;
+}
+
 /**
  * Groups that used to be single-valued keep their old fields flat on the chart. Moves those values into the first row (one row per
  * entry for the split field) so the chart shows them on the cards. Returns the same object when nothing needs to move.
  */
 export function migrateFlatRows(payload: EmsPayload): EmsPayload {
-  let next = payload;
+  let next = migrateFlatExam(payload);
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
       const def = group.rowGroup;
@@ -921,23 +953,10 @@ export const EMS_SECTIONS: EmsSection[] = [
   {
     id: "assessments",
     label: "Assessments",
-    helper: "Head to toe. Tap Normal or Not Assessed, or pick the findings.",
+    helper: "Add an assessment for each exam. Quick Ax fills a normal exam in a few taps; open any row to pick findings.",
     groups: [
-      { id: "examTime", label: "Assessment", icon: "exam", fields: [{ key: "eExam.03", label: "Time of Assessment" }, { key: "eExam.02", label: "Length-Based Tape (Pediatric)" }] },
-      { id: "skin", label: "Skin", icon: "exam", custom: "exam", exam: { key: "eExam.04" } },
-      { id: "head", label: "Head", icon: "exam", custom: "exam", exam: { key: "eExam.05" } },
-      { id: "face", label: "Face", icon: "exam", custom: "exam", exam: { key: "eExam.06" } },
-      { id: "eyes", label: "Eyes", icon: "exam", custom: "exam", exam: { key: "eExam.18", locationKey: "eExam.17" } },
-      { id: "neck", label: "Neck", icon: "exam", custom: "exam", exam: { key: "eExam.07" } },
-      { id: "lungs", label: "Lungs", icon: "exam", custom: "exam", exam: { key: "eExam.23", locationKey: "eExam.22" } },
-      { id: "chest", label: "Chest", icon: "exam", custom: "exam", exam: { key: "eExam.25", locationKey: "eExam.24" } },
-      { id: "heart", label: "Heart", icon: "exam", custom: "exam", exam: { key: "eExam.09" } },
-      { id: "abdomen", label: "Abdomen", icon: "exam", custom: "exam", exam: { key: "eExam.11", locationKey: "eExam.10" } },
-      { id: "pelvis", label: "Pelvis / GU", icon: "exam", custom: "exam", exam: { key: "eExam.12" } },
-      { id: "back", label: "Back / Spine", icon: "exam", custom: "exam", exam: { key: "eExam.14", locationKey: "eExam.13" } },
-      { id: "extremities", label: "Extremities", icon: "exam", custom: "exam", exam: { key: "eExam.16", locationKey: "eExam.15" } },
-      { id: "mental", label: "Mental Status", icon: "exam", custom: "exam", exam: { key: "eExam.19" } },
-      { id: "neuro", label: "Neurological", icon: "exam", custom: "exam", exam: { key: "eExam.20" } },
+      { id: "assessmentList", label: "Assessments", icon: "exam", custom: "assessments" },
+      { id: "examTape", label: "Length-Based Tape (Pediatric)", icon: "exam", fields: [{ key: "eExam.02", label: "Length-Based Tape (Pediatric)" }] },
     ],
   },
   {
