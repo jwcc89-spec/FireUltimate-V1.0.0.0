@@ -1,0 +1,755 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  addEmsListItem,
+  deleteEmsListItem,
+  getAllEmsLists,
+  getEmsSettings,
+  saveEmsSettings,
+  updateEmsListItem,
+  type EmsAgencySettings,
+  type EmsListItem,
+  type EmsListItemInput,
+  type EmsLists,
+} from "../../api/ems";
+import { getPersonnel, savePersonnelEms, type PersonnelDetails } from "../../api/personnel";
+import { capabilityForUnitType, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
+import { useModuleLookups } from "../../moduleLookups";
+import { getNerisValueOptions } from "../../nerisMetadata";
+import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
+import { ILLINOIS_EMS_SYSTEMS } from "../../ems/illinoisEmsSystems";
+import { useMyPermissions } from "../../useMyPermissions";
+import { EmsDemEditor } from "./EmsDemEditor";
+import { facilityImporter, personnelImporter, stationImporter, vehicleImporter } from "../../ems/demImport";
+import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
+import { errorText } from "../maintenance/maintenanceUtils";
+
+type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "agency", label: "Agency" },
+  { id: "demographics", label: "Demographics" },
+  { id: "units", label: "Units" },
+  { id: "agencies", label: "Other Agencies" },
+  { id: "crew", label: "Crew Roster" },
+  { id: "lists", label: "Pick Lists" },
+  { id: "fields", label: "Hidden Fields" },
+];
+
+const LIST_NAMES: { key: string; label: string }[] = [
+  { key: "medications", label: "Medications" },
+  { key: "procedures", label: "Procedures" },
+  { key: "destinations", label: "Destinations" },
+];
+const LEVELS = ["EMR", "BLS", "ILS", "ALS"];
+const EMS_SYSTEM_OPTIONS = ILLINOIS_EMS_SYSTEMS.map((system) => ({ value: system.code, label: `${system.name} — ${system.city} (${system.code})` }));
+const PROCEDURE_GROUPS = ["Airway", "Cardiac", "Vascular", "Assessment", "Trauma", "Other"];
+/** IDPH rule 15 for eResponse.13: 2 digits, NT, or agency number + 2 digits / NT (optional hyphen). */
+const IL_VEHICLE_NUMBER = /^([0-9]{4}-?)?([0-9]{2}|[Nn][Tt])$/;
+
+function ListItemDialog({
+  listKey,
+  item,
+  onClose,
+  onSaved,
+}: {
+  listKey: string;
+  item: EmsListItem | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [label, setLabel] = useState(item?.label ?? "");
+  const [code, setCode] = useState(item?.code ?? "");
+  const [levels, setLevels] = useState<string[]>(item?.levels ?? ["ALS"]);
+  const [group, setGroup] = useState(String(item?.details.group ?? (listKey === "procedures" ? "Other" : "")));
+  const [routes, setRoutes] = useState<Record<string, string>>((item?.details.routes as Record<string, string> | undefined) ?? {});
+  const [sortOrder, setSortOrder] = useState(String(item?.sortOrder ?? 500));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const save = async () => {
+    setSaving(true);
+    setError("");
+    const input: Partial<EmsListItemInput> = {
+      label,
+      code,
+      levels,
+      details: { ...(group ? { group } : {}), ...(listKey === "medications" ? { routes } : {}) },
+      sortOrder: Number(sortOrder) || 0,
+    };
+    try {
+      if (item) await updateEmsListItem(item.id, input);
+      else await addEmsListItem({ ...input, listKey });
+      onSaved();
+    } catch (saveError) {
+      setError(errorText(saveError, "Could not save the item."));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <EditDialog title={item ? `Edit ${item.label}` : "Add Item"} error={error} saving={saving} onSave={() => void save()} onCancel={onClose}>
+      <label className="property-form-wide">
+        Name
+        <input type="text" value={label} maxLength={200} onChange={(event) => setLabel(event.target.value)} />
+      </label>
+      <label>
+        {listKey === "medications" ? "RxNorm Code" : listKey === "procedures" ? "SNOMED Code" : "IDPH Facility Code"}
+        <input type="text" value={code} maxLength={60} onChange={(event) => setCode(event.target.value)} />
+      </label>
+      <label>
+        Sort Order
+        <input type="number" min={0} max={9999} value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} />
+      </label>
+      {listKey !== "destinations" ? (
+        <fieldset className="property-form-wide ems-level-checks">
+          <legend>Levels allowed</legend>
+          {LEVELS.map((level) => (
+            <label key={level}>
+              <input
+                type="checkbox"
+                checked={levels.includes(level)}
+                onChange={(event) => setLevels((current) => (event.target.checked ? [...current, level] : current.filter((entry) => entry !== level)))}
+              />
+              {level}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+      {listKey === "procedures" ? (
+        <label className="property-form-wide">
+          Group (Flowchart button)
+          <select value={group} onChange={(event) => setGroup(event.target.value)}>
+            {PROCEDURE_GROUPS.map((entry) => (
+              <option key={entry} value={entry}>
+                {entry}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {listKey === "medications"
+        ? levels.map((level) => (
+            <label key={level} className="property-form-wide">
+              {level} dose and route (protocol)
+              <input
+                type="text"
+                maxLength={200}
+                value={routes[level] ?? ""}
+                placeholder="For example 1 mcg/kg IV/IN"
+                onChange={(event) => setRoutes((current) => ({ ...current, [level]: event.target.value }))}
+              />
+            </label>
+          ))
+        : null}
+    </EditDialog>
+  );
+}
+
+function PickLists() {
+  const [lists, setLists] = useState<EmsLists>({});
+  const [listKey, setListKey] = useState("medications");
+  const [editing, setEditing] = useState<EmsListItem | "new" | null>(null);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("");
+
+  const load = useCallback(() => {
+    void getAllEmsLists()
+      .then(setLists)
+      .catch((loadError) => setError(errorText(loadError, "Could not load the lists.")));
+  }, []);
+  useEffect(() => load(), [load]);
+
+  const items = (lists[listKey] ?? []).filter((item) => item.label.toLowerCase().includes(filter.trim().toLowerCase()));
+  const run = async (action: () => Promise<unknown>) => {
+    setError("");
+    try {
+      await action();
+      load();
+    } catch (actionError) {
+      setError(errorText(actionError, "Could not change the list."));
+    }
+  };
+
+  return (
+    <div className="ems-settings-panel">
+      <div className="ems-settings-toolbar">
+        <div className="neris-single-choice-row">
+          {LIST_NAMES.map((entry) => (
+            <button key={entry.key} type="button" className={`neris-single-choice-button${listKey === entry.key ? " selected" : ""}`} onClick={() => setListKey(entry.key)}>
+              {entry.label} ({(lists[entry.key] ?? []).length})
+            </button>
+          ))}
+        </div>
+        <input type="search" placeholder="Search" value={filter} onChange={(event) => setFilter(event.target.value)} />
+        <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={() => setEditing("new")}>
+          <Plus size={14} aria-hidden="true" /> Add Item
+        </button>
+      </div>
+      {error ? <p className="field-error">{error}</p> : null}
+      <p className="field-hint">Turned-off items stay on old charts but no longer show as tiles. Removing a Region VII item keeps it off this department's list.</p>
+      <table className="ems-settings-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Code</th>
+            {listKey !== "destinations" ? <th>Levels</th> : null}
+            {listKey === "procedures" ? <th>Group</th> : null}
+            <th>Shown</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id} className={item.enabled ? "" : "off"}>
+              <td>
+                {item.label}
+                {item.isSystem ? <small className="ems-settings-tag">Region VII</small> : null}
+              </td>
+              <td>{item.code || "—"}</td>
+              {listKey !== "destinations" ? <td>{item.levels.join(", ") || "—"}</td> : null}
+              {listKey === "procedures" ? <td>{String(item.details.group ?? "Other")}</td> : null}
+              <td>
+                <input type="checkbox" aria-label={`Show ${item.label}`} checked={item.enabled} onChange={(event) => void run(() => updateEmsListItem(item.id, { enabled: event.target.checked }))} />
+              </td>
+              <td className="ems-settings-actions">
+                <button type="button" className="ems-icon-button" aria-label={`Edit ${item.label}`} onClick={() => setEditing(item)}>
+                  <Pencil size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="ems-icon-button"
+                  aria-label={`Remove ${item.label}`}
+                  onClick={() => window.confirm(`Remove ${item.label} from this list?`) && void run(() => deleteEmsListItem(item.id))}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {editing ? (
+        <ListItemDialog
+          key={editing === "new" ? "new" : editing.id}
+          listKey={listKey}
+          item={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            load();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (changes: Partial<EmsAgencySettings>) => void }) {
+  const hidden = new Set(settings.hiddenFields);
+  const toggle = (key: string, show: boolean) => set({ hiddenFields: show ? settings.hiddenFields.filter((entry) => entry !== key) : [...settings.hiddenFields, key] });
+  return (
+    <div className="ems-settings-panel">
+      <p className="field-hint">Untick a field to hide it on every chart. Fields Illinois requires always show and can't be hidden. Hidden fields keep any value already saved.</p>
+      {EMS_SECTIONS.map((section) => {
+        const groups = section.groups.filter((group) => (group.fields ?? []).length > 0);
+        if (groups.length === 0) return null;
+        return (
+          <details key={section.id} className="ems-hidden-section">
+            <summary>
+              {section.label}
+              <small>{groups.flatMap((group) => group.fields ?? []).filter((field) => hidden.has(field.key)).length} hidden</small>
+            </summary>
+            {groups.map((group) => (
+              <div key={group.id} className="ems-hidden-group">
+                <h4>{group.label}</h4>
+                {(group.fields ?? []).map((field) => {
+                  const required = isStateRequired(field.key);
+                  return (
+                    <label key={field.key} className={required ? "required" : ""}>
+                      <input type="checkbox" checked={required || !hidden.has(field.key)} disabled={required} onChange={(event) => toggle(field.key, event.target.checked)} />
+                      {fieldLabel(field)}
+                      {required ? <small>Required</small> : null}
+                    </label>
+                  );
+                })}
+              </div>
+            ))}
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Reporting > EMS > EMS Settings. Saving needs ems.manage (checked by the server too). */
+export function EmsSettingsPage() {
+  const navigate = useNavigate();
+  const grants = useMyPermissions();
+  const [tab, setTab] = useState<Tab>("agency");
+  const [settings, setSettings] = useState<EmsAgencySettings | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const fullYear = String(new Date().getFullYear());
+  const reportYear = settings?.reportYearFormat === "yyyy" ? fullYear : fullYear.slice(-2);
+  const capabilities = useMemo(() => fieldOptions({ key: "eResponse.07" }), []);
+  const agencyServiceTypes = useMemo(() => fieldOptions({ key: "eScene.04" }), []);
+  const crewLevels = useMemo(() => fieldOptions({ key: "eCrew.02" }), []);
+  const lookups = useModuleLookups();
+  const unitTypeLabels = useMemo(
+    () => new Map(getNerisValueOptions("unit_type").map((option) => [option.value, option.label])),
+    [],
+  );
+  const [members, setMembers] = useState<PersonnelDetails[]>([]);
+  const [changedMemberIds, setChangedMemberIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    void getEmsSettings()
+      .then((next) => setSettings({ ...next, hiddenFields: next.hiddenFields ?? [] }))
+      .catch((loadError) => setError(errorText(loadError, "Could not load EMS settings.")));
+    void getPersonnel()
+      .then(setMembers)
+      .catch((loadError) => setError(errorText(loadError, "Could not load department members.")));
+  }, []);
+
+  const unitRows = useMemo(() => {
+    const saved = settings?.units ?? [];
+    const fromApparatus = lookups.apparatus.map((unit) => {
+      const stored = saved.find((entry) => entry.unitId === unit.unitId);
+      return {
+        unitId: unit.unitId,
+        unitType: unit.unitType,
+        callSign: stored?.callSign ?? "",
+        capability: stored?.capability ?? "",
+        stateVehicleNumber: stored?.stateVehicleNumber ?? "",
+        suggested: capabilityForUnitType(unit.unitType),
+        removed: false,
+      };
+    });
+    const known = new Set(lookups.apparatus.map((unit) => unit.unitId));
+    const leftovers = saved
+      .filter((entry) => entry.unitId && !known.has(entry.unitId))
+      .map((entry) => ({ ...entry, stateVehicleNumber: entry.stateVehicleNumber ?? "", unitType: "", suggested: "", removed: true }));
+    return [...fromApparatus, ...leftovers];
+  }, [lookups.apparatus, settings?.units]);
+
+  const [destinations, setDestinations] = useState<EmsListItem[]>([]);
+  useEffect(() => {
+    if (tab !== "demographics") return;
+    void getAllEmsLists()
+      .then((lists) => setDestinations(lists.destinations ?? []))
+      .catch((loadError) => setError(errorText(loadError, "Could not load the destination list.")));
+  }, [tab]);
+  const demImporters = useMemo(
+    () => ({
+      dVehicle: vehicleImporter(lookups.apparatus, settings?.units ?? []),
+      dLocation: stationImporter(lookups.stationRecords),
+      dPersonnel: personnelImporter(members, { agencyState: settings?.agencyState ?? "" }),
+      dFacility: facilityImporter(destinations),
+    }),
+    [lookups.apparatus, lookups.stationRecords, members, destinations, settings?.units, settings?.agencyState],
+  );
+
+  const changeUnit = (unitId: string, changes: { callSign?: string; capability?: string; stateVehicleNumber?: string }) => {
+    if (!settings) return;
+    const exists = settings.units.some((unit) => unit.unitId === unitId);
+    set({
+      units: exists
+        ? settings.units.map((unit) => (unit.unitId === unitId ? { ...unit, ...changes } : unit))
+        : [...settings.units, { unitId, callSign: "", capability: "", ...changes }],
+    });
+  };
+
+  const changeMember = (userId: string, changes: Partial<PersonnelDetails>) => {
+    setMembers((previous) => previous.map((member) => (member.userId === userId ? { ...member, ...changes } : member)));
+    setChangedMemberIds((previous) => new Set(previous).add(userId));
+    setDirty(true);
+    setMessage("");
+  };
+
+  const set = (changes: Partial<EmsAgencySettings>) => {
+    setSettings((previous) => (previous ? { ...previous, ...changes } : previous));
+    setDirty(true);
+    setMessage("");
+  };
+
+  const save = async () => {
+    if (!settings) return;
+    setSaving(true);
+    setError("");
+    try {
+      for (const member of members.filter((entry) => changedMemberIds.has(entry.userId))) {
+        const saved = await savePersonnelEms(member.userId, {
+          emsLevel: member.emsLevel ?? "",
+          emsLicenseNumber: member.emsLicenseNumber ?? "",
+          emsLicenseExpiresOn: member.emsLicenseExpiresOn ?? "",
+        });
+        setMembers((previous) => previous.map((entry) => (entry.userId === saved.userId ? saved : entry)));
+        setChangedMemberIds((previous) => {
+          const next = new Set(previous);
+          next.delete(saved.userId);
+          return next;
+        });
+      }
+      setSettings(await saveEmsSettings(settings));
+      setDirty(false);
+      setMessage("Saved.");
+    } catch (saveError) {
+      setError(errorText(saveError, "Could not save EMS settings."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (grants && grants["ems.manage"] !== true) {
+    return (
+      <section className="page-section">
+        <p className="field-error">EMS Settings needs the EMS manage permission. Ask an administrator.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="page-section">
+      <header className="page-header">
+        <div>
+          <button type="button" className="link-button maintenance-icon-button" onClick={() => navigate("/reporting/ems")}>
+            <ChevronLeft size={14} aria-hidden="true" /> EMS Reports
+          </button>
+          <h1 className="page-title-keep">EMS Settings</h1>
+          <p>Agency details, units, crew, pick lists and which optional fields show on charts.</p>
+        </div>
+        <div className="header-actions">
+          {message ? <span className="field-hint">{message}</span> : null}
+          {tab !== "lists" ? (
+            <button type="button" className="primary-button compact-button" disabled={!settings || saving || !dirty} onClick={() => void save()}>
+              {saving ? "Saving…" : "Save Settings"}
+            </button>
+          ) : null}
+        </div>
+      </header>
+      <nav className="ems-settings-tabs" aria-label="EMS settings">
+        {TABS.map((entry) => (
+          <button key={entry.id} type="button" className={tab === entry.id ? "active" : ""} onClick={() => setTab(entry.id)}>
+            {entry.label}
+          </button>
+        ))}
+      </nav>
+      {error ? <p className="field-error">{error}</p> : null}
+      {!settings ? (
+        <p className="field-hint">Loading…</p>
+      ) : (
+        <article className="panel">
+          {tab === "agency" ? (
+            <div className="ems-settings-panel ems-settings-form">
+              <label>
+                Agency Name (printed on charts)
+                <input type="text" value={settings.agencyName} maxLength={200} onChange={(event) => set({ agencyName: event.target.value })} />
+              </label>
+              <label>
+                IDPH Agency ID (dAgency.01)
+                <input type="text" inputMode="numeric" value={settings.agencyStateId} maxLength={50} placeholder="4 digits, for example 1234" onChange={(event) => set({ agencyStateId: event.target.value })} />
+              </label>
+              <label>
+                Agency Number (dAgency.02)
+                <input type="text" inputMode="numeric" value={settings.agencyNumber} maxLength={50} placeholder="Same 4 digits as the IDPH Agency ID" onChange={(event) => set({ agencyNumber: event.target.value })} />
+              </label>
+              <label>
+                State
+                <input type="text" value={settings.agencyState} maxLength={2} placeholder="2 letters, for example IL" onChange={(event) => set({ agencyState: event.target.value.toUpperCase() })} />
+              </label>
+              <label>
+                EMS System
+                <NerisFlatSingleOptionSelect
+                  inputId="ems-system"
+                  value={settings.emsSystemCode}
+                  options={EMS_SYSTEM_OPTIONS}
+                  usePortal
+                  allowClear
+                  placeholder={settings.emsSystem && !settings.emsSystemCode ? `Pick one (saved text: ${settings.emsSystem})` : "Pick one, or type to search"}
+                  searchPlaceholder="Type a name or number"
+                  onChange={(code) => {
+                    const system = ILLINOIS_EMS_SYSTEMS.find((entry) => entry.code === code);
+                    set({ emsSystemCode: system?.code ?? "", emsSystem: system?.name ?? "" });
+                  }}
+                />
+              </label>
+              <div className="ems-report-number-format">
+                <span>Report Number Format</span>
+                <div className="ems-report-number-controls">
+                  <label>
+                    Year
+                    <select value={settings.reportYearFormat} onChange={(event) => set({ reportYearFormat: event.target.value === "yyyy" ? "yyyy" : "yy" })}>
+                      <option value="yy">{fullYear.slice(-2)} (yy)</option>
+                      <option value="yyyy">{fullYear} (yyyy)</option>
+                    </select>
+                  </label>
+                  <label>
+                    Digits after the year
+                    <select value={settings.reportNumberDigits} onChange={(event) => set({ reportNumberDigits: Number(event.target.value) })}>
+                      {[3, 4, 5, 6, 7, 8, 9, 10].map((digits) => (
+                        <option key={digits} value={digits}>
+                          {digits} digits
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <small className="field-hint">
+                  Example: <strong>{reportYear}-{"1".padStart(settings.reportNumberDigits, "0")}</strong> (the next report in a new year starts at 1 again)
+                </small>
+              </div>
+              <p className="field-hint">The report number format applies to new EHRs. A reviewer can change one EHR's number on its Review tab.</p>
+            </div>
+          ) : null}
+          {tab === "units" ? (
+            <div className="ems-settings-panel">
+              <p className="field-hint">
+                Units come from Admin Functions &gt; Setup/Configuration &gt; Department Apparatus. Set each unit&apos;s call sign and level of
+                care here; to add or rename a unit, change it in Department Apparatus.
+              </p>
+              <p className="field-hint">
+                IDPH Vehicle # is the unit number sent to IDPH (eResponse.13): 2 digits, NT for a non-transport unit, or the agency number plus 2
+                digits{settings.agencyStateId ? ` (for example ${settings.agencyStateId}01)` : ""}. IDPH flags any other value.
+              </p>
+              <table className="ems-settings-table">
+                <thead>
+                  <tr>
+                    <th>Unit</th>
+                    <th>Type</th>
+                    <th>Call Sign</th>
+                    <th>IDPH Vehicle #</th>
+                    <th>Level of Care</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {unitRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="field-hint">No apparatus yet. Add units in Department Apparatus first.</td>
+                    </tr>
+                  ) : null}
+                  {unitRows.map((row) => (
+                    <tr key={row.unitId}>
+                      <td>
+                        {row.unitId}
+                        {row.removed ? <span className="ems-settings-tag">Not in Department Apparatus</span> : null}
+                      </td>
+                      <td>{unitTypeLabels.get(row.unitType) ?? (row.unitType || "—")}</td>
+                      <td>
+                        <input type="text" aria-label={`Call sign for ${row.unitId}`} value={row.callSign} maxLength={50} placeholder={row.unitId} onChange={(event) => changeUnit(row.unitId, { callSign: event.target.value })} />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          aria-label={`IDPH vehicle number for ${row.unitId}`}
+                          value={row.stateVehicleNumber}
+                          maxLength={12}
+                          placeholder="01 or NT"
+                          onChange={(event) => changeUnit(row.unitId, { stateVehicleNumber: event.target.value.toUpperCase() })}
+                        />
+                        {row.stateVehicleNumber && !IL_VEHICLE_NUMBER.test(row.stateVehicleNumber) ? (
+                          <small className="field-error">Use 2 digits, NT, or agency + 2 digits</small>
+                        ) : null}
+                      </td>
+                      <td>
+                        <select aria-label={`Level of care for ${row.unitId}`} value={row.capability} onChange={(event) => changeUnit(row.unitId, { capability: event.target.value })}>
+                          <option value="">{row.suggested ? `From unit type (${capabilities.find((option) => option.value === row.suggested)?.label ?? row.suggested})` : "Pick one"}</option>
+                          {capabilities.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        {row.removed ? (
+                          <button type="button" className="ems-icon-button" aria-label={`Remove ${row.unitId}`} onClick={() => set({ units: settings.units.filter((unit) => unit.unitId !== row.unitId) })}>
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+          {tab === "agencies" ? (
+            <div className="ems-settings-panel">
+              <p className="field-hint">
+                Agencies that often respond with you (police, fire, other EMS). On a chart, the Other Agencies at Scene card lets the crew pick
+                one from a drop-down, which fills the ID number and type of service. They can still type any agency that is not listed.
+              </p>
+              <table className="ems-settings-table">
+                <thead>
+                  <tr>
+                    <th>Agency Name</th>
+                    <th>Agency ID Number</th>
+                    <th>Type of Service at Scene</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(settings.otherAgencies ?? []).length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="field-hint">No agencies yet. Add the ones your crews meet most often.</td>
+                    </tr>
+                  ) : null}
+                  {(settings.otherAgencies ?? []).map((agency, index) => {
+                    const change = (changes: Partial<typeof agency>) =>
+                      set({ otherAgencies: (settings.otherAgencies ?? []).map((entry, at) => (at === index ? { ...entry, ...changes } : entry)) });
+                    return (
+                      <tr key={index}>
+                        <td>
+                          <input type="text" aria-label={`Agency name ${index + 1}`} value={agency.name} maxLength={200} onChange={(event) => change({ name: event.target.value })} />
+                        </td>
+                        <td>
+                          <input type="text" aria-label={`Agency ID number ${index + 1}`} value={agency.agencyId} maxLength={50} onChange={(event) => change({ agencyId: event.target.value })} />
+                        </td>
+                        <td>
+                          <select aria-label={`Type of service ${index + 1}`} value={agency.serviceType} onChange={(event) => change({ serviceType: event.target.value })}>
+                            <option value="">Pick one</option>
+                            {agencyServiceTypes.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="ems-icon-button"
+                            aria-label={`Remove agency ${index + 1}`}
+                            onClick={() => set({ otherAgencies: (settings.otherAgencies ?? []).filter((_, at) => at !== index) })}
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <button
+                type="button"
+                className="secondary-button compact-button maintenance-icon-button"
+                onClick={() => set({ otherAgencies: [...(settings.otherAgencies ?? []), { name: "", agencyId: "", serviceType: "" }] })}
+              >
+                <Plus size={14} aria-hidden="true" /> Add Agency
+              </button>
+              <p className="field-hint">Blank names are dropped when you save. Click Save Settings at the top when you are done.</p>
+            </div>
+          ) : null}
+          {tab === "crew" ? (
+            <div className="ems-settings-panel">
+              <h3>Department members</h3>
+              <p className="field-hint">
+                Everyone with an account. Level, license and expiration are the same fields shown in Admin Functions &gt; Personnel Management, and
+                the level fills in automatically when the member is added to a chart's crew.
+              </p>
+              <table className="ems-settings-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Level</th>
+                    <th>State License</th>
+                    <th>Expires</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="field-hint">No department members found.</td>
+                    </tr>
+                  ) : null}
+                  {members.map((member) => (
+                    <tr key={member.userId}>
+                      <td>{member.fullName || member.username}</td>
+                      <td>
+                        <select aria-label={`Level for ${member.fullName}`} value={member.emsLevel ?? ""} onChange={(event) => changeMember(member.userId, { emsLevel: event.target.value })}>
+                          <option value="">None</option>
+                          {crewLevels.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <input type="text" aria-label={`License for ${member.fullName}`} value={member.emsLicenseNumber ?? ""} maxLength={50} onChange={(event) => changeMember(member.userId, { emsLicenseNumber: event.target.value })} />
+                      </td>
+                      <td>
+                        <input type="date" aria-label={`License expiration for ${member.fullName}`} value={member.emsLicenseExpiresOn ?? ""} onChange={(event) => changeMember(member.userId, { emsLicenseExpiresOn: event.target.value })} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <h3>Other crew (no account)</h3>
+              <p className="field-hint">Mutual aid, students and others without an account. License numbers are for the chart only; no passwords or secrets here.</p>
+              <table className="ems-settings-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Level</th>
+                    <th>IDPH License</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {settings.crew.map((member, index) => {
+                    const change = (changes: Partial<typeof member>) => set({ crew: settings.crew.map((entry, at) => (at === index ? { ...entry, ...changes } : entry)) });
+                    return (
+                      <tr key={index}>
+                        <td>
+                          <input type="text" aria-label="Name" value={member.name} maxLength={200} onChange={(event) => change({ name: event.target.value })} />
+                        </td>
+                        <td>
+                          <select aria-label="Level" value={member.level} onChange={(event) => change({ level: event.target.value })}>
+                            <option value="">Pick one</option>
+                            {crewLevels.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <input type="text" aria-label="License" value={member.license} maxLength={50} onChange={(event) => change({ license: event.target.value })} />
+                        </td>
+                        <td>
+                          <button type="button" className="ems-icon-button" aria-label="Remove crew member" onClick={() => set({ crew: settings.crew.filter((_, at) => at !== index) })}>
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={() => set({ crew: [...settings.crew, { name: "", level: "", license: "" }] })}>
+                <Plus size={14} aria-hidden="true" /> Add Crew Member
+              </button>
+            </div>
+          ) : null}
+          {tab === "demographics" ? (
+            <EmsDemEditor
+              dirty={dirty || changedMemberIds.size > 0}
+              importers={demImporters}
+              dem={settings.dem ?? {}}
+              locked={{ "dAgency.01": settings.agencyStateId, "dAgency.02": settings.agencyNumber, "dAgency.03": settings.agencyName }}
+              onChange={(dem) => set({ dem })}
+            />
+          ) : null}
+          {tab === "lists" ? <PickLists /> : null}
+          {tab === "fields" ? <HiddenFields settings={settings} set={set} /> : null}
+        </article>
+      )}
+    </section>
+  );
+}

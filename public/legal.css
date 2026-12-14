@@ -1,0 +1,146 @@
+:root {
+  color-scheme: light;
+  --ink: #1f2937;
+  --muted: #4b5563;
+  --line: #e5e7eb;
+  --brand: #b91c1c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color: var(--ink);
+  background: #f9fafb;
+  line-height: 1.6;
+}
+
+header {
+  background: #111827;
+  color: #fff;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+header img {
+  width: 36px;
+  height: 36px;
+}
+
+header .brand {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+header nav {
+  margin-left: auto;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+header nav a {
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+header nav a:hover {
+  text-decoration: underline;
+}
+
+main {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+  background: #fff;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  min-height: calc(100vh - 68px);
+}
+
+h1 {
+  margin-top: 0;
+  font-size: 2rem;
+}
+
+h2 {
+  margin-top: 2rem;
+  font-size: 1.3rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+
+h3 {
+  font-size: 1.05rem;
+  margin-bottom: 0.25rem;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.callout {
+  border-left: 4px solid var(--brand);
+  background: #fef2f2;
+  padding: 12px 16px;
+  margin: 16px 0;
+  font-weight: 600;
+}
+
+.screenshot {
+  display: block;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  margin: 16px 0;
+}
+
+.sms-thread {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  background: #f3f4f6;
+  max-width: 520px;
+}
+
+.sms {
+  padding: 10px 14px;
+  border-radius: 16px;
+  margin: 8px 0;
+  max-width: 85%;
+  font-size: 0.95rem;
+}
+
+.sms.from-brand {
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.sms.from-member {
+  background: #2563eb;
+  color: #fff;
+  margin-left: auto;
+}
+
+.sms-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+footer {
+  margin-top: 48px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}

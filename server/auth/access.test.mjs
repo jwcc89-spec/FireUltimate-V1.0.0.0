@@ -1,0 +1,361 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ACCESS_KEYS } from "./accessCatalog.mjs";
+import { hasPermission, resolveAccess, whoHasAccess } from "./access.mjs";
+
+function createPrismaMock({ rolePermissions = [], groupMembers = [], accessGrants = [] } = {}) {
+  const calls = {
+    rolePermission: [],
+    groupMember: [],
+    accessGrant: [],
+  };
+
+  return {
+    rolePermission: {
+      async findMany({ where }) {
+        calls.rolePermission.push({ where });
+        return rolePermissions
+          .filter((row) => row.tenantId === where.tenantId)
+          .map((row) => ({ permission: row.permission, minimumRole: row.minimumRole }));
+      },
+    },
+    groupMember: {
+      async findMany({ where }) {
+        calls.groupMember.push({ where });
+        return groupMembers
+          .filter((row) =>
+            row.tenantId === where.tenantId &&
+            row.userId === where.userId &&
+            row.groupTenantId === where.group?.tenantId &&
+            row.groupDeletedAt === where.group?.deletedAt,
+          )
+          .map((row) => ({ groupId: row.groupId }));
+      },
+    },
+    accessGrant: {
+      async findMany({ where }) {
+        calls.accessGrant.push({ where });
+        const acceptedPermissions = new Set(where.permission?.in ?? []);
+        return accessGrants.filter((row) => {
+          if (row.tenantId !== where.tenantId) return false;
+          if (!acceptedPermissions.has(row.permission)) return false;
+          const clauses = where.OR ?? [];
+          if (clauses.length === 0) return false;
+          return clauses.some((clause) => {
+            if (clause.userId) return row.userId === clause.userId;
+            if (clause.groupId?.in) return clause.groupId.in.includes(row.groupId ?? "");
+            return false;
+          });
+        }).map((row) => ({
+          permission: row.permission,
+          effect: row.effect,
+          userId: row.userId ?? null,
+          groupId: row.groupId ?? null,
+        }));
+      },
+    },
+    __calls: calls,
+  };
+}
+
+function makeRequest({ tenantId = "tenant-a", role = "user", userId = "user-1" } = {}) {
+  return {
+    tenant: { id: tenantId },
+    auth: { role, userId },
+  };
+}
+
+function sortedAllowed(grants) {
+  return Object.entries(grants)
+    .filter(([, allowed]) => allowed)
+    .map(([key]) => key)
+    .sort();
+}
+
+test("baseline access snapshot matches current role policy with no grants", async () => {
+  const expectedByRole = {
+    user: [
+      "ems.write",
+      "incidents.view",
+      "inventory.complete",
+      "maintenance.submit",
+      "policies.acknowledge",
+      "reports.edit",
+      "schedule.edit",
+      "timesheets.submit",
+    ],
+    subadmin: [
+      "ems.write",
+      "incidents.view",
+      "inventory.complete",
+      "maintenance.submit",
+      "policies.acknowledge",
+      "reports.edit",
+      "schedule.edit",
+      "timesheets.submit",
+    ],
+    admin: [
+      "billing.settings",
+      "billing.submit",
+      "billing.view",
+      "cad.emails.view",
+      "cad.rules",
+      "displays.manage",
+      "ems.manage",
+      "ems.review",
+      "ems.write",
+      "groups.manage",
+      "incidents.create",
+      "incidents.delete",
+      "incidents.view",
+      "inventory.complete",
+      "inventory.manage",
+      "maintenance.manage",
+      "maintenance.submit",
+      "maps.manage",
+      "neris.export",
+      "neris.settings",
+      "notifications.manage",
+      "pay.view",
+      "policies.acknowledge",
+      "policies.manage",
+      "prevention.manage",
+      "reports.edit",
+      "schedule.edit",
+      "settings.department",
+      "timesheets.approve",
+      "timesheets.submit",
+      "users.manage",
+    ],
+    superadmin: [...ACCESS_KEYS].sort(),
+  };
+
+  for (const role of ["user", "subadmin", "admin", "superadmin"]) {
+    const prisma = createPrismaMock();
+    const request = makeRequest({ role });
+    const access = await resolveAccess(prisma, request);
+    const moduleKeys = sortedAllowed(access.grants).filter((key) => !key.startsWith("page."));
+    const expected = role === "superadmin" ? expectedByRole[role] : expectedByRole[role].filter((key) => !key.startsWith("page."));
+    assert.deepEqual(role === "superadmin" ? sortedAllowed(access.grants) : moduleKeys, expected, `${role} baseline changed`);
+  }
+});
+
+test("each menu page has a View key whose default matches its old admin-only flag", async () => {
+  const { MAIN_MENUS } = await import("../../src/appData.ts");
+  const pageKeys = ACCESS_KEYS.filter((key) => key.startsWith("page."));
+  const used = new Set();
+  for (const menu of MAIN_MENUS) {
+    for (const submenu of menu.submenus) {
+      assert.ok(submenu.accessKey, `${submenu.path} has no accessKey`);
+      assert.ok(ACCESS_KEYS.includes(submenu.accessKey), `${submenu.path} uses unknown key ${submenu.accessKey}`);
+      if (submenu.editKey) assert.ok(ACCESS_KEYS.includes(submenu.editKey), `${submenu.path} uses unknown edit key ${submenu.editKey}`);
+      used.add(submenu.accessKey);
+      const wasAdminOnly = Boolean(menu.adminOnly || submenu.adminOnly);
+      for (const role of ["user", "subadmin", "admin"]) {
+        const access = await resolveAccess(createPrismaMock(), makeRequest({ role }));
+        const couldOpenBefore = role === "admin" || !wasAdminOnly;
+        assert.equal(access.grants[submenu.accessKey], couldOpenBefore, `${role} on ${submenu.path} changed`);
+      }
+    }
+  }
+  assert.deepEqual(pageKeys.filter((key) => !used.has(key)), [], "page keys with no menu page");
+});
+
+test("role minimum override still controls baseline when no access grants exist", async () => {
+  const prisma = createPrismaMock({
+    rolePermissions: [{ tenantId: "tenant-a", permission: "incidents.create", minimumRole: "user" }],
+  });
+  const request = makeRequest({ role: "user" });
+  const access = await resolveAccess(prisma, request);
+  assert.equal(access.grants["incidents.create"], true);
+});
+
+test("grant precedence is person deny > person allow > group deny > group allow > role minimum", async () => {
+  const base = {
+    groupMembers: [{ tenantId: "tenant-a", userId: "user-1", groupId: "group-1", groupTenantId: "tenant-a", groupDeletedAt: null }],
+  };
+
+  {
+    const prisma = createPrismaMock({
+      ...base,
+      accessGrants: [{ tenantId: "tenant-a", permission: "users.manage", effect: "allow", groupId: "group-1" }],
+    });
+    const access = await resolveAccess(prisma, makeRequest({ role: "user" }));
+    assert.equal(access.grants["users.manage"], true, "group allow should grant when baseline denies");
+  }
+
+  {
+    const prisma = createPrismaMock({
+      ...base,
+      accessGrants: [
+        { tenantId: "tenant-a", permission: "users.manage", effect: "allow", groupId: "group-1" },
+        { tenantId: "tenant-a", permission: "users.manage", effect: "deny", groupId: "group-1" },
+      ],
+    });
+    const access = await resolveAccess(prisma, makeRequest({ role: "user" }));
+    assert.equal(access.grants["users.manage"], false, "group deny should override group allow");
+  }
+
+  {
+    const prisma = createPrismaMock({
+      ...base,
+      accessGrants: [
+        { tenantId: "tenant-a", permission: "users.manage", effect: "deny", groupId: "group-1" },
+        { tenantId: "tenant-a", permission: "users.manage", effect: "allow", userId: "user-1" },
+      ],
+    });
+    const access = await resolveAccess(prisma, makeRequest({ role: "user" }));
+    assert.equal(access.grants["users.manage"], true, "person allow should override group deny");
+  }
+
+  {
+    const prisma = createPrismaMock({
+      ...base,
+      accessGrants: [
+        { tenantId: "tenant-a", permission: "users.manage", effect: "allow", groupId: "group-1" },
+        { tenantId: "tenant-a", permission: "users.manage", effect: "deny", userId: "user-1" },
+      ],
+    });
+    const access = await resolveAccess(prisma, makeRequest({ role: "user" }));
+    assert.equal(access.grants["users.manage"], false, "person deny should override group allow");
+  }
+});
+
+test("tenant isolation: resolver queries are tenant-scoped and ignore foreign grants", async () => {
+  const prisma = createPrismaMock({
+    rolePermissions: [{ tenantId: "tenant-b", permission: "users.manage", minimumRole: "user" }],
+    groupMembers: [{ tenantId: "tenant-b", userId: "user-1", groupId: "group-b", groupTenantId: "tenant-b", groupDeletedAt: null }],
+    accessGrants: [
+      { tenantId: "tenant-b", permission: "users.manage", effect: "allow", userId: "user-1" },
+      { tenantId: "tenant-b", permission: "users.manage", effect: "allow", groupId: "group-b" },
+    ],
+  });
+
+  const request = makeRequest({ tenantId: "tenant-a", role: "user", userId: "user-1" });
+  const access = await resolveAccess(prisma, request);
+  assert.equal(access.grants["users.manage"], false, "foreign tenant grants must not leak");
+  assert.equal(await hasPermission(prisma, request, "users.manage"), false);
+
+  assert.equal(prisma.__calls.rolePermission[0].where.tenantId, "tenant-a");
+  assert.equal(prisma.__calls.groupMember[0].where.tenantId, "tenant-a");
+  assert.equal(prisma.__calls.accessGrant[0].where.tenantId, "tenant-a");
+});
+
+function createTablePrisma(tables) {
+  const groupOk = (groupId, where) => {
+    const group = tables.groups.find((row) => row.id === groupId);
+    return Boolean(group && group.tenantId === where.group.tenantId && group.deletedAt === where.group.deletedAt);
+  };
+  return {
+    rolePermission: {
+      async findMany({ where }) {
+        return tables.rolePermissions.filter((row) => row.tenantId === where.tenantId);
+      },
+      async findUnique({ where }) {
+        const { tenantId, permission } = where.tenantId_permission;
+        return tables.rolePermissions.find((row) => row.tenantId === tenantId && row.permission === permission) ?? null;
+      },
+    },
+    user: {
+      async findMany({ where }) {
+        return tables.users.filter((row) => row.tenantId === where.tenantId);
+      },
+    },
+    group: {
+      async findMany({ where }) {
+        return tables.groups.filter((row) => row.tenantId === where.tenantId && row.deletedAt === where.deletedAt);
+      },
+    },
+    groupMember: {
+      async findMany({ where }) {
+        return tables.groupMembers.filter(
+          (row) =>
+            row.tenantId === where.tenantId &&
+            (!where.userId || row.userId === where.userId) &&
+            groupOk(row.groupId, where),
+        );
+      },
+    },
+    accessGrant: {
+      async findMany({ where }) {
+        return tables.accessGrants.filter((row) => {
+          if (row.tenantId !== where.tenantId) return false;
+          if (typeof where.permission === "string" && row.permission !== where.permission) return false;
+          if (where.permission?.in && !where.permission.in.includes(row.permission)) return false;
+          if (!where.OR) return true;
+          return where.OR.some((clause) =>
+            clause.userId ? row.userId === clause.userId : clause.groupId.in.includes(row.groupId),
+          );
+        });
+      },
+    },
+  };
+}
+
+test("whoHasAccess agrees with resolveAccess for every person and stays in one department", async () => {
+  const tables = {
+    rolePermissions: [{ tenantId: "tenant-a", permission: "maintenance.manage", minimumRole: "subadmin" }],
+    users: [
+      { id: "super", tenantId: "tenant-a", username: "super", role: "superadmin" },
+      { id: "admin", tenantId: "tenant-a", username: "admin", role: "admin" },
+      { id: "sub", tenantId: "tenant-a", username: "sub", role: "subadmin" },
+      { id: "maint", tenantId: "tenant-a", username: "maint", role: "user" },
+      { id: "both", tenantId: "tenant-a", username: "both", role: "user" },
+      { id: "personAllow", tenantId: "tenant-a", username: "pa", role: "user" },
+      { id: "personDeny", tenantId: "tenant-a", username: "pd", role: "admin" },
+      { id: "oldGroup", tenantId: "tenant-a", username: "old", role: "user" },
+      { id: "other", tenantId: "tenant-b", username: "other", role: "user" },
+    ],
+    groups: [
+      { id: "g-maint", tenantId: "tenant-a", name: "Maintenance", deletedAt: null },
+      { id: "g-ems", tenantId: "tenant-a", name: "EMS", deletedAt: null },
+      { id: "g-old", tenantId: "tenant-a", name: "Old", deletedAt: new Date(0) },
+      { id: "g-b", tenantId: "tenant-b", name: "B", deletedAt: null },
+    ],
+    groupMembers: [
+      { tenantId: "tenant-a", userId: "maint", groupId: "g-maint" },
+      { tenantId: "tenant-a", userId: "both", groupId: "g-maint" },
+      { tenantId: "tenant-a", userId: "both", groupId: "g-ems" },
+      { tenantId: "tenant-a", userId: "personDeny", groupId: "g-maint" },
+      { tenantId: "tenant-a", userId: "oldGroup", groupId: "g-old" },
+      { tenantId: "tenant-b", userId: "other", groupId: "g-b" },
+    ],
+    accessGrants: [
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "allow", groupId: "g-maint", userId: null },
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "deny", groupId: "g-ems", userId: null },
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "allow", groupId: "g-old", userId: null },
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "allow", userId: "personAllow", groupId: null },
+      { tenantId: "tenant-a", permission: "maintenance.manage", effect: "deny", userId: "personDeny", groupId: null },
+      { tenantId: "tenant-a", permission: "users.manage", effect: "allow", groupId: "g-ems", userId: null },
+      { tenantId: "tenant-b", permission: "maintenance.manage", effect: "allow", groupId: "g-b", userId: null },
+    ],
+  };
+  const prisma = createTablePrisma(tables);
+  for (const permission of ["maintenance.manage", "users.manage", "incidents.view"]) {
+    const rows = await whoHasAccess(prisma, "tenant-a", permission);
+    assert.deepEqual(
+      rows.map((row) => row.userId).sort(),
+      tables.users.filter((user) => user.tenantId === "tenant-a").map((user) => user.id).sort(),
+      "only this department's people are listed",
+    );
+    for (const row of rows) {
+      const user = tables.users.find((entry) => entry.id === row.userId);
+      const access = await resolveAccess(prisma, makeRequest({ tenantId: "tenant-a", role: user.role, userId: user.id }));
+      assert.equal(row.hasAccess, access.grants[permission], `${permission} for ${user.id} (${row.reason})`);
+    }
+  }
+  const reasons = Object.fromEntries(
+    (await whoHasAccess(prisma, "tenant-a", "maintenance.manage")).map((row) => [row.userId, row.reason]),
+  );
+  assert.deepEqual(reasons, {
+    super: "Superadmin",
+    admin: "Role",
+    sub: "Role",
+    maint: "Group Allow: Maintenance",
+    both: "Group Deny: EMS",
+    personAllow: "Person Allow",
+    personDeny: "Person Deny",
+    oldGroup: "Role too low",
+  });
+  assert.deepEqual(await whoHasAccess(prisma, "tenant-a", "not.a.key"), []);
+});

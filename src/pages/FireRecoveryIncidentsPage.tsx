@@ -11,6 +11,7 @@ import {
   type IncidentCallSummary,
 } from "../appData";
 import { useMyPermissions } from "../useMyPermissions";
+import { AccessPageBar } from "../access/AccessGate";
 
 export interface FireRecoveryIncidentsPageProps {
   incidentCalls: IncidentCallSummary[];
@@ -113,6 +114,8 @@ export function FireRecoveryIncidentsPage({ incidentCalls }: FireRecoveryInciden
           </NavLink>
         </div>
       </header>
+
+      <AccessPageBar view="billing.view" edit="billing.settings" />
 
       {loadError ? (
         <p className="panel-description" role="alert">

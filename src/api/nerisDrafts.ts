@@ -74,6 +74,30 @@ export async function patchNerisDraft(
   };
 }
 
+/**
+ * Same save as patchNerisDraft, sent while the page is closing. The result is not read.
+ * The server still refuses it if someone else saved first.
+ */
+export function patchNerisDraftOnLeave(
+  callNumber: string,
+  draft: NerisDraftPayload,
+  baseUpdatedAt = "",
+  seedFormValues?: Record<string, string>,
+): void {
+  const encoded = encodeURIComponent(callNumber);
+  void fetch(`/api/neris/drafts/${encoded}`, {
+    ...fetchOptions,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    keepalive: true,
+    body: JSON.stringify({
+      payload: draft,
+      baseUpdatedAt,
+      ...(seedFormValues ? { seedFormValues } : {}),
+    }),
+  }).catch(() => undefined);
+}
+
 /** Call numbers removed from the NERIS list. The incidents stay. */
 export async function getRemovedNerisReportCallNumbers(): Promise<string[]> {
   const res = await fetch("/api/neris/removed-reports", { credentials: "include" });

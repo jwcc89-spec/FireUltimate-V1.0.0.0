@@ -1,0 +1,14 @@
+# Archive (NEMSIS/compliance) — finished history. Do not read unless you need older detail.
+
+## Stage 0 (2026-12-09)
+- 0.1: official 3.5.1.251001CP2 XSDs + national Schematron in `docs/ems/nemsis-3.5.1/` (public downloads).
+- 0.2: public IDPH files in `docs/ems/illinois/`. Newest IL Schematron is 3.5.0 (20231120); no public IL StateDataSet or 3.5.1 IL Schematron. Operator to ask Kelly Vrablic.
+- 0.3: `xmllint-wasm`, `saxon-js` (deps), `xslt3` (dev). `npm run ems:compile-schematron` writes committed `server/nemsis/schematron/*.sef.json` (national EMS/DEM/State, Illinois 3.5.0, pre-test EMS/DEM). `npm run ems:smoke-xml`. Saxon-JS licence: own-server use OK, no redistribution.
+- 0.4: `docs/ems/pretest-coverage.md` (regenerate: `npx tsx scripts/ems/build-field-map.mts`). EMS cases use 396 elements: 254 on form, 7 auto, 135 missing (126 -> Stage 5, 9 -> Stage 3). DEM uses 150: 147 missing -> Stage 4. Only 20 missing EMS elements are on the Illinois list (mostly eOutcome).
+
+## Stages 1-2 (2026-12-09), no migration
+- 1.1 `server/modules/emsNemsisValidate.mjs` (forks `emsNemsisValidateWorker.mjs` -> `emsNemsisValidateCore.mjs`; ~0.5 s, frees ~100 MB/rule file). XSD -> national -> Illinois (+ optional pre-test). Illinois XPTY0004 becomes a warning.
+- 1.2 `POST /api/ems/reports/:id/validate`; Review tab "NEMSIS File Check" (`NemsisCheckPanel`, EmsReview.tsx).
+- 2.1 `emsNemsisXml.mjs` walks `server/nemsis/emsStructure.generated.json` (`node scripts/ems/build-nemsis-structure.mjs`). Report UUID derived from tenant+report id (SHA-1).
+- 2.2 Empty Required -> Not Recorded (7701003); stored 77xxxxx/88xxxxx -> NV/PN attributes; city names -> GNIS (`server/nemsis/gnis-cities.generated.json`, `node scripts/ems/build-gnis-cities.mjs`); states/counties already FIPS.
+- Tests: `emsNemsisValidate.test.mjs`, `emsNemsisXml.test.mjs` (round trip of 5 pre-test EMS cases passes XSD + national + pre-test rules).

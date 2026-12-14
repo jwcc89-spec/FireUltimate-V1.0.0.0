@@ -74,7 +74,7 @@ function storageDate(storageKey) {
   };
 }
 
-function bestRank(person, rankMap) {
+export function bestRank(person, rankMap) {
   if (!person || !Array.isArray(person.qualifications) || person.qualifications.length === 0) {
     return Number.POSITIVE_INFINITY;
   }
@@ -102,6 +102,17 @@ function personListed(personName, slots, segmentRows) {
     Array.isArray(segments)
       ? segments.some((segment) => sameName(segment?.personnelName, personName))
       : false,
+  );
+}
+
+/** True when the person has Comp Time (a `comp_time` piece on the Kelly row) on this saved day. */
+function hasCompTime(personName, daySegments) {
+  const rows = daySegments?.["support-kelly-day"];
+  if (!Array.isArray(rows)) return false;
+  return rows.some(
+    (segments) =>
+      Array.isArray(segments) &&
+      segments.some((segment) => segment?.source === "comp_time" && sameName(segment?.personnelName, personName)),
   );
 }
 
@@ -329,6 +340,15 @@ export function tradeRequestBlockReason({
   });
   const apparatusByLabel = new Map(apparatus.map((entry) => [entry.label, entry]));
 
+  for (const [storageKey, daySegments] of Object.entries(slotSegments ?? {})) {
+    if (storageDate(storageKey).dateKey !== tradeDate) continue;
+    for (const name of [requester, counterpart]) {
+      if (hasCompTime(name, daySegments)) {
+        return `${name} has Comp Time on ${tradeDate}. A Comp Time day cannot be traded.`;
+      }
+    }
+  }
+
   for (const [storageKey, day] of Object.entries(assignments ?? {})) {
     if (storageDate(storageKey).dateKey !== tradeDate) continue;
     const daySegments = slotSegments?.[storageKey] ?? {};
@@ -448,6 +468,27 @@ export function readTradeDepartment(payload) {
     apparatus: apparatusFromPayload(source),
     rankMap,
   };
+}
+
+const HOURS_TRADE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const HOURS_TRADE_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Checks the date and time fields of an hours trade (member request or admin entry).
+ * Returns the message to show, or "" when the fields are fine.
+ */
+export function hoursTradeFieldError({ tradeDate, startTime, endTime, fullShift, paybackRequired, paybackDate }) {
+  if (!HOURS_TRADE_DATE_PATTERN.test(tradeDate)) return "Enter your assigned date.";
+  if (!HOURS_TRADE_TIME_PATTERN.test(startTime) || !HOURS_TRADE_TIME_PATTERN.test(endTime)) {
+    return "Enter start and end times in 24-hour format (HH:MM).";
+  }
+  if (startTime === endTime && fullShift !== true) {
+    return "Start and end times must differ. Check 24 hour to trade the whole shift.";
+  }
+  if (paybackRequired && !HOURS_TRADE_DATE_PATTERN.test(paybackDate)) {
+    return "Payback is required, so enter the date you work instead.";
+  }
+  return "";
 }
 
 export function tradeRequestBlockReasonFromStored({

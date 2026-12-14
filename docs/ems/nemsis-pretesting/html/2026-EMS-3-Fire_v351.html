@@ -1,0 +1,4462 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns:nem="http://www.nemsis.org"
+      xmlns:xs="http://www.w3.org/2001/XMLSchema"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+   <head>
+      <title>
+          NEMSIS v3.5.1 EMSDataSet Test Case
+        </title>
+      <style type="text/css">
+
+          body
+          {
+          padding: 5ex;
+          }
+
+          table
+          {
+          border-collapse: collapse;
+          }
+
+          table, th, td
+          {
+          border: 1px solid #cccccc;
+          padding: 0.5ex;
+          vertical-align: top;
+          }
+
+          td.element
+          {
+          color: #666666;
+          text-indent: -1em;
+          width:40%;
+          }
+
+          td.comment
+          {
+          color: #666666;
+          font-style: italic;
+          text-indent: -1em;
+          }
+
+          span.group
+          {
+          font-size: larger;
+          }
+
+          img
+          {
+          border: 1px solid #eeeeee;
+          }
+
+        </style>
+   </head>
+   <body>
+      <h1>
+          NEMSIS v3.5.1 EMSDataSet Test Case
+        </h1>
+      <pre> 
+
+NEMSIS V3 Test Case for Pre-testing
+ID:               2026-EMS-3-Fire_v351
+Description:      Test case for pediatric fire patient.
+Expected Result:  PASS
+
+ </pre>
+      <table>
+         <thead>
+            <tr>
+               <th>Element</th>
+               <th>Value</th>
+            </tr>
+         </thead>
+         <tbody>
+            <tr>
+               <td class="element" style="padding-left: 1em" rowspan="1">
+                  <span class="group">EMSDataSet
+            -
+          </span>Root Tag For Patient Care Report Dataset</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 2em" rowspan="1">
+                  <span class="group">Header
+            -
+          </span>Header for file</td>
+               <td>
+      
+      </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 3em" rowspan="1">
+                  <span class="group">DemographicGroup
+            -
+          </span>Demographic information related to this agency</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span>dAgency.01
+            -
+          </span>
+													                          
+												                        EMS Agency Unique State ID</td>
+               <td>11261</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span>dAgency.02
+            -
+          </span>
+													                          
+												                        EMS Agency Number</td>
+               <td>351-11261</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span>dAgency.04
+            -
+          </span>
+													                          
+												                        EMS Agency State</td>
+               <td>Delaware</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 3em" rowspan="1">
+                  <span class="group">PatientCareReport
+            -
+          </span>Container Tag to hold each instance of a patient care report (PCR)</td>
+               <td>[UUID
+    =
+    <em>[Your UUID]</em>] 
+         
+         </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eRecord
+            -
+          </span>Patient Record Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eRecord.01
+            -
+          </span>
+						            
+					          Patient Care Report Number</td>
+               <td>
+                  <em>[Your Patient Care Report Number]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eRecord.SoftwareApplicationGroup
+            -
+          </span>Group Tag to hold information about the software used to generate this patient care report</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eRecord.02
+            -
+          </span>
+									                  
+								                Software Creator</td>
+               <td>
+                  <em>[Your Software Creator]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eRecord.03
+            -
+          </span>
+									                  
+								                Software Name</td>
+               <td>
+                  <em>[Your Software Name]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eRecord.04
+            -
+          </span>
+									                  
+								                Software Version</td>
+               <td>
+                  <em>[Your Software Version]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eResponse
+            -
+          </span>Unit Agency Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eResponse.AgencyGroup
+            -
+          </span>Group Tag to hold EMS agency number and name</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eResponse.01
+            -
+          </span>
+									                  
+								                EMS Agency Number</td>
+               <td>351-11261</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eResponse.02
+            -
+          </span>
+									                  
+								                EMS Agency Name</td>
+               <td>
+                  <em>[Value from DEMDataSet]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.03
+            -
+          </span>
+						            
+					          Incident Number</td>
+               <td>351-25901</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.04
+            -
+          </span>
+						            
+					          EMS Response Number</td>
+               <td>351-25901-2</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eResponse.ServiceGroup
+            -
+          </span>Group Tag to hold details about EMS category of service and the stand by reason</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eResponse.05
+            -
+          </span>
+									                  
+								                Type of Service Requested</td>
+               <td>Emergency Response (Primary Response Area)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.07
+            -
+          </span>
+						            
+					          Unit Transport and Equipment Capability</td>
+               <td>Ground Transport (ALS Equipped)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.08
+            -
+          </span>
+						            
+					          Type of Dispatch Delay</td>
+               <td>None/No Delay</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.09
+            -
+          </span>
+						            
+					          Type of Response Delay</td>
+               <td>None/No Delay</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.10
+            -
+          </span>
+						            
+					          Type of Scene Delay</td>
+               <td>None/No Delay</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.11
+            -
+          </span>
+						            
+					          Type of Transport Delay</td>
+               <td>None/No Delay</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>eResponse.12
+            -
+          </span>
+						            
+					          Type of Turn-Around Delay</td>
+               <td>Clean-up</td>
+            </tr>
+            <tr>
+               <td>EMS Crew Accompanies Patient for Facility Procedure</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.13
+            -
+          </span>
+						            
+					          EMS Vehicle (Unit) Number</td>
+               <td>ECA1145</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.14
+            -
+          </span>
+						            
+					          EMS Unit Call Sign</td>
+               <td>M-13</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.16
+            -
+          </span>
+						            
+					          Vehicle Dispatch Location</td>
+               <td>Pearsons Corner</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.17
+            -
+          </span>
+						            
+					          Vehicle Dispatch GPS Location</td>
+               <td>39.154,-75.648</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.18
+            -
+          </span>
+						            
+					          Vehicle Dispatch Location US National Grid Coordinates</td>
+               <td>18SVJ4401034066</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.19
+            -
+          </span>
+						            
+					          Beginning Odometer Reading of Responding Vehicle</td>
+               <td>321888.3</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.20
+            -
+          </span>
+						            
+					          On-Scene Odometer Reading of Responding Vehicle</td>
+               <td>321895.7</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.21
+            -
+          </span>
+						            
+					          Patient Destination Odometer Reading of Responding Vehicle</td>
+               <td>321910.5</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.22
+            -
+          </span>
+						            
+					          Ending Odometer Reading of Responding Vehicle</td>
+               <td>321918.1</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eResponse.23
+            -
+          </span>
+						            
+					          Response Mode to Scene</td>
+               <td>Emergent (Immediate Response)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>eResponse.24
+            -
+          </span>
+						            
+					          Additional Response Mode Descriptors</td>
+               <td>Speed-Enhanced per Local Policy</td>
+            </tr>
+            <tr>
+               <td>Lights and Sirens</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eDispatch
+            -
+          </span>Dispatch Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDispatch.01
+            -
+          </span>
+						            
+					          Dispatch Reason</td>
+               <td>Fire</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDispatch.02
+            -
+          </span>
+						            
+					          EMD Performed</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDispatch.04
+            -
+          </span>
+						            
+					          Dispatch Center Name or ID</td>
+               <td>Eastern Shore Emergency Communications Center</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDispatch.05
+            -
+          </span>
+						            
+					          Dispatch Priority (Patient Acuity)</td>
+               <td>Emergent</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eCrew
+            -
+          </span>Crew Member Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eCrew.CrewGroup
+            -
+          </span>Group Tag to hold crew information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eCrew.01
+            -
+          </span>
+									                  
+								                Crew Member ID</td>
+               <td>015416 - Dorothy M Jacobs-Hirthe</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eCrew.02
+            -
+          </span>
+									                  
+								                Crew Member Level</td>
+               <td>Paramedic</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="2">
+                  <span>eCrew.03
+            -
+          </span>
+									                  
+								                Crew Member Response Role</td>
+               <td>Primary Patient Caregiver-At Scene</td>
+            </tr>
+            <tr>
+               <td>Primary Patient Caregiver-Transport</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eCrew.CrewGroup
+            -
+          </span>Group Tag to hold crew information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eCrew.01
+            -
+          </span>
+									                  
+								                Crew Member ID</td>
+               <td>412252 - Giles Osinski</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eCrew.02
+            -
+          </span>
+									                  
+								                Crew Member Level</td>
+               <td>Emergency Medical Technician (EMT)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="3">
+                  <span>eCrew.03
+            -
+          </span>
+									                  
+								                Crew Member Response Role</td>
+               <td>Driver/Pilot-Response</td>
+            </tr>
+            <tr>
+               <td>Driver/Pilot-Transport</td>
+            </tr>
+            <tr>
+               <td>Other Patient Caregiver-At Scene</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eTimes
+            -
+          </span>Call Event Times Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.01
+            -
+          </span>
+						            
+					          PSAP Call Date/Time</td>
+               <td>October 31, 2025, 23:26:29 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.02
+            -
+          </span>
+						            
+					          Dispatch Notified Date/Time</td>
+               <td>October 31, 2025, 23:28:02 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.03
+            -
+          </span>
+						            
+					          Unit Notified by Dispatch Date/Time</td>
+               <td>October 31, 2025, 23:31:39 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.04
+            -
+          </span>
+						            
+					          Dispatch Acknowledged Date/Time</td>
+               <td>October 31, 2025, 23:32:06 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.05
+            -
+          </span>
+						            
+					          Unit En Route Date/Time</td>
+               <td>October 31, 2025, 23:32:53 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.06
+            -
+          </span>
+						            
+					          Unit Arrived on Scene Date/Time</td>
+               <td>October 31, 2025, 23:41:05 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.07
+            -
+          </span>
+						            
+					          Arrived at Patient Date/Time</td>
+               <td>October 31, 2025, 23:41:57 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.08
+            -
+          </span>
+						            
+					          Transfer of EMS Patient Care Date/Time</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.09
+            -
+          </span>
+						            
+					          Unit Left Scene Date/Time</td>
+               <td>October 31, 2025, 23:54:04 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.11
+            -
+          </span>
+						            
+					          Patient Arrived at Destination Date/Time</td>
+               <td>November 1, 2025, 00:21:44 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.12
+            -
+          </span>
+						            
+					          Destination Patient Transfer of Care Date/Time</td>
+               <td>November 1, 2025, 00:23:50 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.13
+            -
+          </span>
+						            
+					          Unit Back in Service Date/Time</td>
+               <td>November 1, 2025, 01:04:11 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.15
+            -
+          </span>
+						            
+					          Unit Back at Home Location Date/Time</td>
+               <td>November 1, 2025, 01:10:13 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eTimes.16
+            -
+          </span>
+						            
+					          EMS Call Completed Date/Time</td>
+               <td>November 1, 2025, 01:18:00 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">ePatient
+            -
+          </span>Patient Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePatient.01
+            -
+          </span>
+						            
+					          EMS Patient ID</td>
+               <td>E23512</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">ePatient.PatientNameGroup
+            -
+          </span>Group Tag to hold patient's name</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePatient.02
+            -
+          </span>
+									                  
+								                Last Name</td>
+               <td>Jacobs</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePatient.03
+            -
+          </span>
+									                  
+								                First Name</td>
+               <td>Sarina</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePatient.04
+            -
+          </span>
+									                  
+								                Middle Initial/Name</td>
+               <td>Amani</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePatient.05
+            -
+          </span>
+						            
+					          Patient's Home Address</td>
+               <td>106 Bear Pond Road</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePatient.06
+            -
+          </span>
+						            
+					          Patient's Home City</td>
+               <td>Town of Templeville</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePatient.07
+            -
+          </span>
+						            
+					          Patient's Home County</td>
+               <td>Caroline County</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePatient.08
+            -
+          </span>
+						            
+					          Patient's Home State</td>
+               <td>Maryland</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePatient.09
+            -
+          </span>
+						            
+					          Patient's Home ZIP Code</td>
+               <td>21649</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePatient.13
+            -
+          </span>
+						            
+					          Gender (DEPRECATED)</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>ePatient.14
+            -
+          </span>
+						            
+					          Race</td>
+               <td>Black or African American</td>
+            </tr>
+            <tr>
+               <td>Middle Eastern or North African</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">ePatient.AgeGroup
+            -
+          </span>Group Tag to hold patient's age information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePatient.15
+            -
+          </span>
+									                  
+								                Age</td>
+               <td>9</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePatient.16
+            -
+          </span>
+									                  
+								                Age Units</td>
+               <td>Years</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePatient.17
+            -
+          </span>
+						            
+					          Date of Birth</td>
+               <td>April 19, 2016</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePatient.25
+            -
+          </span>
+						            
+					          Sex</td>
+               <td>Female</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">ePayment
+            -
+          </span>Insurance/Payment Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePayment.01
+            -
+          </span>
+						            
+					          Primary Method of Payment</td>
+               <td>No Insurance Identified</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePayment.08
+            -
+          </span>
+						            
+					          Patient Resides in Service Area</td>
+               <td>Resident Within EMS Service Area</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">ePayment.ClosestRelativeGroup
+            -
+          </span>Group Tag to hold information about patient's relative or guardian</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePayment.23
+            -
+          </span>
+									                  
+								                Closest Relative/Guardian Last Name</td>
+               <td>Ward</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePayment.24
+            -
+          </span>
+									                  
+								                Closest Relative/ Guardian First Name</td>
+               <td>Winona</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePayment.25
+            -
+          </span>
+									                  
+								                Closest Relative/ Guardian Middle Initial/Name</td>
+               <td>Robel</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePayment.26
+            -
+          </span>
+									                  
+								                Closest Relative/ Guardian Street Address</td>
+               <td>106 Bear Pond Road</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePayment.27
+            -
+          </span>
+									                  
+								                Closest Relative/ Guardian City</td>
+               <td>Templeville</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePayment.28
+            -
+          </span>
+									                  
+								                Closest Relative/ Guardian State</td>
+               <td>Maryland</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePayment.29
+            -
+          </span>
+									                  
+								                Closest Relative/ Guardian ZIP Code</td>
+               <td>21649</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePayment.30
+            -
+          </span>
+									                  
+								                Closest Relative/ Guardian Country</td>
+               <td>US</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="2">
+                  <span>ePayment.31
+            -
+          </span>
+									                  
+								                Closest Relative/ Guardian Phone Number</td>
+               <td>[PhoneNumberType
+    =
+    Mobile] 302-833-1671</td>
+            </tr>
+            <tr>
+               <td>[PhoneNumberType
+    =
+    Mobile] 410-834-1713</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>ePayment.32
+            -
+          </span>
+									                  
+								                Closest Relative/ Guardian Relationship</td>
+               <td>Mother</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePayment.40
+            -
+          </span>
+						            
+					          Response Urgency</td>
+               <td>Immediate</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePayment.44
+            -
+          </span>
+						            
+					          Ambulance Transport Reason Code</td>
+               <td>Patient was transported to the nearest facility for care of symptoms, complaints, or both</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>ePayment.47
+            -
+          </span>
+						            
+					          Ambulance Conditions Indicator</td>
+               <td>Patient was admitted to a hospital</td>
+            </tr>
+            <tr>
+               <td>Patient was transported in an emergency situation</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePayment.49
+            -
+          </span>
+						            
+					          ALS Assessment Performed and Warranted</td>
+               <td>Yes</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePayment.50
+            -
+          </span>
+						            
+					          CMS Service Level</td>
+               <td>ALS, Level 1 Emergency</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>ePayment.51
+            -
+          </span>
+						            
+					          EMS Condition Code</td>
+               <td>R06.00 - Dyspnea, unspecified</td>
+            </tr>
+            <tr>
+               <td>T30.0 - Burn of unspecified body region, unspecified degree</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>ePayment.52
+            -
+          </span>
+						            
+					          CMS Transportation Indicator</td>
+               <td>ALS Response (Based on Dispatch Info) to BLS Patient (Condition)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eScene
+            -
+          </span>Incident Scene Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.01
+            -
+          </span>
+						            
+					          First EMS Unit on Scene</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eScene.ResponderGroup
+            -
+          </span>Group Tag to hold info from all responders to the scene.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eScene.02
+            -
+          </span>
+									                  
+								                Other EMS or Public Safety Agencies at Scene</td>
+               <td>Hartly Volunteer Fire Company</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eScene.03
+            -
+          </span>
+									                  
+								                Other EMS or Public Safety Agency ID Number</td>
+               <td>51</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eScene.04
+            -
+          </span>
+									                  
+								                Type of Other Service at Scene</td>
+               <td>EMS Mutual Aid</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eScene.24
+            -
+          </span>
+									                  
+								                First Other EMS or Public Safety Agency at Scene to Provide Patient Care</td>
+               <td>Yes</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eScene.25
+            -
+          </span>
+									                  
+								                Transferred Patient/Care To/From Agency</td>
+               <td>Received Patient from Agency</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.05
+            -
+          </span>
+						            
+					          Date/Time Initial Responder Arrived on Scene</td>
+               <td>October 31, 2025, 23:30:00 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.06
+            -
+          </span>
+						            
+					          Number of Patients at Scene</td>
+               <td>Single</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.07
+            -
+          </span>
+						            
+					          Mass Casualty Incident</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.08
+            -
+          </span>
+						            
+					          Triage Classification for MCI Patient</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.09
+            -
+          </span>
+						            
+					          Incident Location Type</td>
+               <td>Y92.02 - Mobile home as the place of occurrence of the external cause</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.11
+            -
+          </span>
+						            
+					          Scene GPS Location</td>
+               <td>39.1374,-75.7655</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.12
+            -
+          </span>
+						            
+					          Scene US National Grid Coordinates</td>
+               <td>18SVJ3384232303</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.15
+            -
+          </span>
+						            
+					          Incident Street Address</td>
+               <td>106 Bear Pond Road</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.17
+            -
+          </span>
+						            
+					          Incident City</td>
+               <td>Town of Templeville</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.18
+            -
+          </span>
+						            
+					          Incident State</td>
+               <td>Maryland</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.19
+            -
+          </span>
+						            
+					          Incident ZIP Code</td>
+               <td>21649</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.21
+            -
+          </span>
+						            
+					          Incident County</td>
+               <td>Caroline County</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.22
+            -
+          </span>
+						            
+					          Incident Country</td>
+               <td>US</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eScene.23
+            -
+          </span>
+						            
+					          Incident Census Tract</td>
+               <td>24035810200</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eSituation
+            -
+          </span>Situation Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.01
+            -
+          </span>
+						            
+					          Date/Time of Symptom Onset</td>
+               <td>October 31, 2025, 23:20:00 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.02
+            -
+          </span>
+						            
+					          Possible Injury</td>
+               <td>Yes</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eSituation.PatientComplaintGroup
+            -
+          </span>Group Tag to hold information about patient's complaint</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eSituation.03
+            -
+          </span>
+									                  
+								                Complaint Type</td>
+               <td>Chief (Primary)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eSituation.04
+            -
+          </span>
+									                  
+								                Complaint</td>
+               <td>Smoke inhalation</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eSituation.05
+            -
+          </span>
+									                  
+								                Duration of Complaint</td>
+               <td>30</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eSituation.06
+            -
+          </span>
+									                  
+								                Time Units of Duration of Complaint</td>
+               <td>Minutes</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eSituation.PatientComplaintGroup
+            -
+          </span>Group Tag to hold information about patient's complaint</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eSituation.03
+            -
+          </span>
+									                  
+								                Complaint Type</td>
+               <td>Other</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eSituation.04
+            -
+          </span>
+									                  
+								                Complaint</td>
+               <td>Burns on right side</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eSituation.05
+            -
+          </span>
+									                  
+								                Duration of Complaint</td>
+               <td>30</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eSituation.06
+            -
+          </span>
+									                  
+								                Time Units of Duration of Complaint</td>
+               <td>Minutes</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.07
+            -
+          </span>
+						            
+					          Chief Complaint Anatomic Location</td>
+               <td>Chest</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.08
+            -
+          </span>
+						            
+					          Chief Complaint Organ System</td>
+               <td>Pulmonary</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.09
+            -
+          </span>
+						            
+					          Primary Symptom</td>
+               <td>R06.00 - Dyspnea, unspecified</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="5">
+                  <span>eSituation.10
+            -
+          </span>
+						            
+					          Other Associated Symptoms</td>
+               <td>M79.6 - Pain in limb, hand, foot, fingers and toes</td>
+            </tr>
+            <tr>
+               <td>R05 - Cough</td>
+            </tr>
+            <tr>
+               <td>R23.8 - Other skin changes</td>
+            </tr>
+            <tr>
+               <td>R51 - Headache</td>
+            </tr>
+            <tr>
+               <td>T14 - Injury of unspecified body region</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.11
+            -
+          </span>
+						            
+					          Provider's Primary Impression</td>
+               <td>R06.00 - Dyspnea, unspecified</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.12
+            -
+          </span>
+						            
+					          Provider's Secondary Impressions</td>
+               <td>T30.0 - Burn of unspecified body region, unspecified degree</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.13
+            -
+          </span>
+						            
+					          Initial Patient Acuity</td>
+               <td>Emergent (Yellow)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eSituation.WorkRelatedGroup
+            -
+          </span>Group Tag to hold patient details if the illness or injury is work related</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eSituation.14
+            -
+          </span>
+									                  
+								                Work-Related Illness/Injury</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.17
+            -
+          </span>
+						            
+					          Patient Activity</td>
+               <td>Y93.84 - Activity, sleeping</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.18
+            -
+          </span>
+						            
+					          Date/Time Last Known Well</td>
+               <td>October 31, 2025, 22:00:00 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eSituation.20
+            -
+          </span>
+						            
+					          Reason for Interfacility Transfer/Medical Transport</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eInjury
+            -
+          </span>Injury Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>eInjury.01
+            -
+          </span>
+						            
+					          Cause of Injury</td>
+               <td>T71 - Asphyxiation</td>
+            </tr>
+            <tr>
+               <td>X00 - Exposure to uncontrolled fire in building or structure</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>eInjury.02
+            -
+          </span>
+						            
+					          Mechanism of Injury</td>
+               <td>Burn</td>
+            </tr>
+            <tr>
+               <td>Other</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eInjury.03
+            -
+          </span>
+						            
+					          Trauma Triage Criteria (High Risk for Serious Injury)</td>
+               <td>[PN
+    =
+    None Reported] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eInjury.04
+            -
+          </span>
+						            
+					          Trauma Triage Criteria (Moderate Risk for Serious Injury)</td>
+               <td>[PN
+    =
+    None Reported] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eArrest
+            -
+          </span>Cardiac Arrest Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.01
+            -
+          </span>
+						            
+					          Cardiac Arrest</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.02
+            -
+          </span>
+						            
+					          Cardiac Arrest Etiology</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.03
+            -
+          </span>
+						            
+					          Resuscitation Attempted By EMS</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.04
+            -
+          </span>
+						            
+					          Arrest Witnessed By</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.07
+            -
+          </span>
+						            
+					          AED Use Prior to EMS Arrival</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.09
+            -
+          </span>
+						            
+					          Type of CPR Provided</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.11
+            -
+          </span>
+						            
+					          First Monitored Arrest Rhythm of the Patient</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.12
+            -
+          </span>
+						            
+					          Any Return of Spontaneous Circulation</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.14
+            -
+          </span>
+						            
+					          Date/Time of Cardiac Arrest</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.16
+            -
+          </span>
+						            
+					          Reason CPR/Resuscitation Discontinued</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.17
+            -
+          </span>
+						            
+					          Cardiac Rhythm on Arrival at Destination</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.18
+            -
+          </span>
+						            
+					          End of EMS Cardiac Arrest Event</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.20
+            -
+          </span>
+						            
+					          Who First Initiated CPR</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.21
+            -
+          </span>
+						            
+					          Who First Applied the AED</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eArrest.22
+            -
+          </span>
+						            
+					          Who First Defibrillated the Patient</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eHistory
+            -
+          </span>Patient History Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eHistory.01
+            -
+          </span>
+						            
+					          Barriers to Patient Care</td>
+               <td>None Noted</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eHistory.06
+            -
+          </span>
+						            
+					          Medication Allergies</td>
+               <td>[PN
+    =
+    No Known Drug Allergy] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>eHistory.07
+            -
+          </span>
+						            
+					          Environmental/Food Allergies</td>
+               <td>232346004 - Cat allergy</td>
+            </tr>
+            <tr>
+               <td>444316004 - Seasonal allergy</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eHistory.08
+            -
+          </span>
+						            
+					          Medical/Surgical History</td>
+               <td>[PN
+    =
+    None Reported] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eHistory.09
+            -
+          </span>
+						            
+					          Medical History Obtained From</td>
+               <td>Family</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eHistory.CurrentMedsGroup
+            -
+          </span>Group Tag to hold info about patient's medication</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eHistory.12
+            -
+          </span>
+									                  
+								                Current Medications</td>
+               <td>[PN
+    =
+    None Reported] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eHistory.17
+            -
+          </span>
+						            
+					          Alcohol/Drug Use Indicators</td>
+               <td>[PN
+    =
+    None Reported] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eHistory.19
+            -
+          </span>
+						            
+					          Last Oral Intake</td>
+               <td>October 31, 2025, 21:00:00 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eNarrative
+            -
+          </span>Call Event Narrative</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eNarrative.01
+            -
+          </span>
+						            
+					          Patient Care Report Narrative</td>
+               <td>House fire caused by jack-o-lantern. We received patient from Hartley Fire crew. Transported for treatment of burns and smoke inhalation.</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eVitals
+            -
+          </span>Patient Vital Sign Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eVitals.VitalGroup
+            -
+          </span>Group Tag to hold eVitals information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.01
+            -
+          </span>
+									                  
+								                Date/Time Vital Signs Taken</td>
+               <td>October 31, 2025, 23:30:00 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.02
+            -
+          </span>
+									                  
+								                Obtained Prior to this Unit's EMS Care</td>
+               <td>Yes</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.CardiacRhythmGroup
+            -
+          </span>Group Tag to hold information of the type and method used for ECG interpretation associated with the cardiac rhythm.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.03
+            -
+          </span>
+												                        
+											                      Cardiac Rhythm / Electrocardiography (ECG)</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.04
+            -
+          </span>
+												                        
+											                      ECG Type</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.05
+            -
+          </span>
+												                        
+											                      Method of ECG Interpretation</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.BloodPressureGroup
+            -
+          </span>Group Tag to hold the details of patient's blood pressure.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.06
+            -
+          </span>
+												                        
+											                      SBP (Systolic Blood Pressure)</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.07
+            -
+          </span>
+												                        
+											                      DBP (Diastolic Blood Pressure)</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.HeartRateGroup
+            -
+          </span>Group Tag to hold the details of patient's heart rate.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.10
+            -
+          </span>
+												                        
+											                      Heart Rate</td>
+               <td>120</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.12
+            -
+          </span>
+									                  
+								                Pulse Oximetry</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.14
+            -
+          </span>
+									                  
+								                Respiratory Rate</td>
+               <td>30</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.16
+            -
+          </span>
+									                  
+								                End Tidal Carbon Dioxide (ETCO2)</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.17
+            -
+          </span>
+									                  
+								                Carbon Monoxide (CO)</td>
+               <td>8.9</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.18
+            -
+          </span>
+									                  
+								                Blood Glucose Level</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.GlasgowScoreGroup
+            -
+          </span>Group Tag to hold the details of patient's glasgow scale</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.19
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Eye</td>
+               <td>4 -
+        Opens Eyes spontaneously (All Age Groups)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.20
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Verbal</td>
+               <td>4 -
+        Confused (&gt;2 Years); Cries but is consolable, inappropriate interactions</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.21
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Motor</td>
+               <td>5 -
+        Localizing pain (All Age Groups)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.22
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Qualifier</td>
+               <td>Initial GCS has legitimate values without interventions such as intubation and sedation</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.23
+            -
+          </span>
+												                        
+											                      Total Glasgow Coma Score</td>
+               <td>13</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.TemperatureGroup
+            -
+          </span>Group Tag to hold information about patient's body temperature.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.24
+            -
+          </span>
+												                        
+											                      Temperature</td>
+               <td>37.8</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.26
+            -
+          </span>
+									                  
+								                Level of Responsiveness (AVPU)</td>
+               <td>Alert</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.PainScaleGroup
+            -
+          </span>Group Tag to hold the scale of patient's pain and the type of pain scale used.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.27
+            -
+          </span>
+												                        
+											                      Pain Scale Score</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.StrokeScaleGroup
+            -
+          </span>Group Tag to hold the results of patient's stroke scale and the type of stroke pain scale used.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.29
+            -
+          </span>
+												                        
+											                      Stroke Scale Result</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.30
+            -
+          </span>
+												                        
+											                      Stroke Scale Type</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.31
+            -
+          </span>
+									                  
+								                Reperfusion Checklist</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eVitals.VitalGroup
+            -
+          </span>Group Tag to hold eVitals information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.01
+            -
+          </span>
+									                  
+								                Date/Time Vital Signs Taken</td>
+               <td>October 31, 2025, 23:42:30 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.02
+            -
+          </span>
+									                  
+								                Obtained Prior to this Unit's EMS Care</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.CardiacRhythmGroup
+            -
+          </span>Group Tag to hold information of the type and method used for ECG interpretation associated with the cardiac rhythm.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.03
+            -
+          </span>
+												                        
+											                      Cardiac Rhythm / Electrocardiography (ECG)</td>
+               <td>Sinus Tachycardia</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.04
+            -
+          </span>
+												                        
+											                      ECG Type</td>
+               <td>4 Lead</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.05
+            -
+          </span>
+												                        
+											                      Method of ECG Interpretation</td>
+               <td>Manual Interpretation</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.BloodPressureGroup
+            -
+          </span>Group Tag to hold the details of patient's blood pressure.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.06
+            -
+          </span>
+												                        
+											                      SBP (Systolic Blood Pressure)</td>
+               <td>118</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.07
+            -
+          </span>
+												                        
+											                      DBP (Diastolic Blood Pressure)</td>
+               <td>62</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.08
+            -
+          </span>
+												                        
+											                      Method of Blood Pressure Measurement</td>
+               <td>Cuff-Automated</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.HeartRateGroup
+            -
+          </span>Group Tag to hold the details of patient's heart rate.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.10
+            -
+          </span>
+												                        
+											                      Heart Rate</td>
+               <td>118</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.11
+            -
+          </span>
+												                        
+											                      Method of Heart Rate Measurement</td>
+               <td>Palpated</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.12
+            -
+          </span>
+									                  
+								                Pulse Oximetry</td>
+               <td>100</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.13
+            -
+          </span>
+									                  
+								                Pulse Rhythm</td>
+               <td>Regular</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.14
+            -
+          </span>
+									                  
+								                Respiratory Rate</td>
+               <td>24</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.15
+            -
+          </span>
+									                  
+								                Respiratory Effort</td>
+               <td>Labored</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.16
+            -
+          </span>
+									                  
+								                End Tidal Carbon Dioxide (ETCO2)</td>
+               <td>[ETCO2Type
+    =
+    mmHg] 42</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.17
+            -
+          </span>
+									                  
+								                Carbon Monoxide (CO)</td>
+               <td>7.7</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.18
+            -
+          </span>
+									                  
+								                Blood Glucose Level</td>
+               <td>104</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.GlasgowScoreGroup
+            -
+          </span>Group Tag to hold the details of patient's glasgow scale</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.19
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Eye</td>
+               <td>4 -
+        Opens Eyes spontaneously (All Age Groups)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.20
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Verbal</td>
+               <td>4 -
+        Confused (&gt;2 Years); Cries but is consolable, inappropriate interactions</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.21
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Motor</td>
+               <td>5 -
+        Localizing pain (All Age Groups)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.22
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Qualifier</td>
+               <td>Initial GCS has legitimate values without interventions such as intubation and sedation</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.23
+            -
+          </span>
+												                        
+											                      Total Glasgow Coma Score</td>
+               <td>13</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.TemperatureGroup
+            -
+          </span>Group Tag to hold information about patient's body temperature.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.24
+            -
+          </span>
+												                        
+											                      Temperature</td>
+               <td>37.5</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.25
+            -
+          </span>
+												                        
+											                      Temperature Method</td>
+               <td>Tympanic</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.26
+            -
+          </span>
+									                  
+								                Level of Responsiveness (AVPU)</td>
+               <td>Alert</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.PainScaleGroup
+            -
+          </span>Group Tag to hold the scale of patient's pain and the type of pain scale used.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.27
+            -
+          </span>
+												                        
+											                      Pain Scale Score</td>
+               <td>7</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.28
+            -
+          </span>
+												                        
+											                      Pain Scale Type</td>
+               <td>Numeric (0-10)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.StrokeScaleGroup
+            -
+          </span>Group Tag to hold the results of patient's stroke scale and the type of stroke pain scale used.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.29
+            -
+          </span>
+												                        
+											                      Stroke Scale Result</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.30
+            -
+          </span>
+												                        
+											                      Stroke Scale Type</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.31
+            -
+          </span>
+									                  
+								                Reperfusion Checklist</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.33
+            -
+          </span>
+									                  
+								                Revised Trauma Score</td>
+               <td>12</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eVitals.VitalGroup
+            -
+          </span>Group Tag to hold eVitals information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.01
+            -
+          </span>
+									                  
+								                Date/Time Vital Signs Taken</td>
+               <td>November 1, 2025, 00:12:20 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.02
+            -
+          </span>
+									                  
+								                Obtained Prior to this Unit's EMS Care</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.CardiacRhythmGroup
+            -
+          </span>Group Tag to hold information of the type and method used for ECG interpretation associated with the cardiac rhythm.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.03
+            -
+          </span>
+												                        
+											                      Cardiac Rhythm / Electrocardiography (ECG)</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.04
+            -
+          </span>
+												                        
+											                      ECG Type</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.05
+            -
+          </span>
+												                        
+											                      Method of ECG Interpretation</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.BloodPressureGroup
+            -
+          </span>Group Tag to hold the details of patient's blood pressure.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.06
+            -
+          </span>
+												                        
+											                      SBP (Systolic Blood Pressure)</td>
+               <td>114</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.07
+            -
+          </span>
+												                        
+											                      DBP (Diastolic Blood Pressure)</td>
+               <td>59</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.08
+            -
+          </span>
+												                        
+											                      Method of Blood Pressure Measurement</td>
+               <td>Cuff-Automated</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.HeartRateGroup
+            -
+          </span>Group Tag to hold the details of patient's heart rate.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.10
+            -
+          </span>
+												                        
+											                      Heart Rate</td>
+               <td>112</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.11
+            -
+          </span>
+												                        
+											                      Method of Heart Rate Measurement</td>
+               <td>Palpated</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.12
+            -
+          </span>
+									                  
+								                Pulse Oximetry</td>
+               <td>100</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.13
+            -
+          </span>
+									                  
+								                Pulse Rhythm</td>
+               <td>Regular</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.14
+            -
+          </span>
+									                  
+								                Respiratory Rate</td>
+               <td>20</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.15
+            -
+          </span>
+									                  
+								                Respiratory Effort</td>
+               <td>Labored</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.16
+            -
+          </span>
+									                  
+								                End Tidal Carbon Dioxide (ETCO2)</td>
+               <td>[ETCO2Type
+    =
+    mmHg] 44</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.17
+            -
+          </span>
+									                  
+								                Carbon Monoxide (CO)</td>
+               <td>6.8</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.18
+            -
+          </span>
+									                  
+								                Blood Glucose Level</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.GlasgowScoreGroup
+            -
+          </span>Group Tag to hold the details of patient's glasgow scale</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.19
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Eye</td>
+               <td>4 -
+        Opens Eyes spontaneously (All Age Groups)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.20
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Verbal</td>
+               <td>5 -
+        Oriented (&gt;2 Years); Smiles, oriented to sounds, follows objects, interacts</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.21
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Motor</td>
+               <td>5 -
+        Localizing pain (All Age Groups)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.22
+            -
+          </span>
+												                        
+											                      Glasgow Coma Score-Qualifier</td>
+               <td>Initial GCS has legitimate values without interventions such as intubation and sedation</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.23
+            -
+          </span>
+												                        
+											                      Total Glasgow Coma Score</td>
+               <td>14</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.TemperatureGroup
+            -
+          </span>Group Tag to hold information about patient's body temperature.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.24
+            -
+          </span>
+												                        
+											                      Temperature</td>
+               <td>37.2</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.25
+            -
+          </span>
+												                        
+											                      Temperature Method</td>
+               <td>Tympanic</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.26
+            -
+          </span>
+									                  
+								                Level of Responsiveness (AVPU)</td>
+               <td>Alert</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.PainScaleGroup
+            -
+          </span>Group Tag to hold the scale of patient's pain and the type of pain scale used.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.27
+            -
+          </span>
+												                        
+											                      Pain Scale Score</td>
+               <td>2</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.28
+            -
+          </span>
+												                        
+											                      Pain Scale Type</td>
+               <td>Numeric (0-10)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eVitals.StrokeScaleGroup
+            -
+          </span>Group Tag to hold the results of patient's stroke scale and the type of stroke pain scale used.</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.29
+            -
+          </span>
+												                        
+											                      Stroke Scale Result</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eVitals.30
+            -
+          </span>
+												                        
+											                      Stroke Scale Type</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.31
+            -
+          </span>
+									                  
+								                Reperfusion Checklist</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eVitals.33
+            -
+          </span>
+									                  
+								                Revised Trauma Score</td>
+               <td>12</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eExam
+            -
+          </span>Patient Exam Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eExam.01
+            -
+          </span>
+						            
+					          Estimated Body Weight in Kilograms</td>
+               <td>30</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eExam.02
+            -
+          </span>
+						            
+					          Length Based Tape Measure</td>
+               <td>Green</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eExam.AssessmentGroup
+            -
+          </span>Group Tag to hold assessment information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eExam.03
+            -
+          </span>
+									                  
+								                Date/Time of Assessment</td>
+               <td>October 31, 2025, 23:43:10 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="2">
+                  <span>eExam.04
+            -
+          </span>
+									                  
+								                Skin Assessment</td>
+               <td>Hot</td>
+            </tr>
+            <tr>
+               <td>Red (Erythematous)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eExam.05
+            -
+          </span>
+									                  
+								                Head Assessment</td>
+               <td>Normal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eExam.06
+            -
+          </span>
+									                  
+								                Face Assessment</td>
+               <td>Normal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eExam.07
+            -
+          </span>
+									                  
+								                Neck Assessment</td>
+               <td>Normal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eExam.09
+            -
+          </span>
+									                  
+								                Heart Assessment</td>
+               <td>Normal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eExam.AbdomenGroup
+            -
+          </span>Group Tag to hold abdomen assessment findings information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eExam.11
+            -
+          </span>
+												                        
+											                      Abdomen Assessment</td>
+               <td>Normal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eExam.12
+            -
+          </span>
+									                  
+								                Pelvis/Genitourinary Assessment</td>
+               <td>Normal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eExam.SpineGroup
+            -
+          </span>Group Tag to hold spine assessment findings information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eExam.14
+            -
+          </span>
+												                        
+											                      Back and Spine Assessment</td>
+               <td>Normal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eExam.ExtremityGroup
+            -
+          </span>Group Tag to hold extremity assessment findings information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eExam.15
+            -
+          </span>
+												                        
+											                      Extremity Assessment Finding Location</td>
+               <td>Arm-Whole Arm and Hand-Right</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="3">
+                  <span>eExam.16
+            -
+          </span>
+												                        
+											                      Extremities Assessment</td>
+               <td>Burn-Redness</td>
+            </tr>
+            <tr>
+               <td>Pain</td>
+            </tr>
+            <tr>
+               <td>Hot/Warm to Touch</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eExam.ExtremityGroup
+            -
+          </span>Group Tag to hold extremity assessment findings information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eExam.15
+            -
+          </span>
+												                        
+											                      Extremity Assessment Finding Location</td>
+               <td>Leg-Whole Leg-Right</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="3">
+                  <span>eExam.16
+            -
+          </span>
+												                        
+											                      Extremities Assessment</td>
+               <td>Burn-Redness</td>
+            </tr>
+            <tr>
+               <td>Pain</td>
+            </tr>
+            <tr>
+               <td>Hot/Warm to Touch</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eExam.LungGroup
+            -
+          </span>Group Tag to hold lung assessment findings information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eExam.22
+            -
+          </span>
+												                        
+											                      Lung Assessment Finding Location</td>
+               <td>Bilateral</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="2">
+                  <span>eExam.23
+            -
+          </span>
+												                        
+											                      Lung Assessment</td>
+               <td>Increased Respiratory Effort</td>
+            </tr>
+            <tr>
+               <td>Pain with Inspiration/Expiration</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eExam.ChestGroup
+            -
+          </span>Group Tag to hold chest assessment findings information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eExam.25
+            -
+          </span>
+												                        
+											                      Chest Assessment</td>
+               <td>Normal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eExam.19
+            -
+          </span>
+									                  
+								                Mental Status Assessment</td>
+               <td>Normal Baseline for Patient</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eExam.20
+            -
+          </span>
+									                  
+								                Neurological Assessment</td>
+               <td>Normal Baseline for Patient</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eProtocols
+            -
+          </span>Medical Protocols Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eProtocols.ProtocolGroup
+            -
+          </span>Group Tag to hold eProtocol information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProtocols.01
+            -
+          </span>
+									                  
+								                Protocols Used</td>
+               <td>General-Pain Control</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProtocols.02
+            -
+          </span>
+									                  
+								                Protocol Age Category</td>
+               <td>Pediatric Only</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eProtocols.ProtocolGroup
+            -
+          </span>Group Tag to hold eProtocol information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProtocols.01
+            -
+          </span>
+									                  
+								                Protocols Used</td>
+               <td>Injury-Burns-Thermal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProtocols.02
+            -
+          </span>
+									                  
+								                Protocol Age Category</td>
+               <td>General</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eProtocols.ProtocolGroup
+            -
+          </span>Group Tag to hold eProtocol information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProtocols.01
+            -
+          </span>
+									                  
+								                Protocols Used</td>
+               <td>Exposure-Carbon Monoxide</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProtocols.02
+            -
+          </span>
+									                  
+								                Protocol Age Category</td>
+               <td>General</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eProtocols.ProtocolGroup
+            -
+          </span>Group Tag to hold eProtocol information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProtocols.01
+            -
+          </span>
+									                  
+								                Protocols Used</td>
+               <td>Exposure-Smoke Inhalation</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProtocols.02
+            -
+          </span>
+									                  
+								                Protocol Age Category</td>
+               <td>General</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eMedications
+            -
+          </span>Intervention Medications Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eMedications.MedicationGroup
+            -
+          </span>Group Tag to hold eMedication information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.01
+            -
+          </span>
+									                  
+								                Date/Time Medication Administered</td>
+               <td>October 31, 2025, 23:30:00 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.02
+            -
+          </span>
+									                  
+								                Medication Administered Prior to this Unit's EMS Care</td>
+               <td>Yes</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.03
+            -
+          </span>
+									                  
+								                Medication Administered</td>
+               <td>[CodeType
+    =
+    RxNorm] 7806 - oxygen</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.04
+            -
+          </span>
+									                  
+								                Medication Administered Route</td>
+               <td>Blow-By</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eMedications.DosageGroup
+            -
+          </span>Group Tag to hold info about the medication dosage administered to the patient</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eMedications.05
+            -
+          </span>
+												                        
+											                      Medication Dosage</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eMedications.06
+            -
+          </span>
+												                        
+											                      Medication Dosage Units</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.07
+            -
+          </span>
+									                  
+								                Response to Medication</td>
+               <td>Improved</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.08
+            -
+          </span>
+									                  
+								                Medication Complication</td>
+               <td>[NV
+    =
+    Not Recorded] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.10
+            -
+          </span>
+									                  
+								                Role/Type of Person Administering Medication</td>
+               <td>Fire Personnel (non EMS)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eMedications.MedicationGroup
+            -
+          </span>Group Tag to hold eMedication information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.01
+            -
+          </span>
+									                  
+								                Date/Time Medication Administered</td>
+               <td>October 31, 2025, 23:43:10 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.02
+            -
+          </span>
+									                  
+								                Medication Administered Prior to this Unit's EMS Care</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.03
+            -
+          </span>
+									                  
+								                Medication Administered</td>
+               <td>[CodeType
+    =
+    RxNorm] 7806 - oxygen</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.04
+            -
+          </span>
+									                  
+								                Medication Administered Route</td>
+               <td>Non-Rebreather Mask</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eMedications.DosageGroup
+            -
+          </span>Group Tag to hold info about the medication dosage administered to the patient</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eMedications.05
+            -
+          </span>
+												                        
+											                      Medication Dosage</td>
+               <td>15</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eMedications.06
+            -
+          </span>
+												                        
+											                      Medication Dosage Units</td>
+               <td>Liters Per Minute (LPM [gas])</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.07
+            -
+          </span>
+									                  
+								                Response to Medication</td>
+               <td>Improved</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.08
+            -
+          </span>
+									                  
+								                Medication Complication</td>
+               <td>None</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.09
+            -
+          </span>
+									                  
+								                Medication Crew (Healthcare Professionals) ID</td>
+               <td>412252 - Giles Osinski</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.10
+            -
+          </span>
+									                  
+								                Role/Type of Person Administering Medication</td>
+               <td>Emergency Medical Technician (EMT)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.11
+            -
+          </span>
+									                  
+								                Medication Authorization</td>
+               <td>Protocol (Standing Order)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eMedications.MedicationGroup
+            -
+          </span>Group Tag to hold eMedication information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.01
+            -
+          </span>
+									                  
+								                Date/Time Medication Administered</td>
+               <td>October 31, 2025, 23:46:40 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.02
+            -
+          </span>
+									                  
+								                Medication Administered Prior to this Unit's EMS Care</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.03
+            -
+          </span>
+									                  
+								                Medication Administered</td>
+               <td>[CodeType
+    =
+    RxNorm] 4337 - fentanyl</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.04
+            -
+          </span>
+									                  
+								                Medication Administered Route</td>
+               <td>Intranasal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span class="group">eMedications.DosageGroup
+            -
+          </span>Group Tag to hold info about the medication dosage administered to the patient</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eMedications.05
+            -
+          </span>
+												                        
+											                      Medication Dosage</td>
+               <td>30</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 7em" rowspan="1">
+                  <span>eMedications.06
+            -
+          </span>
+												                        
+											                      Medication Dosage Units</td>
+               <td>Micrograms (mcg)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.07
+            -
+          </span>
+									                  
+								                Response to Medication</td>
+               <td>Improved</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.08
+            -
+          </span>
+									                  
+								                Medication Complication</td>
+               <td>None</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.09
+            -
+          </span>
+									                  
+								                Medication Crew (Healthcare Professionals) ID</td>
+               <td>015416 - Dorothy M Jacobs-Hirthe</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.10
+            -
+          </span>
+									                  
+								                Role/Type of Person Administering Medication</td>
+               <td>Paramedic</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eMedications.11
+            -
+          </span>
+									                  
+								                Medication Authorization</td>
+               <td>Protocol (Standing Order)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eProcedures
+            -
+          </span>Intervention Procedures Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eProcedures.ProcedureGroup
+            -
+          </span>Group Tag to hold eProcedures information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.01
+            -
+          </span>
+									                  
+								                Date/Time Procedure Performed</td>
+               <td>October 31, 2025, 23:52:00 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.02
+            -
+          </span>
+									                  
+								                Procedure Performed Prior to this Unit's EMS Care</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.03
+            -
+          </span>
+									                  
+								                Procedure</td>
+               <td>133901003 - Burn care</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.05
+            -
+          </span>
+									                  
+								                Number of Procedure Attempts</td>
+               <td>1</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.06
+            -
+          </span>
+									                  
+								                Procedure Successful</td>
+               <td>Yes</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.07
+            -
+          </span>
+									                  
+								                Procedure Complication</td>
+               <td>Bleeding</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.08
+            -
+          </span>
+									                  
+								                Response to Procedure</td>
+               <td>Improved</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.09
+            -
+          </span>
+									                  
+								                Procedure Crew Members ID</td>
+               <td>412252 - Giles Osinski</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.10
+            -
+          </span>
+									                  
+								                Role/Type of Person Performing the Procedure</td>
+               <td>Emergency Medical Technician (EMT)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eProcedures.11
+            -
+          </span>
+									                  
+								                Procedure Authorization</td>
+               <td>Protocol (Standing Order)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eDisposition
+            -
+          </span>Patient Disposition Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eDisposition.DestinationGroup
+            -
+          </span>Group Tag to hold info about the Destination and the Disposition details</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.01
+            -
+          </span>
+									                  
+								                Destination/Transferred To, Name</td>
+               <td>Bayhealth Kent General Hospital</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.02
+            -
+          </span>
+									                  
+								                Destination/Transferred To, Code</td>
+               <td>HSPTL005</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.03
+            -
+          </span>
+									                  
+								                Destination Street Address</td>
+               <td>
+                  <em>[Value from DEMDataSet]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.04
+            -
+          </span>
+									                  
+								                Destination City</td>
+               <td>
+                  <em>[Value from DEMDataSet]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.05
+            -
+          </span>
+									                  
+								                Destination State</td>
+               <td>
+                  <em>[Value from DEMDataSet]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.06
+            -
+          </span>
+									                  
+								                Destination County</td>
+               <td>
+                  <em>[Value from DEMDataSet]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.07
+            -
+          </span>
+									                  
+								                Destination ZIP Code</td>
+               <td>
+                  <em>[Value from DEMDataSet]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.08
+            -
+          </span>
+									                  
+								                Destination Country</td>
+               <td>
+                  <em>[Value from DEMDataSet]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.09
+            -
+          </span>
+									                  
+								                Destination GPS Location</td>
+               <td>
+                  <em>[Value from DEMDataSet]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.10
+            -
+          </span>
+									                  
+								                Destination Location US National Grid Coordinates </td>
+               <td>
+                  <em>[Value from DEMDataSet]</em>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDisposition.11
+            -
+          </span>
+						            
+					          Number of Patients Transported in this EMS Unit</td>
+               <td>1</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eDisposition.IncidentDispositionGroup
+            -
+          </span>Group Tag to hold info about the incident disposition details</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.27
+            -
+          </span>
+									                  
+								                Unit Disposition</td>
+               <td>Patient Contact Made</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.28
+            -
+          </span>
+									                  
+								                Patient Evaluation/Care</td>
+               <td>Patient Evaluated and Care Provided</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.29
+            -
+          </span>
+									                  
+								                Crew Disposition</td>
+               <td>Assumed Primary Care from Another EMS Crew</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.30
+            -
+          </span>
+									                  
+								                Transport Disposition</td>
+               <td>Transport by This EMS Unit (This Crew Only)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>eDisposition.13
+            -
+          </span>
+						            
+					          How Patient Was Moved to Ambulance</td>
+               <td>Assisted/Walk</td>
+            </tr>
+            <tr>
+               <td>Carried</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>eDisposition.14
+            -
+          </span>
+						            
+					          Position of Patient During Transport</td>
+               <td>Fowlers (Semi-Upright Sitting)</td>
+            </tr>
+            <tr>
+               <td>Pediatric Ambulance Restraint Device</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>eDisposition.15
+            -
+          </span>
+						            
+					          How Patient Was Moved From Ambulance</td>
+               <td>Carried</td>
+            </tr>
+            <tr>
+               <td>Wheelchair</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDisposition.16
+            -
+          </span>
+						            
+					          EMS Transport Method</td>
+               <td>Ground-Ambulance</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDisposition.17
+            -
+          </span>
+						            
+					          Transport Mode from Scene</td>
+               <td>Emergent (Immediate Response)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDisposition.18
+            -
+          </span>
+						            
+					          Additional Transport Mode Descriptors</td>
+               <td>Lights and No Sirens</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDisposition.19
+            -
+          </span>
+						            
+					          Acuity Upon EMS Release of Patient</td>
+               <td>Emergent (Yellow)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDisposition.20
+            -
+          </span>
+						            
+					          Reason for Choosing Destination</td>
+               <td>Protocol</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDisposition.21
+            -
+          </span>
+						            
+					          Type of Destination</td>
+               <td>Hospital-Emergency Department</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDisposition.22
+            -
+          </span>
+						            
+					          Hospital In-Patient Destination</td>
+               <td>[NV
+    =
+    Not Applicable] </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="2">
+                  <span>eDisposition.23
+            -
+          </span>
+						            
+					          Hospital Capability</td>
+               <td>Hospital (General)</td>
+            </tr>
+            <tr>
+               <td>Trauma Center Level 3</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eDisposition.HospitalTeamActivationGroup
+            -
+          </span>Group Tag to hold info about the destination team pre-arrival activation</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.24
+            -
+          </span>
+									                  
+								                Destination Team Pre-Arrival Alert or Activation</td>
+               <td>Yes-Pediatric Trauma</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eDisposition.25
+            -
+          </span>
+									                  
+								                Date/Time of Destination Prearrival Alert or Activation</td>
+               <td>October 31, 2025, 23:55:31 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eDisposition.32
+            -
+          </span>
+						            
+					          Level of Care Provided per Protocol</td>
+               <td>ALS - Paramedic</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eOutcome
+            -
+          </span>Patient Outcome Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eOutcome.01
+            -
+          </span>
+						            
+					          Emergency Department Disposition</td>
+               <td>Admitted as an inpatient to this hospital.</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eOutcome.02
+            -
+          </span>
+						            
+					          Hospital Disposition</td>
+               <td>Discharged to home or self care (routine discharge)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eOutcome.ExternalDataGroup
+            -
+          </span>Group Tag to hold information about external report or record</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.03
+            -
+          </span>
+									                  
+								                External Report ID/Number Type</td>
+               <td>Hospital-Receiving</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.04
+            -
+          </span>
+									                  
+								                External Report ID/Number</td>
+               <td>46680</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eOutcome.ExternalDataGroup
+            -
+          </span>Group Tag to hold information about external report or record</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.03
+            -
+          </span>
+									                  
+								                External Report ID/Number Type</td>
+               <td>Other Registry</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.04
+            -
+          </span>
+									                  
+								                External Report ID/Number</td>
+               <td>BK25-345</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.05
+            -
+          </span>
+									                  
+								                Other Report Registry Type</td>
+               <td>Burn Registry</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eOutcome.EmergencyDepartmentProceduresGroup
+            -
+          </span>Group Tag to hold information about emergency department procedures</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.09
+            -
+          </span>
+									                  
+								                Emergency Department Procedures</td>
+               <td>2W0LX4Z - Change Bandage on Right Lower Extremity</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.19
+            -
+          </span>
+									                  
+								                Date/Time Emergency Department Procedure Performed</td>
+               <td>November 1, 2025, 00:24:52 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="3">
+                  <span>eOutcome.10
+            -
+          </span>
+						            
+					          Emergency Department Diagnosis</td>
+               <td>T22.191A - Burn of first degree of multiple sites of right shoulder and upper limb, except wrist and hand, initial encounter</td>
+            </tr>
+            <tr>
+               <td>T24.191A - Burn of first degree of multiple sites of right lower limb, except ankle and foot, initial encounter</td>
+            </tr>
+            <tr>
+               <td>T58.91XA - Toxic effect of carbon monoxide from unspecified source, accidental (unintentional), initial encounter</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eOutcome.11
+            -
+          </span>
+						            
+					          Date/Time of Hospital Admission</td>
+               <td>November 1, 2025, 01:23:15 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eOutcome.HospitalProceduresGroup
+            -
+          </span>Group Tag to hold information about hospital procedures</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.12
+            -
+          </span>
+									                  
+								                Hospital Procedures</td>
+               <td>0HQBXZZ - Repair Right Upper Arm Skin, External Approach</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.20
+            -
+          </span>
+									                  
+								                Date/Time Hospital Procedure Performed</td>
+               <td>November 1, 2025, 01:12:09 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eOutcome.HospitalProceduresGroup
+            -
+          </span>Group Tag to hold information about hospital procedures</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.12
+            -
+          </span>
+									                  
+								                Hospital Procedures</td>
+               <td>2W2AX4Z - Dressing of Right Upper Arm using Bandage</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOutcome.20
+            -
+          </span>
+									                  
+								                Date/Time Hospital Procedure Performed</td>
+               <td>November 1, 2025, 01:18:23 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="5">
+                  <span>eOutcome.13
+            -
+          </span>
+						            
+					          Hospital Diagnosis</td>
+               <td>T22.191A - Burn of first degree of multiple sites of right shoulder and upper limb, except wrist and hand, initial encounter</td>
+            </tr>
+            <tr>
+               <td>T22.221A - Burn of second degree of right elbow, initial encounter</td>
+            </tr>
+            <tr>
+               <td>T24.191A - Burn of first degree of multiple sites of right lower limb, except ankle and foot, initial encounter</td>
+            </tr>
+            <tr>
+               <td>T58.91XA - Toxic effect of carbon monoxide from unspecified source, accidental (unintentional), initial encounter</td>
+            </tr>
+            <tr>
+               <td>W44.D0XA - Magnetic metal object unspecified, entering into or through a natural orifice, initial encounter</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eOutcome.16
+            -
+          </span>
+						            
+					          Date/Time of Hospital Discharge</td>
+               <td>November 1, 2025, 10:30:00 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eOutcome.18
+            -
+          </span>
+						            
+					          Date/Time of Emergency Department Admission</td>
+               <td>November 1, 2025, 00:24:52 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eOutcome.21
+            -
+          </span>
+						            
+					          Injury Severity Score</td>
+               <td>14</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 4em" rowspan="1">
+                  <span class="group">eOther
+            -
+          </span>Other Miscellaneous Information</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eOther.01
+            -
+          </span>
+						            
+					          Review Requested</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eOther.EMSCrewMemberGroup
+            -
+          </span>Group Tag to hold info about the EMS Crew Member</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.04
+            -
+          </span>
+									                  
+								                EMS Professional (Crew Member) ID</td>
+               <td>015416 - Dorothy M Jacobs-Hirthe</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.05
+            -
+          </span>
+									                  
+								                Suspected EMS Work Related Exposure, Injury, or Death</td>
+               <td>No</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.06
+            -
+          </span>
+									                  
+								                The Type of Work-Related Injury, Death or Suspected Exposure</td>
+               <td>None</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eOther.EMSCrewMemberGroup
+            -
+          </span>Group Tag to hold info about the EMS Crew Member</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.04
+            -
+          </span>
+									                  
+								                EMS Professional (Crew Member) ID</td>
+               <td>412252 - Giles Osinski</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.05
+            -
+          </span>
+									                  
+								                Suspected EMS Work Related Exposure, Injury, or Death</td>
+               <td>Yes</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="2">
+                  <span>eOther.06
+            -
+          </span>
+									                  
+								                The Type of Work-Related Injury, Death or Suspected Exposure</td>
+               <td>Exposure-Toxin/Chemical/Hazmat</td>
+            </tr>
+            <tr>
+               <td>Injury-Lifting/Back/Musculoskeletal</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span>eOther.08
+            -
+          </span>
+						            
+					          Crew Member Completing this Report</td>
+               <td>015416 - Dorothy M Jacobs-Hirthe</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eOther.SignatureGroup
+            -
+          </span>Group Tag to hold signature details</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.12
+            -
+          </span>
+									                  
+								                Type of Person Signing</td>
+               <td>EMS Primary Care Provider (for this event)</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.13
+            -
+          </span>
+									                  
+								                Signature Reason</td>
+               <td>Controlled Substance, Administration</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.15
+            -
+          </span>
+									                  
+								                Signature Status</td>
+               <td>Signed</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.16
+            -
+          </span>
+									                  
+								                Signature File Name</td>
+               <td>015416.png</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.17
+            -
+          </span>
+									                  
+								                Signature File Type</td>
+               <td>image/png</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.18
+            -
+          </span>
+									                  
+								                Signature Graphic</td>
+               <td>
+                  <img src="data:image/png;base64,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"/>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.19
+            -
+          </span>
+									                  
+								                Date/Time of Signature</td>
+               <td>November 1, 2025, 01:15:47 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.20
+            -
+          </span>
+									                  
+								                Signature Last Name</td>
+               <td>Jacobs-Hirthe</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.21
+            -
+          </span>
+									                  
+								                Signature First Name</td>
+               <td>Dorothy</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 5em" rowspan="1">
+                  <span class="group">eOther.SignatureGroup
+            -
+          </span>Group Tag to hold signature details</td>
+               <td/>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.12
+            -
+          </span>
+									                  
+								                Type of Person Signing</td>
+               <td>Patient Representative</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="3">
+                  <span>eOther.13
+            -
+          </span>
+									                  
+								                Signature Reason</td>
+               <td>HIPAA acknowledgement/Release</td>
+            </tr>
+            <tr>
+               <td>Permission to Treat</td>
+            </tr>
+            <tr>
+               <td>Permission to Transport</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.14
+            -
+          </span>
+									                  
+								                Type Of Patient Representative</td>
+               <td>Mother</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.15
+            -
+          </span>
+									                  
+								                Signature Status</td>
+               <td>Signed-Not Patient</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.16
+            -
+          </span>
+									                  
+								                Signature File Name</td>
+               <td>23901-2-permission.png</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.17
+            -
+          </span>
+									                  
+								                Signature File Type</td>
+               <td>image/png</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.18
+            -
+          </span>
+									                  
+								                Signature Graphic</td>
+               <td>
+                  <img src="data:image/png;base64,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"/>
+               </td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.19
+            -
+          </span>
+									                  
+								                Date/Time of Signature</td>
+               <td>October 31, 2025, 23:42:08 GMT-04:00</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.20
+            -
+          </span>
+									                  
+								                Signature Last Name</td>
+               <td>Ward</td>
+            </tr>
+            <tr>
+               <td class="element" style="padding-left: 6em" rowspan="1">
+                  <span>eOther.21
+            -
+          </span>
+									                  
+								                Signature First Name</td>
+               <td>Winona</td>
+            </tr>
+         </tbody>
+      </table>
+   </body>
+</html>

@@ -1,0 +1,1527 @@
+{
+  "title": "Elements the State of Illinois collects (NEMSIS 3.5.1)",
+  "sources": [
+    "https://dph.illinois.gov/content/dam/soi/en/web/idph/resources/topics-services/emergency-preparedness-response/ems/prehospital-data-program/NEMSISV3.5Datasest_Illinois_20220616.pdf",
+    "https://memorial.health/Resources/89f67497-4c1a-49f0-9eae-7d5a22f21ff7/NEMSIS-%203.5.1-June-2026.pdf"
+  ],
+  "usageKey": {
+    "Mandatory": "Must be completed for every report; Not Values are not allowed",
+    "Required": "Not Values are allowed by NEMSIS but may be refused by the state",
+    "Recommended": "Not Values are always allowed",
+    "Optional": "May be left out"
+  },
+  "elements": [
+    {
+      "n": 1,
+      "id": "dAgency.01",
+      "name": "EMS Agency Unique State ID",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 2,
+      "id": "dAgency.02",
+      "name": "EMS Agency Number",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 3,
+      "id": "dAgency.04",
+      "name": "EMS Agency State",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 4,
+      "id": "eRecord.01",
+      "name": "Patient Care Report Number",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 5,
+      "id": "eRecord.02",
+      "name": "Software Creator",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 6,
+      "id": "eRecord.03",
+      "name": "Software Name",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 7,
+      "id": "eRecord.04",
+      "name": "Software Version",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 8,
+      "id": "eResponse.01",
+      "name": "EMS Agency Number",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 9,
+      "id": "eResponse.02",
+      "name": "EMS Agency Name",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 10,
+      "id": "eResponse.03",
+      "name": "Incident Number",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 11,
+      "id": "eResponse.04",
+      "name": "EMS Response Number",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 12,
+      "id": "eResponse.05",
+      "name": "Type of Service Requested",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 13,
+      "id": "eResponse.07",
+      "name": "Unit Transport and Equipment Capability",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 14,
+      "id": "eResponse.08",
+      "name": "Type of Dispatch Delay",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 15,
+      "id": "eResponse.09",
+      "name": "Type of Response Delay",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 16,
+      "id": "eResponse.10",
+      "name": "Type of Scene Delay",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 17,
+      "id": "eResponse.11",
+      "name": "Type of Transport Delay",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 18,
+      "id": "eResponse.12",
+      "name": "Type of Turn-Around Delay",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 19,
+      "id": "eResponse.13",
+      "name": "EMS Vehicle (Unit) Number",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 20,
+      "id": "eResponse.14",
+      "name": "EMS Unit Call Sign",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 21,
+      "id": "eResponse.23",
+      "name": "Response Mode to Scene",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 22,
+      "id": "eResponse.24",
+      "name": "Additional Response Mode Descriptors",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 23,
+      "id": "eDispatch.01",
+      "name": "Dispatch Reason",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 24,
+      "id": "eDispatch.02",
+      "name": "EMD Performed",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 25,
+      "id": "eCrew.01",
+      "name": "Crew Member ID",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 26,
+      "id": "eTimes.01",
+      "name": "PSAP Call Date/Time",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 27,
+      "id": "eTimes.03",
+      "name": "Unit Notified by Dispatch Date/Time",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 28,
+      "id": "eTimes.05",
+      "name": "Unit En Route Date/Time",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 29,
+      "id": "eTimes.06",
+      "name": "Unit Arrived on Scene Date/Time",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 30,
+      "id": "eTimes.07",
+      "name": "Arrived at Patient Date/Time",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 31,
+      "id": "eTimes.09",
+      "name": "Unit Left Scene Date/Time",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 32,
+      "id": "eTimes.11",
+      "name": "Patient Arrived at Destination Date/Time",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 33,
+      "id": "eTimes.12",
+      "name": "Destination Patient Transfer of Care Date/Time",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 34,
+      "id": "eTimes.13",
+      "name": "Unit Back in Service Date/Time",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 35,
+      "id": "ePatient.02",
+      "name": "Last Name",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 36,
+      "id": "ePatient.03",
+      "name": "First Name",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 37,
+      "id": "ePatient.05",
+      "name": "Patient's Home Address",
+      "in34": true,
+      "usage": "Optional",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 38,
+      "id": "ePatient.06",
+      "name": "Patient's Home City",
+      "in34": true,
+      "usage": "Optional",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 39,
+      "id": "ePatient.07",
+      "name": "Patient's Home County",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 40,
+      "id": "ePatient.08",
+      "name": "Patient's Home State",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 41,
+      "id": "ePatient.09",
+      "name": "Patient's Home ZIP Code",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 42,
+      "id": "ePatient.13",
+      "name": "Gender",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 43,
+      "id": "ePatient.14",
+      "name": "Race",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 44,
+      "id": "ePatient.15",
+      "name": "Age",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 45,
+      "id": "ePatient.16",
+      "name": "Age Units",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 46,
+      "id": "ePatient.17",
+      "name": "Date of Birth",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 47,
+      "id": "ePayment.01",
+      "name": "Primary Method of Payment",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 48,
+      "id": "ePayment.50",
+      "name": "CMS Service Level",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 49,
+      "id": "eScene.01",
+      "name": "First EMS Unit on Scene",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 50,
+      "id": "eScene.06",
+      "name": "Number of Patients at Scene",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 51,
+      "id": "eScene.07",
+      "name": "Mass Casualty Incident",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 52,
+      "id": "eScene.08",
+      "name": "Triage Classification for MCI Patient",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 53,
+      "id": "eScene.09",
+      "name": "Incident Location Type",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 54,
+      "id": "eScene.15",
+      "name": "Incident Street Address",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 55,
+      "id": "eScene.17",
+      "name": "Incident City",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 56,
+      "id": "eScene.18",
+      "name": "Incident State",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 57,
+      "id": "eScene.19",
+      "name": "Incident ZIP Code",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 58,
+      "id": "eScene.21",
+      "name": "Incident County",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 59,
+      "id": "eSituation.01",
+      "name": "Date/Time of Symptom Onset",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 60,
+      "id": "eSituation.02",
+      "name": "Possible Injury",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 61,
+      "id": "eSituation.03",
+      "name": "Complaint Type",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 62,
+      "id": "eSituation.04",
+      "name": "Complaint",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 63,
+      "id": "eSituation.07",
+      "name": "Chief Complaint Anatomic Location",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 64,
+      "id": "eSituation.08",
+      "name": "Chief Complaint Organ System",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 65,
+      "id": "eSituation.09",
+      "name": "Primary Symptom",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 66,
+      "id": "eSituation.10",
+      "name": "Other Associated Symptoms",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 67,
+      "id": "eSituation.11",
+      "name": "Provider's Primary Impression",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 68,
+      "id": "eSituation.12",
+      "name": "Provider's Secondary Impressions",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 69,
+      "id": "eSituation.13",
+      "name": "Initial Patient Acuity",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 70,
+      "id": "eSituation.14",
+      "name": "Work-Related Illness/Injury",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 71,
+      "id": "eSituation.18",
+      "name": "Date/Time Last Known Well",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 72,
+      "id": "eSituation.20",
+      "name": "Reason for Interfacility Transfer/Medical Transport",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 73,
+      "id": "eInjury.01",
+      "name": "Cause of Injury",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 74,
+      "id": "eInjury.03",
+      "name": "Trauma Triage Criteria (Steps 1 and 2)",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 75,
+      "id": "eInjury.04",
+      "name": "Trauma Triage Criteria (Steps 3 and 4)",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 76,
+      "id": "eInjury.07",
+      "name": "Use of Occupant Safety Equipment",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 77,
+      "id": "eArrest.01",
+      "name": "Cardiac Arrest",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 78,
+      "id": "eArrest.02",
+      "name": "Cardiac Arrest Etiology",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 79,
+      "id": "eArrest.03",
+      "name": "Resuscitation Attempted By EMS",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 80,
+      "id": "eArrest.04",
+      "name": "Arrest Witnessed By",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 81,
+      "id": "eArrest.07",
+      "name": "AED Use Prior to EMS Arrival",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 82,
+      "id": "eArrest.09",
+      "name": "Type of CPR Provided",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 83,
+      "id": "eArrest.11",
+      "name": "First Monitored Arrest Rhythm of the Patient",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 84,
+      "id": "eArrest.12",
+      "name": "Any Return of Spontaneous Circulation",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 85,
+      "id": "eArrest.14",
+      "name": "Date/Time of Cardiac Arrest",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 86,
+      "id": "eArrest.16",
+      "name": "Reason CPR/Resuscitation Discontinued",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 87,
+      "id": "eArrest.17",
+      "name": "Cardiac Rhythm on Arrival at Destination",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 88,
+      "id": "eArrest.18",
+      "name": "End of EMS Cardiac Arrest Event",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 89,
+      "id": "eArrest.20",
+      "name": "Who First Initiated CPR",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 90,
+      "id": "eArrest.21",
+      "name": "Who First Applied the AED",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 91,
+      "id": "eArrest.22",
+      "name": "Who First Defibrillated the Patient",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 92,
+      "id": "eHistory.01",
+      "name": "Barriers to Patient Care",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 93,
+      "id": "eHistory.05",
+      "name": "Advance Directives",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 94,
+      "id": "eHistory.06",
+      "name": "Medication Allergies",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 95,
+      "id": "eHistory.08",
+      "name": "Medical/Surgical History",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 96,
+      "id": "eHistory.12",
+      "name": "Current Medications",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 97,
+      "id": "eHistory.17",
+      "name": "Alcohol/Drug Use Indicators",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 98,
+      "id": "eNarrative.01",
+      "name": "Patient Care Report Narrative",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 99,
+      "id": "eVitals.01",
+      "name": "Date/Time Vital Signs Taken",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 100,
+      "id": "eVitals.02",
+      "name": "Obtained Prior to this Unit's EMS Care",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 101,
+      "id": "eVitals.03",
+      "name": "Cardiac Rhythm / Electrocardiography (ECG)",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 102,
+      "id": "eVitals.04",
+      "name": "ECG Type",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 103,
+      "id": "eVitals.05",
+      "name": "Method of ECG Interpretation",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 104,
+      "id": "eVitals.06",
+      "name": "SBP (Systolic Blood Pressure)",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 105,
+      "id": "eVitals.07",
+      "name": "DBP (Diastolic Blood Pressure)",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 106,
+      "id": "eVitals.08",
+      "name": "Method of Blood Pressure Measurement",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 107,
+      "id": "eVitals.10",
+      "name": "Heart Rate",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 108,
+      "id": "eVitals.12",
+      "name": "Pulse Oximetry",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 109,
+      "id": "eVitals.14",
+      "name": "Respiratory Rate",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 110,
+      "id": "eVitals.16",
+      "name": "End Tidal Carbon Dioxide (ETCO2)",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 111,
+      "id": "eVitals.18",
+      "name": "Blood Glucose Level",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 112,
+      "id": "eVitals.19",
+      "name": "Glasgow Coma Score-Eye",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 113,
+      "id": "eVitals.20",
+      "name": "Glasgow Coma Score-Verbal",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 114,
+      "id": "eVitals.21",
+      "name": "Glasgow Coma Score-Motor",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 115,
+      "id": "eVitals.22",
+      "name": "Glasgow Coma Score-Qualifier",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 116,
+      "id": "eVitals.23",
+      "name": "Total Glasgow Coma Score",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 117,
+      "id": "eVitals.26",
+      "name": "Level of Responsiveness (AVPU)",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 118,
+      "id": "eVitals.27",
+      "name": "Pain Scale Score",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 119,
+      "id": "eVitals.29",
+      "name": "Stroke Scale Score",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 120,
+      "id": "eVitals.30",
+      "name": "Stroke Scale Type",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 121,
+      "id": "eVitals.31",
+      "name": "Reperfusion Checklist",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 122,
+      "id": "eExam.01",
+      "name": "Estimated Body Weight in Kilograms",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 123,
+      "id": "eProtocols.01",
+      "name": "Protocols Used",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 124,
+      "id": "eMedications.01",
+      "name": "Date/Time Medication Administered",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 125,
+      "id": "eMedications.02",
+      "name": "Medication Administered Prior to this Unit's EMS Care",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 126,
+      "id": "eMedications.03",
+      "name": "Medication Administered",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 127,
+      "id": "eMedications.04",
+      "name": "Medication Administered Route",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 128,
+      "id": "eMedications.05",
+      "name": "Medication Dosage",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 129,
+      "id": "eMedications.06",
+      "name": "Medication Dosage Units",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 130,
+      "id": "eMedications.07",
+      "name": "Response to Medication",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 131,
+      "id": "eMedications.08",
+      "name": "Medication Complication",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 132,
+      "id": "eMedications.10",
+      "name": "Role/Type of Person Administering Medication",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 133,
+      "id": "eMedications.11",
+      "name": "Medication Authorization",
+      "in34": true,
+      "usage": "Optional",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 134,
+      "id": "eProcedures.01",
+      "name": "Date/Time Procedure Performed",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 135,
+      "id": "eProcedures.02",
+      "name": "Procedure Performed Prior to this Unit's EMS Care",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 136,
+      "id": "eProcedures.03",
+      "name": "Procedure",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 137,
+      "id": "eProcedures.05",
+      "name": "Number of Procedure Attempts",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 138,
+      "id": "eProcedures.06",
+      "name": "Procedure Successful",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 139,
+      "id": "eProcedures.07",
+      "name": "Procedure Complication",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 140,
+      "id": "eProcedures.08",
+      "name": "Response to Procedure",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 141,
+      "id": "eProcedures.10",
+      "name": "Role/Type of Person Performing the Procedure",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 142,
+      "id": "eProcedures.11",
+      "name": "Procedure Authorization",
+      "in34": true,
+      "usage": "Optional",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 143,
+      "id": "eDisposition.01",
+      "name": "Destination/Transferred To, Name",
+      "in34": false,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 144,
+      "id": "eDisposition.02",
+      "name": "Destination/Transferred To, Code",
+      "in34": true,
+      "usage": "Recommended",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 145,
+      "id": "eDisposition.05",
+      "name": "Destination State",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 146,
+      "id": "eDisposition.06",
+      "name": "Destination County",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 147,
+      "id": "eDisposition.07",
+      "name": "Destination ZIP Code",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 148,
+      "id": "eDisposition.27",
+      "name": "Unit Disposition",
+      "in34": false,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 149,
+      "id": "eDisposition.28",
+      "name": "Patient Evaluation/Care",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 150,
+      "id": "eDisposition.29",
+      "name": "Crew Disposition",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 151,
+      "id": "eDisposition.30",
+      "name": "Transport Disposition",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 152,
+      "id": "eDisposition.16",
+      "name": "EMS Transport Method",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 153,
+      "id": "eDisposition.17",
+      "name": "Transport Mode from Scene",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 154,
+      "id": "eDisposition.18",
+      "name": "Additional Transport Mode Descriptors",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 155,
+      "id": "eDisposition.19",
+      "name": "Final Patient Acuity",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 156,
+      "id": "eDisposition.20",
+      "name": "Reason for Choosing Destination",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 157,
+      "id": "eDisposition.21",
+      "name": "Type of Destination",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 158,
+      "id": "eDisposition.22",
+      "name": "Hospital In-Patient Destination",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 159,
+      "id": "eDisposition.23",
+      "name": "Hospital Capability",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 160,
+      "id": "eDisposition.24",
+      "name": "Destination Team Pre-Arrival Alert or Activation",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 161,
+      "id": "eDisposition.25",
+      "name": "Date/Time of Destination Prearrival Alert or Activation",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 162,
+      "id": "eDisposition.32",
+      "name": "Level of Care Provided per Protocol",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 163,
+      "id": "eOutcome.01",
+      "name": "Emergency Department Disposition",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 164,
+      "id": "eOutcome.02",
+      "name": "Hospital Disposition",
+      "in34": true,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 165,
+      "id": "eOutcome.03",
+      "name": "External Report ID/Number Type",
+      "in34": true,
+      "usage": "Optional",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 166,
+      "id": "eOutcome.04",
+      "name": "External Report ID/Number",
+      "in34": true,
+      "usage": "Optional",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 167,
+      "id": "eOutcome.09",
+      "name": "Emergency Department Procedures",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 168,
+      "id": "eOutcome.19",
+      "name": "Date/Time Emergency Department Procedure Performed",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 169,
+      "id": "eOutcome.10",
+      "name": "Emergency Department Diagnosis",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 170,
+      "id": "eOutcome.11",
+      "name": "Date/Time of Hospital Admission",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 171,
+      "id": "eOutcome.12",
+      "name": "Hospital Procedures",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 172,
+      "id": "eOutcome.20",
+      "name": "Date/Time Hospital Procedure Performed",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 173,
+      "id": "eOutcome.13",
+      "name": "Hospital Diagnosis",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 174,
+      "id": "eOutcome.16",
+      "name": "Date/Time of Hospital Discharge",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 175,
+      "id": "eOutcome.18",
+      "name": "Date/Time of Emergency Department Admission",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 176,
+      "id": "eCustomConfiguration.01",
+      "name": "Custom Data Element Title",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": 177,
+      "id": "eCustomResults.01",
+      "name": "Custom Data Element Result",
+      "in34": true,
+      "usage": "Mandatory",
+      "source": "IDPH Illinois NEMSIS 3.5 Prehospital Dataset (2022-06-16)"
+    },
+    {
+      "n": null,
+      "id": "dRecord.01",
+      "name": "Software Creator",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "dRecord.02",
+      "name": "Software Name",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "dRecord.03",
+      "name": "Software Version",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "eMedications.13",
+      "name": "Medication Administered by Another Unit",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "eOutcome.21",
+      "name": "Injury Severity Score",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "ePatient.23",
+      "name": "Patient Name Suffix",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "ePatient.24",
+      "name": "Patient's Preferred Language(s)",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "ePatient.25",
+      "name": "Patient Sex",
+      "in34": false,
+      "usage": "Required",
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "eProcedures.14",
+      "name": "Airway Placement Technique",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "eProcedures.15",
+      "name": "Procedure Performed by Another Unit",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "eScene.25",
+      "name": "Transferred Patient/Care To/From Agency",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    },
+    {
+      "n": null,
+      "id": "eVitals.34",
+      "name": "Stroke Scale Score",
+      "in34": false,
+      "usage": null,
+      "source": "IDPH memo NEMSIS 3.5.1 (2026-06-03); usage from the national dictionary"
+    }
+  ]
+}

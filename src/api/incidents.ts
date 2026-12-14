@@ -14,6 +14,7 @@ export interface IncidentApiResponse {
   incidentType?: string;
   priority?: string;
   address?: string;
+  occupancy?: string;
   stillDistrict?: string;
   assignedUnits?: string;
   reportedBy?: string;
@@ -47,6 +48,7 @@ function mapApiToSummary(data: IncidentApiResponse): IncidentCallSummary {
     incidentType: data.incidentType ?? "Unknown",
     priority: data.priority ?? "3",
     address: data.address ?? "Unknown",
+    occupancy: data.occupancy ?? "",
     stillDistrict: data.stillDistrict ?? "Unknown",
     assignedUnits: data.assignedUnits ?? "",
     reportedBy: data.reportedBy ?? undefined,
@@ -96,6 +98,7 @@ export interface CreateIncidentBody {
   incidentType?: string;
   priority?: string;
   address?: string;
+  occupancy?: string;
   stillDistrict?: string;
   assignedUnits?: string;
   reportedBy?: string;

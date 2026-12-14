@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const PERMISSIONS_CHANGED = "fire-ultimate:permissions-changed";
+export const PERMISSIONS_CHANGED = "fire-ultimate:permissions-changed";
 
 export type PermissionGrants = Record<string, boolean>;
 

@@ -1,0 +1,1090 @@
+/**
+ * EMS patient care reports (EHR): list, create (blank or from an incident), read, save, delete, pick lists and settings.
+ * Report fields are stored in EmsReport.payload keyed by NEMSIS 3.5.1 element ID (for example "ePatient.02").
+ * Permissions are mapped in permissionForRequest: every /api/ems route needs ems.write; delete needs ems.review;
+ * changing settings or lists needs ems.manage.
+ */
+import { hasPermission } from "../auth/access.mjs";
+import { canonicalRole } from "../auth/permissions.mjs";
+import { PublicError } from "../http/publicError.mjs";
+import { cleanDem } from "./emsDem.mjs";
+import { buildDemXml } from "./emsDemXml.mjs";
+import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
+import { censusAddressDetails, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
+import { illinoisProblems } from "./emsIllinois.mjs";
+import { buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
+import { importNemsisEmsXml } from "./emsNemsisImport.mjs";
+import { validateNemsisXml } from "./emsNemsisValidate.mjs";
+import { memberLevels } from "./personnel.mjs";
+import { scheduleCrew } from "./emsScheduleCrew.mjs";
+import {
+  actorOf,
+  detailsOf,
+  formatDateOnly,
+  fullNameFor,
+  isUniqueViolation,
+  sendError,
+  tenantIdOf,
+  text,
+} from "./moduleHelpers.mjs";
+
+export const EMS_STATUSES = ["Draft", "In Review", "Locked"];
+
+const ELEMENT_KEY = /^[ed][A-Z][A-Za-z]+\.(\d{2}|[A-Za-z]+Group)$/;
+const CUSTOM_KEY = /^custom\.[A-Za-z][A-Za-z0-9_]{0,60}$/;
+const MAX_PAYLOAD_CHARS = 1_500_000;
+const MAX_KEYS = 600;
+const MAX_ROWS = 200;
+const MAX_LIST_RESULTS = 500;
+const MAX_VALIDATION_ISSUES = 300;
+/** Longer limits than the 4,000-character default: the narrative, and the signature image (a PNG data URL). */
+const FILE_TEXT_LIMIT = 400_000;
+const LONG_TEXT_LIMITS = {
+  "eNarrative.01": 50_000,
+  "eOther.18": 200_000,
+  // Files kept in the chart as base64 (the screens allow 250 KB): device waveform, imaging file, attachment.
+  "eDevice.05": FILE_TEXT_LIMIT,
+  "eLabs.08": FILE_TEXT_LIMIT,
+  "eOther.11": FILE_TEXT_LIMIT,
+};
+/** Rows inside rows (a lab row holds imaging rows that hold file rows): three levels is the deepest NEMSIS group nesting we edit. */
+const MAX_ROW_DEPTH = 3;
+const REPORT_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]{0,29}$/;
+const STATUS_ACTIONS = {
+  submit: { from: ["Draft"], to: "In Review", reviewer: false },
+  return: { from: ["In Review"], to: "Draft", reviewer: true },
+  lock: { from: ["Draft", "In Review"], to: "Locked", reviewer: true },
+  unlock: { from: ["Locked"], to: "In Review", reviewer: true },
+};
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function isAllowedKey(key) {
+  return ELEMENT_KEY.test(key) || CUSTOM_KEY.test(key);
+}
+
+function cleanScalar(key, value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value;
+  return text(value, LONG_TEXT_LIMITS[key] ?? 4_000);
+}
+
+function cleanRow(row, depth = 1) {
+  if (!isPlainObject(row)) throw new PublicError("A report row is not valid.");
+  const clean = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (key === "id") {
+      clean.id = text(value, 60);
+      continue;
+    }
+    if (!isAllowedKey(key)) throw new PublicError(`Unknown report field ${text(key, 60)}.`);
+    if (Array.isArray(value)) {
+      const entries = value.slice(0, MAX_ROWS);
+      if (entries.length > 0 && entries.every((entry) => isPlainObject(entry))) {
+        if (depth >= MAX_ROW_DEPTH) throw new PublicError(`Report field ${text(key, 60)} is nested too deeply.`);
+        clean[key] = entries.map((entry) => cleanRow(entry, depth + 1));
+      } else {
+        clean[key] = entries.map((entry) => cleanScalar(key, entry));
+      }
+    } else {
+      clean[key] = cleanScalar(key, value);
+    }
+  }
+  return clean;
+}
+
+/** Only NEMSIS element IDs, NEMSIS group keys ("eCrew.CrewGroup") and "custom." keys are stored. */
+export function cleanPayload(raw) {
+  if (raw === undefined || raw === null) return {};
+  if (!isPlainObject(raw)) throw new PublicError("The report is not valid.");
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_KEYS) throw new PublicError("The report has too many fields.");
+  const clean = {};
+  for (const [key, value] of entries) {
+    if (!isAllowedKey(key)) throw new PublicError(`Unknown report field ${text(key, 60)}.`);
+    if (Array.isArray(value)) {
+      const rows = value.slice(0, MAX_ROWS);
+      clean[key] = rows.every((entry) => isPlainObject(entry))
+        ? rows.map((entry) => cleanRow(entry))
+        : rows.map((entry) => cleanScalar(key, entry));
+    } else if (isPlainObject(value)) {
+      throw new PublicError(`Report field ${text(key, 60)} is not valid.`);
+    } else {
+      clean[key] = cleanScalar(key, value);
+    }
+  }
+  if (JSON.stringify(clean).length > MAX_PAYLOAD_CHARS) {
+    throw new PublicError("The report is too large to save.");
+  }
+  return clean;
+}
+
+function changedKeys(before, after) {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...keys].filter((key) => JSON.stringify(before[key] ?? "") !== JSON.stringify(after[key] ?? "")).sort();
+}
+
+function payloadOf(row) {
+  return isPlainObject(row?.payload) ? row.payload : {};
+}
+
+function str(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** "2026-11-28T14:05:00" (or with seconds/offset) to a date, for the list's Date column. */
+function serviceDateFrom(payload, fallback) {
+  for (const key of ["eTimes.03", "eTimes.01", "eTimes.05"]) {
+    const match = str(payload[key]).match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return new Date(`${match[1]}T00:00:00.000Z`);
+  }
+  return fallback;
+}
+
+function primaryProvider(payload) {
+  const crew = Array.isArray(payload["eCrew.CrewGroup"]) ? payload["eCrew.CrewGroup"] : [];
+  // 2403011 = "Primary Patient Caregiver-At Scene", 2403013 = "Primary Patient Caregiver-Transport".
+  const primary =
+    crew.find((row) => Array.isArray(row["eCrew.03"]) && row["eCrew.03"].some((code) => code === "2403011" || code === "2403013")) ??
+    crew[0];
+  return text(primary?.["eCrew.01"], 200);
+}
+
+/** Copies the values the EMS list searches and sorts on out of the payload. */
+function summaryColumns(payload, summary, fallbackDate) {
+  const extra = isPlainObject(summary) ? summary : {};
+  return {
+    incidentNumber: text(payload["eResponse.03"], 100),
+    dispatchNumber: text(payload["eResponse.04"], 100),
+    unit: text(payload["eResponse.13"], 100),
+    patientFirstName: text(payload["ePatient.03"], 100),
+    patientLastName: text(payload["ePatient.02"], 100),
+    serviceDate: serviceDateFrom(payload, fallbackDate),
+    primaryProviderName: primaryProvider(payload),
+    chiefComplaint: text(extra.chiefComplaint ?? payload["eSituation.04"], 200),
+    dispositionLabel: text(extra.dispositionLabel, 200),
+  };
+}
+
+function serializeSummary(row) {
+  return {
+    id: row.id,
+    reportNumber: row.reportNumber,
+    incidentId: row.incidentId ?? "",
+    incidentNumber: row.incidentNumber,
+    dispatchNumber: row.dispatchNumber,
+    unit: row.unit,
+    status: row.status,
+    serviceDate: formatDateOnly(row.serviceDate),
+    patientFirstName: row.patientFirstName,
+    patientLastName: row.patientLastName,
+    chiefComplaint: row.chiefComplaint,
+    dispositionLabel: row.dispositionLabel,
+    primaryProviderName: row.primaryProviderName,
+    // Street address from the chart (no extra column needed), for the list and its search.
+    address: text(payloadOf(row)["eScene.15"], 300),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    createdBy: row.createdBy,
+    updatedBy: row.updatedBy,
+  };
+}
+
+function serializeDetail(row) {
+  return {
+    ...serializeSummary(row),
+    payload: payloadOf(row),
+    lockedAt: row.lockedAt ? row.lockedAt.toISOString() : "",
+    lockedBy: row.lockedBy,
+  };
+}
+
+/**
+ * "26-0001" by default. The department picks a 2- or 4-digit year ("yy" or "yyyy") and how many digits follow it
+ * (CIFPD 26-001, KFD 2026-0000001). Numbers count up per year and per format.
+ */
+export async function nextReportNumber(prisma, tenantId, now = new Date(), digits = 4, yearFormat = "yy") {
+  const year = String(now.getUTCFullYear());
+  const prefix = `${yearFormat === "yyyy" ? year : year.slice(-2)}-`;
+  const rows = await prisma.emsReport.findMany({ where: { tenantId }, select: { reportNumber: true } });
+  const highest = rows
+    .map((row) => row.reportNumber)
+    .filter((number) => number.startsWith(prefix))
+    .reduce((max, number) => Math.max(max, Number(number.slice(prefix.length)) || 0), 0);
+  return `${prefix}${String(highest + 1).padStart(digits, "0")}`;
+}
+
+/** CAD "2026-11-17 13:35:00" (or ISO) to the "YYYY-MM-DDTHH:MM:SS" the form uses, or "". */
+export function cadTimeToLocal(raw) {
+  const match = str(raw).match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  return match ? `${match[1]}T${match[2]}:${match[3]}:${match[4] ?? "00"}` : "";
+}
+
+/** Report fields a new EHR copies from its incident. The crew still picks the unit and checks every value. */
+export function payloadFromIncident(incident, scene = null) {
+  const payload = {
+    "eResponse.03": text(incident.incidentNumber, 100),
+    "eResponse.04": text(incident.dispatchNumber, 100),
+    // 2205001 = Emergency Response (Primary Response Area): calls that come in through CAD.
+    "eResponse.05": "2205001",
+    ...(scene ?? sceneFieldsFromAddress(incident.address)),
+    "custom.cadCallType": text(incident.incidentType, 200),
+    "custom.cadAssignedUnits": text(incident.assignedUnits, 300),
+  };
+  const received = cadTimeToLocal(incident.receivedAt);
+  if (received) payload["eTimes.01"] = received;
+  return Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== ""));
+}
+
+async function findIncident(prisma, tenantId, incidentId) {
+  if (!incidentId) return null;
+  const incident = await prisma.incident.findFirst({ where: { id: incidentId, tenantId, deletedAt: null } });
+  if (!incident) throw new PublicError("That incident was not found.");
+  return incident;
+}
+
+async function findReport(prisma, tenantId, id) {
+  return prisma.emsReport.findFirst({ where: { id, tenantId, deletedAt: null } });
+}
+
+async function ensureDefaultLists(prisma, tenantId, actor) {
+  const existing = await prisma.emsListItem.findMany({ where: { tenantId }, select: { listKey: true, label: true } });
+  const have = new Set(existing.map((row) => `${row.listKey}|${row.label.toLowerCase()}`));
+  const missing = DEFAULT_EMS_LIST_ITEMS.map((item, index) => ({ item, index })).filter(
+    ({ item }) => !have.has(`${item.listKey}|${item.label.toLowerCase()}`),
+  );
+  if (missing.length === 0) return;
+  await prisma.emsListItem.createMany({
+    data: missing.map(({ item, index }) => ({
+      tenantId,
+      listKey: item.listKey,
+      code: item.code,
+      label: item.label,
+      levels: item.levels,
+      detailsJson: item.details ?? {},
+      enabled: true,
+      isSystem: true,
+      sortOrder: index,
+      createdBy: actor,
+      updatedBy: actor,
+    })),
+  });
+}
+
+function serializeListItem(row) {
+  return {
+    id: row.id,
+    listKey: row.listKey,
+    code: row.code,
+    label: row.label,
+    levels: row.levels ? row.levels.split(",").filter(Boolean) : [],
+    details: detailsOf(row),
+    enabled: row.enabled,
+    isSystem: row.isSystem,
+    sortOrder: row.sortOrder,
+  };
+}
+
+export function cleanReportNumberDigits(value) {
+  const digits = Math.round(Number(value));
+  return Number.isFinite(digits) && digits >= 3 && digits <= 10 ? digits : 4;
+}
+
+export function cleanReportYearFormat(value) {
+  return value === "yyyy" ? "yyyy" : "yy";
+}
+
+async function agencySettingsFor(prisma, tenantId) {
+  const row = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
+  return cleanSettings(detailsOf(row));
+}
+
+async function canReview(prisma, request) {
+  return hasPermission(prisma, request, "ems.review");
+}
+
+/**
+ * NEMSIS file import is for test departments only, and only for a SuperAdmin.
+ * Set EMS_TEST_IMPORT_SLUGS on the server to a comma-separated list of department slugs (for example "ciems").
+ */
+export function importAllowedFor(slug, role) {
+  const slugs = String(process.env.EMS_TEST_IMPORT_SLUGS ?? "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  return slugs.includes(String(slug ?? "").trim().toLowerCase()) && canonicalRole(role) === "superadmin";
+}
+
+async function importAllowedRequest(prisma, request, tenantId) {
+  // Check the cheap rules first, so ordinary users and departments not on the list never touch the database for this.
+  if (canonicalRole(request.auth?.role) !== "superadmin") return false;
+  const listed = String(process.env.EMS_TEST_IMPORT_SLUGS ?? "").trim();
+  if (!listed) return false;
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true } });
+  return importAllowedFor(tenant?.slug, request.auth?.role);
+}
+
+async function logChange(prisma, tenantId, reportId, request, actor, fieldNames) {
+  await prisma.emsReportChange.create({
+    data: { tenantId, reportId, actorUserId: request.auth?.userId ?? null, actorUsername: actor, fieldNames },
+  });
+}
+
+/** HIPAA access log. A failed write is reported on the server but never blocks the chart. */
+async function logAccess(prisma, tenantId, request, action, row = null) {
+  try {
+    await prisma.emsAccessLog.create({
+      data: {
+        tenantId,
+        reportId: row?.id ?? null,
+        reportNumber: row?.reportNumber ?? "",
+        action,
+        actorUserId: request.auth?.userId ?? null,
+        actorUsername: text(actorOf(request), 120) || "unknown",
+      },
+    });
+  } catch (error) {
+    console.error(`EMS access log write failed (${action}):`, error instanceof Error ? error.message : error);
+  }
+}
+
+function serializeComment(row) {
+  return { id: row.id, body: row.body, authorName: row.authorName, createdAt: row.createdAt.toISOString() };
+}
+
+function cleanSettings(raw) {
+  if (!isPlainObject(raw)) throw new PublicError("EMS settings are not valid.");
+  const units = Array.isArray(raw.units) ? raw.units.slice(0, 100) : [];
+  const crew = Array.isArray(raw.crew) ? raw.crew.slice(0, 500) : [];
+  const hidden = Array.isArray(raw.hiddenFields) ? raw.hiddenFields.slice(0, 400) : [];
+  const otherAgencies = Array.isArray(raw.otherAgencies) ? raw.otherAgencies.slice(0, 200) : [];
+  return {
+    agencyStateId: text(raw.agencyStateId, 50),
+    agencyNumber: text(raw.agencyNumber, 50),
+    agencyName: text(raw.agencyName, 200),
+    agencyState: text(raw.agencyState, 2),
+    emsSystem: text(raw.emsSystem, 200),
+    emsSystemCode: /^\d{4}$/.test(text(raw.emsSystemCode, 4)) ? text(raw.emsSystemCode, 4) : "",
+    reportNumberDigits: cleanReportNumberDigits(raw.reportNumberDigits),
+    reportYearFormat: cleanReportYearFormat(raw.reportYearFormat),
+    units: units.filter(isPlainObject).map((unit) => ({
+      unitId: text(unit.unitId, 50),
+      callSign: text(unit.callSign, 50),
+      capability: text(unit.capability, 20),
+      stateVehicleNumber: text(unit.stateVehicleNumber, 12).toUpperCase(),
+    })),
+    crew: crew.filter(isPlainObject).map((member) => ({
+      name: text(member.name, 200),
+      level: text(member.level, 20),
+      license: text(member.license, 50),
+    })),
+    otherAgencies: otherAgencies
+      .filter(isPlainObject)
+      .map((agency) => ({ name: text(agency.name, 200), agencyId: text(agency.agencyId, 50), serviceType: text(agency.serviceType, 20) }))
+      .filter((agency) => agency.name),
+    hiddenFields: [...new Set(hidden.filter((key) => typeof key === "string" && isAllowedKey(key)))],
+    dem: cleanDem(raw.dem),
+  };
+}
+
+const LIST_LEVELS = ["EMR", "BLS", "ILS", "ALS"];
+
+/** A pick-list item from the settings page. `partial` keeps fields the request leaves out. */
+export function cleanListItem(raw, partial = false) {
+  if (!isPlainObject(raw)) throw new PublicError("The list item is not valid.");
+  const item = {};
+  if (!partial || raw.listKey !== undefined) {
+    if (!EMS_LIST_KEYS.includes(raw.listKey)) throw new PublicError("Pick medications, procedures or destinations.");
+    item.listKey = raw.listKey;
+  }
+  if (!partial || raw.label !== undefined) {
+    item.label = text(raw.label, 200);
+    if (!item.label) throw new PublicError("Give the item a name.");
+  }
+  if (!partial || raw.code !== undefined) item.code = text(raw.code, 60);
+  if (!partial || raw.levels !== undefined) {
+    const levels = Array.isArray(raw.levels) ? raw.levels : [];
+    item.levels = LIST_LEVELS.filter((level) => levels.includes(level)).join(",");
+  }
+  if (!partial || raw.details !== undefined) {
+    const details = isPlainObject(raw.details) ? raw.details : {};
+    const routes = isPlainObject(details.routes) ? details.routes : {};
+    item.detailsJson = {
+      ...(text(details.group, 60) ? { group: text(details.group, 60) } : {}),
+      ...(Object.keys(routes).length
+        ? { routes: Object.fromEntries(LIST_LEVELS.filter((level) => text(routes[level], 200)).map((level) => [level, text(routes[level], 200)])) }
+        : {}),
+    };
+  }
+  if (raw.enabled !== undefined) item.enabled = raw.enabled !== false;
+  if (raw.sortOrder !== undefined) item.sortOrder = Math.max(0, Math.min(9999, Math.trunc(Number(raw.sortOrder) || 0)));
+  return item;
+}
+
+export function register(app, prisma, { addressLookup = censusAddressDetails } = {}) {
+  app.get("/api/ems/reports", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const where = { tenantId, deletedAt: null };
+      const incidentId = text(request.query.incidentId, 60);
+      if (incidentId) where.incidentId = incidentId;
+      const status = text(request.query.status, 20);
+      if (EMS_STATUSES.includes(status)) where.status = status;
+      const rows = await prisma.emsReport.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: MAX_LIST_RESULTS,
+      });
+      response.json({ ok: true, data: rows.map(serializeSummary) });
+    } catch (error) {
+      sendError(response, error, "Could not load EMS reports.");
+    }
+  });
+
+  app.post("/api/ems/reports", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      const incidentId = text(request.body?.incidentId, 60) || null;
+      const incident = await findIncident(prisma, tenantId, incidentId);
+      const agency = await agencySettingsFor(prisma, tenantId);
+      const scene = incident ? await sceneFieldsWithLookup(incident.address, { state: agency.agencyState }, addressLookup) : null;
+      const base = incident ? payloadFromIncident(incident, scene) : {};
+      // 2516009 = Years: most patients' age is entered in years.
+      const payload = { "ePatient.16": "2516009", ...base, ...cleanPayload(request.body?.payload) };
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const reportNumber = await nextReportNumber(prisma, tenantId, new Date(), agency.reportNumberDigits, agency.reportYearFormat);
+        try {
+          const row = await prisma.emsReport.create({
+            data: {
+              tenantId,
+              reportNumber,
+              incidentId,
+              status: "Draft",
+              payload: { ...payload, "eRecord.01": reportNumber },
+              ...summaryColumns(payload, request.body?.summary, new Date(`${formatDateOnly(new Date())}T00:00:00.000Z`)),
+              createdBy: actor,
+              updatedBy: actor,
+            },
+          });
+          await prisma.emsReportChange.create({
+            data: {
+              tenantId,
+              reportId: row.id,
+              actorUserId: request.auth?.userId ?? null,
+              actorUsername: actor,
+              fieldNames: ["created"],
+            },
+          });
+          response.status(201).json({ ok: true, data: serializeDetail(row) });
+          return;
+        } catch (error) {
+          if (!isUniqueViolation(error) || attempt === 3) throw error;
+        }
+      }
+    } catch (error) {
+      sendError(response, error, "Could not create the EMS report.");
+    }
+  });
+
+  /** Creates a new EHR from a NEMSIS 3.5.1 EMS file. Agency number and name come from this department's settings. */
+  app.post("/api/ems/reports/import-nemsis", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await importAllowedRequest(prisma, request, tenantId))) {
+        response.status(403).json({ ok: false, message: "NEMSIS file import is only available to a SuperAdmin on a test department." });
+        return;
+      }
+      const xml = typeof request.body?.xml === "string" ? request.body.xml : "";
+      if (!xml.trim()) throw new PublicError("Choose a NEMSIS EMS XML file to import.");
+      if (xml.length > 2_000_000) throw new PublicError("That file is too large to import.");
+      let imported;
+      try {
+        imported = importNemsisEmsXml(xml);
+      } catch (error) {
+        throw new PublicError(`That file is not a NEMSIS EMS file. ${error.message}`);
+      }
+      const payload = cleanPayload(imported.payload);
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      const agency = await agencySettingsFor(prisma, tenantId);
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const reportNumber = await nextReportNumber(prisma, tenantId, new Date(), agency.reportNumberDigits, agency.reportYearFormat);
+        try {
+          const row = await prisma.emsReport.create({
+            data: {
+              tenantId,
+              reportNumber,
+              incidentId: null,
+              status: "Draft",
+              payload: { ...payload, "eRecord.01": reportNumber },
+              ...summaryColumns(payload, undefined, new Date(`${formatDateOnly(new Date())}T00:00:00.000Z`)),
+              createdBy: actor,
+              updatedBy: actor,
+            },
+          });
+          await prisma.emsReportChange.create({
+            data: {
+              tenantId,
+              reportId: row.id,
+              actorUserId: request.auth?.userId ?? null,
+              actorUsername: actor,
+              fieldNames: ["imported from NEMSIS file"],
+            },
+          });
+          response.status(201).json({ ok: true, data: { ...serializeDetail(row), importSkipped: imported.skipped } });
+          return;
+        } catch (error) {
+          if (!isUniqueViolation(error) || attempt === 3) throw error;
+        }
+      }
+    } catch (error) {
+      sendError(response, error, "Could not import the NEMSIS file.");
+    }
+  });
+
+  app.get("/api/ems/reports/:id", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      await logAccess(prisma, tenantId, request, "view", row);
+      response.json({ ok: true, data: serializeDetail(row) });
+    } catch (error) {
+      sendError(response, error, "Could not load the EMS report.");
+    }
+  });
+
+  /** Who opened or exported this chart. Reviewers only; reading this list is not itself logged. */
+  app.get("/api/ems/reports/:id/access", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await canReview(prisma, request))) {
+        response.status(403).json({ ok: false, message: "Only a reviewer (admin) can see who opened this chart." });
+        return;
+      }
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const entries = await prisma.emsAccessLog.findMany({
+        where: { tenantId, reportId: row.id },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      });
+      response.json({
+        ok: true,
+        data: entries.map((entry) => ({
+          id: entry.id,
+          action: entry.action,
+          actorUsername: entry.actorUsername,
+          createdAt: entry.createdAt.toISOString(),
+        })),
+      });
+    } catch (error) {
+      sendError(response, error, "Could not load the access history.");
+    }
+  });
+
+  app.patch("/api/ems/reports/:id", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      if (row.status === "Locked") throw new PublicError("This report is locked. A reviewer must unlock it first.");
+      const expected = text(request.body?.expectedUpdatedAt, 40);
+      if (expected && expected !== row.updatedAt.toISOString()) {
+        response.status(409).json({
+          ok: false,
+          message: `${row.updatedBy || "Someone"} saved this report after you opened it. Reload to see their changes.`,
+        });
+        return;
+      }
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      const data = { updatedBy: actor };
+      const before = payloadOf(row);
+      let fieldNames = [];
+      let reportNumber = row.reportNumber;
+      if (request.body?.reportNumber !== undefined) {
+        if (!(await canReview(prisma, request))) {
+          response.status(403).json({ ok: false, message: "Only a reviewer (admin) can change a report number." });
+          return;
+        }
+        reportNumber = text(request.body.reportNumber, 30);
+        if (!REPORT_NUMBER.test(reportNumber)) throw new PublicError("Report numbers use letters, numbers and dashes only.");
+        if (reportNumber !== row.reportNumber) {
+          const taken = await prisma.emsReport.findFirst({ where: { tenantId, reportNumber } });
+          if (taken) throw new PublicError(`Report number ${reportNumber} is already used.`);
+          data.reportNumber = reportNumber;
+          fieldNames.push("report number");
+        }
+      }
+      if (request.body?.payload !== undefined || data.reportNumber) {
+        const source = request.body?.payload !== undefined ? cleanPayload(request.body.payload) : before;
+        const payload = { ...source, "eRecord.01": reportNumber };
+        fieldNames = [...fieldNames, ...changedKeys(before, payload).filter((key) => key !== "eRecord.01")];
+        data.payload = payload;
+        Object.assign(data, summaryColumns(payload, request.body?.summary, row.serviceDate ?? row.createdAt));
+      }
+      if (request.body?.incidentId !== undefined) {
+        const incidentId = text(request.body.incidentId, 60) || null;
+        const incident = await findIncident(prisma, tenantId, incidentId);
+        if (incidentId !== row.incidentId) {
+          fieldNames.push("incident link");
+          if (incident) {
+            // A newly linked incident fills only the chart fields that are still blank.
+            const agency = await agencySettingsFor(prisma, tenantId);
+            const scene = await sceneFieldsWithLookup(incident.address, { state: agency.agencyState }, addressLookup);
+            const current = data.payload ?? before;
+            const filled = Object.fromEntries(
+              Object.entries(payloadFromIncident(incident, scene)).filter(([key]) => !str(current[key]) && !Array.isArray(current[key])),
+            );
+            if (Object.keys(filled).length > 0) {
+              const payload = { ...current, ...filled, "eRecord.01": reportNumber };
+              fieldNames.push(...Object.keys(filled));
+              data.payload = payload;
+              Object.assign(data, summaryColumns(payload, request.body?.summary, row.serviceDate ?? row.createdAt));
+            }
+          }
+        }
+        data.incidentId = incidentId;
+      }
+      const updated = await prisma.emsReport.update({ where: { id: row.id }, data });
+      if (fieldNames.length > 0) {
+        await prisma.emsReportChange.create({
+          data: {
+            tenantId,
+            reportId: row.id,
+            actorUserId: request.auth?.userId ?? null,
+            actorUsername: actor,
+            fieldNames: fieldNames.slice(0, 300),
+          },
+        });
+      }
+      response.json({ ok: true, data: serializeDetail(updated) });
+    } catch (error) {
+      sendError(response, error, "Could not save the EMS report.");
+    }
+  });
+
+  app.delete("/api/ems/reports/:id", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      await prisma.emsReport.update({ where: { id: row.id }, data: { deletedAt: new Date(), updatedBy: actor } });
+      await prisma.emsReportChange.create({
+        data: { tenantId, reportId: row.id, actorUserId: request.auth?.userId ?? null, actorUsername: actor, fieldNames: ["deleted"] },
+      });
+      response.json({ ok: true, data: null });
+    } catch (error) {
+      sendError(response, error, "Could not delete the EMS report.");
+    }
+  });
+
+  app.post("/api/ems/reports/:id/status", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const actionName = text(request.body?.action, 20);
+      const action = STATUS_ACTIONS[actionName];
+      if (!action) throw new PublicError("Unknown status change.");
+      if (action.reviewer && !(await canReview(prisma, request))) {
+        response.status(403).json({ ok: false, message: "Only a reviewer (admin) can do that." });
+        return;
+      }
+      if (!action.from.includes(row.status)) throw new PublicError(`A ${row.status} report can't be changed that way.`);
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      const data = { status: action.to, updatedBy: actor };
+      if (action.to === "Locked") Object.assign(data, { lockedAt: new Date(), lockedBy: actor });
+      if (actionName === "unlock") Object.assign(data, { lockedAt: null, lockedBy: "" });
+      const updated = await prisma.emsReport.update({ where: { id: row.id }, data });
+      await logChange(prisma, tenantId, row.id, request, actor, [`status: ${action.to}`]);
+      const note = text(request.body?.note, 2000);
+      if (note) {
+        await prisma.comment.create({
+          data: {
+            tenantId,
+            ownerType: "emsReport",
+            ownerId: row.id,
+            body: `${action.to}: ${note}`,
+            authorUserId: request.auth?.userId ?? null,
+            authorName: actor,
+          },
+        });
+      }
+      response.json({ ok: true, data: serializeDetail(updated) });
+    } catch (error) {
+      sendError(response, error, "Could not change the report status.");
+    }
+  });
+
+  app.get("/api/ems/reports/:id/comments", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const comments = await prisma.comment.findMany({
+        where: { tenantId, ownerType: "emsReport", ownerId: row.id, deletedAt: null },
+        orderBy: { createdAt: "asc" },
+        take: 200,
+      });
+      response.json({ ok: true, data: comments.map(serializeComment) });
+    } catch (error) {
+      sendError(response, error, "Could not load comments.");
+    }
+  });
+
+  app.post("/api/ems/reports/:id/comments", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const body = text(request.body?.body, 2000);
+      if (!body) throw new PublicError("Write a comment first.");
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      const comment = await prisma.comment.create({
+        data: { tenantId, ownerType: "emsReport", ownerId: row.id, body, authorUserId: request.auth?.userId ?? null, authorName: actor },
+      });
+      await logChange(prisma, tenantId, row.id, request, actor, ["comment"]);
+      response.status(201).json({ ok: true, data: serializeComment(comment) });
+    } catch (error) {
+      sendError(response, error, "Could not add the comment.");
+    }
+  });
+
+  app.get("/api/ems/reports/:id/history", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const changes = await prisma.emsReportChange.findMany({
+        where: { tenantId, reportId: row.id },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      });
+      response.json({
+        ok: true,
+        data: changes.map((change) => ({
+          id: change.id,
+          actorUsername: change.actorUsername,
+          fieldNames: Array.isArray(change.fieldNames) ? change.fieldNames : [],
+          createdAt: change.createdAt.toISOString(),
+        })),
+      });
+    } catch (error) {
+      sendError(response, error, "Could not load the report history.");
+    }
+  });
+
+  app.get("/api/ems/patients", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    const lastName = str(request.query.lastName).toLowerCase();
+    const firstName = str(request.query.firstName).toLowerCase();
+    const birthDate = str(request.query.dob);
+    const excludeId = str(request.query.exclude);
+    if (lastName.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+      response.status(400).json({ ok: false, message: "Enter the last name and date of birth to search." });
+      return;
+    }
+    try {
+      const rows = await prisma.emsReport.findMany({
+        where: { tenantId, deletedAt: null },
+        orderBy: { updatedAt: "desc" },
+        take: MAX_LIST_RESULTS,
+      });
+      const data = rows
+        .filter((row) => row.id !== excludeId)
+        .map((row) => ({ row, payload: payloadOf(row) }))
+        .filter(({ row, payload }) => {
+          if (str(row.patientLastName).toLowerCase() !== lastName) return false;
+          if (str(payload["ePatient.17"]) !== birthDate) return false;
+          return !firstName || str(row.patientFirstName).toLowerCase().startsWith(firstName);
+        })
+        .slice(0, 10);
+      for (const { row } of data) await logAccess(prisma, tenantId, request, "patient search", row);
+      response.json({
+        ok: true,
+        data: data.map(({ row, payload }) => ({
+          reportId: row.id,
+          reportNumber: row.reportNumber,
+          serviceDate: row.serviceDate,
+          demographics: Object.fromEntries(
+            Object.entries(payload).filter(
+              ([key]) => key.startsWith("ePatient.") || key.startsWith("eHistory.") || key === "eExam.01",
+            ),
+          ),
+        })),
+      });
+    } catch (error) {
+      sendError(response, error, "Could not search patient records.");
+    }
+  });
+
+  app.get("/api/ems/lists", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      await ensureDefaultLists(prisma, tenantId, actorOf(request));
+      const includeDisabled = request.query?.all === "1";
+      const rows = await prisma.emsListItem.findMany({
+        where: { tenantId, deletedAt: null, ...(includeDisabled ? {} : { enabled: true }) },
+        orderBy: [{ listKey: "asc" }, { sortOrder: "asc" }, { label: "asc" }],
+      });
+      const data = Object.fromEntries(EMS_LIST_KEYS.map((key) => [key, []]));
+      for (const row of rows) {
+        if (!data[row.listKey]) data[row.listKey] = [];
+        data[row.listKey].push(serializeListItem(row));
+      }
+      response.json({ ok: true, data });
+    } catch (error) {
+      sendError(response, error, "Could not load EMS lists.");
+    }
+  });
+
+  app.post("/api/ems/lists", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const item = cleanListItem(request.body);
+      const actor = actorOf(request);
+      const duplicate = await prisma.emsListItem.findFirst({ where: { tenantId, listKey: item.listKey, label: item.label, deletedAt: null } });
+      if (duplicate) throw new PublicError("That list already has an item with this name.");
+      const row = await prisma.emsListItem.create({
+        data: { tenantId, ...item, enabled: item.enabled ?? true, sortOrder: item.sortOrder ?? 500, isSystem: false, createdBy: actor, updatedBy: actor },
+      });
+      response.json({ ok: true, data: serializeListItem(row) });
+    } catch (error) {
+      sendError(response, error, "Could not add the list item.");
+    }
+  });
+
+  app.patch("/api/ems/lists/:id", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const existing = await prisma.emsListItem.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
+      if (!existing) {
+        response.status(404).json({ ok: false, message: "List item not found." });
+        return;
+      }
+      const changes = cleanListItem(request.body, true);
+      delete changes.listKey;
+      const row = await prisma.emsListItem.update({ where: { id: existing.id }, data: { ...changes, updatedBy: actorOf(request) } });
+      response.json({ ok: true, data: serializeListItem(row) });
+    } catch (error) {
+      sendError(response, error, "Could not save the list item.");
+    }
+  });
+
+  app.delete("/api/ems/lists/:id", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const existing = await prisma.emsListItem.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
+      if (!existing) {
+        response.status(404).json({ ok: false, message: "List item not found." });
+        return;
+      }
+      await prisma.emsListItem.update({ where: { id: existing.id }, data: { deletedAt: new Date(), updatedBy: actorOf(request) } });
+      response.json({ ok: true });
+    } catch (error) {
+      sendError(response, error, "Could not remove the list item.");
+    }
+  });
+
+  app.get("/api/ems/reports/:id/nemsis.xml", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const settings = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
+      const xml = buildNemsisXml(row, payloadOf(row), cleanSettings(detailsOf(settings)));
+      await logAccess(prisma, tenantId, request, "export", row);
+      const fileName = `NEMSIS-${String(row.reportNumber).replace(/[^A-Za-z0-9-]/g, "")}.xml`;
+      response.setHeader("Content-Type", "application/xml; charset=utf-8");
+      response.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+      response.send(xml);
+    } catch (error) {
+      sendError(response, error, "Could not build the NEMSIS file.");
+    }
+  });
+
+  /** Builds the report's NEMSIS XML and checks it (XSD, national and Illinois rules). Nothing is stored or sent anywhere. */
+  app.post("/api/ems/reports/:id/validate", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await findReport(prisma, tenantId, request.params.id);
+      if (!row) {
+        response.status(404).json({ ok: false, message: "EMS report not found." });
+        return;
+      }
+      const settings = cleanSettings(detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } })));
+      const payload = payloadOf(row);
+      const xml = buildNemsisXml(row, payload, settings);
+      await logAccess(prisma, tenantId, request, "check", row);
+      const result = await validateNemsisXml(xml, { dataset: "EMS", illinois: true });
+      const issues = [...illinoisProblems(payload, settings), ...cityProblems(payload, settings), ...result.issues];
+      const counts = { error: 0, warning: 0, info: 0 };
+      for (const issue of issues) counts[issue.level] += 1;
+      response.json({
+        ok: true,
+        data: {
+          valid: counts.error === 0,
+          counts,
+          skipped: result.skipped,
+          issues: issues.slice(0, MAX_VALIDATION_ISSUES),
+          truncated: issues.length > MAX_VALIDATION_ISSUES,
+          checkedAt: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      sendError(response, error, "Could not check the NEMSIS file.");
+    }
+  });
+
+  /** Agency demographics as a NEMSIS DEMDataSet file (EMS managers only). */
+  app.get("/api/ems/dem.xml", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await hasPermission(prisma, request, "ems.manage"))) {
+        response.status(403).json({ ok: false, message: "Downloading the demographics file needs the EMS manage permission." });
+        return;
+      }
+      const { xml } = buildDemXml(await agencySettingsFor(prisma, tenantId));
+      response.setHeader("Content-Type", "application/xml; charset=utf-8");
+      response.setHeader("Content-Disposition", 'attachment; filename="NEMSIS-DEM.xml"');
+      response.send(xml);
+    } catch (error) {
+      sendError(response, error, "Could not build the demographics file.");
+    }
+  });
+
+  /** Builds the demographics file and checks it (XSD and national rules). Nothing is stored or sent anywhere. */
+  app.post("/api/ems/dem/validate", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      if (!(await hasPermission(prisma, request, "ems.manage"))) {
+        response.status(403).json({ ok: false, message: "Checking the demographics file needs the EMS manage permission." });
+        return;
+      }
+      const { xml, problems } = buildDemXml(await agencySettingsFor(prisma, tenantId));
+      const result = await validateNemsisXml(xml, { dataset: "DEM" });
+      const issues = [...problems.map((problem) => ({ level: "warning", source: "app", element: problem.element, message: problem.message, location: "" })), ...result.issues];
+      const counts = { error: 0, warning: 0, info: 0 };
+      for (const issue of issues) counts[issue.level] += 1;
+      response.json({
+        ok: true,
+        data: {
+          valid: counts.error === 0,
+          counts,
+          skipped: result.skipped,
+          issues: issues.slice(0, MAX_VALIDATION_ISSUES),
+          truncated: issues.length > MAX_VALIDATION_ISSUES,
+          checkedAt: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      sendError(response, error, "Could not check the demographics file.");
+    }
+  });
+
+  app.get("/api/ems/settings", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const row = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
+      response.json({
+        ok: true,
+        data: {
+          ...cleanSettings(detailsOf(row)),
+          memberLevels: await memberLevels(prisma, tenantId),
+          nemsisImportAllowed: await importAllowedRequest(prisma, request, tenantId),
+        },
+      });
+    } catch (error) {
+      sendError(response, error, "Could not load EMS settings.");
+    }
+  });
+
+  /** Who was on a unit at a time, from Personnel > Schedule. Read only; the chart's crew stays editable. */
+  app.get("/api/ems/schedule-crew", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const unitId = text(request.query?.unit, 100);
+      const at = text(request.query?.at, 40);
+      if (!unitId || !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(at)) throw new PublicError("Pick a unit and a dispatch time first.");
+      const levels = await memberLevels(prisma, tenantId);
+      response.json({ ok: true, data: await scheduleCrew(prisma, tenantId, { unitId, at, levels }) });
+    } catch (error) {
+      sendError(response, error, "Could not read the schedule.");
+    }
+  });
+
+  app.put("/api/ems/settings", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const body = isPlainObject(request.body) ? { ...request.body } : request.body;
+      if (isPlainObject(body) && body.dem === undefined) {
+        // A save that does not mention the demographics (for example an older page) must not erase them.
+        body.dem = detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } })).dem;
+      }
+      const detailsJson = cleanSettings(body);
+      const updatedBy = actorOf(request);
+      const row = await prisma.emsAgencySettings.upsert({
+        where: { tenantId },
+        create: { tenantId, detailsJson, updatedBy },
+        update: { detailsJson, updatedBy },
+      });
+      response.json({ ok: true, data: { ...cleanSettings(detailsOf(row)), memberLevels: await memberLevels(prisma, tenantId) } });
+    } catch (error) {
+      sendError(response, error, "Could not save EMS settings.");
+    }
+  });
+}

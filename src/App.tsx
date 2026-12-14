@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   Bell,
   ChevronDown,
@@ -18,7 +19,8 @@ import {
   LogOut,
   Menu,
   Palette,
-  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
   Shield,
   ShieldCheck,
   UserRound,
@@ -49,6 +51,7 @@ import {
   getNerisDraft,
   getRemovedNerisReportCallNumbers,
   patchNerisDraft,
+  patchNerisDraftOnLeave,
   unlockNerisDraft,
 } from "./api/nerisDrafts";
 import { patchSharedDepartmentSettings } from "./api/sharedDepartmentSettings";
@@ -68,9 +71,6 @@ import { FireRecoveryExportPanel, FireRecoveryQuickPreview } from "./pages/FireR
 import { isFireRecoveryBillable } from "./fireRecovery/billingRequirements";
 import {
   ALL_SUBMENU_PATHS,
-  DASHBOARD_ALERTS,
-  DASHBOARD_PRIORITY_LINKS,
-  DASHBOARD_STATS,
   DEFAULT_DISPATCH_WORKFLOW_STATES,
   DEFAULT_INCIDENT_CALL_FIELD_ORDER,
   INCIDENT_CALL_FIELD_OPTIONS,
@@ -85,7 +85,8 @@ import {
   getSubmenuForPath,
   getVisibleMenus,
   getIncidentDisplayNumber,
-  isPathAdminOnly,
+  canOpenPath,
+  canOpenSubmenu,
   type DisplayCardOption,
   type IncidentCallSummary,
   type IncidentCallFieldId,
@@ -116,7 +117,68 @@ import {
   type RequirementLevel,
 } from "./fireRecovery/billingRequirements";
 import { PersonnelSchedulePage as PersonnelSchedulePageView } from "./PersonnelSchedulePage";
+import {
+  PERSONNEL_SEAT_ROLE_OPTIONS,
+  parseDefaultCalendarView,
+  parsePersonnelAssignmentHistory,
+  parsePersonnelSeatRole,
+  personnelSeatRoleLabel,
+  withPersonnelEffectiveDate,
+  type PersonnelAssignmentHistoryEntry,
+  type PersonnelSeatRole,
+} from "./scheduleDomain";
 import { PersonnelTradesPage } from "./PersonnelTradesPage";
+import { MaintenancePage } from "./pages/maintenance/MaintenancePage";
+import { PersonnelDetailsFields } from "./pages/personnel/PersonnelDetailsFields";
+import {
+  EMPTY_PERSONNEL_DETAILS,
+  personnelDetailsProblem,
+  type PersonnelDetailsDraft,
+} from "./pages/personnel/personnelForm";
+import { PersonnelCsvImport } from "./pages/personnel/PersonnelCsvImport";
+import { AccountAuditLogPanel } from "./pages/audit/AccountAuditLogPanel";
+import { MessageDialog } from "./components/MessageDialog";
+import { ModuleTable, type ModuleTableColumn } from "./components/ModuleTable";
+import {
+  formatPhone,
+  getMyPersonnel,
+  getPersonnel,
+  importPersonnel,
+  joinName,
+  saveMyPersonnel,
+  sendMyPhoneCode,
+  verifyMyPhoneCode,
+  savePersonnel,
+  splitFullName,
+  type PersonnelDetails,
+  type PersonnelImportRow,
+} from "./api/personnel";
+import { EquipmentListPage } from "./pages/maintenance/EquipmentListPage";
+import { ApparatusOverviewPage } from "./pages/maintenance/ApparatusOverviewPage";
+import { InspectionsPage } from "./pages/maintenance/InspectionsPage";
+import { ChecklistsPage } from "./pages/checklists/ChecklistsPage";
+import { DashboardPage as ModuleDashboardPage } from "./pages/dashboard/DashboardPage";
+import { PoliciesHomePage } from "./pages/policies/PoliciesHomePage";
+import { PolicyBuilderPage } from "./pages/policies/PolicyBuilderPage";
+import { PolicyLibraryPage } from "./pages/policies/PolicyLibraryPage";
+import { GroupsPage } from "./pages/groups/GroupsPage";
+import { NotificationBell } from "./pages/notifications/NotificationBell";
+import { NotificationRulesPage } from "./pages/notifications/NotificationRulesPage";
+import { NotificationSettingsPage } from "./pages/notifications/NotificationSettingsPage";
+import { getMyGroups } from "./api/groups";
+import { InspectionsPage as FireInspectionsPage } from "./pages/prevention/InspectionsPage";
+import { PrePlansPage } from "./pages/prevention/PrePlansPage";
+import { EmsReportsPage } from "./pages/ems/EmsReportsPage";
+import { EmsReportFormPage } from "./pages/ems/EmsReportFormPage";
+import { EmsSettingsPage } from "./pages/ems/EmsSettingsPage";
+import { IncidentEhrPanel } from "./pages/ems/IncidentEhrPanel";
+import { useEmsIdleSignOut } from "./pages/ems/useEmsIdleSignOut";
+import { PropertiesPage } from "./pages/prevention/PropertiesPage";
+import { CallMap } from "./pages/displays/CallMap";
+import { DisplayBoardPage } from "./pages/displays/DisplayBoardPage";
+import { DisplaysAdminPage } from "./pages/displays/DisplaysAdminPage";
+import { MapMarkersPage } from "./pages/maps/MapMarkersPage";
+import { MapViewPage } from "./pages/maps/MapViewPage";
 import type { NarrativeTemplate } from "./narrativeBuilder";
 import { NarrativeBuilderAdminPage } from "./pages/NarrativeBuilderAdminPage";
 import { NerisReportFormPage as NerisReportFormPageView } from "./pages/NerisReportFormPage";
@@ -126,10 +188,8 @@ import {
 } from "./NerisFlatSelects";
 import { NerisGroupedOptionSelect } from "./NerisGroupedOptionSelect";
 import {
-  getRecurrenceIntervalDays,
   parseQualificationColorMap,
   parseQualificationOverrides,
-  parseRecurrenceWeekdays,
   QUALIFICATION_COLOR_OPTIONS,
   SCHEDULE_ROW_ICON_OPTIONS,
   parseScheduleRowColor,
@@ -140,12 +200,26 @@ import {
   recurrenceDisplayLabel,
   formatMonthDayYear,
   WEEKDAY_CHOICES,
+  STANDARD_SHIFT_COLORS,
+  normalizeHexColor,
   type QualificationOverrideRule,
   toDateKey,
 } from "./scheduleUtils";
 import { ScheduleRowLabelIcon } from "./scheduleRowLabels";
+import { KellyRotationEditor } from "./KellyRotationEditor";
+import {
+  parseKellyAssignments,
+  parseKellyShiftSettings,
+  type KellyAssignment,
+  type KellyShiftSetting,
+} from "./kellyDays";
 import { onSessionExpired } from "./api/http";
 import { RolePermissionsPanel } from "./RolePermissionsPanel";
+import { AccessEditProvider } from "./access/AccessEditProvider";
+import { AccessGate, AccessPageBar, EditAccessToggle } from "./access/AccessGate";
+import { ModuleSettingsGear } from "./access/ModuleSettingsGear";
+import { moduleSettingsForMenu, moduleSettingsForPath } from "./access/moduleSettingsMap";
+import { AdminSideLayout } from "./components/AdminSideLayout";
 import { useMyPermissions } from "./useMyPermissions";
 
 interface SessionState {
@@ -179,6 +253,7 @@ interface IncidentCreatePayload {
   reportedBy: string;
   assignedUnits: string[];
   address: string;
+  occupancy: string;
   callbackNumber: string;
   dispatchNotes: string;
   /** YYYY-MM-DD — maps to NERIS Incident Onset Date + receivedAt */
@@ -360,6 +435,7 @@ interface ShiftInformationEntry {
   rotationStartsOn: string;
   startTime: string;
   location: string;
+  shiftColor: string;
 }
 
 const EMPTY_SHIFT_DRAFT: ShiftInformationEntry = {
@@ -372,6 +448,7 @@ const EMPTY_SHIFT_DRAFT: ShiftInformationEntry = {
   rotationStartsOn: "",
   startTime: "",
   location: "",
+  shiftColor: "",
 };
 
 /** Turns 0700, 700, or 07:00 into 07:00. Returns "" when the time is not valid. */
@@ -465,29 +542,8 @@ function normalizeShiftDraft(entry: ShiftInformationEntry): ShiftInformationEntr
     rotationStartsOn: /^\d{4}-\d{2}-\d{2}$/.test(String(entry.rotationStartsOn ?? "").trim())
       ? String(entry.rotationStartsOn).trim()
       : "",
+    shiftColor: normalizeHexColor(entry.shiftColor),
   };
-}
-
-type KellyRotationUnit = "Days" | "Shifts";
-
-interface KellyRotationEntry {
-  personnel: string;
-  repeatsEveryValue: number;
-  repeatsEveryUnit: KellyRotationUnit;
-  startsOn: string;
-}
-
-interface KellyRotationMultiAddDraft {
-  shift: string;
-  repeatsEveryValue: number;
-  repeatsEveryUnit: KellyRotationUnit;
-  startsOn: string;
-  occurrenceSlots: string[][];
-}
-
-interface KellyMultiAddPendingConfirmation {
-  entries: KellyRotationEntry[];
-  replacements: string[];
 }
 
 interface DepartmentPersonnelRecord {
@@ -498,6 +554,9 @@ interface DepartmentPersonnelRecord {
   userType: string;
   /** DD-M: credentials/qualifications from personnelQualifications list */
   qualifications: string[];
+  /** Default seat on the apparatus: Officer/Lead, Operator/Driver, or BackStep. */
+  seatRole?: PersonnelSeatRole;
+  assignmentHistory?: PersonnelAssignmentHistoryEntry[];
 }
 
 interface DepartmentUserRecord {
@@ -674,6 +733,10 @@ interface DepartmentCollectionDefinition {
 }
 
 const SESSION_STORAGE_KEY = "fire-ultimate-session";
+const MANAGE_GROUPS_PATH = "/admin-functions/manage-groups";
+const NOTIFICATION_RULES_PATH = "/admin-functions/notifications";
+const PERSONNEL_MANAGEMENT_PATH = "/admin-functions/personnel-management";
+const PERSONNEL_ACCESS_PATH = `${PERSONNEL_MANAGEMENT_PATH}/access-restrictions`;
 const DISPLAY_CARD_STORAGE_KEY = "fire-ultimate-display-cards";
 const WORKFLOW_STATE_STORAGE_KEY = "fire-ultimate-workflow-states";
 const INCIDENT_DISPLAY_STORAGE_KEY = "fire-ultimate-incident-display";
@@ -784,7 +847,7 @@ const VALID_CALL_FIELD_IDS = new Set<IncidentCallFieldId>(
 );
 const MIN_CALL_FIELD_WIDTH = 100;
 const MAX_CALL_FIELD_WIDTH = 560;
-const DEFAULT_SHELL_SIDEBAR_WIDTH = 316;
+const DEFAULT_SHELL_SIDEBAR_WIDTH = 269;
 const MIN_SHELL_SIDEBAR_WIDTH = 220;
 const MAX_SHELL_SIDEBAR_WIDTH = 520;
 const DEFAULT_CALL_FIELD_WIDTHS: Record<IncidentCallFieldId, number> = {
@@ -795,7 +858,21 @@ const DEFAULT_CALL_FIELD_WIDTHS: Record<IncidentCallFieldId, number> = {
   status: 130,
   lastUpdated: 140,
 };
-const NERIS_QUEUE_FIELD_ORDER: IncidentCallFieldId[] = [...DEFAULT_INCIDENT_CALL_FIELD_ORDER];
+type IncidentListFilterId = "all" | string;
+const INCIDENT_LIST_STATUS_FILTERS: { id: IncidentListFilterId; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "Draft", label: "Draft" },
+  { id: "Dispatched", label: "Dispatched" },
+  { id: "Enroute", label: "Enroute" },
+  { id: "On scene", label: "On scene" },
+  { id: "Cleared", label: "Cleared" },
+];
+const NERIS_LIST_STATUS_FILTERS: { id: IncidentListFilterId; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "Draft", label: "Draft" },
+  { id: "In Review", label: "In Review" },
+  { id: "Exported", label: "Exported" },
+];
 type ApparatusGridFieldId = "commonName" | "unitType" | "make" | "model" | "year";
 const APPARATUS_GRID_FIELD_ORDER: ApparatusGridFieldId[] = [
   "commonName",
@@ -848,13 +925,16 @@ const DEFAULT_SCHEDULER_PERSONNEL_FIELD_WIDTHS: Record<SchedulerPersonnelGridFie
   station: 120,
   qualifications: 210,
 };
-const MIN_USER_TABLE_COLUMN_WIDTH = 120;
+const MIN_USER_TABLE_COLUMN_WIDTH = 80;
 const MAX_USER_TABLE_COLUMN_WIDTH = 440;
-const DEFAULT_USER_TABLE_COLUMN_WIDTHS: Record<UserTableColumnId, number> = {
-  name: 240,
-  username: 200,
-  userType: 180,
-};
+const USER_TABLE_COLUMN_IDS: UserTableColumnId[] = ["name", "username", "userType"];
+
+/** Width that just fits the longest value or header (about 7.4 px per character at the table font size). */
+function fitUserTableColumnWidth(values: string[], header: string, headerExtra = 34): number {
+  const longestValue = values.reduce((longest, value) => Math.max(longest, value.length), 0);
+  const width = Math.max(Math.ceil(longestValue * 7.4) + 26, Math.ceil(header.length * 7.4) + headerExtra);
+  return Math.min(MAX_USER_TABLE_COLUMN_WIDTH, Math.max(MIN_USER_TABLE_COLUMN_WIDTH, width));
+}
 const DEFAULT_ADDITIONAL_FIELDS: AdditionalFieldRecord[] = [
   { id: "support-info", fieldName: "Info", numberOfSlots: 12, rowsVisible: 1, maximumRows: 12, valueMode: "text", personnelOverride: false, segmentedModeEnabled: false, hidden: false, segmentDisplayIn: "none" },
   { id: "support-chief-on-call", fieldName: "Chief on Call", numberOfSlots: 12, rowsVisible: 1, maximumRows: 12, valueMode: "personnel", personnelOverride: true, segmentedModeEnabled: false, hidden: false, segmentDisplayIn: "none" },
@@ -975,14 +1055,15 @@ function normalizeSchedulerPersonnelFieldWidths(
   return next;
 }
 
+/** Only widths a person dragged; other columns fit their content. */
 function normalizeUserTableColumnWidths(
   raw: unknown,
-): Record<UserTableColumnId, number> {
+): Partial<Record<UserTableColumnId, number>> {
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const next = { ...DEFAULT_USER_TABLE_COLUMN_WIDTHS };
-  (Object.keys(DEFAULT_USER_TABLE_COLUMN_WIDTHS) as UserTableColumnId[]).forEach((columnId) => {
+  const next: Partial<Record<UserTableColumnId, number>> = {};
+  USER_TABLE_COLUMN_IDS.forEach((columnId) => {
     const candidate = Number(source[columnId]);
-    if (Number.isFinite(candidate)) {
+    if (source[columnId] !== undefined && Number.isFinite(candidate)) {
       next[columnId] = Math.min(
         MAX_USER_TABLE_COLUMN_WIDTH,
         Math.max(MIN_USER_TABLE_COLUMN_WIDTH, candidate),
@@ -1122,6 +1203,7 @@ type IncidentSetupRequiredFieldKey =
   | "reportedBy"
   | "assignedUnits"
   | "address"
+  | "occupancy"
   | "callbackNumber"
   | "incidentNumber"
   | "dispatchNumber"
@@ -1163,6 +1245,7 @@ const DEFAULT_INCIDENTS_SETUP_CONFIG: IncidentsSetupConfig = {
     reportedBy: false,
     assignedUnits: false,
     address: false,
+    occupancy: false,
     callbackNumber: false,
     incidentNumber: false,
     dispatchNumber: false,
@@ -1176,6 +1259,7 @@ const DEFAULT_INCIDENTS_SETUP_CONFIG: IncidentsSetupConfig = {
     reportedBy: true,
     assignedUnits: true,
     address: true,
+    occupancy: true,
     callbackNumber: true,
     incidentNumber: true,
     dispatchNumber: true,
@@ -1191,6 +1275,7 @@ const INCIDENTS_REQUIRED_FIELD_ORDER: IncidentSetupRequiredFieldKey[] = [
   "reportedBy",
   "assignedUnits",
   "address",
+  "occupancy",
   "callbackNumber",
   "incidentNumber",
   "dispatchNumber",
@@ -1205,6 +1290,7 @@ const INCIDENTS_SETUP_FIELD_LABELS: Record<IncidentSetupRequiredFieldKey, string
   reportedBy: "Reported By",
   assignedUnits: "Assigned Units",
   address: "Address",
+  occupancy: "Occupancy",
   callbackNumber: "Callback Number",
   incidentNumber: "Incident Number",
   dispatchNumber: "Dispatch Number",
@@ -1232,20 +1318,12 @@ const INCIDENTS_SETUP_FIELD_CARDS: IncidentSetupFieldCardDefinition[] = [
   { key: "reportedBy", editButtonLabel: "Edit Reported By", optionsKey: "reportedByOptions" },
   { key: "assignedUnits" },
   { key: "address" },
+  { key: "occupancy" },
   { key: "callbackNumber" },
   { key: "incidentNumber" },
   { key: "dispatchNumber" },
   { key: "dispatchNotes" },
 ];
-
-const INCIDENT_CALL_FIELD_TO_SETUP_FIELD: Partial<
-  Record<IncidentCallFieldId, IncidentSetupRequiredFieldKey>
-> = {
-  incidentType: "incidentType",
-  priority: "priority",
-  address: "address",
-  assignedUnits: "assignedUnits",
-};
 
 function readDepartmentDetailsDraft(): Record<string, unknown> {
   if (typeof window === "undefined") {
@@ -1548,6 +1626,8 @@ function normalizeDepartmentDraft(raw: Record<string, unknown>): Record<string, 
         qualifications: Array.isArray(entry?.qualifications)
           ? (entry.qualifications as string[]).filter((q): q is string => typeof q === "string")
           : [],
+        seatRole: parsePersonnelSeatRole(entry?.seatRole),
+        assignmentHistory: parsePersonnelAssignmentHistory(entry?.assignmentHistory),
       }))
     : legacySchedulerRecords;
   const schedulerByName = new Map(
@@ -1583,28 +1663,11 @@ function normalizeDepartmentDraft(raw: Record<string, unknown>): Record<string, 
       } satisfies DepartmentPersonnelRecord;
     })
     .filter((entry) => entry.name.length > 0);
-  const kellyRaw = d.kellyRotations;
-  const kellyRotations = Array.isArray(kellyRaw)
-    ? kellyRaw
-        .map((entry) => {
-          if (!entry || typeof entry !== "object") return null;
-          const repeatsEveryValue = Number((entry as { repeatsEveryValue?: unknown }).repeatsEveryValue);
-          const repeatsEveryUnitRaw = String((entry as { repeatsEveryUnit?: unknown }).repeatsEveryUnit ?? "Shifts");
-          const repeatsEveryUnit: KellyRotationUnit =
-            repeatsEveryUnitRaw === "Days" ? "Days" : "Shifts";
-          return {
-            personnel: String((entry as { personnel?: unknown }).personnel ?? ""),
-            repeatsEveryValue: Number.isFinite(repeatsEveryValue) && repeatsEveryValue > 0 ? repeatsEveryValue : 1,
-            repeatsEveryUnit,
-            startsOn: String((entry as { startsOn?: unknown }).startsOn ?? ""),
-          } satisfies KellyRotationEntry;
-        })
-        .filter((entry): entry is KellyRotationEntry => Boolean(entry))
-    : [];
   const schedulerEnabled =
     typeof d.schedulerEnabled === "boolean"
       ? d.schedulerEnabled
-      : schedulerPersonnelRecords.length > 0 || kellyRotations.length > 0;
+      : schedulerPersonnelRecords.length > 0 ||
+        (Array.isArray(d.kellyAssignments) && d.kellyAssignments.length > 0);
   const standardOvertimeSlot = Math.max(
     1,
     Math.floor(Number(d.standardOvertimeSlot ?? 24) || 24),
@@ -1618,7 +1681,6 @@ function normalizeDepartmentDraft(raw: Record<string, unknown>): Record<string, 
     additionalFields,
     standardOvertimeSlot,
     schedulerEnabled,
-    kellyRotations,
   };
 }
 
@@ -1919,11 +1981,28 @@ function inferResourceUnitTypeValue(
   if (normalizedUnitId.startsWith("rescue ") || normalizedUnitId.startsWith("r")) {
     preferred.push("RESCUE");
   }
-  if (normalizedUnitId.startsWith("medic ") || normalizedUnitId.startsWith("m")) {
+  if (
+    normalizedUnitId.startsWith("medic ") ||
+    normalizedUnitId.startsWith("m") ||
+    normalizedUnitId.startsWith("ambulance ") ||
+    normalizedUnitId.startsWith("amb ") ||
+    normalizedUnitId.includes("ambulance")
+  ) {
     preferred.push("ALS_AMB");
   }
-  if (normalizedUnitId.startsWith("chief ")) {
+  if (
+    normalizedUnitId.startsWith("chief ") ||
+    normalizedUnitId.includes("shift commander") ||
+    normalizedUnitId.includes("command")
+  ) {
     preferred.push("CHIEF_STAFF_COMMAND");
+  }
+  if (
+    normalizedUnitId.startsWith("tower ") ||
+    normalizedUnitId.includes("tower ladder") ||
+    normalizedUnitId.includes("ladder")
+  ) {
+    preferred.push("TRUCK");
   }
 
   const matchedPreferred = preferred.find((value) => optionValues.has(value));
@@ -2387,7 +2466,13 @@ function clearCachedDepartmentData(): void {
 
 function roleFromServer(role: string): UserRole {
   const normalized = role.trim().toLowerCase();
-  if (normalized === "superadmin" || normalized === "admin") return normalized;
+  if (
+    normalized === "superadmin" ||
+    normalized === "admin" ||
+    normalized === "subadmin"
+  ) {
+    return normalized;
+  }
   return "user";
 }
 
@@ -2548,6 +2633,7 @@ function normalizeIncidentSummary(candidate: unknown): IncidentCallSummary | nul
     nerisPrimaryIncidentType: String(source.nerisPrimaryIncidentType ?? "").trim() || undefined,
     priority: String(source.priority ?? "").trim() || "3",
     address: String(source.address ?? "").trim() || "Unknown",
+    occupancy: String(source.occupancy ?? "").trim(),
     stillDistrict: String(source.stillDistrict ?? "").trim() || "Unknown",
     assignedUnits: String(source.assignedUnits ?? "").trim(),
     reportedBy: String(source.reportedBy ?? "").trim() || undefined,
@@ -2689,6 +2775,22 @@ function readShellSidebarWidth(): number {
     MAX_SHELL_SIDEBAR_WIDTH,
     Math.max(MIN_SHELL_SIDEBAR_WIDTH, parsedWidth),
   );
+}
+
+const SHELL_SIDEBAR_HIDDEN_STORAGE_KEY = "fu.sidebarHidden";
+
+function readShellSidebarHidden(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  return window.localStorage.getItem(SHELL_SIDEBAR_HIDDEN_STORAGE_KEY) === "true";
+}
+
+function writeShellSidebarHidden(hidden: boolean): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  window.localStorage.setItem(SHELL_SIDEBAR_HIDDEN_STORAGE_KEY, hidden ? "true" : "false");
 }
 
 function writeShellSidebarWidth(width: number): void {
@@ -2999,13 +3101,29 @@ function appendNerisExportRecord(record: NerisExportRecord): void {
   writeNerisExportHistory(current);
 }
 
+/** ISO / raw lastUpdated → MM/DD/YY HH:MM:SS (24-hour). Leaves relative text alone. */
+function formatIncidentLastUpdated(value: string): string {
+  const raw = String(value || "").trim();
+  if (!raw || raw === "Just now" || /^\d+m ago$/i.test(raw)) return raw;
+  if (/^\d{1,2}\/\d{1,2}\/\d{2}\s+\d{1,2}:\d{2}:\d{2}$/.test(raw)) return raw;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const yy = String(date.getFullYear()).slice(-2);
+  return `${pad(date.getMonth() + 1)}/${pad(date.getDate())}/${yy} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function getIncidentInitialDispatchCode(call: IncidentCallSummary): string {
+  return String(call.initialDispatchCode || call.incidentType || "").trim();
+}
+
 function getCallFieldValue(
   call: IncidentCallSummary,
   fieldId: IncidentCallFieldId,
 ): string {
   switch (fieldId) {
     case "incidentType":
-      return call.incidentType;
+      return getIncidentInitialDispatchCode(call);
     case "priority":
       return call.priority;
     case "address":
@@ -3015,7 +3133,7 @@ function getCallFieldValue(
     case "status":
       return call.currentState;
     case "lastUpdated":
-      return call.lastUpdated;
+      return formatIncidentLastUpdated(call.lastUpdated);
     default:
       return "";
   }
@@ -3324,7 +3442,17 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const [sidebarWidth, setSidebarWidth] = useState<number>(() =>
     readShellSidebarWidth(),
   );
-  const [expandedMenuId, setExpandedMenuId] = useState<MainMenuId | null>(
+  const [sidebarHidden, setSidebarHidden] = useState<boolean>(() =>
+    readShellSidebarHidden(),
+  );
+  const toggleSidebarHidden = () => {
+    setSidebarHidden((previous) => {
+      writeShellSidebarHidden(!previous);
+      return !previous;
+    });
+  };
+  /** Which sidebar menu is open. `false` means the user closed it on purpose (do not re-open the active page's menu). */
+  const [expandedMenuId, setExpandedMenuId] = useState<MainMenuId | null | false>(
     "incidentsMapping",
   );
   const activeSidebarResize = useRef<{ startX: number; startWidth: number } | null>(
@@ -3341,13 +3469,54 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const permissionGrants = useMyPermissions();
+  const pageModuleSettings = moduleSettingsForPath(normalizePath(location.pathname));
+  useEmsIdleSignOut(normalizePath(location.pathname).startsWith("/reporting/ems"), onLogout);
+  const [leadsAnyGroup, setLeadsAnyGroup] = useState(false);
+  useEffect(() => {
+    if (isAdminOrHigher(session.role)) return;
+    let active = true;
+    getMyGroups()
+      .then((payload) => {
+        if (active) setLeadsAnyGroup(payload.groups.some((group) => group.mine.isLeader));
+      })
+      .catch(() => {
+        if (active) setLeadsAnyGroup(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [session.role, session.username]);
   const visibleMenus = useMemo(() => {
-    const menus = getVisibleMenus(session.role);
+    let menus = getVisibleMenus(session.role, permissionGrants);
     if (permissionGrants && permissionGrants["incidents.view"] === false) {
-      return menus.filter((menu) => menu.id !== "incidentsMapping");
+      menus = menus.filter((menu) => menu.id !== "incidentsMapping");
+    }
+    if (leadsAnyGroup && !isAdminOrHigher(session.role)) {
+      // Group leaders who are not admins get Admin Functions with only Manage Groups.
+      // The menu header points at Manage Groups because /admin-functions itself is admin-only.
+      const adminMenu = getMainMenuById("adminFunctions");
+      const groupsSubmenu = adminMenu?.submenus.find((submenu) => submenu.path === MANAGE_GROUPS_PATH);
+      const shownAdminMenu = menus.find((menu) => menu.id === "adminFunctions");
+      if (shownAdminMenu && groupsSubmenu && !shownAdminMenu.submenus.some((submenu) => submenu.path === MANAGE_GROUPS_PATH)) {
+        menus = menus.map((menu) =>
+          menu === shownAdminMenu ? { ...menu, submenus: [...menu.submenus, { ...groupsSubmenu, adminOnly: false }] } : menu,
+        );
+      } else if (adminMenu && groupsSubmenu && !shownAdminMenu) {
+        const leaderMenu: MainMenu = {
+          ...adminMenu,
+          path: MANAGE_GROUPS_PATH,
+          adminOnly: false,
+          submenus: [{ ...groupsSubmenu, adminOnly: false }],
+        };
+        const adminIndex = MAIN_MENUS.findIndex((menu) => menu.id === "adminFunctions");
+        const insertAt = menus.findIndex(
+          (menu) => MAIN_MENUS.findIndex((entry) => entry.id === menu.id) > adminIndex,
+        );
+        menus = insertAt === -1 ? [...menus, leaderMenu] : [...menus.slice(0, insertAt), leaderMenu, ...menus.slice(insertAt)];
+      }
     }
     return menus;
-  }, [permissionGrants, session.role]);
+  }, [leadsAnyGroup, permissionGrants, session.role]);
   const activeMenu = useMemo(
     () => getMainMenuByPath(location.pathname),
     [location.pathname],
@@ -3364,6 +3533,9 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
     if (path === "/settings/profile") {
       return { primary: "Settings", secondary: "Profile Management" };
     }
+    if (path === "/settings/notifications") {
+      return { primary: "Settings", secondary: "Notifications" };
+    }
     if (path === "/settings/display") {
       return { primary: "Settings", secondary: "Edit My Display" };
     }
@@ -3373,16 +3545,23 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
     if (path.startsWith("/incidents-mapping/incidents/")) {
       return {
         primary: "Incidents / Mapping",
-        secondary: decodeURIComponent(path.replace("/incidents-mapping/incidents/", "")),
+        secondary: "Incidents",
+        secondaryPath: "/incidents-mapping/incidents",
+        tertiary: "Incident Detail",
       };
     }
     if (!activeMenu) {
-      return { primary: "Dashboard", secondary: null };
+      return { primary: "Dashboard", secondary: null, secondaryPath: null, tertiary: null };
     }
     if (!activeSubmenu) {
-      return { primary: activeMenu.title, secondary: null };
+      return { primary: activeMenu.title, secondary: null, secondaryPath: null, tertiary: null };
     }
-    return { primary: activeMenu.title, secondary: activeSubmenu.label };
+    return {
+      primary: activeMenu.title,
+      secondary: activeSubmenu.label,
+      secondaryPath: null,
+      tertiary: null,
+    };
   }, [activeMenu, activeSubmenu, location.pathname]);
 
   const handleNavClick = () => {
@@ -3390,7 +3569,20 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
     setSettingsOpen(false);
   };
 
-  const expandedMenuForRender = expandedMenuId ?? activeMenu?.id;
+  const expandedMenuForRender = expandedMenuId === false ? null : (expandedMenuId ?? activeMenu?.id);
+
+  const revealActiveMenu = () => {
+    if (!activeMenu) return;
+    setExpandedMenuId(activeMenu.id);
+    if (window.matchMedia("(max-width: 1024px)").matches) {
+      setMobileNavOpen(true);
+      return;
+    }
+    if (sidebarHidden) {
+      setSidebarHidden(false);
+      writeShellSidebarHidden(false);
+    }
+  };
 
   const handleLogout = () => {
     onLogout();
@@ -3466,7 +3658,11 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   } as CSSProperties;
 
   return (
-    <div className="shell-layout" style={shellLayoutStyle}>
+    <AccessEditProvider>
+    <div
+      className={`shell-layout${sidebarHidden ? " sidebar-hidden" : ""}`}
+      style={shellLayoutStyle}
+    >
       {mobileNavOpen ? (
         <button
           type="button"
@@ -3498,14 +3694,14 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
         <nav className="nav-groups">
           {visibleMenus.map((menu) => {
             const Icon = menu.icon;
+            const menuRootPath = getMainMenuById(menu.id)?.path ?? menu.path;
             const isMenuRoute =
-              location.pathname === menu.path ||
-              location.pathname.startsWith(`${menu.path}/`);
+              location.pathname === menuRootPath ||
+              location.pathname.startsWith(`${menuRootPath}/`);
             const visibleSubmenus = menu.submenus.filter(
               (submenu) =>
-                (isAdminOrHigher(session.role) || !submenu.adminOnly) &&
                 !(
-                  session.role === "user" &&
+                  !isAdminOrHigher(session.role) &&
                   !schedulerEnabled &&
                   submenu.path === "/personnel/schedule"
                 ),
@@ -3535,15 +3731,22 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                     <span>{menu.title}</span>
                   </NavLink>
 
+                  <ModuleSettingsGear
+                    modules={moduleSettingsForMenu(menuRootPath)}
+                    title={`${menu.title} settings`}
+                    className="module-toggle nav-module-settings"
+                  />
+
                   {hasSubmenus ? (
                     <button
                       type="button"
                       className={`module-toggle ${isExpanded ? "expanded" : ""}`}
                       aria-label={`Toggle ${menu.title} submenu`}
                       onClick={() =>
-                        setExpandedMenuId((previous) =>
-                          previous === menu.id ? null : menu.id,
-                        )
+                        setExpandedMenuId((previous) => {
+                          const showing = previous === false ? null : (previous ?? activeMenu?.id);
+                          return showing === menu.id ? false : menu.id;
+                        })
                       }
                     >
                       <ChevronDown size={16} />
@@ -3585,7 +3788,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                           </span>
                         );
                       }
-                      return (
+                      const link = (
                         <NavLink
                           key={submenu.path}
                           to={submenu.path}
@@ -3599,6 +3802,13 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                         >
                           {submenu.label}
                         </NavLink>
+                      );
+                      return submenu.accessKey ? (
+                        <AccessGate key={submenu.path} permission={submenu.accessKey} label={`${submenu.label} page`}>
+                          {link}
+                        </AccessGate>
+                      ) : (
+                        link
                       );
                     })}
                   </div>
@@ -3629,23 +3839,57 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
               <Menu size={18} />
             </button>
 
+            <button
+              type="button"
+              className="icon-button sidebar-hide-toggle"
+              aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"}
+              aria-pressed={sidebarHidden}
+              title={sidebarHidden ? "Show sidebar" : "Hide sidebar"}
+              onClick={toggleSidebarHidden}
+            >
+              {sidebarHidden ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            </button>
+
             <div className="breadcrumb">
-              <span>{breadcrumb.primary}</span>
+              {activeMenu && breadcrumb.primary === activeMenu.title ? (
+                <button
+                  type="button"
+                  className="breadcrumb-link"
+                  title={`Show the ${activeMenu.title} menu`}
+                  onClick={revealActiveMenu}
+                >
+                  {breadcrumb.primary}
+                </button>
+              ) : (
+                <span>{breadcrumb.primary}</span>
+              )}
               {breadcrumb.secondary ? (
                 <>
-                  <ChevronRight size={14} />
-                  <span className="breadcrumb-secondary">{breadcrumb.secondary}</span>
+                  <ChevronRight size={20} />
+                  {breadcrumb.secondaryPath ? (
+                    <NavLink className="breadcrumb-link breadcrumb-secondary" to={breadcrumb.secondaryPath}>
+                      {breadcrumb.secondary}
+                    </NavLink>
+                  ) : (
+                    <span className="breadcrumb-secondary">{breadcrumb.secondary}</span>
+                  )}
+                </>
+              ) : null}
+              {breadcrumb.tertiary ? (
+                <>
+                  <ChevronRight size={20} />
+                  <span className="breadcrumb-secondary">{breadcrumb.tertiary}</span>
                 </>
               ) : null}
             </div>
+            {pageModuleSettings ? (
+              <ModuleSettingsGear modules={[pageModuleSettings]} title={`${pageModuleSettings.title} settings`} />
+            ) : null}
           </div>
 
           <div className="topbar-right">
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Alerts"
-              onClick={() => {
+            <NotificationBell
+              onOpenDashboardAlerts={() => {
                 if (normalizePath(location.pathname) === "/dashboard") {
                   document.getElementById("dashboard-alerts")?.scrollIntoView({
                     behavior: "smooth",
@@ -3655,9 +3899,9 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                 }
                 navigate("/dashboard", { state: { focusAlerts: true } });
               }}
-            >
-              <Bell size={16} />
-            </button>
+            />
+
+            <EditAccessToggle />
 
             <span className={`role-badge role-${session.role}`}>
               {isSuperadmin(session.role)
@@ -3693,6 +3937,14 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                     <span>Profile Management</span>
                   </NavLink>
                   <NavLink
+                    to="/settings/notifications"
+                    className="settings-dropdown-item"
+                    onClick={() => setSettingsOpen(false)}
+                  >
+                    <Bell size={15} />
+                    <span>Notifications</span>
+                  </NavLink>
+                  <NavLink
                     to="/settings/display"
                     className="settings-dropdown-item"
                     onClick={() => setSettingsOpen(false)}
@@ -3715,10 +3967,14 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
         </header>
 
         <main className="page-content">
+          {activeSubmenu?.accessKey && normalizePath(location.pathname) === activeSubmenu.path ? (
+            <AccessPageBar view={activeSubmenu.accessKey} edit={activeSubmenu.editKey} />
+          ) : null}
           <Outlet />
         </main>
       </div>
     </div>
+    </AccessEditProvider>
   );
 }
 
@@ -3727,6 +3983,7 @@ function MenuDisplayCards({
   role,
   submenuVisibility,
 }: MenuDisplayCardsProps) {
+  const permissionGrants = useMyPermissions();
   const schedulerEnabled = readSchedulerEnabledFromDraft();
   const [editorOpen, setEditorOpen] = useState(false);
   const [displayConfig, setDisplayConfig] = useState<DisplayCardConfig>(() =>
@@ -3743,11 +4000,11 @@ function MenuDisplayCards({
     () =>
       menu.submenus.filter(
         (submenu) =>
-          (isAdminOrHigher(role) || !submenu.adminOnly) &&
+          canOpenSubmenu(submenu, menu, role, permissionGrants) &&
           submenuVisibility[submenu.path] !== false &&
-          !(role === "user" && !schedulerEnabled && submenu.path === "/personnel/schedule"),
+          !(!isAdminOrHigher(role) && !schedulerEnabled && submenu.path === "/personnel/schedule"),
       ),
-    [menu, role, schedulerEnabled, submenuVisibility],
+    [menu, permissionGrants, role, schedulerEnabled, submenuVisibility],
   );
   const defaultPathSet = useMemo(
     () => new Set<string>(defaultCards.map((submenu) => submenu.path)),
@@ -3755,12 +4012,12 @@ function MenuDisplayCards({
   );
   const selectableOptions = useMemo(
     () =>
-      getDisplayCardOptions(role).filter(
+      getDisplayCardOptions(role, permissionGrants).filter(
         (option) =>
           submenuVisibility[option.path] !== false &&
-          !(role === "user" && !schedulerEnabled && option.path === "/personnel/schedule"),
+          !(!isAdminOrHigher(role) && !schedulerEnabled && option.path === "/personnel/schedule"),
       ),
-    [role, schedulerEnabled, submenuVisibility],
+    [permissionGrants, role, schedulerEnabled, submenuVisibility],
   );
   const selectableMap = useMemo(
     () =>
@@ -3950,37 +4207,6 @@ function MenuDisplayCards({
   );
 }
 
-const DASHBOARD_WIDGET_OPTIONS = [
-  { id: "active-calls", label: "Active Calls" },
-  { id: "units-available", label: "Units Available" },
-  { id: "pending-reports", label: "Pending Reports" },
-  { id: "unread-messages", label: "Unread Messages" },
-  { id: "priority-shortcuts", label: "Priority Shortcuts" },
-  { id: "live-alerts", label: "Live Alerts" },
-] as const;
-
-type DashboardWidgetId = (typeof DASHBOARD_WIDGET_OPTIONS)[number]["id"];
-
-const DASHBOARD_WIDGET_IDS = new Set<string>(DASHBOARD_WIDGET_OPTIONS.map((item) => item.id));
-const DASHBOARD_HIDDEN_WIDGETS_KEY = "fire-ultimate-dashboard-hidden-widgets";
-
-function readHiddenDashboardWidgets(): DashboardWidgetId[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(DASHBOARD_HIDDEN_WIDGETS_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((id): id is DashboardWidgetId => typeof id === "string" && DASHBOARD_WIDGET_IDS.has(id));
-  } catch {
-    return [];
-  }
-}
-
-function writeHiddenDashboardWidgets(hidden: DashboardWidgetId[]): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(DASHBOARD_HIDDEN_WIDGETS_KEY, JSON.stringify(hidden));
-}
-
 function formatAlertDate(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
   return match ? `${match[2]}-${match[3]}-${match[1].slice(2)}` : value;
@@ -4031,17 +4257,6 @@ function DashboardAttentionAlerts({ anchorId }: { anchorId?: string }) {
 function DashboardPage({ role, submenuVisibility }: DashboardPageProps) {
   const location = useLocation();
   const dashboardMenu = getMainMenuById("dashboard");
-  const [widgetEditorOpen, setWidgetEditorOpen] = useState(false);
-  const [hiddenWidgets, setHiddenWidgets] = useState<DashboardWidgetId[]>(() =>
-    readHiddenDashboardWidgets(),
-  );
-  const hiddenWidgetSet = useMemo(() => new Set(hiddenWidgets), [hiddenWidgets]);
-  const visibleDashboardStats = DASHBOARD_STATS.filter((stat) => {
-    const match = DASHBOARD_WIDGET_OPTIONS.find((item) => item.label === stat.label);
-    return !match || !hiddenWidgetSet.has(match.id);
-  });
-  const showPriorityShortcuts = !hiddenWidgetSet.has("priority-shortcuts");
-  const showLiveAlerts = !hiddenWidgetSet.has("live-alerts");
 
   useEffect(() => {
     const state = location.state as { focusAlerts?: boolean } | null;
@@ -4052,140 +4267,15 @@ function DashboardPage({ role, submenuVisibility }: DashboardPageProps) {
     });
   }, [location.state]);
 
-  const toggleDashboardWidget = (id: DashboardWidgetId) => {
-    setHiddenWidgets((previous) => {
-      const next = previous.includes(id)
-        ? previous.filter((item) => item !== id)
-        : [...previous, id];
-      writeHiddenDashboardWidgets(next);
-      return next;
-    });
-  };
-
   return (
-    <section className="page-section neris-report-page">
-      <header className="page-header">
-        <div>
-          <h1>Dashboard</h1>
-          <p>
-            Current status across call activity, readiness, and high-priority
-            updates.
-          </p>
-        </div>
-        <div className="header-actions">
-          <div className="edit-display-wrap">
-            <button
-              type="button"
-              className="edit-display-link"
-              onClick={() => setWidgetEditorOpen((previous) => !previous)}
-            >
-              Edit display
-            </button>
-            {widgetEditorOpen ? (
-              <div className="edit-display-dropdown">
-                <p>Choose which dashboard boxes to show.</p>
-                <ul>
-                  {DASHBOARD_WIDGET_OPTIONS.map((widget) => (
-                    <li key={widget.id}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={!hiddenWidgetSet.has(widget.id)}
-                          onChange={() => toggleDashboardWidget(widget.id)}
-                        />
-                        <span>{widget.label}</span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-                <small>
-                  Active Calls, Units Available, Pending Reports, Unread Messages, and Live
-                  Alerts use sample numbers. They are not connected to live incidents yet.
-                  This choice stays on this computer.
-                </small>
-              </div>
-            ) : null}
-          </div>
-          <NavLink className="secondary-button button-link" to="/calendar/events">
-            Open Calendar
-          </NavLink>
-          <NavLink className="primary-button button-link" to="/incidents-mapping/incidents">
-            Open Incidents
-          </NavLink>
-        </div>
-      </header>
-
-      {visibleDashboardStats.length > 0 ? (
-        <section className="stat-grid">
-          {visibleDashboardStats.map((stat) => (
-            <article key={stat.label} className="stat-card">
-              <p>{stat.label}</p>
-              <strong>{stat.value}</strong>
-              <span className={toToneClass(stat.tone)}>{stat.detail}</span>
-            </article>
-          ))}
-        </section>
-      ) : null}
-
-      {showPriorityShortcuts || showLiveAlerts ? (
-      <section className="panel-grid two-column">
-        {showPriorityShortcuts ? (
-        <article className="panel">
-          <div className="panel-header">
-            <h2>Priority Shortcuts</h2>
-            <span className="panel-caption">
-              {isAdminOrHigher(role)
-                ? "Admin-level links included"
-                : "Admin-only links will route to access denied"}
-            </span>
-          </div>
-          <ul className="dashboard-shortcut-list">
-            {DASHBOARD_PRIORITY_LINKS.map((link) => (
-              <li key={link.path}>
-                <div>
-                  <strong>{link.label}</strong>
-                  <p>{link.description}</p>
-                </div>
-                <NavLink className="secondary-button button-link compact" to={link.path}>
-                  Open
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </article>
-        ) : null}
-
-        {showLiveAlerts ? (
-        <article className="panel" id="dashboard-alerts">
-          <div className="panel-header">
-            <h2>Live Alerts</h2>
-            <span className="panel-caption">Most recent operational notices</span>
-          </div>
-          <ul className="timeline-list">
-            {DASHBOARD_ALERTS.map((alert) => (
-              <li key={`${alert.title}-${alert.time}`}>
-                <div>
-                  <strong>{alert.title}</strong>
-                  <p>{alert.detail}</p>
-                </div>
-                <span className={toToneClass(alert.tone)}>{alert.time}</span>
-              </li>
-            ))}
-          </ul>
-        </article>
-        ) : null}
-      </section>
-      ) : null}
-
-      <DashboardAttentionAlerts anchorId={showLiveAlerts ? undefined : "dashboard-alerts"} />
-      {dashboardMenu ? (
-        <MenuDisplayCards
-          menu={dashboardMenu}
-          role={role}
-          submenuVisibility={submenuVisibility}
-        />
-      ) : null}
-    </section>
+    <ModuleDashboardPage
+      alerts={<DashboardAttentionAlerts anchorId="dashboard-alerts" />}
+      footer={
+        dashboardMenu ? (
+          <MenuDisplayCards menu={dashboardMenu} role={role} submenuVisibility={submenuVisibility} />
+        ) : null
+      }
+    />
   );
 }
 
@@ -4199,24 +4289,8 @@ function IncidentsListPage({
   const navigate = useNavigate();
   const permissionGrants = useMyPermissions();
   const canCreateIncident = permissionGrants?.["incidents.create"] === true;
-  const [isFieldEditorOpen, setIsFieldEditorOpen] = useState(false);
-  const [fieldEditorError, setFieldEditorError] = useState("");
-  const [dragFieldId, setDragFieldId] = useState<IncidentCallFieldId | null>(null);
-  const [fieldEditorOrderDraft, setFieldEditorOrderDraft] = useState<IncidentCallFieldId[]>([]);
-  const [fieldEditorVisibilityDraft, setFieldEditorVisibilityDraft] = useState<
-    Record<IncidentCallFieldId, boolean>
-  >(
-    () =>
-      Object.fromEntries(
-        INCIDENT_CALL_FIELD_OPTIONS.map((field) => [field.id, true]),
-      ) as Record<IncidentCallFieldId, boolean>,
-  );
-  const [callFieldWidths, setCallFieldWidths] = useState<Record<IncidentCallFieldId, number>>(
-    () => ({
-      ...DEFAULT_CALL_FIELD_WIDTHS,
-      ...(incidentDisplaySettings.callFieldWidths ?? {}),
-    }),
-  );
+  const [listSearch, setListSearch] = useState("");
+  const [listFilter, setListFilter] = useState<IncidentListFilterId>("all");
   const [isCreateIncidentModalOpen, setIsCreateIncidentModalOpen] = useState(false);
   const incidentsSetup = useMemo(() => readIncidentsSetupConfigFromDraft(), []);
   const apparatusOptions = useMemo(() => readApparatusOptionsFromDraft(), []);
@@ -4230,6 +4304,7 @@ function IncidentsListPage({
     reportedBy: "",
     assignedUnits: [],
     address: "",
+    occupancy: "",
     callbackNumber: "",
     dispatchNotes: "",
     incidentOnsetDate: getDefaultIncidentOnsetDate(),
@@ -4242,58 +4317,9 @@ function IncidentsListPage({
     (fieldKey: IncidentSetupRequiredFieldKey) => incidentsSetup.visibleFields[fieldKey] !== false,
     [incidentsSetup.visibleFields],
   );
-  const activeResizeField = useRef<{
-    fieldId: IncidentCallFieldId;
-    startX: number;
-    startWidth: number;
-  } | null>(null);
-  const callFieldWidthsRef = useRef(callFieldWidths);
-  const incidentDisplaySettingsRef = useRef(incidentDisplaySettings);
-  const onSaveIncidentDisplaySettingsRef = useRef(onSaveIncidentDisplaySettings);
-
-  const canSeeUnmappedIncidentStats = isSuperadmin(role);
-  const visibleStats = canSeeUnmappedIncidentStats
-    ? INCIDENT_QUEUE_STATS.filter(
-        (stat) => !incidentDisplaySettings.hiddenStatIds.includes(stat.id),
-      )
-    : [];
-  const visibleCallFieldOrder = dedupeCallFieldOrder(
-    incidentDisplaySettings.callFieldOrder.filter((fieldId) =>
-      VALID_CALL_FIELD_IDS.has(fieldId) &&
-      (INCIDENT_CALL_FIELD_TO_SETUP_FIELD[fieldId]
-        ? isIncidentFieldVisible(INCIDENT_CALL_FIELD_TO_SETUP_FIELD[fieldId]!)
-        : true),
-    ),
-  );
-  const defaultVisibleCallFieldOrder = dedupeCallFieldOrder(
-    DEFAULT_INCIDENT_CALL_FIELD_ORDER.filter((fieldId) =>
-      INCIDENT_CALL_FIELD_TO_SETUP_FIELD[fieldId]
-        ? isIncidentFieldVisible(INCIDENT_CALL_FIELD_TO_SETUP_FIELD[fieldId]!)
-        : true,
-    ),
-  );
-  const callFieldOrder =
-    visibleCallFieldOrder.length > 0 ? visibleCallFieldOrder : defaultVisibleCallFieldOrder;
-  const fieldLabelById = useMemo(
-    () =>
-      Object.fromEntries(
-        INCIDENT_CALL_FIELD_OPTIONS.map((field) => [field.id, field.label]),
-      ) as Record<IncidentCallFieldId, string>,
-    [],
-  );
-  const allConfigurableCallFields = useMemo(
-    () => INCIDENT_CALL_FIELD_OPTIONS.map((field) => field.id),
-    [],
-  );
-
-  const getCompleteCallFieldOrder = useCallback(
-    (sourceOrder: IncidentCallFieldId[]): IncidentCallFieldId[] => {
-      const deduped = dedupeCallFieldOrder(sourceOrder.filter((fieldId) => VALID_CALL_FIELD_IDS.has(fieldId)));
-      const missing = allConfigurableCallFields.filter((fieldId) => !deduped.includes(fieldId));
-      return [...deduped, ...missing];
-    },
-    [allConfigurableCallFields],
-  );
+  // Kept for parent props / future department defaults; ModuleTable stores layout locally like EMS.
+  void incidentDisplaySettings;
+  void onSaveIncidentDisplaySettings;
 
   const openCallDetail = (callNumber: string) => {
     navigate(`/incidents-mapping/incidents/${encodeURIComponent(callNumber)}`);
@@ -4302,6 +4328,26 @@ function IncidentsListPage({
     () => incidentCalls.filter((entry) => !isIncidentHiddenFromQueue(entry)),
     [incidentCalls],
   );
+  const filteredCalls = useMemo(() => {
+    const term = listSearch.trim().toLowerCase();
+    return queueCalls.filter((call) => {
+      if (listFilter !== "all" && call.currentState !== listFilter) return false;
+      if (!term) return true;
+      const haystack = [
+        getIncidentDisplayNumber(call),
+        call.dispatchNumber,
+        getIncidentInitialDispatchCode(call),
+        call.address,
+        call.assignedUnits,
+        call.priority,
+        call.currentState,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(term);
+    });
+  }, [queueCalls, listSearch, listFilter]);
+
   const resetCreateIncidentDraft = () => {
     setCreateIncidentDraft({
       incident_internal_id: "",
@@ -4313,6 +4359,7 @@ function IncidentsListPage({
       reportedBy: "",
       assignedUnits: [],
       address: "",
+      occupancy: "",
       callbackNumber: "",
       dispatchNotes: "",
       incidentOnsetDate: getDefaultIncidentOnsetDate(),
@@ -4423,7 +4470,6 @@ function IncidentsListPage({
       setCreateIncidentError("Incident onset date must be YYYY-MM-DD.");
       return;
     }
-    // Time is normalized in handleCreateIncidentCall via parseTimeInput24h (e.g. 161654 → 16:16:54)
     try {
       const nextIncident = await onCreateIncidentCall(createIncidentDraft);
       setIsCreateIncidentModalOpen(false);
@@ -4435,146 +4481,84 @@ function IncidentsListPage({
     }
   };
 
-  useEffect(() => {
-    callFieldWidthsRef.current = callFieldWidths;
-  }, [callFieldWidths]);
+  const incidentColumns: ModuleTableColumn<IncidentCallSummary>[] = [
+    {
+      id: "number",
+      label: "Call #",
+      width: 130,
+      value: (row) => getIncidentDisplayNumber(row),
+      render: (row) => <strong className="call-number-text">{getIncidentDisplayNumber(row)}</strong>,
+    },
+    {
+      id: "incidentType",
+      label: "Initial Dispatch Code",
+      filterType: "select",
+      width: 180,
+      value: (row) => getCallFieldValue(row, "incidentType"),
+      render: (row) => getCallFieldValue(row, "incidentType") || "—",
+    },
+    {
+      id: "priority",
+      label: "Priority",
+      filterType: "select",
+      width: 110,
+      value: (row) => getCallFieldValue(row, "priority"),
+      render: (row) => getCallFieldValue(row, "priority") || "—",
+    },
+    {
+      id: "address",
+      label: "Address",
+      width: 280,
+      value: (row) => getCallFieldValue(row, "address"),
+      render: (row) => getCallFieldValue(row, "address") || "—",
+    },
+    {
+      id: "assignedUnits",
+      label: "Assigned Units",
+      width: 180,
+      value: (row) => getCallFieldValue(row, "assignedUnits"),
+      render: (row) => getCallFieldValue(row, "assignedUnits") || "—",
+    },
+    {
+      id: "status",
+      label: "Status",
+      filterType: "select",
+      width: 120,
+      value: (row) => getCallFieldValue(row, "status"),
+      render: (row) => getCallFieldValue(row, "status") || "—",
+    },
+    {
+      id: "lastUpdated",
+      label: "Last Updated",
+      filterType: "none",
+      width: 160,
+      value: (row) => row.lastUpdated || "",
+      render: (row) => getCallFieldValue(row, "lastUpdated") || "—",
+    },
+  ];
 
-  useEffect(() => {
-    incidentDisplaySettingsRef.current = incidentDisplaySettings;
-  }, [incidentDisplaySettings]);
-
-  useEffect(() => {
-    onSaveIncidentDisplaySettingsRef.current = onSaveIncidentDisplaySettings;
-  }, [onSaveIncidentDisplaySettings]);
-
-  useEffect(() => {
-    const handlePointerMove = (event: PointerEvent) => {
-      const activeResize = activeResizeField.current;
-      if (!activeResize) {
-        return;
-      }
-
-      const delta = event.clientX - activeResize.startX;
-      const nextWidth = Math.min(
-        MAX_CALL_FIELD_WIDTH,
-        Math.max(MIN_CALL_FIELD_WIDTH, activeResize.startWidth + delta),
-      );
-
-      setCallFieldWidths((previous) => {
-        if (previous[activeResize.fieldId] === nextWidth) {
-          return previous;
-        }
-        return {
-          ...previous,
-          [activeResize.fieldId]: nextWidth,
-        };
-      });
-    };
-
-    const stopResize = () => {
-      if (!activeResizeField.current) {
-        return;
-      }
-      activeResizeField.current = null;
-      document.body.classList.remove("resizing-dispatch-columns");
-      onSaveIncidentDisplaySettingsRef.current({
-        ...incidentDisplaySettingsRef.current,
-        callFieldWidths: { ...callFieldWidthsRef.current },
-      });
-    };
-
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", stopResize);
-    return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", stopResize);
-      document.body.classList.remove("resizing-dispatch-columns");
-    };
-  }, []);
-
-  const openFieldEditor = () => {
-    const visibleSet = new Set(
-      incidentDisplaySettings.callFieldOrder.filter((fieldId) => VALID_CALL_FIELD_IDS.has(fieldId)),
-    );
-    setFieldEditorOrderDraft(getCompleteCallFieldOrder(incidentDisplaySettings.callFieldOrder));
-    setFieldEditorVisibilityDraft(
-      Object.fromEntries(
-        allConfigurableCallFields.map((fieldId) => [fieldId, visibleSet.has(fieldId)]),
-      ) as Record<IncidentCallFieldId, boolean>,
-    );
-    setFieldEditorError("");
-    setIsFieldEditorOpen(true);
-  };
-
-  const handleFieldDrop = (targetFieldId: IncidentCallFieldId) => {
-    if (!dragFieldId || dragFieldId === targetFieldId) {
-      return;
-    }
-    setFieldEditorOrderDraft((previous) => {
-      const fromIndex = previous.indexOf(dragFieldId);
-      const toIndex = previous.indexOf(targetFieldId);
-      if (fromIndex < 0 || toIndex < 0) {
-        return previous;
-      }
-      const nextOrder = [...previous];
-      nextOrder.splice(fromIndex, 1);
-      nextOrder.splice(toIndex, 0, dragFieldId);
-      return nextOrder;
-    });
-    setDragFieldId(null);
-  };
-
-  const toggleFieldVisibilityFromEditor = (fieldId: IncidentCallFieldId) => {
-    setFieldEditorVisibilityDraft((previous) => ({
-      ...previous,
-      [fieldId]: !previous[fieldId],
-    }));
-  };
-
-  const applyFieldEditor = () => {
-    const visibleOrder = fieldEditorOrderDraft.filter(
-      (fieldId) => fieldEditorVisibilityDraft[fieldId],
-    );
-    if (!visibleOrder.length) {
-      setFieldEditorError("At least one column must remain visible.");
-      return;
-    }
-    onSaveIncidentDisplaySettings({
-      ...incidentDisplaySettings,
-      callFieldOrder: visibleOrder,
-      callFieldWidths: { ...callFieldWidths },
-    });
-    setDragFieldId(null);
-    setIsFieldEditorOpen(false);
-    setFieldEditorError("");
-  };
-
-  const startFieldResize = (
-    fieldId: IncidentCallFieldId,
-    event: ReactPointerEvent<HTMLSpanElement>,
-  ) => {
-    event.preventDefault();
-    event.stopPropagation();
-    activeResizeField.current = {
-      fieldId,
-      startX: event.clientX,
-      startWidth: callFieldWidths[fieldId] ?? DEFAULT_CALL_FIELD_WIDTHS[fieldId],
-    };
-    document.body.classList.add("resizing-dispatch-columns");
-  };
-
-  const dispatchGridStyle = {
-    "--dispatch-grid-columns": callFieldOrder
-      .map((fieldId) => {
-        const width = callFieldWidths[fieldId] ?? DEFAULT_CALL_FIELD_WIDTHS[fieldId];
-        const clampedWidth = Math.min(
-          MAX_CALL_FIELD_WIDTH,
-          Math.max(MIN_CALL_FIELD_WIDTH, width),
-        );
-        return `${clampedWidth}px`;
-      })
-      .join(" "),
-  } as CSSProperties;
+  const incidentToolbar = (
+    <>
+      <input
+        type="search"
+        className="maintenance-search"
+        value={listSearch}
+        placeholder="Search call #, code, address, unit"
+        aria-label="Search incidents"
+        onChange={(event) => setListSearch(event.target.value)}
+      />
+      {INCIDENT_LIST_STATUS_FILTERS.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          className={`secondary-button compact-button ${listFilter === entry.id ? "department-toggle-active" : ""}`}
+          onClick={() => setListFilter(entry.id)}
+        >
+          {entry.label}
+        </button>
+      ))}
+    </>
+  );
 
   return (
     <section className="page-section">
@@ -4603,199 +4587,31 @@ function IncidentsListPage({
         </div>
       </header>
 
-      {canSeeUnmappedIncidentStats ? (
-        visibleStats.length > 0 ? (
-          <section className="stat-grid">
-            {visibleStats.map((stat) => (
-              <article key={stat.id} className="stat-card stat-card-unmapped-warning">
-                <p>{stat.label}</p>
-                <strong>{stat.value}</strong>
-                <span className={toToneClass(stat.tone)}>{stat.detail}</span>
-              </article>
-            ))}
-          </section>
-        ) : (
-          <section className="panel-grid">
-            <article className="panel">
-              <p className="panel-description">
-                All incident stat cards are currently hidden by customization.
-              </p>
-            </article>
-          </section>
-        )
-      ) : null}
-
       <section className="panel-grid">
         <article className="panel">
           <div className="panel-header">
             <h2>Incidents</h2>
-            <button
-              type="button"
-              className="secondary-button compact-button"
-              onClick={openFieldEditor}
-            >
-              <Settings size={15} style={{ marginRight: "0.35rem" }} />
-              Configure Table
-            </button>
           </div>
-          <div className="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Call #</th>
-                  <th>
-                    <div
-                      className="dispatch-grid-line dispatch-grid-header"
-                      style={dispatchGridStyle}
-                    >
-                      {callFieldOrder.map((fieldId, index) => (
-                        <span
-                          key={`header-${fieldId}`}
-                          className={`dispatch-field dispatch-field-${fieldId} dispatch-header-field`}
-                        >
-                          <span className="dispatch-header-label">{fieldLabelById[fieldId]}</span>
-                          {index < callFieldOrder.length - 1 ? (
-                            <span
-                              className="dispatch-column-resizer"
-                              role="separator"
-                              aria-label={`Resize ${fieldLabelById[fieldId]} column`}
-                              aria-orientation="vertical"
-                              onPointerDown={(event) => startFieldResize(fieldId, event)}
-                              title={`Drag to resize ${fieldLabelById[fieldId]}`}
-                            >
-                              |
-                            </span>
-                          ) : null}
-                        </span>
-                      ))}
-                    </div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {queueCalls.map((call) => (
-                  <tr
-                    key={call.callNumber}
-                    className="clickable-row"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => openCallDetail(call.callNumber)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        openCallDetail(call.callNumber);
-                      }
-                    }}
-                  >
-                    <td>
-                      <strong className="call-number-text">
-                        {getIncidentDisplayNumber(call)}
-                      </strong>
-                    </td>
-                    <td>
-                      <div className="dispatch-info-cell">
-                        <div className="dispatch-grid-line" style={dispatchGridStyle}>
-                          {callFieldOrder.map((fieldId) => (
-                            <span
-                              key={`${call.callNumber}-${fieldId}`}
-                              className={`dispatch-field dispatch-field-${fieldId}`}
-                            >
-                              {getCallFieldValue(call, fieldId)}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {queueCalls.length === 0 ? (
-                  <tr>
-                    <td colSpan={2}>
-                      <div className="empty-message">
-                        No incidents yet.
-                        {canCreateIncident ? " Click Create Incident to start a live record." : ""}
-                      </div>
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
+          <ModuleTable
+            tableId="incidents-queue"
+            toolbarStart={incidentToolbar}
+            columns={incidentColumns}
+            rows={filteredCalls}
+            rowKey={(row) => row.callNumber}
+            onRowClick={(row) => openCallDetail(row.callNumber)}
+            emptyText={
+              queueCalls.length === 0
+                ? `No incidents yet.${canCreateIncident ? " Click Create Incident to start a live record." : ""}`
+                : "No incidents match this search."
+            }
+            defaultSort={{ id: "lastUpdated", direction: "desc" }}
+          />
           <p className="panel-description">
             Future API integration will update these calls and notes in real-time as
             dispatch centers enter new information.
           </p>
         </article>
       </section>
-      {isFieldEditorOpen ? (
-        <div className="department-editor-backdrop" role="dialog" aria-modal="true">
-          <article className="panel department-editor-modal">
-            <div className="panel-header">
-              <h2>Configure Table</h2>
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={() => {
-                  setIsFieldEditorOpen(false);
-                  setDragFieldId(null);
-                  setFieldEditorError("");
-                }}
-              >
-                Close
-              </button>
-            </div>
-            <p className="field-hint">Select columns to appear in the table and drag to reorder.</p>
-            <div className="field-editor-panel">
-              <ul className="drag-order-list">
-                {fieldEditorOrderDraft.map((fieldId) => (
-                  <li
-                    key={`configure-order-${fieldId}`}
-                    draggable
-                    onDragStart={() => setDragFieldId(fieldId)}
-                    onDragEnd={() => setDragFieldId(null)}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={() => handleFieldDrop(fieldId)}
-                  >
-                    <div className="drag-order-row" style={{ gap: "0.5rem" }}>
-                      <span className="drag-handle" aria-hidden="true">
-                        <span />
-                        <span />
-                        <span />
-                      </span>
-                      <span style={{ flex: 1 }}>{fieldLabelById[fieldId]}</span>
-                      <label className="field-hint" style={{ display: "inline-flex", gap: "0.35rem", alignItems: "center" }}>
-                        <span>{fieldEditorVisibilityDraft[fieldId] ? "On" : "Off"}</span>
-                        <input
-                          type="checkbox"
-                          checked={fieldEditorVisibilityDraft[fieldId]}
-                          onChange={() => toggleFieldVisibilityFromEditor(fieldId)}
-                        />
-                      </label>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {fieldEditorError ? <p className="auth-error">{fieldEditorError}</p> : null}
-            <div className="header-actions">
-              <button
-                type="button"
-                className="secondary-button compact-button"
-                onClick={() => {
-                  setIsFieldEditorOpen(false);
-                  setDragFieldId(null);
-                  setFieldEditorError("");
-                }}
-              >
-                Cancel
-              </button>
-              <button type="button" className="primary-button compact-button" onClick={applyFieldEditor}>
-                Apply
-              </button>
-            </div>
-          </article>
-        </div>
-      ) : null}
       {isCreateIncidentModalOpen ? (
         <div className="department-editor-backdrop" role="dialog" aria-modal="true">
           <article className="panel department-editor-modal">
@@ -5040,6 +4856,21 @@ function IncidentsListPage({
                 />
               </label>
               ) : null}
+              {isIncidentFieldVisible("occupancy") ? (
+              <label>
+                Occupancy
+                <input
+                  type="text"
+                  value={createIncidentDraft.occupancy}
+                  onChange={(event) =>
+                    setCreateIncidentDraft((previous) => ({
+                      ...previous,
+                      occupancy: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              ) : null}
               {isIncidentFieldVisible("callbackNumber") ? (
               <label>
                 Callback Number
@@ -5123,6 +4954,7 @@ function IncidentCallDetailPage({
     reportedBy: String(detail?.reportedBy ?? "").trim(),
     assignedUnits: dedupeAndCleanStrings(String(detail?.assignedUnits ?? "").split(",")),
     address: String(detail?.address ?? "").trim(),
+    occupancy: String(detail?.occupancy ?? "").trim(),
     callbackNumber: String(detail?.callbackNumber ?? "").trim(),
     dispatchNotes: String(detail?.dispatchNotes ?? detail?.dispatchInfo ?? "").trim(),
     incidentOnsetDate: "",
@@ -5153,7 +4985,7 @@ function IncidentCallDetailPage({
       <section className="page-section">
         <header className="page-header">
           <div>
-            <h1>Incident not found</h1>
+            <h1 className="page-title-keep">Incident not found</h1>
             <p>No incident record was found for call {callNumber}.</p>
           </div>
           <div className="header-actions">
@@ -5265,6 +5097,7 @@ function IncidentCallDetailPage({
       reportedBy: draft.reportedBy.trim(),
       assignedUnits: draft.assignedUnits.join(", "),
       address: draft.address.trim(),
+      occupancy: draft.occupancy.trim(),
       callbackNumber: draft.callbackNumber.trim(),
       dispatchNotes: draft.dispatchNotes.trim(),
       initialDispatchCode: draft.initialDispatchCode.trim(),
@@ -5283,7 +5116,7 @@ function IncidentCallDetailPage({
     <section className="page-section">
       <header className="page-header">
         <div>
-          <h1>{detail.callNumber}</h1>
+          <h1 className="page-title-keep">Incident {getIncidentDisplayNumber(detail)}</h1>
           <p>{detail.dispatchInfo}</p>
         </div>
         <div className="header-actions">
@@ -5306,6 +5139,8 @@ function IncidentCallDetailPage({
           click Save, to put that report back on the NERIS list.
         </p>
       </header>
+
+      <IncidentEhrPanel incidentId={callNumber} />
 
       <section className="panel-grid">
         <article className="panel">
@@ -5503,6 +5338,19 @@ function IncidentCallDetailPage({
                 />
               </label>
               ) : null}
+              {isIncidentFieldVisible("occupancy") ? (
+              <label>
+                Occupancy
+                <input
+                  type="text"
+                  value={draft.occupancy}
+                  readOnly={isIncidentLockedByNeris}
+                  onChange={(event) =>
+                    setDraft((previous) => ({ ...previous, occupancy: event.target.value }))
+                  }
+                />
+              </label>
+              ) : null}
               {isIncidentFieldVisible("callbackNumber") ? (
               <label>
                 Callback Number
@@ -5590,19 +5438,13 @@ function IncidentCallDetailPage({
         <article className="panel">
           <div className="panel-header">
             <h2>Live Map</h2>
-            <span className="panel-caption">Prepared for GIS/API integration</span>
+            <span className="panel-caption">Hydrants and markers within 1,500 ft</span>
           </div>
-          <div className="dispatch-map-placeholder map-large">
-            <p>
-              Live map surface for this incident. Future integration will stream
-              unit locations, route updates, hydrants, and map markers in real-time.
-            </p>
-            <ul>
-              <li>Current incident pin: {detail.address}</li>
-              <li>Nearest hydrants and out-of-service hydrant warnings</li>
-              <li>Map marker overlays from Incidents / Mapping settings</li>
-            </ul>
-          </div>
+          {detail.address ? (
+            <CallMap key={detail.callNumber} incidentId={detail.callNumber} address={detail.address} latitude={null} longitude={null} />
+          ) : (
+            <p className="panel-description">No address on this call yet, so there is no map.</p>
+          )}
         </article>
       </section>
 
@@ -5677,6 +5519,8 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
   const canViewExports = permissionGrants?.["neris.export"] === true;
   const navigate = useNavigate();
   const [removedCallNumbers, setRemovedCallNumbers] = useState<Set<string>>(() => new Set());
+  const [listSearch, setListSearch] = useState("");
+  const [listFilter, setListFilter] = useState<IncidentListFilterId>("all");
   useEffect(() => {
     let cancelled = false;
     getRemovedNerisReportCallNumbers()
@@ -5697,17 +5541,120 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
       ),
     [incidentCalls, removedCallNumbers],
   );
-  const fieldLabelById = useMemo(
-    () =>
-      Object.fromEntries(
-        INCIDENT_CALL_FIELD_OPTIONS.map((field) => [field.id, field.label]),
-      ) as Record<IncidentCallFieldId, string>,
-    [],
-  );
+  const filteredCalls = useMemo(() => {
+    const term = listSearch.trim().toLowerCase();
+    return queueCalls.filter((call) => {
+      const status = getNerisQueueFieldValue(call, "status");
+      if (listFilter !== "all" && status !== listFilter) return false;
+      if (!term) return true;
+      const haystack = [
+        getIncidentDisplayNumber(call),
+        getNerisQueueFieldValue(call, "incidentType"),
+        getNerisQueueFieldValue(call, "address"),
+        getNerisQueueFieldValue(call, "assignedUnits"),
+        getNerisQueueFieldValue(call, "priority"),
+        status,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(term);
+    });
+  }, [queueCalls, listSearch, listFilter]);
 
   const openNerisReport = (callNumber: string) => {
     navigate(`/reporting/neris/${encodeURIComponent(callNumber)}`);
   };
+
+  const nerisColumns: ModuleTableColumn<IncidentCallSummary>[] = [
+    {
+      id: "number",
+      label: "Incident #",
+      width: 130,
+      value: (row) => getIncidentDisplayNumber(row),
+      render: (row) => <strong className="call-number-text">{getIncidentDisplayNumber(row)}</strong>,
+    },
+    {
+      id: "onsetDate",
+      label: "Onset Date",
+      width: 150,
+      defaultHidden: true,
+      filterType: "date",
+      value: (row) => row.receivedAt || "",
+      render: (row) => (row.receivedAt ? row.receivedAt.slice(0, 16).replace("T", " ") : "—"),
+    },
+    {
+      id: "incidentType",
+      label: "Incident Type",
+      filterType: "select",
+      width: 200,
+      value: (row) => getNerisQueueFieldValue(row, "incidentType"),
+      render: (row) => getNerisQueueFieldValue(row, "incidentType") || "—",
+    },
+    {
+      id: "priority",
+      label: "Priority",
+      filterType: "select",
+      width: 110,
+      value: (row) => getNerisQueueFieldValue(row, "priority"),
+      render: (row) => getNerisQueueFieldValue(row, "priority") || "—",
+    },
+    {
+      id: "address",
+      label: "Address",
+      width: 280,
+      value: (row) => getNerisQueueFieldValue(row, "address"),
+      render: (row) => getNerisQueueFieldValue(row, "address") || "—",
+    },
+    {
+      id: "assignedUnits",
+      label: "Assigned Units",
+      width: 180,
+      value: (row) => getNerisQueueFieldValue(row, "assignedUnits"),
+      render: (row) => getNerisQueueFieldValue(row, "assignedUnits") || "—",
+    },
+    {
+      id: "status",
+      label: "Status",
+      filterType: "select",
+      width: 120,
+      value: (row) => getNerisQueueFieldValue(row, "status"),
+      render: (row) => {
+        const value = getNerisQueueFieldValue(row, "status");
+        return <span className={toToneClass(toneFromNerisStatus(value))}>{value}</span>;
+      },
+    },
+    {
+      id: "lastUpdated",
+      label: "Last Updated",
+      filterType: "none",
+      width: 160,
+      value: (row) => row.lastUpdated || "",
+      render: (row) => getNerisQueueFieldValue(row, "lastUpdated") || "—",
+    },
+  ];
+
+  const nerisToolbar = (
+    <>
+      <input
+        type="search"
+        className="maintenance-search"
+        value={listSearch}
+        placeholder="Search incident #, type, address"
+        aria-label="Search NERIS queue"
+        onChange={(event) => setListSearch(event.target.value)}
+      />
+      {NERIS_LIST_STATUS_FILTERS.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          className={`secondary-button compact-button ${listFilter === entry.id ? "department-toggle-active" : ""}`}
+          onClick={() => setListFilter(entry.id)}
+        >
+          {entry.label}
+        </button>
+      ))}
+    </>
+  );
 
   return (
     <section className="page-section">
@@ -5721,12 +5668,14 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
         </div>
         <div className="header-actions">
           {canViewBilling ? (
-            <NavLink
-              className="secondary-button button-link compact-button"
-              to="/reporting/neris/fire-recovery"
-            >
-              Fire Recovery
-            </NavLink>
+            <AccessGate permission="billing.view" label="Fire Recovery">
+              <NavLink
+                className="secondary-button button-link compact-button"
+                to="/reporting/neris/fire-recovery"
+              >
+                Fire Recovery
+              </NavLink>
+            </AccessGate>
           ) : null}
           {canViewExports ? (
             <NavLink className="secondary-button button-link compact-button" to="/reporting/neris/exports">
@@ -5741,92 +5690,30 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
           <div className="panel-header">
             <h2>Incident Report Queue</h2>
           </div>
-          <div className="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Incident #</th>
-                  <th>
-                    <div className="dispatch-grid-line dispatch-grid-header">
-                      {NERIS_QUEUE_FIELD_ORDER.map((fieldId) => (
-                        <span
-                          key={`neris-header-${fieldId}`}
-                          className={`dispatch-field dispatch-field-${fieldId}`}
-                        >
-                          {fieldLabelById[fieldId]}
-                        </span>
-                      ))}
-                    </div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {queueCalls.map((call) => (
-                  <tr
-                    key={`neris-${call.callNumber}`}
-                    className="clickable-row"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => openNerisReport(call.callNumber)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        openNerisReport(call.callNumber);
-                      }
-                    }}
-                  >
-                    <td>
-                      <strong className="call-number-text">
-                        {getIncidentDisplayNumber(call)}
-                      </strong>
-                    </td>
-                    <td>
-                      <div className="dispatch-info-cell">
-                        <div className="dispatch-grid-line">
-                          {NERIS_QUEUE_FIELD_ORDER.map((fieldId) => {
-                            const value = getNerisQueueFieldValue(call, fieldId);
-                            return (
-                              <span
-                                key={`neris-${call.callNumber}-${fieldId}`}
-                                className={`dispatch-field dispatch-field-${fieldId}`}
-                              >
-                                {fieldId === "status" ? (
-                                  <span className={toToneClass(toneFromNerisStatus(value))}>
-                                    {value}
-                                  </span>
-                                ) : (
-                                  value
-                                )}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {queueCalls.length === 0 ? (
-                  <tr>
-                    <td colSpan={2}>
-                      <div className="empty-message">
-                        No sample incidents are shown for live tenants. Connect your CAD/import flow or
-                        create live incident records to begin NERIS exports.
-                      </div>
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
+          <ModuleTable
+            tableId="neris-queue"
+            toolbarStart={nerisToolbar}
+            columns={nerisColumns}
+            rows={filteredCalls}
+            rowKey={(row) => row.callNumber}
+            onRowClick={(row) => openNerisReport(row.callNumber)}
+            emptyText={
+              queueCalls.length === 0
+                ? "No sample incidents are shown for live tenants. Connect your CAD/import flow or create live incident records to begin NERIS exports."
+                : "No incidents match this search."
+            }
+            defaultSort={{ id: "lastUpdated", direction: "desc" }}
+          />
           <p className="panel-description">
-            This queue mirrors the Incidents module layout while routing directly into
-            incident-specific NERIS forms.
+            Incident Type here is the NERIS primary type from the report. Initial dispatch code from CAD
+            is shown on Incidents / Mapping.
           </p>
         </article>
       </section>
     </section>
   );
 }
+
 
 interface NerisExportDetailsPageProps {
   callNumber: string;
@@ -5923,12 +5810,14 @@ function NerisExportsPage({ incidentCalls, exportHistory = [] }: NerisExportsPag
         </div>
         <div className="header-actions">
           {canViewBilling ? (
-            <NavLink
-              className="secondary-button button-link compact-button"
-              to="/reporting/neris/fire-recovery"
-            >
-              Fire Recovery
-            </NavLink>
+            <AccessGate permission="billing.view" label="Fire Recovery">
+              <NavLink
+                className="secondary-button button-link compact-button"
+                to="/reporting/neris/fire-recovery"
+              >
+                Fire Recovery
+              </NavLink>
+            </AccessGate>
           ) : null}
           <NavLink className="secondary-button button-link compact-button" to="/reporting/neris">
             Back to NERIS Queue
@@ -6011,13 +5900,15 @@ function NerisExportsPage({ incidentCalls, exportHistory = [] }: NerisExportsPag
                               —
                             </span>
                           ) : fireRecoveryStatusLabel(fr) === "Not sent" && canSubmitBilling ? (
-                            <button
-                              type="button"
-                              className="neris-status-pill tone tone-neutral fire-recovery-not-sent-button"
-                              onClick={() => setPreviewCallNumber(call.callNumber)}
-                            >
-                              Not sent
-                            </button>
+                            <AccessGate permission="billing.submit" label="Send for billing">
+                              <button
+                                type="button"
+                                className="neris-status-pill tone tone-neutral fire-recovery-not-sent-button"
+                                onClick={() => setPreviewCallNumber(call.callNumber)}
+                              >
+                                Not sent
+                              </button>
+                            </AccessGate>
                           ) : (
                             <span className={`neris-status-pill ${fireRecoveryStatusTone(fireRecoveryStatusLabel(fr))}`}>
                               {fireRecoveryStatusLabel(fr)}
@@ -6122,7 +6013,7 @@ function NerisExportDetailsPage({ callNumber, incidentCalls, exportHistory: serv
       <section className="page-section">
         <header className="page-header">
           <div>
-            <h1>NERIS export details not found</h1>
+            <h1 className="page-title-keep">NERIS export details not found</h1>
             <p>No matching incident exists for report ID {callNumber}.</p>
           </div>
           <div className="header-actions">
@@ -6141,7 +6032,7 @@ function NerisExportDetailsPage({ callNumber, incidentCalls, exportHistory: serv
     <section className="page-section">
       <header className="page-header">
         <div>
-          <h1>Export Details | {incident.callNumber}</h1>
+          <h1 className="page-title-keep">Export Details | {incident.callNumber}</h1>
           <p>
             <strong>{incident.incidentType}</strong> at {incident.address}
           </p>
@@ -6387,6 +6278,14 @@ function NerisReportFormPage(props: NerisReportFormRouteProps) {
     [callNumber],
   );
 
+  const writeNerisDraftOnLeaveForForm = useCallback(
+    (cn: string, draft: NerisStoredDraft, seedFormValues?: Record<string, string>) => {
+      writeNerisDraft(cn, draft);
+      patchNerisDraftOnLeave(cn, draft, draftUpdatedAtRef.current, seedFormValues);
+    },
+    [],
+  );
+
   const unlockNerisDraftForForm = useCallback(async () => {
     const saved = await unlockNerisDraft(callNumber, draftUpdatedAtRef.current);
     draftUpdatedAtRef.current = saved.updatedAt;
@@ -6420,6 +6319,7 @@ function NerisReportFormPage(props: NerisReportFormRouteProps) {
       {...props}
       readNerisDraft={readNerisDraftForForm}
       writeNerisDraft={writeNerisDraftForForm}
+      writeNerisDraftOnLeave={writeNerisDraftOnLeaveForForm}
       unlockNerisDraft={unlockNerisDraftForForm}
       appendNerisExportRecord={appendAndSync}
       parseAssignedUnits={parseAssignedUnits}
@@ -6473,7 +6373,6 @@ type DepartmentDetailsAdminModuleId =
   | "operational-details"
   | "incidents-setup"
   | "department-resources"
-  | "department-access"
   | "neris-configuration"
   | "fire-recovery";
 type UserSortColumn = "name" | "username" | "userType";
@@ -6706,11 +6605,6 @@ const DEPARTMENT_DETAILS_ADMIN_MODULES: Array<{
     path: "/admin-functions/department-details/department-resources",
   },
   {
-    id: "department-access",
-    label: "Access/Restrictions",
-    path: "/admin-functions/department-details/department-access",
-  },
-  {
     id: "neris-configuration",
     label: "NERIS Configuration",
     path: "/admin-functions/department-details/neris-configuration",
@@ -6726,6 +6620,11 @@ const AUDIT_LOGS_ADMIN_MODULES = [
     id: "incident-audit-log",
     label: "Incident Audit Log",
     path: "/admin-functions/audit-logs/incident-audit-log",
+  },
+  {
+    id: "account-audit-log",
+    label: "Account Audit Log",
+    path: "/admin-functions/audit-logs/account-audit-log",
   },
 ] as const;
 
@@ -6824,9 +6723,8 @@ function AuditLogsAdminPage({
   const location = useLocation();
   const navigate = useNavigate();
   const path = normalizePath(location.pathname);
-  const activeModuleId = path === "/admin-functions/audit-logs/incident-audit-log"
-    ? "incident-audit-log"
-    : AUDIT_LOGS_ADMIN_MODULES[0].id;
+  const activeModuleId =
+    AUDIT_LOGS_ADMIN_MODULES.find((mod) => mod.path === path)?.id ?? AUDIT_LOGS_ADMIN_MODULES[0].id;
   const deletedIncidentAuditEntries = useMemo(
     () =>
       incidentCalls
@@ -6857,10 +6755,14 @@ function AuditLogsAdminPage({
           </nav>
         </aside>
         <article className="panel neris-form-panel reporting-admin-content">
-          <IncidentAuditLogPanel
-            entries={deletedIncidentAuditEntries}
-            onRestoreIncidentCall={onRestoreIncidentCall}
-          />
+          {activeModuleId === "account-audit-log" ? (
+            <AccountAuditLogPanel />
+          ) : (
+            <IncidentAuditLogPanel
+              entries={deletedIncidentAuditEntries}
+              onRestoreIncidentCall={onRestoreIncidentCall}
+            />
+          )}
         </article>
       </section>
     </section>
@@ -6870,6 +6772,8 @@ function AuditLogsAdminPage({
 interface DepartmentDetailsPageProps {
   mode?: DepartmentDetailsPageMode;
   adminModuleId?: DepartmentDetailsAdminModuleId;
+  /** Personnel Management only: show Access/Restrictions instead of the Users / User Type editors. */
+  showAccessPanel?: boolean;
   nerisExportSettings?: NerisExportSettings;
   onSaveNerisExportSettings?: (nextSettings: NerisExportSettings) => void;
 }
@@ -6906,6 +6810,7 @@ function mergeSchedulerPersonnelWithUsers(
 function DepartmentDetailsPage({
   mode = "departmentDetails",
   adminModuleId = "department-profile",
+  showAccessPanel = false,
   nerisExportSettings,
   onSaveNerisExportSettings,
 }: DepartmentDetailsPageProps) {
@@ -6973,6 +6878,8 @@ function DepartmentDetailsPage({
       qualifications: Array.isArray(entry.qualifications)
         ? (entry.qualifications as string[]).filter((q): q is string => typeof q === "string")
         : [],
+      seatRole: parsePersonnelSeatRole(entry.seatRole),
+      assignmentHistory: parsePersonnelAssignmentHistory(entry.assignmentHistory),
     }));
   });
   const [userSearchQuery, setUserSearchQuery] = useState("");
@@ -7006,8 +6913,17 @@ function DepartmentDetailsPage({
   const [tradeCancelApproval, setTradeCancelApproval] = useState(
     initialDepartmentDraft.tradeCancelApproval !== false,
   );
+  const [tradeKellyDayAllowed, setTradeKellyDayAllowed] = useState(
+    initialDepartmentDraft.tradeKellyDayAllowed === true,
+  );
+  const [scheduleSelfScheduleAllowed, setScheduleSelfScheduleAllowed] = useState(
+    initialDepartmentDraft.scheduleSelfScheduleAllowed !== false,
+  );
   const [allowPartialShift, setAllowPartialShift] = useState(
     initialDepartmentDraft.allowPartialShift === true,
+  );
+  const [scheduleDefaultCalendarView, setScheduleDefaultCalendarView] = useState<"week" | "month">(
+    () => parseDefaultCalendarView(initialDepartmentDraft.scheduleDefaultCalendarView),
   );
   const [kellyRotationEnabled, setKellyRotationEnabled] = useState(
     kellyRotationEnabledFromDraft(initialDepartmentDraft.kellyRotationEnabled),
@@ -7059,31 +6975,14 @@ function DepartmentDetailsPage({
   const [incidentSetupOptionDrafts, setIncidentSetupOptionDrafts] = useState<
     Partial<Record<IncidentSetupRequiredFieldKey, string>>
   >({});
-  const [kellyRotations, setKellyRotations] = useState<KellyRotationEntry[]>(
-    Array.isArray(initialDepartmentDraft.kellyRotations)
-      ? (initialDepartmentDraft.kellyRotations as KellyRotationEntry[])
-      : [],
+  const [kellyShiftSettings, setKellyShiftSettings] = useState<KellyShiftSetting[]>(() =>
+    parseKellyShiftSettings(initialDepartmentDraft.kellyShiftSettings),
   );
-  const [editingKellyRotationIndex, setEditingKellyRotationIndex] = useState<number | null>(null);
-  const [kellyRotationDraft, setKellyRotationDraft] = useState<KellyRotationEntry>({
-    personnel: "",
-    repeatsEveryValue: 14,
-    repeatsEveryUnit: "Shifts",
-    startsOn: "",
-  });
-  const [isKellyMultiAddOpen, setIsKellyMultiAddOpen] = useState(false);
-  const [kellyMultiAddError, setKellyMultiAddError] = useState("");
-  const [kellyMultiAddDraft, setKellyMultiAddDraft] =
-    useState<KellyRotationMultiAddDraft>({
-      shift: "",
-      repeatsEveryValue: 14,
-      repeatsEveryUnit: "Shifts",
-      startsOn: "",
-      occurrenceSlots: [],
-    });
-  const [kellyMultiAddPendingConfirmation, setKellyMultiAddPendingConfirmation] =
-    useState<KellyMultiAddPendingConfirmation | null>(null);
+  const [kellyAssignments, setKellyAssignments] = useState<KellyAssignment[]>(() =>
+    parseKellyAssignments(initialDepartmentDraft.kellyAssignments),
+  );
   const [activeCollectionEditor, setActiveCollectionEditor] = useState<DepartmentCollectionKey | null>(null);
+  const [schedulerEditorHost, setSchedulerEditorHost] = useState<HTMLDivElement | null>(null);
   const [isMultiEditMode, setIsMultiEditMode] = useState(false);
   const [selectedSingleIndex, setSelectedSingleIndex] = useState<number | null>(null);
   const [selectedMultiIndices, setSelectedMultiIndices] = useState<number[]>([]);
@@ -7102,6 +7001,9 @@ function DepartmentDetailsPage({
   const [resetPasswordValue, setResetPasswordValue] = useState("");
   const [resetPasswordConfirmValue, setResetPasswordConfirmValue] = useState("");
   const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [pendingDeleteUserIndex, setPendingDeleteUserIndex] = useState<number | null>(null);
+  const [userFormError, setUserFormError] = useState("");
+  const [isDeletingUser, setIsDeletingUser] = useState(false);
   const [resetPasswordError, setResetPasswordError] = useState("");
   const [resetPasswordSuccess, setResetPasswordSuccess] = useState("");
   const [stationDraft, setStationDraft] = useState<DepartmentStationRecord>({
@@ -7138,6 +7040,11 @@ function DepartmentDetailsPage({
     username: "",
     password: "",
   });
+  const [userDetailsDraft, setUserDetailsDraft] = useState<PersonnelDetailsDraft>(EMPTY_PERSONNEL_DETAILS);
+  const [personnelDetailsByUserId, setPersonnelDetailsByUserId] = useState<Record<string, PersonnelDetails>>({});
+  const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
+  const [pendingCsvDetails, setPendingCsvDetails] = useState<PersonnelImportRow[]>([]);
+  const [personnelEffectiveDate, setPersonnelEffectiveDate] = useState(() => toDateKey(new Date()));
   const [personnelBulkDraft, setPersonnelBulkDraft] = useState({
     shift: "",
     apparatusAssignment: "",
@@ -7187,10 +7094,10 @@ function DepartmentDetailsPage({
     ),
   );
   const [userTableColumnWidths, setUserTableColumnWidths] = useState<
-    Record<UserTableColumnId, number>
+    Partial<Record<UserTableColumnId, number>>
   >(() =>
     normalizeUserTableColumnWidths(
-      initialUserUiPreferences.userTableColumnWidths,
+      initialUserUiPreferences.userTableColumnWidthsV2,
     ),
   );
   const [apparatusFieldWidths, setApparatusFieldWidths] = useState<Record<ApparatusGridFieldId, number>>(
@@ -7493,9 +7400,7 @@ function DepartmentDetailsPage({
     activeUserTableResizeField.current = {
       fieldId,
       startX: event.clientX,
-      startWidth:
-        userTableColumnWidths[fieldId] ??
-        DEFAULT_USER_TABLE_COLUMN_WIDTHS[fieldId],
+      startWidth: userTableDisplayWidths[fieldId],
     };
     document.body.classList.add("resizing-dispatch-columns");
   };
@@ -7590,167 +7495,6 @@ function DepartmentDetailsPage({
         return rankDiff !== 0 ? rankDiff : a.shift.localeCompare(b.shift);
       });
   }, [personnelRecords, userRecords]);
-  const kellyShiftOptions = useMemo(
-    () =>
-      kellyPersonnelGroups
-        .map((group) => group.shift)
-        .filter((shift) => shift.trim().length > 0 && shift !== "Unassigned Shift"),
-    [kellyPersonnelGroups],
-  );
-  const selectedKellyGroup = useMemo(
-    () => kellyPersonnelGroups.find((group) => group.shift === kellyMultiAddDraft.shift),
-    [kellyPersonnelGroups, kellyMultiAddDraft.shift],
-  );
-  const kellySlotCount = useMemo(() => {
-    const kellyField = additionalFieldRecords.find((record) => record.id === "support-kelly-day");
-    return Math.max(1, Math.floor(Number(kellyField?.rowsVisible ?? kellyField?.numberOfSlots ?? 2) || 2));
-  }, [additionalFieldRecords]);
-  const kellyOccurrencePreview = useMemo(() => {
-    if (!kellyMultiAddDraft.startsOn) {
-      return [];
-    }
-    const startDate = new Date(`${kellyMultiAddDraft.startsOn}T00:00:00`);
-    if (Number.isNaN(startDate.getTime())) {
-      return [];
-    }
-    const shiftEntry = shiftInformationEntries.find(
-      (entry) =>
-        entry.shiftType.trim() === kellyMultiAddDraft.shift.trim(),
-    );
-    const weekdays = parseRecurrenceWeekdays(shiftEntry);
-    const previewCount = Math.max(1, Math.floor(kellyMultiAddDraft.repeatsEveryValue || 1));
-    if (weekdays) {
-      const found: string[] = [];
-      const cursor = new Date(startDate);
-      for (let guard = 0; found.length < previewCount && guard < 400; guard += 1) {
-        if (weekdays.includes(cursor.getDay())) found.push(toDateKey(cursor));
-        cursor.setDate(cursor.getDate() + 1);
-      }
-      return found;
-    }
-    const recurrenceDays = Math.max(1, getRecurrenceIntervalDays(shiftEntry));
-    const stepDays = recurrenceDays;
-    return Array.from({ length: previewCount }, (_, index) => {
-      const nextDate = new Date(startDate);
-      nextDate.setDate(startDate.getDate() + index * stepDays);
-      return toDateKey(nextDate);
-    });
-  }, [
-    kellyMultiAddDraft.repeatsEveryValue,
-    kellyMultiAddDraft.shift,
-    kellyMultiAddDraft.startsOn,
-    shiftInformationEntries,
-  ]);
-  const addKellyRotation = () => {
-    if (!kellyRotationDraft.personnel.trim() || !kellyRotationDraft.startsOn) {
-      return;
-    }
-    const normalized: KellyRotationEntry = {
-      personnel: kellyRotationDraft.personnel.trim(),
-      repeatsEveryValue: Math.max(1, Math.floor(kellyRotationDraft.repeatsEveryValue || 1)),
-      repeatsEveryUnit: kellyRotationDraft.repeatsEveryUnit,
-      startsOn: kellyRotationDraft.startsOn,
-    };
-    setKellyRotations((previous) =>
-      editingKellyRotationIndex === null
-        ? [...previous.filter((entry) => entry.personnel !== normalized.personnel), normalized]
-        : previous.map((entry, index) => (index === editingKellyRotationIndex ? normalized : entry)),
-    );
-    setKellyRotationDraft({
-      personnel: "",
-      repeatsEveryValue: 14,
-      repeatsEveryUnit: "Shifts",
-      startsOn: "",
-    });
-    setEditingKellyRotationIndex(null);
-    setAutoSaveTick((previous) => previous + 1);
-    setStatusMessage("Auto-saved.");
-  };
-  const openKellyMultiAdd = () => {
-    const defaultShift = kellyShiftOptions[0] ?? "";
-    setKellyMultiAddError("");
-    setKellyMultiAddDraft({
-      shift: defaultShift,
-      repeatsEveryValue: 14,
-      repeatsEveryUnit: "Shifts",
-      startsOn: "",
-      occurrenceSlots: [],
-    });
-    setKellyMultiAddPendingConfirmation(null);
-    setIsKellyMultiAddOpen(true);
-  };
-  const closeKellyMultiAdd = () => {
-    setIsKellyMultiAddOpen(false);
-    setKellyMultiAddError("");
-    setKellyMultiAddPendingConfirmation(null);
-  };
-  const updateKellyMultiAddSlot = (rowIndex: number, slotIndex: number, value: string) => {
-    setKellyMultiAddPendingConfirmation(null);
-    setKellyMultiAddDraft((previous) => {
-      const nextRows = previous.occurrenceSlots.map((row) => [...row]);
-      if (!nextRows[rowIndex]) {
-        nextRows[rowIndex] = Array.from({ length: kellySlotCount }, () => "");
-      }
-      nextRows[rowIndex]![slotIndex] = value;
-      return { ...previous, occurrenceSlots: nextRows };
-    });
-  };
-  const submitKellyMultiAdd = () => {
-    if (!kellyMultiAddDraft.shift.trim()) {
-      setKellyMultiAddError("Select a shift before creating rotation rules.");
-      return;
-    }
-    if (!kellyMultiAddDraft.startsOn) {
-      setKellyMultiAddError("Select a start date before creating rotation rules.");
-      return;
-    }
-    const selectedEntries = kellyOccurrencePreview.flatMap((dateKey, rowIndex) =>
-      (kellyMultiAddDraft.occurrenceSlots[rowIndex] ?? [])
-        .map((name) => name.trim())
-        .filter((name) => name.length > 0)
-        .map((personnel) => ({
-          personnel,
-          repeatsEveryValue: Math.max(1, Math.floor(kellyMultiAddDraft.repeatsEveryValue || 1)),
-          repeatsEveryUnit: kellyMultiAddDraft.repeatsEveryUnit,
-          startsOn: dateKey,
-        } satisfies KellyRotationEntry)),
-    );
-    const replacementMap = new Map<string, KellyRotationEntry>();
-    selectedEntries.forEach((entry) => {
-      replacementMap.set(entry.personnel, entry);
-    });
-    if (replacementMap.size === 0) {
-      setKellyMultiAddError("Select at least one personnel slot.");
-      return;
-    }
-    const entries = Array.from(replacementMap.values());
-    const replacements = kellyRotations
-      .map((entry) => entry.personnel.trim())
-      .filter((personnel) => replacementMap.has(personnel));
-    setKellyMultiAddPendingConfirmation({
-      entries,
-      replacements,
-    });
-    setKellyMultiAddError("");
-  };
-  const confirmKellyMultiAdd = () => {
-    if (!kellyMultiAddPendingConfirmation) {
-      return;
-    }
-    const replacementMap = new Map(
-      kellyMultiAddPendingConfirmation.entries.map((entry) => [entry.personnel, entry]),
-    );
-    setKellyRotations((previous) => {
-      const withoutReplaced = previous.filter(
-        (entry) => !replacementMap.has(entry.personnel.trim()),
-      );
-      return [...withoutReplaced, ...kellyMultiAddPendingConfirmation.entries];
-    });
-    setAutoSaveTick((previous) => previous + 1);
-    setStatusMessage("Kelly rotation rules updated.");
-    closeKellyMultiAdd();
-  };
-
   const detailCardOrder: DepartmentCollectionKey[] = [
     "stations",
     "apparatus",
@@ -7787,10 +7531,7 @@ function DepartmentDetailsPage({
   const resourceCards = DEPARTMENT_COLLECTION_DEFINITIONS.filter(
     (definition) => definition.key === "mutualAidDepartments",
   );
-  const accessCards = DEPARTMENT_COLLECTION_DEFINITIONS.filter(
-    (definition) => definition.key === "userType",
-  );
-  const personnelManagementCardOrder: DepartmentCollectionKey[] = ["personnel"];
+  const personnelManagementCardOrder: DepartmentCollectionKey[] = ["personnel", "userType"];
   const personnelManagementCards = personnelManagementCardOrder
     .map((key) =>
       DEPARTMENT_COLLECTION_DEFINITIONS.find((definition) => definition.key === key),
@@ -7810,6 +7551,19 @@ function DepartmentDetailsPage({
       return fields.some((value) => value.includes(query));
     });
   }, [userRecords, userSearchQuery]);
+  const userTableDisplayWidths = useMemo(() => {
+    const emails = userRecords.map((user) => (user.id && personnelDetailsByUserId[user.id]?.email) || "—");
+    const phones = userRecords.map((user) => (user.id && formatPhone(personnelDetailsByUserId[user.id]?.phone)) || "—");
+    return {
+      name: userTableColumnWidths.name ?? fitUserTableColumnWidth(userRecords.map((user) => user.name), "Name", 44),
+      username: userTableColumnWidths.username ?? fitUserTableColumnWidth(userRecords.map((user) => user.username), "Username", 44),
+      userType: userTableColumnWidths.userType ?? fitUserTableColumnWidth(userRecords.map((user) => user.userType), "User Type", 44),
+      email: fitUserTableColumnWidth(emails, "Email"),
+      phone: fitUserTableColumnWidth(phones, "Mobile Phone"),
+      actions: 214,
+    };
+  }, [personnelDetailsByUserId, userRecords, userTableColumnWidths]);
+  const userTableTotalWidth = Object.values(userTableDisplayWidths).reduce((sum, width) => sum + width, 0);
   const sortedFilteredUserRows = useMemo(() => {
     const rows = [...filteredUserRows];
     rows.sort((left, right) => {
@@ -7867,8 +7621,6 @@ function DepartmentDetailsPage({
     showDepartmentDetailsSection && adminModuleId === "incidents-setup";
   const showDepartmentResourcesModule =
     showDepartmentDetailsSection && adminModuleId === "department-resources";
-  const showDepartmentAccessModule =
-    showDepartmentDetailsSection && adminModuleId === "department-access";
   const showNerisConfigurationModule =
     showDepartmentDetailsSection && adminModuleId === "neris-configuration";
   const showFireRecoveryModule =
@@ -7899,7 +7651,45 @@ function DepartmentDetailsPage({
   const isApparatusEditor = activeCollectionEditor === "apparatus";
   const isSchedulerApparatusEditor = activeCollectionEditor === "schedulerApparatus";
   const isUsersEditor = activeCollectionEditor === "personnel";
+  const loadPersonnelDetails = useCallback(async () => {
+    try {
+      const rows = await getPersonnel();
+      setPersonnelDetailsByUserId(Object.fromEntries(rows.map((row) => [row.userId, row])));
+    } catch {
+      setPersonnelDetailsByUserId({});
+    }
+  }, []);
+  useEffect(() => {
+    if (isUsersEditor) void loadPersonnelDetails();
+  }, [isUsersEditor, loadPersonnelDetails]);
+  const detailsDraftFor = (user: DepartmentUserRecord): PersonnelDetailsDraft => {
+    const saved = user.id ? personnelDetailsByUserId[user.id] : undefined;
+    const names = saved && joinName(saved.firstName, saved.lastName).toLowerCase() === user.name.trim().replace(/\s+/g, " ").toLowerCase()
+      ? { firstName: saved.firstName, lastName: saved.lastName }
+      : splitFullName(user.name);
+    return {
+      ...EMPTY_PERSONNEL_DETAILS,
+      ...names,
+      personnelId: saved?.personnelId ?? "",
+      email: saved?.email ?? "",
+      phone: formatPhone(saved?.phone),
+      emsLevel: saved?.emsLevel ?? "",
+      emsLicenseNumber: saved?.emsLicenseNumber ?? "",
+      emsLicenseExpiresOn: saved?.emsLicenseExpiresOn ?? "",
+    };
+  };
   const isSchedulerPersonnelEditor = activeCollectionEditor === "schedulerPersonnel";
+  const personnelEditOriginal =
+    isSchedulerPersonnelEditor && !isMultiEditMode && editingIndex !== null && editingIndex >= 0
+      ? personnelRecords[editingIndex]
+      : undefined;
+  const personnelAssignmentChanged = Boolean(
+    personnelEditOriginal &&
+      (personnelEditOriginal.shift !== personnelDraft.shift ||
+        personnelEditOriginal.station !== personnelDraft.station ||
+        personnelEditOriginal.apparatusAssignment !== personnelDraft.apparatusAssignment ||
+        (personnelEditOriginal.seatRole ?? "") !== (personnelDraft.seatRole ?? "")),
+  );
   const isShiftEditor = activeCollectionEditor === "shiftInformation";
   const isAdditionalFieldsEditor = activeCollectionEditor === "additionalFields";
   const isOvertimeSetupEditor = activeCollectionEditor === "overtimeSetup";
@@ -7933,22 +7723,6 @@ function DepartmentDetailsPage({
     const fallback = userTypeValues.find((value) => value.trim().length > 0) ?? "User";
     setMultiAddDefaultUserType(fallback);
   }, [multiAddDefaultUserType, userTypeValues]);
-  useEffect(() => {
-    setKellyMultiAddDraft((previous) => {
-      if (previous.occurrenceSlots.length === kellyOccurrencePreview.length &&
-        previous.occurrenceSlots.every((row) => row.length === kellySlotCount)
-      ) {
-        return previous;
-      }
-      const nextRows = Array.from({ length: kellyOccurrencePreview.length }, (_, rowIndex) =>
-        Array.from({ length: kellySlotCount }, (_, slotIndex) =>
-          previous.occurrenceSlots[rowIndex]?.[slotIndex] ?? "",
-        ),
-      );
-      return { ...previous, occurrenceSlots: nextRows };
-    });
-  }, [kellyOccurrencePreview.length, kellySlotCount]);
-
   const multiAddPreview = useMemo(() => {
     const existingUsernames = new Set(
       userRecords.map((record) => record.username.trim().toLowerCase()).filter(Boolean),
@@ -8101,7 +7875,7 @@ function DepartmentDetailsPage({
         );
         setUserTableColumnWidths(
           normalizeUserTableColumnWidths(
-            apiUserUiPreferences.userTableColumnWidths,
+            apiUserUiPreferences.userTableColumnWidthsV2,
           ),
         );
         setStationRecords(
@@ -8185,7 +7959,10 @@ function DepartmentDetailsPage({
         setTradeAdminApproval(d.tradeAdminApproval === true);
         setTradePaybackRequired(d.tradePaybackRequired === true);
         setTradeCancelApproval(d.tradeCancelApproval !== false);
+        setTradeKellyDayAllowed(d.tradeKellyDayAllowed === true);
         setAllowPartialShift(d.allowPartialShift === true);
+        setScheduleSelfScheduleAllowed(d.scheduleSelfScheduleAllowed !== false);
+        setScheduleDefaultCalendarView(parseDefaultCalendarView(d.scheduleDefaultCalendarView));
         const savedKellyRotationEnabled = kellyRotationEnabledFromDraft(d.kellyRotationEnabled);
         setKellyRotationEnabled(savedKellyRotationEnabled);
         setAdditionalFieldRecords(
@@ -8207,9 +7984,8 @@ function DepartmentDetailsPage({
         setMutualAidDepartmentSelections(parseMutualAidSelectionsFromDraft(d));
         setIncidentsSetup(normalizeIncidentsSetupConfig(d.incidentsSetup));
         setPersonAffiliationOptions(normalizePersonAffiliationOptions(d.personAffiliationOptions));
-        setKellyRotations(
-          Array.isArray(d.kellyRotations) ? (d.kellyRotations as KellyRotationEntry[]) : [],
-        );
+        setKellyShiftSettings(parseKellyShiftSettings(d.kellyShiftSettings));
+        setKellyAssignments(parseKellyAssignments(d.kellyAssignments));
       } catch {
         // Keep localStorage initial values.
       }
@@ -8257,8 +8033,6 @@ function DepartmentDetailsPage({
     setActiveCollectionEditor(collectionKey);
     resetEditorSelection();
     setIsMultiAddOpen(false);
-    setIsKellyMultiAddOpen(false);
-    setKellyMultiAddError("");
     setMultiAddError("");
     setMultiAddSuccess("");
     setUserSearchQuery("");
@@ -8278,15 +8052,6 @@ function DepartmentDetailsPage({
       setQualificationDraft("");
       setEditingQualificationIndex(null);
     }
-    if (collectionKey === "kellyRotation") {
-      setEditingKellyRotationIndex(null);
-      setKellyRotationDraft({
-        personnel: "",
-        repeatsEveryValue: 14,
-        repeatsEveryUnit: "Shifts",
-        startsOn: "",
-      });
-    }
     if (collectionKey === "additionalFields") {
       setEditingAdditionalFieldIndex(null);
       setAdditionalFieldDraft({
@@ -8304,12 +8069,37 @@ function DepartmentDetailsPage({
     }
   };
 
+  // Schedule Settings and Personnel Management show their editors inline next to a side bar.
+  const showPersonnelAccess = showPersonnelManagementSection && showAccessPanel;
+  const inlineEditorCards = showSchedulerSettingsSection
+    ? schedulerEnabled
+      ? schedulerSettingsCards
+      : []
+    : showPersonnelManagementSection && !showPersonnelAccess
+      ? personnelManagementCards
+      : [];
+  const firstInlineEditorKey = inlineEditorCards[0]?.key ?? null;
+  const inlineEditorOpen = inlineEditorCards.some(
+    (definition) => definition.key === activeCollectionEditor,
+  );
+  useEffect(() => {
+    if (!firstInlineEditorKey || inlineEditorOpen) return;
+    setActiveCollectionEditor(firstInlineEditorKey);
+  }, [firstInlineEditorKey, inlineEditorOpen]);
+  const showSchedulerEditorInline = schedulerEditorHost !== null && inlineEditorOpen;
+  const renderCollectionEditorShell = (editor: ReactNode) =>
+    inlineEditorOpen ? (
+      schedulerEditorHost ? createPortal(editor, schedulerEditorHost) : null
+    ) : (
+      <div className="department-editor-backdrop" role="dialog" aria-modal="true">
+        {editor}
+      </div>
+    );
+
   const closeCollectionEditor = () => {
     setActiveCollectionEditor(null);
     resetEditorSelection();
     setIsMultiAddOpen(false);
-    setIsKellyMultiAddOpen(false);
-    setKellyMultiAddError("");
     setResetPasswordTargetIndex(null);
     setResetPasswordValue("");
     setResetPasswordConfirmValue("");
@@ -8358,6 +8148,7 @@ function DepartmentDetailsPage({
         username: "",
         password: "",
       });
+      setUserDetailsDraft(EMPTY_PERSONNEL_DETAILS);
     }
     if (isSchedulerPersonnelEditor) {
       setPersonnelDraft({
@@ -8404,10 +8195,13 @@ function DepartmentDetailsPage({
         return;
       }
       if (isUsersEditor && userRecords[index]) {
-        setUserDraft(userRecords[index]!);
+        const user = userRecords[index]!;
+        setUserDraft(user);
+        setUserDetailsDraft(detailsDraftFor(user));
       }
       if (isSchedulerPersonnelEditor && personnelRecords[index]) {
         setPersonnelDraft(personnelRecords[index]!);
+        setPersonnelEffectiveDate(toDateKey(new Date()));
       }
       setIsEntryFormOpen(true);
       return;
@@ -8648,24 +8442,30 @@ function DepartmentDetailsPage({
   const saveUserForm = async () => {
     const normalizedName = userDraft.name.trim();
     const normalizedUsername = userDraft.username.trim().toLowerCase();
-    if (!normalizedName) {
+    if (!normalizedName || !userDetailsDraft.firstName.trim()) {
+      setUserFormError("First name is required.");
+      return;
+    }
+    const detailsProblem = personnelDetailsProblem(userDetailsDraft);
+    if (detailsProblem) {
+      setUserFormError(detailsProblem);
       return;
     }
     const isNewUser = editingIndex === null;
     if (!normalizedUsername || (isNewUser && !userDraft.password.trim())) {
-      setStatusMessage("Users require username and password.");
+      setUserFormError("Users require username and password.");
       return;
     }
     if (isNewUser) {
       const passwordError = validatePasswordPolicyClient(userDraft.password);
       if (passwordError) {
-        setStatusMessage(passwordError);
+        setUserFormError(passwordError);
         return;
       }
     } else if (userDraft.password.trim()) {
       const passwordError = validatePasswordPolicyClient(userDraft.password);
       if (passwordError) {
-        setStatusMessage(passwordError);
+        setUserFormError(passwordError);
         return;
       }
     }
@@ -8675,11 +8475,12 @@ function DepartmentDetailsPage({
         entry.username.trim().toLowerCase() === normalizedUsername,
     );
     if (duplicateUsernameIndex >= 0) {
-      setStatusMessage("Username already exists. Choose a different username.");
+      setUserFormError("Username already exists. Choose a different username.");
       return;
     }
     const previousName = editingIndex !== null ? userRecords[editingIndex]?.name.trim() ?? "" : "";
     const userId = editingIndex !== null ? userRecords[editingIndex]?.id : undefined;
+    let savedUserId: string | undefined;
     try {
       if (isNewUser) {
         const res = await fetch("/api/users", {
@@ -8698,10 +8499,11 @@ function DepartmentDetailsPage({
           message?: string;
         };
         if (!res.ok) {
-          setStatusMessage(json?.message ?? "Failed to create user.");
+          setUserFormError(json?.message ?? "Failed to create user.");
           return;
         }
         const created = json.user!;
+        savedUserId = created.id;
         const nextUserRecords = [
           ...userRecords,
           {
@@ -8756,7 +8558,7 @@ function DepartmentDetailsPage({
           }
         }
         if (!targetId) {
-          setStatusMessage("Could not find user to update. Refresh the page and try again.");
+          setUserFormError("Could not find user to update. Refresh the page and try again.");
           return;
         }
         const res = await fetch(`/api/users/${targetId}`, {
@@ -8775,10 +8577,11 @@ function DepartmentDetailsPage({
           message?: string;
         };
         if (!res.ok) {
-          setStatusMessage(json?.message ?? "Failed to update user.");
+          setUserFormError(json?.message ?? "Failed to update user.");
           return;
         }
         const updated = json.user!;
+        savedUserId = updated.id;
         const nextUserRecords = userRecords.map((entry, index) =>
           index === editingIndex
             ? {
@@ -8791,9 +8594,16 @@ function DepartmentDetailsPage({
             : entry,
         );
         setUserRecords(nextUserRecords);
+        const isRename =
+          Boolean(previousName) &&
+          Boolean(normalizedName) &&
+          previousName.localeCompare(normalizedName, undefined, { sensitivity: "base" }) !== 0;
         setPersonnelRecords((prev) => {
+          const carried = isRename
+            ? prev.map((entry) => (entry.name.trim() === previousName ? { ...entry, name: normalizedName } : entry))
+            : prev;
           const byName = new Map(
-            prev
+            carried
               .map((entry) => [entry.name.trim().toLocaleLowerCase(), entry] as const)
               .filter(([name]) => name.length > 0),
           );
@@ -8821,22 +8631,105 @@ function DepartmentDetailsPage({
             })
             .filter((entry) => entry.name.length > 0);
         });
-        if (
-          previousName &&
-          normalizedName &&
-          previousName.localeCompare(normalizedName, undefined, { sensitivity: "base" }) !== 0
-        ) {
-          setKellyRotations((previous) =>
+        if (isRename) {
+          setKellyAssignments((previous) =>
             previous.map((entry) =>
               entry.personnel.trim() === previousName ? { ...entry, personnel: normalizedName } : entry,
             ),
           );
         }
       }
+      if (savedUserId) {
+        try {
+          const saved = await savePersonnel(savedUserId, {
+            ...userDetailsDraft,
+            firstName: userDetailsDraft.firstName.trim(),
+            lastName: userDetailsDraft.lastName.trim(),
+          });
+          setPersonnelDetailsByUserId((previous) => ({ ...previous, [saved.userId]: saved }));
+        } catch (detailsError) {
+          setIsEntryFormOpen(false);
+          setUserFormError(
+            `User saved, but the personnel details were not: ${detailsError instanceof Error ? detailsError.message : "network error"}`,
+          );
+          return;
+        }
+      }
       setIsEntryFormOpen(false);
       setStatusMessage("User saved.");
     } catch {
-      setStatusMessage("Network error saving user.");
+      setUserFormError("Network error saving user.");
+    }
+  };
+
+  const deleteUserAtIndex = async (index: number) => {
+    const target = userRecords[index];
+    if (!target) {
+      setStatusMessage("Could not find that user.");
+      setPendingDeleteUserIndex(null);
+      return;
+    }
+    if (
+      sessionUserName &&
+      target.username.trim().toLocaleLowerCase() === sessionUserName
+    ) {
+      setStatusMessage("You cannot delete the account you are signed in with.");
+      setPendingDeleteUserIndex(null);
+      return;
+    }
+    setIsDeletingUser(true);
+    try {
+      let targetId = target.id?.trim() ?? "";
+      if (!targetId && target.username.trim()) {
+        const listRes = await fetch("/api/users", { credentials: "include" });
+        const listJson = (await listRes.json()) as {
+          ok?: boolean;
+          users?: { id: string; username: string }[];
+        };
+        if (listJson?.ok && Array.isArray(listJson.users)) {
+          const found = listJson.users.find(
+            (user) =>
+              user.username.trim().toLowerCase() === target.username.trim().toLowerCase(),
+          );
+          targetId = found?.id?.trim() ?? "";
+        }
+      }
+      if (!targetId) {
+        setStatusMessage("Could not find user to delete. Refresh the page and try again.");
+        setPendingDeleteUserIndex(null);
+        return;
+      }
+      const res = await fetch(`/api/users/${targetId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        let message = "Failed to delete user.";
+        try {
+          const json = (await res.json()) as { message?: string };
+          if (json?.message) message = json.message;
+        } catch {
+          // 204 and empty errors have no JSON body.
+        }
+        setStatusMessage(message);
+        setPendingDeleteUserIndex(null);
+        return;
+      }
+      const nextUserRecords = userRecords.filter((_entry, rowIndex) => rowIndex !== index);
+      setUserRecords(nextUserRecords);
+      setPersonnelRecords((previous) => mergeSchedulerPersonnelWithUsers(nextUserRecords, previous));
+      setAutoSaveTick((previous) => previous + 1);
+      setIsEntryFormOpen(false);
+      setEditingIndex(null);
+      setPendingDeleteUserIndex(null);
+      setStatusMessage(
+        `Deleted sign-in for ${target.username || target.name.trim() || "user"}. Schedule assignments already on the calendar stay.`,
+      );
+    } catch {
+      setStatusMessage("Network error deleting user.");
+      setPendingDeleteUserIndex(null);
+    } finally {
+      setIsDeletingUser(false);
     }
   };
 
@@ -8992,6 +8885,25 @@ function DepartmentDetailsPage({
       setStatusMessage(`${createdRows.length} user(s) created.`);
       setIsMultiAddOpen(false);
     }
+    if (createdRows.length > 0 && pendingCsvDetails.length > 0) {
+      const createdNames = new Set(createdRows.map((row) => row.name.trim().toLowerCase()));
+      const rows = pendingCsvDetails
+        .filter((row) => createdNames.has(joinName(row.firstName ?? "", row.lastName ?? "").toLowerCase()))
+        .map((row) => ({ ...row, username: undefined }));
+      if (rows.length > 0) {
+        try {
+          const results = await importPersonnel(rows);
+          const saved = results.filter((result) => result.status === "updated").length;
+          setStatusMessage(`${createdRows.length} user(s) created. Details from the CSV saved for ${saved}.`);
+        } catch (importError) {
+          setStatusMessage(
+            `${createdRows.length} user(s) created, but the CSV details were not saved: ${importError instanceof Error ? importError.message : "network error"}`,
+          );
+        }
+        void loadPersonnelDetails();
+      }
+      if (failedRows.length === 0) setPendingCsvDetails([]);
+    }
     setIsMultiAddingUsers(false);
   };
 
@@ -9098,14 +9010,18 @@ function DepartmentDetailsPage({
       setPersonnelRecords((previous) =>
         editingIndex === null
           ? [...previous, normalized]
-          : previous.map((entry, index) => (index === editingIndex ? normalized : entry)),
+          : previous.map((entry, index) =>
+              index === editingIndex
+                ? withPersonnelEffectiveDate(entry, normalized, personnelEffectiveDate)
+                : entry,
+            ),
       );
       if (
         previousName &&
         normalized.name &&
         previousName.localeCompare(normalized.name, undefined, { sensitivity: "base" }) !== 0
       ) {
-        setKellyRotations((previous) =>
+        setKellyAssignments((previous) =>
           previous.map((entry) =>
             entry.personnel.trim() === previousName
               ? { ...entry, personnel: normalized.name }
@@ -9119,18 +9035,22 @@ function DepartmentDetailsPage({
           if (!selectedMultiIndices.includes(index)) {
             return entry;
           }
-          return {
-            ...entry,
-            shift: personnelBulkDraft.shift || entry.shift,
-            apparatusAssignment:
-              personnelBulkDraft.apparatusAssignment || entry.apparatusAssignment,
-            station: personnelBulkDraft.station || entry.station,
-            userType: personnelBulkDraft.userType || entry.userType,
-            qualifications:
-              personnelBulkDraft.qualifications.length > 0
-                ? personnelBulkDraft.qualifications
-                : entry.qualifications,
-          };
+          return withPersonnelEffectiveDate(
+            entry,
+            {
+              ...entry,
+              shift: personnelBulkDraft.shift || entry.shift,
+              apparatusAssignment:
+                personnelBulkDraft.apparatusAssignment || entry.apparatusAssignment,
+              station: personnelBulkDraft.station || entry.station,
+              userType: personnelBulkDraft.userType || entry.userType,
+              qualifications:
+                personnelBulkDraft.qualifications.length > 0
+                  ? personnelBulkDraft.qualifications
+                  : entry.qualifications,
+            },
+            personnelEffectiveDate,
+          );
         }),
       );
     }
@@ -9168,6 +9088,7 @@ function DepartmentDetailsPage({
           : /^\d{4}-\d{2}-\d{2}$/.test(shiftDraft.rotationStartsOn.trim())
             ? shiftDraft.rotationStartsOn.trim()
             : "",
+      shiftColor: normalizeHexColor(shiftDraft.shiftColor),
     };
     setShiftInformationEntries((previous) =>
       editingIndex === null
@@ -9384,7 +9305,7 @@ function DepartmentDetailsPage({
         apparatusFieldOrder,
         schedulerApparatusFieldWidths,
         schedulerPersonnelFieldWidths,
-        userTableColumnWidths,
+        userTableColumnWidthsV2: userTableColumnWidths,
       },
     };
     // Omit userRecords from payload: auth lives in User table only (Wave 3), not in DepartmentDetails.payloadJson.
@@ -9414,7 +9335,10 @@ function DepartmentDetailsPage({
       tradeAdminApproval,
       tradePaybackRequired,
       tradeCancelApproval,
+      tradeKellyDayAllowed,
+      scheduleSelfScheduleAllowed,
       allowPartialShift,
+      scheduleDefaultCalendarView,
       kellyRotationEnabled,
       shiftInformationEntries,
       schedulerPersonnelRecords: personnelRecords,
@@ -9426,7 +9350,8 @@ function DepartmentDetailsPage({
       mutualAidDepartmentSelections: mutualAidSelectionsToPayload(mutualAidDepartmentSelections),
       incidentsSetup,
       personAffiliationOptions: normalizePersonAffiliationOptions(personAffiliationOptions),
-      kellyRotations,
+      kellyShiftSettings,
+      kellyAssignments,
       schedulerEnabled,
       uiPreferencesByUser: nextUiPreferencesByUser,
     };
@@ -9477,7 +9402,8 @@ function DepartmentDetailsPage({
     departmentZipCode,
     mainContactName,
     mainContactPhone,
-    kellyRotations,
+    kellyShiftSettings,
+    kellyAssignments,
     additionalFieldRecords,
     standardOvertimeSlot,
     allowScheduledOvertime,
@@ -9486,7 +9412,10 @@ function DepartmentDetailsPage({
     tradeAdminApproval,
     tradePaybackRequired,
     tradeCancelApproval,
+    tradeKellyDayAllowed,
+    scheduleSelfScheduleAllowed,
     allowPartialShift,
+    scheduleDefaultCalendarView,
     kellyRotationEnabled,
     personnelQualifications,
     personnelQualificationColors,
@@ -9664,7 +9593,7 @@ function DepartmentDetailsPage({
                                 : definition.key === "personnel"
                                   ? `Total Users: ${userRecords.length}`
                                   : definition.key === "kellyRotation"
-                                    ? `Total Kelly Rotations: ${kellyRotations.length}`
+                                    ? `Kelly Shifts Enabled: ${kellyShiftSettings.filter((setting) => setting.enabled).length}`
                                     : `Total Qualifications: ${personnelQualifications.length}`}
                         </p>
                       </div>
@@ -9841,27 +9770,6 @@ function DepartmentDetailsPage({
                   </div>
                 </article>
               ) : null}
-              {showDepartmentAccessModule ? (
-                <article className="panel">
-                  <div className="panel-header">
-                    <h2>Access / Restrictions</h2>
-                  </div>
-                  <RolePermissionsPanel />
-                  <div className="department-collection-grid">
-                    {accessCards.map((definition) => (
-                      <div key={definition.key} className="department-collection-card">
-                        <div className="department-collection-card-header">
-                          <h3>{definition.label}</h3>
-                          <button type="button" className="rl-box-button" onClick={() => openCollectionEditor(definition.key)}>
-                            {definition.editButtonLabel}
-                          </button>
-                        </div>
-                        <p className="field-hint">Total User Types: {userTypeValues.length}</p>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              ) : null}
               {showNerisConfigurationModule ? (
                 <article className="panel">
                   <h2>Person affiliation</h2>
@@ -9896,100 +9804,105 @@ function DepartmentDetailsPage({
           </section>
         ) : null}
 
-        <article
-          className="panel"
-          style={{ display: showSchedulerSettingsSection ? undefined : "none" }}
-        >
-          <div className="panel-header">
-            <h2>Schedule Settings</h2>
-            <label className="field-hint" style={{ marginLeft: "auto" }}>
-              <input
-                type="checkbox"
-                checked={schedulerEnabled}
-                onChange={(event) => {
-                  setSchedulerEnabled(event.target.checked);
-                  setAutoSaveTick((previous) => previous + 1);
-                  setStatusMessage("Auto-saved.");
-                }}
-                style={{ marginRight: "0.35rem" }}
-              />
-              Enable Schedule
-            </label>
-          </div>
-          {schedulerEnabled ? (
-            <div className="department-collection-grid">
-              {schedulerSettingsCards.map((definition) => (
-                <div key={definition.key} className="department-collection-card">
-                  <div className="department-collection-card-header">
-                    <h3>{definition.label}</h3>
-                    <button type="button" className="rl-box-button" onClick={() => openCollectionEditor(definition.key)}>
-                      {definition.editButtonLabel}
-                    </button>
-                  </div>
-                  <p className="field-hint">
-                    {definition.key === "shiftInformation"
-                      ? `Total Shift Information Entries: ${shiftInformationEntries.length}`
-                      : definition.key === "additionalFields"
-                      ? `Total Additional Fields: ${
-                          additionalFieldRecords.filter(
-                            (field) =>
-                              kellyRotationEnabled || field.id !== KELLY_DAY_ADDITIONAL_FIELD_ID,
-                          ).length
-                        }`
-                      : definition.key === "overtimeSetup"
-                      ? `Standard Overtime Slot: ${standardOvertimeSlot} hour(s)`
-                      : definition.key === "tradesSetup"
-                      ? `Kelly rotation: ${kellyRotationEnabled ? "On" : "Off"} · Scheduled overtime: ${allowScheduledOvertime ? "On" : "Off"} · Admin approval: ${tradeAdminApproval ? "On" : "Off"} · Payback starts ${tradePaybackRequired ? "required" : "not required"} · Cancel approval: ${tradeCancelApproval ? "On" : "Off"} · Partial shift: ${allowPartialShift ? "On" : "Off"}`
-                      : definition.key === "schedulerApparatus"
-                      ? `Total Apparatus: ${schedulerApparatusRecords.length}`
-                      : definition.key === "schedulerPersonnel"
-                      ? `Total Personnel: ${personnelRecords.length}`
-                      : definition.key === "kellyRotation"
-                        ? `Total Kelly Rotations: ${kellyRotations.length}`
-                        : `Total Qualifications: ${personnelQualifications.length}`}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="field-hint">
-              Scheduler settings are hidden until this feature is enabled by a super admin.
-            </p>
-          )}
-        </article>
-
-        <article
-          className="panel"
-          style={{ display: showPersonnelManagementSection ? undefined : "none" }}
-        >
-          <div className="panel-header">
-            <h2>Personnel Management</h2>
-          </div>
-          <div className="department-collection-grid">
-            {personnelManagementCards.map((definition) => (
-              <div key={definition.key} className="department-collection-card">
-                <div className="department-collection-card-header">
-                  <h3>{definition.label}</h3>
-                  <button
-                    type="button"
-                    className="rl-box-button"
-                    onClick={() => openCollectionEditor(definition.key)}
-                  >
-                    {definition.editButtonLabel}
-                  </button>
-                </div>
-                <p className="field-hint">Total Users: {userRecords.length}</p>
-              </div>
-            ))}
-          </div>
-        </article>
-
       </form>
 
+      {showPersonnelManagementSection ? (
+        <section className="neris-report-layout reporting-admin-layout">
+          <aside className="panel neris-sidebar reporting-admin-sidebar">
+            <div className="neris-sidebar-header">
+              <h2>Personnel Management</h2>
+              <p>Users: {userRecords.length} · User Types: {userTypeValues.length}</p>
+            </div>
+            <nav className="neris-section-nav" aria-label="Personnel management navigation">
+              {personnelManagementCards.map((definition) => (
+                <button
+                  key={definition.key}
+                  type="button"
+                  className={!showPersonnelAccess && definition.key === activeCollectionEditor ? "active" : ""}
+                  onClick={() => {
+                    if (showPersonnelAccess) navigate(PERSONNEL_MANAGEMENT_PATH);
+                    openCollectionEditor(definition.key);
+                  }}
+                >
+                  {definition.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={showPersonnelAccess ? "active" : ""}
+                onClick={() => {
+                  closeCollectionEditor();
+                  navigate(PERSONNEL_ACCESS_PATH);
+                }}
+              >
+                Access/Restrictions
+              </button>
+            </nav>
+          </aside>
+          <article className="panel neris-form-panel reporting-admin-content">
+            {showPersonnelAccess ? (
+              <>
+                <div className="panel-header">
+                  <h2>Access / Restrictions</h2>
+                </div>
+                <RolePermissionsPanel />
+              </>
+            ) : (
+              <div ref={setSchedulerEditorHost} />
+            )}
+          </article>
+        </section>
+      ) : null}
+
+      {showSchedulerSettingsSection ? (
+        <section className="neris-report-layout reporting-admin-layout">
+          <aside className="panel neris-sidebar reporting-admin-sidebar">
+            <div className="neris-sidebar-header">
+              <h2>Schedule Settings</h2>
+              <label className="schedule-settings-enable">
+                <input
+                  type="checkbox"
+                  checked={schedulerEnabled}
+                  onChange={(event) => {
+                    setSchedulerEnabled(event.target.checked);
+                    setAutoSaveTick((previous) => previous + 1);
+                    setStatusMessage("Auto-saved.");
+                  }}
+                />
+                Enable Schedule
+              </label>
+            </div>
+            {schedulerEnabled ? (
+              <nav className="neris-section-nav" aria-label="Schedule settings navigation">
+                {schedulerSettingsCards.map((definition) => (
+                  <button
+                    key={definition.key}
+                    type="button"
+                    className={definition.key === activeCollectionEditor ? "active" : ""}
+                    onClick={() => openCollectionEditor(definition.key)}
+                  >
+                    {definition.label}
+                  </button>
+                ))}
+              </nav>
+            ) : null}
+          </aside>
+          <article className="panel neris-form-panel reporting-admin-content">
+            {schedulerEnabled ? (
+              <div ref={setSchedulerEditorHost} />
+            ) : (
+              <p className="field-hint">
+                Scheduler settings are hidden until this feature is enabled by a super admin.
+              </p>
+            )}
+          </article>
+        </section>
+      ) : null}
+
       {activeCollectionEditor && activeCollectionDefinition ? (
-        <div className="department-editor-backdrop" role="dialog" aria-modal="true">
+        renderCollectionEditorShell(
           <article
-            className={`panel department-editor-modal${isUsersEditor || isSchedulerPersonnelEditor || isAdditionalFieldsEditor || isSchedulerApparatusEditor || isShiftEditor || isApparatusEditor || isQualificationsEditor ? " department-editor-modal-wide" : ""}`}
+            className={`panel department-editor-modal${showSchedulerEditorInline ? " department-editor-inline" : ""}${isUsersEditor || isSchedulerPersonnelEditor || isAdditionalFieldsEditor || isSchedulerApparatusEditor || isShiftEditor || isApparatusEditor || isQualificationsEditor || isKellyRotationEditor ? " department-editor-modal-wide" : ""}${isUsersEditor ? " department-editor-modal-users" : ""}`}
           >
             <div className="panel-header">
               <h2>{activeCollectionDefinition.label}</h2>
@@ -10009,9 +9922,11 @@ function DepartmentDetailsPage({
                     </button>
                   </>
                 ) : null}
-                <button type="button" className="secondary-button compact-button" onClick={closeCollectionEditor}>
-                  Close
-                </button>
+                {showSchedulerEditorInline ? null : (
+                  <button type="button" className="secondary-button compact-button" onClick={closeCollectionEditor}>
+                    Close
+                  </button>
+                )}
               </div>
             </div>
 
@@ -10036,6 +9951,15 @@ function DepartmentDetailsPage({
                       Multi-Add
                     </button>
                   ) : null}
+                  {isUsersEditor ? (
+                    <button
+                      type="button"
+                      className={`secondary-button compact-button ${isCsvImportOpen ? "department-toggle-active" : ""}`}
+                      onClick={() => setIsCsvImportOpen((previous) => !previous)}
+                    >
+                      Upload CSV
+                    </button>
+                  ) : null}
                   {isStationsEditor ? (
                     <button
                       type="button"
@@ -10053,6 +9977,27 @@ function DepartmentDetailsPage({
 
                 {isUsersEditor ? (
                   <div className="department-apparatus-list-wrapper">
+                    {statusMessage ? <p className="save-message">{statusMessage}</p> : null}
+                    {isCsvImportOpen ? (
+                      <PersonnelCsvImport
+                        users={userRecords}
+                        onUpdated={() => void loadPersonnelDetails()}
+                        onNewRows={(rows) => {
+                          setPendingCsvDetails(rows);
+                          setMultiAddRows(
+                            rows.map((row) => ({
+                              firstName: row.firstName ?? "",
+                              lastName: row.lastName ?? "",
+                              userType: row.userType ?? "",
+                            })),
+                          );
+                          setMultiAddError("");
+                          setMultiAddSuccess("");
+                          setIsMultiAddOpen(true);
+                          setIsCsvImportOpen(false);
+                        }}
+                      />
+                    ) : null}
                     {isMultiAddOpen ? (
                       <div className="panel" style={{ marginBottom: "0.75rem" }}>
                         <div className="panel-header">
@@ -10262,6 +10207,7 @@ function DepartmentDetailsPage({
                     <div className="department-editor-toolbar-actions" style={{ marginBottom: "0.5rem" }}>
                       <input
                         type="search"
+                        className="fu-search-input"
                         value={userSearchQuery}
                         onChange={(event) => setUserSearchQuery(event.target.value)}
                         placeholder="Search users by name, username, or user type..."
@@ -10269,12 +10215,14 @@ function DepartmentDetailsPage({
                       />
                     </div>
                     <div className="table-wrapper">
-                      <table className="user-edit-table">
+                      <table className="user-edit-table" style={{ width: `${userTableTotalWidth}px` }}>
                         <colgroup>
-                          <col style={{ width: `${userTableColumnWidths.name}px` }} />
-                          <col style={{ width: `${userTableColumnWidths.username}px` }} />
-                          <col style={{ width: `${userTableColumnWidths.userType}px` }} />
-                          <col style={{ width: "160px" }} />
+                          <col style={{ width: `${userTableDisplayWidths.name}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.username}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.userType}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.email}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.phone}px` }} />
+                          <col style={{ width: `${userTableDisplayWidths.actions}px` }} />
                         </colgroup>
                         <thead>
                           <tr>
@@ -10380,13 +10328,15 @@ function DepartmentDetailsPage({
                                 </span>
                               </div>
                             </th>
+                            <th>Email</th>
+                            <th>Mobile Phone</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
                           {sortedFilteredUserRows.length === 0 ? (
                             <tr>
-                              <td colSpan={4} className="department-apparatus-empty">
+                              <td colSpan={6} className="department-apparatus-empty">
                                 {userRecords.length === 0
                                   ? "No users. Click Add to create one."
                                   : "No users match the search."}
@@ -10417,17 +10367,72 @@ function DepartmentDetailsPage({
                                   <span className="department-apparatus-field">{user.userType || "—"}</span>
                                 </td>
                                 <td>
-                                  <button
-                                    type="button"
-                                    className="secondary-button compact-button"
-                                    onClick={(event) => {
-                                      event.preventDefault();
-                                      event.stopPropagation();
-                                      void resetUserPassword(index);
-                                    }}
-                                  >
-                                    Reset Password
-                                  </button>
+                                  <span className="department-apparatus-field">
+                                    {(user.id && personnelDetailsByUserId[user.id]?.email) || "—"}
+                                  </span>
+                                </td>
+                                <td>
+                                  <span className="department-apparatus-field">
+                                    {(user.id && formatPhone(personnelDetailsByUserId[user.id]?.phone)) || "—"}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div className="department-editor-toolbar-actions">
+                                    <button
+                                      type="button"
+                                      className="secondary-button compact-button"
+                                      onClick={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        void resetUserPassword(index);
+                                      }}
+                                    >
+                                      Reset Password
+                                    </button>
+                                    {pendingDeleteUserIndex === index ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="secondary-button compact-button"
+                                          disabled={isDeletingUser}
+                                          onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            void deleteUserAtIndex(index);
+                                          }}
+                                        >
+                                          {isDeletingUser ? "Deleting..." : "Confirm delete"}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="secondary-button compact-button"
+                                          disabled={isDeletingUser}
+                                          onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            setPendingDeleteUserIndex(null);
+                                          }}
+                                        >
+                                          Cancel
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="secondary-button compact-button"
+                                        onClick={(event) => {
+                                          event.preventDefault();
+                                          event.stopPropagation();
+                                          setPendingDeleteUserIndex(index);
+                                          setStatusMessage(
+                                            "Confirm delete removes this sign-in account. Calendar assignments already saved stay.",
+                                          );
+                                        }}
+                                      >
+                                        Delete
+                                      </button>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             ))
@@ -10689,6 +10694,7 @@ function DepartmentDetailsPage({
                       <div className="department-editor-toolbar-actions" style={{ marginBottom: "0.5rem" }}>
                         <input
                           type="search"
+                          className="fu-search-input"
                           value={personnelSearchQuery}
                           onChange={(event) => setPersonnelSearchQuery(event.target.value)}
                           placeholder="Search personnel by name, shift, apparatus, station, or qualification..."
@@ -10811,7 +10817,10 @@ function DepartmentDetailsPage({
                                         style={schedulerPersonnelGridStyle}
                                       >
                                         <span className="department-apparatus-field">{personnel.shift || "—"}</span>
-                                        <span className="department-apparatus-field">{personnel.apparatusAssignment || "—"}</span>
+                                        <span className="department-apparatus-field">
+                                          {personnel.apparatusAssignment || "—"}
+                                          {personnel.seatRole ? ` · ${personnelSeatRoleLabel(personnel.seatRole)}` : ""}
+                                        </span>
                                         <span className="department-apparatus-field">{personnel.station || "—"}</span>
                                         <span className="department-apparatus-field">
                                           {personnel.qualifications.length > 0 ? personnel.qualifications.join(", ") : "—"}
@@ -11132,6 +11141,49 @@ function DepartmentDetailsPage({
                       }
                     />
                   </label>
+                  <div className="shift-color-field">
+                    <span className="shift-color-field-label">Shift Color</span>
+                    <div className="shift-color-picker-row">
+                      {STANDARD_SHIFT_COLORS.map((preset) => {
+                        const selected = normalizeHexColor(shiftDraft.shiftColor) === preset.hex;
+                        return (
+                          <button
+                            key={`shift-color-${preset.label}`}
+                            type="button"
+                            className={`shift-color-swatch-button${selected ? " selected" : ""}`}
+                            style={{ backgroundColor: preset.hex }}
+                            title={preset.label}
+                            aria-label={`Set shift color to ${preset.label}`}
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setShiftDraft((previous) => ({ ...previous, shiftColor: preset.hex }))
+                            }
+                          />
+                        );
+                      })}
+                      <input
+                        type="color"
+                        className="shift-color-native-input"
+                        aria-label="Custom shift color"
+                        value={normalizeHexColor(shiftDraft.shiftColor) || "#f0b429"}
+                        onChange={(event) =>
+                          setShiftDraft((previous) => ({
+                            ...previous,
+                            shiftColor: normalizeHexColor(event.target.value),
+                          }))
+                        }
+                      />
+                      {shiftDraft.shiftColor ? (
+                        <button
+                          type="button"
+                          className="secondary-button compact-button"
+                          onClick={() => setShiftDraft((previous) => ({ ...previous, shiftColor: "" }))}
+                        >
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
                 <div className="department-edit-grid">
                   {shiftDraft.recurrence === "Custom" ? (
@@ -11271,7 +11323,16 @@ function DepartmentDetailsPage({
                                 }}
                               >
                                 <td>
-                                  <strong className="call-number-text">{entry.shiftType || "—"}</strong>
+                                  <span className="shift-name-with-swatch">
+                                    {normalizeHexColor(entry.shiftColor) ? (
+                                      <span
+                                        className="shift-color-dot"
+                                        style={{ backgroundColor: normalizeHexColor(entry.shiftColor) }}
+                                        aria-hidden="true"
+                                      />
+                                    ) : null}
+                                    <strong className="call-number-text">{entry.shiftType || "—"}</strong>
+                                  </span>
                                 </td>
                                 <td>
                                   <div className="dispatch-info-cell">
@@ -11392,7 +11453,7 @@ function DepartmentDetailsPage({
                     </select>
                   </label>
                   <div className="additional-field-checks">
-                  <label className="field-hint additional-field-check" title="When checked, a person placed here is taken off the apparatus for those hours. The apparatus keeps them only for the hours outside this row.">
+                  <label className="field-hint additional-field-check" title="Apparatus override: a person on this row is away from the apparatus. Placing them here takes them out of their apparatus seat, and they cannot be put on an apparatus for the same hours until they are removed from this row (for example Vacation, Sick, Kelly Day). Timed pieces, such as Comp Time, block only their own hours. Leave it off for rows like Chief on Call, where someone can be listed here and still ride an apparatus.">
                     <input
                       type="checkbox"
                       checked={
@@ -11481,7 +11542,9 @@ function DepartmentDetailsPage({
                           <th>Rows visible</th>
                           <th>Maximum rows</th>
                           <th>Type</th>
-                          <th>Apparatus override</th>
+                          <th title="Yes: a person on this row is away from the apparatus and cannot be seated on one for the same hours (Vacation, Sick, Kelly Day). No: they can be listed here and still ride an apparatus (Chief on Call).">
+                            Apparatus override
+                          </th>
                           <th>Segmented mode</th>
                           <th>Show times in</th>
                           <th>On schedule</th>
@@ -11655,6 +11718,23 @@ function DepartmentDetailsPage({
             {isTradesSetupEditor ? (
               <>
                 <div className="trades-settings-fields">
+                  <label className="trades-settings-select">
+                    Default calendar view
+                    <select
+                      className="fu-select"
+                      value={scheduleDefaultCalendarView}
+                      onChange={(event) => {
+                        setScheduleDefaultCalendarView(parseDefaultCalendarView(event.target.value));
+                        setAutoSaveTick((previous) => previous + 1);
+                      }}
+                    >
+                      <option value="week">Week</option>
+                      <option value="month">Month</option>
+                    </select>
+                  </label>
+                  <p className="field-hint">
+                    The view Personnel &gt; Schedule opens in for everyone in the department. Anyone can still switch views with the calendar button.
+                  </p>
                   <label className="additional-field-check">
                     <input
                       type="checkbox"
@@ -11736,6 +11816,20 @@ function DepartmentDetailsPage({
                   <label className="additional-field-check">
                     <input
                       type="checkbox"
+                      checked={tradeKellyDayAllowed}
+                      onChange={(event) => {
+                        setTradeKellyDayAllowed(event.target.checked);
+                        setAutoSaveTick((previous) => previous + 1);
+                      }}
+                    />
+                    Allow Kelly Day Trades
+                  </label>
+                  <p className="field-hint">
+                    When this is on, members on the same shift can swap Kelly days. A shift commander must approve every Kelly day trade. When it is off, only hours can be traded.
+                  </p>
+                  <label className="additional-field-check">
+                    <input
+                      type="checkbox"
                       checked={allowPartialShift}
                       onChange={(event) => {
                         setAllowPartialShift(event.target.checked);
@@ -11746,6 +11840,20 @@ function DepartmentDetailsPage({
                   </label>
                   <p className="field-hint">
                     When this is on, a user filling an open seat can ask to work part of the shift. A sub admin must approve those hours before they are added.
+                  </p>
+                  <label className="additional-field-check">
+                    <input
+                      type="checkbox"
+                      checked={scheduleSelfScheduleAllowed}
+                      onChange={(event) => {
+                        setScheduleSelfScheduleAllowed(event.target.checked);
+                        setAutoSaveTick((previous) => previous + 1);
+                      }}
+                    />
+                    Allow members to self schedule
+                  </label>
+                  <p className="field-hint">
+                    When this is off, members below sub admin can only view the schedule. They cannot open day blocks, fill open seats or remove themselves.
                   </p>
                 </div>
               </>
@@ -12274,357 +12382,31 @@ function DepartmentDetailsPage({
             ) : null}
 
             {isKellyRotationEditor ? (
-              <>
-                <div className="department-editor-add-row kelly-rotation-editor-row">
-                  <select
-                    className="kelly-rotation-personnel-select"
-                    value={kellyRotationDraft.personnel}
-                    onChange={(event) =>
-                      setKellyRotationDraft((previous) => ({ ...previous, personnel: event.target.value }))
-                    }
-                  >
-                    <option value="">Select personnel</option>
-                    {kellyPersonnelGroups.map((group) => (
-                      <optgroup key={`kelly-group-${group.shift}`} label={group.shift}>
-                        {group.members.map((name) => (
-                          <option key={`kelly-person-${group.shift}-${name}`} value={name}>
-                            {name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    value={kellyRotationDraft.repeatsEveryValue}
-                    onChange={(event) =>
-                      setKellyRotationDraft((previous) => ({
-                        ...previous,
-                        repeatsEveryValue: Number(event.target.value) || 1,
-                      }))
-                    }
-                    placeholder="Repeats Every"
-                  />
-                  <select
-                    value={kellyRotationDraft.repeatsEveryUnit}
-                    onChange={(event) =>
-                      setKellyRotationDraft((previous) => ({
-                        ...previous,
-                        repeatsEveryUnit: (event.target.value as KellyRotationUnit) || "Shifts",
-                      }))
-                    }
-                  >
-                    <option value="Days">Days</option>
-                    <option value="Shifts">Shifts</option>
-                  </select>
-                  <input
-                    type="date"
-                    value={kellyRotationDraft.startsOn}
-                    onChange={(event) =>
-                      setKellyRotationDraft((previous) => ({ ...previous, startsOn: event.target.value }))
-                    }
-                  />
-                  <button type="button" className="primary-button compact-button" onClick={addKellyRotation}>
-                    {editingKellyRotationIndex === null ? "Add" : "Update"}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button compact-button"
-                    onClick={openKellyMultiAdd}
-                  >
-                    Multi-Add
-                  </button>
-                </div>
-                {isKellyMultiAddOpen ? (
-                  <div className="panel" style={{ marginTop: "0.65rem" }}>
-                    <div className="panel-header">
-                      <h3>Kelly Rotation Multi-Add</h3>
-                      <button
-                        type="button"
-                        className="secondary-button compact-button"
-                        onClick={closeKellyMultiAdd}
-                      >
-                        Close
-                      </button>
-                    </div>
-                    <div className="settings-form">
-                      <div className="kelly-multi-add-controls">
-                        <label>
-                          Shift
-                          <select
-                            value={kellyMultiAddDraft.shift}
-                            onChange={(event) => {
-                              setKellyMultiAddPendingConfirmation(null);
-                              setKellyMultiAddDraft((previous) => ({
-                                ...previous,
-                                shift: event.target.value,
-                                occurrenceSlots: [],
-                              }));
-                            }}
-                          >
-                            <option value="">Select shift</option>
-                            {kellyShiftOptions.map((shift) => (
-                              <option key={`kelly-multi-shift-${shift}`} value={shift}>
-                                {shift}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          Repeat Interval
-                          <input
-                            type="number"
-                            min={1}
-                            value={kellyMultiAddDraft.repeatsEveryValue}
-                            onChange={(event) => {
-                              setKellyMultiAddPendingConfirmation(null);
-                              setKellyMultiAddDraft((previous) => ({
-                                ...previous,
-                                repeatsEveryValue: Number(event.target.value) || 1,
-                              }));
-                            }}
-                          />
-                        </label>
-                        <label>
-                          Unit
-                          <select
-                            value={kellyMultiAddDraft.repeatsEveryUnit}
-                            onChange={(event) => {
-                              setKellyMultiAddPendingConfirmation(null);
-                              setKellyMultiAddDraft((previous) => ({
-                                ...previous,
-                                repeatsEveryUnit: (event.target.value as KellyRotationUnit) || "Shifts",
-                              }));
-                            }}
-                          >
-                            <option value="Days">Days</option>
-                            <option value="Shifts">Shifts</option>
-                          </select>
-                        </label>
-                        <label>
-                          Start Date
-                          <input
-                            type="date"
-                            value={kellyMultiAddDraft.startsOn}
-                            onChange={(event) => {
-                              setKellyMultiAddPendingConfirmation(null);
-                              setKellyMultiAddDraft((previous) => ({
-                                ...previous,
-                                startsOn: event.target.value,
-                              }));
-                            }}
-                          />
-                        </label>
-                      </div>
-                      <div className="kelly-multi-add-preview">
-                        <p className="field-hint" style={{ margin: 0 }}>
-                          Occurrence slots
-                        </p>
-                        {kellyOccurrencePreview.length > 0 ? (
-                          <div className="kelly-multi-add-occurrence-grid">
-                            {kellyOccurrencePreview.map((dateKey, index) => {
-                              const date = new Date(`${dateKey}T00:00:00`);
-                              const displayDate = Number.isNaN(date.getTime())
-                                ? dateKey
-                                : date.toLocaleDateString();
-                              return (
-                                <div
-                                  key={`kelly-multi-preview-${dateKey}-${index}`}
-                                  className="kelly-multi-add-occurrence-card"
-                                >
-                                  <div className="kelly-multi-add-occurrence-date">
-                                    <strong>#{index + 1}</strong>
-                                    <span>{displayDate}</span>
-                                  </div>
-                                  <div className="kelly-multi-add-occurrence-slots">
-                                    {Array.from({ length: kellySlotCount }, (_, slotIndex) => (
-                                      <label key={`kelly-row-slot-${index}-${slotIndex}`}>
-                                        Slot {slotIndex + 1}
-                                        <NerisFlatSingleOptionSelect
-                                          inputId={`kelly-row-${index}-slot-${slotIndex}`}
-                                          value={kellyMultiAddDraft.occurrenceSlots[index]?.[slotIndex] ?? ""}
-                                          options={(selectedKellyGroup?.members ?? []).map((name) => ({
-                                            value: name,
-                                            label: name,
-                                          }))}
-                                          onChange={(nextValue) =>
-                                            updateKellyMultiAddSlot(index, slotIndex, nextValue)
-                                          }
-                                          isOptionDisabled={(optionValue) =>
-                                            kellyMultiAddDraft.occurrenceSlots.some((row, selectedRowIndex) =>
-                                              row.some(
-                                                (selectedName, selectedSlotIndex) =>
-                                                  !(
-                                                    selectedRowIndex === index &&
-                                                    selectedSlotIndex === slotIndex
-                                                  ) &&
-                                                  selectedName.trim().length > 0 &&
-                                                  selectedName === optionValue,
-                                              ),
-                                            )
-                                          }
-                                          placeholder={
-                                            kellyMultiAddDraft.shift
-                                              ? "Select personnel"
-                                              : "Select shift first"
-                                          }
-                                          searchPlaceholder="Search personnel..."
-                                          usePortal
-                                          disabled={!kellyMultiAddDraft.shift}
-                                          allowClear
-                                        />
-                                      </label>
-                                    ))}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <p className="field-hint" style={{ margin: "0.35rem 0 0 0" }}>
-                            Select start date to preview.
-                          </p>
-                        )}
-                      </div>
-                      <div className="department-editor-toolbar-actions">
-                        <button
-                          type="button"
-                          className="primary-button compact-button"
-                          onClick={submitKellyMultiAdd}
-                          disabled={Boolean(kellyMultiAddPendingConfirmation)}
-                        >
-                          Create Rotation Rules
-                        </button>
-                        {kellyMultiAddPendingConfirmation ? (
-                          <button
-                            type="button"
-                            className="secondary-button compact-button"
-                            onClick={() => setKellyMultiAddPendingConfirmation(null)}
-                          >
-                            Cancel Pending
-                          </button>
-                        ) : null}
-                      </div>
-                      {kellyMultiAddPendingConfirmation ? (
-                        <div className="panel" style={{ marginTop: "0.45rem" }}>
-                          <p className="field-hint" style={{ margin: 0 }}>
-                            Confirm creating {kellyMultiAddPendingConfirmation.entries.length} rotation
-                            rule(s).
-                            {kellyMultiAddPendingConfirmation.replacements.length > 0
-                              ? ` ${kellyMultiAddPendingConfirmation.replacements.length} existing rule(s) will be replaced.`
-                              : " No existing rules will be replaced."}
-                          </p>
-                          {kellyMultiAddPendingConfirmation.replacements.length > 0 ? (
-                            <p className="field-hint" style={{ marginTop: "0.35rem" }}>
-                              Replacing: {kellyMultiAddPendingConfirmation.replacements.join(", ")}
-                            </p>
-                          ) : null}
-                          <div className="department-editor-toolbar-actions">
-                            <button
-                              type="button"
-                              className="primary-button compact-button"
-                              onClick={confirmKellyMultiAdd}
-                            >
-                              Confirm Create
-                            </button>
-                            <button
-                              type="button"
-                              className="secondary-button compact-button"
-                              onClick={() => setKellyMultiAddPendingConfirmation(null)}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      ) : null}
-                      {kellyMultiAddError ? <p className="auth-error">{kellyMultiAddError}</p> : null}
-                    </div>
-                  </div>
-                ) : null}
-                <p className="field-hint" style={{ marginTop: "0.5rem", marginBottom: "0.25rem" }}>
-                  Click a row to edit.
-                </p>
-                <div className="department-qualifications-list-wrapper">
-                  <div className="table-wrapper">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Personnel</th>
-                          <th>Repeats Every</th>
-                          <th>Starts On</th>
-                          <th style={{ width: "90px" }}>Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {kellyRotations.length === 0 ? (
-                          <tr>
-                            <td colSpan={4} className="department-apparatus-empty">
-                              No Kelly rotations. Add one above.
-                            </td>
-                          </tr>
-                        ) : (
-                          kellyRotations.map((entry, index) => (
-                            <tr
-                              key={`kelly-rotation-${entry.personnel}-${index}`}
-                              className={`clickable-row ${editingKellyRotationIndex === index ? "clickable-row-selected" : ""}`}
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => {
-                                setEditingKellyRotationIndex(index);
-                                setKellyRotationDraft(entry);
-                              }}
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter" || event.key === " ") {
-                                  event.preventDefault();
-                                  setEditingKellyRotationIndex(index);
-                                  setKellyRotationDraft(entry);
-                                }
-                              }}
-                            >
-                              <td>
-                                <strong className="call-number-text">{entry.personnel || "—"}</strong>
-                              </td>
-                              <td>{entry.repeatsEveryValue} {entry.repeatsEveryUnit}</td>
-                              <td>{entry.startsOn || "—"}</td>
-                              <td>
-                                <button
-                                  type="button"
-                                  className="secondary-button compact-button"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    setKellyRotations((previous) =>
-                                      previous.filter((_, rotationIndex) => rotationIndex !== index),
-                                    );
-                                    if (editingKellyRotationIndex === index) {
-                                      setEditingKellyRotationIndex(null);
-                                      setKellyRotationDraft({
-                                        personnel: "",
-                                        repeatsEveryValue: 14,
-                                        repeatsEveryUnit: "Shifts",
-                                        startsOn: "",
-                                      });
-                                    }
-                                    setAutoSaveTick((previous) => previous + 1);
-                                    setStatusMessage("Auto-saved.");
-                                  }}
-                                >
-                                  Remove
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </>
+              <KellyRotationEditor
+                shiftEntries={shiftInformationEntries}
+                personnelGroups={kellyPersonnelGroups}
+                vacationSlots={additionalFieldRecords.find((field) => field.id === "support-vacation")?.maximumRows}
+                settings={kellyShiftSettings}
+                assignments={kellyAssignments}
+                onSettingsChange={(next) => {
+                  setKellyShiftSettings(next);
+                  setAutoSaveTick((previous) => previous + 1);
+                  setStatusMessage("Auto-saved.");
+                }}
+                onAssignmentsChange={(next) => {
+                  setKellyAssignments(next);
+                  setAutoSaveTick((previous) => previous + 1);
+                  setStatusMessage("Auto-saved.");
+                }}
+              />
             ) : null}
-          </article>
-        </div>
+          </article>,
+        )
       ) : null}
 
+      {userFormError ? (
+        <MessageDialog message={userFormError} onClose={() => setUserFormError("")} />
+      ) : null}
       {isEntryFormOpen ? (
         <div className="department-editor-backdrop" role="dialog" aria-modal="true">
           <article
@@ -12841,16 +12623,17 @@ function DepartmentDetailsPage({
 
             {isUsersEditor ? (
               <div className="department-edit-grid">
-                <label>
-                  User Full Name
-                  <input
-                    type="text"
-                    value={userDraft.name}
-                    onChange={(event) =>
-                      setUserDraft((previous) => ({ ...previous, name: event.target.value }))
+                <PersonnelDetailsFields
+                  part="names"
+                  draft={userDetailsDraft}
+                  onChange={(changes) => {
+                    const next = { ...userDetailsDraft, ...changes };
+                    setUserDetailsDraft(next);
+                    if (changes.firstName !== undefined || changes.lastName !== undefined) {
+                      setUserDraft((previous) => ({ ...previous, name: joinName(next.firstName, next.lastName) }));
                     }
-                  />
-                </label>
+                  }}
+                />
                 <label>
                   Username
                   <input
@@ -12896,6 +12679,11 @@ function DepartmentDetailsPage({
                     ))}
                   </select>
                 </label>
+                <PersonnelDetailsFields
+                  part="details"
+                  draft={userDetailsDraft}
+                  onChange={(changes) => setUserDetailsDraft((previous) => ({ ...previous, ...changes }))}
+                />
               </div>
             ) : null}
 
@@ -12947,6 +12735,25 @@ function DepartmentDetailsPage({
                   </select>
                 </label>
                 <label>
+                  Seat
+                  <select
+                    value={personnelDraft.seatRole ?? ""}
+                    onChange={(event) =>
+                      setPersonnelDraft((previous) => ({
+                        ...previous,
+                        seatRole: parsePersonnelSeatRole(event.target.value),
+                      }))
+                    }
+                  >
+                    <option value="">No seat set</option>
+                    {PERSONNEL_SEAT_ROLE_OPTIONS.map((option) => (
+                      <option key={`personnel-seat-${option.value}`} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
                   Station
                   <NerisFlatSingleOptionSelect
                     inputId="personnel-station"
@@ -12961,6 +12768,19 @@ function DepartmentDetailsPage({
                     usePortal
                   />
                 </label>
+                {personnelAssignmentChanged ? (
+                  <label>
+                    Effective Date
+                    <input
+                      type="date"
+                      value={personnelEffectiveDate}
+                      onChange={(event) => setPersonnelEffectiveDate(event.target.value)}
+                    />
+                    <small className="field-hint">
+                      The new shift, station, apparatus, or seat starts on this date. Earlier days keep the old assignment, and days already saved on the schedule do not change.
+                    </small>
+                  </label>
+                ) : null}
                 <label className="department-qualifications-field-label">
                   Qualifications (select all that apply)
                   <NerisFlatMultiOptionSelect
@@ -13002,6 +12822,41 @@ function DepartmentDetailsPage({
               >
                 Save
               </button>
+              {isUsersEditor && editingIndex !== null && editingIndex >= 0 ? (
+                pendingDeleteUserIndex === editingIndex ? (
+                  <>
+                    <button
+                      type="button"
+                      className="secondary-button compact-button"
+                      disabled={isDeletingUser}
+                      onClick={() => void deleteUserAtIndex(editingIndex)}
+                    >
+                      {isDeletingUser ? "Deleting..." : "Confirm delete"}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button compact-button"
+                      disabled={isDeletingUser}
+                      onClick={() => setPendingDeleteUserIndex(null)}
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="secondary-button compact-button"
+                    onClick={() => {
+                      setPendingDeleteUserIndex(editingIndex);
+                      setStatusMessage(
+                        "Confirm delete removes this sign-in account. Calendar assignments already saved stay.",
+                      );
+                    }}
+                  >
+                    Delete
+                  </button>
+                )
+              ) : null}
               {isSchedulerApparatusEditor && editingIndex !== null && editingIndex >= 0 ? (
                 <button
                   type="button"
@@ -13381,6 +13236,13 @@ function CustomizationSection({
   );
 }
 
+const CUSTOMIZATION_SECTIONS = [
+  { id: "workflow", label: "Dispatch Workflow States" },
+  { id: "incident-stats", label: "Incidents Display Settings" },
+  { id: "call-fields", label: "Incident Call Field Visibility & Row Order" },
+  { id: "submenus", label: "Submenu Display Settings" },
+];
+
 function CustomizationPage({
   workflowStates,
   onSaveWorkflowStates,
@@ -13398,6 +13260,7 @@ function CustomizationPage({
     }));
   const [submenuVisibilityDraft, setSubmenuVisibilityDraft] =
     useState<SubmenuVisibilityMap>(() => ({ ...submenuVisibility }));
+  const [customizationSection, setCustomizationSection] = useState("workflow");
   const [savedMessage, setSavedMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -13557,8 +13420,18 @@ function CustomizationPage({
           </div>
         </header>
 
+        <AdminSideLayout
+          title="Customization"
+          subtitle="Save applies to every section."
+          navLabel="Customization navigation"
+          items={CUSTOMIZATION_SECTIONS}
+          activeId={customizationSection}
+          onSelect={setCustomizationSection}
+        >
+        {customizationSection === "workflow" ? (
         <CustomizationSection
           title="Dispatch Workflow States"
+          defaultOpen
           action={
             <button type="button" className="link-button" onClick={resetWorkflowStates}>
               Reset to default
@@ -13604,8 +13477,10 @@ function CustomizationPage({
             </small>
           </div>
         </CustomizationSection>
+        ) : null}
 
-        <CustomizationSection title="Incidents Display Settings">
+        {customizationSection === "incident-stats" ? (
+        <CustomizationSection title="Incidents Display Settings" defaultOpen>
           <div className="settings-form">
             <label>Incident stat boxes (show/hide)</label>
             <ul className="settings-list">
@@ -13627,8 +13502,10 @@ function CustomizationPage({
             </ul>
           </div>
         </CustomizationSection>
+        ) : null}
 
-        <CustomizationSection title="Incident Call Field Visibility & Row Order">
+        {customizationSection === "call-fields" ? (
+        <CustomizationSection title="Incident Call Field Visibility & Row Order" defaultOpen>
           <div className="settings-form">
             <ul className="settings-list field-order-list">
               {INCIDENT_CALL_FIELD_OPTIONS.map((field) => {
@@ -13674,8 +13551,10 @@ function CustomizationPage({
             </ul>
           </div>
         </CustomizationSection>
+        ) : null}
 
-        <CustomizationSection title="Submenu Display Settings">
+        {customizationSection === "submenus" ? (
+        <CustomizationSection title="Submenu Display Settings" defaultOpen>
           <div className="settings-form">
             <p className="field-hint">
               Each submenu has a visibility setting to control whether it appears
@@ -13702,6 +13581,8 @@ function CustomizationPage({
             ))}
           </div>
         </CustomizationSection>
+        ) : null}
+        </AdminSideLayout>
       </form>
     </section>
   );
@@ -13710,12 +13591,21 @@ function CustomizationPage({
 function ProfileManagementPage({ username }: { username: string }) {
   const [accountUserId, setAccountUserId] = useState("");
   const [accountUsername, setAccountUsername] = useState(username);
-  const [fullName, setFullName] = useState("Command User");
-  const [email, setEmail] = useState("command@example.org");
-  const [phone, setPhone] = useState("(555) 555-0191");
+  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [savedPhone, setSavedPhone] = useState("");
+  const [phoneVerified, setPhoneVerified] = useState(false);
   const [message, setMessage] = useState("");
   const [profileError, setProfileError] = useState("");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [phoneCode, setPhoneCode] = useState("");
+  const [phoneCodeSent, setPhoneCodeSent] = useState(false);
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phoneNote, setPhoneNote] = useState("");
+  const [phoneProblem, setPhoneProblem] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
@@ -13747,9 +13637,21 @@ function ProfileManagementPage({ username }: { username: string }) {
         }
         setAccountUserId(matched.id);
         setAccountUsername(matched.username);
-        setFullName(String(matched.name ?? matched.username));
+        const accountName = String(matched.name ?? matched.username);
+        setFullName(accountName);
+        const names = splitFullName(accountName);
+        setFirstName(names.firstName);
+        setLastName(names.lastName);
+        const mine = await getMyPersonnel();
+        if (!isMounted) return;
+        setFirstName(mine.firstName);
+        setLastName(mine.lastName);
+        setEmail(mine.email ?? "");
+        setPhone(formatPhone(mine.phone));
+        setSavedPhone(mine.phone ?? "");
+        setPhoneVerified(Boolean(mine.phoneVerified));
       } catch {
-        // Keep defaults if profile lookup fails.
+        // Leave the fields blank if the profile lookup fails.
       }
     };
     void loadProfile();
@@ -13762,32 +13664,85 @@ function ProfileManagementPage({ username }: { username: string }) {
     event.preventDefault();
     setProfileError("");
     setMessage("");
-    const trimmedName = fullName.trim();
+    const trimmedName = joinName(firstName, lastName);
     if (!accountUserId) {
       setProfileError("Could not find the signed-in account. Log out and sign in again.");
       return;
     }
-    if (!trimmedName) {
-      setProfileError("Full Name is required.");
+    if (!firstName.trim()) {
+      setProfileError("First Name is required.");
+      return;
+    }
+    const detailsProblem = personnelDetailsProblem({ email, phone });
+    if (detailsProblem) {
+      setProfileError(detailsProblem);
       return;
     }
     setIsSavingProfile(true);
     try {
-      const response = await fetch(`/api/users/${accountUserId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmedName }),
+      if (trimmedName !== fullName.trim()) {
+        const response = await fetch(`/api/users/${accountUserId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: trimmedName }),
+        });
+        const json = (await response.json()) as { ok?: boolean; message?: string };
+        if (!response.ok || !json?.ok) {
+          setProfileError(json?.message ?? "Unable to save profile.");
+          return;
+        }
+        setFullName(trimmedName);
+      }
+      const saved = await saveMyPersonnel({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
       });
-      const json = (await response.json()) as { ok?: boolean; message?: string };
-      if (!response.ok || !json?.ok) {
-        setProfileError(json?.message ?? "Unable to save profile.");
-        return;
+      setPhone(formatPhone(saved.phone));
+      setSavedPhone(saved.phone ?? "");
+      setPhoneVerified(Boolean(saved.phoneVerified));
+      if (!saved.phoneVerified) {
+        setPhoneCodeSent(false);
+        setPhoneCode("");
       }
       setMessage("Profile saved.");
-    } catch {
-      setProfileError("Unable to reach profile service.");
+    } catch (saveError) {
+      setProfileError(saveError instanceof Error ? saveError.message : "Unable to reach profile service.");
     } finally {
       setIsSavingProfile(false);
+    }
+  };
+
+  const handleSendPhoneCode = async () => {
+    setPhoneNote("");
+    setPhoneProblem("");
+    setPhoneBusy(true);
+    try {
+      const result = await sendMyPhoneCode();
+      setPhoneCodeSent(true);
+      setPhoneNote(`Code sent. It expires in ${result.expiresInMinutes} minutes.`);
+    } catch (sendError) {
+      setPhoneProblem(sendError instanceof Error ? sendError.message : "Could not send the code.");
+    } finally {
+      setPhoneBusy(false);
+    }
+  };
+
+  const handleVerifyPhoneCode = async () => {
+    setPhoneNote("");
+    setPhoneProblem("");
+    setPhoneBusy(true);
+    try {
+      await verifyMyPhoneCode(phoneCode.trim());
+      setPhoneVerified(true);
+      setPhoneCodeSent(false);
+      setPhoneCode("");
+      setPhoneNote("Phone confirmed.");
+    } catch (verifyError) {
+      setPhoneProblem(verifyError instanceof Error ? verifyError.message : "Could not check the code.");
+    } finally {
+      setPhoneBusy(false);
     }
   };
 
@@ -13866,12 +13821,22 @@ function ProfileManagementPage({ username }: { username: string }) {
       <section className="panel-grid">
         <article className="panel">
           <form className="settings-form" onSubmit={handleSave}>
-            <label htmlFor="full-name">Full Name</label>
+            <label htmlFor="profile-first-name">First Name</label>
             <input
-              id="full-name"
+              id="profile-first-name"
               type="text"
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
+              maxLength={100}
+              value={firstName}
+              onChange={(event) => setFirstName(event.target.value)}
+            />
+
+            <label htmlFor="profile-last-name">Last Name</label>
+            <input
+              id="profile-last-name"
+              type="text"
+              maxLength={100}
+              value={lastName}
+              onChange={(event) => setLastName(event.target.value)}
             />
 
             <label htmlFor="profile-email">Email Address</label>
@@ -13882,13 +13847,54 @@ function ProfileManagementPage({ username }: { username: string }) {
               onChange={(event) => setEmail(event.target.value)}
             />
 
-            <label htmlFor="profile-phone">Phone Number</label>
+            <label htmlFor="profile-phone">Mobile Phone</label>
             <input
               id="profile-phone"
               type="tel"
+              maxLength={30}
+              placeholder="(815) 555-0142"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
             />
+            {savedPhone ? (
+              <small className="field-hint">
+                {phoneVerified
+                  ? "Confirmed for text alerts."
+                  : "Not confirmed yet. To get text alerts, save your profile, then send a code to this number."}
+              </small>
+            ) : null}
+            {savedPhone && !phoneVerified ? (
+              <div className="settings-form-row">
+                <button type="button" className="secondary-button" disabled={phoneBusy} onClick={() => void handleSendPhoneCode()}>
+                  {phoneCodeSent ? "Send a new code" : "Send code"}
+                </button>
+                {phoneCodeSent ? (
+                  <>
+                    <input
+                      id="profile-phone-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="6-digit code"
+                      aria-label="Phone confirmation code"
+                      value={phoneCode}
+                      onChange={(event) => setPhoneCode(event.target.value.replace(/\D/g, ""))}
+                    />
+                    <button
+                      type="button"
+                      className="primary-button"
+                      disabled={phoneBusy || phoneCode.length !== 6}
+                      onClick={() => void handleVerifyPhoneCode()}
+                    >
+                      Confirm
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+            {phoneProblem ? <p className="auth-error">{phoneProblem}</p> : null}
+            {phoneNote ? <p className="save-message">{phoneNote}</p> : null}
 
             <button type="submit" className="primary-button" disabled={isSavingProfile}>
               {isSavingProfile ? "Saving..." : "Save Profile"}
@@ -14030,7 +14036,7 @@ function NotFoundPage() {
     <section className="page-section">
       <header className="page-header">
         <div>
-          <h1>Page Not Found</h1>
+          <h1 className="page-title-keep">Page Not Found</h1>
           <p>The route you entered is not connected yet.</p>
         </div>
       </header>
@@ -14070,7 +14076,7 @@ class RouteErrorBoundary extends Component<
       <section className="page-section">
         <header className="page-header">
           <div>
-            <h1>Something went wrong</h1>
+            <h1 className="page-title-keep">Something went wrong</h1>
             <p>
               This page didn’t finish loading. You can reload the app and try again.
             </p>
@@ -14111,6 +14117,7 @@ function RouteResolver({
 }: RouteResolverProps) {
   const location = useLocation();
   const path = normalizePath(location.pathname);
+  const permissionGrants = useMyPermissions();
 
   let content: React.ReactNode;
 
@@ -14118,6 +14125,8 @@ function RouteResolver({
     content = <Navigate to="/dashboard" replace />;
   } else if (path === "/settings/profile") {
     content = <ProfileManagementPage username={username} />;
+  } else if (path === "/settings/notifications") {
+    content = <NotificationSettingsPage />;
   } else if (path === "/settings/display") {
     content = <EditDisplayPage />;
   } else if (path === "/access-denied") {
@@ -14130,8 +14139,22 @@ function RouteResolver({
     content = <Navigate to="/incidents-mapping/map-view" replace />;
   } else if (path === "/incidents/hydrants") {
     content = <Navigate to="/admin-functions/hydrants" replace />;
-  } else if (role === "user" && isPathAdminOnly(path)) {
-    content = <Navigate to="/access-denied" replace />;
+  } else if (
+    path === "/personnel" &&
+    submenuVisibility["/personnel/schedule"] !== false &&
+    (role !== "user" || readSchedulerEnabledFromDraft())
+  ) {
+    content = <Navigate to="/personnel/schedule" replace />;
+  } else if (path !== MANAGE_GROUPS_PATH && !canOpenPath(path, role, permissionGrants)) {
+    // Until /api/permissions answers, only the role rules are known; wait instead of bouncing someone
+    // who was granted this page.
+    content = permissionGrants === null ? (
+      <section className="page-section">
+        <p className="field-hint">Checking access...</p>
+      </section>
+    ) : (
+      <Navigate to="/access-denied" replace />
+    );
   } else if (path === "/dashboard") {
     content = <DashboardPage role={role} submenuVisibility={submenuVisibility} />;
   } else if (path === "/incidents-mapping/incidents") {
@@ -14145,6 +14168,10 @@ function RouteResolver({
         onCreateIncidentCall={onCreateIncidentCall}
       />
     );
+  } else if (path === "/incidents-mapping/map-view") {
+    content = <MapViewPage />;
+  } else if (path === "/incidents-mapping/map-markers") {
+    content = <MapMarkersPage />;
   } else if (path.startsWith("/incidents-mapping/incidents/")) {
     const callNumber = decodeURIComponent(
       path.replace("/incidents-mapping/incidents/", ""),
@@ -14175,6 +14202,13 @@ function RouteResolver({
         incidentCalls={incidentCalls}
       />
     );
+  } else if (path === "/reporting/ems") {
+    content = <EmsReportsPage />;
+  } else if (path === "/reporting/ems/settings") {
+    content = <EmsSettingsPage />;
+  } else if (path.startsWith("/reporting/ems/")) {
+    const emsReportId = decodeURIComponent(path.replace("/reporting/ems/", ""));
+    content = <EmsReportFormPage key={emsReportId} reportId={emsReportId} />;
   } else if (path === "/reporting/neris/exports") {
     content = <NerisExportsPage incidentCalls={incidentCalls} exportHistory={nerisExportHistory} />;
   } else if (path.startsWith("/reporting/neris/exports/")) {
@@ -14275,14 +14309,7 @@ function RouteResolver({
       />
     );
   } else if (path === "/admin-functions/department-details/department-access") {
-    content = (
-      <DepartmentDetailsPage
-        mode="departmentDetails"
-        adminModuleId="department-access"
-        nerisExportSettings={nerisExportSettings}
-        onSaveNerisExportSettings={onSaveNerisExportSettings}
-      />
-    );
+    content = <Navigate to={PERSONNEL_ACCESS_PATH} replace />;
   } else if (path === "/admin-functions/department-details/neris-configuration") {
     content = (
       <DepartmentDetailsPage
@@ -14303,7 +14330,10 @@ function RouteResolver({
     );
   } else if (path === "/admin-functions/audit-logs") {
     content = <Navigate to="/admin-functions/audit-logs/incident-audit-log" replace />;
-  } else if (path === "/admin-functions/audit-logs/incident-audit-log") {
+  } else if (
+    path === "/admin-functions/audit-logs/incident-audit-log" ||
+    path === "/admin-functions/audit-logs/account-audit-log"
+  ) {
     content = (
       <AuditLogsAdminPage
         incidentCalls={incidentCalls}
@@ -14314,18 +14344,50 @@ function RouteResolver({
     );
   } else if (path === "/admin-functions/scheduler-settings") {
     content = <DepartmentDetailsPage mode="schedulerSettings" />;
-  } else if (path === "/admin-functions/personnel-management") {
-    content = <DepartmentDetailsPage mode="personnelManagement" />;
+  } else if (path === PERSONNEL_MANAGEMENT_PATH || path === PERSONNEL_ACCESS_PATH) {
+    content = <DepartmentDetailsPage mode="personnelManagement" showAccessPanel={path === PERSONNEL_ACCESS_PATH} />;
+  } else if (path === MANAGE_GROUPS_PATH) {
+    content = <GroupsPage role={role} />;
+  } else if (path === NOTIFICATION_RULES_PATH) {
+    content = <NotificationRulesPage />;
   } else if (path === "/personnel/schedule") {
-    if (role === "user" && !readSchedulerEnabledFromDraft()) {
+    if (!isAdminOrHigher(role) && !readSchedulerEnabledFromDraft()) {
       content = <Navigate to="/dashboard" replace />;
     } else {
       content = <PersonnelSchedulePage />;
     }
   } else if (path === "/personnel/trades") {
     content = <PersonnelTradesPage />;
+  } else if (path === "/apparatus") {
+    content = <ApparatusOverviewPage />;
+  } else if (path === "/apparatus/maintenance-logs") {
+    content = <MaintenancePage key="maintenance-apparatus" assetKind="apparatus" username={username} />;
+  } else if (path === "/apparatus/equipment-maintenance") {
+    content = <MaintenancePage key="maintenance-equipment" assetKind="equipment" username={username} />;
+  } else if (path === "/apparatus/equipment-list") {
+    content = <EquipmentListPage />;
+  } else if (path === "/apparatus/inspections") {
+    content = <InspectionsPage username={username} />;
+  } else if (path === "/file-center/checklists") {
+    content = <ChecklistsPage username={username} />;
+  } else if (path === "/policies") {
+    content = <PoliciesHomePage />;
+  } else if (path === "/policies/manual") {
+    content = <PolicyLibraryPage key="policy-manual" kind="policy" />;
+  } else if (path === "/policies/dtbs") {
+    content = <PolicyLibraryPage key="policy-dtbs" kind="dtb" />;
+  } else if (path === "/policies/builder") {
+    content = <PolicyBuilderPage />;
+  } else if (path === "/fire-prevention/properties") {
+    content = <PropertiesPage />;
+  } else if (path === "/fire-prevention/pre-plans") {
+    content = <PrePlansPage />;
+  } else if (path === "/fire-prevention/inspections") {
+    content = <FireInspectionsPage />;
   } else if (path === "/admin-functions/hydrants") {
     content = <HydrantsAdminPage />;
+  } else if (path === "/admin-functions/displays") {
+    content = <DisplaysAdminPage />;
   } else if (path === "/admin-functions/customization") {
     content = (
       <CustomizationPage
@@ -14660,6 +14722,7 @@ function App() {
       incidentType: payload.incidentType.trim() || "New Incident",
       priority: payload.priority.trim() || "3",
       address: payload.address.trim() || "Update address",
+      occupancy: payload.occupancy.trim() || undefined,
       stillDistrict: payload.stillDistrict.trim() || "Update district",
       assignedUnits: payload.assignedUnits.join(", "),
       reportedBy: payload.reportedBy.trim() || undefined,
@@ -14691,6 +14754,7 @@ function App() {
         incidentType: patch.incidentType,
         priority: patch.priority,
         address: patch.address,
+        occupancy: patch.occupancy,
         stillDistrict: patch.stillDistrict,
         assignedUnits: patch.assignedUnits,
         reportedBy: patch.reportedBy,
@@ -14795,6 +14859,11 @@ function App() {
               <AuthPage onLogin={handleLogin} />
             )
           }
+        />
+
+        <Route
+          path="/display/:boardId"
+          element={session.isAuthenticated ? <DisplayBoardPage /> : <Navigate to="/auth" replace />}
         />
 
         <Route

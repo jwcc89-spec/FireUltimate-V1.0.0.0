@@ -1,0 +1,842 @@
+import {
+  Callout,
+  Card,
+  CardBody,
+  CardHeader,
+  Divider,
+  H1,
+  H2,
+  Pill,
+  Row,
+  Stack,
+  Table,
+  Text,
+  useHostTheme,
+  useState,
+} from "cursor/canvas";
+
+interface Step {
+  n: string;
+  title: string;
+  status?: "Done" | "Next" | "Updated" | "New";
+  problem: string;
+  why: string;
+  fix: string;
+  who: string;
+  done: string;
+}
+
+interface StageDef {
+  id: string;
+  name: string;
+  summary: string;
+  steps: Step[];
+}
+
+const stages: StageDef[] = [
+  {
+    id: "0",
+    name: "Stage 0 — Groundwork: official files, tools, and a gap list",
+    summary:
+      "Get every official NEMSIS and Illinois file into the repo, approve the XML tools, and measure exactly what the chart cannot capture yet. No app changes.",
+    steps: [
+      {
+        n: "0.1",
+        title: "Save the official NEMSIS 3.5.1 files in the repo",
+        status: "Done",
+        problem:
+          "The pre-testing package has the test cases but only 2 pre-test rules per dataset. The official XSD files and the full national Schematron (version 3.5.1.251001CP2) are separate downloads.",
+        why: "Everything we build is checked against these files. Without them we are guessing.",
+        fix:
+          "Download the 3.5.1.251001CP2 XSDs and national Schematron from nemsis.org into docs/ems/nemsis-3.5.1/ (xsd/, schematron/). Record the source URL and date in docs/ems/README.md.",
+        who: "Agent (operator only if a download needs the vendor login)",
+        done: "XSDs and national Schematron are in the repo with their version number.",
+      },
+      {
+        n: "0.2",
+        title: "Get the Illinois Schematron and Illinois state data set",
+        status: "Done",
+        problem:
+          "IDPH publishes its own rules (Schematron) and a StateDataSet file (agency, facility, and code lists). We do not have either in the repo.",
+        why: "IDPH validation runs the Illinois rules. The state data set fills agency and hospital lists.",
+        fix:
+          "Download from the IDPH Illinois NEMSIS Specifications page into docs/ems/illinois/. If a file is not public, ask Kelly Vrablic in the same reply thread.",
+        who: "Agent; operator if IDPH must send it",
+        done: "Illinois Schematron and StateDataSet saved, or the request to Kelly is logged in Still open.",
+      },
+      {
+        n: "0.3",
+        title: "Approve the XML tools (new packages)",
+        status: "Done",
+        problem:
+          "The server runs on Node only (no Java on Render). NEMSIS Schematron uses XSLT 2.0, which needs a real XSLT 2.0 engine.",
+        why: "Decided: validation runs inside FireUltimate on the server.",
+        fix:
+          "Approved 2026-12-09: xmllint-wasm (XSD check, no native build) and saxon-js + xslt3 (Schematron, compiled to a .sef file by a script). Agent confirms licences and bundle size when installing.",
+        who: "Agent installs (approved)",
+        done: "Packages approved and added; build still passes on Render.",
+      },
+      {
+        n: "0.4",
+        title: "Gap report: test-case elements vs the chart",
+        status: "Done",
+        problem:
+          "Result (docs/ems/pretest-coverage.md, 2026-12-09): the 5 EMS test cases use 396 elements. 254 have a place on the chart, 7 are written by the software, 135 are missing. The DEM case uses 150 more agency elements; none have a screen yet except dAgency.01/.02 on EMS Settings (counted in the EMS rows).",
+        why: "TAC testing means entering these cases through our screens, so every element must have a place to go.",
+        fix:
+          "Extend scripts/ems/build-field-map.mts to also read the pre-test XML and write docs/ems/pretest-coverage.md (element, case, where it lives, or MISSING / AUTO).",
+        who: "Agent",
+        done: "Coverage report committed; Stage 4 and 5 lists come from it.",
+      },
+    ],
+  },
+  {
+    id: "1",
+    name: "Stage 1 — Validator on the server",
+    summary:
+      "FireUltimate checks any NEMSIS file against the XSD, the national Schematron, and the Illinois Schematron, and explains errors in plain language.",
+    steps: [
+      {
+        n: "1.1",
+        title: "Validation engine",
+        status: "Done",
+        problem: "Nothing checks our XML today; the draft export has never been validated.",
+        why: "Every later stage depends on a trustworthy pass or fail.",
+        fix:
+          "server/modules/emsNemsisValidate.mjs: XSD check, then national Schematron, then Illinois Schematron. Returns a list of {level, element, message} and the raw NEMSIS diagnostic.",
+        who: "Agent",
+        done:
+          "Pre-test files in xml/full and xml/national pass; each file in xml/fail fails with the expected rule. Covered by npm test.",
+      },
+      {
+        n: "1.2",
+        title: "Validate button on the chart and in EMS Settings",
+        status: "Updated",
+        problem: "Crews and reviewers need to see problems before a report is locked or sent.",
+        why: "Plain-language errors with links are faster than reading XML.",
+        fix:
+          "POST /api/ems/reports/:id/validate (ems.write, same tenant only). Review tab lists errors and warnings with jump links, like the existing missing-field list.",
+        who: "Agent",
+        done: "On staging, a made-up chart shows its NEMSIS errors on the Review tab.",
+      },
+    ],
+  },
+  {
+    id: "2",
+    name: "Stage 2 — Correct patient care report XML (EMSDataSet)",
+    summary: "Rebuild the draft export so it matches the official structure exactly.",
+    steps: [
+      {
+        n: "2.1",
+        title: "Build the XML from the XSD structure",
+        status: "Done",
+        problem:
+          "server/modules/emsNemsisXml.mjs (135 lines) writes groups flat. Blood pressure, GCS, patient name and other sub-groups must be nested, and element order must follow the XSD.",
+        why: "Any order or nesting error fails the XSD before Schematron even runs.",
+        fix:
+          "Generate a structure map from the XSDs (script, like build-nemsis-elements.mjs) and write the XML by walking that map. Add PatientCareReport UUIDs, the Header DemographicGroup, software name and version.",
+        who: "Agent",
+        done: "A full made-up chart exports XSD-valid XML.",
+      },
+      {
+        n: "2.2",
+        title: "Not Values, pertinent negatives, and code mapping",
+        status: "Done",
+        problem:
+          "Blank required elements need Not Values (Not Recorded / Not Applicable). Cities must be GNIS codes, counties FIPS codes, and times need the UTC offset.",
+        why: "These are the most common national Schematron failures.",
+        fix:
+          "Fill Not Values by element rules from the dictionary; map city names to GNIS and counties to FIPS (from the state data set); keep the America/Chicago offset already added.",
+        who: "Agent",
+        done: "National Schematron has no errors on a full made-up chart.",
+      },
+    ],
+  },
+  {
+    id: "3",
+    name: "Stage 3 — State data set import and custom elements",
+    summary:
+      "Import a NEMSIS StateDataSet (STATE-1 for testing, Illinois for real) and show the state's custom elements in the chart.",
+    steps: [
+      {
+        n: "3.1",
+        title: "Import a StateDataSet file",
+        problem:
+          "The pre-test includes 2026-STATE-1 (3 custom elements, certification levels, permitted procedures, medications, protocols, agencies, facilities). Software must load it.",
+        why: "TAC testing checks import. Illinois lists (agencies, hospitals) come from the same format.",
+        fix:
+          "Upload on EMS Settings (ems.manage). Parse and store per department in EmsAgencySettings JSON (decided 2026-12-10, no migration). Deferred until after the Illinois work (TAC is optional for Illinois).",
+        who: "Agent; operator approves storage",
+        done: "STATE-1 imports; its agencies, facilities, and levels appear in pick lists for that department only.",
+      },
+      {
+        n: "3.2",
+        title: "Custom elements in the chart and the export",
+        problem: "STATE-1 adds eHistory.904 Recent International Travel and extends eDisposition.21 and dFacility.01.",
+        why: "Custom results must export as eCustomResults / dCustomResults.",
+        fix: "Render imported custom elements in the matching chart section; export them in the custom results groups.",
+        who: "Agent",
+        done: "EMS-1 to EMS-5 cases can record the STATE-1 custom values and they export correctly.",
+      },
+      {
+        n: "3.3",
+        title: "Illinois must-pass rules (from the IDPH 3.5.1 rules list)",
+        status: "Done",
+        problem:
+          "IDPH sent its 3.5.1 rules list (201 rules, 2026-12-10). Fatal rules reject the whole file: agency ID from the IDPH list, dAgency.02 and eAgency.01 equal to it, and the custom element 'Illinois EMS System Number' (4 digits, every record). eResponse.13 must be a 2-digit unit number, NT, or 6-digit agency+unit; the chart stores apparatus names.",
+        why: "Without these, IDPH rejects every file from Crescent-Iroquois EMS, whatever else is right.",
+        fix:
+          "EMS Settings: Illinois EMS System Number (Crescent-Iroquois = 0746 from the IDPH agency list) and an IDPH vehicle number per unit; export them as eCustomConfiguration/eCustomResults and eResponse.13. Default ePatient.25 Sex to Not Recorded when blank (IDPH memo allows it). Compare the 3.5.1 rules list with our 3.5.0 Schematron and note differences (rules 55, 149, 150 changed).",
+        who: "Agent",
+        done: "A made-up Crescent-Iroquois chart exports with no Fatal or Error results from the Illinois rules. Built 2026-12-10: the export adds the System Number custom element and the IDPH Vehicle # (new column on EMS Settings > Units); the File Check flags Fatal settings problems; the Illinois check now runs a working copy of the Schematron that follows the 3.5.1 list (docs/ems/illinois/rules-3.5.1-vs-3.5.0.md). Operator click-tested OK 2026-12-13 (Units IDPH Vehicle # + chart File Check).",
+      },
+    ],
+  },
+  {
+    id: "4",
+    name: "Stage 4 — Agency demographics (DEMDataSet)",
+    summary:
+      "Illinois requires a DEM file. Build the admin screens for agency, contacts, configuration, stations, vehicles, personnel, devices and facilities, plus its XML.",
+    steps: [
+      {
+        n: "4.1",
+        title: "Agency demographics screens",
+        status: "Done",
+        problem: "The DEM test case has 153 elements across dAgency, dContact, dConfiguration, dLocation, dVehicle, dPersonnel, dDevice, dFacility.",
+        why: "No DEM file means no IDPH submission and no TAC pass.",
+        fix:
+          "New tabs on EMS Settings. Reuse what exists: vehicles from Apparatus, people from Personnel Management (EMS level/license already there), facilities from the destination list. Any new person field needs your OK first.",
+        who: "Agent; operator approves storage and person fields",
+        done: "DEM-1 test case can be fully entered on staging in a test department.",
+      },
+      {
+        n: "4.2",
+        title: "DEM XML export and validation",
+        status: "Done",
+        problem: "Nothing writes DEMDataSet today.",
+        why: "Sent with the EMS data and tested by TAC.",
+        fix: "GET /api/ems/dem.xml (ems.manage), same structure-map writer as Stage 2, validated by Stage 1.",
+        who: "Agent",
+        done: "Exported DEM-1 passes XSD and national Schematron.",
+      },
+    ],
+  },
+  {
+    id: "5",
+    name: "Stage 5 — Fill the chart gaps from the test cases",
+    summary: "Add the patient care report fields the test cases use but the chart cannot capture yet.",
+    steps: [
+      {
+        n: "5.1",
+        title: "Add missing EMS elements",
+        status: "Done",
+        problem:
+          "About 110 to 130 EMS elements (count from 0.4) such as eOutcome, eLabs, eDevice, parts of eHistory, ePayment, eScene, eDispatch, eDisposition, eTimes, eSituation.",
+        why: "Each test case must be entered through the screens.",
+        fix:
+          "Add them to emsForm.ts in the right ESO-style tab, keyed by element ID. Software and agency elements (eRecord, eResponse.01/02) fill automatically.",
+        who: "Agent",
+        done: "Coverage report shows no MISSING rows for EMS-1 to EMS-5. Built 2026-12-10: EMS now 396 used, 380 on the chart, 16 filled automatically, 0 missing (docs/ems/pretest-coverage.md). New Outcome tab, repeating cards (other agencies, devices, labs with images, protocols, crew safety, attachments, hospital procedures), list inputs, file attach (250 KB), and a dictionary built from the local XSDs. Click-tested OK on staging 2026-12-11.",
+      },
+      {
+        n: "5.2",
+        title: "Crew from the schedule",
+        status: "Done",
+        problem:
+          "Picking a unit (for example Ambulance 1) does not fill the crew rows, even when people are on the Personnel > Schedule for that day. Asked 2026-12-06, never built (found in click test 2026-12-10).",
+        why: "Crews retype names and levels on every chart; Illinois wants at least two licensed crew IDs per run (rule 23).",
+        fix:
+          "When a unit is picked, offer to fill eCrew rows from the people on that apparatus for the chart's date and dispatch time (saved schedule days plus the trade and Kelly-day rules the schedule page uses), with level and license from Personnel Management. Crew stays editable. No schema change expected.",
+        who: "Agent; operator reviews on staging",
+        done: "Ambulance 1 on a scheduled day fills the crew with the scheduled people; changing the unit or date asks before replacing. Built 2026-12-10: Personnel table shows a Schedule offer (Use this crew / Replace / Add only people not listed / Keep what I have) and a Fill from Schedule button; nothing fills by itself. Name and level only (license is not on the chart's crew rows). Click-tested OK on staging 2026-12-11.",
+      },
+    ],
+  },
+  {
+    id: "6",
+    name: "Stage 6 — Pre-test rehearsal on staging",
+    summary: "Enter every test case on staging, export, validate, and compare with the expected files.",
+    steps: [
+      {
+        n: "6.1",
+        title: "Test department and comparison script",
+        status: "Done",
+        problem: "We need proof that what crews type produces what NEMSIS expects.",
+        why: "This is what the TAC web meeting checks.",
+        fix:
+          "A staging test department (not demo, not cifpdil) loaded with STATE-1. Script compares our export with xml/full, ignoring the [Your ...] placeholders (UUIDs, timestamps, report numbers).",
+        who: "Agent builds; operator enters cases on staging",
+        done: "Completed 2026-12-11 on ciems.staging.fireultimate.app: DEM-1 and EMS-1 to EMS-5 all exported and passed XSD + National + Pretest Schematron with 0 errors (0 clinical mismatches, 0 extra elements across all 5 EMS charts); all 4 official fail files failed validation. Added npm run ems:compare-pretest, DEM CodeType dropdown (9924003/9924005), full US STATE_FIPS map, and SuperAdmin test-only Import NEMSIS XML (EMS_TEST_IMPORT_SLUGS=ciems kept on staging Render until closer to go-live). Optional TAC XML attributes (CodeType, ETCO2Type, PhoneNumberType, EmailAddressType, StreetAddress2) parked for Stage 7.",
+      },
+    ],
+  },
+  {
+    id: "6b",
+    name: "Stage 6b — Create the Crescent-Iroquois EMS department (ciems)",
+    summary:
+      "Crescent-Iroquois EMS gets its own department: ciems.staging.fireultimate.app for testing and IDPH test submissions, then ciems.fireultimate.app for go-live.",
+    steps: [
+      {
+        n: "6b.1",
+        title: "Staging department ciems.staging.fireultimate.app",
+        status: "Done",
+        problem: "Crescent-Iroquois EMS is its own agency (decided 2026-12-09), not part of cifpdil.",
+        why: "IDPH test submissions in Stage 8 must come from agency 6773's own department, with its own DEM data and settings.",
+        fix:
+          "Create the department with npm run tenant:create (slug ciems), add the staging host on Render and DNS, set EMS agency settings (IDPH agency ID 6773), load the Illinois state data set, enter DEM data. Demo banner stays on.",
+        who: "Agent prepares exact steps; operator runs DNS/Render steps",
+        done: "ciems.staging.fireultimate.app signs in and shows its own empty EMS list; no other department's data visible. Completed and click-tested OK on staging 2026-12-11 (agency 6773, system 0746 via npm run ems:seed-agency; tenant isolation verified). Illinois state data set load waits for 3.1/3.2.",
+      },
+      {
+        n: "6b.2",
+        title: "Production department ciems.fireultimate.app",
+        status: "New",
+        problem: "Go-live needs a production host, but production must not hold real patient data before HIPAA sign-off.",
+        why: "Stage 10 go-live.",
+        fix:
+          "Create the production department and host only when Stage 8 (IDPH approval) and Stage 9 (HIPAA) are close to done; copy agency settings, not test charts.",
+        who: "Operator + agent",
+        done: "ciems.fireultimate.app ready with agency 6773 settings and live IDPH credentials configured server-side.",
+      },
+    ],
+  },
+  {
+    id: "7",
+    name: "Stage 7 — NEMSIS TAC Collect Data compliance",
+    summary:
+      "Formal testing with NEMSIS. Optional for Illinois: IDPH said on 2026-12-10 it does not require compliance testing. Starts only after Stage 6 is green and the vendor login works.",
+    steps: [
+      {
+        n: "7.1",
+        title: "Apply and test with NEMSIS TAC",
+        status: "Updated",
+        problem: "The formal application starts a 90-day clock. Vendor accounts (VSA + Okta) requested from NEMSIS 2026-12-10.",
+        why: "Not an Illinois gate (Kelly, 2026-12-10). Still useful as a national listing and for agencies in other states.",
+        fix:
+          "When the Okta/CTA login works and Stage 6 passes: submit the compliance application, run the test cases, attend the web meeting.",
+        who: "Operator (agent prepares the files and a checklist)",
+        done: "FireUltimate listed as NEMSIS 3.5.1 Collect Data compliant.",
+      },
+    ],
+  },
+  {
+    id: "8",
+    name: "Stage 8 — IDPH validation and automatic submission",
+    summary: "Send reports to IDPH automatically, keep a history, and catch up monthly.",
+    steps: [
+      {
+        n: "8.1",
+        title: "Submission history table",
+        status: "Done",
+        problem: "We must know what was sent, when, and IDPH's answer for every report.",
+        why: "Illinois requires at least monthly submission; failures must be retried.",
+        fix:
+          "Done 2026-12-11: applied on staging (34 migrations up to date) and click-tested OK. EmsSubmission table (tenant, EMS or DEM, report id/number, file SHA-256, status, attempts, last/next attempt, IDPH tracking number, response code + summary; no XML kept). Migration 20261211150000_add_ems_submission_and_access_log (adds two tables only). Waiting: operator runs migrate deploy on staging, then the staging merge.",
+        who: "Agent; operator applies migration",
+        done: "Migration applied on staging before the code merge.",
+      },
+      {
+        n: "8.2",
+        title: "IDPH web service client",
+        problem:
+          "Endpoint, method, and credential format come from IDPH. Kelly issues credentials when go-live is about two weeks away (2026-12-10).",
+        why: "Decided: automatic submission.",
+        fix:
+          "Client for the NEMSIS V3 web service (SubmitData, then status checks) once IDPH confirms. Credentials only in server environment variables or an encrypted store you approve, never in payloadJson or the browser.",
+        who: "Agent; operator gets credentials",
+        done: "Test submissions to the IDPH test service succeed for Crescent-Iroquois EMS (agency 6773).",
+      },
+      {
+        n: "8.3",
+        title: "Submit on lock, monthly catch-up, and a status screen",
+        problem: "Reports must not be missed.",
+        why: "Rule 77 Ill. Adm. Code 515.350.",
+        fix:
+          "Send when a report is locked; a monthly job sends anything unsent or failed; EMS Settings shows the submission history (like NerisExportHistory).",
+        who: "Agent",
+        done: "First submissions accepted by IDPH with the credentials Kelly issues (no separate IDPH test step).",
+      },
+    ],
+  },
+  {
+    id: "9",
+    name: "Stage 9 — HIPAA readiness (runs alongside Stages 1 to 8)",
+    summary: "Required before any real patient data. Several steps are business steps, not code.",
+    steps: [
+      {
+        n: "9.1",
+        status: "Updated",
+        title: "Vendor agreements (BAAs)",
+        problem: "Not started. Patient data will sit with Neon (database), Render (server), and Cloudflare.",
+        why: "HIPAA requires a BAA with every vendor that stores or handles patient data.",
+        fix:
+          "Agent lists which plan of each vendor offers a BAA and the cost. Operator signs or chooses a different host. Start now; this can take weeks.",
+        who: "Operator (agent researches)",
+        done: "Signed BAAs on file for every vendor that touches patient data.",
+      },
+      {
+        n: "9.2",
+        status: "Done",
+        title: "Who-viewed-what log and session timeout",
+        problem: "No record of who opened each patient chart; shared station computers stay signed in.",
+        why: "HIPAA access logging and safeguards.",
+        fix:
+          "Done 2026-12-11, click-tested OK on staging: EmsAccessLog row on chart open (view), NEMSIS file download (export), Check (check) and each chart a patient search returns (patient search). Reviewers see 'Who opened this chart' under Change history. A failed log write never blocks the chart. EMS pages (/reporting/ems) sign out after 15 minutes without keyboard, mouse or touch input in any app tab. Same migration as 8.1.",
+        who: "Agent; operator applies migration",
+        done: "Reviewer can see the access history for a chart on staging.",
+      },
+      {
+        n: "9.3",
+        title: "Data handling review",
+        problem: "Charts can hold SSN (ePatient.12), signatures, and other sensitive data.",
+        why: "Minimum necessary, encryption, and no patient data in texts, emails, or logs.",
+        fix:
+          "Check logs and alerts for patient data; field encryption for SSN if needed; written policies and risk assessment (operator).",
+        who: "Agent + operator",
+        done: "Checklist signed off; demo banner removed only for the live agency.",
+      },
+    ],
+  },
+  {
+    id: "10",
+    name: "Stage 10 — Go live with Crescent-Iroquois EMS",
+    summary: "First real agency once IDPH approves.",
+    steps: [
+      {
+        n: "10.1",
+        title: "Contract, setup, first live month",
+        problem: "No contract yet; they sign once the state approves.",
+        why: "Real reports and real submissions.",
+        fix:
+          "Contract signed; department set up (agency 6773, DEM entered, Illinois state data set loaded); live IDPH credentials; HIPAA checklist done; crew training.",
+        who: "Operator + agency; agent supports",
+        done: "First month of reports accepted by IDPH.",
+      },
+    ],
+  },
+  {
+    id: "11",
+    name: "Stage 11 — Chart fixes from the operator review (2026-12-13)",
+    summary:
+      "The operator's list of fixes to the EMS chart. Small fixes come first. Lock, view limits, and admin-only fields need answers first (see Still open).",
+    steps: [
+      {
+        n: "11.1",
+        status: "Next",
+        title: "Quick chart fixes",
+        problem:
+          "The red dot stays on Additional Response Mode and Additional Transport Mode after a value is entered. Number of Patients at Scene buttons are in the wrong order. Long Personnel > Level text runs over. Complaint Type starts blank. Initial Patient Acuity is a dropdown. The Flowchart timeline shows every time. The signature label says 'Primary Provider (Crew)'.",
+        why: "Crews lose time on every chart.",
+        fix:
+          "Fix the red dot on multi-select fields. Number of Patients button order: Single, Multiple, None. Personnel Level text wraps or is cut off with the full text on hover. Complaint Type defaults to Chief (Primary). Initial Patient Acuity uses buttons. Stroke Scale Type shows CPSS and RACE as buttons, with the rest under Other. The Flowchart timeline shows only On Scene, At Patient, Depart Scene, and At Destination. Rename the signature to 'Primary Provider'. Check that Work-Related = Yes shows Occupational Industry and Occupation; the chart is already built to do this.",
+        who: "Agent",
+        done: "Each item checked on ciems staging.",
+      },
+      {
+        n: "11.2",
+        status: "Next",
+        title: "Time first, then date, and times checked for order",
+        problem:
+          "In Times, typing '20' in the year jumps out of the box. The date fills in by itself once a time is entered. Times are never checked for order, and Last Known Well can be later than Symptom Onset.",
+        why: "Wrong times make bad data and fail state checks.",
+        fix:
+          "Every date and time pair (Times, Symptom Onset, Last Known Well) shows time on the left and date on the right; leaving the time box fills in the date. Fix the year box. A warning appears when times are out of order (for example Dispatched before PSAP, Depart Scene before On Scene, At Destination before Depart Scene) and when Last Known Well is after Symptom Onset.",
+        who: "Agent",
+        done: "On staging, an out-of-order time shows a warning beside the field and in the Review list.",
+      },
+      {
+        n: "11.3",
+        status: "New",
+        title: "Patient tab: gender, height, address lookup",
+        problem:
+          "Gender is a dropdown. The chart has no height field. Ethnicity has no Hispanic or Latino choice. Country does not fill itself. Out-of-town addresses need city, state and county typed by hand.",
+        why: "Faster entry and complete demographics.",
+        fix:
+          "Decided 2026-12-13: Gender becomes buttons (Female, Male, Unknown, Other) for the agency and is not exported (NEMSIS 3.5.1 has marked ePatient.13 as no longer used; Sex replaces it). Height is a custom field in feet and inches, not exported. No ethnicity field: 'Hispanic or Latino' is already a Race choice. Country fills from the state. A small search button beside County fills city, state, county and country from the street and ZIP using the US Census lookup we already use (County plus the button are as wide as State). Until the BAAs are done, the lookup sends only addresses that are not a patient's home.",
+        who: "Agent",
+        done: "Patient tab on staging has the new controls and exports valid XML.",
+      },
+      {
+        n: "11.4",
+        status: "New",
+        title: "Crew: multiple roles and non-crew members",
+        problem: "Crew Role allows one choice. Students and ride-alongs have no place on the chart.",
+        why: "NEMSIS eCrew.03 Crew Member Response Role can repeat, so multiple roles are allowed. No Illinois limit was found in our files.",
+        fix:
+          "Role becomes a multi-select. Add '+ Non Crew Member' under '+ Add Crew Member', with a free-text name. Decided 2026-12-13: non-crew members show on the chart and the printout only, not in the NEMSIS file.",
+        who: "Agent",
+        done: "Two roles on one crew member export as two eCrew.03 values. A non-crew member appears on the chart and on the printout.",
+      },
+      {
+        n: "11.5",
+        status: "New",
+        title: "Vitals: required vitals, Unable to Obtain, and stroke scale",
+        problem:
+          "Admins cannot choose which vitals are required. One Unable to Obtain (UTO) button covers everything. The stroke scale is entered twice: in Vitals and on the Forms tab. The vitals row does not show the stroke result.",
+        why: "Faster vitals and no double entry.",
+        fix:
+          "Admin setting for required vitals. Defaults: Blood Pressure, Pulse, Respirations, scoring (GCS) and Pain Scale. Each vital box gets its own UTO button. The top UTO button opens a pop-up with every vital box; ticking one sets it to UTO. Choosing CPSS or RACE opens a side panel with the same questions as the Forms tab and keeps one saved answer. The vitals row shows the result, for example 'RACE 2 Negative' or 'CPSS Positive'.",
+        who: "Agent",
+        done: "On staging, one stroke entry shows in both places and the UTO pop-up fills the chosen boxes.",
+      },
+      {
+        n: "11.6",
+        status: "New",
+        title: "Multiple assessments, Quick Assess, Anatomical Assessment",
+        problem: "Only one assessment per chart. Assessments are not on the timeline.",
+        why: "Ongoing assessments are part of patient care and NEMSIS eExam allows repeats.",
+        fix:
+          "Add more than one assessment. Each new one starts from the last one's findings. Add Quick Assess and Anatomical Assessment buttons. Each assessment shows on the timeline at its time.",
+        who: "Agent; operator sends ESO screenshots of Quick Assess and Anatomical",
+        done: "Two assessments at different times export as two eExam groups and show on the timeline.",
+      },
+      {
+        n: "11.7",
+        status: "New",
+        title: "Signature rules",
+        problem: "Only one crew signature. Nothing requires patient or receiving-facility signatures.",
+        why: "Agency policy and billing.",
+        fix:
+          "Primary Provider and Secondary Provider both required. Any patient contact requires Patient, Patient Representative, or Refusal signature. On a refusal, a Witness (for example police) can replace the Secondary Provider. Any transport requires Receiving Facility Staff.",
+        who: "Agent",
+        done: "Validate is blocked until the right signatures for that disposition are present.",
+      },
+      {
+        n: "11.8",
+        status: "New",
+        title: "Lock button in the top bar; header buttons",
+        problem:
+          "Locking is on the Review tab ('Approve and Lock', reviewers only). 'Crew member completing this report' can be changed. Print Chart is on the Review tab. Every user sees Change Incident and NEMSIS XML.",
+        why: "Clear finish step and a fixed author for the record.",
+        fix:
+          "Decided 2026-12-13: a 'Lock' button in the top bar, grey with an open padlock; once locked it turns blue with a closed padlock. It locks right away, but only when every required field is filled (admin-only fields do not count) and the check shows no Errors. Locked means no one without admin rights can edit; only an admin can unlock. The locked chart goes to QM (11.12). 'Crew member completing this report' is filled automatically with whoever clicks Lock and cannot be edited. Print Chart moves to the top bar, left of Close. Change Incident and NEMSIS XML show for admins only.",
+        who: "Agent",
+        done: "On staging, a crew member locks a complete chart and is recorded as author; an incomplete chart cannot be locked; an admin can unlock.",
+      },
+      {
+        n: "11.9",
+        status: "New",
+        title: "Who can see a locked chart (HIPAA)",
+        problem: "Any member with EMS access can open any chart.",
+        why: "HIPAA minimum necessary rule.",
+        fix:
+          "Once locked, only admins (or a group given EMS review, such as an EMS Review Group) and the members on that call's crew (Incident > Personnel) can open it. Approved by the operator 2026-12-13 (access change).",
+        who: "Agent",
+        done: "On staging, a member not on the crew cannot open a locked chart; the list hides it too.",
+      },
+      {
+        n: "11.10",
+        status: "New",
+        title: "Admin-only fields (billing)",
+        problem:
+          "Billing > Primary Method of Payment (ePayment.01) and CMS Service Level (ePayment.50) are required by both NEMSIS and Illinois (Not Values allowed), but crews do not know these answers.",
+        why: "Billing staff finish these after the crew is done.",
+        fix:
+          "Admins mark fields as 'admin only'. Crews do not see them. Admins or assigned staff (for example a secretary) can still edit them after the chart is locked. Decided 2026-12-13: access comes from the existing Groups & Permissions (for example a Billing group gets the admin-only EMS fields permission).",
+        who: "Agent",
+        done: "A locked chart lets billing staff fill payment fields; crews do not see them.",
+      },
+      {
+        n: "11.11",
+        status: "New",
+        title: "Loaded miles from scene to hospital",
+        problem: "Loaded miles are typed by hand.",
+        why: "Fewer billing errors.",
+        fix: "Work out the driving distance from the scene address to the destination and fill Loaded Miles (the crew can change it). Decided 2026-12-13: a free routing service, scene to hospital only (no patient home address).",
+        who: "Agent",
+        done: "A transport chart on staging fills Loaded Miles after the destination is chosen.",
+      },
+      {
+        n: "11.12",
+        status: "New",
+        title: "QM (quality management) queue",
+        problem: "Locked reports have nowhere to go for review.",
+        why: "Agencies review charts after they are done.",
+        fix: "Moved to Stage 13 (Quality Management) after the operator sent ESO screenshots on 2026-12-13.",
+        who: "Agent",
+        done: "See Stage 13.",
+      },
+    ],
+  },
+  {
+    id: "12",
+    name: "Stage 12 — Admin field editor (Edit Fields)",
+    summary:
+      "Admins shape the screens themselves: quick buttons, hidden fields, required rules, custom fields, and custom fields shared between NERIS and NEMSIS. Start with the Incident screen for the demo.",
+    steps: [
+      {
+        n: "12.1",
+        status: "New",
+        title: "Quick buttons or dropdown for each field",
+        problem: "Only some fields (for example Unit Level of Care) show common answers as buttons.",
+        why: "One click for the answers an agency uses most.",
+        fix:
+          "For each pick-list field, the admin picks dropdown or up to 4 buttons plus an 'Other' dropdown, and chooses which answers are the buttons. The layout matches Unit Level of Care (ALS Ambulance, BLS Ambulance, ALS Engine (Non-Transport), Other).",
+        who: "Agent",
+        done: "An admin changes a field to 3 buttons on staging and crews see it on new and open charts.",
+      },
+      {
+        n: "12.2",
+        status: "New",
+        title: "Edit Fields mode: hide, require, conditionally require, add custom fields",
+        problem: "Admins cannot hide unused fields, require fields, or add their own.",
+        why: "Each agency collects different things.",
+        fix:
+          "An 'Edit Fields' button at the top of the screen turns on edit mode; the demo starts with the Incident tab of the EMS chart (decided 2026-12-13). In edit mode the admin can add a custom field, make a field required or required only when another answer is given, and hide a field. NEMSIS Mandatory and state-required fields cannot be hidden. Custom fields stay out of the NEMSIS and NERIS exports unless they are linked to a real element.",
+        who: "Agent; operator approves the migration (new tables decided 2026-12-13)",
+        done: "On the EMS Incident tab on staging, an admin adds a field, hides one, and makes one required.",
+      },
+      {
+        n: "12.3",
+        status: "New",
+        title: "Shared custom fields and linking NERIS and NEMSIS",
+        problem: "Departments may enter the same item, such as District, on both the NERIS and the NEMSIS report.",
+        why: "Enter it once, use it everywhere.",
+        fix:
+          "A list of custom fields already added. The admin can reuse one on another screen, or link a field to an existing field, and give it a different label there (for example 'District' on NERIS shown as 'In District Engine Response' on NEMSIS). A change on one updates the other. Charts not yet started get the change automatically. Started charts get a Sync button at the top that lists the fields that will change before they update. The NERIS export and NerisDraft are not changed.",
+        who: "Agent; operator approves the migration",
+        done: "District entered on NERIS shows on the linked NEMSIS chart after Sync.",
+      },
+    ],
+  },
+  {
+    id: "13",
+    name: "Stage 13 — Quality Management (QM) and the print view",
+    summary:
+      "Locked charts go to QM for documentation, clinical and billing review, modeled on ESO. QM is its own submenu under Reporting. The print view is redesigned first because the QM PCR tab shows it. Decided with the operator 2026-12-13.",
+    steps: [
+      {
+        n: "13.1",
+        status: "New",
+        title: "Print view redesign (ESO-style PCR)",
+        problem: "Our print view is hard to read and does not look like the PCR reviewers are used to.",
+        why: "Reviewers read the chart in QM through this view, and agencies print or fax it.",
+        fix:
+          "Lay out the print view like ESO's PCR: header (department, patient name, incident #, date, patient 1 of 1); boxed sections for Patient Information, Clinical Impression, Medications/Allergies/History, Vital Signs, Vitals Calculations, ECG, Flow Chart, Assessments, Narrative, Incident / Destination / Times, Crew Members, Insurance, Mileage and Delays, Next of Kin, Patient Transport, Billing Authorization and signature pages. Footer: Report #, Page X of Y, Printed on (24-hour), Locked by, and our report ID. Not ESO's PCRID, Template Version or Data Version; no rule requires them.",
+        who: "Agent",
+        done: "A full made-up chart prints on staging in the new layout, all times in 24-hour format.",
+      },
+      {
+        n: "13.2",
+        status: "New",
+        title: "QM tables and permission (migration)",
+        problem: "Nothing stores reviews, feedback, notes or messages.",
+        why: "QM history must be kept and stay within each department.",
+        fix:
+          "New tables, every row tagged with the department (tenant): review types (name, statuses, auto-create on lock, reviewer groups), reviews (chart, type, status, reviewer, rating), feedback (category, text, sent to crew), notes (reviewers only), messages (thread with the crew). Admin pick lists (feedback categories, ratings) can live in EMS settings JSON. New permission 'EMS Quality Management' given through Groups & Permissions; admins always have it. Approved in principle 2026-12-13; the operator reviews the migration before it is applied (Neon backup, staging first).",
+        who: "Agent; operator reviews and applies the migration",
+        done: "Migration applied on staging; a second department cannot see the first department's reviews.",
+      },
+      {
+        n: "13.3",
+        status: "New",
+        title: "QM admin settings",
+        problem: "Each agency reviews charts differently.",
+        why: "Admins decide which reviews happen and who does them.",
+        fix:
+          "QM settings: review types start as Documentation (Info Needed, Approved, Approved - Do Not Bill), Clinical (In Progress, Review Committee, Review Complete, Closed) and Billing (Incomplete, Pending, Reviewed, Billed, Do Not Bill). The admin can rename, add or remove types and edit each type's statuses, and marks one status per type as 'needs feedback' (Info Needed). Per type: create automatically on lock (yes/no) and the reviewer groups (for example Billing staff see only Billing Reviews). Feedback categories start with ESO's list (Assessment, Billing Details, Consumables, Impressions/S&S, Incomplete Vitals, Insufficient Narrative, Interventions, Less than 2 Sets of Vitals, Medical Necessity, Patient Demographics, Patient Refusal, Signatures, Spelling/Typos, Times/Mileage). Ratings default to Meets Standard, Needs Improvement, Exceeds Standard.",
+        who: "Agent",
+        done: "An admin on staging adds a review type with its own statuses and limits it to one group.",
+      },
+      {
+        n: "13.4",
+        status: "New",
+        title: "QM list (Reporting > Quality Management)",
+        problem: "Reviewers have nowhere to find charts waiting for review.",
+        why: "This is the reviewer's work queue.",
+        fix:
+          "New Reporting submenu, shown only with the QM permission. Top bar like ESO: Reviews (My Reviews / All), Type (the review types the user may see), Status (Show All or one status), and the Filters panel. Locked charts get the auto-create types; reviewers can add other types by hand. Anyone in a type's reviewer group can claim a review, or an admin can assign it to a person.",
+        who: "Agent",
+        done: "Locking a chart on staging puts its reviews in the list; a crew member without the permission cannot see the submenu or the API.",
+      },
+      {
+        n: "13.5",
+        status: "New",
+        title: "Review screen: Summary, PCR, Files, Messages",
+        problem: "Reviewers need the chart and their tools on one screen.",
+        why: "Matches how reviewers work in ESO today.",
+        fix:
+          "Header: review type and number (switch between this chart's reviews), incident #, review status dropdown. Tabs: Summary (reviewer, rating; incident date, unit, lead provider; patient age, gender and sex only, no name; dispatch complaint, impressions, dispositions), PCR (the 13.1 print view with zoom and Pop out PCR), Files (chart attachments), Messages (thread with the crew). Right side: Add Feedback (category plus required text), Add Note, and the Feedback and Notes lists. Billing statuses are labels only for now (they can feed a billing export later). Every opening is written to the who-viewed-what log (9.2).",
+        who: "Agent",
+        done: "A reviewer on staging opens a review, reads the PCR, adds feedback and a note, and changes the status.",
+      },
+      {
+        n: "13.6",
+        status: "New",
+        title: "Info Needed: feedback, notification and the fix loop",
+        problem: "Crews are not told when a chart needs fixing.",
+        why: "Charts get corrected quickly and the fix is recorded.",
+        fix:
+          "Setting a 'needs feedback' status (Info Needed) requires at least one feedback item. The crew member who locked the chart gets an in-app alert (badge on the EMS menu plus a 'Needs my fix' list) and an email showing only the report or incident number and that feedback is waiting, never patient information. The chart unlocks for its crew only; they fix it and click Lock again, and the review returns to the reviewer as In Progress.",
+        who: "Agent",
+        done: "On staging: Info Needed with feedback, the author gets the alert and email, fixes, re-locks, and the reviewer sees In Progress.",
+      },
+    ],
+  },
+];
+
+const timeline = [
+  ["Stages 0 to 2", "Agent work", "Aim: by about Dec 16"],
+  ["Stages 3 to 6", "Agent work + operator data entry on staging", "Aim: by Dec 24 (the software target)"],
+  ["Stage 6b", "ciems.staging department now-ish; production ciems later", "Staging before Stage 8"],
+  ["Stage 7", "Optional for Illinois; waits on NEMSIS vendor login, then up to 90 days", "Not a go-live gate"],
+  ["Stage 8", "Contact Kelly about two weeks before go-live for credentials", "Depends on IDPH"],
+  ["Stage 9", "BAAs start now; code parts fit between stages", "Depends on vendors"],
+  ["Stage 10", "After IDPH approval and HIPAA sign-off", "After approvals"],
+  ["Stages 11 and 12", "Operator review fixes (2026-12-13) and the admin field editor", "Order set by the operator"],
+  ["Stage 13", "QM and print view redesign (needs a migration)", "After the Lock button (11.8)"],
+];
+
+const decided = [
+  ["Scope", "Full path: valid XML, validation, NEMSIS TAC, IDPH validation, live monthly submission, and HIPAA (2026-12-09). TAC is optional for Illinois since 2026-12-10 (see IDPH testing)."],
+  ["Validation", "Inside FireUltimate on the server, with plain-language errors on the chart (2026-12-09)."],
+  ["Submission", "Automatic IDPH web service submission, monthly catch-up job, and submission history (2026-12-09)."],
+  ["Pilot / test agency", "Crescent-Iroquois EMS, IDPH agency ID 6773. Kankakee FD ID unknown; not needed now."],
+  ["NEMSIS version", "3.5.1 only (Illinois since 2026-09-01). Files version 3.5.1.251001CP2."],
+  ["Target", "Software ready by 2026-12-24; approvals depend on NEMSIS and IDPH replies."],
+  ["Plan model", "Opus designed this plan. Build stages default to Sonnet + medium unless the operator says Opus."],
+  ["Formal TAC application", "Not submitted until Stage 6 passes (90-day clock)."],
+  ["XML packages", "Approved and installed (2026-12-09): xmllint-wasm, saxon-js (runtime), xslt3 (dev). Compiled Schematron (.sef.json, 15 MB, 0.5 MB gzipped) is committed in server/nemsis/schematron/; saxon-js licence allows our own server use, not redistribution."],
+  ["Validator runs in a child process (1.1)", "Each check forks a short-lived process (about 0.5 s) so the Saxon engine's ~100 MB per rule file is freed; the web server stays near 50 MB."],
+  ["Export rebuilt from the XSD (2.1)", "server/nemsis/emsStructure.generated.json is built from the XSDs by scripts/ems/build-nemsis-structure.mjs. The writer walks it, so order and nesting follow the XSD. Round trip of all 5 pre-test EMS cases passes XSD + national + pre-test rules."],
+  ["City codes (2.2)", "City names become GNIS codes from the Census 2023 Gazetteer (IL, IN, IA, MI, MO, WI; townships for IL) in server/nemsis/gnis-cities.generated.json. Unmatched cities are left out and shown as a warning. States and counties were already FIPS codes."],
+  ["Report UUID (2.1)", "PatientCareReport/@UUID is derived (SHA-1) from tenant + report id, so no schema change is needed."],
+  ["Department", "Crescent-Iroquois EMS is its own department: ciems.staging.fireultimate.app, then ciems.fireultimate.app (Stage 6b)."],
+  ["Staging rule", "Every response with changes: commit + push NEMSIS/compliance, then pull/merge/push submenu/neris-golive-cifpd."],
+  ["IDPH testing (Kelly, 2026-12-10)", "IDPH does not require compliance testing from vendors or agencies. Credentials are issued about two weeks before go-live. Stage 7 (NEMSIS TAC) is optional for Illinois. Emails logged in docs/ems/correspondence.md."],
+  ["Illinois rules source (2026-12-10)", "docs/ems/illinois/IL_v3.5.1_State_Rules.pdf (201 rules, Fatal/Error/Warning) and the 2026-08-13 IDPH memo. No 3.5.1 .sch file yet. Since 2026-12-10 (3.3) the validator runs IL_v3.5.1_FireUltimate.sch: the 3.5.0 file changed only where the 3.5.1 list differs (rules 51, 53, 55, 149, 150, and the rule 200 XPTY0004 fix). Replace with the IDPH file when published."],
+  ["Illinois export (3.3, 2026-12-10)", "Illinois departments get the custom element 'Illinois EMS System Number' (value from the EMS System pick list) in every file, and eResponse.13 = the unit's IDPH Vehicle # (stored per unit in EmsAgencySettings JSON, no migration). Agency fields always come from settings. Blank ePatient.25 Sex goes out as Not Recorded (allowed by the IDPH memo)."],
+  ["Legal name (2026-12-10)", "Fire Ultimate HQ is the legal business name (a DBA). The parent company name must not appear on anything: not in software identity (dRecord.01 = 'Fire Ultimate HQ'), exports, screens, or docs."],
+  ["Click-test fixes (2026-12-10)", "EMS Settings opens only from the top-bar gear (extra button removed). Agency tab: grey format hints; EMS System is a type-to-search pick list of the 56 IDPH systems (code saved, e.g. 0746 Riverside Medical Center); report number = year (yy or yyyy) + digits after it, with live example. A call address now splits into street, city, state, ZIP, county (Census lookup for ZIP/county). EMS list has an Address column. Linking an incident later fills blank fields."],
+  ["Order of work (2026-12-10)", "Illinois first: 3.3, then Stage 4, then the Illinois-list part of Stage 5, then 6b. STATE-1 import (3.1, 3.2), TAC-only gaps, Stage 6 and Stage 7 come after."],
+  ["Storage (2026-12-10)", "Per-department settings (Illinois EMS System Number, IDPH unit numbers, an imported StateDataSet) go in EmsAgencySettings.detailsJson, no migration. Statewide lists (Illinois agencies, hospitals, EMS systems) stay as server data files from docs/ems/illinois/, not copied per department. New tables only for growing records: EmsSubmission (8.1) and EmsAccessLog (9.2), each needs migration approval."],
+  ["8.1 + 9.2 (2026-12-11)", "Approved with Neon backup. EmsSubmission and EmsAccessLog keep their rows if a department is deleted (onDelete Restrict, HIPAA retention). EMS pages sign out after 15 minutes idle (client side, input in any app tab counts; server session stays 60 minutes). Viewing the change history or the access list is not logged; the DEM file is not logged (no patient data)."],
+  ["Stage 11/12 decisions (2026-12-13)", "Order: 11.1 and 11.2 first, then the rest of Stage 11; 9.3 continues alongside. Lock: a top-bar 'Lock' button (grey open padlock, blue closed padlock) replaces Validate / Approve and Lock; it locks right away once all required fields (except admin-only) are filled and there are no Errors; only admins edit or unlock a locked chart; it then goes to QM, which can send it back. Gender: buttons, not exported. Ethnicity: none (already a Race choice). Height: feet and inches custom field, not exported. Non-crew members: chart and printout only. Maps: US Census lookup plus a free routing service, scene to hospital only until BAAs. Edit Fields demo: the EMS chart's Incident tab. Storage: new tables for custom fields and links (migration to be reviewed before applying). Admin-only fields: through existing Groups & Permissions. 11.9 locked-chart view limits: approved."],
+  ["QM (2026-12-13)", "Own submenu under Reporting, gated by a new 'EMS Quality Management' permission through Groups & Permissions (approved). Admin-editable review types (defaults Documentation, Clinical, Billing with ESO's statuses); the admin picks which types are created automatically on lock; reviewer groups per type; claim or admin-assign. Info Needed requires feedback, notifies the crew member who locked the chart (in-app plus email, no patient information), and unlocks the chart for its crew until they lock it again. Feedback goes to the crew; notes stay with reviewers. Admin rating list. All four tabs (Summary, PCR, Files, Messages) in the first version. Billing statuses are labels only. New tables approved in principle; the migration is reviewed before it is applied. Print view redesigned before or alongside QM; footer = Report #, Page X of Y, Printed on, Locked by, our report ID (ESO's PCRID, Template Version and Data Version are not required)."],
+  ["NEMSIS vendor accounts (2026-12-10)", "Requested from Bengie Alexandre (NEMSIS TAC): Vendor 'Fire Ultimate HQ', Software 'Fire Ultimate', jeremy@fireultimatehq.com."],
+];
+
+const stillOpen = [
+  ["Migration on staging (2026-12-11)", "20261211150000_add_ems_submission_and_access_log applied on staging Neon by the operator; migrate status reports 34 migrations, up to date. Staging code includes 8.1 + 9.2."],
+  ["IDPH details", "Draft reply to Kelly in docs/ems/correspondence.md (operator sends): go-live likely January, not signed yet; confirm TAC not required; 3.5.1 .sch file; Illinois StateDataSet XML; web service + test endpoint; System Number 0746 and eResponse.13 format."],
+  ["NEMSIS login", "Account details sent to NEMSIS 2026-12-10; waiting for VSA + Okta accounts. VSA credentials go in server environment only."],
+  ["Crescent-Iroquois commitment", "Not signed yet (2026-12-10). Go-live date drives when to contact Kelly."],
+  ["Stage 5 decisions (2026-12-10)", "Pertinent negatives show only on elements that allow them (nillable). Hospital outcome (eOutcome) left blank exports as Not Recorded and is not starred. Custom elements count as filled automatically in coverage. The old free Chest exam is replaced by the NEMSIS Lungs and Chest exams (old custom.examChest data is not carried over; demo data only). Old flat protocols, other-agency and crew-safety answers move into repeating cards when a chart opens. Files attach as base64 up to 250 KB each; the chart is capped near 1.5 MB. Crew from schedule only offers; it never fills on its own."],
+  ["Stage 5 follow-ups (2026-12-10)", "Other Agencies at Scene: admins keep a list in EMS Settings > Other Agencies (name, ID, type of service); the chart card picks from it or accepts any typed name. Medication and procedure Given By and Role are not starred when 'by another unit' is Yes (blank is sent as Not Recorded). Reperfusion Checklist is now answered on the Cincinnati and RACE panels and saved with Record in Vitals."],
+  ["Gap report result (0.4)", "135 EMS elements missing: 126 go to Stage 5, 9 to Stage 3 (state custom elements). 147 DEM elements missing go to Stage 4. Only 20 of the missing EMS elements are on the Illinois list: eOutcome (11 of them, hospital outcome), eMedications.10, eProcedures.10, eSituation.20, eVitals.31, plus custom results. 'On form' means a field exists, not that export or code lists are correct. Elements missing from the dictionary (235 rows) show '(not in dictionary)' for the name."],
+  ["Mandatory elements (found 2.1)", "Mandatory elements (eResponse.05/.07/.13/.14/.23, eDispatch.01, eTimes.03/.13, eDisposition.27) cannot be sent as Not Recorded. If a chart leaves them empty the check shows an error. Not a bug; the crew must fill them."],
+  ["Pertinent negatives on non-nil elements (found 2.1)", "The chart stores a pertinent negative instead of a value. Some elements (for example eExam.07) are not nillable, so a PN there is dropped on export. Decide in Stage 5 whether to store PN beside the value."],
+  ["Illinois rule bug (found 0.3)", "It is rule 200 (matches() on eCustomResults.01, which can repeat). Fixed in our working copy (3.3). Still tell Kelly, together with the rule 3 typo (eAgency.01) and rules 39/42 having no level; see docs/ems/illinois/rules-3.5.1-vs-3.5.0.md."],
+  ["Software identity", "Match the NEMSIS vendor account: Creator (dRecord.01 / eRecord.02) = 'Fire Ultimate HQ', Name (dRecord.02 / eRecord.03) = 'Fire Ultimate', Version = a real release number (package.json says 0.0.0). Operator to confirm 'Fire Ultimate HQ' is the legal name. Illinois collects dRecord.01-03."],
+  ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
+  ["Requirement answers (2026-12-13)", "Secondary Impressions (eSituation.12), Other Associated Symptoms (eSituation.10), Primary Method of Payment (ePayment.01) and CMS Service Level (ePayment.50) are 'Required' in both NEMSIS and Illinois. Required means the field must be answered, but Not Recorded or Not Applicable are accepted. They are not Mandatory. Crew Role (eCrew.03) can repeat. Gender (ePatient.13) is no longer used in 3.5.1 (Sex replaces it). Ethnicity is part of Race. NEMSIS has no patient height element."],
+  ["Still waiting (Stage 11/12/13)", "ESO screenshots of Quick Assess and Anatomical Assessment (QM screenshots received 2026-12-13). Migration review for the Stage 12 custom-field tables and the Stage 13 QM tables before they are applied."]
+];
+
+const safety = [
+  ["Patient data", "Made-up patients only until Stage 9 is signed off. NEMSIS test cases are made up and are fine to store."],
+  ["Demo banner", "Stays on every department until HIPAA sign-off, then removed only for the live agency."],
+  ["Outside services", "No calls to NEMSIS or IDPH services until credentials exist and the operator approves."],
+  ["Secrets", "IDPH credentials never in payloadJson, the browser, or the repo."],
+  ["Tenant isolation", "Every EMS read, write, export, validation and submission is scoped to request.tenant.id; tests prove a second department is blocked."],
+  ["Database", "No schema, migration, auth, or session change without approval. Neon backup, then migration on staging, then merge."],
+  ["NERIS", "Never change the NERIS export or NerisDraft."],
+  ["Demo tenant", "Stays as is; do not reset."],
+];
+
+const parked = [
+  ["Kankakee FD", "Second agency once its IDPH agency ID is known."],
+  ["Workflow", "CAD automatic drafts, monitor import (Zoll / LifePak), billing export, hospital hand-off, offline tablets."],
+  ["Agency custom fields", "Moved into Stage 12 (Edit Fields) on 2026-12-13."],
+  ["Recertification", "NEMSIS Collect Data testing repeats every two years; future NEMSIS versions."],
+];
+
+function StepCard({ s }: { s: Step }) {
+  return (
+    <Card>
+      <CardHeader trailing={s.status ? <Pill active={s.status === "Next"}>{s.status}</Pill> : null}>
+        {s.n}. {s.title}
+      </CardHeader>
+      <CardBody>
+        <Stack gap={8}>
+          <Text size="small"><Text as="span" weight="semibold">What is wrong: </Text>{s.problem}</Text>
+          <Text size="small"><Text as="span" weight="semibold">Why it matters: </Text>{s.why}</Text>
+          <Text size="small"><Text as="span" weight="semibold">Fix: </Text>{s.fix}</Text>
+          <Text size="small" tone="secondary"><Text as="span" weight="semibold">Who: </Text>{s.who}</Text>
+          <Text size="small" tone="secondary"><Text as="span" weight="semibold">Done when: </Text>{s.done}</Text>
+        </Stack>
+      </CardBody>
+    </Card>
+  );
+}
+
+export default function Plan() {
+  const theme = useHostTheme();
+  const tabs = ["Start here", ...stages.map((s) => `Stage ${s.id}`), "Decisions", "Data safety", "Parked & future"];
+  const [tab, setTab] = useState<string>("Start here");
+  const stage = stages.find((s) => `Stage ${s.id}` === tab);
+
+  return (
+    <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
+      <Stack gap={6}>
+        <Text size="small" tone="tertiary">
+          Updated Dec 13, 2026 afternoon (America/Chicago) — Added Stage 11 (chart fixes from the operator review) and Stage 12 (admin Edit Fields), with open questions under Decisions. Later added Stage 13 (QM and print view redesign) from the operator's ESO screenshots. Stages 0–6b.1, 8.1, and 9.2 remain Done. Operator answered the questions: Next is 11.1 quick fixes and 11.2 time-then-date with order checks; 9.3 continues alongside; 9.1 BAAs (Render) and 8.2 (Kelly credentials) continue. Branch NEMSIS/compliance.
+        </Text>
+        <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
+      </Stack>
+      <Row gap={6} wrap>
+        {tabs.map((t) => (
+          <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>
+        ))}
+      </Row>
+      <Divider />
+      {tab === "Start here" ? (
+        <Stack gap={12}>
+          <Callout tone="info" title="Goal">
+            Make the FireUltimate EMS chart a certified NEMSIS 3.5.1 Collect Data product, pass IDPH validation, and send
+            reports to IDPH automatically, so Crescent-Iroquois EMS (agency 6773) can go live.
+          </Callout>
+          <Callout tone="warning" title="Honest timeline">
+            Dec 24 is realistic for the software (Stages 0 to 6). Certification and live submission depend on the NEMSIS
+            vendor login, the IDPH reply, and vendor BAAs, so they will likely land after Dec 24.
+          </Callout>
+          <H2>Where we start</H2>
+          <Text size="small">
+            Demo EHR on staging with made-up patients. A draft XML download exists but has never been validated. No DEM file,
+            no state data set import, no IDPH submission, no HIPAA work. The 2026 pre-testing package is in
+            docs/ems/nemsis-pretesting/.
+          </Text>
+          <H2>Timeline</H2>
+          <Table headers={["Stages", "Kind of work", "When"]} rows={timeline} striped />
+        </Stack>
+      ) : null}
+      {stage ? (
+        <Stack gap={10}>
+          <H2>{stage.name}</H2>
+          <Text tone="secondary">{stage.summary}</Text>
+          {stage.steps.map((s) => <StepCard key={s.n} s={s} />)}
+        </Stack>
+      ) : null}
+      {tab === "Decisions" ? (
+        <Stack gap={12}>
+          <H2>Decided</H2>
+          <Table headers={["Topic", "Decision"]} rows={decided} striped />
+          <H2>Still open</H2>
+          <Table headers={["Topic", "Question"]} rows={stillOpen} striped />
+        </Stack>
+      ) : null}
+      {tab === "Data safety" ? (
+        <Stack gap={12}>
+          <H2>Data safety rules</H2>
+          <Table headers={["Area", "Rule"]} rows={safety} striped />
+        </Stack>
+      ) : null}
+      {tab === "Parked & future" ? (
+        <Stack gap={12}>
+          <H2>Parked and future</H2>
+          <Table headers={["Item", "Notes"]} rows={parked} striped />
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+}

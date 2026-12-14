@@ -7,7 +7,13 @@ import {
   parseTimeToMinutes,
   type ScheduleSegment,
 } from "./scheduleStorage";
-import { formatScheduleSegmentToken, qualificationColorHex, visibleAdditionalRowCount } from "./scheduleUtils";
+import {
+  formatScheduleSegmentToken,
+  mergeDynamicHireSegments,
+  qualificationColorHex,
+  visibleAdditionalRowCount,
+} from "./scheduleUtils";
+import { COMP_TIME_SOURCE, KELLY_ROW_ID, compTimeOpenGaps } from "./compTime";
 
 type ModalRowType = "apparatus" | "support";
 type ModalSupportValueMode = "text" | "personnel";
@@ -52,8 +58,16 @@ interface PersonnelScheduleDayBlockModalProps {
     keepExtraSlots?: boolean,
     padToSlotCount?: boolean,
   ) => string[];
-  assignPersonToSlot: (dateKey: string, unitId: string, slotIndex: number, personName: string) => void;
+  assignPersonToSlot: (
+    dateKey: string,
+    unitId: string,
+    slotIndex: number,
+    personName: string,
+    bypassQualification?: boolean,
+  ) => void;
   clearSlotValue: (dateKey: string, unitId: string, slotIndex: number) => void;
+  /** People a Kelly day trade brought back who have no seat yet. Listed first with a warning mark. */
+  needsSeatNames?: string[];
   /** Sub admin and above can split seats. A regular user cannot. */
   canChangeSegments?: boolean;
   /** A regular user adds only themselves, through the fill dialog. */
@@ -102,7 +116,23 @@ interface PersonnelScheduleDayBlockModalProps {
     proposedStart: number,
     proposedEnd: number,
   ) => string | null;
-  apparatusOverrideBlockMessage?: (dateKey: string, personName: string) => string | null;
+  apparatusOverrideBlockMessage?: (
+    dateKey: string,
+    personName: string,
+    startMinutes?: number,
+    endMinutes?: number,
+  ) => string | null;
+  /** Comp Time into the open hours of a Kelly slot. Returns an error message, or "" when saved. */
+  onAddKellyCompTime?: (
+    dateKey: string,
+    personName: string,
+    startMinutes: number,
+    endMinutes: number,
+    slotIndex: number,
+  ) => string;
+  onRemoveKellyCompTime?: (dateKey: string, personName: string) => string;
+  /** Opens the Comp Time prompt for someone dropped into an open Kelly slot. */
+  onPromptKellyCompTime?: (personName: string) => void;
   apparatusSeatQualificationMessage?: (
     unitId: string,
     slotIndex: number,
@@ -110,7 +140,14 @@ interface PersonnelScheduleDayBlockModalProps {
   ) => string | null;
   onScheduleNotice: (
     message: string,
-    blocked?: { personName: string; unitId: string; slotIndex: number } | null,
+    blocked?: {
+      personName: string;
+      unitId: string;
+      slotIndex: number;
+      /** Puts the person in the timed piece they were dropped on, after "Place in seat". */
+      placeInSegment?: () => void;
+    } | null,
+    customAction?: { label: string; run: () => void } | null,
   ) => void;
   /** When segment count becomes 1, exit segment mode and store a single 24h assignment. */
   collapseSegmentModeToSingleSlot: (
@@ -127,6 +164,7 @@ export function PersonnelScheduleDayBlockModal({
   dateKey,
   scheduleRows,
   shiftPersonnel,
+  needsSeatNames,
   allPersonnel,
   overtimeRosterPersonnel,
   personnelQualificationOrder,
@@ -162,9 +200,14 @@ export function PersonnelScheduleDayBlockModal({
   apparatusSeatQualificationMessage,
   onScheduleNotice,
   collapseSegmentModeToSingleSlot,
+  onAddKellyCompTime,
+  onRemoveKellyCompTime,
+  onPromptKellyCompTime,
   onClose,
 }: PersonnelScheduleDayBlockModalProps) {
   const [draggedPerson, setDraggedPerson] = useState<string | null>(null);
+  /** Set when the drag started on a seat instead of the personnel list. */
+  const [dragSource, setDragSource] = useState<{ unitId: string; slotIndex: number; name: string } | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<{ unitId: string; slotIndex: number } | null>(
     null,
   );
@@ -176,20 +219,98 @@ export function PersonnelScheduleDayBlockModal({
     draft: ScheduleSegment[];
   } | null>(null);
   const assigned = assignedOnDay(dateKey);
+  const needsSeatKeys = useMemo(
+    () => new Set((needsSeatNames ?? []).map((name) => name.trim().toLowerCase())),
+    [needsSeatNames],
+  );
   const visiblePersonnel = useMemo(() => {
     const base = showAllPersonnel ? allPersonnel : shiftPersonnel;
-    return [...base].sort((a, b) => sortPersonnel(a, b, personnelQualificationOrder));
+    const sorted = [...base].sort((a, b) => sortPersonnel(a, b, personnelQualificationOrder));
+    if (needsSeatKeys.size === 0) return sorted;
+    const pinned = allPersonnel.filter((person) => needsSeatKeys.has(person.name.trim().toLowerCase()));
+    return [...pinned, ...sorted.filter((person) => !needsSeatKeys.has(person.name.trim().toLowerCase()))];
   }, [
     showAllPersonnel,
     allPersonnel,
     shiftPersonnel,
     personnelQualificationOrder,
     sortPersonnel,
+    needsSeatKeys,
   ]);
+
+  const moveFromSeat = useCallback(
+    (source: { unitId: string; slotIndex: number; name: string }, unitId: string, slotIndex: number) => {
+      const targetRow = scheduleRows.find((r) => r.unitId === unitId);
+      const sourceRow = scheduleRows.find((r) => r.unitId === source.unitId);
+      if (!targetRow || !sourceRow) return;
+      const mover = source.name;
+      const targetNames = parseAssignedNames(
+        getAssignmentsForDay(dateKey, unitId, targetRow.slotCount)[slotIndex] ?? "",
+      ).filter((entry) => entry.trim());
+      const occupant = targetNames[0] ?? "";
+      if (occupant && (sourceRow.rowType !== "apparatus" || targetRow.rowType !== "apparatus" || targetNames.length > 1)) {
+        onScheduleNotice(`That seat is filled. Move ${occupant} out first.`);
+        return;
+      }
+      if (targetRow.rowType === "apparatus") {
+        if (apparatusSeatQualificationMessage?.(unitId, slotIndex, mover)) {
+          onScheduleNotice(`${mover} does not meet the minimum qualifications for that seat, so they were not moved.`);
+          return;
+        }
+        if (occupant && apparatusSeatQualificationMessage?.(source.unitId, source.slotIndex, occupant)) {
+          onScheduleNotice(
+            `${occupant} does not meet the minimum qualifications for ${mover}'s seat, so they were not swapped.`,
+          );
+          return;
+        }
+        clearSlotValue(dateKey, source.unitId, source.slotIndex);
+        if (occupant) clearSlotValue(dateKey, unitId, slotIndex);
+        assignPersonToSlot(dateKey, unitId, slotIndex, mover, true);
+        if (occupant) assignPersonToSlot(dateKey, source.unitId, source.slotIndex, occupant, true);
+        return;
+      }
+      clearSlotValue(dateKey, source.unitId, source.slotIndex);
+      assignPersonToSlot(dateKey, unitId, slotIndex, mover);
+    },
+    [
+      apparatusSeatQualificationMessage,
+      assignPersonToSlot,
+      clearSlotValue,
+      dateKey,
+      getAssignmentsForDay,
+      onScheduleNotice,
+      scheduleRows,
+    ],
+  );
 
   const handleDrop = useCallback(
     (unitId: string, slotIndex: number) => {
       if (!draggedPerson) return;
+      if (unitId === KELLY_ROW_ID && onPromptKellyCompTime && !selfFillOnly) {
+        const kellyRow = scheduleRows.find((r) => r.unitId === unitId);
+        const current = (getAssignmentsForDay(dateKey, unitId, kellyRow?.slotCount ?? slotIndex + 1)[slotIndex] ?? "").trim();
+        if (!current) {
+          const personName = draggedPerson;
+          setDraggedPerson(null);
+          setDragSource(null);
+          setDragOverSlot(null);
+          onPromptKellyCompTime(personName);
+          return;
+        }
+      }
+      if (dragSource) {
+        const source = dragSource;
+        setDraggedPerson(null);
+        setDragSource(null);
+        setDragOverSlot(null);
+        if (source.unitId === unitId && source.slotIndex === slotIndex) return;
+        if (pendingHolds.some((item) => item.unitId === unitId && item.slotIndex === slotIndex)) {
+          onScheduleNotice("That seat has a partial shift waiting for approval.");
+          return;
+        }
+        moveFromSeat(source, unitId, slotIndex);
+        return;
+      }
       if (selfFillOnly) {
         setDraggedPerson(null);
         setDragOverSlot(null);
@@ -220,7 +341,7 @@ export function PersonnelScheduleDayBlockModal({
       setDraggedPerson(null);
       setDragOverSlot(null);
     },
-    [draggedPerson, dateKey, scheduleRows, getAssignmentsForDay, assignPersonToSlot, selfFillOnly, onOpenSelfFill, pendingHolds, onScheduleNotice],
+    [draggedPerson, dragSource, moveFromSeat, dateKey, scheduleRows, getAssignmentsForDay, assignPersonToSlot, selfFillOnly, onOpenSelfFill, onPromptKellyCompTime, pendingHolds, onScheduleNotice],
   );
 
   const handleRemoveFromSlot = useCallback(
@@ -267,9 +388,14 @@ export function PersonnelScheduleDayBlockModal({
       const existing = getSegmentsForSlot(dateKey, unitId, slotIndex).filter(
         (segment) => segment.source !== "auto_hire",
       );
-      return existing.length > 0 ? existing : buildDefaultSegments(unitId, slotIndex);
+      if (existing.length === 0) return buildDefaultSegments(unitId, slotIndex);
+      const row = scheduleRows.find((entry) => entry.unitId === unitId);
+      if (row?.rowType !== "apparatus") return existing;
+      // Saved splits keep only the people (Comp Time cuts the person's hours out), so the hours
+      // nobody holds come back as open pieces that can be filled.
+      return mergeDynamicHireSegments(existing, shiftWindowStartMinutes, shiftWindowEndMinutes);
     },
-    [buildDefaultSegments, dateKey, getSegmentsForSlot],
+    [buildDefaultSegments, dateKey, getSegmentsForSlot, scheduleRows, shiftWindowEndMinutes, shiftWindowStartMinutes],
   );
   const updateSegmentCollection = useCallback(
     (
@@ -289,6 +415,162 @@ export function PersonnelScheduleDayBlockModal({
       setSegmentsForSlot(dateKey, unitId, slotIndex, next, actionLabel);
     },
     [collapseSegmentModeToSingleSlot, dateKey, ensureSegmentRows, setSegmentsForSlot],
+  );
+  const assignSegmentPersonnel = useCallback(
+    (unitId: string, slotIndex: number, segmentId: string, personName: string) => {
+      updateSegmentCollection(
+        unitId,
+        slotIndex,
+        (segments) =>
+          segments.map((segment) =>
+            segment.id === segmentId
+              ? {
+                  ...segment,
+                  personnelName: personName,
+                  assigneeType: "personnel" as const,
+                }
+              : segment,
+          ),
+        "Assigned segment personnel.",
+      );
+    },
+    [updateSegmentCollection],
+  );
+  /** Away rows, pending trades, and other seats are checked for every timed piece, OT included. */
+  const segmentConflictMessage = useCallback(
+    (unitId: string, slotIndex: number, personName: string, start: number, end: number): string | null => {
+      const trimmed = personName.trim();
+      if (!trimmed || trimmed.toUpperCase() === "HIRE") return null;
+      return (
+        apparatusOverrideBlockMessage?.(dateKey, trimmed, start, end) ??
+        assertApparatusTimeOverlap?.(dateKey, trimmed, unitId, slotIndex, start, end) ??
+        null
+      );
+    },
+    [apparatusOverrideBlockMessage, assertApparatusTimeOverlap, dateKey],
+  );
+  /** If the person holds an unsegmented apparatus seat and the target piece is partial-shift, return that source seat for auto-segment. */
+  const findAutoSegmentSource = useCallback(
+    (
+      personName: string,
+      excludeUnitId: string,
+      excludeSlotIndex: number,
+      segStart: number,
+      segEnd: number,
+    ): { unitId: string; slotIndex: number } | null => {
+      if (!canChangeSegments) return null;
+      const trimmed = personName.trim();
+      if (!trimmed || trimmed.toUpperCase() === "HIRE") return null;
+      if (segStart <= shiftWindowStartMinutes && segEnd >= shiftWindowEndMinutes) return null;
+      if (apparatusOverrideBlockMessage?.(dateKey, trimmed, segStart, segEnd)) return null;
+      const lower = trimmed.toLowerCase();
+      for (const row of scheduleRows) {
+        if (row.rowType !== "apparatus") continue;
+        const slots = getAssignmentsForDay(dateKey, row.unitId, row.slotCount);
+        for (let slotIndex = 0; slotIndex < row.slotCount; slotIndex += 1) {
+          if (row.unitId === excludeUnitId && slotIndex === excludeSlotIndex) continue;
+          if (isOvertimeEnabledForSlot(dateKey, row.unitId, slotIndex)) continue;
+          const names = parseAssignedNames(slots[slotIndex] ?? "");
+          if (names.some((n) => n.trim().toLowerCase() === lower)) {
+            return { unitId: row.unitId, slotIndex };
+          }
+        }
+      }
+      return null;
+    },
+    [
+      apparatusOverrideBlockMessage,
+      canChangeSegments,
+      dateKey,
+      getAssignmentsForDay,
+      isOvertimeEnabledForSlot,
+      scheduleRows,
+      shiftWindowEndMinutes,
+      shiftWindowStartMinutes,
+    ],
+  );
+  const autoSegmentAndAssign = useCallback(
+    (
+      sourceUnitId: string,
+      sourceSlotIndex: number,
+      targetUnitId: string,
+      targetSlotIndex: number,
+      targetSegmentId: string,
+      personName: string,
+      segStart: number,
+      segEnd: number,
+    ) => {
+      const splitAndAssign = () => {
+        toggleOvertimeForSlot(dateKey, sourceUnitId, sourceSlotIndex, true);
+        const nextSegments: ScheduleSegment[] = [];
+        if (segStart > shiftWindowStartMinutes) {
+          nextSegments.push({
+            id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-pre`,
+            assigneeType: "personnel",
+            personnelName: personName,
+            startMinutes: shiftWindowStartMinutes,
+            endMinutes: segStart,
+            source: "manual",
+            overtime: false,
+          });
+        }
+        nextSegments.push({
+          id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-open`,
+          assigneeType: "personnel",
+          personnelName: "",
+          startMinutes: segStart,
+          endMinutes: segEnd,
+          source: "manual",
+          overtime: false,
+        });
+        if (segEnd < shiftWindowEndMinutes) {
+          nextSegments.push({
+            id: `${Date.now()}-${sourceUnitId}-${sourceSlotIndex}-post`,
+            assigneeType: "personnel",
+            personnelName: personName,
+            startMinutes: segEnd,
+            endMinutes: shiftWindowEndMinutes,
+            source: "manual",
+            overtime: false,
+          });
+        }
+        setSegmentsForSlot(
+          dateKey,
+          sourceUnitId,
+          sourceSlotIndex,
+          nextSegments,
+          "Auto-segmented apparatus seat.",
+        );
+        assignSegmentPersonnel(targetUnitId, targetSlotIndex, targetSegmentId, personName);
+      };
+      // Out-of-rank goes through "Place in seat" first; the source seat is split only once placed.
+      const qualificationMsg = apparatusSeatQualificationMessage?.(targetUnitId, targetSlotIndex, personName);
+      if (qualificationMsg) {
+        onScheduleNotice(qualificationMsg, {
+          personName,
+          unitId: targetUnitId,
+          slotIndex: targetSlotIndex,
+          placeInSegment: splitAndAssign,
+        });
+        return;
+      }
+      splitAndAssign();
+    },
+    [
+      apparatusSeatQualificationMessage,
+      assignSegmentPersonnel,
+      dateKey,
+      onScheduleNotice,
+      setSegmentsForSlot,
+      shiftWindowEndMinutes,
+      shiftWindowStartMinutes,
+      toggleOvertimeForSlot,
+    ],
+  );
+  /** A clock time before the shift starts belongs to the next morning (02:00 on a 07:00 shift). */
+  const onShiftClock = useCallback(
+    (minutes: number): number => (minutes < shiftWindowStartMinutes ? minutes + 1440 : minutes),
+    [shiftWindowStartMinutes],
   );
   const normalizeTypedTime = useCallback((value: string): string => {
     const raw = value.trim();
@@ -363,6 +645,46 @@ export function PersonnelScheduleDayBlockModal({
       const segmentRows = ensureSegmentRows(unitId, slotIndex);
       const targetSeg = segmentRows.find((s) => s.id === targetSegmentId);
       if (!targetSeg) return;
+      if (supportRowType === "apparatus") {
+        const conflict = segmentConflictMessage(
+          unitId,
+          slotIndex,
+          draggedPerson,
+          targetSeg.startMinutes,
+          targetSeg.endMinutes,
+        );
+        if (conflict) {
+          const personName = draggedPerson;
+          const autoSource = findAutoSegmentSource(
+            personName,
+            unitId,
+            slotIndex,
+            targetSeg.startMinutes,
+            targetSeg.endMinutes,
+          );
+          if (autoSource) {
+            onScheduleNotice(`${conflict}. Do you want to auto-segment?`, null, {
+              label: "Auto-segment",
+              run: () =>
+                autoSegmentAndAssign(
+                  autoSource.unitId,
+                  autoSource.slotIndex,
+                  unitId,
+                  slotIndex,
+                  targetSegmentId,
+                  personName,
+                  targetSeg.startMinutes,
+                  targetSeg.endMinutes,
+                ),
+            });
+          } else {
+            onScheduleNotice(conflict);
+          }
+          setDraggedPerson(null);
+          setDragOverSlot(null);
+          return;
+        }
+      }
       if (supportRowType === "apparatus" && apparatusSeatQualificationMessage) {
         const qualificationMsg = apparatusSeatQualificationMessage(
           unitId,
@@ -370,40 +692,14 @@ export function PersonnelScheduleDayBlockModal({
           draggedPerson,
         );
         if (qualificationMsg) {
+          const personName = draggedPerson;
           onScheduleNotice(qualificationMsg, {
-            personName: draggedPerson,
+            personName,
             unitId,
             slotIndex,
+            placeInSegment: () =>
+              assignSegmentPersonnel(unitId, slotIndex, targetSegmentId, personName),
           });
-          setDraggedPerson(null);
-          setDragOverSlot(null);
-          return;
-        }
-      }
-      if (supportRowType === "apparatus" && apparatusOverrideBlockMessage) {
-        const overrideMsg = apparatusOverrideBlockMessage(dateKey, draggedPerson);
-        if (overrideMsg) {
-          onScheduleNotice(overrideMsg);
-          setDraggedPerson(null);
-          setDragOverSlot(null);
-          return;
-        }
-      }
-      if (
-        supportRowType === "apparatus" &&
-        assertApparatusTimeOverlap &&
-        !targetSeg.overtime
-      ) {
-        const msg = assertApparatusTimeOverlap(
-          dateKey,
-          draggedPerson,
-          unitId,
-          slotIndex,
-          targetSeg.startMinutes,
-          targetSeg.endMinutes,
-        );
-        if (msg) {
-          onScheduleNotice(msg);
           setDraggedPerson(null);
           setDragOverSlot(null);
           return;
@@ -428,21 +724,7 @@ export function PersonnelScheduleDayBlockModal({
       }
       const targetSupportStart = targetSeg.startMinutes;
       const targetSupportEnd = targetSeg.endMinutes;
-      updateSegmentCollection(
-        unitId,
-        slotIndex,
-        (segments) =>
-          segments.map((segment) =>
-            segment.id === targetSegmentId
-              ? {
-                  ...segment,
-                  personnelName: draggedPerson,
-                  assigneeType: "personnel" as const,
-                }
-              : segment,
-          ),
-        "Assigned segment personnel.",
-      );
+      assignSegmentPersonnel(unitId, slotIndex, targetSegmentId, draggedPerson);
       if (supportRowType === "support" && supportValueMode === "personnel") {
         rebalanceApparatusForSupportSegment(
           draggedPerson,
@@ -454,15 +736,15 @@ export function PersonnelScheduleDayBlockModal({
       setDragOverSlot(null);
     },
     [
-      apparatusOverrideBlockMessage,
       apparatusSeatQualificationMessage,
-      assertApparatusTimeOverlap,
-      dateKey,
+      autoSegmentAndAssign,
       draggedPerson,
       ensureSegmentRows,
+      findAutoSegmentSource,
+      assignSegmentPersonnel,
       onScheduleNotice,
       rebalanceApparatusForSupportSegment,
-      updateSegmentCollection,
+      segmentConflictMessage,
     ],
   );
 
@@ -589,7 +871,7 @@ export function PersonnelScheduleDayBlockModal({
                     const nextStart = normalizeTypedTime(event.currentTarget.value);
                     if (!nextStart) return;
                     updateSegmentLayoutDraft(seg.id, {
-                      startMinutes: clampDayMinutes(parseTimeToMinutes(nextStart)),
+                      startMinutes: clampDayMinutes(onShiftClock(parseTimeToMinutes(nextStart))),
                     });
                   }}
                 />
@@ -604,10 +886,10 @@ export function PersonnelScheduleDayBlockModal({
                   onBlur={(event) => {
                     const nextEnd = normalizeTypedTime(event.currentTarget.value);
                     if (!nextEnd) return;
-                    const parsedEnd = clampDayMinutes(parseTimeToMinutes(nextEnd));
+                    const parsedEnd = onShiftClock(parseTimeToMinutes(nextEnd));
                     const startM = seg.startMinutes;
                     updateSegmentLayoutDraft(seg.id, {
-                      endMinutes: parsedEnd <= startM ? parsedEnd + 1440 : parsedEnd,
+                      endMinutes: clampDayMinutes(parsedEnd <= startM ? parsedEnd + 1440 : parsedEnd),
                     });
                   }}
                 />
@@ -779,14 +1061,121 @@ export function PersonnelScheduleDayBlockModal({
                         Boolean(row.supportSegmentedMode);
                       const isSegmentModeAtSlot =
                         row.rowType === "apparatus" &&
-                        slotIdx < row.minimumPersonnel &&
                         isOvertimeEnabledForSlot(dateKey, row.unitId, slotIdx) ||
                         (isAdditionalSegmentCapable &&
                           isOvertimeEnabledForSlot(dateKey, row.unitId, slotIdx));
+                      const seatNames = parseAssignedNames(name).filter((entry) => entry.trim());
+                      const seatDragName =
+                        !selfFillOnly && !isTextRow && !isSegmentModeAtSlot && seatNames.length === 1
+                          ? seatNames[0]!.trim()
+                          : "";
+                      const kellyCompTimePieces =
+                        row.unitId === KELLY_ROW_ID
+                          ? getSegmentsForSlot(dateKey, row.unitId, slotIdx).filter(
+                              (segment) => segment.source === COMP_TIME_SOURCE,
+                            )
+                          : [];
+                      if (kellyCompTimePieces.length > 0) {
+                        const fillGap = (personName: string, start: number, end: number) => {
+                          if (!personName.trim() || !onAddKellyCompTime) return;
+                          const message = onAddKellyCompTime(dateKey, personName, start, end, slotIdx);
+                          if (message) onScheduleNotice(message);
+                        };
+                        const kellyCards = [
+                          ...kellyCompTimePieces.map((piece) => ({ kind: "ct" as const, piece, start: piece.startMinutes, end: piece.endMinutes })),
+                          ...compTimeOpenGaps(kellyCompTimePieces, shiftWindowStartMinutes, shiftWindowEndMinutes).map((gap) => ({
+                            kind: "open" as const,
+                            piece: null,
+                            start: gap.start,
+                            end: gap.end,
+                          })),
+                        ].sort((left, right) => left.start - right.start);
+                        return (
+                          <div key={slotIdx} className="personnel-schedule-modal-slot-row">
+                            <span className="personnel-schedule-modal-ot-spacer" />
+                            <div className="personnel-schedule-modal-slot personnel-schedule-modal-slot-segmented">
+                              <div className="personnel-schedule-modal-segments-wrap">
+                                <div className="personnel-schedule-modal-segments personnel-schedule-modal-segments--horizontal">
+                                  {kellyCards.map((card) => (
+                                    <div
+                                      key={`${card.kind}-${card.start}`}
+                                      className="personnel-schedule-modal-segment-card"
+                                      onDragOver={
+                                        card.kind === "open" && canChangeSegments
+                                          ? (event) => {
+                                              event.preventDefault();
+                                              setDragOverSlot({ unitId: row.unitId, slotIndex: slotIdx });
+                                            }
+                                          : undefined
+                                      }
+                                      onDrop={
+                                        card.kind === "open" && canChangeSegments
+                                          ? (event) => {
+                                              event.preventDefault();
+                                              const person = dragSource ? "" : (draggedPerson ?? "");
+                                              setDraggedPerson(null);
+                                              setDragSource(null);
+                                              setDragOverSlot(null);
+                                              fillGap(person, card.start, card.end);
+                                            }
+                                          : undefined
+                                      }
+                                    >
+                                      {card.kind === "ct" && canChangeSegments && onRemoveKellyCompTime ? (
+                                        <button
+                                          type="button"
+                                          className="personnel-schedule-segment-trash"
+                                          title="Remove comp time"
+                                          aria-label="Remove comp time"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            const message = onRemoveKellyCompTime(dateKey, card.piece.personnelName);
+                                            if (message) onScheduleNotice(message);
+                                          }}
+                                        >
+                                          <span className="personnel-schedule-segment-trash-icon" aria-hidden>
+                                            ×
+                                          </span>
+                                        </button>
+                                      ) : null}
+                                      <div className="personnel-schedule-modal-segment-assignee">
+                                        {card.kind === "ct" ? (
+                                          <span>{`${formatScheduleSegmentToken(card.piece.personnelName)} CT`}</span>
+                                        ) : canChangeSegments && onAddKellyCompTime ? (
+                                          <select
+                                            className="personnel-schedule-modal-segment-select"
+                                            value=""
+                                            title="Give comp time for these hours"
+                                            onChange={(event) => fillGap(event.target.value, card.start, card.end)}
+                                          >
+                                            <option value="">Open (comp time)</option>
+                                            {shiftPersonnel.map((person) => (
+                                              <option key={`kelly-ct-${slotIdx}-${card.start}-${person.name}`} value={person.name}>
+                                                {person.name}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        ) : (
+                                          <span>Open</span>
+                                        )}
+                                        <div className="personnel-schedule-modal-segment-time-display">
+                                          {minutesToTimeValue(card.start)}
+                                          {"–"}
+                                          {minutesToTimeValue(card.end)}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
                       return (
                         <div key={slotIdx} className="personnel-schedule-modal-slot-row">
                           {(canChangeSegments &&
-                            ((row.rowType === "apparatus" && slotIdx < row.minimumPersonnel) ||
+                            (row.rowType === "apparatus" ||
                               isAdditionalSegmentCapable)) ? (
                             <label
                               className="field-hint personnel-schedule-modal-ot-toggle"
@@ -827,7 +1216,26 @@ export function PersonnelScheduleDayBlockModal({
                               dragOverSlot?.slotIndex === slotIdx
                                 ? " personnel-schedule-slot-drag-over"
                                 : ""
-                            }`}
+                            }${seatDragName ? " personnel-schedule-modal-slot-draggable" : ""}`}
+                            draggable={Boolean(seatDragName)}
+                            onDragStart={
+                              seatDragName
+                                ? (event) => {
+                                    event.dataTransfer.effectAllowed = "move";
+                                    setDraggedPerson(seatDragName);
+                                    setDragSource({ unitId: row.unitId, slotIndex: slotIdx, name: seatDragName });
+                                  }
+                                : undefined
+                            }
+                            onDragEnd={
+                              seatDragName
+                                ? () => {
+                                    setDraggedPerson(null);
+                                    setDragSource(null);
+                                    setDragOverSlot(null);
+                                  }
+                                : undefined
+                            }
                             onDragOver={
                               isTextRow || isSegmentModeAtSlot
                                 ? undefined
@@ -864,7 +1272,7 @@ export function PersonnelScheduleDayBlockModal({
                                 : selfFillOnly && !name.trim()
                                   ? "Add yourself to this open seat"
                                   : name
-                                    ? `Click to remove ${name}`
+                                    ? `Drag to move ${name}, or click to remove`
                                     : "Drag personnel here"
                             }
                           >
@@ -931,6 +1339,15 @@ export function PersonnelScheduleDayBlockModal({
                                               }}
                                               onDrop={(event) => {
                                                 event.preventDefault();
+                                                if (dragSource) {
+                                                  onScheduleNotice(
+                                                    `Click ${dragSource.name} to take them out of their seat, then drag them into a timed piece.`,
+                                                  );
+                                                  setDraggedPerson(null);
+                                                  setDragSource(null);
+                                                  setDragOverSlot(null);
+                                                  return;
+                                                }
                                                 assignDraggedPersonToSegment(
                                                   row.unitId,
                                                   slotIdx,
@@ -994,6 +1411,43 @@ export function PersonnelScheduleDayBlockModal({
                                                   value={segment.personnelName}
                                                   onChange={(event) => {
                                                     const nextName = event.target.value;
+                                                    if (row.rowType === "apparatus" && nextName.trim()) {
+                                                      const conflict = segmentConflictMessage(
+                                                        row.unitId,
+                                                        slotIdx,
+                                                        nextName,
+                                                        segment.startMinutes,
+                                                        segment.endMinutes,
+                                                      );
+                                                      if (conflict) {
+                                                        const autoSource = findAutoSegmentSource(
+                                                          nextName,
+                                                          row.unitId,
+                                                          slotIdx,
+                                                          segment.startMinutes,
+                                                          segment.endMinutes,
+                                                        );
+                                                        if (autoSource) {
+                                                          onScheduleNotice(`${conflict}. Do you want to auto-segment?`, null, {
+                                                            label: "Auto-segment",
+                                                            run: () =>
+                                                              autoSegmentAndAssign(
+                                                                autoSource.unitId,
+                                                                autoSource.slotIndex,
+                                                                row.unitId,
+                                                                slotIdx,
+                                                                segment.id,
+                                                                nextName,
+                                                                segment.startMinutes,
+                                                                segment.endMinutes,
+                                                              ),
+                                                          });
+                                                        } else {
+                                                          onScheduleNotice(conflict);
+                                                        }
+                                                        return;
+                                                      }
+                                                    }
                                                     if (
                                                       row.rowType === "apparatus" &&
                                                       nextName.trim() &&
@@ -1009,40 +1463,14 @@ export function PersonnelScheduleDayBlockModal({
                                                           personName: nextName,
                                                           unitId: row.unitId,
                                                           slotIndex: slotIdx,
+                                                          placeInSegment: () =>
+                                                            assignSegmentPersonnel(
+                                                              row.unitId,
+                                                              slotIdx,
+                                                              segment.id,
+                                                              nextName,
+                                                            ),
                                                         });
-                                                        return;
-                                                      }
-                                                    }
-                                                    if (
-                                                      row.rowType === "apparatus" &&
-                                                      nextName.trim() &&
-                                                      apparatusOverrideBlockMessage
-                                                    ) {
-                                                      const overrideMsg = apparatusOverrideBlockMessage(
-                                                        dateKey,
-                                                        nextName,
-                                                      );
-                                                      if (overrideMsg) {
-                                                        onScheduleNotice(overrideMsg);
-                                                        return;
-                                                      }
-                                                    }
-                                                    if (
-                                                      row.rowType === "apparatus" &&
-                                                      assertApparatusTimeOverlap &&
-                                                      nextName.trim() &&
-                                                      !segment.overtime
-                                                    ) {
-                                                      const msg = assertApparatusTimeOverlap(
-                                                        dateKey,
-                                                        nextName,
-                                                        row.unitId,
-                                                        slotIdx,
-                                                        segment.startMinutes,
-                                                        segment.endMinutes,
-                                                      );
-                                                      if (msg) {
-                                                        onScheduleNotice(msg);
                                                         return;
                                                       }
                                                     }
@@ -1165,14 +1593,28 @@ export function PersonnelScheduleDayBlockModal({
                   }`}
                   draggable={!selfFillOnly}
                   onDragStart={() => {
-                    if (!selfFillOnly) setDraggedPerson(p.name);
+                    if (selfFillOnly) return;
+                    setDragSource(null);
+                    setDraggedPerson(p.name);
                   }}
                   onDragEnd={() => {
                     setDraggedPerson(null);
+                    setDragSource(null);
                     setDragOverSlot(null);
                   }}
                 >
-                  <span>{p.name}</span>
+                  <span>
+                    {needsSeatKeys.has(p.name.trim().toLowerCase()) ? (
+                      <strong
+                        className="personnel-schedule-needs-seat-mark"
+                        title="Kelly day trade: needs a seat they are qualified for"
+                        aria-label="Needs a seat"
+                      >
+                        !{" "}
+                      </strong>
+                    ) : null}
+                    {p.name}
+                  </span>
                   <small className="personnel-schedule-modal-personnel-qualification">
                     {getHighestQualificationLabel(p, personnelQualificationOrder) ||
                       "No qualification"}

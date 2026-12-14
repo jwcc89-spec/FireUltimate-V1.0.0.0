@@ -1,33 +1,35 @@
 # Active Context Snapshot (<branch-name>)
 
-## System overview (read this first)
-- **Platform:** FireUltimate — multi-tenant fire department operations.
-- **Architecture:** React frontend (Vite), Node Express backend (`server/neris-proxy.mjs`), PostgreSQL via Prisma.
-- **Tenancy:** All tenant data is scoped by `tenantId`; tenant is resolved from request host (or demo on localhost).
-- **Details:** See `docs/system_architecture.md` and `docs/data_model.md`.
+**Keep this file short.** Agents update it at session end. Put finished long history in `ACTIVE_CONTEXT_ARCHIVE.md` (create if missing). Session detail goes in `sessions/`, not here.
+
+Target contents: branch/staging tip, active plan + Next step, hard rules, do-not-re-do, open decisions. Do not append full stage logs.
+
+---
 
 ## Current branch
 - `<branch-name>`
 
-## Current focus
+## Staging tip
 - 
 
-## Latest known status
-- Latest commit: `<hash>` - `<summary>`
+## Active plan / Next
+- Plan: 
+- **Next:** 
+
+## Do not re-do
 - 
 
-## Current blocker / status
+## Hard rules
+- Operator tests on staging (`https://cifpdil.staging.fireultimate.app`), not local, unless there is no other way.
+- No Prisma schema / migration / auth without explicit approval.
+- Tenant isolation; NERIS export / NerisDraft / sign-in untouched unless approved; 24h time; no secrets in `payloadJson`; demo tenant persistent.
+- End responses with **Agent used for this response:** and the **model actually used** (never hardcode a model name in start prompts).
+
+## Open decisions / Later
 - 
 
-## External dependency status
-- 
-
-## Recent key commits (latest first)
-- `<hash>` `<message>`
-
-## Next agent should do this first
-1. **Do now:** Read `cursoragent-context.md` and `.cursor/project-context.md` (if present).
-2. **Do now:** Read this file and the latest note in `agent-handoffs/branches/<branch-slug>/sessions/`.
-3. When touching architecture, data, or integrations: read `docs/system_architecture.md`, `docs/data_model.md`, `docs/agent-execution-contract.md`; for incident/report/export: `docs/incident-lifecycle.md`; for CAD/NERIS/NEMSIS: `docs/integrations.md`.
-4. Confirm branch with user and continue from current blocker only.
-5. Give clear **do this now** vs **do this later** directions and step-by-step instructions.
+## Session end checklist (agents)
+1. Update this file — keep it short; archive old detail if needed.
+2. Add one `sessions/` note.
+3. Update canvas/plan copies if status changed.
+4. Commit + push per branch rules.

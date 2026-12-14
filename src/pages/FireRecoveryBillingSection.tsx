@@ -29,8 +29,14 @@ type FireRecoveryBillingSectionProps = {
   requirementSettings: Partial<Record<FireRecoveryRequirementKey, RequirementLevel>>;
 };
 
-function requiredMark(level: RequirementLevel): string {
-  return level === "required" ? " *" : "";
+function RequiredDot({ level, filled }: { level: RequirementLevel; filled: boolean }) {
+  if (level !== "required") return null;
+  return (
+    <span
+      className={`ems-required${filled ? " done" : ""}`}
+      aria-label={filled ? "required filled" : "required"}
+    />
+  );
 }
 
 export function FireRecoveryBillingSection({
@@ -99,15 +105,15 @@ export function FireRecoveryBillingSection({
   };
 
   return (
-    <div className="field-span-two neris-person-owner-module">
+    <div className="neris-mvc-module">
       {readOnly ? (
         <p className="neris-lock-banner">This report is locked. An admin can unlock it to edit billing.</p>
       ) : null}
 
-      <div className="fr-run-type" role="group" aria-label="Incident type">
+      <div className="fr-run-type neris-single-choice-row" role="group" aria-label="Incident type">
         <button
           type="button"
-          className={billing.runType === "MOTOR_VEHICLE" ? "primary-button compact-button" : "secondary-button compact-button"}
+          className={`neris-single-choice-button${billing.runType === "MOTOR_VEHICLE" ? " selected" : ""}`}
           aria-pressed={billing.runType === "MOTOR_VEHICLE"}
           disabled={readOnly}
           onClick={() => write({ ...billing, runType: "MOTOR_VEHICLE" })}
@@ -116,7 +122,7 @@ export function FireRecoveryBillingSection({
         </button>
         <button
           type="button"
-          className={billing.runType === "COMMERCIAL_TRUCKING" ? "primary-button compact-button" : "secondary-button compact-button"}
+          className={`neris-single-choice-button${billing.runType === "COMMERCIAL_TRUCKING" ? " selected" : ""}`}
           aria-pressed={billing.runType === "COMMERCIAL_TRUCKING"}
           disabled={readOnly}
           onClick={() => write({ ...billing, runType: "COMMERCIAL_TRUCKING" })}
@@ -125,36 +131,45 @@ export function FireRecoveryBillingSection({
         </button>
       </div>
 
-      <div className="fr-call-grid">
-        <ReadBox label="Run Date" value={displayRunDate(formValues.incident_onset_date ?? "")} required />
-        <ReadBox label="Time Alarm Received" value={displayClock(formValues.incident_time_call_arrival ?? "")} required />
-        <ReadBox label="Time Call Cleared" value={displayClock(callClearedValue(formValues))} required />
-        <ReadBox label="Run Number" value={formValues.incident_internal_id ?? ""} required />
-        <ReadBox
-          label="Total Personnel On-Scene"
-          value={String(personnel.count)}
-          title={personnel.names.join(", ")}
-          required
-        />
-        <div className="fr-bill-bar">
-          <label htmlFor="fr-law-number">
-            Law Enforcement Agency Report Number{requiredMark(level("fr.lawEnforcementNumber"))}
-          </label>
-          <input
-            id="fr-law-number"
-            type="text"
-            value={billing.lawEnforcementReportNumber}
-            disabled={readOnly}
-            onChange={(event) => write({ ...billing, lawEnforcementReportNumber: event.target.value })}
-          />
+      <section className="ems-ehr-group neris-mvc-call-card">
+        <h3 className="ems-ehr-group-title">Call details</h3>
+        <div className="ems-ehr-group-body">
+          <div className="fr-call-grid">
+            <ReadBox label="Run Date" value={displayRunDate(formValues.incident_onset_date ?? "")} required />
+            <ReadBox label="Time Alarm Received" value={displayClock(formValues.incident_time_call_arrival ?? "")} required />
+            <ReadBox label="Time Call Cleared" value={displayClock(callClearedValue(formValues))} required />
+            <ReadBox label="Run Number" value={formValues.incident_internal_id ?? ""} required />
+            <ReadBox
+              label="Total Personnel On-Scene"
+              value={String(personnel.count)}
+              title={personnel.names.join(", ")}
+              required
+            />
+            <div className="fr-bill-bar">
+              <label htmlFor="fr-law-number" className="ems-field-label">
+                Law Enforcement Agency Report Number
+                <RequiredDot
+                  level={level("fr.lawEnforcementNumber")}
+                  filled={billing.lawEnforcementReportNumber.trim().length > 0}
+                />
+              </label>
+              <input
+                id="fr-law-number"
+                type="text"
+                value={billing.lawEnforcementReportNumber}
+                disabled={readOnly}
+                onChange={(event) => write({ ...billing, lawEnforcementReportNumber: event.target.value })}
+              />
+            </div>
+          </div>
+          <div className="fr-location-row">
+            <ReadBox label="Street" value={location.street} required />
+            <ReadBox label="City" value={location.city} required />
+            <ReadBox label="State" value={stateLabel} required />
+            <ReadBox label="Zip" value={location.zip} required />
+          </div>
         </div>
-      </div>
-      <div className="fr-location-row">
-        <ReadBox label="Street" value={location.street} required />
-        <ReadBox label="City" value={location.city} required />
-        <ReadBox label="State" value={stateLabel} required />
-        <ReadBox label="Zip" value={location.zip} required />
-      </div>
+      </section>
 
       <div className="fr-party-actions">
         <button
@@ -171,11 +186,14 @@ export function FireRecoveryBillingSection({
       {billing.parties.map((party, index) => {
         const collapsed = collapsedPartyIds.includes(party.id);
         return (
-        <article key={party.id} className={`fr-party-card${collapsed ? " is-collapsed" : ""}`}>
-          <div className="fr-party-heading">
+        <article
+          key={party.id}
+          className={`ems-ehr-group fr-party-card${collapsed ? " is-collapsed" : ""}`}
+        >
+          <div className="fr-party-heading ems-ehr-group-head">
             <button
               type="button"
-              className="fr-party-toggle"
+              className="fr-party-toggle ems-ehr-group-title"
               aria-expanded={!collapsed}
               aria-controls={`fr-party-body-${party.id}`}
               onClick={() => toggleParty(party.id)}
@@ -183,7 +201,7 @@ export function FireRecoveryBillingSection({
               <span className="fr-party-chevron" aria-hidden="true">
                 {collapsed ? "▸" : "▾"}
               </span>
-              <span>PARTY {index + 1}</span>
+              <span>Party {index + 1}</span>
               {collapsed ? <span className="fr-party-summary">{partySummary(party)}</span> : null}
             </button>
             {collapsed ? null : (
@@ -206,7 +224,7 @@ export function FireRecoveryBillingSection({
             )}
           </div>
           {collapsed ? null : (
-          <div id={`fr-party-body-${party.id}`}>
+          <div id={`fr-party-body-${party.id}`} className="ems-ehr-group-body">
           {copyTargetId === party.id ? (
             <NerisFlatSingleOptionSelect
               inputId={`fr-copy-${party.id}`}
@@ -230,8 +248,9 @@ export function FireRecoveryBillingSection({
               <PartyText party={party} field="phone" label="Party Phone" level={level("fr.party.phone")} readOnly={readOnly} onChange={updateParty} />
               <PartyText party={party} field="email" label="Party Email" level={level("fr.party.email")} readOnly={readOnly} onChange={updateParty} />
               <div className="fr-bill-bar">
-                <label htmlFor={`fr-resident-${party.id}`}>
-                  Is Resident?{requiredMark(level("fr.party.isResident"))}
+                <label htmlFor={`fr-resident-${party.id}`} className="ems-field-label">
+                  Is Resident?
+                  <RequiredDot level={level("fr.party.isResident")} filled={party.isResident.trim().length > 0} />
                 </label>
                 <NerisFlatSingleOptionSelect
                   inputId={`fr-resident-${party.id}`}
@@ -280,8 +299,9 @@ export function FireRecoveryBillingSection({
               <PartyText party={party} field="vin" label="VIN" level={level("fr.party.vin")} readOnly={readOnly} onChange={updateParty} />
               <PartyText party={party} field="otherVehicleDetails" label="Other Vehicle Details" level="optional" readOnly={readOnly} onChange={updateParty} />
               <div className="fr-bill-bar">
-                <label htmlFor={`fr-fault-${party.id}`}>
-                  At Fault Party{requiredMark(level("fr.party.atFault"))}
+                <label htmlFor={`fr-fault-${party.id}`} className="ems-field-label">
+                  At Fault Party
+                  <RequiredDot level={level("fr.party.atFault")} filled={party.atFault.trim().length > 0} />
                 </label>
                 <NerisFlatSingleOptionSelect
                   inputId={`fr-fault-${party.id}`}
@@ -373,9 +393,11 @@ function ReadBox({
 }) {
   return (
     <div className="fr-bill-bar" title={title}>
-      <label>
+      <label className="ems-field-label">
         {label}
-        {required ? " *" : ""}
+        {required ? (
+          <RequiredDot level="required" filled={value.trim().length > 0} />
+        ) : null}
       </label>
       <input type="text" value={value} readOnly />
     </div>
@@ -403,9 +425,9 @@ function PartyText({
 }) {
   return (
     <div className="fr-bill-bar">
-      <label htmlFor={`fr-${field}-${party.id}`}>
+      <label htmlFor={`fr-${field}-${party.id}`} className="ems-field-label">
         {label}
-        {requiredMark(level)}
+        <RequiredDot level={level} filled={party[field].trim().length > 0} />
       </label>
       <input
         id={`fr-${field}-${party.id}`}

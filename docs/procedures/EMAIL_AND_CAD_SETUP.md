@@ -275,6 +275,8 @@ See **`docs/plans/CAD_DISPATCH_PARSING_IMPLEMENTATION_PLAN.md`**.
 
 **Automatic incidents (Batch G):** After a CAD email is stored in **`CadEmailIngest`**, the API may run **incident rules** from **`CadParsingSettings`** and create or update an **`Incident`** when **`enableIncidentCreation`** is true. Merge key comes from rules (slots), e.g. **`incidentNumberExtractJson`** `{ "slot": "cfs" }` or default slots **`cfs`** / **`incidentNumber`**. Configure rules and toggle in **Admin Functions → Dispatch Parsing Settings → Incident Parsing**. Parse/automation errors are logged; **`POST /api/cad/inbound-email`** still returns **`{ ok: true }`** if the email row was saved.
 
+**KANCOMM (Kankakee), added 2026-12-07:** Incident Parsing has a **Dispatch center profile**. **ICOMM** keeps the Crescent semicolon path. **KANCOMM** reads Automatic R&R HTML bodies: type after `ALARM:`, address and occupancy, 24-hour call time, incident number `yy-########` from the CAD number, and dispatcher lines between the address and the `[CAD call-sign]` line as notes. The call sign (default `KB211`) only picks the department’s line. Profile and call sign are stored inside `incidentNumberExtractJson` (`dispatchProfile`, `kancommCallSign`). Place names need the `Incident.occupancy` column (`prisma/migrations/20261207180000_add_incident_occupancy`). Apply that migration on each database before the Incidents list will load. **Raw Email** red text is the result saved when the mail arrived (`headersJson._fuIngest`), not a live parse. Expand the row and click **Reprocess with current rules** (`POST /api/cad/emails/:id/reprocess`) after a parser fix. Plan: `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx`.
+
 ---
 
 ## B7. Connect the custom address to the Worker
@@ -337,6 +339,11 @@ If you enabled Email Routing on the root and want **jeremy@fireultimate.app** to
    - **Production value:** `https://cifpdil.fireultimate.app/api/cad/inbound-email` (no trailing slash).
 3. **CAD_INGEST_SECRET:** Set the Worker’s **CAD_INGEST_SECRET** Secret to the **same** value as **`CAD_INGEST_SECRET`** on your **production** Render API. Production APIs use **`NODE_ENV=production`**, which **requires** this secret on the API and Worker. If staging and production use different secrets, switch the Worker value when you change **CAD_INGEST_API_URL** (B11).
 4. **Save.** The Worker will then send all incoming CAD emails to your production API.
+5. **Production has its own Dispatch Parsing settings.** Staging's allowed senders, separator, field mappings and switches do not copy over. On `https://cifpdil.fireultimate.app` → **Admin Functions → Dispatch Parsing Settings**, add allowed senders as **exact email** (keep `dispatch@co.iroquois.il.us`) and re-enter the Incident Parsing setup. An empty or non-matching allowed-sender list rejects mail quietly: the API answers 200 and no Raw Email row is written.
+6. **Cloudflare's "Update your Wrangler configuration" banner** appears after dashboard edits. It is a reminder only. Do not run `npx wrangler deploy` from `cad-email-ingest-worker/` without first checking that it will not replace the dashboard values.
+7. **Test** (B8) and confirm the row is in **production** Raw Email, not staging, before giving the address to dispatch.
+
+**Status (2026-11-29, America/Chicago):** the operator changed `CAD_INGEST_API_URL` to production. The first test email did not show a production Raw Email row. Not yet confirmed working; follow B9.
 
 **If you ever want staging and production both receiving:** You would create a second Worker (e.g. `cad-email-ingest-staging`) and a second custom address (e.g. `cifpdil-staging@cad.fireultimate.app`), with the staging Worker’s **CAD_INGEST_API_URL** pointing at staging. Dispatch would use the production address only; you’d use the staging address for tests. For a single tenant, one Worker switched to production when going live is usually enough.
 

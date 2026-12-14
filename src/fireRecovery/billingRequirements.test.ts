@@ -15,8 +15,11 @@ import {
   onScenePersonnel,
   parseBilling,
   parseRequirementSettings,
+  personOwnerAddressFromIncidentLine,
+  personOwnerAddressFromIncidentValues,
   requirementLevel,
   serializeBilling,
+  splitAddressLine,
   type FireRecoveryBilling,
 } from "./billingRequirements.ts";
 
@@ -98,7 +101,7 @@ describe("fire recovery billing requirements", () => {
     assert.equal(result.count, 3);
   });
 
-  it("reads Time Call Cleared from Incident Times, then the latest Resources clear time", () => {
+  it("reads Time Call Cleared from the latest Resources clear time, then Incident Times", () => {
     assert.equal(
       displayClock(
         callClearedValue({
@@ -106,7 +109,7 @@ describe("fire recovery billing requirements", () => {
           resource_units_json: JSON.stringify([{ clearTime: "2026-11-01T16:00:00" }]),
         }),
       ),
-      "15:10",
+      "16:00",
     );
     assert.equal(
       displayClock(
@@ -121,8 +124,88 @@ describe("fire recovery billing requirements", () => {
       "16:40",
     );
     assert.equal(
+      displayClock(callClearedValue({ incident_time_clear: "2026-11-01T15:10:00" })),
+      "15:10",
+    );
+    assert.equal(
       displayClock(callClearedValue({ incident_time_unit_clear: "2026-11-01T17:05:00" })),
       "17:05",
+    );
+  });
+
+  it("does not treat street suffix St or Ct as a US state without a ZIP", () => {
+    assert.deepEqual(splitAddressLine("123 Main St"), {
+      street: "123 Main St",
+      city: "",
+      state: "",
+      zip: "",
+    });
+    assert.deepEqual(splitAddressLine("1401 Navaho Ct"), {
+      street: "1401 Navaho Ct",
+      city: "",
+      state: "",
+      zip: "",
+    });
+    assert.deepEqual(splitAddressLine("1401 Navaho Ct, Kankakee"), {
+      street: "1401 Navaho Ct",
+      city: "Kankakee",
+      state: "",
+      zip: "",
+    });
+    assert.deepEqual(splitAddressLine("123 Main St, Kankakee, IL 60901"), {
+      street: "123 Main St",
+      city: "Kankakee",
+      state: "IL",
+      zip: "60901",
+    });
+    // Real Connecticut addresses still peel CT when a ZIP is present.
+    assert.deepEqual(splitAddressLine("10 Oak Ave, Hartford, CT 06103"), {
+      street: "10 Oak Ave",
+      city: "Hartford",
+      state: "CT",
+      zip: "06103",
+    });
+  });
+
+  it("clears a state that was peeled from a street suffix like Ct", () => {
+    const cleaned = ensureStructuredLocations({
+      incident_location_street: "1401 Navaho Ct",
+      incident_location_city: "Kankakee",
+      incident_location_state: "CT",
+      incident_location_zip: "60901",
+    });
+    assert.equal(cleaned.incident_location_state, "");
+    assert.equal(cleaned.incident_location_zip, "60901");
+    assert.equal(cleaned.incident_location_city, "Kankakee");
+  });
+
+  it("Person Same as Incident does not take Ct from the street as Connecticut", () => {
+    assert.deepEqual(
+      personOwnerAddressFromIncidentLine("1401 Navaho Ct, Kankakee, IL 60901"),
+      {
+        streetHighwayName: "1401 Navaho Ct",
+        poBox: "",
+        apartmentNumber: "",
+        city: "Kankakee",
+        state: "IL",
+        zipCode: "60901",
+      },
+    );
+    assert.deepEqual(
+      personOwnerAddressFromIncidentValues({
+        incident_location_street: "1401 Navaho Ct",
+        incident_location_city: "Kankakee",
+        incident_location_state: "CT",
+        incident_location_zip: "60901",
+      }),
+      {
+        streetHighwayName: "1401 Navaho Ct",
+        poBox: "",
+        apartmentNumber: "",
+        city: "Kankakee",
+        state: "",
+        zipCode: "60901",
+      },
     );
   });
 

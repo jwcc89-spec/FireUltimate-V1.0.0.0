@@ -278,6 +278,7 @@ export type IncidentLabelFieldId =
   | "reportedBy"
   | "assignedUnits"
   | "address"
+  | "occupancy"
   | "callbackNumber"
   | "dispatchNotes"
   | "incidentInformation";
@@ -312,15 +313,15 @@ export const INCIDENT_LABEL_FIELDS: readonly IncidentLabelField[] = [
   },
   {
     id: "incidentType",
-    label: "Incident type",
+    label: "Initial dispatch code (legacy map)",
     target: "incidentType",
-    hint: "Choose the part that names the type of call.",
+    hint: "Older ICOMM maps. Prefer Initial dispatch code below when setting a new map.",
   },
   {
     id: "initialDispatchCode",
     label: "Initial dispatch code",
     target: "initialDispatchCode",
-    hint: "Choose the part that holds the dispatch code.",
+    hint: "Choose the part that holds the CAD dispatch code (FIRE:STRUCTURE, MENTAL CASE, …).",
   },
   {
     id: "priority",
@@ -351,6 +352,12 @@ export const INCIDENT_LABEL_FIELDS: readonly IncidentLabelField[] = [
     label: "Address",
     target: "address",
     hint: "Choose the part that holds the street address.",
+  },
+  {
+    id: "occupancy",
+    label: "Occupancy",
+    target: "occupancy",
+    hint: "Choose the place or occupancy name (for example a school or business).",
   },
   {
     id: "callbackNumber",
@@ -395,6 +402,7 @@ export function emptyIncidentLabels(): Record<IncidentLabelFieldId, IncidentPart
     reportedBy: null,
     assignedUnits: null,
     address: null,
+    occupancy: null,
     callbackNumber: null,
     dispatchNotes: null,
     incidentInformation: null,

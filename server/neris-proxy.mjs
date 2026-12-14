@@ -17,6 +17,17 @@ import {
 import { cadIngestGuard, configuredCadIngestSecret } from "./cad/ingestGuard.mjs";
 import { chooseNerisIncidentNumbers } from "./nerisIncidentNumbers.mjs";
 import {
+  appendCadNote,
+  cadIngestIdentity,
+  cadIngestIsDuplicate,
+  cadNewerInformationMessage,
+  fillBlankIncidentFields,
+} from "./cadIngestSafety.mjs";
+import {
+  KANCOMM_DEFAULT_CALL_SIGN,
+  parseKancommDispatch,
+} from "./kancommParse.mjs";
+import {
   buildFireRecoveryPayload,
   isMotorVehicleIncident,
   missingFireRecoveryFields,
@@ -62,8 +73,8 @@ import {
   PERMISSIONS,
   accountChangeError,
   canonicalRole,
-  isSelfNameOnlyUserPatch,
   loadPolicy,
+  isSelfNameOnlyUserPatch,
   minimumRoleFor,
   parseRole,
   permissionForRequest,
@@ -71,8 +82,23 @@ import {
   roleLevel,
   writeAccountAudit,
 } from "./auth/permissions.mjs";
-import { tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
-import { applyAcceptedTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
+import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
+import { hasPermission, resolveAccess, whoHasAccess } from "./auth/access.mjs";
+import { hoursTradeFieldError, tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
+import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
+import {
+  apparatusUnits,
+  defaultSeats,
+  isKellyDayForPerson,
+  materializeDay,
+  shiftEntryFor,
+  shiftOccursOnDate,
+} from "./trades/scheduleDefaults.mjs";
+import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
+import { scheduleCrew } from "./modules/emsScheduleCrew.mjs";
+import { renamePersonnelEverywhere } from "./personnelRename.mjs";
+import { startOutboxWorker } from "./notifications/outboxWorker.mjs";
+import { notifyIncidentCreated, tradeAlertMiddleware } from "./notifications/moduleAlerts.mjs";
 
 let databaseUrl = trimValue(process.env.DATABASE_URL);
 
@@ -1850,6 +1876,45 @@ app.post("/api/admin/tenants", async (request, response) => {
   }
 });
 
+/** Platform admin only (x-platform-admin-key): set a department's sending number and monthly text limit. :slug may also be the tenant id. */
+app.put("/api/admin/tenants/:slug/messaging", async (request, response) => {
+  try {
+    const key = trimValue(request.params.slug);
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const tenant = await prisma.tenant.findFirst({ where: { OR: [{ slug: key.toLowerCase() }, { id: key }] }, select: { id: true, slug: true } });
+    if (!tenant) {
+      response.status(404).json({ ok: false, message: "Tenant not found." });
+      return;
+    }
+    const data = {};
+    if (body.smsFromNumber !== undefined) {
+      const number = trimValue(body.smsFromNumber);
+      if (number && !/^\+[1-9]\d{7,14}$/.test(number)) {
+        response.status(400).json({ ok: false, message: "smsFromNumber must be E.164, like +18155550100, or empty to turn texting off." });
+        return;
+      }
+      data.smsFromNumber = number;
+    }
+    if (body.monthlyTextLimit !== undefined) {
+      const limit = Number(body.monthlyTextLimit);
+      if (!Number.isInteger(limit) || limit < 0 || limit > 1_000_000) {
+        response.status(400).json({ ok: false, message: "monthlyTextLimit must be a whole number from 0 to 1000000." });
+        return;
+      }
+      data.monthlyTextLimit = limit;
+    }
+    const row = await prisma.tenantMessagingSettings.upsert({
+      where: { tenantId: tenant.id },
+      create: { tenantId: tenant.id, ...data },
+      update: data,
+    });
+    response.json({ ok: true, data: { slug: tenant.slug, smsFromNumber: row.smsFromNumber, monthlyTextLimit: row.monthlyTextLimit } });
+  } catch (error) {
+    console.error("[admin] messaging settings failed:", error?.message ?? error);
+    response.status(500).json({ ok: false, message: "Could not save messaging settings." });
+  }
+});
+
 app.post("/api/admin/tenants/:tenantId/domains", async (request, response) => {
   try {
     const tenantId = trimValue(request.params.tenantId);
@@ -2024,9 +2089,7 @@ app.use(async (request, response, next) => {
       permission = null;
     }
     if (permission === "schedule.edit") {
-      const scheduleMinimum = await minimumRoleFor(prisma, request.tenant.id, permission);
-      const scheduleAllowed =
-        scheduleMinimum != null && roleLevel(request.auth.role) >= roleLevel(scheduleMinimum);
+      const scheduleAllowed = await hasPermission(prisma, request, permission);
       request.scheduleSelfServeOnly = !scheduleAllowed;
       next();
       return;
@@ -2035,8 +2098,7 @@ app.use(async (request, response, next) => {
       next();
       return;
     }
-    const minimumRole = await minimumRoleFor(prisma, request.tenant.id, permission);
-    const allowed = minimumRole != null && roleLevel(request.auth.role) >= roleLevel(minimumRole);
+    const allowed = await hasPermission(prisma, request, permission);
     if (!allowed) {
       response.status(403).json({
         ok: false,
@@ -2108,8 +2170,13 @@ app.get("/api/permissions", async (request, response) => {
       response.status(400).json({ ok: false, message: "Missing tenant context." });
       return;
     }
-    const { grants } = await loadPolicy(prisma, tenantId, request.auth.role);
-    response.json({ ok: true, role: canonicalRole(request.auth.role), grants });
+    const access = await resolveAccess(prisma, request);
+    response.json({
+      ok: true,
+      role: canonicalRole(request.auth.role),
+      grants: access.grants,
+      canEditAccess: access.canEditAccess,
+    });
   } catch (error) {
     response.status(500).json({
       ok: false,
@@ -2131,6 +2198,202 @@ app.get("/api/permissions/policy", async (request, response) => {
     response.status(500).json({
       ok: false,
       message: publicErrorMessage(error, "Could not load the permission list."),
+    });
+  }
+});
+
+app.get("/api/access/catalog", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const access = await resolveAccess(prisma, request);
+    response.json({
+      ok: true,
+      canEditAccess: access.canEditAccess,
+      data: ACCESS_CATALOG.map((item) => ({
+        key: item.key,
+        label: item.label,
+        section: item.section,
+        kind: item.kind,
+        inherits: item.inherits ?? "",
+        minimumRole: access.minimumRoles[item.key],
+        defaultMinimumRole: item.minimumRole,
+      })),
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not load access catalog."),
+    });
+  }
+});
+
+app.get("/api/access/grants", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const access = await resolveAccess(prisma, request);
+    if (!access.canEditAccess) {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can edit access grants." });
+      return;
+    }
+    const grants = await prisma.accessGrant.findMany({
+      where: { tenantId },
+      orderBy: [{ permission: "asc" }, { userId: "asc" }, { groupId: "asc" }],
+      select: { id: true, permission: true, effect: true, userId: true, groupId: true },
+    });
+    response.json({
+      ok: true,
+      data: grants.map((row) => ({
+        id: row.id,
+        permission: row.permission,
+        effect: row.effect,
+        userId: row.userId ?? "",
+        groupId: row.groupId ?? "",
+      })),
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not load access grants."),
+    });
+  }
+});
+
+app.get("/api/access/who", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const access = await resolveAccess(prisma, request);
+    if (!access.canEditAccess) {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can see who has access." });
+      return;
+    }
+    const permission = trimValue(request.query?.permission);
+    if (!ACCESS_CATALOG_BY_KEY.has(permission)) {
+      response.status(400).json({ ok: false, message: "Unknown permission." });
+      return;
+    }
+    const [rows, fullNames] = await Promise.all([
+      whoHasAccess(prisma, tenantId, permission),
+      getTenantUserFullNameMap(tenantId),
+    ]);
+    response.json({
+      ok: true,
+      data: rows
+        .map((row) => ({ ...row, fullName: fullNames[row.username.toLowerCase()] || row.username }))
+        .sort((left, right) => left.fullName.localeCompare(right.fullName, undefined, { sensitivity: "base" })),
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not load who has access."),
+    });
+  }
+});
+
+app.put("/api/access/grants", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const access = await resolveAccess(prisma, request);
+    if (!access.canEditAccess) {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can edit access grants." });
+      return;
+    }
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const permission = trimValue(body.permission);
+    if (!ACCESS_CATALOG_BY_KEY.has(permission)) {
+      response.status(400).json({ ok: false, message: "Unknown permission." });
+      return;
+    }
+    const subjectType = trimValue(body.subjectType).toLowerCase();
+    const userId = subjectType === "user" ? trimValue(body.userId) : "";
+    const groupId = subjectType === "group" ? trimValue(body.groupId) : "";
+    if (!userId && !groupId) {
+      response.status(400).json({ ok: false, message: "Choose a person or a group." });
+      return;
+    }
+    if (userId && groupId) {
+      response.status(400).json({ ok: false, message: "Choose either a person or a group, not both." });
+      return;
+    }
+    let auditTarget = "";
+    if (userId) {
+      const user = await prisma.user.findFirst({ where: { id: userId, tenantId }, select: { id: true, username: true } });
+      if (!user) {
+        response.status(404).json({ ok: false, message: "That person was not found in this department." });
+        return;
+      }
+      auditTarget = user.username;
+    }
+    if (groupId) {
+      const group = await prisma.group.findFirst({
+        where: { id: groupId, tenantId, deletedAt: null },
+        select: { id: true, name: true },
+      });
+      if (!group) {
+        response.status(404).json({ ok: false, message: "That group was not found in this department." });
+        return;
+      }
+      auditTarget = `Group: ${group.name}`;
+    }
+    const permissionLabel = ACCESS_CATALOG_BY_KEY.get(permission)?.label ?? permission;
+
+    const effect = trimValue(body.effect).toLowerCase();
+    if (!effect) {
+      const removed = await prisma.accessGrant.deleteMany({
+        where: { tenantId, permission, ...(userId ? { userId } : { groupId }) },
+      });
+      if (removed.count > 0) {
+        await auditAccountChange(tenantId, request.auth, "access", auditTarget, `Removed override for "${permissionLabel}".`);
+      }
+      response.json({ ok: true, removed: true });
+      return;
+    }
+    if (effect !== "allow" && effect !== "deny") {
+      response.status(400).json({ ok: false, message: "Effect must be allow, deny, or blank to remove." });
+      return;
+    }
+
+    const actor = trimValue(request.auth?.username) || "system";
+    if (userId) {
+      await prisma.accessGrant.upsert({
+        where: { tenantId_permission_userId: { tenantId, permission, userId } },
+        update: { effect, updatedBy: actor },
+        create: { tenantId, permission, effect, userId, createdBy: actor, updatedBy: actor },
+      });
+    } else {
+      await prisma.accessGrant.upsert({
+        where: { tenantId_permission_groupId: { tenantId, permission, groupId } },
+        update: { effect, updatedBy: actor },
+        create: { tenantId, permission, effect, groupId, createdBy: actor, updatedBy: actor },
+      });
+    }
+    await auditAccountChange(
+      tenantId,
+      request.auth,
+      "access",
+      auditTarget,
+      `Set "${permissionLabel}" to ${effect === "allow" ? "Allow" : "Deny"}.`,
+    );
+    response.json({ ok: true });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not save the access grant."),
     });
   }
 });
@@ -2182,10 +2445,25 @@ app.get("/api/account-audit", async (request, response) => {
       response.status(400).json({ ok: false, message: "Missing tenant context." });
       return;
     }
+    const requestedLimit = Number.parseInt(String(request.query?.limit ?? ""), 10);
+    const where = { tenantId };
+    if (canonicalRole(request.auth?.role) !== "superadmin") {
+      const tenantUsers = await prisma.user.findMany({ where: { tenantId }, select: { username: true, role: true } });
+      const superadminNames = [
+        ...new Set(
+          tenantUsers
+            .filter((user) => canonicalRole(user.role) === "superadmin")
+            .flatMap((user) => [user.username, user.username.toLowerCase()]),
+        ),
+      ];
+      if (superadminNames.length > 0) {
+        where.NOT = [{ actorUsername: { in: superadminNames } }, { targetUsername: { in: superadminNames } }];
+      }
+    }
     const entries = await prisma.accountAuditLog.findMany({
-      where: { tenantId },
+      where,
       orderBy: { createdAt: "desc" },
-      take: 50,
+      take: Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 500) : 50,
       select: {
         id: true,
         actorUsername: true,
@@ -2332,6 +2610,7 @@ async function cadIngestApplyMessagePipeline(tenantId, rawBody, emailRowId) {
 
 const CAD_INCIDENT_FIELD_MAP_TARGETS = new Set([
   "address",
+  "occupancy",
   "incidentType",
   "priority",
   "stillDistrict",
@@ -2345,6 +2624,106 @@ const CAD_INCIDENT_FIELD_MAP_TARGETS = new Set([
   "dispatchInfo",
   "receivedAt",
 ]);
+
+function cadDispatchProfileFromSettings(settings) {
+  const extract = settings?.incidentNumberExtractJson;
+  if (extract && typeof extract === "object" && !Array.isArray(extract)) {
+    const profile = trimValue(String(extract.dispatchProfile || "")).toLowerCase();
+    if (profile === "kancomm") return "kancomm";
+  }
+  return "icomm";
+}
+
+function kancommCallSignFromSettings(settings) {
+  const extract = settings?.incidentNumberExtractJson;
+  if (extract && typeof extract === "object" && !Array.isArray(extract)) {
+    const sign = trimValue(String(extract.kancommCallSign || ""));
+    if (sign) return sign.toUpperCase();
+  }
+  return KANCOMM_DEFAULT_CALL_SIGN;
+}
+
+async function saveMatchedKancommIncident(tenantId, parsed, access) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "CadParsingSettings" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
+    const existing = await tx.incident.findFirst({
+      where: { tenantId, dispatchNumber: parsed.dispatchNumber, deletedAt: null },
+    });
+    if (existing && !access.allowUpdate) return { incidentId: "", created: false };
+    if (!existing && !access.allowCreate) return { incidentId: "", created: false };
+
+    const initialDispatchCode = parsed.incidentType || "";
+    const fields = {
+      dispatchNumber: parsed.dispatchNumber,
+      incidentNumber: parsed.incidentNumber,
+      // Keep incidentType filled for older table rows; mapReference is Initial Dispatch Code.
+      incidentType: initialDispatchCode,
+      mapReference: initialDispatchCode || null,
+      address: parsed.address || "",
+      occupancy: parsed.occupancy || "",
+      receivedAt: parsed.receivedAt || "",
+      dispatchInfo: "KANCOMM CAD email ingest",
+      dispatchNotes: parsed.notes ? parsed.notes : null,
+    };
+
+    if (existing) {
+      await tx.incident.update({
+        where: { id: existing.id },
+        data: fields,
+      });
+      return { incidentId: existing.id, created: false };
+    }
+
+    const created = await tx.incident.create({
+      data: {
+        tenantId,
+        currentState: "Draft",
+        priority: "",
+        stillDistrict: "",
+        assignedUnits: "",
+        reportedBy: null,
+        callbackNumber: null,
+        ...fields,
+      },
+    });
+    return { incidentId: created.id, created: true };
+  });
+}
+
+async function cadIngestApplyKancommIncident(tenantId, plain, settings, access) {
+  const parsed = parseKancommDispatch(plain, {
+    callSign: kancommCallSignFromSettings(settings),
+  });
+  if (!parsed.ok) {
+    return { status: "failed", message: parsed.error };
+  }
+  const existing = await findIncidentForCadDispatch(tenantId, parsed.dispatchNumber);
+  if (!existing && (await findDeletedIncidentForCadDispatch(tenantId, parsed.dispatchNumber))) {
+    return {
+      status: "warning",
+      message: "This dispatch number was deleted. The email was saved and did not create a new incident.",
+    };
+  }
+  if (await cadReportIsLocked(tenantId, existing)) {
+    return { status: "warning", message: "This report is In Review or Exported, so the email did not change it." };
+  }
+  const result = await saveMatchedKancommIncident(tenantId, parsed, access);
+  if (!result.incidentId) {
+    return { status: "stored", message: "This email matched a call, and create or update is turned off." };
+  }
+  if (result.created) {
+    await notifyIncidentCreated(prisma, {
+      tenantId,
+      incident: { incidentNumber: parsed.incidentNumber, dispatchNumber: parsed.dispatchNumber, address: parsed.address, incidentType: parsed.incidentType },
+    });
+  }
+  return {
+    status: "stored",
+    message: result.created
+      ? `Created Draft incident ${parsed.incidentNumber}.`
+      : `Updated Draft incident ${parsed.incidentNumber}.`,
+  };
+}
 
 function extractCadIncidentMergeKey(slots, incidentNumberExtract) {
   if (
@@ -2707,6 +3086,24 @@ async function findIncidentForCadDispatch(tenantId, cadNumber) {
   });
 }
 
+async function findDeletedIncidentForCadDispatch(tenantId, cadNumber) {
+  return prisma.incident.findFirst({
+    where: { tenantId, dispatchNumber: cadNumber, deletedAt: { not: null } },
+  });
+}
+
+async function cadReportIsLocked(tenantId, incident) {
+  if (!incident) return false;
+  const keys = [incident.id];
+  const currentNumber = trimValue(incident.incidentNumber);
+  if (currentNumber && currentNumber !== incident.id) keys.push(currentNumber);
+  const drafts = await prisma.nerisDraft.findMany({
+    where: { tenantId, callNumber: { in: keys } },
+  });
+  const active = drafts.find((row) => !isReportRemoved(row.payload));
+  return Boolean(active && reportStatusOf(active.payload) !== "Draft");
+}
+
 function incidentNumberOverridesFromSettings(settings) {
   const raw = settings?.incidentNumberExtractJson;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
@@ -2854,6 +3251,25 @@ async function renumberDraftIncidentsByDispatchOrder(tx, tenantId, pattern, rese
 }
 
 async function saveMatchedCadIncident(tenantId, cadNumber, reset, pattern, updateFields, createFields, access) {
+  let createdNew = false;
+  const incidentId = await saveMatchedCadIncidentTx(tenantId, cadNumber, reset, pattern, updateFields, createFields, access, () => {
+    createdNew = true;
+  });
+  if (createdNew && incidentId) {
+    await notifyIncidentCreated(prisma, {
+      tenantId,
+      incident: {
+        incidentNumber: createFields?.incidentNumber,
+        dispatchNumber: cadNumber,
+        address: createFields?.address,
+        incidentType: createFields?.incidentType,
+      },
+    });
+  }
+  return incidentId;
+}
+
+async function saveMatchedCadIncidentTx(tenantId, cadNumber, reset, pattern, updateFields, createFields, access, markCreated) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "CadParsingSettings" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
     const byDispatch = await tx.incident.findFirst({
@@ -2894,6 +3310,7 @@ async function saveMatchedCadIncident(tenantId, cadNumber, reset, pattern, updat
         },
       });
       incidentId = created.id;
+      markCreated();
     }
     await renumberDraftIncidentsByDispatchOrder(tx, tenantId, pattern, reset);
     return incidentId;
@@ -3022,12 +3439,22 @@ async function cadIngestApplyFollowUpIncident(
   const units = unitsMatchingApparatus(plain, apparatusNames);
   const nature = cadLabeledValue(plain, "Nature");
   const existing = await findIncidentForCadDispatch(tenantId, callNumber);
-  const combined = [trimValue(existing?.dispatchNotes), notes]
-    .filter(Boolean)
-    .join("\n\n--- CAD dispatch ---\n")
-    .slice(0, 20000);
-  const updateFields = { dispatchNotes: combined };
-  if (units) updateFields.assignedUnits = units;
+  if (!existing && (await findDeletedIncidentForCadDispatch(tenantId, callNumber))) {
+    return {
+      status: "warning",
+      message: "This dispatch number was deleted. The email was saved and did not create a new incident.",
+    };
+  }
+  if (await cadReportIsLocked(tenantId, existing)) {
+    return { status: "warning", message: "This report is In Review or Exported, so the email did not change it." };
+  }
+  const filled = fillBlankIncidentFields(existing, {
+    incidentType: nature || "",
+    assignedUnits: units || "",
+  });
+  const notesValue = appendCadNote(existing?.dispatchNotes, notes);
+  const updateFields = { ...filled.data };
+  if (notesValue && notesValue !== trimValue(existing?.dispatchNotes)) updateFields.dispatchNotes = notesValue;
   const incidentId = await saveMatchedCadIncident(
     tenantId,
     callNumber,
@@ -3041,7 +3468,12 @@ async function cadIngestApplyFollowUpIncident(
     },
     access,
   );
+  if (!incidentId) {
+    return { status: "stored", message: "This email matched a call, and create or update is turned off." };
+  }
   await applyCadTimes(tenantId, incidentId, plain, timeMap, apparatusRecords);
+  const message = cadNewerInformationMessage(filled.newer);
+  return { status: message ? "warning" : "stored", message };
 }
 
 function buildCadMappedIncidentFields(slots, fieldMap, pipelineText) {
@@ -3063,10 +3495,10 @@ function buildCadMappedIncidentFields(slots, fieldMap, pipelineText) {
 
 /**
  * Loads tenant parsing settings; if enableIncidentCreation and rules yield a merge key, creates or updates Incident.
- * Errors are logged; ingest HTTP response stays successful if email row was stored.
+ * Returns a status the Raw Email list can show. The HTTP ingest response stays successful when the email row was stored.
  */
 async function cadIngestApplyIncidentAutomation(tenantId, rawBody, accessOverride = null) {
-  if (!tenantId) return;
+  if (!tenantId) return { status: "failed", message: "No department was found for this address." };
 
   const settings = await prisma.cadParsingSettings.findUnique({
     where: { tenantId },
@@ -3077,11 +3509,15 @@ async function cadIngestApplyIncidentAutomation(tenantId, rawBody, accessOverrid
   const allowUpdate = accessOverride
     ? Boolean(accessOverride.allowUpdate)
     : Boolean(settings?.enableIncidentUpdate);
-  if (!settings || (!allowCreate && !allowUpdate)) return;
+  if (!settings || (!allowCreate && !allowUpdate)) {
+    return { status: "stored", message: "Automatic incident creation is turned off." };
+  }
 
   const plain = getDispatchPlainTextFromRawBody(rawBody);
-  if (!plain) return;
-  if (cadEmailIsExcluded(plain, settings)) return;
+  if (!plain) return { status: "failed", message: "The email had no dispatch text." };
+  if (cadEmailIsExcluded(plain, settings)) {
+    return { status: "stored", message: "This email is excluded and did not create an incident." };
+  }
 
   const incidentNumberFormat = incidentNumberFormatFromSettings(settings);
   const sectionSeparator = separatorFromSettings(settings);
@@ -3090,9 +3526,12 @@ async function cadIngestApplyIncidentAutomation(tenantId, rawBody, accessOverrid
   const apparatusRecords = await departmentApparatusRecords(tenantId);
   const timeMap = timeMapFromSettings(settings);
   const access = { allowCreate, allowUpdate };
+  if (cadDispatchProfileFromSettings(settings) === "kancomm") {
+    return cadIngestApplyKancommIncident(tenantId, plain, settings, access);
+  }
   const followUpNumber = cadFollowUpCallNumber(plain);
   if (followUpNumber) {
-    await cadIngestApplyFollowUpIncident(
+    return cadIngestApplyFollowUpIncident(
       tenantId,
       plain,
       followUpNumber,
@@ -3103,7 +3542,6 @@ async function cadIngestApplyIncidentAutomation(tenantId, rawBody, accessOverrid
       timeMap,
       apparatusRecords,
     );
-    return;
   }
 
   let rules;
@@ -3111,13 +3549,13 @@ async function cadIngestApplyIncidentAutomation(tenantId, rawBody, accessOverrid
     rules = parseCadRulesJson(settings.incidentRulesJson);
   } catch (e) {
     console.warn("[CAD ingest] incident rules invalid:", e instanceof Error ? e.message : e);
-    return;
+    return { status: "failed", message: "The incident parsing rules could not be read." };
   }
 
   const result = runCadRulePipeline(plain, rules);
   if (!result.ok) {
     console.warn("[CAD ingest] rule pipeline failed:", result.error);
-    return;
+    return { status: "failed", message: result.error || "The incident rules could not read this email." };
   }
 
   const fieldMap =
@@ -3131,41 +3569,74 @@ async function cadIngestApplyIncidentAutomation(tenantId, rawBody, accessOverrid
   const mergeKey = trimValue(mapped.dispatchNumber) || cadDispatchMatchNumber(plain, sectionSeparator);
   if (!mergeKey) {
     console.warn("[CAD ingest] no CAD dispatch number found to match this email to an incident.");
-    return;
+    return { status: "failed", message: "No dispatch number was found." };
   }
   const existing = await findIncidentForCadDispatch(tenantId, mergeKey);
+  if (!existing && (await findDeletedIncidentForCadDispatch(tenantId, mergeKey))) {
+    return {
+      status: "warning",
+      message: "This dispatch number was deleted. The email was saved and did not create a new incident.",
+    };
+  }
+  if (await cadReportIsLocked(tenantId, existing)) {
+    return { status: "warning", message: "This report is In Review or Exported, so the email did not change it." };
+  }
   const newBlock = trimValue(mapped.dispatchNotes) || trimValue(result.text) || "";
-  const combined = [trimValue(existing?.dispatchNotes), newBlock]
-    .filter(Boolean)
-    .join("\n\n--- CAD dispatch ---\n")
-    .slice(0, 20000);
-  const updateFields = { dispatchNotes: combined };
-  if (trimValue(mapped.address)) updateFields.address = mapped.address;
-  if (trimValue(mapped.incidentType)) updateFields.incidentType = mapped.incidentType;
-  if (trimValue(mapped.priority)) updateFields.priority = mapped.priority;
-  if (trimValue(mapped.stillDistrict)) updateFields.stillDistrict = mapped.stillDistrict;
   const keptUnits = filterNamedUnits(mapped.assignedUnits, apparatusNames);
-  if (keptUnits) updateFields.assignedUnits = keptUnits;
-  if (trimValue(mapped.reportedBy)) updateFields.reportedBy = mapped.reportedBy;
-  if (trimValue(mapped.callbackNumber)) updateFields.callbackNumber = mapped.callbackNumber;
-  const updatedDispatchCode = trimValue(mapped.initialDispatchCode) || trimValue(mapped.mapReference);
-  if (updatedDispatchCode) updateFields.mapReference = updatedDispatchCode;
-  if (trimValue(mapped.dispatchInfo)) updateFields.dispatchInfo = mapped.dispatchInfo;
-  if (trimValue(mapped.receivedAt)) updateFields.receivedAt = mapped.receivedAt;
+  const incoming = {
+    address: trimValue(mapped.address),
+    incidentType: trimValue(mapped.incidentType),
+    priority: trimValue(mapped.priority),
+    stillDistrict: trimValue(mapped.stillDistrict),
+    assignedUnits: keptUnits,
+    reportedBy: trimValue(mapped.reportedBy),
+    callbackNumber: trimValue(mapped.callbackNumber),
+    mapReference: trimValue(mapped.initialDispatchCode) || trimValue(mapped.mapReference),
+    dispatchInfo: trimValue(mapped.dispatchInfo),
+    receivedAt: trimValue(mapped.receivedAt),
+  };
+  const filled = fillBlankIncidentFields(existing, incoming);
+  const notesValue = appendCadNote(existing?.dispatchNotes, newBlock);
+  const updateFields = { ...filled.data };
+  if (notesValue && notesValue !== trimValue(existing?.dispatchNotes)) updateFields.dispatchNotes = notesValue;
   const incidentId = await saveMatchedCadIncident(tenantId, mergeKey, reset, incidentNumberFormat, updateFields, {
-    incidentType: trimValue(mapped.incidentType) || "",
-    priority: trimValue(mapped.priority) || "",
-    address: trimValue(mapped.address) || "",
-    stillDistrict: trimValue(mapped.stillDistrict) || "",
-    assignedUnits: filterNamedUnits(mapped.assignedUnits, apparatusNames),
-    reportedBy: trimValue(mapped.reportedBy) || null,
-    callbackNumber: trimValue(mapped.callbackNumber) || null,
-    dispatchNotes: trimValue(mapped.dispatchNotes) || null,
-    mapReference: trimValue(mapped.initialDispatchCode) || trimValue(mapped.mapReference) || null,
-    receivedAt: trimValue(mapped.receivedAt) || "",
-    dispatchInfo: trimValue(mapped.dispatchInfo) || "CAD email ingest",
+    incidentType: incoming.incidentType || "",
+    priority: incoming.priority || "",
+    address: incoming.address || "",
+    stillDistrict: incoming.stillDistrict || "",
+    assignedUnits: incoming.assignedUnits || "",
+    reportedBy: incoming.reportedBy || null,
+    callbackNumber: incoming.callbackNumber || null,
+    dispatchNotes: newBlock || null,
+    mapReference: incoming.mapReference || null,
+    receivedAt: incoming.receivedAt || "",
+    dispatchInfo: incoming.dispatchInfo || "CAD email ingest",
   }, access);
+  if (!incidentId) {
+    return { status: "stored", message: "This email matched a call, and create or update is turned off." };
+  }
   await applyCadTimes(tenantId, incidentId, plain, timeMap, apparatusRecords);
+  const message = cadNewerInformationMessage(filled.newer);
+  return { status: message ? "warning" : "stored", message };
+}
+
+async function stampCadIngestResult(id, status, message) {
+  const row = await prisma.cadEmailIngest.findUnique({
+    where: { id },
+    select: { headersJson: true },
+  });
+  const headers =
+    row?.headersJson && typeof row.headersJson === "object" && !Array.isArray(row.headersJson)
+      ? { ...row.headersJson }
+      : {};
+  headers._fuIngest = {
+    status: status === "failed" || status === "warning" ? status : "stored",
+    message: trimValue(message).slice(0, 500),
+  };
+  await prisma.cadEmailIngest.update({
+    where: { id },
+    data: { headersJson: headers },
+  });
 }
 
 // ----- /api/cad/inbound-email (CAD email ingest from Cloudflare Worker; tenant from body.to) -----
@@ -3207,28 +3678,72 @@ app.post("/api/cad/inbound-email", async (request, response) => {
       return;
     }
 
+    const identity = cadIngestIdentity(headersJson, rawBody);
+    if (tenantId) {
+      const priors = await prisma.cadEmailIngest.findMany({
+        where: { tenantId },
+        orderBy: { createdAt: "desc" },
+        take: 500,
+        select: { headersJson: true, rawBody: true },
+      });
+      const priorIdentities = priors.map((row) => {
+        const stored =
+          row.headersJson && typeof row.headersJson === "object" ? row.headersJson._fuIdentity : null;
+        if (stored?.bodyHash || stored?.messageId) return stored;
+        return cadIngestIdentity(row.headersJson, row.rawBody);
+      });
+      if (cadIngestIsDuplicate(identity, priorIdentities)) {
+        response.status(200).json({ ok: true, duplicate: true });
+        return;
+      }
+    }
+
+    const tooLarge = rawBody.length > 1_500_000;
+    const sourceHeaders =
+      headersJson && typeof headersJson === "object" && !Array.isArray(headersJson) ? headersJson : {};
     const ingestRow = await prisma.cadEmailIngest.create({
       data: {
         tenantId,
         fromAddress,
         toAddress,
-        rawBody,
-        headersJson,
+        rawBody: tooLarge ? rawBody.slice(0, 20000) : rawBody,
+        headersJson: { ...sourceHeaders, _fuIdentity: identity },
       },
       select: { id: true },
     });
 
-    try {
-      await cadIngestApplyMessagePipeline(tenantId, rawBody, ingestRow.id);
-    } catch (msgErr) {
-      console.error("[CAD ingest] message pipeline error:", msgErr);
+    let ingestResult = { status: "stored", message: "" };
+    if (tooLarge) {
+      ingestResult = {
+        status: "failed",
+        message: "This email is too large to parse. The first part was saved.",
+      };
+    } else {
+      try {
+        await cadIngestApplyMessagePipeline(tenantId, rawBody, ingestRow.id);
+      } catch (msgErr) {
+        console.error("[CAD ingest] message pipeline error:", msgErr);
+        ingestResult = {
+          status: "failed",
+          message: publicErrorMessage(msgErr, "The email was saved but the message could not be read."),
+        };
+      }
+      try {
+        const auto = await cadIngestApplyIncidentAutomation(tenantId, rawBody);
+        if (auto?.status === "failed" || (auto?.status === "warning" && ingestResult.status !== "failed")) {
+          ingestResult = auto;
+        } else if (auto?.message && !ingestResult.message) {
+          ingestResult = auto;
+        }
+      } catch (autoErr) {
+        console.error("[CAD ingest] incident automation error:", autoErr);
+        ingestResult = {
+          status: "failed",
+          message: publicErrorMessage(autoErr, "The email was saved but the incident was not updated."),
+        };
+      }
     }
-
-    try {
-      await cadIngestApplyIncidentAutomation(tenantId, rawBody);
-    } catch (autoErr) {
-      console.error("[CAD ingest] incident automation error:", autoErr);
-    }
+    await stampCadIngestResult(ingestRow.id, ingestResult.status, ingestResult.message);
 
     response.status(200).json({ ok: true });
   } catch (error) {
@@ -3278,6 +3793,99 @@ app.get("/api/cad/emails", async (request, response) => {
     response.status(500).json({
       ok: false,
       message: publicErrorMessage(error, "Failed to list CAD emails."),
+    });
+  }
+});
+
+// Re-run message + incident parsing for one stored email and refresh the Raw Email notice.
+app.post("/api/cad/emails/:id/reprocess", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(401).json({ ok: false, message: "Tenant required." });
+      return;
+    }
+    const id = trimValue(request.params?.id);
+    if (!id) {
+      response.status(400).json({ ok: false, message: "Email id is required." });
+      return;
+    }
+    const row = await prisma.cadEmailIngest.findFirst({
+      where: { id, tenantId },
+      select: {
+        id: true,
+        fromAddress: true,
+        toAddress: true,
+        rawBody: true,
+        headersJson: true,
+        parsedMessageText: true,
+        createdAt: true,
+      },
+    });
+    if (!row) {
+      response.status(404).json({ ok: false, message: "That CAD email was not found." });
+      return;
+    }
+
+    let ingestResult = { status: "stored", message: "" };
+    try {
+      await cadIngestApplyMessagePipeline(tenantId, row.rawBody, row.id);
+    } catch (msgErr) {
+      console.error("[CAD reprocess] message pipeline error:", msgErr);
+      ingestResult = {
+        status: "failed",
+        message: publicErrorMessage(msgErr, "The email was saved but the message could not be read."),
+      };
+    }
+    try {
+      const auto = await cadIngestApplyIncidentAutomation(tenantId, row.rawBody);
+      if (auto?.status === "failed" || (auto?.status === "warning" && ingestResult.status !== "failed")) {
+        ingestResult = auto;
+      } else if (auto?.message && !ingestResult.message) {
+        ingestResult = auto;
+      }
+    } catch (autoErr) {
+      console.error("[CAD reprocess] incident automation error:", autoErr);
+      ingestResult = {
+        status: "failed",
+        message: publicErrorMessage(autoErr, "The email was saved but the incident was not updated."),
+      };
+    }
+    await stampCadIngestResult(row.id, ingestResult.status, ingestResult.message);
+
+    const updated = await prisma.cadEmailIngest.findFirst({
+      where: { id: row.id, tenantId },
+      select: {
+        id: true,
+        fromAddress: true,
+        toAddress: true,
+        rawBody: true,
+        headersJson: true,
+        parsedMessageText: true,
+        createdAt: true,
+      },
+    });
+    response.json({
+      ok: true,
+      data: {
+        id: updated.id,
+        fromAddress: updated.fromAddress ?? "",
+        toAddress: updated.toAddress ?? "",
+        rawBody: updated.rawBody ?? "",
+        headersJson: updated.headersJson ?? null,
+        parsedMessageText: updated.parsedMessageText ?? "",
+        createdAt:
+          updated.createdAt instanceof Date
+            ? updated.createdAt.toISOString()
+            : String(updated.createdAt ?? ""),
+      },
+      message: ingestResult.message || "",
+      status: ingestResult.status || "stored",
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Failed to reprocess CAD email."),
     });
   }
 });
@@ -3875,6 +4483,7 @@ function incidentRowToApi(row) {
     incidentType: row.incidentType ?? "",
     priority: row.priority ?? "",
     address: row.address ?? "",
+    occupancy: row.occupancy ?? "",
     stillDistrict: row.stillDistrict ?? "",
     assignedUnits: row.assignedUnits ?? "",
     reportedBy: row.reportedBy ?? "",
@@ -3967,6 +4576,7 @@ app.post("/api/incidents", async (request, response) => {
         incidentType: trimValue(body.incidentType) || "",
         priority: trimValue(body.priority) || "",
         address: trimValue(body.address) || "",
+        occupancy: trimValue(body.occupancy) || "",
         stillDistrict: trimValue(body.stillDistrict) || "",
         assignedUnits: trimValue(body.assignedUnits) || "",
         reportedBy: trimValue(body.reportedBy) || null,
@@ -3985,6 +4595,7 @@ app.post("/api/incidents", async (request, response) => {
               : null,
       },
     });
+    await notifyIncidentCreated(prisma, { tenantId, actorUserId: String(request.auth?.userId ?? ""), incident });
     response.status(201).json({ ok: true, data: incidentRowToApi(incident) });
   } catch (error) {
     response.status(500).json({
@@ -4040,6 +4651,7 @@ app.patch("/api/incidents/:id", async (request, response) => {
     if (body.incidentType !== undefined) update.incidentType = trimValue(body.incidentType) || "";
     if (body.priority !== undefined) update.priority = trimValue(body.priority) || "";
     if (body.address !== undefined) update.address = trimValue(body.address) || "";
+    if (body.occupancy !== undefined) update.occupancy = trimValue(body.occupancy) || "";
     if (body.stillDistrict !== undefined) update.stillDistrict = trimValue(body.stillDistrict) || "";
     if (body.assignedUnits !== undefined) update.assignedUnits = trimValue(body.assignedUnits) || "";
     if (body.reportedBy !== undefined) update.reportedBy = trimValue(body.reportedBy) || null;
@@ -4269,6 +4881,11 @@ async function writeNerisExportReceipt({
   const reportWriterName = await resolveExportReportWriterName(tenantId, auth, body);
   const callNumber = trimValue(body.callNumber) ?? "";
   const nerisId = nerisIdFromReply(responseBody, fallback);
+  const validatorName =
+    displayNameFromUsernameMap(
+      await getTenantUserFullNameMap(tenantId),
+      trimValue(body.validatorName) || reportWriterName,
+    ).slice(0, 200) || reportWriterName;
   const row = await prisma.nerisExportHistory.create({
     data: {
       tenantId,
@@ -4282,7 +4899,7 @@ async function writeNerisExportReceipt({
       httpStatusText: String(httpStatusText ?? "").slice(0, 200),
       statusLabel: `${httpStatus} ${httpStatusText}`.trim(),
       reportStatusAtExport: succeeded ? "Exported" : trimValue(body.reportStatus) || "Draft",
-      validatorName: "",
+      validatorName,
       reportWriterName,
       submittedEntityId: trimValue(entityId) ?? "",
       submittedDepartmentNerisId:
@@ -6031,6 +6648,11 @@ app.post("/api/department-details", async (request, response) => {
     ) {
       payloadToStore.narrativeBuilderEnabled = existingPayload.narrativeBuilderEnabled;
     }
+    for (const key of ["kellyShiftSettings", "kellyAssignments"]) {
+      if (Array.isArray(existingPayload[key]) && payloadToStore[key] === undefined) {
+        payloadToStore[key] = existingPayload[key];
+      }
+    }
     await prisma.departmentDetails.upsert({
       where: { tenantId },
       update: {
@@ -6111,6 +6733,73 @@ app.get("/api/schedule-assignments", async (request, response) => {
     response.status(500).json({
       ok: false,
       message: publicErrorMessage(error, "Unexpected schedule assignments read error."),
+    });
+  }
+});
+
+/** NERIS Resources "Populate from schedule": names seated on one unit for the shift covering `at`. */
+app.get("/api/neris/schedule-crew", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const unitId = String(request.query?.unit ?? "").trim().slice(0, 100);
+    const at = String(request.query?.at ?? "").trim().slice(0, 40);
+    if (!unitId || !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(at)) {
+      throw new PublicError("Pick a unit and a dispatch time first.");
+    }
+    const crew = await scheduleCrew(prisma, tenantId, { unitId, at });
+    response.json({ ok: true, data: crew });
+  } catch (error) {
+    response.status(error instanceof PublicError ? 400 : 500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Could not read the schedule."),
+    });
+  }
+});
+
+const STAGING_HOST_SUFFIX = ".staging.fireultimate.app";
+
+/**
+ * Staging test cleanup: wipes every saved schedule day, trade, and qualification override request
+ * for this department so the calendar falls back to Schedule Settings (personnel seats and the
+ * Kelly rotation). Refused on any host outside staging, on the demo tenant, and for non-superadmins.
+ */
+app.post("/api/schedule/staging-reset", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const host = publicHostname(request) || normalizeHostname(request.hostname);
+    if (!host.endsWith(STAGING_HOST_SUFFIX) || String(request.tenant?.slug ?? "").toLowerCase() === "demo") {
+      response.status(404).json({ ok: false, message: "Not found." });
+      return;
+    }
+    if (canonicalRole(request.auth?.role) !== "superadmin") {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can reset the schedule." });
+      return;
+    }
+    const [days, trades, overrides] = await prisma.$transaction([
+      prisma.scheduleAssignments.deleteMany({ where: { tenantId } }),
+      prisma.tradeRequest.deleteMany({ where: { tenantId } }),
+      prisma.qualificationOverrideRequest.deleteMany({ where: { tenantId } }),
+    ]);
+    await auditAccountChange(
+      tenantId,
+      request.auth,
+      "schedule_reset",
+      "",
+      `Staging schedule reset: ${days.count} days, ${trades.count} trades, ${overrides.count} override requests removed.`,
+    ).catch(() => undefined);
+    response.json({ ok: true, removed: { days: days.count, trades: trades.count, overrides: overrides.count } });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Unexpected schedule reset error."),
     });
   }
 });
@@ -6202,6 +6891,13 @@ app.post("/api/schedule-assignments", async (request, response) => {
       });
       const payloadRoot =
         details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
+      if (payloadRoot.scheduleSelfScheduleAllowed === false && !canSeeAllTrades(request.auth)) {
+        response.status(403).json({
+          ok: false,
+          message: "Your department does not allow members to schedule themselves. Ask a sub admin.",
+        });
+        return;
+      }
       const roster = new Set(
         (Array.isArray(payloadRoot.schedulerPersonnelRecords) ? payloadRoot.schedulerPersonnelRecords : [])
           .map((record) => trimValue(String(record?.name ?? "")).toLowerCase())
@@ -6430,7 +7126,78 @@ async function readTradeSettings(tenantId) {
     adminApproval: payload.tradeAdminApproval === true,
     paybackRequired: payload.tradePaybackRequired === true,
     cancelApproval: payload.tradeCancelApproval !== false,
+    kellyDayAllowed: payload.tradeKellyDayAllowed === true,
   };
+}
+
+/** Kelly day trades have no hours; they are marked on the first history entry. */
+function tradeKind(historyJson) {
+  const history = Array.isArray(historyJson) ? historyJson : [];
+  return history[0]?.tradeKind === "kelly" ? "kelly" : "hours";
+}
+
+/** Trades that still change the schedule: accepted, or accepted with a cancellation not yet finished. */
+const TRADE_IN_EFFECT_STATUSES = ["accepted", "cancel_requested", "cancel_awaiting_admin"];
+const TRADE_PENDING_STATUSES = ["requested", "awaiting_admin"];
+
+function payloadShiftOf(payload, personName) {
+  const records = Array.isArray(payload?.schedulerPersonnelRecords) ? payload.schedulerPersonnelRecords : [];
+  const record = records.find(
+    (entry) => trimValue(String(entry?.name ?? "")).toLowerCase() === trimValue(personName).toLowerCase(),
+  );
+  return trimValue(String(record?.shift ?? "").split("|")[0]);
+}
+
+/**
+ * Saved schedule rows for these days, plus each listed shift day built the way the calendar shows it.
+ * Days nobody has edited are not saved, so without this a trade sees an empty day.
+ */
+async function tradeScheduleRows(tenantId, payload, specs) {
+  const wanted = new Map();
+  for (const spec of specs) {
+    const shiftType = trimValue(spec.shiftType);
+    if (!shiftType || !TRADE_DATE_PATTERN.test(spec.dateKey)) continue;
+    wanted.set(`${shiftType}::${spec.dateKey}`, { shiftType, dateKey: spec.dateKey });
+  }
+  const dateKeys = [...new Set([...wanted.values()].map((spec) => spec.dateKey))];
+  if (dateKeys.length === 0) return [];
+  const [stored, inEffect] = await Promise.all([
+    prisma.scheduleAssignments.findMany({
+      where: { tenantId, dateKey: { in: dateKeys } },
+      select: { shiftType: true, dateKey: true, assignmentsJson: true },
+    }),
+    prisma.tradeRequest.findMany({
+      where: {
+        tenantId,
+        status: { in: TRADE_IN_EFFECT_STATUSES },
+        OR: [{ tradeDate: { in: dateKeys } }, { paybackDate: { in: dateKeys } }],
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
+  const rows = stored.map((row) => ({
+    shiftType: row.shiftType,
+    dateKey: row.dateKey,
+    assignmentsJson: structuredClone(row.assignmentsJson ?? {}),
+  }));
+  for (const spec of wanted.values()) {
+    const date = new Date(`${spec.dateKey}T00:00:00`);
+    if (!shiftOccursOnDate(shiftEntryFor(payload, spec.shiftType), date, spec.shiftType)) continue;
+    const kellyTrades = inEffect.filter(
+      (row) => tradeKind(row.historyJson) === "kelly" && row.shiftType === spec.shiftType,
+    );
+    const existing = rows.find((row) => row.shiftType === spec.shiftType && row.dateKey === spec.dateKey);
+    const assignmentsJson = materializeDay(
+      payload,
+      existing?.assignmentsJson,
+      spec.shiftType,
+      spec.dateKey,
+      kellyTrades,
+    );
+    if (existing) existing.assignmentsJson = assignmentsJson;
+    else rows.push({ shiftType: spec.shiftType, dateKey: spec.dateKey, assignmentsJson });
+  }
+  return rows;
 }
 
 async function loadTradeRoster(tenantId) {
@@ -6470,6 +7237,7 @@ function toTradeResponse(row) {
   return {
     id: row.id,
     shiftType: row.shiftType,
+    kind: tradeKind(row.historyJson),
     requesterUsername: row.requesterUsername,
     requesterName: row.requesterName,
     counterpartUsername: row.counterpartUsername,
@@ -6546,6 +7314,180 @@ app.get("/api/trades", async (request, response) => {
   }
 });
 
+app.get("/api/trades/schedule", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const rows = await prisma.tradeRequest.findMany({
+      where: { tenantId, status: { in: TRADE_IN_EFFECT_STATUSES } },
+      orderBy: { createdAt: "asc" },
+    });
+    response.json({
+      ok: true,
+      trades: rows.map((row) => ({
+        id: row.id,
+        kind: tradeKind(row.historyJson),
+        shiftType: row.shiftType,
+        requesterName: row.requesterName,
+        counterpartName: row.counterpartName,
+        tradeDate: row.tradeDate,
+        paybackRequired: row.paybackRequired,
+        paybackDate: row.paybackDate,
+        startTime: row.startTime,
+        endTime: row.endTime,
+      })),
+    });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Unexpected trades read error."),
+    });
+  }
+});
+
+/** True when a newer Kelly day trade, waiting or in effect, re-trades one of this trade's days by either person. */
+async function laterKellyTradeDependsOn(tenantId, trade) {
+  if (tradeKind(trade.historyJson) !== "kelly") return false;
+  const dates = [trade.tradeDate, trade.paybackDate].filter(Boolean);
+  const people = [trade.requesterName, trade.counterpartName].map((name) => name.toLowerCase());
+  const later = await prisma.tradeRequest.findMany({
+    where: {
+      tenantId,
+      id: { not: trade.id },
+      createdAt: { gt: trade.createdAt },
+      status: { in: [...TRADE_PENDING_STATUSES, ...TRADE_IN_EFFECT_STATUSES] },
+      OR: [{ tradeDate: { in: dates } }, { paybackDate: { in: dates } }],
+    },
+  });
+  return later.some(
+    (row) =>
+      tradeKind(row.historyJson) === "kelly" &&
+      [row.requesterName, row.counterpartName].some((name) => people.includes(name.toLowerCase())),
+  );
+}
+
+/** adminEntryBy: the admin's username when an admin enters the trade; it is then saved as accepted right away. */
+async function createKellyTrade({ tenantId, requesterUsername, requester, counterpart, body, response, adminEntryBy = "" }) {
+  const tradeDate = trimValue(String(body.tradeDate ?? ""));
+  const paybackDate = trimValue(String(body.paybackDate ?? ""));
+  const reason = trimValue(String(body.reason ?? "")).slice(0, 500);
+  const settings = await readTradeSettings(tenantId);
+  if (!settings.kellyDayAllowed) {
+    response.status(400).json({ ok: false, message: "This department does not allow Kelly day trades." });
+    return;
+  }
+  if (!requester.shift || requester.shift.toLowerCase() !== counterpart.shift.toLowerCase()) {
+    response.status(400).json({
+      ok: false,
+      message: `${counterpart.name} is not on your shift. Kelly days can only be traded within a shift.`,
+    });
+    return;
+  }
+  if (!TRADE_DATE_PATTERN.test(tradeDate) || !TRADE_DATE_PATTERN.test(paybackDate)) {
+    response.status(400).json({ ok: false, message: "Choose your Kelly day and their Kelly day." });
+    return;
+  }
+  if (tradeDate === paybackDate) {
+    response.status(400).json({ ok: false, message: "Choose two different Kelly days." });
+    return;
+  }
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const limit = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 365);
+  const limitKey = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, "0")}-${String(limit.getDate()).padStart(2, "0")}`;
+  if ([tradeDate, paybackDate].some((dateKey) => dateKey < todayKey || dateKey > limitKey)) {
+    response.status(400).json({ ok: false, message: "Kelly days must be between today and 365 days out." });
+    return;
+  }
+  const details = await prisma.departmentDetails.findUnique({
+    where: { tenantId },
+    select: { payloadJson: true },
+  });
+  const payload =
+    details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
+  const kellyTradesInEffect = (
+    await prisma.tradeRequest.findMany({
+      where: { tenantId, shiftType: requester.shift, status: { in: TRADE_IN_EFFECT_STATUSES } },
+      orderBy: { createdAt: "asc" },
+    })
+  ).filter((row) => tradeKind(row.historyJson) === "kelly");
+  if (!isKellyDayForPerson(payload, requester.name, requester.shift, tradeDate, kellyTradesInEffect)) {
+    response.status(400).json({ ok: false, message: "The date to trade is not one of your Kelly days." });
+    return;
+  }
+  if (!isKellyDayForPerson(payload, counterpart.name, counterpart.shift, paybackDate, kellyTradesInEffect)) {
+    response.status(400).json({
+      ok: false,
+      message: `The day you take off instead is not one of ${counterpart.name}'s Kelly days.`,
+    });
+    return;
+  }
+  // Accepted trades are covered by the Kelly day checks above; waiting trades and pending cancellations clash.
+  const openTrades = await prisma.tradeRequest.findMany({
+    where: {
+      tenantId,
+      status: { in: [...TRADE_PENDING_STATUSES, "cancel_requested", "cancel_awaiting_admin"] },
+      OR: [
+        { tradeDate: { in: [tradeDate, paybackDate] } },
+        { paybackDate: { in: [tradeDate, paybackDate] } },
+      ],
+    },
+  });
+  const clash = openTrades.find((row) => {
+    if (tradeKind(row.historyJson) !== "kelly") return false;
+    const names = [row.requesterName, row.counterpartName].map((name) => name.toLowerCase());
+    return names.includes(requester.name.toLowerCase()) || names.includes(counterpart.name.toLowerCase());
+  });
+  if (clash) {
+    response.status(400).json({
+      ok: false,
+      message: "One of these Kelly days is already part of another Kelly day trade that is waiting.",
+    });
+    return;
+  }
+  const row = await prisma.tradeRequest.create({
+    data: {
+      tenantId,
+      shiftType: requester.shift,
+      requesterUsername,
+      requesterName: requester.name,
+      counterpartUsername: counterpart.username,
+      counterpartName: counterpart.name,
+      tradeDate,
+      startTime: "",
+      endTime: "",
+      paybackRequired: true,
+      paybackDate,
+      reason,
+      historyJson: appendTradeHistory([], {
+        by: adminEntryBy || requesterUsername,
+        action: adminEntryBy ? "admin_entered" : "requested",
+        tradeKind: "kelly",
+      }),
+    },
+  });
+  if (adminEntryBy) {
+    await respondWithAdminEnteredTrade({ tenantId, row, adminEntryBy, response });
+    return;
+  }
+  response.json({ ok: true, trade: toTradeResponse(row) });
+}
+
+/** Applies an admin-entered trade to the schedule. If the schedule cannot take it, the trade row is removed again. */
+async function respondWithAdminEnteredTrade({ tenantId, row, adminEntryBy, response }) {
+  const saved = await saveAcceptedTrade(tenantId, row, adminEntryBy, "approved");
+  if (!saved.ok) {
+    await prisma.tradeRequest.delete({ where: { id: row.id } });
+    response.status(400).json({ ok: false, message: saved.message });
+    return;
+  }
+  response.json(saved);
+}
+
+app.post("/api/trades", tradeAlertMiddleware(prisma));
 app.post("/api/trades", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;
@@ -6597,43 +7539,35 @@ app.post("/api/trades", async (request, response) => {
       response.status(400).json({ ok: false, message: "You cannot trade with yourself." });
       return;
     }
-    if (!TRADE_DATE_PATTERN.test(tradeDate)) {
-      response.status(400).json({ ok: false, message: "Enter your assigned date." });
+    if (body.kind === "kelly") {
+      await createKellyTrade({ tenantId, requesterUsername, requester, counterpart, body, response });
       return;
     }
-    if (!TRADE_TIME_PATTERN.test(startTime) || !TRADE_TIME_PATTERN.test(endTime)) {
-      response.status(400).json({
-        ok: false,
-        message: "Enter start and end times in 24-hour format (HH:MM).",
-      });
-      return;
-    }
-    if (startTime === endTime) {
-      response.status(400).json({ ok: false, message: "Start and end times must differ." });
-      return;
-    }
-    if (paybackRequired && !TRADE_DATE_PATTERN.test(paybackDate)) {
-      response.status(400).json({
-        ok: false,
-        message: "Payback is required, so enter the date you work instead.",
-      });
+    const fieldError = hoursTradeFieldError({
+      tradeDate,
+      startTime,
+      endTime,
+      fullShift: body.fullShift === true,
+      paybackRequired,
+      paybackDate,
+    });
+    if (fieldError) {
+      response.status(400).json({ ok: false, message: fieldError });
       return;
     }
 
-    const [tradeDetails, scheduleRows] = await Promise.all([
-      prisma.departmentDetails.findUnique({
-        where: { tenantId },
-        select: { payloadJson: true },
-      }),
-      prisma.scheduleAssignments.findMany({
-        where: { tenantId, dateKey: tradeDate },
-        select: { shiftType: true, dateKey: true, assignmentsJson: true },
-      }),
-    ]);
+    const tradeDetails = await prisma.departmentDetails.findUnique({
+      where: { tenantId },
+      select: { payloadJson: true },
+    });
     const tradePayload =
       tradeDetails?.payloadJson && typeof tradeDetails.payloadJson === "object"
         ? tradeDetails.payloadJson
         : {};
+    const scheduleRows = await tradeScheduleRows(tenantId, tradePayload, [
+      { shiftType: requester.shift, dateKey: tradeDate },
+      { shiftType: counterpart.shift, dateKey: tradeDate },
+    ]);
     const blockReason = tradeRequestBlockReasonFromStored({
       payload: tradePayload,
       rows: scheduleRows,
@@ -6674,22 +7608,189 @@ app.post("/api/trades", async (request, response) => {
   }
 });
 
-async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
-  const dates = [existing.tradeDate];
-  if (existing.paybackRequired && existing.paybackDate) dates.push(existing.paybackDate);
-  const [details, scheduleRows] = await Promise.all([
-    prisma.departmentDetails.findUnique({
+// ----- /api/trades/admin-entry (sub admin and above enter a trade for any two members; it is saved as accepted) -----
+
+// No trade alert here: the trade is already approved, so the member "trade request" alert would be wrong. Later: notify both people.
+app.post("/api/trades/admin-entry", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    if (!canSeeAllTrades(request.auth)) {
+      response.status(403).json({
+        ok: false,
+        message: "Only a sub admin or above can enter a trade for other members.",
+      });
+      return;
+    }
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const actorUsername = request.auth.username.toLowerCase();
+    const requesterInput = trimValue(String(body.requesterName ?? ""));
+    const counterpartInput = trimValue(String(body.counterpartName ?? ""));
+
+    const { roster } = await loadTradeRoster(tenantId);
+    const requester = roster.find((entry) => entry.name.toLowerCase() === requesterInput.toLowerCase());
+    if (!requester) {
+      response.status(400).json({
+        ok: false,
+        message: "Choose the first person from Scheduler Settings → Personnel.",
+      });
+      return;
+    }
+    const counterpart = roster.find((entry) => entry.name.toLowerCase() === counterpartInput.toLowerCase());
+    if (!counterpart) {
+      response.status(400).json({
+        ok: false,
+        message: "Choose the second person from Scheduler Settings → Personnel.",
+      });
+      return;
+    }
+    if (requester.name.toLowerCase() === counterpart.name.toLowerCase()) {
+      response.status(400).json({ ok: false, message: "Choose two different people." });
+      return;
+    }
+    // Both people must have a sign-in account, so the trade shows on their Trades page (same rule as member trades).
+    for (const person of [requester, counterpart]) {
+      if (!person.username) {
+        response.status(400).json({
+          ok: false,
+          message: `${person.name} has no sign-in account, so the trade cannot show on their Trades page.`,
+        });
+        return;
+      }
+    }
+
+    if (body.kind === "kelly") {
+      await createKellyTrade({
+        tenantId,
+        requesterUsername: requester.username,
+        requester,
+        counterpart,
+        body,
+        response,
+        adminEntryBy: actorUsername,
+      });
+      return;
+    }
+
+    const tradeDate = trimValue(String(body.tradeDate ?? ""));
+    const startTime = trimValue(String(body.startTime ?? ""));
+    const endTime = trimValue(String(body.endTime ?? ""));
+    const settings = await readTradeSettings(tenantId);
+    // The department setting decides whether payback applies, the same as member trades.
+    const paybackRequired = settings.paybackRequired;
+    const paybackDate = paybackRequired ? trimValue(String(body.paybackDate ?? "")) : "";
+    const reason = trimValue(String(body.reason ?? "")).slice(0, 500);
+    const fieldError = hoursTradeFieldError({
+      tradeDate,
+      startTime,
+      endTime,
+      fullShift: body.fullShift === true,
+      paybackRequired,
+      paybackDate,
+    });
+    if (fieldError) {
+      response.status(400).json({ ok: false, message: fieldError });
+      return;
+    }
+
+    const tradeDetails = await prisma.departmentDetails.findUnique({
       where: { tenantId },
       select: { payloadJson: true },
-    }),
-    prisma.scheduleAssignments.findMany({
-      where: { tenantId, dateKey: { in: dates } },
-      select: { shiftType: true, dateKey: true, assignmentsJson: true },
-    }),
-  ]);
+    });
+    const tradePayload =
+      tradeDetails?.payloadJson && typeof tradeDetails.payloadJson === "object"
+        ? tradeDetails.payloadJson
+        : {};
+    const scheduleRows = await tradeScheduleRows(tenantId, tradePayload, [
+      { shiftType: requester.shift, dateKey: tradeDate },
+      { shiftType: counterpart.shift, dateKey: tradeDate },
+    ]);
+    const blockReason = tradeRequestBlockReasonFromStored({
+      payload: tradePayload,
+      rows: scheduleRows,
+      requesterName: requester.name,
+      counterpartName: counterpart.name,
+      tradeDate,
+      startTime,
+      endTime,
+    });
+    if (blockReason) {
+      response.status(400).json({ ok: false, message: blockReason });
+      return;
+    }
+
+    const row = await prisma.tradeRequest.create({
+      data: {
+        tenantId,
+        shiftType: requester.shift,
+        requesterUsername: requester.username,
+        requesterName: requester.name,
+        counterpartUsername: counterpart.username,
+        counterpartName: counterpart.name,
+        tradeDate,
+        startTime,
+        endTime,
+        paybackRequired,
+        paybackDate,
+        reason,
+        historyJson: appendTradeHistory([], { by: actorUsername, action: "admin_entered" }),
+      },
+    });
+    await respondWithAdminEnteredTrade({ tenantId, row, adminEntryBy: actorUsername, response });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Unexpected admin trade entry error."),
+    });
+  }
+});
+
+async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
+  const details = await prisma.departmentDetails.findUnique({
+    where: { tenantId },
+    select: { payloadJson: true },
+  });
   const payload =
     details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
-  const applied = applyAcceptedTrade({ payload, rows: scheduleRows, trade: existing });
+  const isKelly = tradeKind(existing.historyJson) === "kelly";
+  const requesterShift = payloadShiftOf(payload, existing.requesterName) || existing.shiftType;
+  const counterpartShift = payloadShiftOf(payload, existing.counterpartName) || existing.shiftType;
+  const specs = isKelly
+    ? [
+        { shiftType: existing.shiftType, dateKey: existing.tradeDate },
+        { shiftType: existing.shiftType, dateKey: existing.paybackDate },
+      ]
+    : [
+        { shiftType: requesterShift, dateKey: existing.tradeDate },
+        { shiftType: counterpartShift, dateKey: existing.tradeDate },
+        ...(existing.paybackRequired && existing.paybackDate
+          ? [
+              { shiftType: counterpartShift, dateKey: existing.paybackDate },
+              { shiftType: requesterShift, dateKey: existing.paybackDate },
+            ]
+          : []),
+      ];
+  const scheduleRows = await tradeScheduleRows(tenantId, payload, specs);
+  const applied = isKelly
+    ? applyKellyTrade({
+        payload,
+        rows: scheduleRows,
+        trade: existing,
+        homeSeat: (name, dateKey) => {
+          const seats = defaultSeats(payload, existing.shiftType, dateKey);
+          for (const unit of apparatusUnits(payload)) {
+            const slotIndex = (seats[unit.unitId] ?? []).findIndex(
+              (value) => value.trim().toLowerCase() === name.trim().toLowerCase(),
+            );
+            if (slotIndex >= 0) return { unitId: unit.unitId, slotIndex, slotCount: unit.slotCount };
+          }
+          return null;
+        },
+      })
+    : applyAcceptedTrade({ payload, rows: scheduleRows, trade: existing });
   if (!applied.ok) return applied;
   const saved = await prisma.$transaction([
     ...applied.rows.map((row) =>
@@ -6723,10 +7824,29 @@ async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
       },
     }),
   ]);
-  return { ok: true, trade: toTradeResponse(saved[saved.length - 1]) };
+  const unplaced = Array.isArray(applied.unplaced) ? applied.unplaced : [];
+  const message = unplaced.length
+    ? unplaced
+        .map(
+          (entry) =>
+            `${entry.name} has no open seat they are qualified for on ${entry.dateKey}. That day is marked red on the schedule; open it and place them.`,
+        )
+        .join(" ")
+    : undefined;
+  return { ok: true, trade: toTradeResponse(saved[saved.length - 1]), ...(message ? { message } : {}) };
 }
 
 async function saveCancelledTrade(tenantId, existing, username, historyAction) {
+  if (tradeKind(existing.historyJson) === "kelly" && !existing.scheduleChangeJson) {
+    const row = await prisma.tradeRequest.update({
+      where: { id: existing.id },
+      data: {
+        status: "cancelled",
+        historyJson: appendTradeHistory(existing.historyJson, { by: username, action: historyAction }),
+      },
+    });
+    return { ok: true, trade: toTradeResponse(row) };
+  }
   const restored = rowsFromScheduleChange(existing.scheduleChangeJson);
   if (!restored.ok) return restored;
   const saved = await prisma.$transaction([
@@ -6762,6 +7882,7 @@ async function saveCancelledTrade(tenantId, existing, username, historyAction) {
   return { ok: true, trade: toTradeResponse(saved[saved.length - 1]) };
 }
 
+app.patch("/api/trades/:id", tradeAlertMiddleware(prisma));
 app.patch("/api/trades/:id", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;
@@ -6801,8 +7922,9 @@ app.patch("/api/trades/:id", async (request, response) => {
         return;
       }
       const settings = action === "accept" ? await readTradeSettings(tenantId) : null;
-      const nextStatus =
-        action === "deny" ? "denied" : settings.adminApproval ? "awaiting_admin" : "accepted";
+      const needsAdmin =
+        settings && (settings.adminApproval || tradeKind(existing.historyJson) === "kelly");
+      const nextStatus = action === "deny" ? "denied" : needsAdmin ? "awaiting_admin" : "accepted";
       if (nextStatus === "accepted") {
         const saved = await saveAcceptedTrade(tenantId, existing, username, "accepted");
         if (!saved.ok) {
@@ -6881,6 +8003,13 @@ app.patch("/api/trades/:id", async (request, response) => {
       }
       if (existing.status !== "accepted") {
         response.status(409).json({ ok: false, message: "Only an accepted trade can be cancelled." });
+        return;
+      }
+      if (await laterKellyTradeDependsOn(tenantId, existing)) {
+        response.status(409).json({
+          ok: false,
+          message: "A later Kelly day trade uses one of these Kelly days. Cancel that trade first.",
+        });
         return;
       }
       const row = await prisma.tradeRequest.update({
@@ -7861,6 +8990,16 @@ app.patch("/api/users/:id", async (request, response) => {
       nextUserTypeLabel || roleToUserTypeLabel(user.role),
       trimValue(existing.username).toLowerCase(),
     );
+    if (body.name !== undefined && nextFullName && nextFullName !== existingFullName) {
+      const otherAccountNames = Object.entries(fullNameMap)
+        .filter(([username]) => username !== trimValue(existing.username).toLowerCase())
+        .map(([, name]) => name);
+      try {
+        await renamePersonnelEverywhere(prisma, tenantId, existingFullName, nextFullName, otherAccountNames);
+      } catch (renameError) {
+        console.error("[users] rename on schedule failed", { message: renameError?.message });
+      }
+    }
     const changes = [];
     if (updates.username) changes.push("Changed username.");
     if (updates.role) changes.push(`Changed role to ${canonicalRole(user.role)}.`);
@@ -8786,6 +9925,8 @@ app.post("/api/neris/export", async (request, response) => {
   }
 });
 
+registerModuleRoutes(app, prisma);
+
 const config = getProxyConfig();
 const __filename = fileURLToPath(import.meta.url);
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === __filename;
@@ -8833,6 +9974,7 @@ app.use((error, request, response, next) => {
 });
 
 if (invokedDirectly) {
+  startOutboxWorker(prisma);
   app.listen(config.proxyPort, () => {
     console.log(`NERIS proxy listening on http://localhost:${config.proxyPort}`);
     console.log(`NERIS base URL: ${config.baseUrl}`);

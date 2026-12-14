@@ -1,0 +1,251 @@
+/** EMS patient care report (EHR) API client. Report fields are keyed by NEMSIS 3.5.1 element ID. */
+import type { DemData } from "../ems/demModel";
+import { apiJson, send } from "./maintenance";
+
+export const EMS_STATUSES = ["Draft", "In Review", "Locked"] as const;
+export type EmsStatus = (typeof EMS_STATUSES)[number];
+
+export type EmsScalar = string | number | boolean;
+/** One row of a repeating group. A row can hold groups of its own (a lab result row holds imaging rows). */
+export interface EmsRow {
+  id: string;
+  [key: string]: EmsScalar | EmsScalar[] | EmsRow[];
+}
+export type EmsValue = EmsScalar | EmsScalar[] | EmsRow[];
+export type EmsPayload = Record<string, EmsValue>;
+
+export interface EmsReportSummary {
+  id: string;
+  reportNumber: string;
+  incidentId: string;
+  incidentNumber: string;
+  dispatchNumber: string;
+  unit: string;
+  status: EmsStatus;
+  serviceDate: string;
+  patientFirstName: string;
+  patientLastName: string;
+  chiefComplaint: string;
+  dispositionLabel: string;
+  primaryProviderName: string;
+  /** Street address from the chart (eScene.15). */
+  address: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+}
+
+export interface EmsReportDetail extends EmsReportSummary {
+  payload: EmsPayload;
+  lockedAt: string;
+  lockedBy: string;
+}
+
+/** Labels the server can't work out from codes on its own; they fill the list columns. */
+export interface EmsReportSummaryInput {
+  chiefComplaint?: string;
+  dispositionLabel?: string;
+}
+
+export interface EmsChange {
+  id: string;
+  actorUsername: string;
+  fieldNames: string[];
+  createdAt: string;
+}
+
+export interface EmsAccessEntry {
+  id: string;
+  action: string;
+  actorUsername: string;
+  createdAt: string;
+}
+
+export interface EmsListItem {
+  id: string;
+  listKey: string;
+  code: string;
+  label: string;
+  levels: string[];
+  details: Record<string, unknown>;
+  enabled: boolean;
+  isSystem: boolean;
+  sortOrder: number;
+}
+
+export type EmsLists = Record<string, EmsListItem[]>;
+
+export interface EmsAgencySettings {
+  agencyStateId: string;
+  agencyNumber: string;
+  agencyName: string;
+  agencyState: string;
+  emsSystem: string;
+  /** IDPH 4-digit EMS System number (for example 0746 = Riverside Medical Center). */
+  emsSystemCode: string;
+  /** Digits after the year in new report numbers: 3 = 26-001, 7 = 26-0000001. */
+  reportNumberDigits: number;
+  /** "yy" gives 26-0001, "yyyy" gives 2026-0001. */
+  reportYearFormat: "yy" | "yyyy";
+  /** stateVehicleNumber: IDPH vehicle number sent as eResponse.13 (2 digits, NT, or agency + 2 digits such as 677301). */
+  units: { unitId: string; callSign: string; capability: string; stateVehicleNumber?: string }[];
+  crew: { name: string; level: string; license: string }[];
+  /** Department members with an EMS level in Personnel Management (read-only; names and levels only). */
+  memberLevels?: { name: string; level: string }[];
+  /** True only for a SuperAdmin on a test department: the EHR list shows Import NEMSIS XML. Set by the server. */
+  nemsisImportAllowed?: boolean;
+  /** Agencies often on scene (police, fire, other EMS): picked from a list on the chart's Other Agencies at Scene cards. serviceType is an eScene.04 code. */
+  otherAgencies?: { name: string; agencyId: string; serviceType: string }[];
+  /** Optional fields the department turned off. Illinois-required fields always show. */
+  hiddenFields: string[];
+  /** Agency demographics (NEMSIS DEM), by section; see src/ems/demModel.ts. */
+  dem?: DemData;
+}
+
+const reportUrl = (id: string) => `/api/ems/reports/${encodeURIComponent(id)}`;
+
+export const getEmsReports = (filters: { incidentId?: string; status?: string } = {}) => {
+  const query = new URLSearchParams();
+  if (filters.incidentId) query.set("incidentId", filters.incidentId);
+  if (filters.status) query.set("status", filters.status);
+  const suffix = query.toString();
+  return apiJson<EmsReportSummary[]>(`/api/ems/reports${suffix ? `?${suffix}` : ""}`);
+};
+export const createEmsReport = (input: { incidentId?: string; payload?: EmsPayload; summary?: EmsReportSummaryInput } = {}) =>
+  apiJson<EmsReportDetail>("/api/ems/reports", send("POST", input));
+export const getEmsReport = (id: string) => apiJson<EmsReportDetail>(reportUrl(id));
+export const updateEmsReport = (
+  id: string,
+  input: { payload?: EmsPayload; summary?: EmsReportSummaryInput; incidentId?: string; reportNumber?: string; expectedUpdatedAt?: string },
+) => apiJson<EmsReportDetail>(reportUrl(id), send("PATCH", input));
+export const deleteEmsReport = (id: string) => apiJson<null>(reportUrl(id), send("DELETE"));
+export const getEmsReportHistory = (id: string) => apiJson<EmsChange[]>(`${reportUrl(id)}/history`);
+export const getEmsReportAccess = (id: string) => apiJson<EmsAccessEntry[]>(`${reportUrl(id)}/access`);
+/** Sends the save even while the page is closing; the result is not read. */
+export function saveEmsReportOnLeave(id: string, input: { payload: EmsPayload; summary?: EmsReportSummaryInput; expectedUpdatedAt?: string }) {
+  void fetch(reportUrl(id), {
+    ...send("PATCH", input),
+    keepalive: true,
+    headers: { "Content-Type": "application/json" },
+  }).catch(() => undefined);
+}
+
+export interface EmsPatientMatch {
+  reportId: string;
+  reportNumber: string;
+  serviceDate: string;
+  demographics: EmsPayload;
+}
+
+export const searchEmsPatients = (input: { lastName: string; firstName?: string; dob: string; exclude?: string }) => {
+  const query = new URLSearchParams({ lastName: input.lastName, dob: input.dob });
+  if (input.firstName) query.set("firstName", input.firstName);
+  if (input.exclude) query.set("exclude", input.exclude);
+  return apiJson<EmsPatientMatch[]>(`/api/ems/patients?${query.toString()}`);
+};
+export interface EmsScheduleCrew {
+  found: boolean;
+  unitId: string;
+  shiftType: string;
+  dateKey: string;
+  people: Array<{ name: string; level: string }>;
+}
+/** Who Personnel > Schedule shows on this unit at this time (`at` is local, like 2026-12-10T09:30). */
+export const getEmsScheduleCrew = (unit: string, at: string) =>
+  apiJson<EmsScheduleCrew>(`/api/ems/schedule-crew?${new URLSearchParams({ unit, at }).toString()}`);
+/** Test departments only: a new EHR from a NEMSIS 3.5.1 EMS file. importSkipped lists what the chart does not keep. */
+export interface EmsImportSkipped {
+  element: string;
+  reason: string;
+}
+export const importEmsNemsisXml = (xml: string) =>
+  apiJson<EmsReportDetail & { importSkipped: EmsImportSkipped[] }>("/api/ems/reports/import-nemsis", send("POST", { xml }));
+
+export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
+export const getAllEmsLists = () => apiJson<EmsLists>("/api/ems/lists?all=1");
+export type EmsListItemInput = Pick<EmsListItem, "listKey" | "label" | "code" | "levels" | "details" | "enabled" | "sortOrder">;
+export const addEmsListItem = (input: Partial<EmsListItemInput>) => apiJson<EmsListItem>("/api/ems/lists", send("POST", input));
+export const updateEmsListItem = (id: string, input: Partial<EmsListItemInput>) =>
+  apiJson<EmsListItem>(`/api/ems/lists/${encodeURIComponent(id)}`, send("PATCH", input));
+export const deleteEmsListItem = (id: string) => apiJson<null>(`/api/ems/lists/${encodeURIComponent(id)}`, send("DELETE"));
+
+/** Downloads the draft NEMSIS 3.5.1 XML for one report. The file only lives in memory until the browser saves it. */
+export async function downloadNemsisXml(id: string, reportNumber: string): Promise<void> {
+  const response = await fetch(`${reportUrl(id)}/nemsis.xml`);
+  if (!response.ok) {
+    const json = (await response.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(json?.message ?? `Request failed (${response.status}).`);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `NEMSIS-${reportNumber}.xml`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export interface NemsisIssue {
+  level: "error" | "warning" | "info";
+  /** xsd = file format, national / illinois = rule sets, app = our own check */
+  source: "xsd" | "national" | "illinois" | "pretest" | "app";
+  element: string;
+  message: string;
+  location: string;
+}
+export interface NemsisCheckResult {
+  valid: boolean;
+  counts: { error: number; warning: number; info: number };
+  skipped: string[];
+  issues: NemsisIssue[];
+  truncated: boolean;
+  checkedAt: string;
+}
+/** Builds this report's NEMSIS file on the server and checks it. Nothing is stored or sent anywhere. */
+export const checkEmsReportNemsis = (id: string) => apiJson<NemsisCheckResult>(`${reportUrl(id)}/validate`, send("POST", {}));
+
+/** Downloads the agency demographics (DEM) file built from the saved settings. */
+export async function downloadDemXml(): Promise<void> {
+  const response = await fetch("/api/ems/dem.xml");
+  if (!response.ok) {
+    const json = (await response.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(json?.message ?? `Request failed (${response.status}).`);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "NEMSIS-DEM.xml";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/** Builds the demographics file from the saved settings and checks it (file format and national rules). Nothing is stored or sent. */
+export const checkDemNemsis = () => apiJson<NemsisCheckResult>("/api/ems/dem/validate", send("POST", {}));
+
+export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/settings");
+export const saveEmsSettings = (settings: EmsAgencySettings) => apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", settings));
+
+export type EmsStatusAction = "submit" | "return" | "lock" | "unlock";
+export const changeEmsReportStatus = (id: string, action: EmsStatusAction, note = "") =>
+  apiJson<EmsReportDetail>(`${reportUrl(id)}/status`, send("POST", { action, note }));
+
+export interface EmsComment {
+  id: string;
+  body: string;
+  authorName: string;
+  createdAt: string;
+}
+export const getEmsComments = (id: string) => apiJson<EmsComment[]>(`${reportUrl(id)}/comments`);
+export const addEmsComment = (id: string, body: string) => apiJson<EmsComment>(`${reportUrl(id)}/comments`, send("POST", { body }));
+
+export function patientName(report: Pick<EmsReportSummary, "patientFirstName" | "patientLastName">): string {
+  const last = report.patientLastName.trim();
+  const first = report.patientFirstName.trim();
+  if (last && first) return `${last}, ${first}`;
+  return last || first;
+}
+
+export function emsStatusTone(status: string): "positive" | "warning" | "neutral" {
+  if (status === "Locked") return "positive";
+  if (status === "In Review") return "warning";
+  return "neutral";
+}

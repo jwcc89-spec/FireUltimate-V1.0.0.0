@@ -4,6 +4,12 @@ import {
   parseQualificationColorMap,
   parseQualificationOverrides,
 } from "./scheduleUtils";
+import {
+  parseKellyAssignments,
+  parseKellyShiftSettings,
+  type KellyAssignment,
+  type KellyShiftSetting,
+} from "./kellyDays";
 
 export type ScheduleSupportValueMode = "text" | "personnel";
 
@@ -75,6 +81,10 @@ export interface PersonnelScheduleData {
   overtimeSummaryTarget: "info" | "trades";
   /** When true, a regular user can ask to work part of an open seat. */
   allowPartialShift: boolean;
+  /** When false, a regular user can only view the schedule. */
+  allowSelfSchedule: boolean;
+  /** Calendar view the schedule opens in for everyone in the department. */
+  defaultCalendarView: "week" | "month";
   personnel: Array<{
     name: string;
     shift: string;
@@ -82,15 +92,13 @@ export interface PersonnelScheduleData {
     station: string;
     userType: string;
     qualifications: string[];
+    seatRole?: PersonnelSeatRole;
+    assignmentHistory?: PersonnelAssignmentHistoryEntry[];
   }>;
   personnelQualifications: string[];
   personnelQualificationColors: Record<string, string>;
-  kellyRotations: Array<{
-    personnel: string;
-    repeatsEveryValue: number;
-    repeatsEveryUnit: "Days" | "Shifts";
-    startsOn: string;
-  }>;
+  kellyShiftSettings: KellyShiftSetting[];
+  kellyAssignments: KellyAssignment[];
   personnelQualificationOverrides: Record<string, { enabled: boolean; lowerQualification: string }>;
   shiftEntries: Array<{
     shiftType: string;
@@ -101,6 +109,7 @@ export interface PersonnelScheduleData {
     recurrenceWeekdays?: number[];
     rotationStartsOn?: string;
     startTime?: string;
+    shiftColor?: string;
   }>;
 }
 
@@ -139,9 +148,6 @@ export function loadPersonnelScheduleData({
   const personnelQualifications = Array.isArray(d.personnelQualifications)
     ? (d.personnelQualifications as string[])
     : [];
-  const kellyRotations = Array.isArray(d.kellyRotations)
-    ? (d.kellyRotations as PersonnelScheduleData["kellyRotations"])
-    : [];
   const shiftEntries = Array.isArray(d.shiftInformationEntries)
     ? (d.shiftInformationEntries as Array<Record<string, unknown>>).map((entry) => ({
         shiftType: String(entry.shiftType ?? ""),
@@ -156,6 +162,9 @@ export function loadPersonnelScheduleData({
           ? String(entry.rotationStartsOn).trim()
           : "",
         startTime: String(entry.startTime ?? ""),
+        shiftColor: /^#[0-9a-fA-F]{6}$/.test(String(entry.shiftColor ?? "").trim())
+          ? String(entry.shiftColor).trim().toLowerCase()
+          : "",
       }))
     : [];
   return {
@@ -167,13 +176,20 @@ export function loadPersonnelScheduleData({
     segmentSummaryTarget: d.segmentSummaryTarget === "trades" ? "trades" : "info",
     overtimeSummaryTarget: d.overtimeSummaryTarget === "trades" ? "trades" : "info",
     allowPartialShift: d.allowPartialShift === true,
+    allowSelfSchedule: d.scheduleSelfScheduleAllowed !== false,
+    defaultCalendarView: parseDefaultCalendarView(d.scheduleDefaultCalendarView),
     personnel,
     personnelQualifications,
     personnelQualificationColors: parseQualificationColorMap(d.personnelQualificationColors),
     personnelQualificationOverrides: parseQualificationOverrides(d.personnelQualificationOverrides),
-    kellyRotations,
+    kellyShiftSettings: parseKellyShiftSettings(d.kellyShiftSettings),
+    kellyAssignments: parseKellyAssignments(d.kellyAssignments),
     shiftEntries,
   };
+}
+
+export function parseDefaultCalendarView(raw: unknown): "week" | "month" {
+  return raw === "month" ? "month" : "week";
 }
 
 export function getSlotCountForApparatus(minimumPersonnel: number): number {
@@ -186,6 +202,136 @@ export function isSupportPersonnelRow(row: PersonnelScheduleRow): boolean {
 
 export function isOverrideSupportPersonnelRow(row: PersonnelScheduleRow): boolean {
   return isSupportPersonnelRow(row) && Boolean(row.personnelOverride);
+}
+
+export type PersonnelSeatRole = "" | "officer" | "driver" | "backstep";
+
+export const PERSONNEL_SEAT_ROLE_OPTIONS: Array<{ value: PersonnelSeatRole; label: string }> = [
+  { value: "officer", label: "Officer/Lead" },
+  { value: "driver", label: "Operator/Driver" },
+  { value: "backstep", label: "BackStep" },
+];
+
+export function parsePersonnelSeatRole(raw: unknown): PersonnelSeatRole {
+  return raw === "officer" || raw === "driver" || raw === "backstep" ? raw : "";
+}
+
+export function personnelSeatRoleLabel(role: unknown): string {
+  return PERSONNEL_SEAT_ROLE_OPTIONS.find((option) => option.value === role)?.label ?? "";
+}
+
+/** Values a person had before an Effective Date change. They apply on days before `endsOn`. */
+export interface PersonnelAssignmentHistoryEntry {
+  endsOn: string;
+  shift: string;
+  station: string;
+  apparatusAssignment: string;
+  seatRole: PersonnelSeatRole;
+}
+
+export function parsePersonnelAssignmentHistory(raw: unknown): PersonnelAssignmentHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const record = entry as Record<string, unknown>;
+      const endsOn = String(record.endsOn ?? "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return null;
+      return {
+        endsOn,
+        shift: String(record.shift ?? ""),
+        station: String(record.station ?? ""),
+        apparatusAssignment: String(record.apparatusAssignment ?? ""),
+        seatRole: parsePersonnelSeatRole(record.seatRole),
+      };
+    })
+    .filter((entry): entry is PersonnelAssignmentHistoryEntry => entry !== null)
+    .sort((left, right) => left.endsOn.localeCompare(right.endsOn));
+}
+
+interface DatedPersonnelRecord {
+  shift: string;
+  station: string;
+  apparatusAssignment: string;
+  seatRole?: PersonnelSeatRole;
+  assignmentHistory?: PersonnelAssignmentHistoryEntry[];
+}
+
+/** The person's shift, station, apparatus and seat as they were on `dateKey` (YYYY-MM-DD). */
+export function personnelOnDate<T extends DatedPersonnelRecord>(person: T, dateKey: string): T {
+  const history = person.assignmentHistory ?? [];
+  const entry = history.find((item) => dateKey < item.endsOn);
+  if (!entry) return person;
+  return {
+    ...person,
+    shift: entry.shift,
+    station: entry.station,
+    apparatusAssignment: entry.apparatusAssignment,
+    seatRole: entry.seatRole,
+  } as T;
+}
+
+/**
+ * Save a shift/station/apparatus/seat change that starts on `effectiveDate`.
+ * Days before that date keep the values the person had then.
+ */
+export function withPersonnelEffectiveDate<T extends DatedPersonnelRecord>(
+  previous: T,
+  next: T,
+  effectiveDate: string,
+): T {
+  const changed =
+    previous.shift !== next.shift ||
+    previous.station !== next.station ||
+    previous.apparatusAssignment !== next.apparatusAssignment ||
+    (previous.seatRole ?? "") !== (next.seatRole ?? "");
+  const history = (previous.assignmentHistory ?? []).filter((item) => item.endsOn < effectiveDate);
+  if (!changed || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) {
+    return { ...next, assignmentHistory: previous.assignmentHistory ?? [] };
+  }
+  const onEffectiveDay = personnelOnDate(previous, effectiveDate);
+  history.push({
+    endsOn: effectiveDate,
+    shift: onEffectiveDay.shift,
+    station: onEffectiveDay.station,
+    apparatusAssignment: onEffectiveDay.apparatusAssignment,
+    seatRole: onEffectiveDay.seatRole ?? "",
+  });
+  return { ...next, assignmentHistory: history };
+}
+
+/**
+ * Default seats for one apparatus: Officer/Lead in seat 1, Operator/Driver in seat 2,
+ * BackStep from seat 3. People with no seat set fill the open seats in list order.
+ */
+export function placePersonnelBySeatRole(
+  people: Array<{ name: string; seatRole?: PersonnelSeatRole }>,
+  slotCount: number,
+): string[] {
+  const seats: string[] = Array.from({ length: Math.max(0, slotCount) }, () => "");
+  const leftover: string[] = [];
+  const placeAt = (index: number, name: string) => {
+    if (index < seats.length && !seats[index]) {
+      seats[index] = name;
+      return true;
+    }
+    return false;
+  };
+  people.forEach((person) => {
+    if (person.seatRole === "officer" && placeAt(0, person.name)) return;
+    if (person.seatRole === "driver" && placeAt(1, person.name)) return;
+    if (person.seatRole === "backstep") {
+      for (let index = 2; index < seats.length; index += 1) {
+        if (placeAt(index, person.name)) return;
+      }
+    }
+    leftover.push(person.name);
+  });
+  leftover.forEach((name) => {
+    const open = seats.findIndex((value) => !value);
+    if (open >= 0) seats[open] = name;
+  });
+  return seats;
 }
 
 export function personnelMatchesShift(
