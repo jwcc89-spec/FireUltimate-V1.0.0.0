@@ -44,17 +44,134 @@ const FACE_SCORES: { score: string; label: string }[] = [
   { score: "10", label: "Hurts Worst" },
 ];
 
-const CATEGORIES: { id: Category; label: string; icon: ReactNode; firstNumber?: string }[] = [
-  { id: "bp", label: "Blood Pressure", icon: <Gauge size={20} />, firstNumber: "eVitals.06" },
-  { id: "pulse", label: "Pulse", icon: <HeartPulse size={20} />, firstNumber: "eVitals.10" },
-  { id: "resp", label: "Respiration", icon: <Wind size={20} />, firstNumber: "eVitals.14" },
-  { id: "spo2", label: "SpO2 / EtCO2 / CO", icon: <Droplets size={20} />, firstNumber: "eVitals.12" },
-  { id: "temp", label: "Temp / Glucose", icon: <Thermometer size={20} />, firstNumber: "custom.tempF" },
-  { id: "scoring", label: "Scoring", icon: <Brain size={20} /> },
-  { id: "ecg", label: "ECG", icon: <Activity size={20} /> },
-  { id: "pain", label: "Pain Scales", icon: <Smile size={20} /> },
-  { id: "stroke", label: "Stroke Scale", icon: <Zap size={20} />, firstNumber: "eVitals.34" },
+/** Classic Wong-Baker style faces (yellow circle, black features), like ESO's Faces scale. */
+function WongBakerFace({ mood }: { mood: 0 | 1 | 2 | 3 | 4 | 5 }) {
+  const mouths = [
+    "M28 58 C36 78 64 78 72 58",
+    "M30 60 C38 72 62 72 70 60",
+    "M32 66 L68 66",
+    "M30 70 C38 60 62 60 70 70",
+    "M28 74 C38 56 62 56 72 74",
+    "M26 78 C38 52 62 52 74 78",
+  ] as const;
+  const brows =
+    mood >= 4
+      ? [
+          <path key="bl" d="M28 34 L42 38" fill="none" stroke="#111" strokeWidth="3.2" strokeLinecap="round" />,
+          <path key="br" d="M72 34 L58 38" fill="none" stroke="#111" strokeWidth="3.2" strokeLinecap="round" />,
+        ]
+      : mood === 3
+        ? [
+            <path key="bl" d="M30 36 L42 38" fill="none" stroke="#111" strokeWidth="2.6" strokeLinecap="round" />,
+            <path key="br" d="M70 36 L58 38" fill="none" stroke="#111" strokeWidth="2.6" strokeLinecap="round" />,
+          ]
+        : null;
+  return (
+    <svg viewBox="0 0 100 100" width="72" height="72" aria-hidden="true" className="ems-wong-face">
+      <circle cx="50" cy="50" r="46" fill="#F5C518" stroke="#1a1a1a" strokeWidth="4" />
+      {brows}
+      <circle cx="35" cy="44" r={mood >= 4 ? 4.2 : 5} fill="#1a1a1a" />
+      <circle cx="65" cy="44" r={mood >= 4 ? 4.2 : 5} fill="#1a1a1a" />
+      {mood === 0 ? <path d="M35 42 Q35 36 39 40" fill="none" stroke="#1a1a1a" strokeWidth="2" strokeLinecap="round" /> : null}
+      {mood === 0 ? <path d="M65 42 Q65 36 61 40" fill="none" stroke="#1a1a1a" strokeWidth="2" strokeLinecap="round" /> : null}
+      <path d={mouths[mood]} fill="none" stroke="#1a1a1a" strokeWidth="4" strokeLinecap="round" />
+      {mood >= 4 ? <path d="M24 52 C22 62 26 70 30 74" fill="none" stroke="#3b82f6" strokeWidth="3.5" strokeLinecap="round" /> : null}
+      {mood === 5 ? <path d="M76 52 C78 62 74 70 70 74" fill="none" stroke="#3b82f6" strokeWidth="3.5" strokeLinecap="round" /> : null}
+      {mood === 5 ? <circle cx="30" cy="78" r="3.2" fill="#3b82f6" /> : null}
+      {mood === 5 ? <circle cx="70" cy="78" r="3.2" fill="#3b82f6" /> : null}
+    </svg>
+  );
+}
+
+const CATEGORIES: { id: Category; label: string; icon: ReactNode; tint: string; firstNumber?: string }[] = [
+  { id: "bp", label: "Blood Pressure", icon: <Gauge size={28} />, tint: "bp", firstNumber: "eVitals.06" },
+  { id: "pulse", label: "Pulse", icon: <HeartPulse size={28} />, tint: "pulse", firstNumber: "eVitals.10" },
+  { id: "resp", label: "Respiration", icon: <Wind size={28} />, tint: "resp", firstNumber: "eVitals.14" },
+  { id: "spo2", label: "SpO2 / EtCO2 / CO", icon: <Droplets size={28} />, tint: "spo2", firstNumber: "eVitals.12" },
+  { id: "temp", label: "Temp / Glucose", icon: <Thermometer size={28} />, tint: "temp", firstNumber: "custom.tempF" },
+  { id: "scoring", label: "Scoring", icon: <Brain size={28} />, tint: "scoring" },
+  { id: "ecg", label: "ECG", icon: <Activity size={28} />, tint: "ecg" },
+  { id: "pain", label: "Pain Scales", icon: <Smile size={28} />, tint: "pain" },
+  { id: "stroke", label: "Stroke Scale", icon: <Zap size={28} />, tint: "stroke", firstNumber: "eVitals.34" },
 ];
+
+const AVPU_CHOICES: { value: string; letter: string; label: string; tone: string }[] = [
+  { value: "3326001", letter: "A", label: "Alert", tone: "alert" },
+  { value: "3326003", letter: "V", label: "Verbal", tone: "verbal" },
+  { value: "3326005", letter: "P", label: "Painful", tone: "painful" },
+  { value: "3326007", letter: "U", label: "Unresponsive", tone: "unresponsive" },
+];
+
+const SIDE_CHOICES = [
+  { value: "Left", label: "Left" },
+  { value: "Right", label: "Right" },
+] as const;
+
+const POSITION_CHOICES: { value: string; label: string; pose: string }[] = [
+  { value: "Standing", label: "Standing", pose: "standing" },
+  { value: "Sitting", label: "Sitting", pose: "sitting" },
+  { value: "Supine", label: "Supine", pose: "supine" },
+  { value: "Prone", label: "Prone", pose: "prone" },
+  { value: "Lateral", label: "Lateral", pose: "lateral" },
+  { value: "Fowler's", label: "Fowler's", pose: "fowler" },
+];
+
+function HandIcon({ side }: { side: "Left" | "Right" }) {
+  return (
+    <svg viewBox="0 0 40 48" width="36" height="42" aria-hidden="true" className={`ems-hand-icon ${side.toLowerCase()}`}>
+      <path
+        d="M20 46c7 0 12-4 12-12V22c0-1.4-1-2.4-2.3-2.4-1 0-1.9.6-2.2 1.5-.3-1.2-1.3-2-2.5-2s-2.2.8-2.5 2c-.3-1.2-1.3-2-2.5-2s-2.2.8-2.5 2c-.3-1.5-1.5-2.6-3-2.6C12.3 18.5 11 20 11 22v4.2c-2.2.6-3.8 2.6-3.8 5V34c0 7 5 12 12.8 12z"
+        fill="currentColor"
+        opacity="0.9"
+      />
+      <circle cx="20" cy="12" r="5.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+function PoseIcon({ pose }: { pose: string }) {
+  const paths: Record<string, string> = {
+    standing: "M20 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10v14m0 0l-7 12M20 30l7 12M13 22h14",
+    sitting: "M18 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10v10h10v4M18 20h8M18 26l-6 10M28 30l4 8",
+    supine: "M8 22a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm5 3h18M11 25l4 6M29 25l-3 6",
+    prone: "M32 22a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm-5 3H9M29 25l-4 6M11 25l3 6",
+    lateral: "M12 10a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 9v8l8 10M12 22h10l6 6",
+    fowler: "M16 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10v8l10 4M16 20h8M16 24l-5 10M26 28l5 8",
+  };
+  return (
+    <svg viewBox="0 0 40 44" width="40" height="44" aria-hidden="true" className="ems-pose-icon">
+      <path d={paths[pose] ?? paths.standing} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function VisualMenu({
+  label,
+  disabled,
+  children,
+  summary,
+}: {
+  label: string;
+  disabled: boolean;
+  summary: ReactNode;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`ems-visual-menu${open ? " open" : ""}`}>
+      <span className="ems-field-label">{label}</span>
+      <button type="button" className="ems-visual-trigger" disabled={disabled} aria-expanded={open} onClick={() => setOpen((next) => !next)}>
+        {summary}
+        <span className="ems-visual-caret" aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="ems-visual-panel" role="listbox" aria-label={label}>
+          {children(() => setOpen(false))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 const num = (row: EmsRow, key: string) => {
   const text = asText(row[key]);
@@ -580,7 +697,7 @@ export function VitalsEditor({
                     aria-label={`Pain ${entry.score}: ${entry.label}`}
                     onClick={() => ctx.patch({ "eVitals.27": pain === entry.score ? "" : entry.score })}
                   >
-                    <span className={`ems-pain-face-icon mood-${index}`} aria-hidden="true" />
+                    <WongBakerFace mood={index as 0 | 1 | 2 | 3 | 4 | 5} />
                     <strong>{entry.score}</strong>
                     <small>{entry.label}</small>
                   </button>
@@ -650,6 +767,9 @@ export function VitalsEditor({
   const allUto = CATEGORIES.every((entry) => uto.includes(entry.id));
   const toggleUto = (category: VitalCategory) =>
     ctx.patch({ [VITALS_UTO_KEY]: uto.includes(category) ? uto.filter((entry) => entry !== category) : [...uto, category], "custom.vitalsUto": "" });
+  const avpuChoice = AVPU_CHOICES.find((entry) => entry.value === asText(row["eVitals.26"]));
+  const sideValue = asText(row["custom.vitalsSide"]);
+  const positionChoice = POSITION_CHOICES.find((entry) => entry.value === asText(row["custom.vitalsPosition"]));
 
   return (
     <div className="ems-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
@@ -659,15 +779,141 @@ export function VitalsEditor({
             type="button"
             className={`ems-toggle-pill${pta ? " on" : ""}`}
             disabled={disabled}
-            title="Taken before this unit's care"
-            onClick={() => ctx.patch({ "eVitals.02": pta ? "9923001" : "9923003" })}
+            title="Prior to Arrival — another unit took these vitals"
+            onClick={() =>
+              ctx.patch(
+                pta
+                  ? { "eVitals.02": "9923001" }
+                  : { "eVitals.02": "9923003", "eVitals.01": "" },
+              )
+            }
           >
             PTA
           </button>
-          <div className="ems-vitals-top-field ems-vitals-time">{field({ key: "eVitals.01", label: "Date / Time" })}</div>
-          <div className="ems-vitals-top-field">{field(F.avpu)}</div>
-          <div className="ems-vitals-top-field">{field(F.side)}</div>
-          <div className="ems-vitals-top-field">{field(F.position)}</div>
+          <div className="ems-vitals-top-field ems-vitals-time">
+            {pta ? (
+              <div className="ems-field">
+                <span className="ems-field-label">Date / Time</span>
+                <p className="ems-pta-time-note">Prior to Arrival — no time needed. Shows just before At Patient on the flowchart.</p>
+              </div>
+            ) : (
+              field({ key: "eVitals.01", label: "Date / Time" })
+            )}
+          </div>
+          <div className="ems-vitals-top-field ems-vitals-visual">
+            <VisualMenu
+              label="AVPU"
+              disabled={disabled}
+              summary={
+                avpuChoice ? (
+                  <span className={`ems-avpu-chip tone-${avpuChoice.tone}`}>
+                    <strong>{avpuChoice.letter}</strong>
+                    {avpuChoice.label}
+                  </span>
+                ) : (
+                  <span className="ems-visual-placeholder">Choose</span>
+                )
+              }
+            >
+              {(close) => (
+                <div className="ems-avpu-grid">
+                  {AVPU_CHOICES.map((entry) => (
+                    <button
+                      key={entry.value}
+                      type="button"
+                      role="option"
+                      aria-selected={asText(row["eVitals.26"]) === entry.value}
+                      className={`ems-avpu-option tone-${entry.tone}${asText(row["eVitals.26"]) === entry.value ? " selected" : ""}`}
+                      disabled={disabled}
+                      onClick={() => {
+                        ctx.patch({ "eVitals.26": asText(row["eVitals.26"]) === entry.value ? "" : entry.value });
+                        close();
+                      }}
+                    >
+                      <strong>{entry.letter}</strong>
+                      <span>{entry.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </VisualMenu>
+          </div>
+          <div className="ems-vitals-top-field ems-vitals-visual">
+            <VisualMenu
+              label="Side"
+              disabled={disabled}
+              summary={
+                sideValue ? (
+                  <span className="ems-side-summary">
+                    <HandIcon side={sideValue === "Right" ? "Right" : "Left"} />
+                    {sideValue}
+                  </span>
+                ) : (
+                  <span className="ems-visual-placeholder">Choose</span>
+                )
+              }
+            >
+              {(close) => (
+                <div className="ems-side-grid">
+                  {SIDE_CHOICES.map((entry) => (
+                    <button
+                      key={entry.value}
+                      type="button"
+                      role="option"
+                      aria-selected={sideValue === entry.value}
+                      className={`ems-side-option${sideValue === entry.value ? " selected" : ""}`}
+                      disabled={disabled}
+                      onClick={() => {
+                        ctx.patch({ "custom.vitalsSide": sideValue === entry.value ? "" : entry.value });
+                        close();
+                      }}
+                    >
+                      <HandIcon side={entry.value} />
+                      {entry.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </VisualMenu>
+          </div>
+          <div className="ems-vitals-top-field ems-vitals-visual">
+            <VisualMenu
+              label="Position"
+              disabled={disabled}
+              summary={
+                positionChoice ? (
+                  <span className="ems-pose-summary">
+                    <PoseIcon pose={positionChoice.pose} />
+                    {positionChoice.value}
+                  </span>
+                ) : (
+                  <span className="ems-visual-placeholder">Choose</span>
+                )
+              }
+            >
+              {(close) => (
+                <div className="ems-pose-grid">
+                  {POSITION_CHOICES.map((entry) => (
+                    <button
+                      key={entry.value}
+                      type="button"
+                      role="option"
+                      aria-selected={asText(row["custom.vitalsPosition"]) === entry.value}
+                      className={`ems-pose-option${asText(row["custom.vitalsPosition"]) === entry.value ? " selected" : ""}`}
+                      disabled={disabled}
+                      onClick={() => {
+                        ctx.patch({ "custom.vitalsPosition": asText(row["custom.vitalsPosition"]) === entry.value ? "" : entry.value });
+                        close();
+                      }}
+                    >
+                      <PoseIcon pose={entry.pose} />
+                      {entry.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </VisualMenu>
+          </div>
           <div className="ems-uto-menu">
             <button
               type="button"
@@ -726,8 +972,16 @@ export function VitalsEditor({
               const summary = isUto ? "UTO" : summaryOf(entry.id, row);
               const done = isUto || vitalCategoryFilled(row, entry.id, root);
               return (
-                <button key={entry.id} type="button" className={`ems-vitals-cat${category === entry.id ? " active" : ""}${summary ? " filled" : ""}`} onClick={() => pick(entry.id)}>
-                  {entry.icon}
+                <button
+                  key={entry.id}
+                  type="button"
+                  data-tint={entry.tint}
+                  className={`ems-vitals-cat${category === entry.id ? " active" : ""}${summary ? " filled" : ""}`}
+                  onClick={() => pick(entry.id)}
+                >
+                  <span className="ems-vitals-cat-icon" aria-hidden="true">
+                    {entry.icon}
+                  </span>
                   <span>
                     {entry.label}
                     {required.has(entry.id) ? <span className={`ems-required${done ? " done" : ""}`} aria-label="required" /> : null}

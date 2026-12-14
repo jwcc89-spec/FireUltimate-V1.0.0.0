@@ -75,6 +75,8 @@ export interface TimelineEvent {
   text: string;
   /** Row id for vitals, medications and procedures, so the timeline can open the entry. */
   rowId?: string;
+  /** Shown instead of the clock, for example "PTA" when another unit took the vitals. */
+  clockLabel?: string;
 }
 
 /** Only the patient-care milestones show on the Flowchart timeline; the full list stays on Incident > Times. */
@@ -131,14 +133,36 @@ function procedureSummary(row: EmsRow): string {
   return [asText(row["custom.procedureName"]), attempts && `${attempts} attempt(s)`, outcome].filter(Boolean).join(", ");
 }
 
-/** Times, vitals, medications and procedures in time order. */
+function shiftStamp(stamp: string, deltaSeconds: number): string {
+  const match = stamp.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})/);
+  if (!match) return stamp;
+  const date = match[1];
+  let total = Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4]) + deltaSeconds;
+  if (total < 0) total = 0;
+  if (total > 86399) total = 86399;
+  const hour = Math.floor(total / 3600);
+  const minute = Math.floor((total % 3600) / 60);
+  const second = total % 60;
+  return `${date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}`;
+}
+
+/** Times, vitals, medications and procedures in time order. PTA vitals sit just before At Patient. */
 export function timelineOf(payload: EmsPayload): TimelineEvent[] {
   const events: TimelineEvent[] = [];
   for (const [key, text] of TIME_EVENTS) {
     if (asText(payload[key])) events.push({ time: asText(payload[key]), kind: "Time", text });
   }
+  const atPatient = asText(payload["eTimes.07"]);
+  const onScene = asText(payload["eTimes.06"]);
   for (const row of rowsOf(payload, VITALS_GROUP)) {
-    events.push({ time: asText(row["eVitals.01"]), kind: "Vitals", text: vitalSummary(row) || "Vital signs", rowId: row.id });
+    const pta = asText(row["eVitals.02"]) === "9923003";
+    const summary = vitalSummary(row) || "Vital signs";
+    if (pta) {
+      const sortTime = atPatient ? shiftStamp(atPatient, -1) : onScene ? shiftStamp(onScene, 1) : "0000-01-01T00:00:01";
+      events.push({ time: sortTime, kind: "Vitals", text: `PTA · ${summary}`, rowId: row.id, clockLabel: "PTA" });
+    } else {
+      events.push({ time: asText(row["eVitals.01"]), kind: "Vitals", text: summary, rowId: row.id });
+    }
   }
   for (const row of rowsOf(payload, MEDICATIONS_GROUP)) {
     events.push({ time: asText(row["eMedications.01"]), kind: "Medication", text: medicationSummary(row), rowId: row.id });
