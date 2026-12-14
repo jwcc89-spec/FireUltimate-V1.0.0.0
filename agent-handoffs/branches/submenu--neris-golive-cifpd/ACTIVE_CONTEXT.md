@@ -1,5 +1,11 @@
 # Active Context Snapshot (submenu/neris-golive-cifpd)
 
+## Tip (2026-12-14 afternoon, America/Chicago)
+- **Crescent production smoke:** passed (operator). Fire Recovery credentials on Admin → Setup/Configuration → Fire Recovery looked empty — restore from vendor Welcome email / Neon Tenant columns / staging if still set; do not paste secrets in chat. Confirm Render has `FIRE_RECOVERY_CREDENTIAL_KEY` and `FIRE_RECOVERY_MODE` (live on prod).
+- **Drift:** `main` merged into this branch (`77cdffe`). Ongoing feature work stays here; next production cut is an intentional staging→main release only.
+- **HIPAA:** BAAs otherwise done; **Render BAA still open** — park hosting alternatives for later (cost).
+- Docs note PR #71 still open for main; this tip is source of truth on staging.
+
 ## Tip (2026-12-14, America/Chicago — production catch-up)
 - **Production (`main`)** includes this branch through frozen tip `a1ce93a` via PR [#68](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/68), plus PR [#69](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/69) (Fire Ultimate HQ public pages). Production migrations applied (operator). Crescent smoke: `https://cifpdil.fireultimate.app`.
 - **This branch** remains the Render staging build. New work still merges here first. `main` may be ahead of this tip (SEO + company-name commits). Before the next release to `main`, merge or rebase so staging does not drop those pages, or re-apply them in the release PR.
