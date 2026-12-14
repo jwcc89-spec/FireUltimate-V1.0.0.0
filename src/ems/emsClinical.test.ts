@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { EmsPayload, EmsRow } from "../api/ems";
-import { missingRequired, missingSignatures, timeWarnings } from "./emsClinical";
+import {
+  isInfantPatient,
+  missingRequired,
+  missingSignatures,
+  missingVitalFields,
+  requiredVitalFields,
+  timeWarnings,
+} from "./emsClinical";
 
 const signed = (preset: string): EmsRow => ({
   id: preset,
@@ -41,14 +48,41 @@ test("signatures: a row with no status does not count", () => {
   assert.ok(missingSignatures({ "eOther.SignatureGroup": [unsigned] }).includes("Primary Provider signature"));
 });
 
-test("required vitals: each set lists its empty boxes, and UTO boxes are skipped", () => {
+test("required vitals: each set lists its empty fields, and UTO boxes are skipped", () => {
   const payload: EmsPayload = {
-    "eVitals.VitalGroup": [{ id: "v1", "eVitals.01": "2026-12-14T13:05:00", "eVitals.06": "120", "eVitals.10": "80", "custom.utoVitals": ["pain"] }],
+    "eVitals.VitalGroup": [
+      {
+        id: "v1",
+        "eVitals.01": "2026-12-14T13:05:00",
+        "eVitals.06": "120",
+        "eVitals.07": "80",
+        "eVitals.08": "3308007",
+        "eVitals.10": "80",
+        "eVitals.13": "3313003",
+        "custom.pulseStrength": "Strong",
+        "eVitals.11": "3311011",
+        "custom.utoVitals": ["pain"],
+      },
+    ],
   };
   const vitals = missingRequired(payload, { requiredVitals: ["bp", "pulse", "resp", "pain"] }).filter((item) => item.groupId === "vitalSets");
   assert.equal(vitals.length, 1);
-  assert.match(vitals[0].label, /^Vitals 13:05: Resp/);
+  assert.match(vitals[0].label, /^Vitals 13:05: Respiration \(/);
   assert.doesNotMatch(vitals[0].label, /Pain|Blood Pressure|Pulse/);
+});
+
+test("required vitals: Palpated BP skips Diastolic; infant needs APGAR", () => {
+  const palpated: EmsRow = { id: "v1", "eVitals.08": "3308009" };
+  assert.deepEqual(
+    requiredVitalFields("bp", palpated).map((field) => field.label),
+    ["Systolic", "Method"],
+  );
+  const cuff: EmsRow = { id: "v1", "eVitals.08": "3308007" };
+  assert.ok(requiredVitalFields("bp", cuff).some((field) => field.key === "eVitals.07"));
+  const infant = { "ePatient.15": "6", "ePatient.16": "2516007" };
+  assert.equal(isInfantPatient(infant), true);
+  assert.ok(missingVitalFields({ id: "v1" }, "scoring", infant).includes("APGAR"));
+  assert.ok(missingVitalFields({ id: "v1" }, "scoring", infant).includes("Pediatric Trauma"));
 });
 
 test("time warnings: a time before the one ahead of it is flagged", () => {

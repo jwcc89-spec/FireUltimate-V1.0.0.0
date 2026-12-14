@@ -4,12 +4,14 @@ import type { EmsRow } from "../../api/ems";
 import { VITALS_GROUP, asList, asText, fieldOptions, optionLabel, type EmsFieldDef } from "../../ems/emsForm";
 import {
   DEFAULT_REQUIRED_VITALS,
-  VITAL_CATEGORY_KEYS,
   VITALS_UTO_KEY,
   cincinnatiResult,
   gcsTotal,
   hasValue,
+  isInfantPatient,
+  isPediatricPatient,
   raceScore,
+  requiredVitalFields,
   strokeText,
   utoVitals,
   vitalCategoryFilled,
@@ -22,6 +24,25 @@ import { rowContext } from "./emsRows";
 type Category = VitalCategory;
 const CPSS = "3330001";
 const RACE = "3330021";
+const PAIN_NUMERIC = "3328003";
+const PAIN_FACES = "3328007";
+const PAIN_FLACC = "3328001";
+const FLACC_ITEMS: { key: string; label: string; choices: [string, string, string] }[] = [
+  { key: "custom.flaccFace", label: "Face", choices: ["No particular expression or smile", "Occasional grimace or frown", "Frequent to constant frown, clenched jaw, quivering chin"] },
+  { key: "custom.flaccLegs", label: "Legs", choices: ["Normal position or relaxed", "Uneasy, restless, tense", "Kicking, or legs drawn up"] },
+  { key: "custom.flaccActivity", label: "Activity", choices: ["Lying quietly, normal position, moves easily", "Squirming, shifting back and forth, tense", "Arched, rigid, or jerking"] },
+  { key: "custom.flaccCry", label: "Cry", choices: ["No cry (awake or asleep)", "Moans or whimpers, occasional complaint", "Crying steadily, screams or sobs, frequent complaints"] },
+  { key: "custom.flaccConsolability", label: "Consolability", choices: ["Content, relaxed", "Reassured by occasional touching, hugging, or being talked to; distractable", "Difficult to console or comfort"] },
+];
+
+const FACE_SCORES: { score: string; label: string }[] = [
+  { score: "0", label: "No Hurt" },
+  { score: "2", label: "Hurts Little Bit" },
+  { score: "4", label: "Hurts Little More" },
+  { score: "6", label: "Hurts Even More" },
+  { score: "8", label: "Hurts Whole Lot" },
+  { score: "10", label: "Hurts Worst" },
+];
 
 const CATEGORIES: { id: Category; label: string; icon: ReactNode; firstNumber?: string }[] = [
   { id: "bp", label: "Blood Pressure", icon: <Gauge size={20} />, firstNumber: "eVitals.06" },
@@ -89,12 +110,16 @@ function sumOf(row: EmsRow, keys: string[]): string {
   return values.every(Boolean) ? String(values.reduce((total, value) => total + Number(value), 0)) : "";
 }
 
-const deriveVitals = (row: EmsRow): Partial<EmsRow> => ({
-  "eVitals.23": gcsTotal(row),
-  "eVitals.33": revisedTrauma(row),
-  "eVitals.32": sumOf(row, APGAR_ITEMS.map((item) => item.key)),
-  "custom.ptsTotal": sumOf(row, PTS_ITEMS.map((item) => item.key)),
-});
+const deriveVitals = (row: EmsRow): Partial<EmsRow> => {
+  const flacc = asText(row["eVitals.28"]) === PAIN_FLACC ? sumOf(row, FLACC_ITEMS.map((item) => item.key)) : undefined;
+  return {
+    "eVitals.23": gcsTotal(row),
+    "eVitals.33": revisedTrauma(row),
+    "eVitals.32": sumOf(row, APGAR_ITEMS.map((item) => item.key)),
+    "custom.ptsTotal": sumOf(row, PTS_ITEMS.map((item) => item.key)),
+    ...(flacc !== undefined ? { "eVitals.27": flacc } : {}),
+  };
+};
 
 const scored = (key: string) => fieldOptions({ key }).map((option) => (/^\d$/.test(option.value) ? { ...option, label: `${option.value} – ${option.label}` } : option));
 const choice = (labels: string[]) => labels.map((label) => ({ value: label, label }));
@@ -178,7 +203,7 @@ function PointButtons({ item, row, ctx, points }: { item: { key: string; label: 
             disabled={ctx.disabled}
             onClick={() => ctx.patch({ [item.key]: value === points[index] ? "" : points[index] })}
           >
-            {label} ({points[index]})
+            {points[index]} – {label}
           </button>
         ))}
       </div>
@@ -263,18 +288,24 @@ export function VitalsEditor({
     if (first) setActive(first);
   };
 
-  const field = (def: EmsFieldDef) => <EmsField key={def.key} field={def} context={ctx} />;
-  const categoryRequiredDone = uto.includes(category) || vitalCategoryFilled(row, category);
-  const requiredDot = (key: string) => {
-    if (!required.has(category) || !VITAL_CATEGORY_KEYS[category].includes(key)) return null;
-    const done = uto.includes(category) || hasValue(row, key) || categoryRequiredDone;
-    return <span className={`ems-required${done ? " done" : ""}`} aria-label="required" />;
+  const requiredKeys = new Set(required.has(category) ? requiredVitalFields(category, row, root).map((field) => field.key) : []);
+  const fieldFilled = (key: string) => {
+    if (key === "eVitals.18") return hasValue(row, "eVitals.18") || hasValue(row, "custom.glucoseFlag");
+    if (key === "custom.ptsTotal") return hasValue(row, "custom.ptsTotal");
+    if (key === "eVitals.32") return hasValue(row, "eVitals.32");
+    return hasValue(row, key);
   };
-  const categoryRequiredLabel = (label: string) =>
-    required.has(category) ? (
+  const field = (def: EmsFieldDef) => <EmsField key={def.key} field={def} context={ctx} agencyRequired={requiredKeys.has(def.key)} />;
+  const categoryRequiredDone = uto.includes(category) || vitalCategoryFilled(row, category, root);
+  const requiredDot = (key: string) => {
+    if (!requiredKeys.has(key)) return null;
+    return <span className={`ems-required${uto.includes(category) || fieldFilled(key) ? " done" : ""}`} aria-label="required" />;
+  };
+  const categoryRequiredLabel = (label: string, key?: string) =>
+    required.has(category) && (!key || requiredKeys.has(key)) ? (
       <p className="ems-field-label">
         {label}
-        <span className={`ems-required${categoryRequiredDone ? " done" : ""}`} aria-label="required" />
+        <span className={`ems-required${(key ? fieldFilled(key) || uto.includes(category) : categoryRequiredDone) ? " done" : ""}`} aria-label="required" />
       </p>
     ) : null;
   const number = (key: string, label: string, unit = "") => (
@@ -360,7 +391,10 @@ export function VitalsEditor({
         <div className="ems-num-grid">
           {number("eVitals.12", "SpO2", "%")}
           <div className="ems-field">
-            <span className="ems-field-label">On</span>
+            <span className="ems-field-label">
+              On
+              {requiredDot("custom.spo2Source")}
+            </span>
             {toggle("custom.spo2Source", ["Oxygen", "Room Air"])}
           </div>
           {number("eVitals.16", "EtCO2", "mmHg")}
@@ -388,7 +422,7 @@ export function VitalsEditor({
     ),
     scoring: (
       <>
-        <div className="ems-score-tabs" role="tablist">
+            <div className="ems-score-tabs" role="tablist">
           {(
             [
               ["gcs", "Glasgow Coma"],
@@ -396,11 +430,27 @@ export function VitalsEditor({
               ["pts", "Pediatric Trauma"],
               ["apgar", "APGAR"],
             ] as const
-          ).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={scoreTab === id} className={scoreTab === id ? "active" : ""} onClick={() => setScoreTab(id)}>
-              {label}
-            </button>
-          ))}
+          ).map(([id, label]) => {
+            const tabRequired =
+              required.has("scoring") &&
+              ((id === "gcs" && (requiredKeys.has("eVitals.19") || requiredKeys.has("eVitals.20") || requiredKeys.has("eVitals.21"))) ||
+                (id === "pts" && requiredKeys.has("custom.ptsTotal")) ||
+                (id === "apgar" && requiredKeys.has("eVitals.32")));
+            const tabDone =
+              id === "gcs"
+                ? ["eVitals.19", "eVitals.20", "eVitals.21"].every((key) => hasValue(row, key))
+                : id === "pts"
+                  ? hasValue(row, "custom.ptsTotal")
+                  : id === "apgar"
+                    ? hasValue(row, "eVitals.32")
+                    : true;
+            return (
+              <button key={id} type="button" role="tab" aria-selected={scoreTab === id} className={scoreTab === id ? "active" : ""} onClick={() => setScoreTab(id)}>
+                {label}
+                {tabRequired ? <span className={`ems-required${uto.includes("scoring") || tabDone ? " done" : ""}`} aria-label="required" /> : null}
+              </button>
+            );
+          })}
         </div>
         {scoreTab === "gcs" ? (
           <div className="ems-score-layout">
@@ -433,6 +483,8 @@ export function VitalsEditor({
         {scoreTab === "pts" ? (
           <div className="ems-score-layout">
             <div className="ems-ehr-fields">
+              {categoryRequiredLabel("Pediatric Trauma", "custom.ptsTotal")}
+              {!isPediatricPatient(root) ? <p className="field-hint">Pediatric Trauma is required when the patient is under 15 years.</p> : null}
               {PTS_ITEMS.map((item) => (
                 <PointButtons key={item.key} item={item} row={row} ctx={ctx} points={PTS_POINTS} />
               ))}
@@ -445,6 +497,8 @@ export function VitalsEditor({
         {scoreTab === "apgar" ? (
           <div className="ems-score-layout">
             <div className="ems-ehr-fields">
+              {categoryRequiredLabel("APGAR", "eVitals.32")}
+              {!isInfantPatient(root) ? <p className="field-hint">APGAR is required when the patient is under 1 year.</p> : null}
               {APGAR_ITEMS.map((item) => (
                 <PointButtons key={item.key} item={item} row={row} ctx={ctx} points={["0", "1", "2"]} />
               ))}
@@ -468,34 +522,104 @@ export function VitalsEditor({
     ),
     pain: (
       <>
-        {field(F.painType)}
-        <div className="ems-score-layout">
-          <div className="ems-pain-scale">
-            {categoryRequiredLabel("Pain score")}
-            <div className="ems-pain-bars" role="group" aria-label="Pain score 0 to 10">
-              {Array.from({ length: 11 }, (_, score) => (
-                <button
-                  key={score}
-                  type="button"
-                  className={`ems-pain-bar${pain === String(score) ? " selected" : ""}`}
-                  style={{ height: `${24 + score * 9}px`, background: `hsl(${120 - score * 12}, 65%, 46%)` }}
-                  disabled={disabled}
-                  aria-label={`Pain ${score}`}
-                  onClick={() => ctx.patch({ "eVitals.27": pain === String(score) ? "" : String(score) })}
-                >
-                  {score}
-                </button>
-              ))}
-            </div>
-            <div className="ems-pain-ends">
-              <span>No Pain</span>
-              <span>Worst Pain</span>
-            </div>
-          </div>
-          <div className="ems-score-side">
-            <ScoreCircle label="Pain" value={pain} />
+        <div className="ems-field">
+          <span className="ems-field-label">
+            Type
+            {requiredDot("eVitals.28")}
+          </span>
+          <div className="neris-single-choice-row">
+            {(
+              [
+                [PAIN_NUMERIC, "Numeric"],
+                [PAIN_FACES, "Faces"],
+                [PAIN_FLACC, "FLACC"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`neris-single-choice-button${asText(row["eVitals.28"]) === value ? " selected" : ""}`}
+                disabled={disabled}
+                onClick={() => {
+                  const clearFlacc = Object.fromEntries(FLACC_ITEMS.map((item) => [item.key, ""]));
+                  ctx.patch({
+                    "eVitals.28": asText(row["eVitals.28"]) === value ? "" : value,
+                    "eVitals.27": "",
+                    ...clearFlacc,
+                  });
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
+        {asText(row["eVitals.28"]) === PAIN_FLACC ? (
+          <div className="ems-score-layout">
+            <div className="ems-ehr-fields">
+              {categoryRequiredLabel("Pain score", "eVitals.27")}
+              {FLACC_ITEMS.map((item) => (
+                <PointButtons key={item.key} item={item} row={row} ctx={ctx} points={["0", "1", "2"]} />
+              ))}
+            </div>
+            <div className="ems-score-side">
+              <ScoreCircle label="FLACC" value={pain} />
+            </div>
+          </div>
+        ) : asText(row["eVitals.28"]) === PAIN_FACES ? (
+          <div className="ems-score-layout">
+            <div className="ems-pain-scale">
+              {categoryRequiredLabel("Pain score", "eVitals.27")}
+              <div className="ems-pain-faces" role="group" aria-label="Wong-Baker faces pain score">
+                {FACE_SCORES.map((entry, index) => (
+                  <button
+                    key={entry.score}
+                    type="button"
+                    className={`ems-pain-face${pain === entry.score ? " selected" : ""}`}
+                    disabled={disabled}
+                    aria-label={`Pain ${entry.score}: ${entry.label}`}
+                    onClick={() => ctx.patch({ "eVitals.27": pain === entry.score ? "" : entry.score })}
+                  >
+                    <span className={`ems-pain-face-icon mood-${index}`} aria-hidden="true" />
+                    <strong>{entry.score}</strong>
+                    <small>{entry.label}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="ems-score-side">
+              <ScoreCircle label="Pain" value={pain} />
+            </div>
+          </div>
+        ) : (
+          <div className="ems-score-layout">
+            <div className="ems-pain-scale">
+              {categoryRequiredLabel("Pain score", "eVitals.27")}
+              <div className="ems-pain-bars" role="group" aria-label="Pain score 0 to 10">
+                {Array.from({ length: 11 }, (_, score) => (
+                  <button
+                    key={score}
+                    type="button"
+                    className={`ems-pain-bar${pain === String(score) ? " selected" : ""}`}
+                    style={{ height: `${24 + score * 9}px`, background: `hsl(${120 - score * 12}, 65%, 46%)` }}
+                    disabled={disabled}
+                    aria-label={`Pain ${score}`}
+                    onClick={() => ctx.patch({ "eVitals.27": pain === String(score) ? "" : String(score) })}
+                  >
+                    {score}
+                  </button>
+                ))}
+              </div>
+              <div className="ems-pain-ends">
+                <span>No Pain</span>
+                <span>Worst Pain</span>
+              </div>
+            </div>
+            <div className="ems-score-side">
+              <ScoreCircle label="Pain" value={pain} />
+            </div>
+          </div>
+        )}
       </>
     ),
     stroke:
@@ -600,7 +724,7 @@ export function VitalsEditor({
             {CATEGORIES.map((entry) => {
               const isUto = uto.includes(entry.id);
               const summary = isUto ? "UTO" : summaryOf(entry.id, row);
-              const done = isUto || vitalCategoryFilled(row, entry.id);
+              const done = isUto || vitalCategoryFilled(row, entry.id, root);
               return (
                 <button key={entry.id} type="button" className={`ems-vitals-cat${category === entry.id ? " active" : ""}${summary ? " filled" : ""}`} onClick={() => pick(entry.id)}>
                   {entry.icon}
