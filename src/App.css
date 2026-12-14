@@ -13148,11 +13148,24 @@ body.neris-ehr-open .page-content {
 }
 
 .ems-vitals-top-field {
-  width: 150px;
+  width: 128px;
 }
 
 .ems-vitals-time {
-  width: 290px;
+  width: 250px;
+}
+
+.ems-vitals-top .ems-vitals-time .ems-time-row {
+  gap: 0.35rem;
+}
+
+.ems-vitals-top .ems-vitals-time .ems-time-row input[type="text"] {
+  width: 88px;
+}
+
+.ems-vitals-top .ems-vitals-time .ems-time-row input[type="date"] {
+  width: 9.2rem;
+  max-width: 9.2rem;
 }
 
 .ems-vitals-top .ems-ok-button {
@@ -15210,7 +15223,13 @@ body.neris-ehr-open .page-content {
 .ems-vitals-cat.active .ems-vitals-cat-icon { background: rgba(255, 255, 255, 0.22); color: #fff; }
 
 /* AVPU / Side / Position visual pickers */
-.ems-vitals-visual { width: 150px; position: relative; }
+.ems-vitals-visual { width: 118px; position: relative; }
+.ems-vitals-visual .ems-visual-trigger { min-height: 40px; padding: 0.2rem 0.35rem; font-size: 0.8rem; }
+.ems-vitals-visual .ems-avpu-chip,
+.ems-vitals-visual .ems-side-summary,
+.ems-vitals-visual .ems-pose-summary { font-size: 0.75rem; gap: 0.25rem; }
+.ems-vitals-visual .ems-side-summary .ems-hand-icon,
+.ems-vitals-visual .ems-pose-summary .ems-pose-icon { width: 18px; height: 22px; }
 .ems-visual-menu { display: grid; gap: 0.25rem; }
 .ems-visual-trigger {
   display: flex;

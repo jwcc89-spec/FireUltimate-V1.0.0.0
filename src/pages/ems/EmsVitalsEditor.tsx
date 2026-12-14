@@ -629,7 +629,6 @@ export function VitalsEditor({
     ),
     ecg: (
       <>
-        {categoryRequiredLabel("ECG")}
         {field(F.ecgType)}
         {field(F.ecgRhythm)}
         {field(F.ecgMethod)}
