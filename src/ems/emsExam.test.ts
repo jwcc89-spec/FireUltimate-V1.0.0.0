@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ASSESSMENT_GROUP, migrateFlatRows } from "./emsForm";
 import { timelineOf } from "./emsClinical";
-import { EXAM_AREAS, areaState, assessmentSummary, newAssessment, normalCode, ongoingAssessment, quickAxPatch, regionText } from "./emsExam";
+import { EXAM_AREAS, areaState, assessmentSummary, entryIsFilled, newAssessment, normalCode, ongoingAssessment, quickAxPatch, regionEntries, regionText, setRegionEntries } from "./emsExam";
 import type { EmsPayload } from "../api/ems";
 
 const area = (id: string) => EXAM_AREAS.find((entry) => entry.id === id)!;
@@ -54,4 +54,15 @@ test("each assessment shows on the timeline at its time", () => {
   });
   assert.deepEqual(events.map((event) => `${event.time.slice(11, 16)}:${event.kind}`), ["09:50:Time", "10:00:Assessment"]);
   assert.match(events[1].text, /^Assessment 1: Skin: Normal$/);
+});
+
+test("Add Location drafts stay visible until a location or finding is picked", () => {
+  const region = EXAM_AREAS.find((area) => area.id === "abdomen")!.regions[0];
+  const draft = { id: "d1", location: "", findings: [] as string[] };
+  const row = { id: "a1", "eExam.03": "2026-12-14T10:00:00", ...setRegionEntries(region, [draft]) } as EmsPayload;
+  assert.equal(regionEntries(row, region).length, 1);
+  assert.equal(entryIsFilled(regionEntries(row, region)[0]), false);
+  assert.equal(areaState(row, EXAM_AREAS.find((area) => area.id === "abdomen")!), "notAssessed");
+  const withLoc = { ...row, ...setRegionEntries(region, [{ id: "d1", location: "3510001", findings: [] }]) } as EmsPayload;
+  assert.equal(entryIsFilled(regionEntries(withLoc, region)[0]), true);
 });

@@ -12909,9 +12909,9 @@ body.neris-ehr-open .page-content {
 }
 
 .ems-ax-entry-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 0.4rem;
 }
 

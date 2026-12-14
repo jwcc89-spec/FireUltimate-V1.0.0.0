@@ -151,13 +151,17 @@ export function regionEntries(row: EmsPayload, region: ExamRegionDef): ExamEntry
     const findings = asList(row[region.key]);
     return findings.length ? [{ id: region.id, location: "", findings }] : [];
   }
-  return nestedRows(row[region.group])
-    .map((entry, index) => ({
-      id: asText(entry.id as EmsValue) || `${region.id}${index}`,
-      location: asText(entry[region.locationKey as string]),
-      findings: asList(entry[region.key]),
-    }))
-    .filter((entry) => entry.location || entry.findings.length > 0);
+  // Keep empty draft rows (Add Location) so the crew can pick a location and findings.
+  return nestedRows(row[region.group]).map((entry, index) => ({
+    id: asText(entry.id as EmsValue) || `${region.id}${index}`,
+    location: asText(entry[region.locationKey as string]),
+    findings: asList(entry[region.key]),
+  }));
+}
+
+/** True when the entry has a location or findings (not a blank Add Location draft). */
+export function entryIsFilled(entry: ExamEntry): boolean {
+  return Boolean(entry.location) || entry.findings.length > 0;
 }
 
 /** The row changes that store `entries` for a region. Empty entries remove the region (Not Assessed). */
@@ -174,7 +178,7 @@ export function setRegionEntries(region: ExamRegionDef, entries: ExamEntry[]): E
 
 export function regionIsNormal(row: EmsPayload, region: ExamRegionDef): boolean {
   const normal = normalCode(region.key);
-  const entries = regionEntries(row, region);
+  const entries = regionEntries(row, region).filter(entryIsFilled);
   return Boolean(normal) && entries.length > 0 && entries.every((entry) => entry.findings.length === 1 && entry.findings[0] === normal);
 }
 
@@ -182,7 +186,7 @@ export type AreaState = "notAssessed" | "normal" | "findings";
 
 /** Normal when every row of the area is the normal answer, Not Assessed when none was touched, otherwise findings. */
 export function areaState(row: EmsPayload, area: ExamAreaDef): AreaState {
-  const touched = area.regions.filter((region) => regionEntries(row, region).length > 0);
+  const touched = area.regions.filter((region) => regionEntries(row, region).some(entryIsFilled));
   if (touched.length === 0) return "notAssessed";
   return touched.length === area.regions.length && touched.every((region) => regionIsNormal(row, region)) ? "normal" : "findings";
 }
@@ -226,7 +230,7 @@ export function ongoingAssessment(last: EmsPayload, time: string): EmsRow {
 
 /** Findings text for one region: "Not Assessed", "Normal", or "Left: Wheezing; Right: Normal". */
 export function regionText(row: EmsPayload, region: ExamRegionDef): string {
-  const entries = regionEntries(row, region);
+  const entries = regionEntries(row, region).filter(entryIsFilled);
   if (entries.length === 0) return "Not Assessed";
   return entries
     .map((entry) => {
@@ -239,7 +243,7 @@ export function regionText(row: EmsPayload, region: ExamRegionDef): string {
 
 /** Assessed regions of one assessment, for the timeline, narrative and printout: "Skin: Normal; Lung Sounds: Bilateral: Wheezing". */
 export function assessmentSummary(row: EmsPayload): string {
-  return ALL_EXAM_REGIONS.filter((region) => regionEntries(row, region).length > 0)
+  return ALL_EXAM_REGIONS.filter((region) => regionEntries(row, region).some(entryIsFilled))
     .map((region) => `${region.label}: ${regionText(row, region)}`)
     .join("; ");
 }
