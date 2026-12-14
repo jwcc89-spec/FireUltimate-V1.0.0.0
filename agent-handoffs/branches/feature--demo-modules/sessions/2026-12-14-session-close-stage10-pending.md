@@ -1,7 +1,7 @@
 # 2026-12-14 — Session close (Stage 10 pending click check)
 
 ## State
-- Stage 10 merged to `staging/staging-checks` at `5faf114` (merge commit `a805942` + handoff).
+- Stage 10 merged to `staging/staging-checks` at `f3c7fb6` (merge commit `a805942` + handoff).
 - Operator still needs Stage 10 click checks on kankakee staging.
 - Confirm migration `20261211180000_add_conversations` is applied on the staging DB before Messaging routes work.
 
