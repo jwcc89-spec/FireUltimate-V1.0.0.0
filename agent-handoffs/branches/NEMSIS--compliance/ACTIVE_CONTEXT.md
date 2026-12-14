@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-14 (America/Chicago). Batch A click-checked. 11.6 built and on staging (awaiting click test). Next is **11.8** Lock.
+Updated: 2026-12-14 (America/Chicago). Batch A click-checked. 11.6 built; UI redesigned ESO-style (list + area popup + findings drawer). Awaiting click test. Next is **11.8** Lock.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging branch `staging/staging-checks` (Render auto-deploys; operator tests only there: `https://ciems.staging.fireultimate.app` or cifpdil).
