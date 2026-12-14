@@ -142,8 +142,7 @@ export type EmsCustomPanel =
   | "missing"
   | "nemsis"
   | "status"
-  | "comments"
-  | "print";
+  | "comments";
 
 export interface EmsGroup {
   id: string;
@@ -1379,7 +1378,7 @@ export const EMS_SECTIONS: EmsSection[] = [
   {
     id: "review",
     label: "Review",
-    helper: "Check what's missing, send the report for review, and print.",
+    helper: "Check what's missing and the NEMSIS file, then Lock the chart from the top bar.",
     groups: [
       { id: "missing", label: "Missing Required Fields", icon: "checklist", custom: "missing" },
       { id: "nemsis", label: "NEMSIS File Check", icon: "checklist", custom: "nemsis" },
@@ -1390,7 +1389,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         label: "Report Details",
         icon: "status",
         fields: [
-          { key: "eOther.08", label: "Crew Member Completing This Report", kind: "crew" },
+          { key: "eOther.08", label: "Crew Member Completing This Report", kind: "readonly", hint: "Filled in with whoever clicks Lock. It cannot be changed." },
           { key: "eOther.01", label: "Review Requested" },
         ],
       },
@@ -1411,10 +1410,14 @@ export const EMS_SECTIONS: EmsSection[] = [
           ],
         },
       },
-      { id: "print", label: "Print", icon: "print", custom: "print" },
     ],
   },
 ];
+
+/** Billing answers crews do not know (Primary Method of Payment, CMS Service Level); departments can change the list. */
+export const DEFAULT_ADMIN_ONLY_FIELDS = ["ePayment.01", "ePayment.50"];
+/** Filled by the server when the chart is locked, so they never block Lock. */
+export const LOCK_FILLED_KEYS = ["eOther.08"];
 
 export function nemsisElement(key: string): NemsisElement | undefined {
   return NEMSIS_ELEMENTS[key] ?? XSD_ELEMENTS[key];

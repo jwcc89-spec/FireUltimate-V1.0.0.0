@@ -443,8 +443,10 @@ const SIGNATURE_PLACE = { sectionId: "signatures", sectionLabel: "Signatures", g
 const VITALS_PLACE = { sectionId: "vitals", sectionLabel: "Vitals", groupId: "vitalSets", groupLabel: "Vital Signs" };
 
 /** Illinois-required fields that apply and are still empty, plus required vitals and signatures, in tab order. */
-export function missingRequired(payload: EmsPayload, options: { requiredVitals?: string[] } = {}): MissingItem[] {
+/** `skip`: field keys that never count as missing here (admin-only fields, and fields filled when the chart is locked). */
+export function missingRequired(payload: EmsPayload, options: { requiredVitals?: string[]; skip?: ReadonlySet<string> } = {}): MissingItem[] {
   const missing: MissingItem[] = [];
+  const skip = options.skip ?? new Set<string>();
   const requiredVitals = (options.requiredVitals ?? DEFAULT_REQUIRED_VITALS).filter((entry): entry is VitalCategory => entry in VITAL_CATEGORY_KEYS);
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
@@ -453,7 +455,7 @@ export function missingRequired(payload: EmsPayload, options: { requiredVitals?:
       const rowsKey = group.table === "crew" ? CREW_GROUP : group.requiredRowsKey;
       if (rowsKey && ROW_REQUIREMENTS[rowsKey] && rowsOf(payload, rowsKey).length === 0) missing.push({ ...base, label: ROW_REQUIREMENTS[rowsKey] });
       for (const field of group.fields ?? []) {
-        if (!isStateRequired(field.key) || !fieldApplies(group, field, payload) || hasValue(payload, field.key)) continue;
+        if (skip.has(field.key) || !isStateRequired(field.key) || !fieldApplies(group, field, payload) || hasValue(payload, field.key)) continue;
         missing.push({ ...base, label: fieldLabel(field) });
       }
       if (group.id === "vitalSets") {

@@ -99,6 +99,8 @@ export interface EmsAgencySettings {
   otherAgencies?: { name: string; agencyId: string; serviceType: string }[];
   /** Optional fields the department turned off. Illinois-required fields always show. */
   hiddenFields: string[];
+  /** Fields only people with ems.adminFields see and fill (billing). They do not block Lock. Defaults to ePayment.01 and ePayment.50. */
+  adminOnlyFields?: string[];
   /** Vital boxes every vital set must have (or mark Unable to Obtain): bp, pulse, resp, spo2, temp, scoring, ecg, pain, stroke. */
   requiredVitals?: string[];
   /** Agency demographics (NEMSIS DEM), by section; see src/ems/demModel.ts. */

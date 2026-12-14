@@ -13328,103 +13328,165 @@ body.neris-ehr-open .page-content {
   }
 }
 
-.ems-print-header {
-  display: flex;
-  justify-content: space-between;
+/* EMS print view: ESO-style PCR (boxed sections; footer prints in the page margin) */
+.ems-pcr-header {
+  display: grid;
+  grid-template-columns: 1.2fr 1.4fr 1.2fr;
+  gap: 8pt;
+  align-items: end;
   border-bottom: 2px solid #000000;
-  padding-bottom: 6pt;
-  margin-bottom: 8pt;
+  padding-bottom: 5pt;
+  margin-bottom: 6pt;
 }
 
-.ems-print-header h1 {
-  margin: 0;
+.ems-pcr-header > div:first-child {
+  display: grid;
+}
+
+.ems-pcr-agency {
+  font-size: 13pt;
+}
+
+.ems-pcr-demo {
+  font-size: 8pt;
+  font-weight: 700;
+}
+
+.ems-pcr-patient {
+  display: grid;
+  text-align: center;
+}
+
+.ems-pcr-patient span {
+  font-size: 8pt;
+  text-transform: uppercase;
+}
+
+.ems-pcr-patient strong {
   font-size: 15pt;
 }
 
-.ems-print-header p {
-  margin: 2pt 0 0;
-  font-weight: 700;
-}
-
-.ems-print-header > div:last-child {
+.ems-pcr-header dl {
   display: grid;
-  text-align: right;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1pt 8pt;
+  margin: 0;
 }
 
-.ems-print-section {
-  break-inside: auto;
-  margin-bottom: 8pt;
+.ems-pcr-header dt,
+.ems-pcr-fields dt {
+  font-size: 7pt;
+  text-transform: uppercase;
+  color: #374151;
 }
 
-.ems-print-section h2 {
-  margin: 6pt 0 3pt;
-  padding: 2pt 4pt;
-  background: #e5e7eb;
-  font-size: 11.5pt;
+.ems-pcr-header dd,
+.ems-pcr-fields dd {
+  margin: 0;
+  font-weight: 600;
 }
 
-.ems-print-group {
+.ems-pcr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 6pt;
+}
+
+.ems-pcr-box {
+  border: 1px solid #000000;
+  margin-bottom: 6pt;
   break-inside: avoid;
 }
 
-.ems-print-group h3 {
-  margin: 4pt 0 2pt;
-  font-size: 10pt;
+.ems-pcr-box h2 {
+  margin: 0;
+  padding: 1.5pt 5pt;
+  background: #d1d5db;
+  border-bottom: 1px solid #000000;
+  font-size: 9.5pt;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
-.ems-print-group dl {
+.ems-pcr-box-body {
+  padding: 3pt 5pt;
+}
+
+.ems-pcr-fields {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2pt 8pt;
+  margin: 0;
+}
+
+.ems-pcr-box.half .ems-pcr-fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1pt 12pt;
+}
+
+.ems-pcr-empty {
   margin: 0;
+  font-style: italic;
+  color: #4b5563;
 }
 
-.ems-print-group dl div {
-  display: grid;
-  grid-template-columns: 40% 60%;
-}
-
-.ems-print-group dt {
-  font-weight: 700;
-}
-
-.ems-print-group dd {
-  margin: 0;
-}
-
-.ems-print-table {
+.ems-pcr-table {
   width: 100%;
   border-collapse: collapse;
-  margin: 4pt 0;
+  margin: 3pt 0;
+  font-size: 9pt;
 }
 
-.ems-print-table th,
-.ems-print-table td {
+.ems-pcr-table th,
+.ems-pcr-table td {
   border: 1px solid #9ca3af;
-  padding: 2pt 4pt;
+  padding: 1.5pt 3pt;
   text-align: left;
+  vertical-align: top;
 }
 
-.ems-print-narrative {
+.ems-pcr-table th {
+  background: #f3f4f6;
+  font-size: 7.5pt;
+  text-transform: uppercase;
+}
+
+.ems-pcr-assessment {
+  break-inside: avoid;
+  margin-bottom: 4pt;
+}
+
+.ems-pcr-assessment h3 {
+  margin: 2pt 0;
+  font-size: 9.5pt;
+}
+
+.ems-pcr-narrative {
   white-space: pre-wrap;
-  border: 1px solid #9ca3af;
-  padding: 4pt;
 }
 
-.ems-print-signatures {
+.ems-pcr-signature-page {
+  break-before: page;
+}
+
+.ems-pcr-signatures {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8pt;
+  gap: 10pt;
 }
 
-.ems-print-signatures img {
+.ems-pcr-signatures > div {
+  display: grid;
+  gap: 1pt;
+}
+
+.ems-pcr-signatures img {
   max-width: 100%;
   height: 60pt;
   object-fit: contain;
   border-bottom: 1px solid #000000;
 }
 
-.ems-print-unsigned {
+.ems-pcr-unsigned {
   height: 60pt;
   display: flex;
   align-items: flex-end;
@@ -13432,9 +13494,297 @@ body.neris-ehr-open .page-content {
   font-style: italic;
 }
 
-.ems-print-footer {
-  margin-top: 10pt;
-  font-size: 8pt;
+.ems-pcr-footer {
+  margin-top: 8pt;
+  font-size: 7.5pt;
+  color: #374151;
+}
+
+/* EMS chart: Lock button (grey open padlock; blue closed padlock once locked) */
+.ems-lock-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #e2e8f0;
+  color: #334155;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.ems-lock-button:hover:not(:disabled) {
+  background: #cbd5e1;
+}
+
+.ems-lock-button.locked {
+  border-color: #1d4ed8;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.ems-lock-button.locked:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.ems-lock-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.ems-ehr-alert.ems-ehr-locked {
+  justify-content: flex-start;
+  gap: 0.4rem;
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+/* EMS Settings: Admin only next to each field */
+.ems-hidden-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ems-hidden-group label.ems-admin-only-toggle {
+  flex: none;
+  font-size: 0.75rem;
+  color: #1e3a8a;
+}
+
+/* EMS Assessments: comments line on the card, Anatomical body picture */
+.ems-ax-card-comments {
+  margin: 0.4rem 0 0;
+  white-space: pre-wrap;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.ems-anat-modal {
+  width: min(1180px, 100%);
+  max-height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #ffffff;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+}
+
+.ems-anat-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 260px;
+  min-height: 0;
+}
+
+.ems-anat-injuries {
+  margin: 0;
+  padding: 0.4rem;
+  list-style: none;
+  overflow-y: auto;
+  border-right: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.ems-anat-injury {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.ems-anat-injury:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.ems-anat-injury.selected {
+  border-color: #2563eb;
+  background: #dbeafe;
+  font-weight: 700;
+}
+
+.ems-anat-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.ems-anat-count {
+  margin-left: auto;
+  min-width: 1.3rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #1e293b;
+  color: #ffffff;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.ems-anat-stage {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+  padding: 0.6rem;
+}
+
+.ems-anat-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.ems-anat-hint {
+  margin: 0.35rem 0;
+}
+
+.ems-anat-canvas {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.ems-anat-svg {
+  height: 62vh;
+  max-height: 560px;
+}
+
+.ems-anat-canvas.zoomed .ems-anat-svg {
+  height: 110vh;
+  max-height: none;
+}
+
+.ems-anat-zone {
+  fill: #e5e7eb;
+  stroke: #64748b;
+  stroke-width: 1;
+  cursor: crosshair;
+}
+
+.ems-anat-zone:hover {
+  fill: #bfdbfe;
+}
+
+.ems-anat-hair {
+  fill: #cbd5e1;
+  pointer-events: none;
+}
+
+.ems-anat-feature {
+  fill: #64748b;
+  pointer-events: none;
+}
+
+.ems-anat-mark {
+  stroke: #ffffff;
+  stroke-width: 1;
+}
+
+.ems-anat-pending {
+  fill: none;
+  stroke: #0f172a;
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+  pointer-events: none;
+}
+
+.ems-anat-orientation {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.3rem;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.ems-anat-side {
+  padding: 0.6rem;
+  border-left: 1px solid #e2e8f0;
+  overflow-y: auto;
+}
+
+.ems-anat-side h3 {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 0.9rem;
+}
+
+.ems-anat-choices {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.8rem;
+  padding: 0.5rem;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  background: #eff6ff;
+}
+
+.ems-anat-choices p {
+  margin: 0;
+}
+
+.ems-anat-choice {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #93c5fd;
+  border-radius: 6px;
+  background: #ffffff;
+  text-align: left;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.ems-anat-choice:hover:not(:disabled) {
+  background: #dbeafe;
+}
+
+.ems-anat-choice:disabled {
+  color: #94a3b8;
+  border-color: #e2e8f0;
+  cursor: not-allowed;
+}
+
+.ems-anat-marks {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.ems-anat-marks li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ems-anat-marks li button {
+  margin-left: auto;
+}
+
+@media (max-width: 900px) {
+  .ems-anat-body {
+    grid-template-columns: 1fr;
+  }
+
+  .ems-anat-injuries {
+    max-height: 160px;
+  }
 }
 
 /* EMS chart: group headers that fold, UTO toggles, tab counts, legend */

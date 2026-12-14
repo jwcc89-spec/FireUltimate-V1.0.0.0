@@ -102,6 +102,7 @@ test("baseline access snapshot matches current role policy with no grants", asyn
       "cad.emails.view",
       "cad.rules",
       "displays.manage",
+      "ems.adminFields",
       "ems.manage",
       "ems.review",
       "ems.write",

@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-14 afternoon (America/Chicago). 11.6 built + ESO UI polish on staging (operator click feedback). **Next: 11.8 Lock.**
+Updated: 2026-12-14 evening (America/Chicago). **Batch B built and on staging, awaiting operator click test.** Next: fix click-test findings, then Batch C (starts with the Stage 12+13 migration).
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://ciems.staging.fireultimate.app` or cifpdil).
@@ -10,12 +10,13 @@ Updated: 2026-12-14 afternoon (America/Chicago). 11.6 built + ESO UI polish on s
 - Plan canvas: repo copy AND live Cursor canvas (`~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx`), then `cmp`. Never force-push. No PR unless asked. No schema/migration/auth without operator OK.
 
 ## Tip
-- Feature tip `d6e1b71`; staging merge includes it (`8f229ce`+ on `staging/staging-checks`). Stages 0–6b.1, 8.1, 9.2 Done. Batch A Done (11.1–11.5, 11.7, 11.11). **11.6 Done** (code + UI polish on staging).
+- See `git log -1` on both branches. Stages 0–6b.1, 8.1, 9.2 Done. Batch A Done (11.1–11.5, 11.7, 11.11). 11.6 Done. **Batch B Done in code** (11.8, 11.9, 11.10, 11.13, 13.1), awaiting click test.
 
 ## Plan and Next
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`.
-- **Next:** Batch B — **11.8** Lock (top bar), then 11.9, 11.10, 11.13, 13.1. Wait for operator "go".
-- 11.6: `eExam.AssessmentGroup` rows; `src/ems/emsExam.ts` + `EmsAssessments.tsx` (ESO list, area popup, findings drawer, Quick Ax). Length-Based Tape (`eExam.02`) once per chart. Operator UI feedback applied (row click, Not Assessed findings, Add Location for Abdomen/Back, Flowchart bar size/color).
+- **Next:** operator click-tests Batch B; fix findings. Then Batch C, starting with 13.2 (migration). Wait for operator "go".
+- Batch B map: lock/visibility/admin-only rules in `server/modules/ems.mjs` (`viewerFor`, `canOpenReport`, `openableReport`, `checkReport`, PATCH); permission `ems.adminFields` in `accessCatalog.mjs`; Lock button + gating in `EmsReportFormPage.tsx`; admin-only toggle in `EmsSettingsPage.tsx` (Fields tab, `adminOnlyFields` in settings JSON, default ePayment.01/.50); print in `src/pages/ems/EmsPrintView.tsx` (footer via `@page` margin boxes); Anatomical in `src/ems/emsAnatomy.ts` + `src/pages/ems/EmsAnatomical.tsx`.
+- Required-field gating for Lock is client-side only (form defs are TS); server enforces zero NEMSIS errors and sets `eOther.08`.
 - Batch C (12–13) after Stage 12+13 migration applied on staging. Operator approved draft 2026-12-14; still: show final SQL → Neon backup → staging first. Draft: `docs/plans/migration-drafts/stage-12-13-custom-fields-and-qm.md`.
 
 ## Hard rules
@@ -30,4 +31,4 @@ Updated: 2026-12-14 afternoon (America/Chicago). 11.6 built + ESO UI polish on s
 - Infant under 1 yr → APGAR; pediatric under 15 yr → Pediatric Trauma (confirm cutoffs if needed).
 - Stage 12/13 migration approved in principle; not applied yet.
 - Software identity Version; BAAs (Render pending); Crescent-Iroquois; NEMSIS vendor accounts.
-- Do not re-do Batch A or 11.6 UI unless operator finds a new bug.
+- Do not re-do Batch A, 11.6 or Batch B unless operator finds a new bug.

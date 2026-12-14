@@ -29,6 +29,8 @@ import {
   House,
   ListOrdered,
   LoaderCircle,
+  Lock,
+  LockOpen,
   MapPin,
   MessageSquare,
   NotebookPen,
@@ -76,7 +78,9 @@ import {
 } from "../../api/ems";
 import {
   asText,
+  DEFAULT_ADMIN_ONLY_FIELDS,
   EMS_SECTIONS,
+  LOCK_FILLED_KEYS,
   fieldApplies,
   fieldLabel,
   isStateRequired,
@@ -105,7 +109,8 @@ import { CincinnatiPanel, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } 
 import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
 import { SepsisPanel, SuppliesPanel } from "./EmsForms";
 import { RowGroupEditor } from "./EmsRowGroups";
-import { CommentsPanel, EmsPrintView, MissingPanel, NemsisCheckPanel, PrintPanel, StatusPanel } from "./EmsReview";
+import { CommentsPanel, MissingPanel, NemsisCheckPanel, StatusPanel } from "./EmsReview";
+import { EmsPrintView } from "./EmsPrintView";
 import { SignaturesPanel } from "./EmsSignatures";
 
 type Icon = ComponentType<LucideProps>;
@@ -178,7 +183,7 @@ const AUTOSAVE_DELAY_MS = 1500;
 type SaveState = "saved" | "pending" | "saving" | "error" | "conflict";
 
 /** Illinois-required fields that apply in a group, and how many have a value. */
-function groupProgress(group: EmsGroup, payload: EmsPayload): { filled: number; total: number } {
+function groupProgress(group: EmsGroup, payload: EmsPayload, skip: ReadonlySet<string>): { filled: number; total: number } {
   if (isUnableToObtain(payload, group)) return { filled: 0, total: 0 };
   let filled = 0;
   let total = 0;
@@ -188,17 +193,17 @@ function groupProgress(group: EmsGroup, payload: EmsPayload): { filled: number; 
     if (rowsOf(payload, rowsKey).length > 0) filled += 1;
   }
   for (const field of group.fields ?? []) {
-    if (!isStateRequired(field.key) || !fieldApplies(group, field, payload)) continue;
+    if (skip.has(field.key) || !isStateRequired(field.key) || !fieldApplies(group, field, payload)) continue;
     total += 1;
     if (hasValue(payload, field.key)) filled += 1;
   }
   return { filled, total };
 }
 
-function sectionProgress(section: EmsSection, payload: EmsPayload): { filled: number; total: number } {
+function sectionProgress(section: EmsSection, payload: EmsPayload, skip: ReadonlySet<string>): { filled: number; total: number } {
   return section.groups.reduce(
     (sum, group) => {
-      const counts = groupProgress(group, payload);
+      const counts = groupProgress(group, payload, skip);
       return { filled: sum.filled + counts.filled, total: sum.total + counts.total };
     },
     { filled: 0, total: 0 },
@@ -215,9 +220,9 @@ function historyLabel(fieldName: string): string {
 
 const groupDomId = (groupId: string) => `ems-group-${groupId}`;
 
-/** Fields the department hid in EMS Settings. Illinois-required fields always show. */
-function shownFields(group: EmsGroup, hidden: Set<string>): EmsFieldDef[] {
-  return (group.fields ?? []).filter((field) => !hidden.has(field.key) || isStateRequired(field.key));
+/** Fields the department hid in EMS Settings (Illinois-required fields always show), minus admin-only fields the reader may not see. */
+function shownFields(group: EmsGroup, hidden: Set<string>, adminHidden: ReadonlySet<string>): EmsFieldDef[] {
+  return (group.fields ?? []).filter((field) => !adminHidden.has(field.key) && (!hidden.has(field.key) || isStateRequired(field.key)));
 }
 
 /** One EHR in a full-screen chart: tabs across the top, the tab's sub-sections pinned on the left, autosave. */
@@ -240,6 +245,8 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const [commentsKey, setCommentsKey] = useState("");
   const [openedGroups, setOpenedGroups] = useState<Set<string>>(() => new Set());
   const [exporting, setExporting] = useState(false);
+  const [locking, setLocking] = useState(false);
+  const [printedAt, setPrintedAt] = useState(() => new Date().toISOString());
 
   const payloadRef = useRef<EmsPayload>({});
   const reportRef = useRef<EmsReportDetail | null>(null);
@@ -294,9 +301,16 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   }, [reportId, loadHistory]);
 
   const locked = report?.status === "Locked";
-  const canEdit = Boolean(report) && !locked && grants?.["ems.write"] !== false;
-  const canDelete = grants?.["ems.review"] === true;
   const canReview = grants?.["ems.review"] === true;
+  const canDelete = canReview;
+  // Locked: only admins (reviewers) edit; people with ems.adminFields may still fill the admin-only fields.
+  const canEdit = Boolean(report) && grants?.["ems.write"] !== false && (!locked || canReview);
+  const canSeeAdminFields = canReview || grants?.["ems.adminFields"] === true;
+  const canEditAdminFields = Boolean(report) && canSeeAdminFields && grants?.["ems.write"] !== false;
+  const canSave = canEdit || canEditAdminFields;
+  const adminOnly = useMemo(() => new Set(settings?.adminOnlyFields ?? DEFAULT_ADMIN_ONLY_FIELDS), [settings]);
+  const adminHidden = useMemo(() => (canSeeAdminFields ? new Set<string>() : adminOnly), [adminOnly, canSeeAdminFields]);
+  const progressSkip = useMemo(() => new Set([...adminHidden, ...LOCK_FILLED_KEYS]), [adminHidden]);
 
   const patch = useCallback((changes: EmsPayload) => {
     const next = { ...payloadRef.current, ...changes };
@@ -338,10 +352,10 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   }, []);
 
   useEffect(() => {
-    if (saveState !== "pending" || !canEdit) return;
+    if (saveState !== "pending" || !canSave) return;
     const timer = window.setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [payload, saveState, canEdit, flush]);
+  }, [payload, saveState, canSave, flush]);
 
   useEffect(() => {
     const unsaved = () => versionRef.current !== savedVersionRef.current && reportRef.current;
@@ -387,7 +401,16 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   }, [section, loading]);
 
   const context: EmsFieldContext = { payload, disabled: !canEdit, lookups, lists, settings, patch };
-  const missing = useMemo(() => missingRequired(payload, { requiredVitals: settings?.requiredVitals }), [payload, settings]);
+  const adminContext: EmsFieldContext = { ...context, disabled: !canEditAdminFields };
+  // Lock needs every required field except admin-only ones and the author (filled in by Lock itself).
+  const lockMissing = useMemo(
+    () => missingRequired(payload, { requiredVitals: settings?.requiredVitals, skip: new Set([...adminOnly, ...LOCK_FILLED_KEYS]) }),
+    [payload, settings, adminOnly],
+  );
+  const missing = useMemo(
+    () => (canSeeAdminFields ? missingRequired(payload, { requiredVitals: settings?.requiredVitals, skip: new Set(LOCK_FILLED_KEYS) }) : lockMissing),
+    [payload, settings, canSeeAdminFields, lockMissing],
+  );
   const warnings = useMemo(() => timeWarnings(payload), [payload]);
 
   // Fields with a starting value (Complaint Type = Chief, Age Units = Years) are saved once so they count as answered.
@@ -434,8 +457,8 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     }
   };
   const progress = useMemo(
-    () => Object.fromEntries(EMS_SECTIONS.map((entry) => [entry.id, sectionProgress(entry, payload)])),
-    [payload],
+    () => Object.fromEntries(EMS_SECTIONS.map((entry) => [entry.id, sectionProgress(entry, payload, progressSkip)])),
+    [payload, progressSkip],
   );
 
   const openSection = (id: string) => {
@@ -469,6 +492,11 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     try {
       const saved = await changeEmsReportStatus(current.id, action, note);
       reportRef.current = saved;
+      // Lock fills in the author (eOther.08) on the server.
+      if (versionRef.current === savedVersionRef.current) {
+        payloadRef.current = migrateFlatRows(saved.payload ?? {});
+        setPayload(payloadRef.current);
+      }
       setReport(saved);
       setCommentsKey(`${saved.updatedAt}-${action}`);
       setError("");
@@ -501,9 +529,32 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
       document.body.classList.remove("printing-ems");
       window.removeEventListener("afterprint", done);
     };
+    setPrintedAt(new Date().toISOString());
     document.body.classList.add("printing-ems");
     window.addEventListener("afterprint", done);
-    window.print();
+    // Let the print view pick up the new "Printed on" time first.
+    window.setTimeout(() => window.print(), 50);
+  };
+
+  const toggleLock = async () => {
+    if (locking) return;
+    if (locked) {
+      if (!canReview || !window.confirm("Unlock this chart? The crew can edit it again until it is locked.")) return;
+      setLocking(true);
+      await changeStatus("unlock", "");
+      setLocking(false);
+      return;
+    }
+    if (lockMissing.length > 0) {
+      setError(`Can't lock yet: ${lockMissing.length} required item${lockMissing.length === 1 ? " is" : "s are"} still empty. They are listed on the Review tab.`);
+      openSection("review");
+      return;
+    }
+    if (!window.confirm("Lock this chart? You will be recorded as the crew member completing it, and only an admin can change or unlock it.")) return;
+    setLocking(true);
+    const ok = await changeStatus("lock", "");
+    setLocking(false);
+    if (!ok) openSection("review");
   };
 
   const close = async () => {
@@ -558,7 +609,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     return (
       <section className="ems-ehr">
         <div className="ems-ehr-missing">
-          <h1>EHR not found</h1>
+          <h1>{error ? "Can't open this EHR" : "EHR not found"}</h1>
           <p>{error || "This EHR does not exist or was deleted."}</p>
           <button type="button" className="secondary-button compact-button" onClick={() => navigate("/reporting/ems")}>
             Back to EMS Reports
@@ -591,19 +642,41 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
           <span className={`neris-status-pill tone tone-${emsStatusTone(report.status)}`}>{report.status}</span>
           <SaveIndicator state={saveState} savedAt={report.updatedAt} onRetry={() => void flush()} />
           <div className="ems-ehr-actions">
-            {canEdit ? (
+            {canEdit && (canReview || !report.incidentId) ? (
               <button type="button" className="secondary-button compact-button" onClick={() => setLinking(true)}>
                 {report.incidentId ? "Change Incident" : "Link Incident"}
               </button>
             ) : null}
-            <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={exporting} onClick={() => void exportXml()}>
-              <FileCode size={14} aria-hidden="true" /> {exporting ? "Building…" : "NEMSIS XML"}
-            </button>
+            {canReview ? (
+              <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={exporting} onClick={() => void exportXml()}>
+                <FileCode size={14} aria-hidden="true" /> {exporting ? "Building…" : "NEMSIS XML"}
+              </button>
+            ) : null}
             {canDelete ? (
               <button type="button" className="secondary-button compact-button" onClick={() => void remove()}>
                 Delete
               </button>
             ) : null}
+            <button
+              type="button"
+              className={`ems-lock-button${locked ? " locked" : ""}`}
+              disabled={locking || (locked ? !canReview : !canEdit)}
+              aria-pressed={locked}
+              title={
+                locked
+                  ? canReview
+                    ? "Locked. Click to unlock."
+                    : `Locked by ${report.lockedBy}. Only an admin can unlock it.`
+                  : "Lock the chart when every required field is filled and the NEMSIS check has no errors."
+              }
+              onClick={() => void toggleLock()}
+            >
+              {locked ? <Lock size={14} aria-hidden="true" /> : <LockOpen size={14} aria-hidden="true" />}
+              {locking ? "Checking…" : locked ? "Locked" : "Lock"}
+            </button>
+            <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={printChart}>
+              <Printer size={14} aria-hidden="true" /> Print Chart
+            </button>
             <button type="button" className="primary-button compact-button" onClick={() => void close()}>
               Close
             </button>
@@ -653,8 +726,13 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         </div>
       ) : null}
       {locked ? (
-        <div className="ems-ehr-alert" role="status">
-          This EHR is locked. A reviewer must unlock it before it can be changed.
+        <div className="ems-ehr-alert ems-ehr-locked" role="status">
+          <Lock size={14} aria-hidden="true" /> Locked {formatTimestamp24(report.lockedAt)} by {report.lockedBy}.{" "}
+          {canReview
+            ? "As an admin you can still edit it, or click Locked to unlock it."
+            : canEditAdminFields
+              ? "Only the admin-only fields (for example billing) can still be filled in."
+              : "Only an admin can change or unlock it."}
         </div>
       ) : null}
       {linking ? (
@@ -670,7 +748,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
             <ul>
               {section.groups.map((group) => {
                 const GroupIcon = GROUP_ICONS[group.icon];
-                const counts = groupProgress(group, payload);
+                const counts = groupProgress(group, payload, progressSkip);
                 const notApplicable = Boolean(group.applies && !group.applies(payload));
                 const done = counts.total > 0 && counts.filled === counts.total;
                 return (
@@ -769,7 +847,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
               const groupApplies = !group.applies || group.applies(payload);
               const folded = isFolded(group);
               const uto = isUnableToObtain(payload, group);
-              const fields = shownFields(group, hidden);
+              const fields = shownFields(group, hidden, adminHidden);
               const title = (
                 <>
                   <GroupIcon size={16} aria-hidden="true" /> {group.label}
@@ -834,7 +912,6 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                       />
                     ) : null}
                     {group.custom === "comments" ? <CommentsPanel reportId={report.id} refreshKey={commentsKey} /> : null}
-                    {group.custom === "print" ? <PrintPanel onPrint={printChart} /> : null}
                     {group.custom === "sepsis" ? <SepsisPanel context={context} /> : null}
                     {group.custom === "supplies" ? <SuppliesPanel context={context} /> : null}
                     {group.table === "crew" ? <CrewTable context={context} /> : null}
@@ -842,9 +919,18 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.rowGroup ? <RowGroupEditor def={group.rowGroup} context={context} /> : null}
                     {fields.length > 0 ? (
                       <div className="ems-ehr-fields">
-                        {fields.map((field) => (
-                          <EmsField key={field.key} field={field} context={context} notApplicable={!fieldApplies(group, field, payload)} />
-                        ))}
+                        {fields.map((field) =>
+                          adminOnly.has(field.key) ? (
+                            <EmsField
+                              key={field.key}
+                              field={{ ...field, hint: [field.hint, "Admin only: crews do not see this field."].filter(Boolean).join(" ") }}
+                              context={adminContext}
+                              notApplicable={!fieldApplies(group, field, payload)}
+                            />
+                          ) : (
+                            <EmsField key={field.key} field={field} context={context} notApplicable={!fieldApplies(group, field, payload)} />
+                          ),
+                        )}
                       </div>
                     ) : null}
                   </div>
@@ -875,7 +961,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         </main>
       </div>
       {section.id === "flowchart" ? <FlowchartBar context={context} /> : null}
-      <EmsPrintView report={report} payload={payload} settings={settings} />
+      <EmsPrintView report={report} payload={payload} settings={settings} printedAt={printedAt} hiddenKeys={adminHidden} />
     </section>
   );
 }

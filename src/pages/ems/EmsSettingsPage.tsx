@@ -14,7 +14,7 @@ import {
   type EmsLists,
 } from "../../api/ems";
 import { getPersonnel, savePersonnelEms, type PersonnelDetails } from "../../api/personnel";
-import { capabilityForUnitType, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
+import { capabilityForUnitType, DEFAULT_ADMIN_ONLY_FIELDS, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
 import { useModuleLookups } from "../../moduleLookups";
 import { getNerisValueOptions } from "../../nerisMetadata";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
@@ -35,7 +35,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "agencies", label: "Other Agencies" },
   { id: "crew", label: "Crew Roster" },
   { id: "lists", label: "Pick Lists" },
-  { id: "fields", label: "Hidden Fields" },
+  { id: "fields", label: "Fields" },
   { id: "vitals", label: "Required Vitals" },
 ];
 
@@ -250,10 +250,17 @@ function PickLists() {
 
 function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (changes: Partial<EmsAgencySettings>) => void }) {
   const hidden = new Set(settings.hiddenFields);
+  const adminOnlyList = settings.adminOnlyFields ?? DEFAULT_ADMIN_ONLY_FIELDS;
+  const adminOnly = new Set(adminOnlyList);
   const toggle = (key: string, show: boolean) => set({ hiddenFields: show ? settings.hiddenFields.filter((entry) => entry !== key) : [...settings.hiddenFields, key] });
+  const toggleAdmin = (key: string, on: boolean) => set({ adminOnlyFields: on ? [...adminOnlyList.filter((entry) => entry !== key), key] : adminOnlyList.filter((entry) => entry !== key) });
   return (
     <div className="ems-settings-panel">
       <p className="field-hint">Untick a field to hide it on every chart. Fields Illinois requires always show and can't be hidden. Hidden fields keep any value already saved.</p>
+      <p className="field-hint">
+        Tick <strong>Admin only</strong> for answers crews don't know (for example billing). Crews don't see those fields and they don't block Lock. Admins and anyone given
+        &quot;See and fill admin-only EMS fields&quot; in Groups &amp; Permissions see them and can fill them in, even after the chart is locked.
+      </p>
       {EMS_SECTIONS.map((section) => {
         const groups = section.groups.filter((group) => (group.fields ?? []).length > 0);
         if (groups.length === 0) return null;
@@ -261,7 +268,10 @@ function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (ch
           <details key={section.id} className="ems-hidden-section">
             <summary>
               {section.label}
-              <small>{groups.flatMap((group) => group.fields ?? []).filter((field) => hidden.has(field.key)).length} hidden</small>
+              <small>
+                {groups.flatMap((group) => group.fields ?? []).filter((field) => hidden.has(field.key)).length} hidden ·{" "}
+                {groups.flatMap((group) => group.fields ?? []).filter((field) => adminOnly.has(field.key)).length} admin only
+              </small>
             </summary>
             {groups.map((group) => (
               <div key={group.id} className="ems-hidden-group">
@@ -269,11 +279,19 @@ function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (ch
                 {(group.fields ?? []).map((field) => {
                   const required = isStateRequired(field.key);
                   return (
-                    <label key={field.key} className={required ? "required" : ""}>
-                      <input type="checkbox" checked={required || !hidden.has(field.key)} disabled={required} onChange={(event) => toggle(field.key, event.target.checked)} />
-                      {fieldLabel(field)}
-                      {required ? <small>Required</small> : null}
-                    </label>
+                    <div key={field.key} className="ems-hidden-field">
+                      <label className={required ? "required" : ""}>
+                        <input type="checkbox" checked={required || !hidden.has(field.key)} disabled={required} onChange={(event) => toggle(field.key, event.target.checked)} />
+                        {fieldLabel(field)}
+                        {required ? <small>Required</small> : null}
+                      </label>
+                      {field.key.startsWith("custom.") ? null : (
+                        <label className="ems-admin-only-toggle">
+                          <input type="checkbox" checked={adminOnly.has(field.key)} onChange={(event) => toggleAdmin(field.key, event.target.checked)} />
+                          Admin only
+                        </label>
+                      )}
+                    </div>
                   );
                 })}
               </div>
