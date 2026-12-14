@@ -215,11 +215,30 @@ function structureNode(path) {
   return node;
 }
 
+/**
+ * Illinois requires eDisposition.02 when Type of Destination is a hospital.
+ * Charts often keep an old hospital name after Settings gains the IDPH code — copy the code from the
+ * department destination list (match on name) so Validate / Lock / XML download stay in sync with Settings.
+ */
+export function applyDestinationCodes(payload, destinations = []) {
+  const name = String(payload?.["eDisposition.01"] ?? "").trim().toLowerCase();
+  if (!name) return payload;
+  const current = String(payload?.["eDisposition.02"] ?? "").trim().replace(/^'+/, "");
+  if (current) return payload;
+  const match = (Array.isArray(destinations) ? destinations : []).find(
+    (item) => String(item?.label ?? "").trim().toLowerCase() === name && String(item?.code ?? "").trim(),
+  );
+  if (!match) return payload;
+  const code = String(match.code).trim().replace(/^'+/, "");
+  return code ? { ...payload, "eDisposition.02": code } : payload;
+}
+
 /** The XML text for one report. `settings` is the department's EMS settings (agency IDs). */
 export function buildNemsisXml(report, payload, settings) {
   const state = String(settings?.agencyState ?? "").toUpperCase();
   const agencyNumber = settings?.agencyNumber ?? "";
-  const chart = resolveCities(payload, settings).payload;
+  const withCodes = applyDestinationCodes(payload, settings?.destinations);
+  const chart = resolveCities(withCodes, settings).payload;
   const data = {
     ...chart,
     "eRecord.01": report.reportNumber,

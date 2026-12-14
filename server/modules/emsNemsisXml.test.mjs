@@ -277,3 +277,18 @@ test("home medications None Reported exports as eHistory.12 PN", () => {
   assert.match(xml, /<eHistory\.12 xsi:nil="true" PN="8801015"\/>/);
   assert.doesNotMatch(xml, /custom\.medicationName/);
 });
+
+test("applyDestinationCodes fills a blank eDisposition.02 from the Settings hospital list", async () => {
+  const { applyDestinationCodes } = await import("./emsNemsisXml.mjs");
+  const filled = applyDestinationCodes(
+    { "eDisposition.01": "Riverside Medical Center", "eDisposition.21": "4221003" },
+    [{ label: "Riverside Medical Center", code: "0480" }],
+  );
+  assert.equal(filled["eDisposition.02"], "0480");
+  const xml = buildNemsisXml(
+    { id: "r-dest", tenantId: "t1", reportNumber: "26-0003" },
+    { "eDisposition.01": "Riverside Medical Center", "eDisposition.21": "4221003" },
+    { agencyStateId: "6773", agencyNumber: "6773", agencyState: "IL", destinations: [{ label: "Riverside Medical Center", code: "0480" }] },
+  );
+  assert.match(xml, /<eDisposition\.02>0480<\/eDisposition\.02>/);
+});

@@ -1022,9 +1022,17 @@ function DestinationInput({
   const destinations = useMemo(() => lists.destinations ?? [], [lists.destinations]);
   const code = asText(payload["eDisposition.02"]);
 
+  const matchDestination = useCallback(
+    (label: string) => {
+      const needle = label.trim().toLowerCase();
+      return destinations.find((item) => item.label.trim().toLowerCase() === needle);
+    },
+    [destinations],
+  );
+
   const applyDestination = useCallback(
     (next: string) => {
-      const picked = destinations.find((item) => item.label === next);
+      const picked = matchDestination(next);
       const details = (picked?.details ?? {}) as Record<string, unknown>;
       if (!next) {
         // Clear selection: wipe the hospital code, address and type so the Illinois hospital-code rule stops firing.
@@ -1041,12 +1049,13 @@ function DestinationInput({
         return;
       }
       if (!picked) {
-        patch({ [fieldKey]: next });
+        patch({ [fieldKey]: next, "eDisposition.02": "" });
         return;
       }
+      const nextCode = String(picked.code ?? "").trim().replace(/^'+/, "");
       patch({
-        [fieldKey]: next,
-        "eDisposition.02": picked.code ?? "",
+        [fieldKey]: picked.label,
+        "eDisposition.02": nextCode,
         "eDisposition.03": String(details.address ?? ""),
         "eDisposition.04": String(details.city ?? ""),
         "eDisposition.05": String(details.state ?? ""),
@@ -1055,32 +1064,45 @@ function DestinationInput({
         ...(details.type ? { "eDisposition.21": String(details.type) } : {}),
       });
     },
-    [destinations, fieldKey, patch],
+    [matchDestination, fieldKey, patch],
   );
 
   // If Settings later gains an IDPH code for the hospital already on this chart, pull it in without forcing Clear + re-pick.
   useEffect(() => {
     if (!value || disabled) return;
-    const picked = destinations.find((item) => item.label === value);
-    if (!picked?.code || picked.code === code) return;
-    patch({ "eDisposition.02": picked.code });
-  }, [value, code, destinations, disabled, patch]);
+    const picked = matchDestination(value);
+    const nextCode = String(picked?.code ?? "").trim().replace(/^'+/, "");
+    if (!nextCode || nextCode === code) return;
+    patch({ "eDisposition.02": nextCode });
+  }, [value, code, matchDestination, disabled, patch]);
+
+  const hospitalType = asText(payload["eDisposition.21"]);
+  const needsCode = hospitalType === "4221003" || hospitalType === "4221005";
 
   return (
-    <NerisFlatSingleOptionSelect
-      inputId={inputId}
-      value={value}
-      options={destinations.map((item) => ({
-        value: item.label,
-        label: item.code ? `${item.label} (${item.code})` : item.label,
-      }))}
-      usePortal
-      allowClear
-      disabled={disabled}
-      placeholder="Pick a hospital or type a name"
-      createOption={{ label: "Use this name", onCreate: (typed) => applyDestination(typed.trim()) }}
-      onChange={applyDestination}
-    />
+    <div className="ems-destination-input">
+      <NerisFlatSingleOptionSelect
+        inputId={inputId}
+        value={value}
+        options={destinations.map((item) => ({
+          value: item.label,
+          label: item.code ? `${item.label} (${item.code})` : `${item.label} (no IDPH code)`,
+        }))}
+        usePortal
+        allowClear
+        disabled={disabled}
+        placeholder="Pick a hospital or type a name"
+        createOption={{ label: "Use this name", onCreate: (typed) => applyDestination(typed.trim()) }}
+        onChange={applyDestination}
+      />
+      {needsCode && !code ? (
+        <small className="field-error">
+          Illinois needs an IDPH Destination Code for this Type of Destination. Pick a hospital that shows a code, or add the code in EMS Settings → Pick Lists → Destinations.
+        </small>
+      ) : code ? (
+        <small className="field-hint">IDPH Destination Code on this chart: {code}</small>
+      ) : null}
+    </div>
   );
 }
 

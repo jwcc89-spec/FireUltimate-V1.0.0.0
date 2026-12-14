@@ -914,7 +914,12 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                         reportId={report.id}
                         saveFirst={saveFirst}
                         result={nemsisResult}
-                        onResult={setNemsisResult}
+                        onResult={(next) => {
+                          setNemsisResult(next);
+                          if (next?.destinationCode && asText(payloadRef.current["eDisposition.02"]) !== next.destinationCode) {
+                            patch({ "eDisposition.02": next.destinationCode });
+                          }
+                        }}
                         onJump={jumpTo}
                       />
                     ) : null}

@@ -15,7 +15,7 @@ import { buildDemXml } from "./emsDemXml.mjs";
 import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
 import { addressLine, censusAddressDetails, censusAddressMatch, drivingMiles, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
 import { illinoisProblems } from "./emsIllinois.mjs";
-import { buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
+import { applyDestinationCodes, buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
 import { importNemsisEmsXml } from "./emsNemsisImport.mjs";
 import { validateNemsisXml } from "./emsNemsisValidate.mjs";
 import { memberLevels } from "./personnel.mjs";
@@ -252,28 +252,51 @@ async function findReport(prisma, tenantId, id) {
   return prisma.emsReport.findFirst({ where: { id, tenantId, deletedAt: null } });
 }
 
+/** Known Illinois hospital codes for seeded destination names that were created before codes were filled in. */
+const DESTINATION_CODE_BACKFILL = [
+  ["Riverside Medical Center", "0480"],
+  ["Ascension Saint Mary - Kankakee", "0482"],
+  ["Iroquois Memorial Hospital", "0392"],
+];
+
 async function ensureDefaultLists(prisma, tenantId, actor) {
   const existing = await prisma.emsListItem.findMany({ where: { tenantId }, select: { listKey: true, label: true } });
   const have = new Set(existing.map((row) => `${row.listKey}|${row.label.toLowerCase()}`));
   const missing = DEFAULT_EMS_LIST_ITEMS.map((item, index) => ({ item, index })).filter(
     ({ item }) => !have.has(`${item.listKey}|${item.label.toLowerCase()}`),
   );
-  if (missing.length === 0) return;
-  await prisma.emsListItem.createMany({
-    data: missing.map(({ item, index }) => ({
-      tenantId,
-      listKey: item.listKey,
-      code: item.code,
-      label: item.label,
-      levels: item.levels,
-      detailsJson: item.details ?? {},
-      enabled: true,
-      isSystem: true,
-      sortOrder: index,
-      createdBy: actor,
-      updatedBy: actor,
-    })),
+  if (missing.length > 0) {
+    await prisma.emsListItem.createMany({
+      data: missing.map(({ item, index }) => ({
+        tenantId,
+        listKey: item.listKey,
+        code: item.code,
+        label: item.label,
+        levels: item.levels,
+        detailsJson: item.details ?? {},
+        enabled: true,
+        isSystem: true,
+        sortOrder: index,
+        createdBy: actor,
+        updatedBy: actor,
+      })),
+    });
+  }
+  // Older departments still have these hospitals with a blank IDPH code — fill them so Illinois Validate can pass.
+  for (const [label, code] of DESTINATION_CODE_BACKFILL) {
+    await prisma.emsListItem.updateMany({
+      where: { tenantId, listKey: "destinations", label, code: "", deletedAt: null },
+      data: { code, updatedBy: actor },
+    });
+  }
+}
+
+async function destinationsFor(prisma, tenantId) {
+  const rows = await prisma.emsListItem.findMany({
+    where: { tenantId, listKey: "destinations", deletedAt: null, enabled: true },
+    select: { label: true, code: true },
   });
+  return rows.map((row) => ({ label: row.label, code: row.code }));
 }
 
 function serializeListItem(row) {
@@ -347,13 +370,14 @@ async function openableReport(prisma, request, response, tenantId) {
 }
 
 /** Builds the report's NEMSIS XML and runs every check (XSD, national, Illinois, app checks). */
-async function checkReport(row, payload, settings, validate) {
-  const xml = buildNemsisXml(row, payload, settings);
+async function checkReport(row, payload, settings, validate, destinations = []) {
+  const withCodes = applyDestinationCodes(payload, destinations);
+  const xml = buildNemsisXml(row, withCodes, { ...settings, destinations });
   const result = await validate(xml, { dataset: "EMS", illinois: true });
-  const issues = [...illinoisProblems(payload, settings), ...cityProblems(payload, settings), ...result.issues];
+  const issues = [...illinoisProblems(withCodes, settings), ...cityProblems(withCodes, settings), ...result.issues];
   const counts = { error: 0, warning: 0, info: 0 };
   for (const issue of issues) counts[issue.level] += 1;
-  return { issues, counts, skipped: result.skipped };
+  return { issues, counts, skipped: result.skipped, payload: withCodes };
 }
 
 /**
@@ -848,8 +872,11 @@ export function register(
       const changed = [`status: ${action.to}`];
       if (action.to === "Locked") {
         // Whoever locks is the author (Crew Member Completing This Report); the file must pass every check first.
+        await ensureDefaultLists(prisma, tenantId, actor);
+        const settings = await agencySettingsFor(prisma, tenantId);
+        const destinations = await destinationsFor(prisma, tenantId);
         const payload = { ...payloadOf(row), "eOther.08": actor };
-        const { issues, counts, skipped } = await checkReport(row, payload, await agencySettingsFor(prisma, tenantId), validate);
+        const { issues, counts, skipped, payload: checked } = await checkReport(row, payload, settings, validate, destinations);
         if (counts.error > 0) {
           // Return the same shape as /validate so the chart can list the issues on Review without a second check.
           response.status(400).json({
@@ -866,8 +893,10 @@ export function register(
           });
           return;
         }
-        Object.assign(data, { lockedAt: new Date(), lockedBy: actor, payload });
+        // Persist any IDPH destination code filled from Settings so the chart matches the file.
+        Object.assign(data, { lockedAt: new Date(), lockedBy: actor, payload: checked });
         if (str(payloadOf(row)["eOther.08"]) !== actor) changed.push("eOther.08");
+        if (str(payloadOf(row)["eDisposition.02"]) !== str(checked["eDisposition.02"])) changed.push("eDisposition.02");
       }
       if (actionName === "unlock") Object.assign(data, { lockedAt: null, lockedBy: "" });
       const updated = await prisma.emsReport.update({ where: { id: row.id }, data });
@@ -1084,8 +1113,9 @@ export function register(
         response.status(403).json({ ok: false, message: "Only an admin can download the NEMSIS file." });
         return;
       }
-      const settings = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
-      const xml = buildNemsisXml(row, payloadOf(row), cleanSettings(detailsOf(settings)));
+      const settings = cleanSettings(detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } })));
+      const destinations = await destinationsFor(prisma, tenantId);
+      const xml = buildNemsisXml(row, payloadOf(row), { ...settings, destinations });
       await logAccess(prisma, tenantId, request, "export", row);
       const fileName = `NEMSIS-${String(row.reportNumber).replace(/[^A-Za-z0-9-]/g, "")}.xml`;
       response.setHeader("Content-Type", "application/xml; charset=utf-8");
@@ -1104,9 +1134,18 @@ export function register(
       const found = await openableReport(prisma, request, response, tenantId);
       if (!found) return;
       const { row } = found;
+      await ensureDefaultLists(prisma, tenantId, actorOf(request));
       const settings = cleanSettings(detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } })));
+      const destinations = await destinationsFor(prisma, tenantId);
       await logAccess(prisma, tenantId, request, "check", row);
-      const { issues, counts, skipped } = await checkReport(row, payloadOf(row), settings, validate);
+      const { issues, counts, skipped, payload: checked } = await checkReport(row, payloadOf(row), settings, validate, destinations);
+      // If Settings had the IDPH code and the chart did not, write it back so the form and the next check stay aligned.
+      if (str(checked["eDisposition.02"]) && str(checked["eDisposition.02"]) !== str(payloadOf(row)["eDisposition.02"])) {
+        await prisma.emsReport.update({
+          where: { id: row.id },
+          data: { payload: { ...payloadOf(row), "eDisposition.02": checked["eDisposition.02"] }, updatedBy: actorOf(request) },
+        });
+      }
       response.json({
         ok: true,
         data: {
@@ -1116,6 +1155,7 @@ export function register(
           issues: issues.slice(0, MAX_VALIDATION_ISSUES),
           truncated: issues.length > MAX_VALIDATION_ISSUES,
           checkedAt: new Date().toISOString(),
+          destinationCode: str(checked["eDisposition.02"]) || undefined,
         },
       });
     } catch (error) {
