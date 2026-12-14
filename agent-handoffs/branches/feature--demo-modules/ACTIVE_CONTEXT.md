@@ -13,7 +13,7 @@ Updated: 2026-12-14 (America/Chicago) — Stage 11 Release started. Checklist re
 - After lint/build/test: commit + push this branch, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. No PR unless asked. Never force-push.
 
 ## Staging tip
-- Always fetch and quote the latest tip after pushing. Stage 10 migration is on staging Neon.
+- Always fetch and quote the latest tip after pushing. Stage 10 migration is on staging Neon. Staging tip after Stage 11 checklist merge: `a1a70e6`.
 - **Next:** Operator runs **section C** of `docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md` on kankakee. Production (D–G) only after written OK. Keep `MESSAGING_MODE=log` on first production deploy. Apply `20261211180000_add_conversations` on production Neon **before** Stage 10 code.
 
 ## Active plan
