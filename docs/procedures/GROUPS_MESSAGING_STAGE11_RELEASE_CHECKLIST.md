@@ -76,8 +76,8 @@ A2P approval does **not** add Render env vars. Staging may already have them; pr
 ## F. Production code
 
 1. [x] Operator says **yes in writing** for production merge (this chat counts) — 2026-12-14.
-2. [ ] Apply any migrations still pending on production that are on the staging tip (at merge time: `20261214180000_add_custom_fields_and_ems_qm` if not already applied). Conversations is already applied.
-3. [ ] Merge `staging/staging-checks` into `main`.
+2. [ ] Apply any migrations still pending on production that are on the tip (expect `20261214180000_add_custom_fields_and_ems_qm` if not already applied). Conversations is already applied.
+3. [x] Merged to `main` as `bfa9a46` (PR [#75](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/75) / release branch `cursor/stage11-groups-messaging-release-1349`).
 4. [ ] Wait for Render production deploy.
 5. [ ] Smoke on production (`https://cifpdil.fireultimate.app`):
    - [ ] Sign in / sign out
