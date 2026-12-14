@@ -212,18 +212,130 @@ export const VITAL_CATEGORY_LABELS: Record<VitalCategory, string> = {
 /** Required vital boxes when the department has not chosen its own (EMS Settings > Vitals). */
 export const DEFAULT_REQUIRED_VITALS: VitalCategory[] = ["bp", "pulse", "resp", "scoring", "pain"];
 
-/** Keys that count toward a vital box being filled (used for required dots and the missing list). */
+/** Fallback keys when a category has no conditional rules (used only as a category membership check). */
 export const VITAL_CATEGORY_KEYS: Record<VitalCategory, string[]> = {
-  bp: ["eVitals.06"],
-  pulse: ["eVitals.10"],
-  resp: ["eVitals.14"],
-  spo2: ["eVitals.12", "eVitals.16", "eVitals.17"],
-  temp: ["custom.tempF", "eVitals.24", "eVitals.18", "custom.glucoseFlag"],
-  scoring: ["eVitals.23", "eVitals.19"],
+  bp: ["eVitals.06", "eVitals.07", "eVitals.08"],
+  pulse: ["eVitals.10", "eVitals.13", "custom.pulseStrength", "eVitals.11"],
+  resp: ["eVitals.14", "eVitals.15", "custom.respRhythm"],
+  spo2: ["eVitals.12", "custom.spo2Source"],
+  temp: ["eVitals.18", "custom.glucoseFlag", "custom.tempF", "eVitals.24", "eVitals.25"],
+  scoring: ["eVitals.19", "eVitals.20", "eVitals.21", "eVitals.23", "custom.ptsTotal", "eVitals.32"],
   ecg: ["eVitals.03"],
-  pain: ["eVitals.27"],
+  pain: ["eVitals.27", "eVitals.28"],
   stroke: ["eVitals.29"],
 };
+
+const BP_PALPATED = "3308009";
+const AGE_YEARS = "2516009";
+const AGE_MONTHS = "2516007";
+const AGE_DAYS = "2516001";
+const AGE_HOURS = "2516003";
+const AGE_MINUTES = "2516005";
+
+/** Patient age in years from ePatient.15 / ePatient.16, or null when unknown. */
+export function patientAgeYears(payload: EmsPayload): number | null {
+  const age = Number(asText(payload["ePatient.15"]));
+  const units = asText(payload["ePatient.16"]);
+  if (!Number.isFinite(age) || age < 0 || !units) return null;
+  if (units === AGE_YEARS) return age;
+  if (units === AGE_MONTHS) return age / 12;
+  if (units === AGE_DAYS) return age / 365;
+  if (units === AGE_HOURS) return age / (365 * 24);
+  if (units === AGE_MINUTES) return age / (365 * 24 * 60);
+  return null;
+}
+
+export const isInfantPatient = (payload: EmsPayload) => {
+  const years = patientAgeYears(payload);
+  return years !== null && years < 1;
+};
+/** Under 15 years (includes infants). Used for Pediatric Trauma Score. */
+export const isPediatricPatient = (payload: EmsPayload) => {
+  const years = patientAgeYears(payload);
+  return years !== null && years < 15;
+};
+
+export interface RequiredVitalField {
+  key: string;
+  label: string;
+}
+
+/**
+ * Fields this vital box must have (or mark UTO) before the chart can be locked, when the category is in the agency's
+ * required list. BP skips Diastolic when Method is Palpated. Temp only requires Method when a temperature is entered.
+ * Scoring always needs GCS; Pediatric Trauma when the patient is under 15; APGAR when under 1 year.
+ */
+export function requiredVitalFields(category: VitalCategory, row: EmsRow, root: EmsPayload = {}): RequiredVitalField[] {
+  switch (category) {
+    case "bp": {
+      const fields: RequiredVitalField[] = [
+        { key: "eVitals.06", label: "Systolic" },
+        { key: "eVitals.08", label: "Method" },
+      ];
+      if (asText(row["eVitals.08"]) !== BP_PALPATED) fields.splice(1, 0, { key: "eVitals.07", label: "Diastolic" });
+      return fields;
+    }
+    case "pulse":
+      return [
+        { key: "eVitals.10", label: "Rate" },
+        { key: "eVitals.13", label: "Rhythm" },
+        { key: "custom.pulseStrength", label: "Strength" },
+        { key: "eVitals.11", label: "Method" },
+      ];
+    case "resp":
+      return [
+        { key: "eVitals.14", label: "Rate" },
+        { key: "eVitals.15", label: "Quality" },
+        { key: "custom.respRhythm", label: "Rhythm" },
+      ];
+    case "spo2":
+      return [
+        { key: "eVitals.12", label: "SpO2" },
+        { key: "custom.spo2Source", label: "On" },
+      ];
+    case "temp": {
+      const fields: RequiredVitalField[] = [{ key: "eVitals.18", label: "Glucose" }];
+      if (hasValue(row, "custom.tempF") || hasValue(row, "eVitals.24")) fields.push({ key: "eVitals.25", label: "Temperature Method" });
+      return fields;
+    }
+    case "scoring": {
+      const fields: RequiredVitalField[] = [
+        { key: "eVitals.19", label: "GCS Eyes" },
+        { key: "eVitals.20", label: "GCS Verbal" },
+        { key: "eVitals.21", label: "GCS Motor" },
+      ];
+      if (isPediatricPatient(root)) fields.push({ key: "custom.ptsTotal", label: "Pediatric Trauma" });
+      if (isInfantPatient(root)) fields.push({ key: "eVitals.32", label: "APGAR" });
+      return fields;
+    }
+    case "ecg":
+      return [{ key: "eVitals.03", label: "Rhythm" }];
+    case "pain":
+      return [
+        { key: "eVitals.28", label: "Type" },
+        { key: "eVitals.27", label: "Pain Score" },
+      ];
+    case "stroke":
+      return [{ key: "eVitals.29", label: "Result" }];
+  }
+}
+
+function vitalFieldFilled(row: EmsRow, field: RequiredVitalField): boolean {
+  if (field.key === "eVitals.18") return hasValue(row, "eVitals.18") || hasValue(row, "custom.glucoseFlag");
+  if (field.key === "custom.ptsTotal") {
+    return (
+      hasValue(row, "custom.ptsTotal") ||
+      ["custom.ptsWeight", "custom.ptsAirway", "custom.ptsSystolic", "custom.ptsCns", "custom.ptsWound", "custom.ptsSkeletal"].every((key) => hasValue(row, key))
+    );
+  }
+  if (field.key === "eVitals.32") {
+    return (
+      hasValue(row, "eVitals.32") ||
+      ["custom.apgarAppearance", "custom.apgarPulse", "custom.apgarGrimace", "custom.apgarActivity", "custom.apgarRespiration"].every((key) => hasValue(row, key))
+    );
+  }
+  return hasValue(row, field.key);
+}
 
 /** Vital boxes marked Unable to Obtain on one set. The older whole-set UTO counts as every box. */
 export const VITALS_UTO_KEY = "custom.utoVitals";
@@ -232,8 +344,14 @@ export function utoVitals(row: EmsRow): VitalCategory[] {
   return asList(row[VITALS_UTO_KEY]).filter((entry): entry is VitalCategory => entry in VITAL_CATEGORY_KEYS);
 }
 
-export function vitalCategoryFilled(row: EmsRow, category: VitalCategory): boolean {
-  return VITAL_CATEGORY_KEYS[category].some((key) => hasValue(row, key));
+export function vitalCategoryFilled(row: EmsRow, category: VitalCategory, root: EmsPayload = {}): boolean {
+  return requiredVitalFields(category, row, root).every((field) => vitalFieldFilled(row, field));
+}
+
+export function missingVitalFields(row: EmsRow, category: VitalCategory, root: EmsPayload = {}): string[] {
+  return requiredVitalFields(category, row, root)
+    .filter((field) => !vitalFieldFilled(row, field))
+    .map((field) => field.label);
 }
 
 /** Signature buttons on the Signatures tab. `custom.signaturePreset` on each row names which one it is. */
@@ -312,9 +430,14 @@ export function missingRequired(payload: EmsPayload, options: { requiredVitals?:
         for (const row of rowsOf(payload, VITALS_GROUP).sort(byTime("eVitals.01"))) {
           if (asText(row["eVitals.02"]) === "9923003") continue;
           const uto = utoVitals(row);
-          const empty = requiredVitals.filter((category) => !uto.includes(category) && !vitalCategoryFilled(row, category));
-          if (empty.length) {
-            missing.push({ ...VITALS_PLACE, label: `Vitals ${clockOf(row["eVitals.01"]) || "(no time)"}: ${empty.map((category) => VITAL_CATEGORY_LABELS[category]).join(", ")}` });
+          const parts: string[] = [];
+          for (const category of requiredVitals) {
+            if (uto.includes(category)) continue;
+            const empty = missingVitalFields(row, category, payload);
+            if (empty.length) parts.push(`${VITAL_CATEGORY_LABELS[category]} (${empty.join(", ")})`);
+          }
+          if (parts.length) {
+            missing.push({ ...VITALS_PLACE, label: `Vitals ${clockOf(row["eVitals.01"]) || "(no time)"}: ${parts.join("; ")}` });
           }
         }
       }

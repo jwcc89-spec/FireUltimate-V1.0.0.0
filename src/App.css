@@ -15148,3 +15148,54 @@ body.neris-ehr-open .page-content {
   text-decoration: none;
 }
 .dashboard-messages-widget strong { font-size: 1.8rem; }
+
+.ems-pain-faces {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.ems-pain-face {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  padding: 0.45rem 0.2rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #334155;
+  cursor: pointer;
+}
+.ems-pain-face.selected {
+  border-color: var(--ems-accent, #1d4ed8);
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.2);
+  background: #eff6ff;
+}
+.ems-pain-face strong { font-size: 0.95rem; }
+.ems-pain-face small { font-size: 0.65rem; text-align: center; line-height: 1.15; color: #64748b; }
+.ems-pain-face-icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  border: 2px solid #334155;
+  background: #fef9c3;
+  position: relative;
+}
+.ems-pain-face-icon::before,
+.ems-pain-face-icon::after {
+  content: "";
+  position: absolute;
+  top: 0.7rem;
+  width: 0.28rem;
+  height: 0.28rem;
+  border-radius: 50%;
+  background: #0f172a;
+}
+.ems-pain-face-icon::before { left: 0.6rem; }
+.ems-pain-face-icon::after { right: 0.6rem; }
+.ems-pain-face-icon.mood-0 { background: radial-gradient(circle at 50% 70%, transparent 0 0.35rem, #0f172a 0.35rem 0.48rem, transparent 0.5rem), #bbf7d0; }
+.ems-pain-face-icon.mood-1 { background: radial-gradient(circle at 50% 72%, transparent 0 0.28rem, #0f172a 0.28rem 0.4rem, transparent 0.42rem), #d9f99d; }
+.ems-pain-face-icon.mood-2 { background: linear-gradient(#0f172a, #0f172a) center 1.55rem / 0.9rem 2px no-repeat, #fde68a; }
+.ems-pain-face-icon.mood-3 { background: radial-gradient(circle at 50% 1.7rem, transparent 0 0.28rem, #0f172a 0.28rem 0.4rem, transparent 0.42rem), #fdba74; }
+.ems-pain-face-icon.mood-4 { background: radial-gradient(circle at 50% 1.85rem, transparent 0 0.35rem, #0f172a 0.35rem 0.48rem, transparent 0.5rem), #fb923c; }
+.ems-pain-face-icon.mood-5 { background: radial-gradient(circle at 50% 1.95rem, transparent 0 0.42rem, #0f172a 0.42rem 0.55rem, transparent 0.57rem), #f87171; }
+.ems-score-tabs .ems-required { margin-left: 0.3rem; display: inline-block; vertical-align: middle; }

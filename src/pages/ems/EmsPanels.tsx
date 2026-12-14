@@ -22,15 +22,14 @@ import {
   raceScore,
   strokeText,
   utoVitals,
-  vitalCategoryFilled,
   type VitalCategory,
 } from "../../ems/emsClinical";
-
-const CATEGORY_COUNT = Object.keys(VITAL_CATEGORY_LABELS).length;
 import { NerisFlatMultiOptionSelect, NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { EmsField, type EmsFieldContext } from "./EmsFields";
 import { addRow, nowStamp, removeRow } from "./emsRows";
 import { VitalsEditor } from "./EmsVitalsEditor";
+
+const CATEGORY_COUNT = Object.keys(VITAL_CATEGORY_LABELS).length;
 
 export function EmsDrawer({
   title,
@@ -121,7 +120,7 @@ const COLUMN_CATEGORY: Record<string, VitalCategory> = {
 
 function vitalCell(row: EmsRow, key: string): { text: string; abnormal: boolean } {
   const category = COLUMN_CATEGORY[key];
-  if (category && utoVitals(row).includes(category) && !vitalCategoryFilled(row, category)) return { text: "UTO", abnormal: false };
+  if (category && utoVitals(row).includes(category)) return { text: "UTO", abnormal: false };
   if (key === "stroke") {
     const text = strokeText(row);
     return { text, abnormal: asText(row["eVitals.29"]) === "3329005" };

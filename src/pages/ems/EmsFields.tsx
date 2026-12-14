@@ -464,10 +464,13 @@ export function EmsField({
   field,
   context,
   notApplicable = false,
+  agencyRequired = false,
 }: {
   field: EmsFieldDef;
   context: EmsFieldContext;
   notApplicable?: boolean;
+  /** Agency-required (for example a vital box the department marked required). Shows the same red/green dot. */
+  agencyRequired?: boolean;
 }) {
   const { payload, disabled, patch } = context;
   const kind = fieldKind(field);
@@ -750,7 +753,9 @@ export function EmsField({
     <div className={className}>
       <label htmlFor={inputId} className="ems-field-label">
         {label}
-        {isStateRequired(field.key) && !field.notRequiredWhen?.(payload) ? <span className={`ems-required${filled ? " done" : ""}`} aria-label="required" /> : null}
+        {(agencyRequired || (isStateRequired(field.key) && !field.notRequiredWhen?.(payload))) ? (
+          <span className={`ems-required${filled ? " done" : ""}`} aria-label="required" />
+        ) : null}
       </label>
       {control}
       {timeWarning ? <small className="field-warning">{timeWarning.message}</small> : null}
