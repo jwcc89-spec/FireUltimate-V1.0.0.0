@@ -42,6 +42,15 @@ function createFakePrisma() {
       // Real updatedAt always moves forward; make sure two quick saves never share a timestamp.
       return Object.assign(row, data, { updatedAt: new Date(row.updatedAt.getTime() + 1000) });
     },
+    updateMany: async ({ where, data }) => {
+      let count = 0;
+      for (const row of tables[name]) {
+        if (!matches(row, where)) continue;
+        Object.assign(row, data);
+        count += 1;
+      }
+      return { count };
+    },
     upsert: async ({ where, create, update }) => {
       const row = tables[name].find((entry) => matches(entry, where));
       if (row) return Object.assign(row, update);

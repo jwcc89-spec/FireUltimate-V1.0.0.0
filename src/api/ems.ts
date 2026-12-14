@@ -219,6 +219,8 @@ export interface NemsisCheckResult {
   issues: NemsisIssue[];
   truncated: boolean;
   checkedAt: string;
+  /** Present when Validate filled eDisposition.02 from the Settings destination list. */
+  destinationCode?: string;
 }
 /** Builds this report's NEMSIS file on the server and checks it. Nothing is stored or sent anywhere. */
 export const checkEmsReportNemsis = (id: string) => apiJson<NemsisCheckResult>(`${reportUrl(id)}/validate`, send("POST", {}));

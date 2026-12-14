@@ -649,6 +649,13 @@ export const EMS_SECTIONS: EmsSection[] = [
         notApplicableMessage: "No destination required for this disposition. To enter one, choose a transport disposition.",
         fields: [
           { key: "eDisposition.01", label: "Destination", kind: "destination" },
+          {
+            key: "eDisposition.02",
+            label: "Destination Code (IDPH)",
+            kind: "text",
+            half: true,
+            hint: "Filled from EMS Settings → Pick Lists → Destinations when you pick a hospital. Illinois needs this when Type of Destination is a hospital.",
+          },
           { key: "eDisposition.03", label: "Street Address" },
           { key: "eDisposition.04", label: "City", kind: "text", half: true },
           { key: "eDisposition.05", label: "State", options: STATE_OPTIONS, half: true },
