@@ -9,6 +9,7 @@ import {
   normalCode,
   ongoingAssessment,
   quickAxPatch,
+  entryIsFilled,
   regionEntries,
   regionIsNormal,
   setRegionEntries,
@@ -17,6 +18,7 @@ import {
   type ExamRegionDef,
 } from "../../ems/emsExam";
 import { clockOf, stampOf } from "../../ems/emsClinical";
+import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { EmsField, type EmsFieldContext } from "./EmsFields";
 import { newRowId, nowStamp, rowContext } from "./emsRows";
 
@@ -38,7 +40,7 @@ function areaSummaryLines(row: EmsPayload, area: ExamAreaDef): { label: string; 
       return [{ label: area.label, text: area.normalLabel, done: true }];
     }
     return area.regions.map((region) => {
-      const entries = regionEntries(row, region);
+      const entries = regionEntries(row, region).filter(entryIsFilled);
       if (!entries.length) return { label: region.label, text: "Not Assessed", done: false };
       if (regionIsNormal(row, region) && entries.length === 1 && !entries[0].location) {
         return { label: region.label, text: area.normalLabel === "Normal Baseline" ? "Normal Baseline" : "No Abnormalities", done: true };
@@ -58,7 +60,7 @@ function areaSummaryLines(row: EmsPayload, area: ExamAreaDef): { label: string; 
   }
   const lines: { label: string; text: string; done: boolean }[] = [];
   for (const region of area.regions) {
-    const entries = regionEntries(row, region);
+    const entries = regionEntries(row, region).filter(entryIsFilled);
     if (!entries.length) {
       lines.push({ label: region.label, text: "Not Assessed", done: false });
       continue;
@@ -151,7 +153,8 @@ function RegionBlock({
   const known = new Set(findingOptions.map((option) => option.value));
   const [drawer, setDrawer] = useState<{ entryId: string; seed?: ExamEntry } | null>(null);
   const write = (next: ExamEntry[]) => patch(setRegionEntries(region, next));
-  const isNotAssessed = entries.length === 0;
+  const filled = entries.filter(entryIsFilled);
+  const isNotAssessed = filled.length === 0;
   const isNormal = regionIsNormal(payload, region);
   const perrl = fieldOptions({ key: region.key }).find((option) => option.label === "PERRL")?.value;
   const normalButton = normal && normal === perrl ? "PERRL" : normalLabel;
@@ -244,10 +247,24 @@ function RegionBlock({
       {entries.map((entry, index) => {
         const findings = entry.findings.filter((code) => known.has(code));
         const place = entry.location && region.locationKey ? optionLabel(region.locationKey, entry.location) : `Location ${index + 1}`;
+        const locationOptions = region.locationKey ? fieldOptions({ key: region.locationKey }) : [];
         return (
           <div key={entry.id} className="ems-ax-entry">
             <div className="ems-ax-entry-head">
-              <span>{place}</span>
+              {region.presets ? (
+                <span>{place}</span>
+              ) : (
+                <NerisFlatSingleOptionSelect
+                  inputId={`ems-exam-loc-${region.id}-${entry.id}`}
+                  value={entry.location}
+                  options={locationOptions}
+                  usePortal
+                  allowClear
+                  disabled={disabled}
+                  placeholder="Pick location"
+                  onChange={(next) => write(entries.map((other) => (other.id === entry.id ? { ...other, location: next } : other)))}
+                />
+              )}
               <button
                 type="button"
                 className="secondary-button compact-button ems-row-remove"
@@ -266,7 +283,7 @@ function RegionBlock({
           </div>
         );
       })}
-      {isNotAssessed ? (
+      {isNotAssessed && region.presets ? (
         <button
           type="button"
           className="ems-ax-findings-field"
