@@ -34,3 +34,9 @@
 - Click-test fixes: Clear on times; Lock shows/persists NEMSIS errors; home meds None Reported + Settings pick list; destination Clear wiped code/type; server fills `eDisposition.02` from Settings + backfill Riverside/Ascension codes; Lock only crew/reviewer/billing; locked charts read-only for admins until Unlock (admin-only fields still editable).
 - Operator: Batch B click checks passed 2026-12-14 evening. Next left at Batch C / 13.2 migration.
 - Session detail: `sessions/2026-12-14-batch-b.md`.
+
+## Batch C (2026-12-14 evening)
+- Built 12.1–12.3 + 13.3–13.6 on `NEMSIS/compliance`, merged to staging. 13.2 migration applied on staging earlier same day.
+- Server: `emsQm.mjs`, `customFields.mjs`; client: `emsLayout.ts`, `EmsEditFields.tsx`, `EmsQmPanels.tsx`, `QmPages.tsx`, `QmSettingsPanel.tsx`, `NerisCustomFieldsCard.tsx`.
+- Click-test fixes same session: long button labels kept; Edit Fields dialog layout; multi-select buttons stay/toggle; hidden cannot be required.
+- Not built: QM Files tab (no chart attachments yet). Production migrate for 12/13 still pending.

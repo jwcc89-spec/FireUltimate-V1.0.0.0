@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-14 7:10pm (America/Chicago). Batch C click-test in progress. Edit Fields dialog layout fixed (radios on one line; scrollable answer checklist). Earlier: long button labels no longer trimmed. **Batch C built** (12.1–12.3, 13.3–13.6) and merged to staging. 13.2 migration **applied on staging** (not production). Next: operator click-tests Batch C on staging.
+Updated: 2026-12-14 7:35pm (America/Chicago). Batch C click-test in progress. Latest fixes: multi-select quick buttons stay and toggle; hidden fields cannot be required; Edit Fields dialog layout cleaned. Session ended — continue click test / remaining Batch C findings.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://ciems.staging.fireultimate.app` or cifpdil).
@@ -10,14 +10,11 @@ Updated: 2026-12-14 7:10pm (America/Chicago). Batch C click-test in progress. Ed
 - Plan canvas: repo copy AND live Cursor canvas (`~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx`), then `cmp`. Never force-push. No PR unless asked. No schema/migration/auth without operator OK.
 
 ## Tip
-- See `git log -1` on both branches. Stages 0–6b.1, 8.1, 9.2 Done. Batch A Done. 11.6 Done. **Batch B Done** (11.8, 11.9, 11.10, 11.13, 13.1). 13.2 Done. Batch C built, waiting for click test.
+- See `git log -1` on both branches. Batch A/B Done. 13.2 Done (migration applied on staging only). Batch C built + click-test fixes merging to staging.
 
 ## Plan and Next
-- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`.
-- 13.2 migration `20261214180000_add_custom_fields_and_ems_qm` applied on staging only. Production needs Neon backup + `node --env-file=.env.server ./node_modules/.bin/prisma migrate deploy` before Batch C goes to production.
-- Batch C code: server `server/modules/emsQm.mjs`, `server/modules/customFields.mjs` (+ `ems.mjs` Info Needed / custom-sync / needs-fix); client `src/ems/emsLayout.ts`, `src/pages/ems/EmsEditFields.tsx`, `EmsQmPanels.tsx`, `QmPages.tsx`, `QmSettingsPanel.tsx`, `src/pages/NerisCustomFieldsCard.tsx`. Tests `server/modules/emsQm.test.mjs`, `src/ems/emsLayout.test.ts`.
-- **Next:** operator click test of Batch C (12.1–13.6), fix anything found. Then remaining: QM Files tab (needs chart attachments decision), 9.1/9.3, 8.2–8.3 (IDPH credentials), 10.1.
-- Batch B (do not re-do unless new bug): Lock = crew / `ems.review` / `ems.adminFields` only; locked charts read-only until Unlock (billing admin-only fields still editable); destination IDPH code filled on Validate/Lock from Settings; home meds None Reported; NEMSIS errors persist until Check/Lock again.
+- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. **Next:** finish operator Batch C click test (12.1–13.6); fix anything found. Then: QM Files tab (needs chart-attachments decision), production migrate for 12/13, 9.1/9.3, 8.2–8.3 (IDPH credentials), 10.1.
+- Staging migration already applied: `20261214180000_add_custom_fields_and_ems_qm`. Production still needs Neon backup + `node --env-file=.env.server ./node_modules/.bin/prisma migrate deploy` before Batch C goes live.
 
 ## Hard rules
 - Never leave uncommitted files. Staging-only click tests (numbered). No local `npm run dev` unless no other way.
@@ -27,8 +24,5 @@ Updated: 2026-12-14 7:10pm (America/Chicago). Batch C click-test in progress. Ed
 - End with **Agent used for this response:** + model actually used. Prefer Sonnet + medium unless operator says Opus.
 
 ## Open decisions / do-not-re-do
-- Gender still exports as `ePatient.13` (Illinois requires it on patient contact).
-- Infant under 1 yr → APGAR; pediatric under 15 yr → Pediatric Trauma (confirm cutoffs if needed).
-- Batch C decisions are on the canvas Decided tab ("Batch C built"). Do not re-do Batch C unless the click test finds a bug.
-- Software identity Version; BAAs (Render pending); Crescent-Iroquois; NEMSIS vendor accounts.
-- Do not re-do Batch A, 11.6, or Batch B unless operator finds a new bug.
+- Batch C Decided rows on canvas (incl. multi buttons stay; hidden ≠ required). Do not re-do Batch A/B/C unless a new click-test bug.
+- QM Files tab blocked on chart-attachments decision. Gender still `ePatient.13`. Software identity Version; BAAs; Crescent-Iroquois; NEMSIS vendor accounts.
