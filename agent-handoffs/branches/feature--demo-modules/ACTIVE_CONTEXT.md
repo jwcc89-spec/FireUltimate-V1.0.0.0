@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-15 (America/Chicago) — Stage G Next (cifpdil live Resend/Twilio).
+Updated: 2026-12-15 (America/Chicago) — Stage G Next (cifpdil live Resend/Twilio). Kelly plan archived.
 
 ---
 
@@ -15,10 +15,11 @@ Updated: 2026-12-15 (America/Chicago) — Stage G Next (cifpdil live Resend/Twil
 
 ## Active plan
 - Groups canvas (**Next = Stage G**): repo `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` · live [455fa742](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/455fa742-ef44-4e50-a9a9-99185c4761a6)
-- Kelly canvas (**All Done**): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
+- Kelly canvas (**completed / archived**): `docs/completed/kelly-vacation-plan.canvas.tsx`
 
 ## Do not re-do
 - Groups Stages 0–11 C–F (through production smoke). `message.new` all channels; no groups+people mix.
+- Kelly Batches 1–3 (archived).
 - Mac `.env.server` is staging Neon; production migrate uses Render production `DATABASE_URL`.
 - Temporary `cursor/stage11-groups-messaging-release-1349` was deleted; do not recreate.
 

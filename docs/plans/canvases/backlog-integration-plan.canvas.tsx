@@ -641,7 +641,7 @@ function ParkedFromOtherPlans() {
     <Stack gap={12}>
       <H2>Parked from other plans</H2>
       <Callout tone="info" title="Source">
-        Moved here December 13, 2026 when the NERIS EMS-look plan was archived to docs/completed. Do not start these until named.
+        NERIS EMS-look items moved December 13, 2026. KANCOMM leftovers moved December 15, 2026 when that plan was archived to docs/completed. Do not start these until named.
       </Callout>
       <Table
         headers={["Item", "Notes", "From"]}
@@ -650,6 +650,9 @@ function ParkedFromOtherPlans() {
           ["Fire Recovery incident detail page", "Out of scope for NERIS form work.", "NERIS EMS look"],
           ["NERIS export detail page", "Out of scope for NERIS form work.", "NERIS EMS look"],
           ["Shared report-frame component for EMS and NERIS", "EMS-look reused EMS styles without changing EMS. Revisit if both forms keep growing.", "NERIS EMS look"],
+          ["KANCOMM occupancy migration check", "Apply prisma/migrations/20261207180000_add_incident_occupancy on a database only if Incidents still shows Unexpected incidents list error. Crescent/ICOMM unchanged.", "KANCOMM CAD parsing"],
+          ["KANCOMM callback phone after CAD bracket", "Trailing phone such as (877) 206-9141 after the CAD bracket is ignored today. Map to a callback field later if wanted.", "KANCOMM CAD parsing"],
+          ["KANCOMM header label parsing", "Optional later: Subject and Date email headers. Body parse already works for KANCOMM.", "KANCOMM CAD parsing"],
         ]}
         striped
       />
@@ -719,7 +722,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 13, 2026 - planning-only backlog handoff; accepted parked items from completed NERIS EMS-look plan
+          Updated Dec 15, 2026 - planning-only backlog handoff; parked leftovers from completed NERIS EMS-look and KANCOMM CAD plans
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>
