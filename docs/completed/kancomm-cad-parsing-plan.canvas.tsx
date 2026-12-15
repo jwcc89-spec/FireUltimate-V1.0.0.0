@@ -236,7 +236,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated Dec 9, 2026 (America/Chicago) — Stage D click-check passed on kankakee.staging; live variance fixes merged.</Text>
+        <Text size="small" tone="tertiary">Archived Dec 15, 2026 — Stages A–D complete; open leftovers moved to backlog integration plan.</Text>
         <H1>Fire Ultimate — KANCOMM CAD parsing plan</H1>
       </Stack>
       <Row gap={6} wrap>
@@ -247,8 +247,8 @@ export default function Plan() {
       <Divider />
       {tab === "Start here" ? (
         <Stack gap={12}>
-          <Callout tone="info" title="Status">
-            Stage D complete. Preview, Reprocess, Initial Dispatch Code, and Incidents/NERIS ModuleTable verified on kankakee.staging. Apply occupancy migration only if Incidents is still red. Parked: callback phone after the CAD bracket.
+          <Callout tone="success" title="Archived">
+            Stage D complete (Dec 9, 2026 on kankakee.staging). Repo copy moved to docs/completed. Occupancy migration check, callback phone, and header parsing sit on the backlog plan “Parked from other plans” tab.
           </Callout>
           <Callout tone="warning" title="Hard constraints">
             Crescent/ICOMM unchanged. Migration required for occupancy before staging works.

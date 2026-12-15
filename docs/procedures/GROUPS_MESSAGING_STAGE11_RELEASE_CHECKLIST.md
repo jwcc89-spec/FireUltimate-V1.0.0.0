@@ -107,7 +107,7 @@ A2P approval does **not** add Render env vars. Staging may already have them; pr
 - [x] `docs/data_model.md` — Groups / notifications / messaging / conversation tables
 - [x] `docs/system_architecture.md` — modules + outbox worker
 - [x] `docs/integrations.md` — Email/text section status = built (log default)
-- [x] Handoff / canvas Stage 11 Done (F smoke passed; optional G parked until operator asks)
+- [x] Handoff / canvas Stage 11 Done (F smoke passed). **Stage G is Next** (operator opened production Resend + Twilio live send on Dec 15, 2026).
 
 ---
 

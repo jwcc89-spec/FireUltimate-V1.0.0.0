@@ -250,7 +250,7 @@ const decided: string[][] = [
   ["2026-12-14", "Stage 11 section D", "Production Neon: applied 20261211180000_add_conversations. Next = E (MESSAGING_MODE=log) then written OK for F."],
   ["2026-12-14", "Stage 11 section E", "Production Render: MESSAGING_MODE=log is set. RESEND_API_KEY, EMAIL_FROM, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_MESSAGING_SERVICE_SID are NOT set on production (none exist). Live send waits on section G; copy from staging Render when ready."],
   ["2026-12-14", "Stage 11 section F", "Operator approved merge staging/staging-checks → main (this chat). Merged as bfa9a46 (PR #75)."],
-  ["2026-12-14", "Stage 11 Done", "Production smoke passed on cifpdil. Features live in MESSAGING_MODE=log. Optional G (copy Resend/Twilio vars, then live) remains parked until operator asks."],
+  ["2026-12-14", "Stage 11 Done", "Production smoke passed on cifpdil. Features live in MESSAGING_MODE=log. Section G (copy Resend/Twilio vars, then live) was still parked."],
   ["2026-12-15", "Branch", "Never create or switch branches without explicit operator OK. Stay on the named feature branch; no PR unless asked. Do not invent cursor/ heads for tooling."],
   ["2026-12-15", "Canvas", "Live Groups plan link replaced: use canvas id 455fa742-ef44-4e50-a9a9-99185c4761a6 (old eb11eb44 failed to load after store conflict)."],
   ["2026-12-15", "Stage G", "First live department is cifpdil production. Copy Resend/Twilio vars from staging Render → production, then MESSAGING_MODE=live and one controlled send."],
