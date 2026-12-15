@@ -7,7 +7,7 @@ Updated: 2026-12-15 (America/Chicago) — Stage G Next (cifpdil live Resend/Twil
 ---
 
 ## Current branch
-- Work on `feature/demo-modules` only (tip `252a4fc`; staging `38b184d`). After changes: commit + push this branch → fetch/merge/push `staging/staging-checks` → switch back. **No PR unless asked. Never force-push. Never create or switch branches unless the operator explicitly says so.** Production: merge `staging/staging-checks` → `main` only with written OK.
+- Work on `feature/demo-modules` only (tip `ef684ad`; staging `38b184d`). After changes: commit + push this branch → fetch/merge/push `staging/staging-checks` → switch back. **No PR unless asked. Never force-push. Never create or switch branches unless the operator explicitly says so.** Production: merge `staging/staging-checks` → `main` only with written OK.
 
 ## Staging / production tip
 - **Production:** `main` `bfa9a46` (PR #75). Groups/messaging code live. `MESSAGING_MODE=log`. **No** Resend/Twilio vars on production yet (Stage G in progress).
