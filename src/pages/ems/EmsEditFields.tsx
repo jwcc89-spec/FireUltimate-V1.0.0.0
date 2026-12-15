@@ -165,10 +165,11 @@ export function FieldSettingsDialog({
         if (hidden && !stateRequired) hiddenFields.add(field.key);
         else hiddenFields.delete(field.key);
         const requiredFields = new Set(settings.requiredFields ?? []);
-        if (required && !stateRequired) requiredFields.add(field.key);
+        // A hidden field cannot be required.
+        if (required && !stateRequired && !hidden) requiredFields.add(field.key);
         else requiredFields.delete(field.key);
         const requiredWhenMap = { ...(settings.requiredWhen ?? {}) };
-        if (rule && !stateRequired) requiredWhenMap[field.key] = rule;
+        if (rule && !stateRequired && !hidden) requiredWhenMap[field.key] = rule;
         else delete requiredWhenMap[field.key];
         const fieldButtons = { ...(settings.fieldButtons ?? {}) };
         if (buttonsAllowed && layout === "dropdown") fieldButtons[field.key] = { mode: "dropdown", codes: [] };
@@ -244,16 +245,34 @@ export function FieldSettingsDialog({
             {stateRequired ? " · Required by NEMSIS or Illinois: it always shows and is always required." : ""}
           </p>
           <label className="ems-edit-check">
-            <input type="checkbox" checked={hidden && !stateRequired} disabled={stateRequired} onChange={(event) => setHidden(event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={hidden && !stateRequired}
+              disabled={stateRequired}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setHidden(next);
+                if (next) {
+                  setRequired(false);
+                  setRequiredWhen({ key: "", values: [] });
+                }
+              }}
+            />
             Hide this field
           </label>
         </>
       )}
       <label className="ems-edit-check">
-        <input type="checkbox" checked={required || stateRequired} disabled={stateRequired} onChange={(event) => setRequired(event.target.checked)} />
+        <input
+          type="checkbox"
+          checked={(required || stateRequired) && !hidden}
+          disabled={stateRequired || hidden}
+          onChange={(event) => setRequired(event.target.checked)}
+        />
         Required before Lock
+        {hidden && !stateRequired ? <span className="field-hint"> (turn off Hide first)</span> : null}
       </label>
-      {!stateRequired ? <RequiredWhenEditor section={section} self={field.key} value={requiredWhen} onChange={setRequiredWhen} /> : null}
+      {!stateRequired && !hidden ? <RequiredWhenEditor section={section} self={field.key} value={requiredWhen} onChange={setRequiredWhen} /> : null}
       {buttonsAllowed ? (
         <div className="property-form-wide">
           <span className="ems-edit-label">Answers shown as</span>

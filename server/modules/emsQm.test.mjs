@@ -340,15 +340,20 @@ test("Edit Fields settings keep quick buttons, required and required-when rules,
     const saved = await call("PUT", "/api/ems/settings", {
       ...ADMIN,
       body: {
-        hiddenFields: ["eResponse.16"],
-        requiredFields: ["eScene.13", "not a key"],
-        requiredWhen: { "eScene.10": { key: "eScene.09", values: ["Y92.239"] }, bad: { key: "x", values: ["1"] } },
+        hiddenFields: ["eResponse.16", "eScene.13"],
+        requiredFields: ["eScene.13", "eResponse.15", "not a key"],
+        requiredWhen: {
+          "eScene.10": { key: "eScene.09", values: ["Y92.239"] },
+          "eResponse.16": { key: "eScene.09", values: ["Y92.239"] },
+          bad: { key: "x", values: ["1"] },
+        },
         fieldButtons: { "eResponse.05": { mode: "buttons", codes: ["2205001", "2205003", "2205013", "2205005", "2205007"] }, "eScene.06": { mode: "dropdown" } },
       },
     });
     assert.equal(saved.status, 200);
-    assert.deepEqual(saved.json.data.requiredFields, ["eScene.13"]);
+    assert.deepEqual(saved.json.data.requiredFields, ["eResponse.15"], "hidden fields cannot also be required");
     assert.deepEqual(saved.json.data.requiredWhen, { "eScene.10": { key: "eScene.09", values: ["Y92.239"] } });
+    assert.ok(!saved.json.data.requiredWhen["eResponse.16"]);
     assert.equal(saved.json.data.fieldButtons["eResponse.05"].codes.length, 4);
     assert.deepEqual(saved.json.data.fieldButtons["eScene.06"], { mode: "dropdown", codes: [] });
     assert.equal(saved.json.data.qm.ratings.length, 3);

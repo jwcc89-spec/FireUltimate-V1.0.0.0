@@ -480,7 +480,7 @@ function cleanSettings(raw) {
   const crew = Array.isArray(raw.crew) ? raw.crew.slice(0, 500) : [];
   const hidden = Array.isArray(raw.hiddenFields) ? raw.hiddenFields.slice(0, 400) : [];
   const otherAgencies = Array.isArray(raw.otherAgencies) ? raw.otherAgencies.slice(0, 200) : [];
-  return {
+  const cleaned = {
     agencyStateId: text(raw.agencyStateId, 50),
     agencyNumber: text(raw.agencyNumber, 50),
     agencyName: text(raw.agencyName, 200),
@@ -519,6 +519,13 @@ function cleanSettings(raw) {
     qm: cleanQmLists(raw.qm),
     dem: cleanDem(raw.dem),
   };
+  // Hidden fields cannot also be required (Edit Fields).
+  const hiddenKeys = new Set(cleaned.hiddenFields);
+  cleaned.requiredFields = cleaned.requiredFields.filter((key) => !hiddenKeys.has(key));
+  for (const key of Object.keys(cleaned.requiredWhen)) {
+    if (hiddenKeys.has(key)) delete cleaned.requiredWhen[key];
+  }
+  return cleaned;
 }
 
 /** { element: { key, values } }: the element is required only when another field has one of these answers (12.2). */
