@@ -65,9 +65,9 @@ Next: sections D–E (backup, migrate, env), then written OK for section F (prod
 A2P approval does **not** add Render env vars. Staging may already have them; production often does not until you copy them.
 
 1. [x] `MESSAGING_MODE=log` set on production Render (2026-12-14).
-2. [ ] **Before live email (section G):** `RESEND_API_KEY` and `EMAIL_FROM` — **not on production today** (no variables exist).
-3. [ ] **Before live text (section G):** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` — **not on production today** (no variables exist). Copy from staging Render when ready. Keep `MESSAGING_MODE=log` until G.
-4. [x] Do **not** set `MESSAGING_MODE=live` until section G.
+2. [ ] **Before live email (section G):** `RESEND_API_KEY` and `EMAIL_FROM` — **not on production today** (no variables exist). Copy from staging Render (same values).
+3. [ ] **Before live text (section G):** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` — **not on production today** (no variables exist). Copy from staging Render when ready. Keep `MESSAGING_MODE=log` until G step 3.
+4. [x] Do **not** set `MESSAGING_MODE=live` until section G (after vars are saved and deploy finishes).
 
 **OK to merge (F) with only item 1.** Outbox rows record email/text in log mode without calling Resend/Twilio.
 
@@ -90,11 +90,15 @@ A2P approval does **not** add Render env vars. Staging may already have them; pr
 
 ## G. One live department (only after F passes)
 
-1. [ ] Pick one department and set its Twilio from-number / monthly limit (platform admin messaging route) if not already set.
-2. [ ] Confirm one test phone is verified in Profile.
-3. [ ] Switch Render to `MESSAGING_MODE=live` **or** keep log and document that live is still deferred (operator choice).
-4. [ ] If live: send one maintenance or message alert to the test phone only; confirm receipt; then leave live or revert to log.
-5. [ ] Mark Stage 11 Done on the Groups canvas when production is running the features with at least one department as intended.
+**In progress 2026-12-15 (America/Chicago)** — operator chose **cifpdil** production (`https://cifpdil.fireultimate.app`) for live Resend/Twilio.
+
+1. [x] Pick one department: **cifpdil**.
+2. [ ] Set cifpdil Twilio from-number / monthly limit via platform admin messaging route if not already set (see chat steps; needs `PLATFORM_ADMIN_KEY` from production Render — do not paste the key in chat).
+3. [ ] Copy Resend + Twilio env vars from **staging** Render → **production** Render (`RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`). Leave `MESSAGING_MODE=log` until the next step. Wait for deploy.
+4. [ ] On production Profile for the test account: save phone (E.164), then after live flip use **Send code** and confirm. (In log mode the code only appears in Render logs.)
+5. [ ] Switch production Render to `MESSAGING_MODE=live` (operator choice: leave live after the test unless told to revert).
+6. [ ] Live smoke on cifpdil only: (a) Profile Send code → text received; (b) optional one maintenance or message alert with **only the test account** having Text (and Email if testing Resend) on for that event. Confirm receipt.
+7. [ ] Tell the agent when vars + live smoke pass so the Groups canvas / this checklist can mark G Done.
 
 ---
 

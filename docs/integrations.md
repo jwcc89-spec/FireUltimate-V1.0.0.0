@@ -88,8 +88,8 @@ This document describes how FireUltimate connects to **external systems**. It is
 - **Conversations:** Messaging > View/Create Messages. A thread is to groups **or** to named people, not both. Group threads follow live membership.
 - **Later:** Twilio delivery and inbound webhooks. They need new public routes, which is an auth change that needs approval.
 
-**Do this now:** Follow Stage 11 checklist (staging smoke → production migrate including `20261211180000_add_conversations` → `MESSAGING_MODE=log` → merge → optional live).  
-**Do this later:** Mark this section "Integrated / live" when a department is deliberately on `MESSAGING_MODE=live`.
+**Do this now:** Stage 11 section G for **cifpdil** — copy Resend/Twilio vars from staging Render onto production, set cifpdil `smsFromNumber`, flip `MESSAGING_MODE=live`, one controlled live send. Checklist: [procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md](procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md) §G.  
+**Do this later:** Mark this section "Integrated / live" when cifpdil is deliberately on `MESSAGING_MODE=live` and G is checked off.
 
 ---
 
