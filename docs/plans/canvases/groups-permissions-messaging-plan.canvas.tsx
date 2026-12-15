@@ -145,14 +145,14 @@ const stages: StageDef[] = [
         who: "Agent and operator.",
         agent: "Auto",
         done: "Production runs the features with at least one department live." },
-      { n: "G", title: "One live department (cifpdil) — Resend + Twilio", status: "Next",
+      { n: "G", title: "One live department (cifpdil) — Resend + Twilio", status: "Done",
         problem: "Production still has MESSAGING_MODE=log and no Resend/Twilio env vars, so email and text never leave the outbox.",
         why: "cifpdil is the first live department; the Groups plan is not finished until one controlled live send works.",
-        fix: "Operator: copy RESEND_API_KEY, EMAIL_FROM, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_MESSAGING_SERVICE_SID from staging Render to production (keep log until vars deploy). Set cifpdil smsFromNumber + monthlyTextLimit via PUT /api/admin/tenants/cifpdil/messaging with X-Platform-Admin-Key. Flip MESSAGING_MODE=live. Smoke on https://cifpdil.fireultimate.app: Profile Send code to the test phone; optional one maintenance/message alert with only the test account on Text/Email. No schema/migration/auth. Agent: checklist, canvas, handoff updates after operator confirms.",
-        files: ["docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md §G", "docs/integrations.md", "Render production Environment", "PUT /api/admin/tenants/cifpdil/messaging", "https://cifpdil.fireultimate.app Settings > Profile"],
-        who: "Operator (Render + live smoke); agent (docs/canvas after confirm).",
+        fix: "Done December 15, 2026 (operator): Resend/Twilio vars were not on staging either — created/copied from Resend + Twilio dashboards onto production Render. cifpdil smsFromNumber + monthlyTextLimit=500 set in production Neon (TenantMessagingSettings). MESSAGING_MODE=live. Profile Send code received on the test phone at https://cifpdil.fireultimate.app. Left live. No schema/migration/auth.",
+        files: ["docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md §G", "docs/integrations.md", "Render production Environment", "production Neon TenantMessagingSettings", "https://cifpdil.fireultimate.app Settings > Profile"],
+        who: "Operator (Render + Neon + live smoke); agent (docs/canvas).",
         agent: "Auto",
-        done: "cifpdil receives one real text (and email if tested); production left on live or reverted by operator choice; checklist G and this step marked Done." },
+        done: "Done December 15, 2026. cifpdil live; Send code text confirmed; production left on MESSAGING_MODE=live." },
     ],
   },
 ];
@@ -254,13 +254,13 @@ const decided: string[][] = [
   ["2026-12-15", "Branch", "Never create or switch branches without explicit operator OK. Stay on the named feature branch; no PR unless asked. Do not invent cursor/ heads for tooling."],
   ["2026-12-15", "Canvas", "Live Groups plan link replaced: use canvas id 455fa742-ef44-4e50-a9a9-99185c4761a6 (old eb11eb44 failed to load after store conflict)."],
   ["2026-12-15", "Stage G", "First live department is cifpdil production. Copy Resend/Twilio vars from staging Render → production, then MESSAGING_MODE=live and one controlled send."],
+  ["2026-12-15", "Stage G Done", "Operator set Resend/Twilio on production (from vendor dashboards; staging had none), Neon smsFromNumber for cifpdil, MESSAGING_MODE=live, Send code text confirmed. Left live. Groups plan stages 0–11 + G all Done."],
 ];
 
 const stillOpen: string[][] = [
   ["Audit rows for group create/rename/delete and membership changes", "Later"],
   ["Separate settings.<module> keys, so someone can change a module's settings without managing its records? Needs a server permission change (approval).", "Later"],
   ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead?", "Backlog"],
-  ["Operator: copy Resend + Twilio env vars onto production Render, set cifpdil smsFromNumber, flip live, confirm one text", "Now — Stage G"],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -362,17 +362,17 @@ function Architecture() {
       <Table headers={["Migration", "Tables", "Stage"]} rows={tables} />
       <H2>Environment variables (Render and .env.server only)</H2>
       <Table
-        headers={["Name", "Purpose", "Production (Dec 15, 2026 — Stage G)"]}
+        headers={["Name", "Purpose", "Production (Dec 15, 2026 — Stage G Done)"]}
         rows={[
-          ["MESSAGING_MODE", "log (record only) or live (actually send)", "Still log until G vars are saved, then flip to live"],
-          ["RESEND_API_KEY", "Resend sending key", "Not set — copy from staging Render"],
-          ["EMAIL_FROM", "Sender, for example Fire Ultimate <alerts@fireultimate.app> (code reads EMAIL_FROM)", "Not set — copy from staging Render"],
-          ["TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN", "Fire Ultimate's Twilio account", "Not set — copy from staging Render"],
-          ["TWILIO_MESSAGING_SERVICE_SID", "Messaging Service holding every department number", "Not set — copy from staging Render"],
+          ["MESSAGING_MODE", "log (record only) or live (actually send)", "live (cifpdil)"],
+          ["RESEND_API_KEY", "Resend sending key", "Set (from Resend dashboard)"],
+          ["EMAIL_FROM", "Sender, for example Fire Ultimate <alerts@fireultimate.app> (code reads EMAIL_FROM)", "Set"],
+          ["TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN", "Fire Ultimate's Twilio account", "Set (from Twilio console)"],
+          ["TWILIO_MESSAGING_SERVICE_SID", "Messaging Service holding every department number", "Set (from Twilio Messaging Service)"],
         ]}
       />
-      <Callout tone="warning" title="Stage G in progress — cifpdil">
-        {"Copy the five Resend/Twilio keys from staging onto production first (keep log). Set cifpdil smsFromNumber via the platform admin messaging route. Then set MESSAGING_MODE=live and run one controlled send on cifpdil.fireultimate.app."}
+      <Callout tone="success" title="Stage G Done — cifpdil live">
+        {"Production has Resend/Twilio vars and MESSAGING_MODE=live. cifpdil has smsFromNumber in TenantMessagingSettings. Profile Send code confirmed on the test phone."}
       </Callout>
     </Stack>
   );
@@ -447,11 +447,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 15, 2026 (Chicago) · Next = Stage G (cifpdil live Resend/Twilio); live canvas id 455fa742</Text>
+        <Text size="small" tone="tertiary">Updated December 15, 2026 (Chicago) · All stages Done including G (cifpdil live); live canvas id 455fa742</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
-      <Callout tone="warning" title="Next — Stage G (cifpdil)">
-        {"Stages 0–11 (C–F) are Done. Operator chose cifpdil for live email/text. Copy Resend + Twilio env vars from staging Render onto production, set cifpdil smsFromNumber, flip MESSAGING_MODE=live, then one controlled send on https://cifpdil.fireultimate.app. No schema/migration/auth."}
+      <Callout tone="success" title="Plan complete — Stage G Done (cifpdil live)">
+        {"Stages 0–11 and G are Done. Production Resend/Twilio set; cifpdil smsFromNumber set; MESSAGING_MODE=live; Profile Send code confirmed. Remaining items are Parked & future only (webhooks, attachments, etc.)."}
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
