@@ -437,9 +437,12 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 14, 2026 (Chicago) · Stage 11 Done — production smoke passed; MESSAGING_MODE=log (no Resend/Twilio vars yet; G optional)</Text>
+        <Text size="small" tone="tertiary">Updated December 15, 2026 (Chicago) · Stage 11 Done — production smoke passed; MESSAGING_MODE=log (no Resend/Twilio vars yet; G optional)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
+      <Callout tone="success" title="Stage 11 Done (December 14, 2026)">
+        {"Release checklist C–F complete. Merged to main as bfa9a46 (PR #75). Production smoke passed on cifpdil. MESSAGING_MODE=log; no Resend/Twilio vars on production yet. Optional G (live send) is parked. Open the Messaging & release tab — Stage 11 shows Done (not Next)."}
+      </Callout>
       <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
         Plan, docs, and handoff notes are in the repo. Resend and Render staging messaging env vars are set. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. December 11, 2026: the Twilio A2P 10DLC campaign is approved and the messaging number shows Registered. App text sending still waits on Stage 8+.
       </Callout>
