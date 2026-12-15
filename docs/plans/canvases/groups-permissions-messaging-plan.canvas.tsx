@@ -243,6 +243,8 @@ const decided: string[][] = [
   ["2026-12-14", "Stage 11 section E", "Production Render: MESSAGING_MODE=log is set. RESEND_API_KEY, EMAIL_FROM, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_MESSAGING_SERVICE_SID are NOT set on production (none exist). Live send waits on section G; copy from staging Render when ready."],
   ["2026-12-14", "Stage 11 section F", "Operator approved merge staging/staging-checks → main (this chat). Merged as bfa9a46 (PR #75)."],
   ["2026-12-14", "Stage 11 Done", "Production smoke passed on cifpdil. Features live in MESSAGING_MODE=log. Optional G (copy Resend/Twilio vars, then live) remains parked until operator asks."],
+  ["2026-12-15", "Branch", "Never create or switch branches without explicit operator OK. Stay on the named feature branch; no PR unless asked. Do not invent cursor/ heads for tooling."],
+  ["2026-12-15", "Canvas", "Live Groups plan link replaced: use canvas id 455fa742-ef44-4e50-a9a9-99185c4761a6 (old eb11eb44 failed to load after store conflict)."],
 ];
 
 const stillOpen: string[][] = [
@@ -437,7 +439,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 15, 2026 (Chicago) · Stage 11 Done — production smoke passed; MESSAGING_MODE=log (no Resend/Twilio vars yet; G optional)</Text>
+        <Text size="small" tone="tertiary">Updated December 15, 2026 (Chicago) · Stage 11 Done — session closed; optional G parked; live canvas id 455fa742</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="success" title="Stage 11 Done (December 14, 2026) — not Next">
