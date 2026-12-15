@@ -52,7 +52,9 @@ function OptionPicker({ options, chosen, max, onChange }: { options: Option[]; c
   const shown = options.filter((option) => option.label.toLowerCase().includes(filter.trim().toLowerCase())).slice(0, 80);
   return (
     <div className="ems-edit-options">
-      {options.length > 8 ? <input type="search" placeholder="Filter answers" value={filter} onChange={(event) => setFilter(event.target.value)} /> : null}
+      {options.length > 6 ? (
+        <input type="search" placeholder="Filter answers" value={filter} aria-label="Filter answers" onChange={(event) => setFilter(event.target.value)} />
+      ) : null}
       <div className="ems-edit-options-list">
         {shown.map((option) => {
           const on = chosen.includes(option.value);
@@ -64,7 +66,7 @@ function OptionPicker({ options, chosen, max, onChange }: { options: Option[]; c
                 disabled={!on && max !== undefined && chosen.length >= max}
                 onChange={() => onChange(on ? chosen.filter((value) => value !== option.value) : [...chosen, option.value])}
               />
-              {option.label}
+              <span className="ems-edit-option-text">{option.label}</span>
             </label>
           );
         })}
