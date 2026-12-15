@@ -120,3 +120,8 @@ Archived from `ACTIVE_CONTEXT.md` on 2026-12-07 (cost-control slim). Agents stil
 - Operator click-check passed on kankakee.staging (Preview/Reprocess; MENTAL CASE; multi-bracket; intersection BATTERY).
 - Detail: `sessions/2026-12-09-kancomm-parse-and-tables.md`. Do not re-open unless new live email shapes fail.
 
+---
+
+## 2026-12-15 — Groups Stage 11 session close (America/Chicago)
+
+Finished history moved out of ACTIVE_CONTEXT: Stage 11 C–F complete on production (`main` `bfa9a46`); smoke passed; canvas Done; live canvas link replaced (`455fa742` after `eb11eb44` load failure); temp PR head branch `cursor/stage11-groups-messaging-release-1349` deleted. Decision reinforced: never create/switch branches without explicit operator OK. Optional G (Resend/Twilio on production) remains parked. Detail: `sessions/2026-12-15-stage11-session-close.md`.
