@@ -7,7 +7,7 @@ Updated: 2026-12-15 (America/Chicago) — Groups Stage 11 Done; session closed. 
 ---
 
 ## Current branch
-- `feature/demo-modules` tip `4b39dcb` (tracks origin). Staging tip `5dc7cf3`.
+- `feature/demo-modules` tip `a3140ce` (tracks origin). Staging tip `e2137ee`.
 - After changes: commit + push this branch → fetch/merge/push `staging/staging-checks` → switch back. **No PR unless asked. Never force-push. Never create or switch branches unless the operator explicitly says so.** Production: merge `staging/staging-checks` → `main` only with written OK.
 
 ## Staging / production tip
