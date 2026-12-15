@@ -254,8 +254,8 @@ const stillOpen: string[][] = [
 
 function StepCard({ s }: { s: Step }) {
   return (
-    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New"}>
-      <CardHeader trailing={<Pill size="sm" active={s.status === "Next"}>{s.status ? `Stage ${s.n} · ${s.status}` : `Stage ${s.n}`}</Pill>}>{s.title}</CardHeader>
+    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New" || s.n === "11"}>
+      <CardHeader trailing={<Pill size="sm" active={s.status === "Next" || s.status === "Done"}>{s.status ? `Stage ${s.n} · ${s.status}` : `Stage ${s.n}`}</Pill>}>{s.title}</CardHeader>
       <CardBody>
         <Stack gap={8}>
           <Text size="small"><Text as="span" weight="semibold">What is wrong: </Text>{s.problem}</Text>
@@ -431,7 +431,7 @@ export default function Plan() {
   const theme = useHostTheme();
   const tabs = ["Start here", "Setup", "Access", "Notifications", "Messaging & release", "Alert events", "Module map", "How it works", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
-  const [tab, setTab] = useState<T>("Start here");
+  const [tab, setTab] = useState<T>("Messaging & release");
   const stageFor: Record<string, string> = { "Setup": "setup", "Access": "access", "Notifications": "notify", "Messaging & release": "messaging" };
   const st = stages.find((s) => s.id === stageFor[tab]);
   return (
@@ -440,20 +440,8 @@ export default function Plan() {
         <Text size="small" tone="tertiary">Updated December 15, 2026 (Chicago) · Stage 11 Done — production smoke passed; MESSAGING_MODE=log (no Resend/Twilio vars yet; G optional)</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
-      <Callout tone="success" title="Stage 11 Done (December 14, 2026)">
-        {"Release checklist C–F complete. Merged to main as bfa9a46 (PR #75). Production smoke passed on cifpdil. MESSAGING_MODE=log; no Resend/Twilio vars on production yet. Optional G (live send) is parked. Open the Messaging & release tab — Stage 11 shows Done (not Next)."}
-      </Callout>
-      <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
-        Plan, docs, and handoff notes are in the repo. Resend and Render staging messaging env vars are set. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. December 11, 2026: the Twilio A2P 10DLC campaign is approved and the messaging number shows Registered. App text sending still waits on Stage 8+.
-      </Callout>
-      <Callout tone="success" title="Stage 1 passed on staging">
-        Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) passed the re-check on staging/staging-checks. Production needs the same migration before this code reaches main.
-      </Callout>
-      <Callout tone="success" title="Stage 2 passed on staging">
-        Access catalog/resolver routes, Group/GroupMember/AccessGrant schema + migration 20261203100000_add_groups_access, and snapshot/precedence/tenant tests are merged to staging/staging-checks (PR #54). Operator applied the migration in staging Neon and confirmed the staging checks passed.
-      </Callout>
-      <Callout tone="success" title="Stage 3 passed on staging">
-        PR #57 merged Stage 3 into staging/staging-checks (commit 4dba6d5). Manage Groups UI + groups API routes/tests are on staging with tenant isolation and leader no-escalation checks. Click check round 1 found that non-admin leaders had no menu link to Manage Groups; fixed in e99858d (PR #58) and the re-check passed. Stage 4 (sectioned Access page) is built on feature/demo-modules; next is its staging click check.
+      <Callout tone="success" title="Stage 11 Done (December 14, 2026) — not Next">
+        {"Release checklist C–F complete. Merged to main as bfa9a46 (PR #75). Production smoke passed on cifpdil. MESSAGING_MODE=log; no Resend/Twilio vars on production yet. Optional G (live send) is parked. Stages 0–11 are all Done."}
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
