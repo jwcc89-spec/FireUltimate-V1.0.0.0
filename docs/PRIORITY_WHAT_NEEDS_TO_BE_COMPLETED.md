@@ -209,7 +209,7 @@ Every CAD item below is still open. Do not start coding until the operator names
 | C12 | Open | Automatic email cleanup after N days or M stored emails, with an admin setting. |
 | C13 | Open | Apparatus matching polish (own units vs mutual aid) and duplicate-call tuning. |
 | C14 | Open | Optional: the Cloudflare Worker drops a disallowed sender before it calls the API. |
-| F7 | Open / later | After CAD is reliable: in-app alerts, dispatcher-note alerts, a map, optional text messages, a mobile app, and a station-log summary. Depends on C1–C4 working first. **2026-12-05:** in-app alerts, email and optional text messages are planned in `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` (Stages 7–9, Resend + Twilio). The "new incident or CAD dispatch" alert there still depends on C1–C4. **2026-12-11:** Twilio A2P 10DLC campaign is approved and the messaging number shows **Registered** in Twilio. Carrier registration is ready; app send code still waits on the messaging plan (Stage 8+) and operator go-ahead. See `docs/integrations.md` (Email and text messaging). |
+| F7 | Partial / later | In-app alerts, email (Resend), and text (Twilio) are **live for cifpdil** (Groups plan Stages 7–G Done 2026-12-15). Still later in this row: dispatcher-note alerts, map pieces tied to CAD, mobile app, station-log summary. New incident/CAD alerts still depend on C1–C4 for full CAD reliability. See `docs/integrations.md`. |
 
 ---
 
