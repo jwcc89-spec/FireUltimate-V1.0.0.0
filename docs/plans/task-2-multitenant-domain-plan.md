@@ -462,6 +462,15 @@ Use this section as the high-level backlog pointer. Track detailed deferred/futu
 - **2026-12-06 PR decision:** PR #51 can be closed (already closed).
 - **Schema:** five migrations are planned, one per stage. Each is shown to the user and applied to staging before its code merges.
 
+**Logistics module (2026-12-16, branch `features/worktree-3`, decided by the user):**
+- **Plan:** `docs/plans/canvases/logistics-plan.canvas.tsx`. Live canvas is the same source. Stage 0 (handoff folder, canvas, README row, this note) is done. Next is Stage 1.1: Logistics menu group, permission keys, move Checklists. No schema in Stage 1.1.
+- **Menu:** new top-level Logistics group — Checks, Controlled Substances, Assets, Supplies, PPE, Journal, Checklists (moved from File Center). Apparatus > Inspections stays where it is and uses editable templates.
+- **Assets:** things with contents to check; existing Kits become Assets; each asset is assigned to an apparatus or a station by name (same pattern as `Equipment.locationRef`). Schema approval required before Stage 1.2.
+- **PIN:** each member sets a 4 to 6 digit PIN, stored only as a hash; admins can reset and never see it. Auth approval required before Stage 1.3. PIN never goes in `payloadJson` or stays in the browser.
+- **Controlled Substances:** count check plus receive, restock, transfer, administer, waste, expire/dispose. Lots track expiration. Drugs live only in drug-box assets. Two signers need an EMS license level and `controlled.sign`. Mismatch needs two written explanations, a flag, and a notification. Records are never hard-deleted.
+- **Later stages:** customizable apparatus inspections, Supplies, PPE, Journal, and the Checks hub. Every schema or auth step needs approval first.
+- **Tenant and tests:** every read and write scoped to `tenantId`. Click tests on `https://cifpdil.staging.fireultimate.app`. 24-hour time. Demo tenant stays.
+
 Primary routes to scope first:
 
 - `/api/department-details`

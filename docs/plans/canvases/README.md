@@ -13,6 +13,7 @@ Completed canvas plans live in [`docs/completed/`](../../completed/README.md) �
 | NEMSIS 3.5.1 and Illinois IDPH compliance (branch `NEMSIS/compliance`) | Active | Repo copy (open beside chat / republish to canvas when link is available) | `nemsis-compliance-plan.canvas.tsx` |
 | Groups, Permissions & Messaging (branch `feature/demo-modules`) | **Next = Stage 12** (`assignedTo` user id); then 13–14 (User Types / Access). Item 10 settings keys → backlog. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/455fa742-ef44-4e50-a9a9-99185c4761a6) | `groups-permissions-messaging-plan.canvas.tsx` |
 | Personnel Schedule — phone layout | Parked — do not start until asked | Repo copy (open beside chat) | `schedule-mobile-plan.canvas.tsx` |
+| Logistics module (PSTrax-style readiness) (branch `features/worktree-3`) | Active — created December 16, 2026 (Chicago). Stage 0 plan setup done. Next is Stage 1.1: Logistics menu group, permission keys, move Checklists. Schema and PIN wait for approval. | Open beside chat: [logistics-plan.canvas.tsx](/Users/jeremywichtner/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-worktree3/canvases/logistics-plan.canvas.tsx) | `logistics-plan.canvas.tsx` |
 
 ## Archived from this folder (December 15, 2026)
 
