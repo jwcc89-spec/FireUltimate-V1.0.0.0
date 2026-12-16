@@ -9,11 +9,11 @@ Updated: 2026-12-16 (America/Chicago) — Stage 0 plan setup done (`a86761c` on 
 ---
 
 ## Current branch
-- `features/worktree-3` tip `a86761c` (Stage 0 docs). This branch was cut from older staging; before Stage 1.1 code, merge latest `staging/staging-checks` into this branch so menu/permission files match staging.
+- `features/worktree-3`. Stage 0 files landed in `a86761c`. Fetch the latest branch tip at session start. This branch was cut from older staging; before Stage 1.1 code, merge latest `staging/staging-checks` into this branch so menu/permission files match staging.
 - After lint/build/test (if code): pull this branch, commit + push, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. Switch back. Never force-push. No PR unless asked.
 
 ## Staging tip
-- `324df07` on `staging/staging-checks` (Stage 0 Logistics plan merged; README conflict kept staging archive rules + Logistics row). Always fetch; multiple worktrees push staging.
+- Fetch latest after every push. Stage 0 plan merge was `324df07`; handoff-tip merge followed. Multiple worktrees push staging. README conflict kept staging archive rules + Logistics row.
 
 ## Active plan / Next
 - Plan: `docs/plans/canvases/logistics-plan.canvas.tsx` (live canvas + repo copy). Cursor plan file is no longer the live plan.

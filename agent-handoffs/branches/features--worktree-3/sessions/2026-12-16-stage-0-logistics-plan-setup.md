@@ -18,8 +18,8 @@
 - Lint/build/test skipped (no app or server code).
 
 ## Git
-- Feature branch commit `a86761c` pushed to `origin/features/worktree-3`.
-- Staging merge `324df07` pushed to `origin/staging/staging-checks`. README conflict: kept staging’s archived-plan table and added the Logistics row.
+- Feature branch: `a86761c` (Stage 0 files), then `9124d09` (handoff tips). Pushed to `origin/features/worktree-3`.
+- Staging: `324df07` (Stage 0 merge; README conflict kept staging’s archived-plan table and added the Logistics row), then the handoff-tip merge. Always fetch the latest staging tip.
 
 ## Open
 - Next: Stage 1.1 after the operator says go.
