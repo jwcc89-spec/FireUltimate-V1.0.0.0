@@ -153,6 +153,14 @@ const stages: StageDef[] = [
         who: "Operator (Render + Neon + live smoke); agent (docs/canvas).",
         agent: "Auto",
         done: "Done December 15, 2026. cifpdil live; Send code text confirmed; production left on MESSAGING_MODE=live." },
+      { n: "12", title: "Maintenance assignedTo stores a user id (not only a name)", status: "Next",
+        problem: "Maintenance 'Assigned to' is free-text in detailsJson.assignedTo. The maintenance.assigned alert matches that string to a person's display name, so renames, typos, and two people with the same name miss or mis-route the alert.",
+        why: "Operator chose this as the only remaining Groups-plan follow-up (December 16, 2026). Everything else from Parked moved to the backlog plan.",
+        fix: "Propose a small additive schema (or approved column on the maintenance record / details) that stores assignedUserId alongside or instead of the display name; person picker in the maintenance form; keep showing the name for humans; match alerts by user id. Needs explicit schema approval before code. Touch maintenance create/edit UI, maintenance.mjs PATCH assigned path, moduleAlerts / dispatch for maintenance.assigned, and any Analytics that read assignedTo.",
+        files: ["prisma/schema + migration (needs OK)", "server/modules/maintenance.mjs", "server/notifications/moduleAlerts.mjs or dispatch", "maintenance form UI (Apparatus Maintenance pages)", "tests for assign + alert recipient"],
+        who: "Agent after operator approves the schema shape; operator applies migration on staging then production.",
+        agent: "Claude Opus or Sonnet (schema + alert path)",
+        done: "Assigning Tim by picker stores his user id; renaming Tim does not break the alert; maintenance.assigned reaches Tim only." },
     ],
   },
 ];
@@ -255,17 +263,17 @@ const decided: string[][] = [
   ["2026-12-15", "Canvas", "Live Groups plan link replaced: use canvas id 455fa742-ef44-4e50-a9a9-99185c4761a6 (old eb11eb44 failed to load after store conflict)."],
   ["2026-12-15", "Stage G", "First live department is cifpdil production. Copy Resend/Twilio vars from staging Render → production, then MESSAGING_MODE=live and one controlled send."],
   ["2026-12-15", "Stage G Done", "Operator set Resend/Twilio on production (from vendor dashboards; staging had none), Neon smsFromNumber for cifpdil, MESSAGING_MODE=live, Send code text confirmed. Left live. Groups plan stages 0–11 + G all Done."],
+  ["2026-12-16", "Parked cleanup", "Moved to backlog plan: Twilio webhooks, SSE/WebSocket, attachments, mobile push, digest emails, department-defined roles, group membership audit, custom user types in Access. Mixed groups+people conversations parked on backlog (not expected to need). Next on this plan = Stage 12 assignedTo user id. Item 10 (separate settings.<module> keys) still open here until decided."],
+  ["2026-12-15", "Staging messaging env", "Operator added RESEND_* / TWILIO_* on staging Render; MESSAGING_MODE stays log."],
 ];
 
 const stillOpen: string[][] = [
-  ["Audit rows for group create/rename/delete and membership changes", "Later"],
-  ["Separate settings.<module> keys, so someone can change a module's settings without managing its records? Needs a server permission change (approval).", "Later"],
-  ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead?", "Backlog"],
+  ["Separate settings.<module> keys — can someone change Types/Vendors/PM setup without closing tickets? Today gears use maintenance.manage (and each module's manage key). Needs a server permission change if we split them. Decide: add a Groups-plan stage, move to backlog, or leave as-is.", "Decide"],
 ];
 
 function StepCard({ s }: { s: Step }) {
   return (
-    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New" || s.n === "G" || s.n === "11"}>
+    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New" || s.n === "12" || s.n === "G"}>
       <CardHeader trailing={<Pill size="sm" active={s.status === "Next" || s.status === "Done"}>{s.status ? `Stage ${s.n} · ${s.status}` : `Stage ${s.n}`}</Pill>}>{s.title}</CardHeader>
       <CardBody>
         <Stack gap={8}>
@@ -419,18 +427,24 @@ function Safety() {
 function Parked() {
   return (
     <Stack gap={12}>
-      <H2>Later</H2>
+      <H2>Cleared from this plan (December 16, 2026)</H2>
+      <Callout tone="info" title="Moved to the backlog integration plan">
+        {"Twilio webhooks, SSE/WebSocket, attachments, mobile push, digest emails, department-defined roles, group membership audit, and custom user types in Access → backlog Parked tab. Mixed groups+people conversations also parked there (not expected to need). Only Stage 12 (assignedTo user id) remains as Next on this plan. Item 10 (separate settings keys) is still open on Decisions until you choose."}
+      </Callout>
       <Table
-        headers={["Item", "Why it waits"]}
+        headers={["Item", "Where it went"]}
         rows={[
-          ["Twilio delivery and inbound webhooks", "Needs new public routes (an auth change). Advanced Opt-Out handles STOP for now."],
-          ["Live updates (SSE or WebSocket) for the bell and conversations", "Refreshing every 30–60 seconds is enough for version 1"],
-          ["Store a user id for maintenance assignedTo", "Today it is a free-text name"],
-          ["Groups and named people in one conversation", "Operator chose groups-or-people only (Dec 14); reopen only if they ask"],
-          ["Attachments in messages", "Waits for R2 file storage"],
-          ["Mobile push notifications", "Needs a mobile app"],
-          ["Daily digest emails", "Not requested yet"],
-          ["Department-defined extra roles", "The old Phase B; groups cover most needs"],
+          ["Twilio delivery / inbound webhooks", "Backlog — Parked from other plans"],
+          ["SSE / WebSocket for bell and conversations", "Backlog — Parked from other plans"],
+          ["Message attachments", "Backlog — Parked from other plans (after R2)"],
+          ["Mobile push notifications", "Backlog — Parked from other plans"],
+          ["Daily digest emails", "Backlog — Parked from other plans"],
+          ["Department-defined extra roles", "Backlog — Parked from other plans"],
+          ["Group create/rename/delete/membership audit rows", "Backlog — Parked from other plans"],
+          ["Custom user types in Access role dropdowns", "Backlog — Parked from other plans"],
+          ["Groups + named people in one conversation", "Backlog — Parked (unlikely to need)"],
+          ["Maintenance assignedTo user id", "Stays here — Stage 12 Next"],
+          ["Separate settings.<module> keys", "Still open on this plan (Decisions) until you decide"],
         ]}
       />
     </Stack>
@@ -447,11 +461,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 15, 2026 (Chicago) · All stages Done including G (cifpdil live); live canvas id 455fa742</Text>
+        <Text size="small" tone="tertiary">Updated December 16, 2026 (Chicago) · Next = Stage 12 (assignedTo user id); parked items moved to backlog; live canvas id 455fa742</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
-      <Callout tone="success" title="Plan complete — Stage G Done (cifpdil live)">
-        {"Stages 0–11 and G are Done. Production Resend/Twilio set; cifpdil smsFromNumber set; MESSAGING_MODE=live; Profile Send code confirmed. Remaining items are Parked & future only (webhooks, attachments, etc.)."}
+      <Callout tone="warning" title="Next — Stage 12 (maintenance assignedTo user id)">
+        {"Stages 0–11 and G are Done (cifpdil live). Former Parked items moved to the backlog plan (December 16). Only Stage 12 remains as build work on this plan. Item 10 (separate settings keys) is still an open decision. Schema for Stage 12 needs your OK before coding."}
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

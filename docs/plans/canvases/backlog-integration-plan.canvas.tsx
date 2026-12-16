@@ -641,7 +641,7 @@ function ParkedFromOtherPlans() {
     <Stack gap={12}>
       <H2>Parked from other plans</H2>
       <Callout tone="info" title="Source">
-        NERIS EMS-look items moved December 13, 2026. KANCOMM leftovers moved December 15, 2026 when that plan was archived to docs/completed. Do not start these until named.
+        NERIS EMS-look (Dec 13). KANCOMM leftovers (Dec 15). Groups / Permissions / Messaging parked cleanup (Dec 16). Do not start these until named. Groups Stage 12 (maintenance assignedTo user id) stays on the Groups plan as Next — not listed here.
       </Callout>
       <Table
         headers={["Item", "Notes", "From"]}
@@ -653,6 +653,15 @@ function ParkedFromOtherPlans() {
           ["KANCOMM occupancy migration check", "Apply prisma/migrations/20261207180000_add_incident_occupancy on a database only if Incidents still shows Unexpected incidents list error. Crescent/ICOMM unchanged.", "KANCOMM CAD parsing"],
           ["KANCOMM callback phone after CAD bracket", "Trailing phone such as (877) 206-9141 after the CAD bracket is ignored today. Map to a callback field later if wanted.", "KANCOMM CAD parsing"],
           ["KANCOMM header label parsing", "Optional later: Subject and Date email headers. Body parse already works for KANCOMM.", "KANCOMM CAD parsing"],
+          ["Twilio delivery and inbound webhooks", "Public Twilio callback routes + signature verify. STOP already works via Advanced Opt-Out. Needs auth/public-route approval.", "Groups plan"],
+          ["SSE / WebSocket for bell and conversations", "Instant updates instead of 30–60s polling. Ops complexity on Render; v1 polling is enough until people complain.", "Groups plan"],
+          ["Message attachments", "Photos/PDFs on threads. Waits for R2 (or similar) file storage + tenant-scoped upload APIs.", "Groups plan"],
+          ["Mobile push notifications", "Lock-screen pushes. Needs a mobile app (or PWA push) + device tokens. Separate product effort.", "Groups plan"],
+          ["Daily digest emails", "One rolled-up email instead of (or plus) per-event mail. Preference UI + scheduled job. Not requested yet.", "Groups plan"],
+          ["Department-defined extra roles (old Phase B)", "Custom roles like Captain with defaults. Groups Allow/Deny already cover most needs; redesign is high risk.", "Groups plan"],
+          ["Group create/rename/delete/membership audit rows", "Permission grants already audit; membership churn may not. Small additive AccountAuditLog work when named.", "Groups plan"],
+          ["Custom user types in Access role dropdowns", "Personnel User Types (Captain, etc.) do not appear as Access role-minimum choices (only Superadmin/Admin/Subadmin/User). Related to extra roles.", "Groups plan"],
+          ["Groups + named people in one conversation", "Parked — operator does not foresee needing mixed recipients. Schema would need redesign. Stay groups-OR-people.", "Groups plan"],
         ]}
         striped
       />
@@ -722,7 +731,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 15, 2026 - planning-only backlog handoff; parked leftovers from completed NERIS EMS-look and KANCOMM CAD plans
+          Updated Dec 16, 2026 - planning-only; parked leftovers from NERIS EMS-look, KANCOMM, and Groups plan cleanup
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>
