@@ -1,22 +1,30 @@
 # Canvas plans
 
-Canvas plans are the standard planning format for FireUltimate (decided 2026-10-29). Each plan is a Cursor canvas that shows stages, steps, status, decisions, and data-safety rules. This folder keeps a copy of each canvas's source so the plan is versioned with the code.
+Canvas plans are the standard planning format for FireUltimate (decided 2026-10-29). Each plan is a Cursor canvas that shows stages, steps, status, decisions, and data-safety rules. This folder keeps a **repo copy** of each **active or parked** canvas so the plan is versioned with the code.
 
 The canvas link is the live view. The `.canvas.tsx` file here is a backup copy. It only displays inside Cursor and is not part of the app build (it is excluded from lint and TypeScript).
 
+Completed canvas plans live in [`docs/completed/`](../../completed/README.md) — do not keep finished plans in this folder.
+
 | Plan | Status | Canvas | Repo copy |
 |------|--------|--------|-----------|
-| Fire Ultimate — Beginner Repair Plan (Fire Recovery, then CAD) | Updated December 11, 2026 (Chicago). Stage B security and report locks are on production (Nov 4, PR #37 / `6efda0e`, confirmed on crescent). Repo copy and live canvas are synced. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/3b7445ce-b395-4e16-b948-f84dab1ca136) | `repair-plan.canvas.tsx` |
-| Fire Ultimate — Secure sessions and access controls design (Steps 5–6) | Older design. Steps 5 and 6 are included in the 2026-11-01 staging deploy. This canvas was not republished. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/a9d0e635-88a9-45c5-89c8-ab93873f7618) | `step-5-6-secure-sessions-design.canvas.tsx` |
-| Scheduling — weekday 12-hour department test (branch `cursor/watseka-scheduling-plan`) | Complete through staging and production (November 4, 2026, PR #37 / `6efda0e`). Confirmed on production (`Admin Functions → Schedule Settings`) and `watsekademo.staging.fireultimate.app`. Repo copy and live canvas are synced. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/07bcb2d0-f8d5-448e-9b16-a5473b749ecc) (canvas id `07bcb2d0-f8d5-448e-9b16-a5473b749ecc`) | `weekday-schedule-test-plan.canvas.tsx` |
-| Personnel Schedule — phone layout (separate, not started) | Parked November 5, 2026. Do not start until asked. The desktop visual plan is complete and archived in `docs/completed/schedule-visual-mockup-plan.canvas.tsx` | Open beside chat: [schedule-mobile-plan.canvas.tsx](/Users/jeremywichtner/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/schedule-mobile-plan.canvas.tsx) | `schedule-mobile-plan.canvas.tsx` |
-| Fire Ultimate — backlog integration execution plan | Active planning-only handoff created Dec 6, 2026; updated Dec 13 with parked items from completed NERIS EMS-look plan. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/f0c37ac5-609e-4a27-af2b-c337ad901635) (canvas id `f0c37ac5-609e-4a27-af2b-c337ad901635`) | `backlog-integration-plan.canvas.tsx` |
-| Fire Ultimate — KANCOMM CAD parsing plan | Stage D click-check passed Dec 9, 2026 (America/Chicago) on kankakee.staging. Live variance fixes merged. Occupancy migration only if Incidents is still red. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/42f715d8-72cf-45af-a613-41b7572a4481) | `kancomm-cad-parsing-plan.canvas.tsx` |
-
+| Fire Ultimate — Beginner Repair Plan (Fire Recovery, then CAD) | Active | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/3b7445ce-b395-4e16-b948-f84dab1ca136) | `repair-plan.canvas.tsx` |
+| Fire Ultimate — backlog integration execution plan | Active | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/f0c37ac5-609e-4a27-af2b-c337ad901635) | `backlog-integration-plan.canvas.tsx` |
 | NEMSIS 3.5.1 and Illinois IDPH compliance (branch `NEMSIS/compliance`) | Active — updated December 16, 2026 (Chicago). Batch A/B/C Done on staging; operator reported Batch C click checks complete. Next is 13.7: QM list as one row per call. Then 12.4 Edit Fields on Vitals, 13.8 Clinical summary, 13.9 Clinical-only reviewer (needs access OK), 14.1 EMS\|MC research. Production still needs the Stage 12/13 migration before Batch C goes live. | Open beside chat: [nemsis-compliance-plan.canvas.tsx](/Users/jeremywichtner/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx) | `nemsis-compliance-plan.canvas.tsx` |
-| Groups, Permissions & Messaging (branch `feature/demo-modules`) | Active — updated December 11, 2026 (Chicago). Twilio A2P approved and messaging number Registered. Stages 0–9 passed on staging; Stage 10 next when named. Live canvas may lag; trust the repo copy. **Code is on production** as of December 14, 2026 (PR #68); Stage 10 follow-ups still run on staging first. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/eb11eb44-feb6-44ea-befc-ffbaad8e3130) (canvas id `eb11eb44-feb6-44ea-befc-ffbaad8e3130`) | `groups-permissions-messaging-plan.canvas.tsx` |
-| NERIS report — EMS look and layout (branch `feature/ui-changes-NEMSIS`) | **Completed** December 13, 2026 (staging). **On production** December 14, 2026 (PR #68). Stages 1–7.10. Remaining parked items on backlog plan. Repo copy archived. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/b083a835-5aeb-4b3d-a283-c41b6ec6b7f7) | `docs/completed/neris-ems-look-plan.canvas.tsx` |
-| Kelly Rotation and Vacation/Kelly year view (branch `feature/demo-modules`) | Active — created December 10, 2026 (Chicago). Batch 1 built; next is its staging click check on cifpdil, then Batch 2 (year view). | Open beside chat: [kelly-vacation-plan.canvas.tsx](/Users/jeremywichtner/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/kelly-vacation-plan.canvas.tsx) | `kelly-vacation-plan.canvas.tsx` |
+| Groups, Permissions & Messaging (branch `feature/demo-modules`) | **Next = Stage 12** (`assignedTo` user id); then 13–14 (User Types / Access). Item 10 settings keys → backlog. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/455fa742-ef44-4e50-a9a9-99185c4761a6) | `groups-permissions-messaging-plan.canvas.tsx` |
+| Personnel Schedule — phone layout | Parked — do not start until asked | Repo copy (open beside chat) | `schedule-mobile-plan.canvas.tsx` |
+| Logistics module (PSTrax-style readiness) (branch `features/worktree-3`) | Active — created December 16, 2026 (Chicago). Stage 0 plan setup done. Next is Stage 1.1: Logistics menu group, permission keys, move Checklists. Schema and PIN wait for approval. | Open beside chat: [logistics-plan.canvas.tsx](/Users/jeremywichtner/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-worktree3/canvases/logistics-plan.canvas.tsx) | `logistics-plan.canvas.tsx` |
+
+## Archived from this folder (December 15, 2026)
+
+| Plan | Now at |
+|------|--------|
+| NERIS report — EMS look and layout | `docs/completed/neris-ems-look-plan.canvas.tsx` |
+| Scheduling — weekday 12-hour department test | `docs/completed/weekday-schedule-test-plan.canvas.tsx` |
+| Secure sessions and access controls design (Steps 5–6) | `docs/completed/step-5-6-secure-sessions-design.canvas.tsx` |
+| KANCOMM CAD parsing plan | `docs/completed/kancomm-cad-parsing-plan.canvas.tsx` (open leftovers on backlog plan) |
+| Kelly Rotation and Vacation/Kelly year view | `docs/completed/kelly-vacation-plan.canvas.tsx` |
+| Personnel Schedule — desktop visual mockup | `docs/completed/schedule-visual-mockup-plan.canvas.tsx` |
 
 ## Rules for agents
-See `.cursor/rules/planning-canvas.mdc`. In short: update the canvas whenever a step or decision changes, then copy the full source into this folder and commit it.
+See `.cursor/rules/planning-canvas.mdc`. In short: update the canvas whenever a step or decision changes, then copy the full source into this folder and commit it. When a plan is finished, move the repo copy to `docs/completed/`, add a row to `docs/completed/README.md`, and remove it from the active table above.
