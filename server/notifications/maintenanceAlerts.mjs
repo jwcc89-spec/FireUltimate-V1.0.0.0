@@ -67,18 +67,36 @@ export async function notifyMaintenanceSaved(prisma, request, { before = null, a
         directUserIds: creator,
       });
     }
-    const assignedNow = String(detailsOf(after).assignedTo ?? "").trim();
-    const assignedBefore = String(detailsOf(before).assignedTo ?? "").trim();
-    if (assignedNow && assignedNow.toLowerCase() !== assignedBefore.toLowerCase()) {
-      const assignee = await userIdsForNames(prisma, tenantId, [assignedNow]);
-      if (assignee.length > 0) {
+    const assignedIdNow = String(after.assignedUserId ?? "").trim();
+    const assignedIdBefore = String(before?.assignedUserId ?? "").trim();
+    if (assignedIdNow && assignedIdNow !== assignedIdBefore) {
+      const assignee = await prisma.user.findFirst({
+        where: { id: assignedIdNow, tenantId },
+        select: { id: true },
+      });
+      if (assignee) {
         await notifyEvent(prisma, {
           ...base,
           eventKey: "maintenance.assigned",
           title: `Maintenance assigned to you: ${after.recordNumber}`,
           body: summary,
-          directUserIds: assignee,
+          directUserIds: [assignee.id],
         });
+      }
+    } else if (!assignedIdNow) {
+      const assignedNow = String(detailsOf(after).assignedTo ?? "").trim();
+      const assignedBefore = String(detailsOf(before).assignedTo ?? "").trim();
+      if (assignedNow && assignedNow.toLowerCase() !== assignedBefore.toLowerCase()) {
+        const assignee = await userIdsForNames(prisma, tenantId, [assignedNow]);
+        if (assignee.length === 1) {
+          await notifyEvent(prisma, {
+            ...base,
+            eventKey: "maintenance.assigned",
+            title: `Maintenance assigned to you: ${after.recordNumber}`,
+            body: summary,
+            directUserIds: assignee,
+          });
+        }
       }
     }
   } catch (error) {

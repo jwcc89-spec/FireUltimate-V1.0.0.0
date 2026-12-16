@@ -11,7 +11,7 @@ Completed canvas plans live in [`docs/completed/`](../../completed/README.md) �
 | Fire Ultimate — Beginner Repair Plan (Fire Recovery, then CAD) | Active | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/3b7445ce-b395-4e16-b948-f84dab1ca136) | `repair-plan.canvas.tsx` |
 | Fire Ultimate — backlog integration execution plan | Active | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/f0c37ac5-609e-4a27-af2b-c337ad901635) | `backlog-integration-plan.canvas.tsx` |
 | NEMSIS 3.5.1 and Illinois IDPH compliance (branch `NEMSIS/compliance`) | Active | Repo copy (open beside chat / republish to canvas when link is available) | `nemsis-compliance-plan.canvas.tsx` |
-| Groups, Permissions & Messaging (branch `feature/demo-modules`) | **Next = Stage 12** (`assignedTo` user id); then 13–14 (User Types / Access). Item 10 settings keys → backlog. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/455fa742-ef44-4e50-a9a9-99185c4761a6) | `groups-permissions-messaging-plan.canvas.tsx` |
+| Groups, Permissions & Messaging (branch `feature/demo-modules`) | **Next = Stage 12** migration on staging, then merge and kankakee click check; then 13–14. | [Open canvas](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/455fa742-ef44-4e50-a9a9-99185c4761a6) | `groups-permissions-messaging-plan.canvas.tsx` |
 | Personnel Schedule — phone layout | Parked — do not start until asked | Repo copy (open beside chat) | `schedule-mobile-plan.canvas.tsx` |
 
 ## Archived from this folder (December 15, 2026)

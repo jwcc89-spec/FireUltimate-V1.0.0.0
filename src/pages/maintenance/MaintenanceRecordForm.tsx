@@ -84,6 +84,7 @@ function emptyInput(assetKind: MaintenanceAssetKind): MaintenanceRecordInput {
     vendorId: "",
     outOfService: false,
     outOfServiceAt: "",
+    assignedUserId: "",
     assignedTo: "",
     readings: { ...EMPTY_READINGS },
     pmPerformed: [],
@@ -211,6 +212,7 @@ export function MaintenanceRecordForm({
   const [partLines, setPartLines] = useState<RecordPartLine[]>([]);
   const [partsChanged, setPartsChanged] = useState(false);
   const [form, setForm] = useState<MaintenanceRecordInput>(() => ({ ...emptyInput(assetKind), ...prefill }));
+  const [assignees, setAssignees] = useState<{ id: string; username: string; name: string }[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(recordId);
   const [recordNumber, setRecordNumber] = useState("");
   const [createdBy, setCreatedBy] = useState(username);
@@ -225,6 +227,30 @@ export function MaintenanceRecordForm({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/users")
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((json: { users?: { id?: string; username?: string; name?: string }[] } | null) => {
+        if (!active || !Array.isArray(json?.users)) return;
+        setAssignees(
+          json.users
+            .map((user) => ({
+              id: String(user.id ?? "").trim(),
+              username: String(user.username ?? "").trim(),
+              name: String(user.name ?? user.username ?? "").trim(),
+            }))
+            .filter((user) => user.id && user.name),
+        );
+      })
+      .catch(() => {
+        if (active) setAssignees([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!recordId) return;
@@ -246,6 +272,7 @@ export function MaintenanceRecordForm({
           vendorId: record.vendorId,
           outOfService: record.outOfService,
           outOfServiceAt: record.outOfServiceAt,
+          assignedUserId: record.assignedUserId ?? "",
           assignedTo: record.assignedTo,
           readings: record.readings ?? { ...EMPTY_READINGS },
           pmPerformed: record.pmPerformed ?? [],
@@ -294,10 +321,31 @@ export function MaintenanceRecordForm({
     return toOptions(Array.from(names));
   }, [form.performedByName, personnel]);
   const assignedToOptions = useMemo(() => {
-    const names = new Set(personnel);
-    if (form.assignedTo) names.add(form.assignedTo);
-    return toOptions(Array.from(names));
-  }, [form.assignedTo, personnel]);
+    const nameCounts = new Map<string, number>();
+    for (const person of assignees) {
+      const key = person.name.toLowerCase();
+      nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+    }
+    const options = assignees
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name) || a.username.localeCompare(b.username))
+      .map((person) => ({
+        value: person.id,
+        label: (nameCounts.get(person.name.toLowerCase()) ?? 0) > 1 ? `${person.name} (${person.username})` : person.name,
+      }));
+    if (!form.assignedUserId && form.assignedTo) {
+      const unique = assignees.filter((person) => person.name.toLowerCase() === form.assignedTo.trim().toLowerCase());
+      if (unique.length !== 1) options.unshift({ value: `legacy:${form.assignedTo}`, label: form.assignedTo });
+    }
+    return options;
+  }, [assignees, form.assignedTo, form.assignedUserId]);
+  const uniqueNameMatch = assignees.filter(
+    (person) => person.name.toLowerCase() === form.assignedTo.trim().toLowerCase(),
+  );
+  const assignedToValue =
+    form.assignedUserId ||
+    (uniqueNameMatch.length === 1 ? uniqueNameMatch[0].id : "") ||
+    (form.assignedTo ? `legacy:${form.assignedTo}` : "");
   const stationOptions = useMemo(() => toOptions(stations), [stations]);
   const primaryAsset = form.assets[0];
   const extraAssets = form.assets.slice(1);
@@ -437,6 +485,8 @@ export function MaintenanceRecordForm({
         costs: saved.costs,
         completedDate: saved.completedDate,
         outOfServiceAt: saved.outOfServiceAt,
+        assignedUserId: saved.assignedUserId ?? "",
+        assignedTo: saved.assignedTo,
       }));
       setChanged(true);
       setNotice(`Saved ${saved.recordNumber}.`);
@@ -600,9 +650,27 @@ export function MaintenanceRecordForm({
                     <NerisFlatSingleOptionSelect
                       inputId="maintenance-assigned-to"
                       usePortal
-                      value={form.assignedTo}
+                      value={assignedToValue}
                       options={assignedToOptions}
-                      onChange={(value) => update("assignedTo", value)}
+                      onChange={(value) => {
+                        if (!value) {
+                          setForm((previous) => ({ ...previous, assignedUserId: "", assignedTo: "" }));
+                          setChanged(true);
+                          return;
+                        }
+                        if (value.startsWith("legacy:")) {
+                          setForm((previous) => ({ ...previous, assignedUserId: "", assignedTo: value.slice("legacy:".length) }));
+                          setChanged(true);
+                          return;
+                        }
+                        const person = assignees.find((entry) => entry.id === value);
+                        setForm((previous) => ({
+                          ...previous,
+                          assignedUserId: person?.id ?? "",
+                          assignedTo: person?.name ?? "",
+                        }));
+                        setChanged(true);
+                      }}
                       placeholder="Select personnel..."
                       allowClear
                       disabled={!canEdit}

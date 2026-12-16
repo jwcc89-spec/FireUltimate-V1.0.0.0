@@ -18,6 +18,13 @@ function createFakePrisma() {
     checklistSubmission: [],
     part: [],
     partTransaction: [],
+    user: [
+      { id: "user-alice", tenantId: "tenantA", username: "alice" },
+      { id: "user-bob", tenantId: "tenantA", username: "bob" },
+      { id: "user-tim-a", tenantId: "tenantA", username: "tima" },
+      { id: "user-tim-b", tenantId: "tenantA", username: "timb" },
+      { id: "user-other", tenantId: "tenantB", username: "other" },
+    ],
   };
   let nextId = 1;
   const matches = (row, where = {}) =>
@@ -88,7 +95,14 @@ function createFakePrisma() {
     tables,
     rolePermission: { findUnique: async () => null },
     departmentDetails: {
-      findUnique: async () => ({ payloadJson: { userFullNames: { alice: "Alice Adams" } } }),
+      findUnique: async ({ where } = {}) => ({
+        payloadJson: {
+          userFullNames:
+            where?.tenantId === "tenantB"
+              ? { other: "Other Person" }
+              : { alice: "Alice Adams", bob: "Bob Brown", tima: "Tim", timb: "Tim" },
+        },
+      }),
     },
   };
   for (const name of Object.keys(tables)) prisma[name] = model(name);
@@ -174,6 +188,7 @@ test("only maintenance managers can close, reopen or change someone else's recor
     assert.equal(created.status, 201);
     assert.equal(created.json.data.status, "Parts Ordered");
     assert.equal(created.json.data.assignedTo, "Bob Brown");
+    assert.equal(created.json.data.assignedUserId, "user-bob");
     assert.equal(created.json.data.outOfServiceAt, "2026-11-24T14:30:00.000Z");
     assert.equal(created.json.data.completedAt, "");
     const id = created.json.data.id;
@@ -498,6 +513,39 @@ test("Scheduled needs a Due Date and labor hours are kept by pay type", async ()
     ]);
     const listed = await call("GET", "/api/maintenance/records?assetKind=apparatus");
     assert.equal(listed.json.data.find((row) => row.id === id).laborHours.length, 3);
+  } finally {
+    await close();
+  }
+});
+
+test("assignment stores this department's user id and rejects another department's person", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    const created = await call("POST", "/api/maintenance/records", {
+      body: { description: "Pump leak", assignedUserId: "user-bob", assignedTo: "Wrong Name" },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.data.assignedUserId, "user-bob");
+    assert.equal(created.json.data.assignedTo, "Bob Brown");
+
+    const otherDept = await call("PATCH", `/api/maintenance/records/${created.json.data.id}`, {
+      user: "chief",
+      role: "admin",
+      body: { assignedUserId: "user-other" },
+    });
+    assert.equal(otherDept.status, 400);
+    assert.match(otherDept.json.message, /assigned person was not found/i);
+
+    const duplicateName = await call("POST", "/api/maintenance/records", {
+      body: { description: "Shared name", assignedTo: "Tim" },
+    });
+    assert.equal(duplicateName.status, 201);
+    assert.equal(duplicateName.json.data.assignedTo, "Tim");
+    assert.equal(duplicateName.json.data.assignedUserId, "");
+
+    const renamed = await call("GET", `/api/maintenance/records/${created.json.data.id}`);
+    assert.equal(renamed.json.data.assignedUserId, "user-bob");
+    assert.equal(renamed.json.data.assignedTo, "Bob Brown");
   } finally {
     await close();
   }

@@ -156,11 +156,11 @@ const stages: StageDef[] = [
       { n: "12", title: "Maintenance assignedTo stores a user id (not only a name)", status: "Next",
         problem: "Maintenance 'Assigned to' is free-text in detailsJson.assignedTo. The maintenance.assigned alert matches that string to a person's display name, so renames, typos, and two people with the same name miss or mis-route the alert.",
         why: "Operator chose this as Next (December 16, 2026). Stages 13–14 (roles / Access user types) follow after this.",
-        fix: "Propose a small additive schema (or approved column on the maintenance record / details) that stores assignedUserId alongside or instead of the display name; person picker in the maintenance form; keep showing the name for humans; match alerts by user id. Needs explicit schema approval before code. Touch maintenance create/edit UI, maintenance.mjs PATCH assigned path, moduleAlerts / dispatch for maintenance.assigned, and any Analytics that read assignedTo.",
-        files: ["prisma/schema + migration (needs OK)", "server/modules/maintenance.mjs", "server/notifications/moduleAlerts.mjs or dispatch", "maintenance form UI (Apparatus Maintenance pages)", "tests for assign + alert recipient"],
-        who: "Agent after operator approves the schema shape; operator applies migration on staging then production.",
-        agent: "Claude Opus or Sonnet (schema + alert path)",
-        done: "Assigning Tim by picker stores his user id; renaming Tim does not break the alert; maintenance.assigned reaches Tim only." },
+        fix: "Approved December 16, 2026: nullable MaintenanceRecord.assignedUserId (SetNull if the person is deleted), display name stays in detailsJson.assignedTo, unique-name backfill, Assigned To picker lists sign-in accounts only. Code is built on feature/demo-modules. Alert matches assignedUserId. Old rows whose name is shared stay name-only and do not notify both people. Next: operator backs up staging Neon, applies migration 20261216180000_add_maintenance_assigned_user_id, then the agent merges to staging/staging-checks, then click check on kankakee.",
+        files: ["prisma/schema.prisma + migrations/20261216180000_add_maintenance_assigned_user_id", "server/modules/maintenance.mjs", "server/notifications/maintenanceAlerts.mjs + maintenanceAlerts.test.mjs", "src/pages/maintenance/MaintenanceRecordForm.tsx, MaintenancePage.tsx", "src/api/maintenance.ts", "server/modules/maintenance.test.mjs"],
+        who: "Agent built the code. Operator applies the migration on staging Neon after a backup. Agent merges staging only after that. Production migration waits for a later written OK.",
+        agent: "Auto (Composer)",
+        done: "Not done yet. Done when assigning Tim by picker stores his user id, renaming Tim does not break the alert, and maintenance.assigned reaches Tim only — after the staging migration and kankakee click check." },
       { n: "13", title: "Department-defined extra roles (User Types as real roles)", status: "New",
         problem: "Personnel Management > User Types lets departments name types (Captain, etc.), but Access still only uses Superadmin / Admin / Subadmin / User as role minimums. Custom types are mostly labels.",
         why: "Operator brought this back after Stage 12 (December 16). User Types live in Admin Functions > Personnel Management and should mean something in Access.",
@@ -185,7 +185,7 @@ const events: string[][] = [
   ["maintenance.created", "New maintenance record", "maintenance.mjs POST /api/maintenance/records, after the record is created (about line 563)", "Rule groups"],
   ["maintenance.outOfService", "Apparatus or equipment Out of Service (urgent)", "maintenance.mjs POST and PATCH when outOfService turns on", "Rule groups"],
   ["maintenance.completed", "Maintenance completed", "maintenance.mjs PATCH when status becomes Completed", "Record creator + rule groups"],
-  ["maintenance.assigned", "Maintenance assigned to me", "maintenance.mjs PATCH when detailsJson.assignedTo changes (a name; matched through userFullNames)", "Assigned person"],
+  ["maintenance.assigned", "Maintenance assigned to me", "maintenance.mjs POST/PATCH when assignedUserId changes (legacy name-only rows notify only if the name matches exactly one person)", "Assigned person"],
   ["maintenance.pmDue", "PM due within 7 days or overdue", "Hourly scan in outboxWorker over PmSchedule.nextDueAt; once per schedule per due date", "Rule groups"],
   ["inspection.deficiency", "Apparatus inspection with deficiencies", "inspections.mjs on submit with failed items", "Rule groups"],
   ["checklist.flagged", "Flagged checklist (EMS, TRT committees)", "checklists.mjs when a submission becomes Flagged", "Rule groups"],
@@ -281,11 +281,12 @@ const decided: string[][] = [
   ["2026-12-15", "Stage G Done", "Operator set Resend/Twilio on production (from vendor dashboards; staging had none), Neon smsFromNumber for cifpdil, MESSAGING_MODE=live, Send code text confirmed. Left live. Groups plan stages 0–11 + G all Done."],
   ["2026-12-16", "Parked cleanup", "Moved to backlog: Twilio webhooks, SSE/WebSocket, attachments, mobile push, digests, group membership audit, mixed conversations. Next = Stage 12 assignedTo."],
   ["2026-12-16", "Stages 13–14 back", "Department-defined roles (8) and Access user-type dropdowns (11) brought back onto this plan after Stage 12. Separate settings.<module> keys (10) moved to backlog."],
+  ["2026-12-16", "Stage 12 schema", "Operator approved nullable MaintenanceRecord.assignedUserId, keep detailsJson.assignedTo as the display name, unique-name backfill, SetNull if the person is deleted, and a picker of sign-in accounts only."],
   ["2026-12-15", "Staging messaging env", "Operator added RESEND_* / TWILIO_* on staging Render; MESSAGING_MODE stays log."],
 ];
 
 const stillOpen: string[][] = [
-  ["Stage 12 schema shape for assignedUserId (additive) — approve before coding", "Before Stage 12 build"],
+  ["Stage 12 staging migration 20261216180000_add_maintenance_assigned_user_id — backup Neon, apply, then merge staging", "Before Stage 12 click check"],
   ["Stage 13 role model — how User Types bear permissions vs Groups overrides (auth OK required)", "Before Stage 13 build"],
 ];
 
@@ -473,11 +474,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 16, 2026 (Chicago) · Next = Stage 12; then 13–14 (roles / Access types); live canvas id 455fa742</Text>
+        <Text size="small" tone="tertiary">Updated December 16, 2026 (Chicago) · Next = Stage 12 migration on staging, then merge and kankakee click check; live canvas id 455fa742</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="warning" title="Next — Stage 12 (maintenance assignedTo user id)">
-        {"Stages 0–11 and G Done. Next: Stage 12 assignedTo user id (schema OK before code). After that: Stage 13 department User Types as roles, Stage 14 those types in Access dropdowns. Separate settings keys and other parked items are on the backlog plan."}
+        {"Stages 0–11 and G Done. Stage 12 schema approved and code built. Next: apply migration 20261216180000_add_maintenance_assigned_user_id on staging Neon, merge to staging/staging-checks, then click check on kankakee. After Stage 12: Stage 13 and Stage 14. Separate settings keys and other parked items are on the backlog plan."}
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

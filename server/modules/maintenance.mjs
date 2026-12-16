@@ -230,10 +230,68 @@ function cleanCosts(raw) {
   });
 }
 
-function serializeRecord(row, { includeDetail = false } = {}) {
+/** Display names for this department's sign-in accounts, keyed by user id. */
+async function assigneeNameMap(prisma, tenantId) {
+  const [users, details] = await Promise.all([
+    prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true } }),
+    prisma.departmentDetails.findUnique({ where: { tenantId }, select: { payloadJson: true } }),
+  ]);
+  const names = details?.payloadJson?.userFullNames;
+  const map = new Map();
+  for (const user of users) {
+    const match =
+      names && typeof names === "object" && !Array.isArray(names)
+        ? Object.entries(names).find(([key]) => key.trim().toLowerCase() === user.username.trim().toLowerCase())
+        : null;
+    map.set(user.id, text(match?.[1], 200) || user.username);
+  }
+  return map;
+}
+
+/** One user id when the name matches exactly one person in this department; otherwise null. */
+async function uniqueUserIdForName(prisma, tenantId, name) {
+  const wanted = String(name ?? "").trim().toLowerCase();
+  if (!wanted) return null;
+  const nameByUserId = await assigneeNameMap(prisma, tenantId);
+  const users = await prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true } });
+  const matches = [];
+  for (const user of users) {
+    const full = String(nameByUserId.get(user.id) ?? "").trim().toLowerCase();
+    if (user.username.trim().toLowerCase() === wanted || (full && full === wanted)) matches.push(user.id);
+  }
+  const unique = [...new Set(matches)];
+  return unique.length === 1 ? unique[0] : null;
+}
+
+/**
+ * Turns the request into the stored assignee. A user id must belong to this department.
+ * The display name is taken from that person's current name, not from the client.
+ */
+async function resolveAssignment(prisma, tenantId, body) {
+  const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+  const requestedId = has("assignedUserId") ? text(body.assignedUserId, 60) : "";
+  if (requestedId) {
+    const user = await prisma.user.findFirst({
+      where: { id: requestedId, tenantId },
+      select: { id: true, username: true },
+    });
+    if (!user) throw new PublicError("The assigned person was not found.");
+    return { assignedUserId: user.id, assignedTo: await fullNameFor(prisma, tenantId, user.username) };
+  }
+  if (has("assignedUserId") && !requestedId && !has("assignedTo")) {
+    return { assignedUserId: null, assignedTo: "" };
+  }
+  const assignedTo = has("assignedTo") ? text(body.assignedTo, 200) : "";
+  if (!assignedTo) return { assignedUserId: null, assignedTo: "" };
+  return { assignedUserId: await uniqueUserIdForName(prisma, tenantId, assignedTo), assignedTo };
+}
+
+function serializeRecord(row, { includeDetail = false, nameByUserId = null } = {}) {
   const details = detailsOf(row);
   const attachments = Array.isArray(details.attachments) ? details.attachments : [];
   const costs = (row.costs ?? []).filter((cost) => !cost.deletedAt);
+  const storedName = text(details.assignedTo, 200);
+  const liveName = row.assignedUserId && nameByUserId ? text(nameByUserId.get(row.assignedUserId), 200) : "";
   const base = {
     id: row.id,
     recordNumber: row.recordNumber,
@@ -256,7 +314,8 @@ function serializeRecord(row, { includeDetail = false } = {}) {
     outOfService: row.outOfService,
     outOfServiceAt: text(details.outOfServiceAt, 40),
     completedAt: text(details.completedAt, 40),
-    assignedTo: text(details.assignedTo, 200),
+    assignedUserId: row.assignedUserId ?? "",
+    assignedTo: liveName || storedName,
     readings: readingsOf(details),
     pmPerformed: cleanPmPerformed(details.pmPerformed),
     oilChange: cleanOilChange(details.oilChange),
@@ -453,7 +512,8 @@ function registerRecordRoutes(app, prisma) {
         include: RECORD_INCLUDE,
         orderBy: { createdAt: "desc" },
       });
-      response.json({ ok: true, data: rows.map((row) => serializeRecord(row)) });
+      const nameByUserId = await assigneeNameMap(prisma, tenantId);
+      response.json({ ok: true, data: rows.map((row) => serializeRecord(row, { nameByUserId })) });
     } catch (error) {
       sendError(response, error, "Could not load maintenance records.");
     }
@@ -487,7 +547,8 @@ function registerRecordRoutes(app, prisma) {
       }
       const comments = await loadCommentsFor(prisma, tenantId, row.id);
       const parts = await loadRecordParts(prisma, tenantId, row.id);
-      response.json({ ok: true, data: { ...serializeRecord(row, { includeDetail: true }), comments, parts } });
+      const nameByUserId = await assigneeNameMap(prisma, tenantId);
+      response.json({ ok: true, data: { ...serializeRecord(row, { includeDetail: true, nameByUserId }), comments, parts } });
     } catch (error) {
       sendError(response, error, "Could not load the maintenance record.");
     }
@@ -532,9 +593,10 @@ function registerRecordRoutes(app, prisma) {
         ? parseDateOnly(body.completedDate, "Completed Date") ?? parseDateOnly(new Date().toISOString().slice(0, 10), "Completed Date")
         : null;
       const outOfService = body.outOfService === true;
+      const assignment = await resolveAssignment(prisma, tenantId, body);
       const details = {
         assets,
-        assignedTo: text(body.assignedTo, 200),
+        assignedTo: assignment.assignedTo,
         readings,
         pmPerformed: cleanPmPerformed(body.pmPerformed),
         oilChange: cleanOilChange(body.oilChange),
@@ -567,6 +629,7 @@ function registerRecordRoutes(app, prisma) {
               performedByName,
               vendorId,
               outOfService,
+              assignedUserId: assignment.assignedUserId,
               detailsJson: details,
               createdBy: actor,
               updatedBy: actor,
@@ -606,7 +669,8 @@ function registerRecordRoutes(app, prisma) {
       }
       await notifyMaintenanceSaved(prisma, request, { before: null, after: created });
       const parts = await loadRecordParts(prisma, tenantId, created.id);
-      response.status(201).json({ ok: true, data: { ...serializeRecord(created, { includeDetail: true }), comments: [], parts } });
+      const nameByUserId = await assigneeNameMap(prisma, tenantId);
+      response.status(201).json({ ok: true, data: { ...serializeRecord(created, { includeDetail: true, nameByUserId }), comments: [], parts } });
     } catch (error) {
       sendError(response, error, "Could not save the maintenance record.");
     }
@@ -663,7 +727,11 @@ function registerRecordRoutes(app, prisma) {
         nextDetails.assets = cleanAssets(body.assets, existing.assetKind);
         data.assetRef = nextDetails.assets[0]?.ref ?? "";
       }
-      if (has("assignedTo")) nextDetails.assignedTo = text(body.assignedTo, 200);
+      if (has("assignedUserId") || has("assignedTo")) {
+        const assignment = await resolveAssignment(prisma, tenantId, body);
+        data.assignedUserId = assignment.assignedUserId;
+        nextDetails.assignedTo = assignment.assignedTo;
+      }
       if (has("readings")) nextDetails.readings = cleanReadings(body.readings);
       if (has("pmPerformed")) {
         const nextPm = cleanPmPerformed(body.pmPerformed);
@@ -760,7 +828,8 @@ function registerRecordRoutes(app, prisma) {
       await notifyMaintenanceSaved(prisma, request, { before: existing, after: updated });
       const comments = await loadCommentsFor(prisma, tenantId, existing.id);
       const parts = await loadRecordParts(prisma, tenantId, existing.id);
-      response.json({ ok: true, data: { ...serializeRecord(updated, { includeDetail: true }), comments, parts } });
+      const nameByUserId = await assigneeNameMap(prisma, tenantId);
+      response.json({ ok: true, data: { ...serializeRecord(updated, { includeDetail: true, nameByUserId }), comments, parts } });
     } catch (error) {
       sendError(response, error, "Could not save the maintenance record.");
     }
