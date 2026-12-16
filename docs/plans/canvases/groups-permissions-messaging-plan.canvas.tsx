@@ -155,12 +155,28 @@ const stages: StageDef[] = [
         done: "Done December 15, 2026. cifpdil live; Send code text confirmed; production left on MESSAGING_MODE=live." },
       { n: "12", title: "Maintenance assignedTo stores a user id (not only a name)", status: "Next",
         problem: "Maintenance 'Assigned to' is free-text in detailsJson.assignedTo. The maintenance.assigned alert matches that string to a person's display name, so renames, typos, and two people with the same name miss or mis-route the alert.",
-        why: "Operator chose this as the only remaining Groups-plan follow-up (December 16, 2026). Everything else from Parked moved to the backlog plan.",
+        why: "Operator chose this as Next (December 16, 2026). Stages 13–14 (roles / Access user types) follow after this.",
         fix: "Propose a small additive schema (or approved column on the maintenance record / details) that stores assignedUserId alongside or instead of the display name; person picker in the maintenance form; keep showing the name for humans; match alerts by user id. Needs explicit schema approval before code. Touch maintenance create/edit UI, maintenance.mjs PATCH assigned path, moduleAlerts / dispatch for maintenance.assigned, and any Analytics that read assignedTo.",
         files: ["prisma/schema + migration (needs OK)", "server/modules/maintenance.mjs", "server/notifications/moduleAlerts.mjs or dispatch", "maintenance form UI (Apparatus Maintenance pages)", "tests for assign + alert recipient"],
         who: "Agent after operator approves the schema shape; operator applies migration on staging then production.",
         agent: "Claude Opus or Sonnet (schema + alert path)",
         done: "Assigning Tim by picker stores his user id; renaming Tim does not break the alert; maintenance.assigned reaches Tim only." },
+      { n: "13", title: "Department-defined extra roles (User Types as real roles)", status: "New",
+        problem: "Personnel Management > User Types lets departments name types (Captain, etc.), but Access still only uses Superadmin / Admin / Subadmin / User as role minimums. Custom types are mostly labels.",
+        why: "Operator brought this back after Stage 12 (December 16). User Types live in Admin Functions > Personnel Management and should mean something in Access.",
+        fix: "Design how custom User Types become permission-bearing (or map onto Access role choices) without breaking Groups Allow/Deny or lockouts. Likely needs auth/catalog changes — explicit approval before coding. Coordinate with Stage 14 so Access dropdowns and role defaults stay consistent.",
+        files: ["Personnel User Types UI/API", "server/auth/accessCatalog.mjs + access.mjs", "Access Settings role-minimum UI", "tests for defaults + no lockout"],
+        who: "Agent after operator approves the role model; careful auth review.",
+        agent: "Claude Opus (authorization)",
+        done: "A department User Type can be used as an Access role-minimum (or equivalent) without locking out superadmins; Groups overrides still work." },
+      { n: "14", title: "Custom user types appear in Access role dropdowns", status: "New",
+        problem: "Access/Restrictions role-minimum dropdowns only list Superadmin, Admin, Subadmin, User — not department User Types from Personnel Management.",
+        why: "Pairs with Stage 13. Completes the Personnel Management → Access loop the operator wants after Stage 12.",
+        fix: "Wire Access UI (and server validation) to the same User Types list once Stage 13 defines how they bear permissions. No orphan labels in Access that the server ignores.",
+        files: ["src/access/AccessSettingsPage.tsx / AccessGrantDrawer", "accessCatalog / permissions role lists", "tests"],
+        who: "Agent after Stage 13 model is approved.",
+        agent: "Sonnet or Opus",
+        done: "Access role-minimum choices include department User Types that Stage 13 made real; saving one is enforced on the server." },
     ],
   },
 ];
@@ -263,17 +279,19 @@ const decided: string[][] = [
   ["2026-12-15", "Canvas", "Live Groups plan link replaced: use canvas id 455fa742-ef44-4e50-a9a9-99185c4761a6 (old eb11eb44 failed to load after store conflict)."],
   ["2026-12-15", "Stage G", "First live department is cifpdil production. Copy Resend/Twilio vars from staging Render → production, then MESSAGING_MODE=live and one controlled send."],
   ["2026-12-15", "Stage G Done", "Operator set Resend/Twilio on production (from vendor dashboards; staging had none), Neon smsFromNumber for cifpdil, MESSAGING_MODE=live, Send code text confirmed. Left live. Groups plan stages 0–11 + G all Done."],
-  ["2026-12-16", "Parked cleanup", "Moved to backlog plan: Twilio webhooks, SSE/WebSocket, attachments, mobile push, digest emails, department-defined roles, group membership audit, custom user types in Access. Mixed groups+people conversations parked on backlog (not expected to need). Next on this plan = Stage 12 assignedTo user id. Item 10 (separate settings.<module> keys) still open here until decided."],
+  ["2026-12-16", "Parked cleanup", "Moved to backlog: Twilio webhooks, SSE/WebSocket, attachments, mobile push, digests, group membership audit, mixed conversations. Next = Stage 12 assignedTo."],
+  ["2026-12-16", "Stages 13–14 back", "Department-defined roles (8) and Access user-type dropdowns (11) brought back onto this plan after Stage 12. Separate settings.<module> keys (10) moved to backlog."],
   ["2026-12-15", "Staging messaging env", "Operator added RESEND_* / TWILIO_* on staging Render; MESSAGING_MODE stays log."],
 ];
 
 const stillOpen: string[][] = [
-  ["Separate settings.<module> keys — can someone change Types/Vendors/PM setup without closing tickets? Today gears use maintenance.manage (and each module's manage key). Needs a server permission change if we split them. Decide: add a Groups-plan stage, move to backlog, or leave as-is.", "Decide"],
+  ["Stage 12 schema shape for assignedUserId (additive) — approve before coding", "Before Stage 12 build"],
+  ["Stage 13 role model — how User Types bear permissions vs Groups overrides (auth OK required)", "Before Stage 13 build"],
 ];
 
 function StepCard({ s }: { s: Step }) {
   return (
-    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New" || s.n === "12" || s.n === "G"}>
+    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New" || s.n === "12" || s.n === "13" || s.n === "14"}>
       <CardHeader trailing={<Pill size="sm" active={s.status === "Next" || s.status === "Done"}>{s.status ? `Stage ${s.n} · ${s.status}` : `Stage ${s.n}`}</Pill>}>{s.title}</CardHeader>
       <CardBody>
         <Stack gap={8}>
@@ -427,24 +445,18 @@ function Safety() {
 function Parked() {
   return (
     <Stack gap={12}>
-      <H2>Cleared from this plan (December 16, 2026)</H2>
-      <Callout tone="info" title="Moved to the backlog integration plan">
-        {"Twilio webhooks, SSE/WebSocket, attachments, mobile push, digest emails, department-defined roles, group membership audit, and custom user types in Access → backlog Parked tab. Mixed groups+people conversations also parked there (not expected to need). Only Stage 12 (assignedTo user id) remains as Next on this plan. Item 10 (separate settings keys) is still open on Decisions until you choose."}
+      <H2>On this plan vs backlog (December 16, 2026)</H2>
+      <Callout tone="info" title="Session close">
+        {"Next = Stage 12 (assignedTo user id). Then Stage 13 (department roles / User Types) and Stage 14 (those types in Access dropdowns). Item 10 (separate settings keys) and other former Parked items live on the backlog plan."}
       </Callout>
       <Table
-        headers={["Item", "Where it went"]}
+        headers={["Item", "Where"]}
         rows={[
-          ["Twilio delivery / inbound webhooks", "Backlog — Parked from other plans"],
-          ["SSE / WebSocket for bell and conversations", "Backlog — Parked from other plans"],
-          ["Message attachments", "Backlog — Parked from other plans (after R2)"],
-          ["Mobile push notifications", "Backlog — Parked from other plans"],
-          ["Daily digest emails", "Backlog — Parked from other plans"],
-          ["Department-defined extra roles", "Backlog — Parked from other plans"],
-          ["Group create/rename/delete/membership audit rows", "Backlog — Parked from other plans"],
-          ["Custom user types in Access role dropdowns", "Backlog — Parked from other plans"],
-          ["Groups + named people in one conversation", "Backlog — Parked (unlikely to need)"],
-          ["Maintenance assignedTo user id", "Stays here — Stage 12 Next"],
-          ["Separate settings.<module> keys", "Still open on this plan (Decisions) until you decide"],
+          ["Maintenance assignedTo user id", "This plan — Stage 12 Next"],
+          ["Department-defined extra roles (User Types)", "This plan — Stage 13 New"],
+          ["Custom user types in Access dropdowns", "This plan — Stage 14 New"],
+          ["Separate settings.<module> keys", "Backlog — Parked from other plans"],
+          ["Twilio webhooks; SSE/WebSocket; attachments; push; digests; group membership audit; mixed conversations", "Backlog — Parked from other plans"],
         ]}
       />
     </Stack>
@@ -461,11 +473,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 16, 2026 (Chicago) · Next = Stage 12 (assignedTo user id); parked items moved to backlog; live canvas id 455fa742</Text>
+        <Text size="small" tone="tertiary">Updated December 16, 2026 (Chicago) · Next = Stage 12; then 13–14 (roles / Access types); live canvas id 455fa742</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
       <Callout tone="warning" title="Next — Stage 12 (maintenance assignedTo user id)">
-        {"Stages 0–11 and G are Done (cifpdil live). Former Parked items moved to the backlog plan (December 16). Only Stage 12 remains as build work on this plan. Item 10 (separate settings keys) is still an open decision. Schema for Stage 12 needs your OK before coding."}
+        {"Stages 0–11 and G Done. Next: Stage 12 assignedTo user id (schema OK before code). After that: Stage 13 department User Types as roles, Stage 14 those types in Access dropdowns. Separate settings keys and other parked items are on the backlog plan."}
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

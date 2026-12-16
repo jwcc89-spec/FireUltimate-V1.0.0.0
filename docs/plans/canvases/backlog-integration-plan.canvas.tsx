@@ -641,7 +641,7 @@ function ParkedFromOtherPlans() {
     <Stack gap={12}>
       <H2>Parked from other plans</H2>
       <Callout tone="info" title="Source">
-        NERIS EMS-look (Dec 13). KANCOMM leftovers (Dec 15). Groups / Permissions / Messaging parked cleanup (Dec 16). Do not start these until named. Groups Stage 12 (maintenance assignedTo user id) stays on the Groups plan as Next — not listed here.
+        NERIS EMS-look (Dec 13). KANCOMM leftovers (Dec 15). Groups cleanup (Dec 16). Do not start until named. Still on Groups plan (not here): Stage 12 assignedTo, Stage 13 department roles, Stage 14 Access user-type dropdowns.
       </Callout>
       <Table
         headers={["Item", "Notes", "From"]}
@@ -658,10 +658,9 @@ function ParkedFromOtherPlans() {
           ["Message attachments", "Photos/PDFs on threads. Waits for R2 (or similar) file storage + tenant-scoped upload APIs.", "Groups plan"],
           ["Mobile push notifications", "Lock-screen pushes. Needs a mobile app (or PWA push) + device tokens. Separate product effort.", "Groups plan"],
           ["Daily digest emails", "One rolled-up email instead of (or plus) per-event mail. Preference UI + scheduled job. Not requested yet.", "Groups plan"],
-          ["Department-defined extra roles (old Phase B)", "Custom roles like Captain with defaults. Groups Allow/Deny already cover most needs; redesign is high risk.", "Groups plan"],
           ["Group create/rename/delete/membership audit rows", "Permission grants already audit; membership churn may not. Small additive AccountAuditLog work when named.", "Groups plan"],
-          ["Custom user types in Access role dropdowns", "Personnel User Types (Captain, etc.) do not appear as Access role-minimum choices (only Superadmin/Admin/Subadmin/User). Related to extra roles.", "Groups plan"],
           ["Groups + named people in one conversation", "Parked — operator does not foresee needing mixed recipients. Schema would need redesign. Stay groups-OR-people.", "Groups plan"],
+          ["Separate settings.<module> keys", "Gears today use each module's manage key (e.g. maintenance.manage). Splitting setup vs manage needs new permission keys + server checks (auth OK). Lower priority — moved from Groups Dec 16.", "Groups plan"],
         ]}
         striped
       />
