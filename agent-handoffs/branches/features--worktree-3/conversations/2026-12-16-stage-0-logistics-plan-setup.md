@@ -6,4 +6,4 @@ Work: handoff folder, logistics canvas (live + repo copy), canvas README row, ta
 
 No app code. No schema. No auth. Next is Stage 1.1 after go.
 
-Pushed: `features/worktree-3` `a86761c`. Staging: `324df07`.
+Pushed: `features/worktree-3` `a86761c` then `9124d09`. Staging Stage 0 merge `324df07`, then handoff-tip merge. Fetch latest staging before the next merge.
