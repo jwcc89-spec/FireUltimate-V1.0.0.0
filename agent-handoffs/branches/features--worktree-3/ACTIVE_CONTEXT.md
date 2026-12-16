@@ -4,16 +4,16 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-16 (America/Chicago) — Stage 0 plan setup done. Next = Stage 1.1 Logistics menu group, permission keys, move Checklists.
+Updated: 2026-12-16 (America/Chicago) — Stage 0 plan setup done (`a86761c` on this branch; staging merge `324df07`). Next = Stage 1.1 Logistics menu group, permission keys, move Checklists.
 
 ---
 
 ## Current branch
-- `features/worktree-3`
+- `features/worktree-3` tip `a86761c` (Stage 0 docs). This branch was cut from older staging; before Stage 1.1 code, merge latest `staging/staging-checks` into this branch so menu/permission files match staging.
 - After lint/build/test (if code): pull this branch, commit + push, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. Switch back. Never force-push. No PR unless asked.
 
 ## Staging tip
-- Fetch and quote the latest tip after pushing. Staging is shared by multiple worktrees; always `git pull --ff-only` on staging right before merging.
+- `324df07` on `staging/staging-checks` (Stage 0 Logistics plan merged; README conflict kept staging archive rules + Logistics row). Always fetch; multiple worktrees push staging.
 
 ## Active plan / Next
 - Plan: `docs/plans/canvases/logistics-plan.canvas.tsx` (live canvas + repo copy). Cursor plan file is no longer the live plan.
