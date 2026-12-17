@@ -124,7 +124,7 @@ import { RowGroupEditor } from "./EmsRowGroups";
 import { CommentsPanel, MissingPanel, NemsisCheckPanel, StatusPanel } from "./EmsReview";
 import { EmsPrintView } from "./EmsPrintView";
 import { SignaturesPanel } from "./EmsSignatures";
-import { AddCustomFieldDialog, FieldSettingsDialog } from "./EmsEditFields";
+import { AddCustomFieldDialog, FieldSettingsDialog, VitalsEditFieldsPanel } from "./EmsEditFields";
 import { EmsQmCrewPanel } from "./EmsQmPanels";
 
 type Icon = ComponentType<LucideProps>;
@@ -460,6 +460,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     () =>
       missingRequired(payload, {
         requiredVitals: settings?.requiredVitals,
+        requiredVitalsWhen: settings?.requiredVitalsWhen,
         skip: new Set([...adminOnly, ...LOCK_FILLED_KEYS]),
         sections,
         isAgencyRequired: layout.isAgencyRequired,
@@ -471,6 +472,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
       canSeeAdminFields
         ? missingRequired(payload, {
             requiredVitals: settings?.requiredVitals,
+            requiredVitalsWhen: settings?.requiredVitalsWhen,
             skip: new Set(LOCK_FILLED_KEYS),
             sections,
             isAgencyRequired: layout.isAgencyRequired,
@@ -1062,8 +1064,20 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.summary === "fireIncident" ? <FireIncidentCard incidentId={report.incidentId} /> : null}
                     {group.summary === "patientLookup" ? <PatientLookupCard context={context} reportId={report.id} /> : null}
                     {group.summary === "copySceneAddress" ? <CopySceneAddress context={context} /> : null}
-                    {group.custom === "vitals" ? <VitalsPanel context={context} /> : null}
-                    {group.custom === "vitalsTrend" ? <VitalsTrend context={context} /> : null}
+                    {group.custom === "vitals" ? (
+                      editMode && settings ? (
+                        <VitalsEditFieldsPanel
+                          settings={settings}
+                          onSaveSettings={async (next) => {
+                            const saved = await saveEmsSettings(next);
+                            setSettings(saved);
+                          }}
+                        />
+                      ) : (
+                        <VitalsPanel context={context} />
+                      )
+                    ) : null}
+                    {group.custom === "vitalsTrend" && !editMode ? <VitalsTrend context={context} /> : null}
                     {group.custom === "medications" ? <MedicationsPanel context={context} /> : null}
                     {group.custom === "procedures" ? <ProceduresPanel context={context} /> : null}
                     {group.custom === "timeline" ? <TimelinePanel context={context} /> : null}

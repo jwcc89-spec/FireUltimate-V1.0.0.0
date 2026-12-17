@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { getQmSettings, saveQmSettings, type QmReviewType, type QmSettings } from "../../api/qm";
+import {
+  clinicalSummaryFieldsOf,
+  getQmSettings,
+  QM_SUMMARY_FIELD_KEYS,
+  QM_SUMMARY_FIELD_LABELS,
+  saveQmSettings,
+  type QmReviewType,
+  type QmSettings,
+  type QmSummaryFieldKey,
+} from "../../api/qm";
 import { errorText } from "../maintenance/maintenanceUtils";
 
 const linesOf = (value: string) => [...new Set(value.split("\n").map((line) => line.trim()).filter(Boolean))];
@@ -14,6 +23,7 @@ export function QmSettingsPanel() {
   const [settings, setSettings] = useState<QmSettings | null>(null);
   const [categories, setCategories] = useState("");
   const [ratings, setRatings] = useState("");
+  const [clinicalFields, setClinicalFields] = useState<QmSummaryFieldKey[]>([]);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState("");
@@ -23,6 +33,7 @@ export function QmSettingsPanel() {
     setSettings(next);
     setCategories(next.feedbackCategories.join("\n"));
     setRatings(next.ratings.join("\n"));
+    setClinicalFields(clinicalSummaryFieldsOf(next));
     setDirty(false);
   };
 
@@ -43,6 +54,12 @@ export function QmSettingsPanel() {
   const setType = (index: number, changes: Partial<QmReviewType>) =>
     setTypes(settings.reviewTypes.map((type, at) => (at === index ? { ...type, ...changes } : type)));
 
+  const toggleClinicalField = (key: QmSummaryFieldKey, on: boolean) => {
+    setClinicalFields((current) => (on ? [...current.filter((entry) => entry !== key), key] : current.filter((entry) => entry !== key)));
+    setDirty(true);
+    setMessage("");
+  };
+
   const save = async () => {
     setSaving(true);
     setError("");
@@ -51,6 +68,7 @@ export function QmSettingsPanel() {
         reviewTypes: settings.reviewTypes.map((type, index) => ({ ...type, sortOrder: index })),
         feedbackCategories: linesOf(categories),
         ratings: linesOf(ratings),
+        clinicalSummaryFields: clinicalFields.length ? clinicalFields : clinicalSummaryFieldsOf(null),
       });
       take({ ...next, groups });
       setMessage("Saved.");
@@ -171,6 +189,20 @@ export function QmSettingsPanel() {
           <textarea rows={6} value={ratings} onChange={(event) => (setRatings(event.target.value), setDirty(true), setMessage(""))} />
         </label>
       </div>
+      <fieldset className="qm-type-card">
+        <legend>Clinical Summary rows</legend>
+        <p className="field-hint">
+          Tick what a Clinical review shows on the Summary tab. Lead provider stays off unless you turn it on. Documentation and Billing keep the full list.
+        </p>
+        <div className="ems-hidden-group">
+          {QM_SUMMARY_FIELD_KEYS.map((key) => (
+            <label key={key} className="ems-edit-check">
+              <input type="checkbox" checked={clinicalFields.includes(key)} onChange={(event) => toggleClinicalField(key, event.target.checked)} />
+              {QM_SUMMARY_FIELD_LABELS[key]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {error ? <p className="field-error">{error}</p> : null}
       <div className="header-actions">
         {message ? <span className="field-hint">{message}</span> : null}

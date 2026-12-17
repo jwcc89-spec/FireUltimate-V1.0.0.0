@@ -19,10 +19,53 @@ export interface QmReviewType {
   enabled: boolean;
 }
 
+/** Summary rows a Clinical review can show. Lead provider is off by default. */
+export const QM_SUMMARY_FIELD_KEYS = [
+  "incidentNumber",
+  "serviceDate",
+  "unit",
+  "leadProvider",
+  "lockedBy",
+  "age",
+  "gender",
+  "sex",
+  "dispatchComplaint",
+  "cadCallType",
+  "chiefComplaint",
+  "primaryImpression",
+  "secondaryImpressions",
+  "unitDisposition",
+  "transportDisposition",
+  "dispositionLabel",
+] as const;
+export type QmSummaryFieldKey = (typeof QM_SUMMARY_FIELD_KEYS)[number];
+export const QM_SUMMARY_FIELD_LABELS: Record<QmSummaryFieldKey, string> = {
+  incidentNumber: "Incident #",
+  serviceDate: "Date",
+  unit: "Unit",
+  leadProvider: "Lead provider",
+  lockedBy: "Locked by",
+  age: "Age",
+  gender: "Gender",
+  sex: "Sex",
+  dispatchComplaint: "Dispatch complaint",
+  cadCallType: "CAD call type",
+  chiefComplaint: "Chief complaint",
+  primaryImpression: "Primary impression",
+  secondaryImpressions: "Secondary impressions",
+  unitDisposition: "Unit disposition",
+  transportDisposition: "Transport disposition",
+  dispositionLabel: "Disposition",
+};
+/** Clinical Summary starts without the lead provider name. */
+export const DEFAULT_CLINICAL_SUMMARY_FIELDS: QmSummaryFieldKey[] = QM_SUMMARY_FIELD_KEYS.filter((key) => key !== "leadProvider");
+
 export interface QmSettings {
   reviewTypes: QmReviewType[];
   feedbackCategories: string[];
   ratings: string[];
+  /** Which Summary rows a Clinical review shows. Missing means the defaults (no lead provider). */
+  clinicalSummaryFields?: QmSummaryFieldKey[];
   groups?: { id: string; name: string }[];
 }
 
@@ -42,6 +85,8 @@ export interface QmReviewRow {
   serviceDate: string;
   unit: string;
   lockedBy: string;
+  /** When the chart was locked (assigned date on the call list). */
+  lockedAt: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -94,6 +139,8 @@ export interface QmReviewDetail {
   review: QmReviewRow;
   statuses: QmStatus[];
   summary: QmSummary;
+  /** Present for every review; used when the type is Clinical. */
+  clinicalSummaryFields?: QmSummaryFieldKey[];
   report: EmsReportDetail;
   feedback: QmFeedback[];
   notes: QmNote[];
@@ -115,6 +162,15 @@ const reviewUrl = (id: string) => `/api/ems/qm/reviews/${encodeURIComponent(id)}
 
 export const getQmSettings = () => apiJson<QmSettings>("/api/ems/qm/settings");
 export const saveQmSettings = (settings: Omit<QmSettings, "groups">) => apiJson<QmSettings>("/api/ems/qm/settings", send("PUT", settings));
+
+/** Clinical Summary field list from settings, or the defaults without lead provider. */
+export function clinicalSummaryFieldsOf(settings: Pick<QmSettings, "clinicalSummaryFields"> | null | undefined): QmSummaryFieldKey[] {
+  const chosen = settings?.clinicalSummaryFields;
+  if (!Array.isArray(chosen) || chosen.length === 0) return [...DEFAULT_CLINICAL_SUMMARY_FIELDS];
+  const allowed = new Set<string>(QM_SUMMARY_FIELD_KEYS);
+  const next = [...new Set(chosen.filter((key): key is QmSummaryFieldKey => allowed.has(key)))];
+  return next.length ? next : [...DEFAULT_CLINICAL_SUMMARY_FIELDS];
+}
 export const getQmPeople = () => apiJson<{ userId: string; name: string }[]>("/api/ems/qm/people");
 export const getQmReviews = (filters: { mine?: boolean; typeId?: string; status?: string } = {}) => {
   const query = new URLSearchParams();

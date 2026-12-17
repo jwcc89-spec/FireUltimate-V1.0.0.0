@@ -82,12 +82,41 @@ function cleanNameList(raw, fallback, max = 60) {
   return [...new Set(raw.map((entry) => text(entry, 80)).filter(Boolean))].slice(0, max);
 }
 
+const SUMMARY_FIELD_KEYS = [
+  "incidentNumber",
+  "serviceDate",
+  "unit",
+  "leadProvider",
+  "lockedBy",
+  "age",
+  "gender",
+  "sex",
+  "dispatchComplaint",
+  "cadCallType",
+  "chiefComplaint",
+  "primaryImpression",
+  "secondaryImpressions",
+  "unitDisposition",
+  "transportDisposition",
+  "dispositionLabel",
+];
+/** Clinical Summary hides the lead provider unless the admin turns it back on. */
+const DEFAULT_CLINICAL_SUMMARY_FIELDS = SUMMARY_FIELD_KEYS.filter((key) => key !== "leadProvider");
+
+function cleanClinicalSummaryFields(raw) {
+  if (!Array.isArray(raw)) return [...DEFAULT_CLINICAL_SUMMARY_FIELDS];
+  const allowed = new Set(SUMMARY_FIELD_KEYS);
+  const next = [...new Set(raw.map((entry) => text(entry, 60)).filter((key) => allowed.has(key)))];
+  return next.length ? next : [...DEFAULT_CLINICAL_SUMMARY_FIELDS];
+}
+
 /** QM pick lists kept in EmsAgencySettings.detailsJson.qm. */
 export function cleanQmLists(raw) {
   const source = isPlainObject(raw) ? raw : {};
   return {
     feedbackCategories: cleanNameList(source.feedbackCategories, DEFAULT_FEEDBACK_CATEGORIES),
     ratings: cleanNameList(source.ratings, DEFAULT_RATINGS, 20),
+    clinicalSummaryFields: cleanClinicalSummaryFields(source.clinicalSummaryFields),
   };
 }
 
@@ -331,6 +360,7 @@ function serializeReviewRow(review, type, report) {
     serviceDate: report ? formatDateOnly(report.serviceDate) : "",
     unit: report?.unit ?? "",
     lockedBy: report?.lockedBy ?? "",
+    lockedAt: report?.lockedAt ? report.lockedAt.toISOString() : "",
     createdAt: review.createdAt.toISOString(),
     updatedAt: review.updatedAt.toISOString(),
   };
@@ -452,7 +482,11 @@ export function register(app, prisma) {
       }
       const settingsRow = await prisma.emsAgencySettings.findUnique({ where: { tenantId } });
       const details = detailsOf(settingsRow);
-      const qm = cleanQmLists({ feedbackCategories: body.feedbackCategories, ratings: body.ratings });
+      const qm = cleanQmLists({
+        feedbackCategories: body.feedbackCategories,
+        ratings: body.ratings,
+        clinicalSummaryFields: body.clinicalSummaryFields,
+      });
       await prisma.emsAgencySettings.upsert({
         where: { tenantId },
         create: { tenantId, detailsJson: { ...details, qm }, updatedBy: actor },
@@ -489,14 +523,23 @@ export function register(app, prisma) {
       await ensureDefaultReviewTypes(prisma, tenantId, actorOf(request));
       const types = await activeTypes(prisma, tenantId);
       const visible = await visibleTypeIds(prisma, request, tenantId, types);
-      const where = { tenantId };
       const typeId = text(request.query.typeId, 60);
-      if (typeId) where.reviewTypeId = typeId;
       const status = text(request.query.status, 60);
-      if (status) where.status = status;
-      if (request.query.mine === "1") where.reviewerUserId = request.auth?.userId ?? "-";
-      const reviews = (await prisma.emsQmReview.findMany({ where })).filter((review) => visible.has(review.reviewTypeId));
-      const reportIds = [...new Set(reviews.map((review) => review.reportId))];
+      const mine = request.query.mine === "1";
+      const matchWhere = { tenantId };
+      if (typeId) matchWhere.reviewTypeId = typeId;
+      if (status) matchWhere.status = status;
+      if (mine) matchWhere.reviewerUserId = request.auth?.userId ?? "-";
+      // Match first, then load every visible review on those charts so the list can show one row per call
+      // with a status cell for each type (siblings stay even when the filter is one type or status).
+      const matched = (await prisma.emsQmReview.findMany({ where: matchWhere })).filter((review) => visible.has(review.reviewTypeId));
+      const reportIds = [...new Set(matched.map((review) => review.reportId))];
+      const reviews =
+        reportIds.length === 0
+          ? []
+          : (await prisma.emsQmReview.findMany({ where: { tenantId, reportId: { in: reportIds } } })).filter((review) =>
+              visible.has(review.reviewTypeId),
+            );
       const reports = reportIds.length
         ? await prisma.emsReport.findMany({ where: { tenantId, id: { in: reportIds }, deletedAt: null } })
         : [];
@@ -505,7 +548,7 @@ export function register(app, prisma) {
       const data = reviews
         .filter((review) => reportById.has(review.reportId))
         .sort((a, b) => b.reviewNumber - a.reviewNumber)
-        .slice(0, 500)
+        .slice(0, 2000)
         .map((review) => serializeReviewRow(review, typeById.get(review.reviewTypeId), reportById.get(review.reportId)));
       response.json({
         ok: true,
@@ -564,6 +607,7 @@ export function register(app, prisma) {
           review: serializeReviewRow(review, type, report),
           statuses: statusChoices(type),
           summary: reviewSummary(report),
+          clinicalSummaryFields: lists.clinicalSummaryFields,
           report: {
             id: report.id,
             reportNumber: report.reportNumber,
