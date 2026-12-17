@@ -434,7 +434,7 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
               <select value={review.id} onChange={(event) => navigate(`/reporting/qm/${encodeURIComponent(event.target.value)}`)}>
                 {detail.otherReviews.map((entry) => (
                   <option key={entry.id} value={entry.id}>
-                    #{entry.reviewNumber} {entry.reviewTypeName} ({entry.status})
+                    {entry.reviewTypeName} ({entry.status})
                   </option>
                 ))}
               </select>
