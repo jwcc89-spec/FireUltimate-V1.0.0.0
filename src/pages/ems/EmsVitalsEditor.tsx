@@ -3,7 +3,7 @@ import { Activity, Brain, Check, Droplets, Gauge, HeartPulse, Smile, Thermometer
 import type { EmsRow } from "../../api/ems";
 import { VITALS_GROUP, asList, asText, fieldOptions, optionLabel, type EmsFieldDef } from "../../ems/emsForm";
 import {
-  DEFAULT_REQUIRED_VITALS,
+  effectiveRequiredVitals,
   VITALS_UTO_KEY,
   cincinnatiResult,
   gcsTotal,
@@ -349,7 +349,14 @@ export function VitalsEditor({
   const row = ctx.payload as EmsRow;
   const disabled = ctx.disabled;
   const uto = utoVitals(row);
-  const required = new Set<string>(context.settings?.requiredVitals ?? DEFAULT_REQUIRED_VITALS);
+  const required = new Set<string>(
+    effectiveRequiredVitals(context.settings?.requiredVitals, context.settings?.requiredVitalsWhen, (key) => {
+      const value = context.payload[key];
+      if (Array.isArray(value)) return value.map(String);
+      const text = asText(value).trim();
+      return text ? [text] : [];
+    }),
+  );
   const pta = asText(row["eVitals.02"]) === "9923003";
   const current = CATEGORIES.find((entry) => entry.id === category) ?? CATEGORIES[0];
   const strokeType = asText(row["eVitals.30"]);

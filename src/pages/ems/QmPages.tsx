@@ -7,13 +7,16 @@ import {
   addQmNote,
   addQmReview,
   addQmReviewerMessage,
+  clinicalSummaryFieldsOf,
   getQmPeople,
   getQmReview,
   getQmReviews,
-  updateQmReview,
+  QM_SUMMARY_FIELD_LABELS,
   type QmReviewDetail,
   type QmReviewRow,
   type QmReviewType,
+  type QmSummaryFieldKey,
+  updateQmReview,
 } from "../../api/qm";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
@@ -21,8 +24,79 @@ import { EmsPrintView } from "./EmsPrintView";
 import { QmFeedbackList, QmMessageThread } from "./EmsQmPanels";
 
 const START_STATUS = "In Progress";
+const NOT_STARTED = "Not started";
 
-/** Reporting > Quality Management: reviews of locked EMS charts. */
+/** One locked chart on the QM list, with a status cell for each review type. */
+interface QmCallRow {
+  reportId: string;
+  reportNumber: string;
+  reportStatus: string;
+  incidentNumber: string;
+  serviceDate: string;
+  unit: string;
+  lockedBy: string;
+  lockedAt: string;
+  /** Reviewer for the type selected in the toolbar (or the first unfinished type when All). */
+  reviewerName: string;
+  reviewsByType: Record<string, QmReviewRow>;
+  /** Review opened when the row is clicked. */
+  openReviewId: string;
+  sortKey: number;
+}
+
+function isFinished(status: string): boolean {
+  const value = status.trim().toLowerCase();
+  return value !== "" && value !== START_STATUS.toLowerCase() && value !== "info needed";
+}
+
+function openReviewForCall(reviews: QmReviewRow[], typeId: string): QmReviewRow | null {
+  if (typeId) return reviews.find((review) => review.reviewTypeId === typeId) ?? null;
+  const unfinished = reviews.find((review) => !isFinished(review.status));
+  return unfinished ?? reviews[0] ?? null;
+}
+
+function buildCallRows(reviews: QmReviewRow[], typeId: string, status: string): QmCallRow[] {
+  const byReport = new Map<string, QmReviewRow[]>();
+  for (const review of reviews) {
+    const list = byReport.get(review.reportId) ?? [];
+    list.push(review);
+    byReport.set(review.reportId, list);
+  }
+  const rows: QmCallRow[] = [];
+  for (const [reportId, group] of byReport) {
+    const byType: Record<string, QmReviewRow> = {};
+    for (const review of group) byType[review.reviewTypeId] = review;
+    if (typeId && status && byType[typeId]?.status !== status) continue;
+    if (!typeId && status && !group.some((review) => review.status === status)) continue;
+    const open = openReviewForCall(group, typeId);
+    const focus = typeId ? byType[typeId] : open;
+    const first = group[0];
+    rows.push({
+      reportId,
+      reportNumber: first.reportNumber,
+      reportStatus: first.reportStatus,
+      incidentNumber: first.incidentNumber,
+      serviceDate: first.serviceDate,
+      unit: first.unit,
+      lockedBy: first.lockedBy,
+      lockedAt: first.lockedAt || first.createdAt,
+      reviewerName: focus?.reviewerName || "",
+      reviewsByType: byType,
+      openReviewId: open?.id ?? "",
+      sortKey: Math.max(...group.map((review) => review.reviewNumber)),
+    });
+  }
+  return rows.sort((a, b) => b.sortKey - a.sortKey);
+}
+
+function summaryValue(summary: QmReviewDetail["summary"], key: QmSummaryFieldKey): string {
+  if (key === "serviceDate") return formatDateKey(summary.serviceDate);
+  if (key === "age") return [summary.age, summary.ageUnits].filter(Boolean).join(" ");
+  if (key === "secondaryImpressions") return summary.secondaryImpressions.join(", ");
+  return summary[key] ?? "";
+}
+
+/** Reporting > Quality Management: one row per locked chart, with a status column for each review type. */
 export function QmListPage() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<QmReviewRow[]>([]);
@@ -32,10 +106,12 @@ export function QmListPage() {
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     void getQmReviews({ mine, typeId, status })
       .then((next) => {
         if (!active) return;
@@ -59,36 +135,111 @@ export function QmListPage() {
     return [...new Set([START_STATUS, ...pool.flatMap((type) => type.statuses.map((entry) => entry.name))])];
   }, [types, typeId]);
 
+  const calls = useMemo(() => buildCallRows(rows, typeId, status), [rows, typeId, status]);
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return rows;
-    return rows.filter((row) =>
-      [String(row.reviewNumber), row.reportNumber, row.incidentNumber, row.unit, row.lockedBy, row.reviewerName].some((value) =>
-        value.toLowerCase().includes(term),
+    if (!term) return calls;
+    return calls.filter((row) =>
+      [row.reportNumber, row.incidentNumber, row.unit, row.lockedBy, row.reviewerName, ...Object.values(row.reviewsByType).map((review) => review.status)].some(
+        (value) => value.toLowerCase().includes(term),
       ),
     );
-  }, [rows, search]);
+  }, [calls, search]);
 
-  const columns: ModuleTableColumn<QmReviewRow>[] = [
-    { id: "number", label: "Review #", width: 100, value: (row) => String(row.reviewNumber).padStart(6, "0"), render: (row) => <strong>{row.reviewNumber}</strong> },
-    { id: "type", label: "Type", width: 130, filterType: "select", value: (row) => row.reviewTypeName, render: (row) => row.reviewTypeName },
-    { id: "status", label: "Status", width: 150, filterType: "select", value: (row) => row.status, render: (row) => row.status },
-    { id: "chart", label: "EHR #", width: 110, value: (row) => row.reportNumber, render: (row) => row.reportNumber },
-    {
-      id: "chartStatus",
-      label: "Chart",
-      width: 110,
+  const openCall = async (row: QmCallRow) => {
+    if (row.openReviewId) {
+      navigate(`/reporting/qm/${encodeURIComponent(row.openReviewId)}`);
+      return;
+    }
+    // Selected type was never started: create it, then open.
+    if (!typeId) {
+      setError("This chart has no reviews yet.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const created = await addQmReview(row.reportId, typeId);
+      navigate(`/reporting/qm/${encodeURIComponent(created.id)}`);
+    } catch (openError) {
+      setError(errorText(openError, "Could not start that review type."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const columns: ModuleTableColumn<QmCallRow>[] = useMemo(() => {
+    const base: ModuleTableColumn<QmCallRow>[] = [
+      {
+        id: "date",
+        label: "Incident date",
+        width: 110,
+        filterType: "date",
+        value: (row) => row.serviceDate,
+        render: (row) => formatDateKey(row.serviceDate) || "—",
+      },
+      {
+        id: "incident",
+        label: "Incident #",
+        width: 120,
+        value: (row) => row.incidentNumber,
+        render: (row) => row.incidentNumber || "—",
+      },
+      {
+        id: "assigned",
+        label: "Assigned date",
+        width: 140,
+        filterType: "date",
+        value: (row) => row.lockedAt.slice(0, 10),
+        render: (row) => formatTimestamp24(row.lockedAt) || "—",
+      },
+      {
+        id: "chart",
+        label: "EHR #",
+        width: 110,
+        value: (row) => row.reportNumber,
+        render: (row) => row.reportNumber,
+      },
+      {
+        id: "chartStatus",
+        label: "Chart",
+        width: 110,
+        filterType: "select",
+        value: (row) => row.reportStatus,
+        render: (row) => <span className={`tone tone-${emsStatusTone(row.reportStatus)}`}>{row.reportStatus || "—"}</span>,
+      },
+      {
+        id: "unit",
+        label: "Unit",
+        width: 90,
+        filterType: "select",
+        value: (row) => row.unit,
+        render: (row) => row.unit || "—",
+      },
+      {
+        id: "reviewer",
+        label: "Reviewer",
+        width: 160,
+        filterType: "select",
+        value: (row) => row.reviewerName,
+        render: (row) => row.reviewerName || "Unassigned",
+      },
+    ];
+    const typeColumns: ModuleTableColumn<QmCallRow>[] = types.map((type) => ({
+      id: `type-${type.id}`,
+      label: type.name,
+      width: 140,
       filterType: "select",
-      value: (row) => row.reportStatus,
-      render: (row) => <span className={`tone tone-${emsStatusTone(row.reportStatus)}`}>{row.reportStatus || "—"}</span>,
-    },
-    { id: "incident", label: "Incident #", width: 120, value: (row) => row.incidentNumber, render: (row) => row.incidentNumber || "—" },
-    { id: "date", label: "Date", width: 110, filterType: "date", value: (row) => row.serviceDate, render: (row) => formatDateKey(row.serviceDate) || "—" },
-    { id: "unit", label: "Unit", width: 90, filterType: "select", value: (row) => row.unit, render: (row) => row.unit || "—" },
-    { id: "crew", label: "Locked By", width: 160, value: (row) => row.lockedBy, render: (row) => row.lockedBy || "—" },
-    { id: "reviewer", label: "Reviewer", width: 160, filterType: "select", value: (row) => row.reviewerName, render: (row) => row.reviewerName || "Unassigned" },
-    { id: "rating", label: "Rating", width: 130, filterType: "select", value: (row) => row.rating, render: (row) => row.rating || "—" },
-  ];
+      value: (row) => row.reviewsByType[type.id]?.status || NOT_STARTED,
+      render: (row) => {
+        const review = row.reviewsByType[type.id];
+        if (!review) return <span className="field-hint">{NOT_STARTED}</span>;
+        return review.status;
+      },
+    }));
+    return [...base, ...typeColumns];
+  }, [types]);
 
   const toolbar = (
     <>
@@ -96,7 +247,7 @@ export function QmListPage() {
         type="search"
         className="maintenance-search"
         value={search}
-        placeholder="Search review, EHR, incident, unit, crew"
+        placeholder="Search EHR, incident, unit, crew, status"
         aria-label="Search reviews"
         onChange={(event) => setSearch(event.target.value)}
       />
@@ -130,23 +281,25 @@ export function QmListPage() {
       <header className="page-header">
         <div>
           <h1 className="page-title-keep">Quality Management</h1>
-          <p>Reviews of locked EMS charts. A review starts when a chart is locked; add more review types from inside a review.</p>
+          <p>One row per locked chart. Each review type has its own status column. Not every type is required on every call.</p>
         </div>
       </header>
       {error ? <p className="field-error">{error}</p> : null}
       <article className="panel">
-        {loading && rows.length === 0 ? (
+        {loading && filtered.length === 0 ? (
           <p className="field-hint">Loading...</p>
         ) : (
           <ModuleTable
-            tableId="ems-qm-reviews"
+            tableId="ems-qm-calls"
             toolbarStart={toolbar}
             columns={columns}
             rows={filtered}
-            rowKey={(row) => row.id}
-            onRowClick={(row) => navigate(`/reporting/qm/${encodeURIComponent(row.id)}`)}
+            rowKey={(row) => row.reportId}
+            onRowClick={(row) => {
+              if (!busy) void openCall(row);
+            }}
             emptyText={mine ? "No reviews assigned to you. Try All." : "No reviews yet. Reviews start when a chart is locked."}
-            defaultSort={{ id: "number", direction: "desc" }}
+            defaultSort={{ id: "date", direction: "desc" }}
           />
         )}
       </article>
@@ -242,6 +395,9 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
 
   const { review, summary, report } = detail;
   const mineNow = review.reviewerUserId !== "" && review.reviewerUserId === detail.viewerUserId;
+  const clinical = review.reviewTypeName.trim().toLowerCase() === "clinical";
+  const summaryKeys = clinical ? clinicalSummaryFieldsOf({ clinicalSummaryFields: detail.clinicalSummaryFields }) : (Object.keys(QM_SUMMARY_FIELD_LABELS) as QmSummaryFieldKey[]);
+  const summaryRows: [string, string][] = summaryKeys.map((key) => [QM_SUMMARY_FIELD_LABELS[key], summaryValue(summary, key)]);
 
   const changeStatus = (next: string) => {
     if (next === review.status) return;
@@ -255,25 +411,6 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
     }
     void run(() => updateQmReview(review.id, { status: next }));
   };
-
-  const summaryRows: [string, string][] = [
-    ["Incident #", summary.incidentNumber],
-    ["Date", formatDateKey(summary.serviceDate)],
-    ["Unit", summary.unit],
-    ["Lead provider", summary.leadProvider],
-    ["Locked by", summary.lockedBy],
-    ["Age", [summary.age, summary.ageUnits].filter(Boolean).join(" ")],
-    ["Gender", summary.gender],
-    ["Sex", summary.sex],
-    ["Dispatch complaint", summary.dispatchComplaint],
-    ["CAD call type", summary.cadCallType],
-    ["Chief complaint", summary.chiefComplaint],
-    ["Primary impression", summary.primaryImpression],
-    ["Secondary impressions", summary.secondaryImpressions.join(", ")],
-    ["Unit disposition", summary.unitDisposition],
-    ["Transport disposition", summary.transportDisposition],
-    ["Disposition", summary.dispositionLabel],
-  ];
 
   return (
     <section className="page-section qm-review">
@@ -310,10 +447,10 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
                 value=""
                 disabled={busy}
                 onChange={(event) => {
-                  const typeId = event.target.value;
-                  if (!typeId) return;
+                  const nextTypeId = event.target.value;
+                  if (!nextTypeId) return;
                   setBusy(true);
-                  void addQmReview(report.id, typeId)
+                  void addQmReview(report.id, nextTypeId)
                     .then((created) => navigate(`/reporting/qm/${encodeURIComponent(created.id)}`))
                     .catch((addError) => setError(errorText(addError, "Could not add the review.")))
                     .finally(() => setBusy(false));

@@ -13,13 +13,15 @@ import {
   type CustomFieldKind,
   type CustomFieldModule,
 } from "../../api/customFields";
-import { fieldKind, fieldLabel, fieldOptions, isStateRequired, nemsisElement, type EmsFieldDef, type EmsSection } from "../../ems/emsForm";
+import { DEFAULT_REQUIRED_VITALS, VITAL_CATEGORY_LABELS, type VitalCategory } from "../../ems/emsClinical";
+import { EMS_SECTIONS, fieldKind, fieldLabel, fieldOptions, isStateRequired, nemsisElement, type EmsFieldDef, type EmsSection } from "../../ems/emsForm";
 import type { EmsCustomPlacement } from "../../ems/emsLayout";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
 
 const MAX_BUTTONS = 4;
+const VITAL_CATEGORIES = Object.keys(VITAL_CATEGORY_LABELS) as VitalCategory[];
 
 type Option = { value: string; label: string };
 
@@ -29,16 +31,16 @@ function canUseButtons(field: EmsFieldDef): boolean {
   return (kind === "select" || kind === "multi") && fieldOptions(field).length > 0;
 }
 
-/** Fields in this tab whose answers can switch another field to required. */
-function triggerFields(section: EmsSection, self: string): Option[] {
-  return section.groups
-    .flatMap((group) => group.fields ?? [])
+/** Fields whose answers can switch another field (or vital box) to required. */
+function triggerFields(sections: EmsSection[], self: string): Option[] {
+  return sections
+    .flatMap((section) => section.groups.flatMap((group) => group.fields ?? []))
     .filter((field) => field.key !== self && fieldOptions(field).length > 0)
     .map((field) => ({ value: field.key, label: fieldLabel(field) }));
 }
 
-function optionsForKey(section: EmsSection, key: string): Option[] {
-  const field = section.groups.flatMap((group) => group.fields ?? []).find((entry) => entry.key === key);
+function optionsForKey(sections: EmsSection[], key: string): Option[] {
+  const field = sections.flatMap((section) => section.groups.flatMap((group) => group.fields ?? [])).find((entry) => entry.key === key);
   return field ? fieldOptions(field).map((option) => ({ value: option.value, label: option.label })) : [];
 }
 
@@ -77,16 +79,20 @@ function OptionPicker({ options, chosen, max, onChange }: { options: Option[]; c
 
 function RequiredWhenEditor({
   section,
+  sections,
   self,
   value,
   onChange,
 }: {
-  section: EmsSection;
+  section?: EmsSection;
+  /** When set, the trigger can be any pick-list on the chart (used for Vitals). */
+  sections?: EmsSection[];
   self: string;
   value: { key: string; values: string[] };
   onChange: (next: { key: string; values: string[] }) => void;
 }) {
-  const triggers = useMemo(() => triggerFields(section, self), [section, self]);
+  const pool = useMemo(() => sections ?? (section ? [section] : []), [section, sections]);
+  const triggers = useMemo(() => triggerFields(pool, self), [pool, self]);
   return (
     <div className="property-form-wide">
       <span className="ems-edit-label">Required only when</span>
@@ -96,14 +102,14 @@ function RequiredWhenEditor({
         options={triggers}
         onChange={(key) => onChange({ key, values: [] })}
         placeholder="No condition"
-        searchPlaceholder="Search fields on this tab"
+        searchPlaceholder={sections ? "Search fields on any tab" : "Search fields on this tab"}
         usePortal
         allowClear
       />
       {value.key ? (
         <>
           <p className="field-hint">…has one of these answers:</p>
-          <OptionPicker options={optionsForKey(section, value.key)} chosen={value.values} onChange={(values) => onChange({ ...value, values })} />
+          <OptionPicker options={optionsForKey(pool, value.key)} chosen={value.values} onChange={(values) => onChange({ ...value, values })} />
         </>
       ) : null}
     </div>
@@ -444,5 +450,125 @@ export function AddCustomFieldDialog({
         <input type="checkbox" checked={required} onChange={(event) => setRequired(event.target.checked)} /> Required
       </label>
     </EditDialog>
+  );
+}
+
+/** Edit Fields on the Vitals tab: always-required boxes plus required-when rules that can use fields from any tab. */
+export function VitalsEditFieldsPanel({
+  settings,
+  onSaveSettings,
+}: {
+  settings: EmsAgencySettings;
+  onSaveSettings: (next: EmsAgencySettings) => Promise<void>;
+}) {
+  const [required, setRequired] = useState<string[]>(settings.requiredVitals ?? DEFAULT_REQUIRED_VITALS);
+  const [whenMap, setWhenMap] = useState<Record<string, { key: string; values: string[] }>>(() => {
+    const source = settings.requiredVitalsWhen ?? {};
+    const next: Record<string, { key: string; values: string[] }> = {};
+    for (const [category, rule] of Object.entries(source)) {
+      next[category] = { key: rule.key ?? "", values: rule.values ?? [] };
+    }
+    return next;
+  });
+  const [editing, setEditing] = useState<VitalCategory | null>(null);
+  const [draftWhen, setDraftWhen] = useState<{ key: string; values: string[] }>({ key: "", values: [] });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const saveList = async (nextRequired: string[], nextWhen: Record<string, { key: string; values: string[] }>) => {
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const requiredVitalsWhen: Record<string, { key: string; values: string[] }> = {};
+      for (const [category, rule] of Object.entries(nextWhen)) {
+        if (rule.key && rule.values.length) requiredVitalsWhen[category] = rule;
+      }
+      await onSaveSettings({ ...settings, requiredVitals: nextRequired, requiredVitalsWhen });
+      setRequired(nextRequired);
+      setWhenMap(nextWhen);
+      setMessage("Saved.");
+    } catch (saveError) {
+      setError(errorText(saveError, "Could not save vital field rules."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleAlways = (category: VitalCategory, on: boolean) => {
+    const next = on ? [...required.filter((entry) => entry !== category), category] : required.filter((entry) => entry !== category);
+    void saveList(next, whenMap);
+  };
+
+  const openWhen = (category: VitalCategory) => {
+    const rule = whenMap[category] ?? { key: "", values: [] };
+    setDraftWhen({ key: rule.key, values: [...rule.values] });
+    setEditing(category);
+  };
+
+  return (
+    <div className="ems-edit-list ems-vitals-edit">
+      <p className="field-hint">
+        Tick the vital boxes every set must include (or mark Unable to Obtain). Use Required only when for rules such as ECG on chest-pain calls — the trigger can
+        be a field on any chart tab (CAD Call Type, Chief Complaint, Primary Impression, and the rest).
+      </p>
+      {error ? <p className="field-error">{error}</p> : null}
+      {message ? <p className="field-hint">{message}</p> : null}
+      {VITAL_CATEGORIES.map((category) => {
+        const rule = whenMap[category];
+        const tags = [
+          required.includes(category) ? "Always required" : "",
+          rule?.key && rule.values.length ? "Required when…" : "",
+        ].filter(Boolean);
+        return (
+          <div key={category} className="ems-edit-row ems-vitals-edit-row">
+            <label className="ems-edit-check">
+              <input
+                type="checkbox"
+                checked={required.includes(category)}
+                disabled={saving}
+                onChange={(event) => toggleAlways(category, event.target.checked)}
+              />
+              <span className="ems-edit-row-label">{VITAL_CATEGORY_LABELS[category]}</span>
+            </label>
+            <span className="ems-edit-row-tags">
+              {tags.map((tag) => (
+                <span key={tag} className="ems-edit-tag">
+                  {tag}
+                </span>
+              ))}
+            </span>
+            <button type="button" className="secondary-button compact-button" disabled={saving} onClick={() => openWhen(category)}>
+              Required when…
+            </button>
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        className="secondary-button compact-button"
+        disabled={saving}
+        onClick={() => void saveList([...DEFAULT_REQUIRED_VITALS], whenMap)}
+      >
+        Use the defaults (Blood Pressure, Pulse, Respiration, GCS, Pain Scale)
+      </button>
+      {editing ? (
+        <EditDialog
+          title={`Required when: ${VITAL_CATEGORY_LABELS[editing]}`}
+          error=""
+          saving={saving}
+          onSave={() => {
+            const next = { ...whenMap };
+            if (draftWhen.key && draftWhen.values.length) next[editing] = draftWhen;
+            else delete next[editing];
+            void saveList(required, next).then(() => setEditing(null));
+          }}
+          onCancel={() => setEditing(null)}
+        >
+          <RequiredWhenEditor sections={EMS_SECTIONS} self={`vital.${editing}`} value={draftWhen} onChange={setDraftWhen} />
+        </EditDialog>
+      ) : null}
+    </div>
   );
 }

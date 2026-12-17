@@ -1,5 +1,6 @@
 /** Clinical helpers for the EHR tabs: GCS, vital flags, timeline, stroke scales, narrative draft, missing fields. */
 import type { EmsPayload, EmsRow, EmsValue } from "../api/ems";
+import { requiredWhenMet } from "../api/customFields";
 import { assessmentSummary, assessmentsOf } from "./emsExam";
 import {
   ASSESSMENT_GROUP,
@@ -240,8 +241,23 @@ export const VITAL_CATEGORY_LABELS: Record<VitalCategory, string> = {
   stroke: "Stroke Scale",
 };
 
-/** Required vital boxes when the department has not chosen its own (EMS Settings > Vitals). */
+/** Required vital boxes when the department has not chosen its own (Edit Fields on Vitals). */
 export const DEFAULT_REQUIRED_VITALS: VitalCategory[] = ["bp", "pulse", "resp", "scoring", "pain"];
+
+/** Always-required vitals plus any boxes whose required-when rule matches the chart answers. */
+export function effectiveRequiredVitals(
+  always: string[] | undefined,
+  when: Record<string, { key?: string; values?: string[] }> | undefined,
+  valueOf: (key: string) => string[],
+): VitalCategory[] {
+  const required = new Set<VitalCategory>(
+    (always ?? DEFAULT_REQUIRED_VITALS).filter((entry): entry is VitalCategory => entry in VITAL_CATEGORY_KEYS),
+  );
+  for (const [category, rule] of Object.entries(when ?? {})) {
+    if (category in VITAL_CATEGORY_KEYS && requiredWhenMet(rule, valueOf)) required.add(category as VitalCategory);
+  }
+  return [...required];
+}
 
 /** Fallback keys when a category has no conditional rules (used only as a category membership check). */
 export const VITAL_CATEGORY_KEYS: Record<VitalCategory, string[]> = {
@@ -449,6 +465,8 @@ export function missingRequired(
   payload: EmsPayload,
   options: {
     requiredVitals?: string[];
+    /** Vital boxes required only when another field has certain answers (12.4). */
+    requiredVitalsWhen?: Record<string, { key?: string; values?: string[] }>;
     skip?: ReadonlySet<string>;
     /** The department's layout (custom fields placed into groups); defaults to the built-in form. */
     sections?: EmsSection[];
@@ -458,7 +476,13 @@ export function missingRequired(
 ): MissingItem[] {
   const missing: MissingItem[] = [];
   const skip = options.skip ?? new Set<string>();
-  const requiredVitals = (options.requiredVitals ?? DEFAULT_REQUIRED_VITALS).filter((entry): entry is VitalCategory => entry in VITAL_CATEGORY_KEYS);
+  const valueOf = (key: string) => {
+    const value = payload[key];
+    if (Array.isArray(value)) return value.map(String);
+    const text = asText(value).trim();
+    return text ? [text] : [];
+  };
+  const requiredVitals = effectiveRequiredVitals(options.requiredVitals, options.requiredVitalsWhen, valueOf);
   const isRequired = (key: string) => isStateRequired(key) || Boolean(options.isAgencyRequired?.(key, payload));
   for (const section of options.sections ?? EMS_SECTIONS) {
     for (const group of section.groups) {

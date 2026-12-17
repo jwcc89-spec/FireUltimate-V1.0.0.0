@@ -610,13 +610,13 @@ const stages: StageDef[] = [
       },
       {
         n: "12.4",
-        status: "New",
+        status: "Done",
         title: "Edit Fields on the Vitals tab, including required vitals",
         problem: "Edit Fields works on most chart tabs, but the Vitals tab is a vital-set table, so the admin cannot set rules such as 'ECG is required on chest-pain calls' from that screen. The Required Vitals list still lives in EMS Settings, away from the other field rules.",
         why: "Admins should change field rules in one place. Chest-pain and similar calls need ECG or other vital boxes to become required only when a complaint or impression says so.",
         fix: "When Edit Fields is on, the Vitals tab lists each vital box (Blood Pressure, Pulse, ECG, and the rest of the Required Vitals list). The admin can require a box always, or only when another field has certain answers. Required-when can use fields on other tabs, such as Chief Complaint, Dispatch complaint, or Primary Impression, because chest pain is not a Vitals-tab field. Move the Required Vitals editor out of EMS Settings and into this Edit Fields view, so both tasks sit with the same button. No schema change: required vitals already live in EMS settings JSON. Lock still fails while a required vital box is empty, unless that set is marked Unable to Obtain.",
         who: "Agent; operator confirms which fields can trigger a vital rule",
-        done: "On staging, Edit Fields on Vitals can require ECG only when the call is chest pain (or the chosen complaint), and EMS Settings no longer holds the Required Vitals editor.",
+        done: "Built 2026-12-17 (Batch D): Edit Fields on the Vitals tab lists every vital box (always required + Required when… using any chart-tab field). Required Vitals removed from EMS Settings. Lock uses requiredVitalsWhen. Click-test on staging.",
       },
     ],
   },
@@ -694,27 +694,27 @@ const stages: StageDef[] = [
       },
       {
         n: "13.7",
-        status: "Next",
+        status: "Done",
         title: "QM list: one row per call, with a status column for each review type",
         problem: "The QM list adds a new row each time a different review type is done on the same report. Reviewers have to hunt through several rows for one call. ESO shows one call, with incident date, incident number, assigned date, reviewer, and the type chosen from a dropdown at the top. Not every type needs to be completed on every call.",
         why: "A reviewer should see the whole call at a glance, including which types are still open and which were never started.",
         fix: "One row per locked chart/call. Starting columns: incident date, incident number, assigned date, reviewer, chart/report number, then one column per review type in use, showing that type's status or a blank / Not started mark when that type was never opened. The type dropdown at the top stays, so a reviewer can filter or work one type at a time. Clicking a row opens the review for the type chosen in the dropdown, or the first unfinished type if All types is selected. A type that was never started can be added from inside the review, as today. Existing review rows stay in the database; this is a list layout change. No schema change unless later questions require a stored 'assigned date' that we do not already have (lock time can stand in).",
         who: "Agent; operator tweaks columns after a first staging look",
-        done: "On staging, a chart with Documentation and Billing reviews is one row, each type has its own status cell, and a type that was never started shows as not started.",
+        done: "Built 2026-12-17 (Batch D): QM list is one row per call with incident date, incident #, assigned date (lock time), EHR #, Chart, Unit, Reviewer (for the selected type), and a status column per review type (Not started when missing). Click opens the selected type or the first unfinished type; Not started creates that type. Click-test on staging.",
       },
       {
         n: "13.8",
-        status: "New",
+        status: "Done",
         title: "Clinical QM summary: hide lead provider; admin chooses summary rows",
         problem: "The QM Summary shows the lead provider's name. Clinical review should not show that name. Admins also cannot choose which summary rows a Clinical review shows.",
         why: "Clinical review should judge the care, not the named provider, unless the department later chooses otherwise. Each agency may want a different summary.",
         fix: "Default Clinical Summary hides Lead provider. In QM settings, the admin ticks which summary rows show on Clinical reviews (incident number, date, unit, age, gender, sex, complaints, impressions, dispositions, locked by, and lead provider if they later want it back). Documentation and Billing summaries can keep today's list unless the operator wants the same show/hide control for every type. Summary still never shows the patient name. No schema change: the show/hide list can live in EMS settings JSON.",
         who: "Agent; operator picks the default Clinical summary rows",
-        done: "On staging, a Clinical review summary has no lead provider name, and an admin can hide or show other summary rows for Clinical reviews.",
+        done: "Built 2026-12-17 (Batch D): Clinical Summary hides Lead provider by default; EMS Settings > Quality Management has Clinical Summary row checkboxes. Documentation and Billing keep the full list. Click-test on staging.",
       },
       {
         n: "13.9",
-        status: "New",
+        status: "Next",
         title: "A user who can only do Clinical QM reviews",
         problem: "A User already sees many parts of the platform (incidents, schedule, messaging, EMS charts, and more). There is no account that can open only Clinical Quality Management.",
         why: "Outside or dedicated clinical reviewers should not see crew charts, personnel, or other department modules.",
@@ -790,6 +790,7 @@ const decided = [
   ["Hidden fields cannot be required (2026-12-14)", "Edit Fields: Hide clears Required and required-when, and disables those controls. The server also drops required/requiredWhen for any hidden field on save."],
   ["Edit Fields buttons keep all picks (2026-12-14)", "When the admin picks up to 4 answers as buttons, those buttons always show — even if the full NEMSIS labels are long (e.g. EMD Performed). The old one-row character trim only still applies to auto-picked buttons. The button row may wrap. Multi-select fields can also choose dropdown or buttons."],
   ["Batch C click test (2026-12-16)", "Operator reported the Batch C staging click checks complete, with no remaining issues. 12.1–12.3 and 13.3–13.6 marked Done."],
+  ["Batch D (2026-12-17)", "Built 13.7 (one QM row per call, type status columns, lock time as assigned date, Not started cells), 13.8 (Clinical Summary hides lead provider; admin show/hide in QM settings), and 12.4 (Edit Fields on Vitals with always-required and required-when across tabs; Required Vitals removed from EMS Settings). No schema or auth change. Defaults: click opens selected type or first unfinished; blank type cells say Not started."],
   ["Same place for field rules (2026-12-16)", "Required vitals and Vitals-tab field rules belong on Edit Fields, not a separate EMS Settings tab. Not built yet (12.4)."],
   ["QM list shape (2026-12-16)", "One row per call, with a status column for each review type. Not every type is required on every call. First layout in 13.7; operator will tweak after seeing it."],
   ["Batch C built (2026-12-14)", "12.1–12.3 and 13.3–13.6 in one wave, no new migration (uses the 13.2 tables). Edit Fields rules (required, required-only-when, dropdown/buttons) live in EmsAgencySettings.detailsJson, not a table. Department fields: one definition, placed on EMS and/or NERIS screens with their own label; EMS charts store the answer as custom.cf.<key>, or under the NEMSIS element when linked (EMS only, never on NERIS); NERIS answers live in CustomFieldValue per incident, so NerisDraft and the NERIS export are untouched. QM: every review starts In Progress and returns to In Progress when the crew locks again. Info Needed is a chart status: the chart opens and edits only for its crew, the person who locked it, and EMS reviewers. ems.qm does not grant ems.write. The Info Needed alert and email show only the report number. Reviewers can claim a review; only admins assign it to someone else."],
@@ -813,8 +814,8 @@ const stillOpen = [
   ["BAAs", "Which vendors and plans; whether to move hosting if a vendor will not sign."],
   ["Requirement answers (2026-12-13)", "Secondary Impressions (eSituation.12), Other Associated Symptoms (eSituation.10), Primary Method of Payment (ePayment.01) and CMS Service Level (ePayment.50) are 'Required' in both NEMSIS and Illinois. Required means the field must be answered, but Not Recorded or Not Applicable are accepted. They are not Mandatory. Crew Role (eCrew.03) can repeat. Gender (ePatient.13) is no longer used in 3.5.1 (Sex replaces it). Ethnicity is part of Race. NEMSIS has no patient height element."],
   ["Still waiting (Stage 11/12/13)", "All requested ESO screenshots received. Stage 12/13 migration applied on staging 2026-12-14. Batch C click test reported complete 2026-12-16."],
-  ["QM list columns (2026-12-16)", "Confirm assigned date (lock time vs claim time), which reviewer to show when types have different reviewers, and whether a blank type cell says Not started."],
-  ["Vitals required-when (2026-12-16)", "Confirm the trigger fields for ECG on chest pain (CAD call type, chief complaint, primary impression, or more than one). Required-when today only offers fields on the same tab."],
+  ["QM list columns (2026-12-16)", "Decided with Batch D defaults: assigned date = lock time; Reviewer = selected type (or first unfinished when All); blank type cells say Not started."],
+  ["Vitals required-when (2026-12-16)", "Batch D: Required when on Vitals can use any pick-list on any chart tab (CAD Call Type, Chief Complaint, Primary Impression, Dispatch complaint, and the rest)."],
   ["Clinical-only account (2026-12-16)", "Auth change. Choose a Clinical Review group with every other page blocked, or a new role below User. Needs operator OK before any access change."],
   ["EMS|MC contact (2026-12-16)", "Need a department or EMS|MC contact who can say what file they accept (NEMSIS 3.5.1 XML or another format) and whether a BAA is already in place."],
   ["QM Files tab (2026-12-14)", "Not built: EMS charts have no file attachments yet (ECG strips, face sheets). Decide whether to add chart attachments (likely a storage decision, possibly a migration) before building the Files tab."],
@@ -868,7 +869,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 16, 2026 3:50pm (America/Chicago) — Operator reported Batch C click checks complete. Next: 13.7 QM list as one row per call. Then 12.4 Edit Fields on Vitals (required vitals move there), 13.8 Clinical summary, 13.9 Clinical-only reviewer (needs access OK), 14.1 EMS|MC research. Still later: QM Files tab, production migrate, 9.1/9.3, 8.2–8.3, 10.1. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 17, 2026 4:30pm (America/Chicago) — Batch D built: 13.7 one-row QM list, 13.8 Clinical summary show/hide, 12.4 Edit Fields on Vitals (Required Vitals moved there). Next: operator click-tests Batch D, then 13.9 Clinical-only reviewer (needs access OK) and 14.1 EMS|MC research. Still later: QM Files tab, production migrate, 9.1/9.3, 8.2–8.3, 10.1. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

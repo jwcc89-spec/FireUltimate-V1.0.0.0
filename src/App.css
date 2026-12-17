@@ -16751,6 +16751,18 @@ body.neris-ehr-open .page-content {
   margin-bottom: 0.8rem;
 }
 
+.ems-vitals-edit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.ems-vitals-edit-row .ems-edit-check {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
 .qm-summary {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

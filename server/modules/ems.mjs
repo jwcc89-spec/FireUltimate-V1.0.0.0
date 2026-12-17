@@ -511,6 +511,7 @@ function cleanSettings(raw) {
     requiredVitals: Array.isArray(raw.requiredVitals)
       ? [...new Set(raw.requiredVitals.filter((entry) => VITAL_CATEGORIES.includes(entry)))]
       : DEFAULT_REQUIRED_VITALS,
+    requiredVitalsWhen: cleanRequiredVitalsWhen(raw.requiredVitalsWhen),
     requiredFields: Array.isArray(raw.requiredFields)
       ? [...new Set(raw.requiredFields.slice(0, 400).filter((key) => typeof key === "string" && ELEMENT_KEY.test(key)))]
       : [],
@@ -526,6 +527,18 @@ function cleanSettings(raw) {
     if (hiddenKeys.has(key)) delete cleaned.requiredWhen[key];
   }
   return cleaned;
+}
+
+/** Vital boxes required only when another chart field has certain answers (12.4). */
+function cleanRequiredVitalsWhen(raw) {
+  if (!isPlainObject(raw)) return {};
+  const clean = {};
+  for (const [category, rule] of Object.entries(raw).slice(0, 20)) {
+    if (!VITAL_CATEGORIES.includes(category) || !isPlainObject(rule) || !isAllowedKey(text(rule.key, 80))) continue;
+    const values = Array.isArray(rule.values) ? [...new Set(rule.values.map((value) => text(value, 120)).filter(Boolean))].slice(0, 50) : [];
+    if (values.length) clean[category] = { key: text(rule.key, 80), values };
+  }
+  return clean;
 }
 
 /** { element: { key, values } }: the element is required only when another field has one of these answers (12.2). */

@@ -106,6 +106,8 @@ export interface EmsAgencySettings {
   adminOnlyFields?: string[];
   /** Vital boxes every vital set must have (or mark Unable to Obtain): bp, pulse, resp, spo2, temp, scoring, ecg, pain, stroke. */
   requiredVitals?: string[];
+  /** Vital boxes required only when another chart field has one of these answers (Edit Fields on Vitals). */
+  requiredVitalsWhen?: Record<string, { key: string; values: string[] }>;
   /** Agency demographics (NEMSIS DEM), by section; see src/ems/demModel.ts. */
   dem?: DemData;
   /** Fields the department made required (Edit Fields). */
