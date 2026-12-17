@@ -710,7 +710,7 @@ const stages: StageDef[] = [
         why: "Clinical review should judge the care, not the named provider, unless the department later chooses otherwise. Each agency may want a different summary.",
         fix: "Default Clinical Summary hides Lead provider. In QM settings, the admin ticks which summary rows show on Clinical reviews (incident number, date, unit, age, gender, sex, complaints, impressions, dispositions, locked by, and lead provider if they later want it back). Documentation and Billing summaries can keep today's list unless the operator wants the same show/hide control for every type. Summary still never shows the patient name. No schema change: the show/hide list can live in EMS settings JSON.",
         who: "Agent; operator picks the default Clinical summary rows",
-        done: "Built 2026-12-17 (Batch D): Clinical Summary hides Lead provider by default; EMS Settings > Quality Management has Clinical Summary row checkboxes. Documentation and Billing keep the full list. Click-test on staging.",
+        done: "Built 2026-12-17 (Batch D): Clinical Summary hides Lead provider by default; EMS Settings > Quality Management has Clinical Summary row checkboxes. Documentation and Billing keep the full list. Follow-up 2026-12-17: when Lead provider is unchecked, the Clinical PCR also hides crew/provider names (Crew Members, Flow Chart By, Locked by, completing provider, signature names). Operator Batch D click checks passed 2026-12-17.",
       },
       {
         n: "13.9",
@@ -818,6 +818,8 @@ const stillOpen = [
   ["QM list columns (2026-12-16)", "Decided with Batch D defaults: assigned date = lock time; Reviewer = selected type (or first unfinished when All); blank type cells say Not started."],
   ["Vitals required-when (2026-12-16)", "Batch D: Required when on Vitals can use any pick-list on any chart tab (CAD Call Type, Chief Complaint, Primary Impression, Dispatch complaint, and the rest)."],
   ["Depart Scene / eTimes.09 (2026-12-17)", "Editable whenever Unit Disposition is not Cancelled Prior to Arrival (4227005), including No Patient Found. Was wrongly tied to transport only; Illinois and national rules require left-scene time for any other disposition."],
+  ["Clinical PCR crew names (2026-12-17)", "When Lead provider is unchecked for Clinical Summary, the Clinical PCR hides crew/provider names too (not only the Summary tab). Documentation and Billing PCR stay full. Open chart in a new tab still shows names until 13.9 Clinical-only access."],
+  ["Batch D click test (2026-12-17)", "Operator reported Batch D staging click checks passed. Only follow-up was Clinical PCR still showing crew names with Lead provider unchecked — fixed same day."],
   ["Clinical-only account (2026-12-16)", "Auth change. Choose a Clinical Review group with every other page blocked, or a new role below User. Needs operator OK before any access change."],
   ["EMS|MC contact (2026-12-16)", "Need a department or EMS|MC contact who can say what file they accept (NEMSIS 3.5.1 XML or another format) and whether a BAA is already in place."],
   ["QM Files tab (2026-12-14)", "Not built: EMS charts have no file attachments yet (ECG strips, face sheets). Decide whether to add chart attachments (likely a storage decision, possibly a migration) before building the Files tab."],
@@ -871,7 +873,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 17, 2026 4:42pm (America/Chicago) — Depart Scene (eTimes.09) editable for No Patient Found and any disposition except Cancelled PTA. Batch D still awaiting click test; then 13.9 and 14.1. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 17, 2026 4:55pm (America/Chicago) — Batch D click checks passed. Clinical PCR now hides crew names when Lead provider is unchecked. Next: 13.9 (access OK) then 14.1 EMS|MC research. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

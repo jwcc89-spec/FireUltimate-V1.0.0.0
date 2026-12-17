@@ -157,6 +157,21 @@ function vitalsCalculations(row: EmsRow): string[] | null {
   ];
 }
 
+/** Blank crew/provider names on a Clinical PCR when Lead provider is hidden in QM settings. */
+function withoutCrewIdentity(payload: EmsPayload): EmsPayload {
+  const next: EmsPayload = { ...payload };
+  next[CREW_GROUP] = rowsOf(payload, CREW_GROUP).map((row, index) => ({ ...row, "eCrew.01": `Crew member ${index + 1}` }));
+  next[NON_CREW_GROUP] = rowsOf(payload, NON_CREW_GROUP).map((row, index) => ({
+    ...row,
+    "custom.nonCrewName": `Non crew member ${index + 1}`,
+  }));
+  next[MEDICATIONS_GROUP] = rowsOf(payload, MEDICATIONS_GROUP).map((row) => ({ ...row, "eMedications.09": "" }));
+  next[PROCEDURES_GROUP] = rowsOf(payload, PROCEDURES_GROUP).map((row) => ({ ...row, "eProcedures.09": "" }));
+  next[SIGNATURE_GROUP] = rowsOf(payload, SIGNATURE_GROUP).map((row) => ({ ...row, "eOther.20": "", "eOther.21": "" }));
+  if (asText(payload["eOther.08"])) next["eOther.08"] = "Hidden for clinical review";
+  return next;
+}
+
 /**
  * The printable chart, laid out like the PCR reviewers know (ESO): header, boxed sections, signatures on their own page.
  * Hidden on screen; the page shows it only while printing. The footer (report #, page X of Y, printed on, locked by, report ID)
@@ -164,11 +179,12 @@ function vitalsCalculations(row: EmsRow): string[] | null {
  */
 export function EmsPrintView({
   report,
-  payload,
+  payload: rawPayload,
   settings,
   printedAt,
   hiddenKeys,
   inline = false,
+  hideCrewIdentity = false,
 }: {
   report: EmsReportDetail;
   payload: EmsPayload;
@@ -177,7 +193,10 @@ export function EmsPrintView({
   hiddenKeys: ReadonlySet<string>;
   /** Shown on screen as a page (QM review), not only when printing. */
   inline?: boolean;
+  /** Clinical QM: hide crew and provider names when Lead provider is unchecked. */
+  hideCrewIdentity?: boolean;
 }) {
+  const payload = hideCrewIdentity ? withoutCrewIdentity(rawPayload) : rawPayload;
   const [patientOf, setPatientOf] = useState<{ index: number; total: number }>({ index: 1, total: 1 });
   useEffect(() => {
     if (!report.incidentId) return;
@@ -268,12 +287,8 @@ export function EmsPrintView({
   );
 
   const printed = formatTimestamp24(printedAt);
-  const footerLeft = [
-    `Report # ${report.reportNumber}`,
-    `Printed on ${printed}`,
-    report.lockedBy ? `Locked by ${report.lockedBy}` : "Not locked",
-    `Report ID ${report.id}`,
-  ].join("   ·   ");
+  const lockedLine = report.lockedBy ? (hideCrewIdentity ? "Locked" : `Locked by ${report.lockedBy}`) : "Not locked";
+  const footerLeft = [`Report # ${report.reportNumber}`, `Printed on ${printed}`, lockedLine, `Report ID ${report.id}`].join("   ·   ");
   const pageStyle = `@page { margin: 14mm 12mm 16mm; @bottom-left { content: ${cssString(footerLeft)}; font-size: 7.5pt; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 7.5pt; } }`;
 
   return (

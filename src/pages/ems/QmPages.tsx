@@ -398,6 +398,8 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
   const clinical = review.reviewTypeName.trim().toLowerCase() === "clinical";
   const summaryKeys = clinical ? clinicalSummaryFieldsOf({ clinicalSummaryFields: detail.clinicalSummaryFields }) : (Object.keys(QM_SUMMARY_FIELD_LABELS) as QmSummaryFieldKey[]);
   const summaryRows: [string, string][] = summaryKeys.map((key) => [QM_SUMMARY_FIELD_LABELS[key], summaryValue(summary, key)]);
+  /** Same as the Lead provider checkbox: when off, Clinical PCR also hides crew/provider names. */
+  const hideCrewOnPcr = clinical && !summaryKeys.includes("leadProvider");
 
   const changeStatus = (next: string) => {
     if (next === review.status) return;
@@ -534,7 +536,15 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
               </div>
               <div className="qm-pcr-frame">
                 <div style={{ zoom: ZOOMS[zoom] }}>
-                  <EmsPrintView report={report} payload={report.payload} settings={settings} printedAt={new Date().toISOString()} hiddenKeys={new Set()} inline />
+                  <EmsPrintView
+                    report={report}
+                    payload={report.payload}
+                    settings={settings}
+                    printedAt={new Date().toISOString()}
+                    hiddenKeys={new Set()}
+                    inline
+                    hideCrewIdentity={hideCrewOnPcr}
+                  />
                 </div>
               </div>
             </>

@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-17 4:42pm (America/Chicago). Batch D built; Depart Scene (eTimes.09) fixed for No Patient Found. Next: Batch D click test on staging.
+Updated: 2026-12-17 4:55pm (America/Chicago). Batch D click-tested Done. Clinical PCR hides crew names when Lead provider unchecked. Next: 13.9 (needs auth OK).
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://ciems.staging.fireultimate.app` or cifpdil).
@@ -10,10 +10,10 @@ Updated: 2026-12-17 4:42pm (America/Chicago). Batch D built; Depart Scene (eTime
 - Plan canvas: repo copy AND live Cursor canvas (`~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx`), then `cmp`. Never force-push. No PR unless asked. No schema/migration/auth without operator OK.
 
 ## Tip
-- See `git log -1` on both branches. Batch A/B/C Done. Batch D built, awaiting click test. 13.2 migration applied on staging only.
+- See `git log -1` on both branches. Batch A/B/C/D Done. 13.2 migration applied on staging only.
 
 ## Plan and Next
-- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. **Next:** operator Batch D click test (13.7, 13.8, 12.4). Then 13.9 Clinical-only reviewer (auth OK needed), 14.1 EMS|MC research. Later: QM Files tab, production migrate, 9.1/9.3, 8.2–8.3, 10.1.
+- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. **Next:** 13.9 Clinical-only reviewer (auth OK needed), then 14.1 EMS|MC research. Later: QM Files tab, production migrate, 9.1/9.3, 8.2–8.3, 10.1.
 - Staging migration already applied: `20261214180000_add_custom_fields_and_ems_qm`. Production still needs Neon backup + migrate deploy before Batch C/D go live.
 
 ## Hard rules
@@ -24,6 +24,6 @@ Updated: 2026-12-17 4:42pm (America/Chicago). Batch D built; Depart Scene (eTime
 - End with **Agent used for this response:** + model actually used. Prefer Sonnet + medium unless operator says Opus.
 
 ## Open decisions / do-not-re-do
-- Do not re-do Batch A/B/C unless a new click-test bug. Batch D awaiting sign-off.
+- Do not re-do Batch A/B/C/D unless a new click-test bug.
 - Open: 13.9 Clinical-only account path (group vs new role — needs auth OK); EMS|MC contact/file format/BAA.
 - QM Files tab blocked on chart-attachments decision. Gender still `ePatient.13`. Software identity Version; BAAs; Crescent-Iroquois; NEMSIS vendor accounts.
