@@ -361,9 +361,9 @@ export const COUNTRY_FOR_STATE: Record<string, string> = {
 };
 
 /** Address groups the County search button can fill from street + ZIP: street, ZIP, city, state, county, country keys. */
-export const ADDRESS_LOOKUP: Record<string, { street: string; zip: string; city: string; state: string; country: string; patientHome?: boolean }> = {
+export const ADDRESS_LOOKUP: Record<string, { street: string; zip: string; city: string; state: string; country: string }> = {
   "eScene.21": { street: "eScene.15", zip: "eScene.19", city: "eScene.17", state: "eScene.18", country: "eScene.22" },
-  "ePatient.07": { street: "ePatient.05", zip: "ePatient.09", city: "ePatient.06", state: "ePatient.08", country: "ePatient.10", patientHome: true },
+  "ePatient.07": { street: "ePatient.05", zip: "ePatient.09", city: "ePatient.06", state: "ePatient.08", country: "ePatient.10" },
   "eDisposition.06": { street: "eDisposition.03", zip: "eDisposition.07", city: "eDisposition.04", state: "eDisposition.05", country: "eDisposition.08" },
 };
 
