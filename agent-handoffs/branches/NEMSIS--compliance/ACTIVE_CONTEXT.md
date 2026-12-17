@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-17 4:30pm (America/Chicago). Batch D built (13.7, 13.8, 12.4). Next: operator click-tests Batch D on staging.
+Updated: 2026-12-17 4:42pm (America/Chicago). Batch D built; Depart Scene (eTimes.09) fixed for No Patient Found. Next: Batch D click test on staging.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://ciems.staging.fireultimate.app` or cifpdil).
