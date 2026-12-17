@@ -817,6 +817,7 @@ const stillOpen = [
   ["Still waiting (Stage 11/12/13)", "All requested ESO screenshots received. Stage 12/13 migration applied on staging 2026-12-14. Batch C click test reported complete 2026-12-16."],
   ["QM list columns (2026-12-16)", "Decided with Batch D defaults: assigned date = lock time; Reviewer = selected type (or first unfinished when All); blank type cells say Not started."],
   ["Vitals required-when (2026-12-16)", "Batch D: Required when on Vitals can use any pick-list on any chart tab (CAD Call Type, Chief Complaint, Primary Impression, Dispatch complaint, and the rest)."],
+  ["Depart Scene / eTimes.09 (2026-12-17)", "Editable whenever Unit Disposition is not Cancelled Prior to Arrival (4227005), including No Patient Found. Was wrongly tied to transport only; Illinois and national rules require left-scene time for any other disposition."],
   ["Clinical-only account (2026-12-16)", "Auth change. Choose a Clinical Review group with every other page blocked, or a new role below User. Needs operator OK before any access change."],
   ["EMS|MC contact (2026-12-16)", "Need a department or EMS|MC contact who can say what file they accept (NEMSIS 3.5.1 XML or another format) and whether a BAA is already in place."],
   ["QM Files tab (2026-12-14)", "Not built: EMS charts have no file attachments yet (ECG strips, face sheets). Decide whether to add chart attachments (likely a storage decision, possibly a migration) before building the Files tab."],
@@ -870,7 +871,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 17, 2026 4:35pm (America/Chicago) — Patient home County lookup enabled (no longer greyed for BAAs on staging). Batch D built; next is Batch D click test, then 13.9 (access OK) and 14.1 EMS|MC research. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 17, 2026 4:42pm (America/Chicago) — Depart Scene (eTimes.09) editable for No Patient Found and any disposition except Cancelled PTA. Batch D still awaiting click test; then 13.9 and 14.1. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
