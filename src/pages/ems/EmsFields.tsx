@@ -248,7 +248,6 @@ function AddressLookupButton({ countyKey, context }: { countyKey: string; contex
   const street = asText(payload[keys.street]).trim();
   const zip = asText(payload[keys.zip]).trim();
   const city = asText(payload[keys.city]).trim();
-  const blockedHome = Boolean(keys.patientHome);
   const ready = street.length >= 3 && (zip.length >= 5 || city.length >= 2);
   const run = async () => {
     setBusy(true);
@@ -278,12 +277,8 @@ function AddressLookupButton({ countyKey, context }: { countyKey: string; contex
         type="button"
         className="secondary-button compact-button ems-lookup-button"
         aria-label="Look up city, state and county from the street and ZIP"
-        title={
-          blockedHome
-            ? "A patient's home address is not sent to the lookup until the vendor agreements (BAAs) are signed. Use Same as Scene, or fill the fields by hand."
-            : "Fill city, state, county and country from the street and ZIP"
-        }
-        disabled={disabled || busy || blockedHome || !ready}
+        title="Fill city, state, county and country from the street and ZIP"
+        disabled={disabled || busy || !ready}
         onClick={() => void run()}
       >
         <Search size={14} aria-hidden="true" />
