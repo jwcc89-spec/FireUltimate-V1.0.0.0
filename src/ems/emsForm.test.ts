@@ -6,6 +6,7 @@ import {
   EMS_SECTIONS,
   HOME_MEDS_GROUP,
   buttonChoices,
+  fieldApplies,
   fieldKind,
   fieldOptions,
   isStateRequired,
@@ -13,6 +14,7 @@ import {
   nemsisElement,
   rowGroupFieldKeys,
   type EmsFieldDef,
+  type EmsGroup,
   type EmsRowGroup,
 } from "./emsForm";
 import { ALL_EXAM_REGIONS } from "./emsExam";
@@ -77,6 +79,25 @@ test("hospital results are never starred or listed as missing (they come back af
   assert.equal(isStateRequired("eOutcome.01"), false);
   assert.equal(isStateRequired("eOutcome.13"), false);
   assert.equal(isStateRequired("eDisposition.27"), true);
+});
+
+test("Depart Scene stays editable for No Patient Found; only Cancelled PTA greys it out", () => {
+  let timesGroup: EmsGroup | undefined;
+  let depart: EmsFieldDef | undefined;
+  for (const section of EMS_SECTIONS) {
+    for (const group of section.groups) {
+      const field = group.fields?.find((entry) => entry.key === "eTimes.09");
+      if (field) {
+        timesGroup = group;
+        depart = field;
+      }
+    }
+  }
+  assert.ok(timesGroup && depart);
+  assert.equal(fieldApplies(timesGroup, depart, { "eDisposition.27": "4227009" }), true);
+  assert.equal(fieldApplies(timesGroup, depart, { "eDisposition.27": "4227003" }), true);
+  assert.equal(fieldApplies(timesGroup, depart, { "eDisposition.27": "4227001" }), true);
+  assert.equal(fieldApplies(timesGroup, depart, { "eDisposition.27": "4227005" }), false);
 });
 
 test("lung and chest findings use the NEMSIS exam elements", () => {

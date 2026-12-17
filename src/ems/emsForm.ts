@@ -210,6 +210,8 @@ const patientContact = (payload: EmsPayload) => has(payload, "eDisposition.27", 
 const isTransferRun = (payload: EmsPayload) => ["2205005", "2205007", "2205015", "2205017", "2205019"].some((code) => has(payload, "eResponse.05", code));
 const transportedByUnit = (payload: EmsPayload) =>
   ["4230001", "4230003"].some((code) => has(payload, "eDisposition.30", code));
+/** Illinois/national: Unit Left Scene is required unless Cancelled Prior to Arrival (4227005), including No Patient Found. */
+const unitLeftSceneApplies = (payload: EmsPayload) => !has(payload, "eDisposition.27", "4227005");
 const possibleInjury = (payload: EmsPayload) => has(payload, "eSituation.02", "9922005");
 const inArrest = (payload: EmsPayload) => ["3001003", "3001005"].some((code) => has(payload, "eArrest.01", code));
 /** Endotracheal tube or supraglottic airway on the procedure list. */
@@ -693,7 +695,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eTimes.06", label: "On Scene" },
           { key: "eTimes.07", label: "At Patient" },
           { key: "eTimes.08", label: "Transfer of Care (to other EMS)" },
-          { key: "eTimes.09", label: "Depart Scene", applies: transportedByUnit },
+          { key: "eTimes.09", label: "Depart Scene", applies: unitLeftSceneApplies },
           { key: "eTimes.11", label: "At Destination", applies: transportedByUnit },
           { key: "eTimes.12", label: "Transfer of Care at Destination", applies: transportedByUnit },
           { key: "eTimes.17", label: "Arrived at Staging Area" },
