@@ -14,7 +14,8 @@ Updated: 2026-12-17 evening (America/Chicago) — Planning review closed. All wo
 - After lint/build/test (if code): pull this branch, commit + push, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. Switch back. Never force-push. No PR unless asked.
 
 ## Staging tip
-- Fetch latest after every push. Multiple worktrees push staging.
+- 2026-12-17 evening: staging was merged into this branch and staging fast-forwarded to it. Fetch latest after every push; multiple worktrees push staging.
+- `npm test`: 2 tests (`server/auth/sessions.test.mjs`, `server/fireRecovery.test.mjs`) need a local Postgres on 5432 and fail without it; the rest pass.
 
 ## Active plans / Next
 - **Agent Next:** Logistics Stage 1.1 — `docs/plans/canvases/logistics-plan.canvas.tsx` (menu group + permission keys + move Checklists; no schema, no auth).
