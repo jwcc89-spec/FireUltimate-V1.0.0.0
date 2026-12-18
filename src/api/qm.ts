@@ -66,6 +66,8 @@ export interface QmSettings {
   ratings: string[];
   /** Which Summary rows a Clinical review shows. Missing means the defaults (no lead provider). */
   clinicalSummaryFields?: QmSummaryFieldKey[];
+  /** Summary page fields per review type (lower-case type name): built-in rows and/or chart field keys. */
+  summaryFieldsByType?: Record<string, string[]>;
   groups?: { id: string; name: string }[];
 }
 
@@ -113,6 +115,8 @@ export interface QmMessage {
   authorName: string;
   text: string;
   createdAt: string;
+  /** Written by the person viewing. */
+  mine?: boolean;
 }
 
 export interface QmSummary {
@@ -141,6 +145,8 @@ export interface QmReviewDetail {
   summary: QmSummary;
   /** Present for every review; used when the type is Clinical. */
   clinicalSummaryFields?: QmSummaryFieldKey[];
+  /** Summary page fields for this review's type, in order. */
+  summaryFields?: string[];
   report: EmsReportDetail;
   feedback: QmFeedback[];
   notes: QmNote[];
@@ -183,6 +189,15 @@ export function clinicalSummaryFieldsOf(settings: Pick<QmSettings, "clinicalSumm
   const next = [...new Set(chosen.filter((key): key is QmSummaryFieldKey => allowed.has(key)))];
   return next.length ? next : [...DEFAULT_CLINICAL_SUMMARY_FIELDS];
 }
+/** Same rule as the server: the type's saved list, else Clinical's older list, else every built-in row. */
+export function summaryFieldsForType(settings: Pick<QmSettings, "clinicalSummaryFields" | "summaryFieldsByType"> | null | undefined, typeName: string): string[] {
+  const key = typeName.trim().toLowerCase();
+  const saved = settings?.summaryFieldsByType?.[key];
+  if (Array.isArray(saved)) return saved;
+  if (key === "clinical") return clinicalSummaryFieldsOf(settings);
+  return [...QM_SUMMARY_FIELD_KEYS];
+}
+
 export const getQmPeople = () => apiJson<{ userId: string; name: string }[]>("/api/ems/qm/people");
 export const getQmReviews = (filters: { mine?: boolean; typeId?: string; status?: string } = {}) => {
   const query = new URLSearchParams();

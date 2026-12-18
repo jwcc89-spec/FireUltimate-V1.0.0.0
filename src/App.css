@@ -17428,3 +17428,144 @@ body.neris-ehr-open .page-content {
     padding-left: 0.5rem;
   }
 }
+
+.qm-type-summary {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.qm-type-summary .field-hint {
+  margin: 0;
+}
+
+.qm-type-summary-more {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* QM message thread (review Messages tab and the crew's QM panel) */
+.qm-thread {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.qm-thread-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 0.9rem;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  box-shadow: inset 0 0 0 1px #e2e8f0;
+}
+
+.qm-thread-scroll ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qm-thread-scroll li {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: 80%;
+}
+
+.qm-thread-scroll li.mine {
+  justify-self: end;
+  flex-direction: row-reverse;
+}
+
+.qm-bubble {
+  padding: 0.55rem 0.8rem;
+  border-radius: 14px 14px 14px 4px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.qm-thread-scroll li.mine .qm-bubble {
+  border-radius: 14px 14px 4px 14px;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  color: #ffffff;
+}
+
+.qm-bubble-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.qm-bubble-meta small {
+  color: #94a3b8;
+}
+
+.qm-thread-scroll li.mine .qm-bubble-meta small {
+  color: #c7d2fe;
+}
+
+.qm-bubble p {
+  margin: 0.2rem 0 0;
+  white-space: pre-wrap;
+  line-height: 1.4;
+}
+
+.qm-thread-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: 1.5rem 0.5rem;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.qm-thread-empty p {
+  margin: 0;
+}
+
+.qm-thread .qm-thread-compose {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  padding: 0.4rem 0.4rem 0.4rem 0.8rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.qm-thread .qm-thread-compose:focus-within {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.qm-thread-compose textarea {
+  min-height: 2.4rem;
+  padding: 0.35rem 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  resize: none;
+}
+
+.qm-send-button {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.qm-send-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

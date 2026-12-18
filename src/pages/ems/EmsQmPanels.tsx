@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { MessageSquare, TriangleAlert } from "lucide-react";
+import { MessageSquare, Send, TriangleAlert } from "lucide-react";
 import { addChartQmMessage, getChartQm, getNeedsFix, type QmCrewView, type QmFeedback, type QmMessage } from "../../api/qm";
 import { errorText, formatTimestamp24 } from "../maintenance/maintenanceUtils";
+
+function initialsOf(name: string): string {
+  const parts = name.replace(/,/g, " ").split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] ?? "?").toUpperCase() + (parts[1]?.[0] ?? "").toUpperCase();
+}
 
 export function QmFeedbackList({ feedback, empty }: { feedback: QmFeedback[]; empty: string }) {
   if (feedback.length === 0) return <p className="field-hint">{empty}</p>;
@@ -45,20 +50,44 @@ export function QmMessageThread({ messages, onSend }: { messages: QmMessage[]; o
   };
   return (
     <div className="qm-thread">
-      {messages.length === 0 ? <p className="field-hint">No messages yet.</p> : null}
-      <ul>
-        {messages.map((message) => (
-          <li key={message.id}>
-            <strong>{message.authorName}</strong> <small>{formatTimestamp24(message.createdAt)}</small>
-            <p>{message.text}</p>
-          </li>
-        ))}
-      </ul>
+      <div className="qm-thread-scroll">
+        {messages.length === 0 ? (
+          <div className="qm-thread-empty">
+            <MessageSquare size={28} aria-hidden="true" />
+            <p>No messages yet. Start the conversation with the crew.</p>
+          </div>
+        ) : null}
+        <ul>
+          {messages.map((message) => (
+            <li key={message.id} className={message.mine ? "mine" : ""}>
+              {message.mine ? null : <span className="qm-avatar small">{initialsOf(message.authorName)}</span>}
+              <div className="qm-bubble">
+                <div className="qm-bubble-meta">
+                  <strong>{message.mine ? "You" : message.authorName}</strong>
+                  <small>{formatTimestamp24(message.createdAt)}</small>
+                </div>
+                <p>{message.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
       {onSend ? (
         <div className="qm-thread-compose">
-          <textarea rows={2} value={draft} placeholder="Write a message" onChange={(event) => setDraft(event.target.value)} />
-          <button type="button" className="primary-button compact-button" disabled={sending || !draft.trim()} onClick={() => void send()}>
-            {sending ? "Sending…" : "Send"}
+          <textarea
+            rows={2}
+            value={draft}
+            placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+          />
+          <button type="button" className="qm-send-button" aria-label="Send message" disabled={sending || !draft.trim()} onClick={() => void send()}>
+            <Send size={18} aria-hidden="true" />
           </button>
         </div>
       ) : null}
