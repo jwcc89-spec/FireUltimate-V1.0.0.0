@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ExternalLink, Minus, Plus } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ExternalLink, FileText, Info, MessageCircle, MessagesSquare, Minus, Plus, Send, StickyNote } from "lucide-react";
+import { optionLabel } from "../../ems/emsForm";
 import { emsStatusTone, getEmsSettings, type EmsAgencySettings } from "../../api/ems";
 import {
   addQmFeedback,
@@ -95,11 +96,127 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`tone tone-${qmStatusTone(status)}`}>{status}</span>;
 }
 
+interface BarOption {
+  value: string;
+  label: string;
+  tone?: string;
+}
+
+/** ESO-style filter: small caps label over the current value, opens a short menu. */
+function QmBarMenu({
+  label,
+  value,
+  options,
+  onSelect,
+  tone,
+  disabled = false,
+  dark = false,
+}: {
+  label: string;
+  value: string;
+  options: BarOption[];
+  onSelect: (value: string) => void;
+  tone?: string;
+  disabled?: boolean;
+  dark?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  const current = options.find((option) => option.value === value);
+  return (
+    <div className={`qm-bar-menu${dark ? " dark" : ""}`} ref={ref}>
+      <button type="button" className="qm-bar-trigger" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="qm-bar-label">{label}</span>
+        <span className="qm-bar-value">
+          {tone ? <span className={`qm-dot qm-dot-${tone}`} aria-hidden="true" /> : null}
+          {current?.label ?? value}
+          <ChevronDown size={16} aria-hidden="true" className={open ? "open" : ""} />
+        </span>
+      </button>
+      {open ? (
+        <ul className="qm-bar-list" role="listbox">
+          {options.map((option) => (
+            <li key={option.value}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                className={option.value === value ? "selected" : ""}
+                onClick={() => {
+                  setOpen(false);
+                  onSelect(option.value);
+                }}
+              >
+                {option.tone ? <span className={`qm-dot qm-dot-${option.tone}`} aria-hidden="true" /> : null}
+                <span>{option.label}</span>
+                {option.value === value ? <Check size={14} aria-hidden="true" /> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+const SUMMARY_CODE_KEYS: Partial<Record<QmSummaryFieldKey, string>> = {
+  gender: "ePatient.13",
+  sex: "ePatient.25",
+  dispatchComplaint: "eDispatch.01",
+  primaryImpression: "eSituation.11",
+  unitDisposition: "eDisposition.27",
+  transportDisposition: "eDisposition.30",
+};
+
+const codeLabel = (key: string, code: string) => (code ? optionLabel(key, code) || code : "");
+
 function summaryValue(summary: QmReviewDetail["summary"], key: QmSummaryFieldKey): string {
   if (key === "serviceDate") return formatDateKey(summary.serviceDate);
-  if (key === "age") return [summary.age, summary.ageUnits].filter(Boolean).join(" ");
-  if (key === "secondaryImpressions") return summary.secondaryImpressions.join(", ");
-  return summary[key] ?? "";
+  if (key === "age") return [summary.age, codeLabel("ePatient.16", summary.ageUnits)].filter(Boolean).join(" ");
+  if (key === "secondaryImpressions") return summary.secondaryImpressions.map((code) => codeLabel("eSituation.12", code)).join(", ");
+  const codeKey = SUMMARY_CODE_KEYS[key];
+  const raw = summary[key] ?? "";
+  return codeKey ? codeLabel(codeKey, raw) : raw;
+}
+
+function SummaryItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="qm-sum-item">
+      <span className="qm-sum-label">{label}</span>
+      <span className="qm-sum-value">{value || "—"}</span>
+    </div>
+  );
+}
+
+function SummarySection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="qm-sum-section">
+      <h2>
+        <span>{title}</span>
+      </h2>
+      <div className="qm-sum-grid">{children}</div>
+    </section>
+  );
+}
+
+function initialsOf(name: string): string {
+  const parts = name.replace(/,/g, " ").split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] ?? "?").toUpperCase() + (parts[1]?.[0] ?? "").toUpperCase();
 }
 
 /** Reporting > Quality Management: one row per locked chart, with a status column for each review type. */
@@ -256,47 +373,35 @@ export function QmListPage() {
         aria-label="Search reviews"
         onChange={(event) => setSearch(event.target.value)}
       />
-      <button type="button" className={`secondary-button compact-button ${mine ? "department-toggle-active" : ""}`} onClick={() => setMine(true)}>
-        My Reviews
-      </button>
-      <button type="button" className={`secondary-button compact-button ${mine ? "" : "department-toggle-active"}`} onClick={() => setMine(false)}>
-        All
-      </button>
-      <div className="qm-toolbar-select">
-        <NerisFlatSingleOptionSelect
-          inputId="qm-filter-type"
-          value={typeId}
-          options={types.map((type) => ({ value: type.id, label: type.name }))}
-          onChange={setTypeId}
-          placeholder="All types"
-          searchPlaceholder="Search types..."
-          allowClear
-          usePortal
-        />
-      </div>
-      <div className="qm-toolbar-select">
-        <NerisFlatSingleOptionSelect
-          inputId="qm-filter-status"
-          value={status}
-          options={statusOptions.map((entry) => ({ value: entry, label: entry }))}
-          onChange={setStatus}
-          placeholder="All statuses"
-          searchPlaceholder="Search statuses..."
-          allowClear
-          usePortal
-        />
-      </div>
     </>
   );
 
   return (
-    <section className="page-section">
-      <header className="page-header">
-        <div>
-          <h1 className="page-title-keep">Quality Management</h1>
-          <p>One row per locked chart. Each review type has its own status column. Not every type is required on every call.</p>
-        </div>
-      </header>
+    <section className="page-section qm-page">
+      <div className="qm-filterbar">
+        <QmBarMenu
+          label="Reviews"
+          value={mine ? "mine" : "all"}
+          options={[
+            { value: "all", label: "All Reviews" },
+            { value: "mine", label: "My Reviews" },
+          ]}
+          onSelect={(next) => setMine(next === "mine")}
+        />
+        <QmBarMenu
+          label="Type"
+          value={typeId}
+          options={[{ value: "", label: "All Types" }, ...types.map((type) => ({ value: type.id, label: `${type.name} Reviews` }))]}
+          onSelect={setTypeId}
+        />
+        <QmBarMenu
+          label="Status"
+          value={status}
+          tone={status ? qmStatusTone(status) : undefined}
+          options={[{ value: "", label: "Show All" }, ...statusOptions.map((entry) => ({ value: entry, label: entry, tone: qmStatusTone(entry) }))]}
+          onSelect={setStatus}
+        />
+      </div>
       {error ? <p className="field-error">{error}</p> : null}
       <article className="panel">
         {loading && filtered.length === 0 ? (
@@ -410,7 +515,31 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
   const mineNow = review.reviewerUserId !== "" && review.reviewerUserId === detail.viewerUserId;
   const clinical = review.reviewTypeName.trim().toLowerCase() === "clinical";
   const summaryKeys = clinical ? clinicalSummaryFieldsOf({ clinicalSummaryFields: detail.clinicalSummaryFields }) : (Object.keys(QM_SUMMARY_FIELD_LABELS) as QmSummaryFieldKey[]);
-  const summaryRows: [string, string][] = summaryKeys.map((key) => [QM_SUMMARY_FIELD_LABELS[key], summaryValue(summary, key)]);
+  const show = (key: QmSummaryFieldKey) => summaryKeys.includes(key);
+  const summaryItem = (key: QmSummaryFieldKey) =>
+    show(key) ? <SummaryItem key={key} label={QM_SUMMARY_FIELD_LABELS[key]} value={summaryValue(summary, key)} /> : null;
+  const patientParts = [
+    show("age") && summary.age ? `${summary.age} ${codeLabel("ePatient.16", summary.ageUnits).toLowerCase() || "years"} old` : "",
+    show("gender") && summary.gender ? `Gender: ${summaryValue(summary, "gender")}` : "",
+    show("sex") && summary.sex ? `Sex: ${summaryValue(summary, "sex")}` : "",
+  ].filter(Boolean);
+  const showPatient = show("age") || show("gender") || show("sex");
+  const typeLabel = `${review.reviewTypeName} Review`;
+  const reviewOptions: BarOption[] = [
+    ...detail.otherReviews.map((entry) => ({ value: entry.id, label: `${entry.reviewTypeName} — ${entry.status}`, tone: qmStatusTone(entry.status) })),
+    ...detail.addableTypes.map((type) => ({ value: `add:${type.id}`, label: `+ Add ${type.name} review` })),
+  ];
+  const onReviewMenu = (next: string) => {
+    if (next.startsWith("add:")) {
+      setBusy(true);
+      void addQmReview(report.id, next.slice(4))
+        .then((created) => navigate(`/reporting/qm/${encodeURIComponent(created.id)}`))
+        .catch((addError) => setError(errorText(addError, "Could not add the review.")))
+        .finally(() => setBusy(false));
+      return;
+    }
+    if (next && next !== review.id) navigate(`/reporting/qm/${encodeURIComponent(next)}`);
+  };
   /** Same as the Lead provider checkbox: when off, Clinical PCR also hides crew/provider names. */
   const hideCrewOnPcr = clinical && !summaryKeys.includes("leadProvider");
 
@@ -427,80 +556,49 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
     void run(() => updateQmReview(review.id, { status: next }));
   };
 
+  const tabs: { id: ReviewTab; label: string; icon: ReactNode }[] = [
+    { id: "summary", label: "Summary", icon: <Info size={18} aria-hidden="true" /> },
+    { id: "pcr", label: "PCR", icon: <FileText size={18} aria-hidden="true" /> },
+    { id: "messages", label: detail.messages.length ? `Messages (${detail.messages.length})` : "Messages", icon: <MessagesSquare size={18} aria-hidden="true" /> },
+  ];
+
   return (
     <section className="page-section qm-review">
-      <header className="page-header">
-        <div>
-          <button type="button" className="link-button" onClick={() => navigate("/reporting/qm")}>
-            <ChevronLeft size={14} aria-hidden="true" /> Quality Management
+      <div className="qm-topbar">
+        <button type="button" className="qm-topbar-back" aria-label="Back to Quality Management" onClick={() => navigate("/reporting/qm")}>
+          <ChevronLeft size={18} aria-hidden="true" />
+        </button>
+        <QmBarMenu dark label={typeLabel} value={review.id} options={reviewOptions} onSelect={onReviewMenu} disabled={busy} />
+        <div className="qm-bar-static">
+          <span className="qm-bar-label">Incident</span>
+          <span className="qm-bar-value">{summary.incidentNumber || "—"}</span>
+        </div>
+        <div className="qm-bar-static">
+          <span className="qm-bar-label">EHR</span>
+          <span className="qm-bar-value">
+            {report.reportNumber} <span className={`tone tone-${emsStatusTone(report.status)}`}>{report.status}</span>
+          </span>
+        </div>
+        <QmBarMenu
+          dark
+          label="Review Status"
+          value={review.status}
+          tone={qmStatusTone(review.status)}
+          disabled={busy}
+          options={detail.statuses.map((status) => ({
+            value: status.name,
+            label: status.needsFeedback ? `${status.name} (sends to crew)` : status.name,
+            tone: qmStatusTone(status.name),
+          }))}
+          onSelect={changeStatus}
+        />
+        <div className="qm-topbar-spacer" />
+        {!mineNow ? (
+          <button type="button" className="primary-button compact-button" disabled={busy} onClick={() => void run(() => updateQmReview(review.id, { reviewerUserId: "me" }))}>
+            Claim review
           </button>
-          <h1 className="page-title-keep">
-            Review {review.reviewNumber}: {review.reviewTypeName}
-          </h1>
-          <p>
-            EHR {report.reportNumber} · chart{" "}
-            <span className={`tone tone-${emsStatusTone(report.status)}`}>{report.status}</span>
-          </p>
-        </div>
-        <div className="header-actions qm-review-actions">
-          {detail.otherReviews.length > 1 ? (
-            <div className="qm-header-field">
-              <label htmlFor="qm-switch-review">Reviews on this chart</label>
-              <NerisFlatSingleOptionSelect
-                inputId="qm-switch-review"
-                value={review.id}
-                options={detail.otherReviews.map((entry) => ({ value: entry.id, label: `${entry.reviewTypeName} — ${entry.status}` }))}
-                onChange={(next) => {
-                  if (next && next !== review.id) navigate(`/reporting/qm/${encodeURIComponent(next)}`);
-                }}
-                searchPlaceholder="Search reviews..."
-                usePortal
-              />
-            </div>
-          ) : null}
-          {detail.addableTypes.length > 0 ? (
-            <div className="qm-header-field">
-              <label htmlFor="qm-add-review">Add review</label>
-              <NerisFlatSingleOptionSelect
-                inputId="qm-add-review"
-                value=""
-                disabled={busy}
-                options={detail.addableTypes.map((type) => ({ value: type.id, label: type.name }))}
-                onChange={(nextTypeId) => {
-                  if (!nextTypeId) return;
-                  setBusy(true);
-                  void addQmReview(report.id, nextTypeId)
-                    .then((created) => navigate(`/reporting/qm/${encodeURIComponent(created.id)}`))
-                    .catch((addError) => setError(errorText(addError, "Could not add the review.")))
-                    .finally(() => setBusy(false));
-                }}
-                placeholder="Pick a type"
-                searchPlaceholder="Search types..."
-                usePortal
-              />
-            </div>
-          ) : null}
-          <div className="qm-header-field">
-            <label htmlFor="qm-review-status">
-              Status <StatusBadge status={review.status} />
-            </label>
-            <NerisFlatSingleOptionSelect
-              inputId="qm-review-status"
-              value={review.status}
-              disabled={busy}
-              options={detail.statuses.map((status) => ({
-                value: status.name,
-                label: status.needsFeedback ? `${status.name} (sends to crew)` : status.name,
-              }))}
-              onChange={(next) => {
-                if (next) changeStatus(next);
-              }}
-              searchPlaceholder="Search statuses..."
-              usePortal
-            />
-          </div>
-        </div>
-      </header>
+        ) : null}
+      </div>
       {error ? (
         <div className="ems-ehr-alert" role="alert">
           <span>{error}</span>
@@ -511,32 +609,17 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
       ) : null}
 
       <div className="qm-review-body">
-        <div className="qm-review-main panel">
-          <nav className="qm-tabs" aria-label="Review tabs">
-            {(
-              [
-                ["summary", "Summary"],
-                ["pcr", "PCR"],
-                ["messages", `Messages (${detail.messages.length})`],
-              ] as const
-            ).map(([id, label]) => (
-              <button key={id} type="button" className={`secondary-button compact-button ${tab === id ? "department-toggle-active" : ""}`} onClick={() => setTab(id)}>
-                {label}
-              </button>
-            ))}
-          </nav>
-          {tab === "summary" ? (
-            <dl className="qm-summary">
-              {summaryRows.map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value || "—"}</dd>
-                </div>
+        <div className="qm-review-main">
+          <div className="qm-tabbar">
+            <nav aria-label="Review tabs">
+              {tabs.map((entry) => (
+                <button key={entry.id} type="button" className={tab === entry.id ? "active" : ""} onClick={() => setTab(entry.id)}>
+                  {entry.icon}
+                  <span>{entry.label}</span>
+                </button>
               ))}
-            </dl>
-          ) : null}
-          {tab === "pcr" ? (
-            <>
+            </nav>
+            {tab === "pcr" ? (
               <div className="qm-pcr-tools">
                 <button type="button" className="secondary-button compact-button" disabled={zoom <= 0} aria-label="Zoom out" onClick={() => setZoom(zoom - 1)}>
                   <Minus size={14} aria-hidden="true" />
@@ -552,9 +635,80 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
                   <Plus size={14} aria-hidden="true" />
                 </button>
                 <a className="secondary-button compact-button maintenance-icon-button" href={`/reporting/ems/${encodeURIComponent(report.id)}`} target="_blank" rel="noreferrer">
-                  <ExternalLink size={14} aria-hidden="true" /> Open chart in a new tab
+                  <ExternalLink size={14} aria-hidden="true" /> Open chart
                 </a>
               </div>
+            ) : null}
+          </div>
+          <div className="qm-review-content">
+            {tab === "summary" ? (
+              <div className="qm-summary-view">
+                <SummarySection title="Review">
+                  <div className="qm-sum-item">
+                    <span className="qm-sum-label">Reviewer</span>
+                    <span className="qm-sum-value qm-reviewer">
+                      {review.reviewerName ? <span className="qm-avatar">{initialsOf(review.reviewerName)}</span> : null}
+                      {review.reviewerName || "Unassigned"}
+                      {review.reviewerUserId && (mineNow || detail.canAssign) ? (
+                        <button type="button" className="link-button" disabled={busy} onClick={() => void run(() => updateQmReview(review.id, { reviewerUserId: "" }))}>
+                          Unassign
+                        </button>
+                      ) : null}
+                    </span>
+                    {detail.canAssign ? (
+                      <div className="qm-sum-control">
+                        <NerisFlatSingleOptionSelect
+                          inputId="qm-assign"
+                          value={review.reviewerUserId}
+                          disabled={busy}
+                          options={people.map((person) => ({ value: person.userId, label: person.name }))}
+                          onChange={(next) => void run(() => updateQmReview(review.id, { reviewerUserId: next }))}
+                          placeholder="Assign to..."
+                          searchPlaceholder="Search people..."
+                          allowClear
+                          usePortal
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="qm-sum-item">
+                    <span className="qm-sum-label">Rating</span>
+                    <div className="qm-sum-control">
+                      <NerisFlatSingleOptionSelect
+                        inputId="qm-rating"
+                        value={review.rating}
+                        disabled={busy}
+                        options={detail.ratings.map((rating) => ({ value: rating, label: rating }))}
+                        onChange={(next) => void run(() => updateQmReview(review.id, { rating: next }))}
+                        placeholder="No rating"
+                        searchPlaceholder="Search ratings..."
+                        allowClear
+                        usePortal
+                      />
+                    </div>
+                  </div>
+                </SummarySection>
+                <SummarySection title="Incident">
+                  {summaryItem("serviceDate")}
+                  {summaryItem("unit")}
+                  {summaryItem("incidentNumber")}
+                  {showPatient ? <SummaryItem label="Patient" value={patientParts.join(", ")} /> : null}
+                  {summaryItem("leadProvider")}
+                  {summaryItem("lockedBy")}
+                </SummarySection>
+                <SummarySection title="Clinical">
+                  {summaryItem("dispatchComplaint")}
+                  {summaryItem("unitDisposition")}
+                  {summaryItem("cadCallType")}
+                  {summaryItem("transportDisposition")}
+                  {summaryItem("chiefComplaint")}
+                  {summaryItem("dispositionLabel")}
+                  {summaryItem("primaryImpression")}
+                  {summaryItem("secondaryImpressions")}
+                </SummarySection>
+              </div>
+            ) : null}
+            {tab === "pcr" ? (
               <div className="qm-pcr-frame">
                 <div style={{ zoom: ZOOMS[zoom] }}>
                   <EmsPrintView
@@ -568,130 +722,96 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
                   />
                 </div>
               </div>
-            </>
-          ) : null}
-          {tab === "messages" ? (
-            <>
-              <p className="field-hint">The crew sees these messages on their chart. Internal notes (right) stay with reviewers.</p>
-              <QmMessageThread
-                messages={detail.messages}
-                onSend={async (text) => {
-                  await addQmReviewerMessage(review.id, text);
-                  await load();
-                }}
-              />
-            </>
-          ) : null}
+            ) : null}
+            {tab === "messages" ? (
+              <>
+                <p className="field-hint">The crew sees these messages on their chart. Internal notes stay with reviewers.</p>
+                <QmMessageThread
+                  messages={detail.messages}
+                  onSend={async (text) => {
+                    await addQmReviewerMessage(review.id, text);
+                    await load();
+                  }}
+                />
+              </>
+            ) : null}
+          </div>
         </div>
 
         <aside className="qm-review-side">
-          <article className="panel">
-            <h2>Reviewer</h2>
-            <p>{review.reviewerName || "Unassigned"}</p>
-            <div className="header-actions">
-              {!mineNow ? (
-                <button type="button" className="primary-button compact-button" disabled={busy} onClick={() => void run(() => updateQmReview(review.id, { reviewerUserId: "me" }))}>
-                  Claim
-                </button>
+          <article className="qm-side-card feedback">
+            <header>
+              <span className="qm-side-icon">
+                <MessageCircle size={16} aria-hidden="true" />
+              </span>
+              <h2>Feedback</h2>
+              <span className="qm-side-count">{detail.feedback.length}</span>
+            </header>
+            <QmFeedbackList feedback={detail.feedback} empty="No feedback yet. Add a shout-out or something to fix." />
+            <div className="qm-composer">
+              {detail.feedbackCategories.length ? (
+                <div className="qm-chips" role="group" aria-label="Feedback category">
+                  {detail.feedbackCategories.map((entry) => (
+                    <button key={entry} type="button" className={category === entry ? "active" : ""} onClick={() => setCategory(category === entry ? "" : entry)}>
+                      {entry}
+                    </button>
+                  ))}
+                </div>
               ) : null}
-              {review.reviewerUserId && (mineNow || detail.canAssign) ? (
-                <button type="button" className="secondary-button compact-button" disabled={busy} onClick={() => void run(() => updateQmReview(review.id, { reviewerUserId: "" }))}>
-                  Unassign
-                </button>
-              ) : null}
-            </div>
-            {detail.canAssign ? (
-              <div className="qm-header-field">
-                <label htmlFor="qm-assign">Assign to</label>
-                <NerisFlatSingleOptionSelect
-                  inputId="qm-assign"
-                  value={review.reviewerUserId}
-                  disabled={busy}
-                  options={people.map((person) => ({ value: person.userId, label: person.name }))}
-                  onChange={(next) => void run(() => updateQmReview(review.id, { reviewerUserId: next }))}
-                  placeholder="Unassigned"
-                  searchPlaceholder="Search people..."
-                  allowClear
-                  usePortal
-                />
-              </div>
-            ) : null}
-            <div className="qm-header-field">
-              <label htmlFor="qm-rating">Rating</label>
-              <NerisFlatSingleOptionSelect
-                inputId="qm-rating"
-                value={review.rating}
-                disabled={busy}
-                options={detail.ratings.map((rating) => ({ value: rating, label: rating }))}
-                onChange={(next) => void run(() => updateQmReview(review.id, { rating: next }))}
-                placeholder="No rating"
-                searchPlaceholder="Search ratings..."
-                allowClear
-                usePortal
-              />
+              <textarea rows={3} value={feedbackText} placeholder="What needs fixing or what went well?" onChange={(event) => setFeedbackText(event.target.value)} />
+              <button
+                type="button"
+                className="primary-button compact-button qm-composer-send"
+                disabled={busy || !feedbackText.trim()}
+                onClick={() =>
+                  void run(async () => {
+                    await addQmFeedback(review.id, category, feedbackText.trim());
+                    setFeedbackText("");
+                  })
+                }
+              >
+                <Send size={14} aria-hidden="true" /> Add feedback
+              </button>
+              <p className="field-hint">The crew gets it when you pick a status marked &quot;sends to crew&quot;.</p>
             </div>
           </article>
 
-          <article className="panel">
-            <h2>Feedback for the crew</h2>
-            <QmFeedbackList feedback={detail.feedback} empty="No feedback yet." />
-            <div className="qm-header-field">
-              <label htmlFor="qm-feedback-category">Category</label>
-              <NerisFlatSingleOptionSelect
-                inputId="qm-feedback-category"
-                value={category}
-                options={detail.feedbackCategories.map((entry) => ({ value: entry, label: entry }))}
-                onChange={setCategory}
-                placeholder="Pick a category"
-                searchPlaceholder="Search categories..."
-                allowClear
-                usePortal
-              />
-            </div>
-            <textarea rows={3} value={feedbackText} placeholder="What needs fixing or what went well" onChange={(event) => setFeedbackText(event.target.value)} />
-            <button
-              type="button"
-              className="secondary-button compact-button"
-              disabled={busy || !feedbackText.trim()}
-              onClick={() =>
-                void run(async () => {
-                  await addQmFeedback(review.id, category, feedbackText.trim());
-                  setFeedbackText("");
-                })
-              }
-            >
-              Add Feedback
-            </button>
-            <p className="field-hint">Feedback goes to the crew when you pick a status marked &quot;sends to crew&quot;.</p>
-          </article>
-
-          <article className="panel">
-            <h2>Internal notes</h2>
+          <article className="qm-side-card notes">
+            <header>
+              <span className="qm-side-icon">
+                <StickyNote size={16} aria-hidden="true" />
+              </span>
+              <h2>Internal notes</h2>
+              <span className="qm-side-count">{detail.notes.length}</span>
+            </header>
             {detail.notes.length === 0 ? <p className="field-hint">Reviewers only. The crew never sees notes.</p> : null}
-            <ul className="qm-feedback-list">
+            <ul className="qm-note-list">
               {detail.notes.map((note) => (
                 <li key={note.id}>
                   <p>{note.text}</p>
                   <small>
+                    <span className="qm-avatar small">{initialsOf(note.createdBy)}</span>
                     {note.createdBy} · {formatTimestamp24(note.createdAt)}
                   </small>
                 </li>
               ))}
             </ul>
-            <textarea rows={2} value={noteText} placeholder="Note for other reviewers" onChange={(event) => setNoteText(event.target.value)} />
-            <button
-              type="button"
-              className="secondary-button compact-button"
-              disabled={busy || !noteText.trim()}
-              onClick={() =>
-                void run(async () => {
-                  await addQmNote(review.id, noteText.trim());
-                  setNoteText("");
-                })
-              }
-            >
-              Add Note
-            </button>
+            <div className="qm-composer">
+              <textarea rows={2} value={noteText} placeholder="Note for other reviewers" onChange={(event) => setNoteText(event.target.value)} />
+              <button
+                type="button"
+                className="secondary-button compact-button qm-composer-send"
+                disabled={busy || !noteText.trim()}
+                onClick={() =>
+                  void run(async () => {
+                    await addQmNote(review.id, noteText.trim());
+                    setNoteText("");
+                  })
+                }
+              >
+                <Plus size={14} aria-hidden="true" /> Add note
+              </button>
+            </div>
           </article>
         </aside>
       </div>
