@@ -819,6 +819,7 @@ const stillOpen = [
   ["Vitals required-when (2026-12-16)", "Batch D: Required when on Vitals can use any pick-list on any chart tab (CAD Call Type, Chief Complaint, Primary Impression, Dispatch complaint, and the rest)."],
   ["Depart Scene / eTimes.09 (2026-12-17)", "Editable whenever Unit Disposition is not Cancelled Prior to Arrival (4227005), including No Patient Found. Was wrongly tied to transport only; Illinois and national rules require left-scene time for any other disposition."],
   ["Clinical PCR crew names (2026-12-17)", "When Lead provider is unchecked for Clinical Summary, the Clinical PCR hides crew/provider names too (not only the Summary tab). Documentation and Billing PCR stay full. Open chart in a new tab still shows names until 13.9 Clinical-only access."],
+  ["QM look (2026-12-17)", "QM list and review screens use the app's searchable dropdowns (not plain browser selects). Review status badges: yellow In Progress / Incomplete / Pending / Not started; green Done / Do Not Bill / Complete / Closed / Billed; blue Reviewed / Approved; red Info Needed. Clinical PCR with crew hidden also hides the signature page."],
   ["Batch D click test (2026-12-17)", "Operator reported Batch D staging click checks passed. Only follow-up was Clinical PCR still showing crew names with Lead provider unchecked — fixed same day."],
   ["Clinical-only account (2026-12-16)", "Auth change. Choose a Clinical Review group with every other page blocked, or a new role below User. Needs operator OK before any access change."],
   ["EMS|MC contact (2026-12-16)", "Need a department or EMS|MC contact who can say what file they accept (NEMSIS 3.5.1 XML or another format) and whether a BAA is already in place."],
@@ -873,7 +874,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 17, 2026 4:55pm (America/Chicago) — Batch D click checks passed. Clinical PCR now hides crew names when Lead provider is unchecked. Next: 13.9 (access OK) then 14.1 EMS|MC research. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 17, 2026 7:40pm (America/Chicago) — QM dropdowns restyled, review statuses color-coded, Clinical PCR hides signatures when crew is hidden. Next: 13.9 (access OK) then 14.1 EMS|MC research. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

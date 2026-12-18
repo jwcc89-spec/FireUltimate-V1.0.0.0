@@ -192,7 +192,7 @@ export function QmSettingsPanel() {
       <fieldset className="qm-type-card">
         <legend>Clinical Summary rows</legend>
         <p className="field-hint">
-          Tick what a Clinical review shows on the Summary tab. Lead provider stays off unless you turn it on — when it is off, the Clinical PCR also hides crew and provider names. Documentation and Billing keep the full list.
+          Tick what a Clinical review shows on the Summary tab. Lead provider stays off unless you turn it on — when it is off, the Clinical PCR also hides crew and provider names and the signature page. Documentation and Billing keep the full list.
         </p>
         <div className="ems-hidden-group">
           {QM_SUMMARY_FIELD_KEYS.map((key) => (

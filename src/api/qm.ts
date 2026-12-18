@@ -163,6 +163,18 @@ const reviewUrl = (id: string) => `/api/ems/qm/reviews/${encodeURIComponent(id)}
 export const getQmSettings = () => apiJson<QmSettings>("/api/ems/qm/settings");
 export const saveQmSettings = (settings: Omit<QmSettings, "groups">) => apiJson<QmSettings>("/api/ems/qm/settings", send("PUT", settings));
 
+export type QmStatusTone = "warning" | "positive" | "info" | "critical" | "neutral";
+
+/** Badge color for a review status (matches `.tone-*` classes). Unknown custom statuses stay neutral. */
+export function qmStatusTone(status: string): QmStatusTone {
+  const value = status.trim().toLowerCase();
+  if (value === "info needed") return "critical";
+  if (["reviewed", "approved"].includes(value)) return "info";
+  if (["done", "do not bill", "complete", "completed", "closed", "billed"].includes(value)) return "positive";
+  if (["in progress", "incomplete", "pending", "not started"].includes(value)) return "warning";
+  return "neutral";
+}
+
 /** Clinical Summary field list from settings, or the defaults without lead provider. */
 export function clinicalSummaryFieldsOf(settings: Pick<QmSettings, "clinicalSummaryFields"> | null | undefined): QmSummaryFieldKey[] {
   const chosen = settings?.clinicalSummaryFields;
