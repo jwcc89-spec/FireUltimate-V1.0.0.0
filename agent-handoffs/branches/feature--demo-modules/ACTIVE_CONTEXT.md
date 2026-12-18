@@ -14,10 +14,11 @@ Updated: 2026-12-17 (America/Chicago) — Groups plan closed and archived. Opera
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: Resend/Twilio vars present; `MESSAGING_MODE=log`.
 
 ## Active plan
-- None on this branch. Groups plan archived: `docs/completed/groups-permissions-messaging-plan.canvas.tsx` · [455fa742](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/455fa742-ef44-4e50-a9a9-99185c4761a6)
-- Backlog (holds old Stages 13–14, Stage 12 production migration, settings keys, other parked): `docs/plans/canvases/backlog-integration-plan.canvas.tsx` · [f0c37ac5](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/f0c37ac5-609e-4a27-af2b-c337ad901635) — tab "Parked from other plans".
+- None on this branch. Groups plan archived: `docs/completed/groups-permissions-messaging-plan.canvas.tsx`
+- Backlog (holds old Stages 13–14, Stage 12 production migration, settings keys, other parked): `docs/plans/canvases/backlog-integration-plan.canvas.tsx` — tab "Parked from other plans". Live canvas: `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/backlog-integration-plan.canvas.tsx` (worktree-3 also edits Stage 5; pull before syncing).
 
 ## Hard rules
+- Every plan update goes to BOTH the repo copy and the live canvas file under `~/.cursor/projects/<workspace>/canvases/` (operator plans from the live canvas). cursor.com canvas links cannot be written by agents.
 - 24h time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
 - No Prisma schema / migration / auth without explicit OK.
 - Stay on operator-named branch. Staging click tests on `*.staging.fireultimate.app`. Staging stays `MESSAGING_MODE=log` unless deliberately testing live.

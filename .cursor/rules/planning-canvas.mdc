@@ -15,6 +15,8 @@ Multi-step work is planned and tracked in a **Cursor canvas plan**, not in a new
 - When a step finishes, a decision is made, or a finding changes the plan, update the canvas: step status (`Done`, `Next`, `Updated`, `New`), the **Decided** and **Still open** tables, and the "Updated" line at the top.
 - Use the user's existing canvas link when it can be saved in place; never create a second copy of the same plan without telling the user.
 - After every canvas update, copy the full canvas source into the repo copy (`docs/plans/canvases/<plan-name>.canvas.tsx`) and commit it, so the repo and the canvas always match.
+- **Always update the live canvas too (operator rule, 2026-12-17).** The operator plans from the live canvas. Any plan change the operator asks for must be written to the live file at `~/.cursor/projects/<workspace>/canvases/<plan-name>.canvas.tsx` (the path linked in `docs/plans/canvases/README.md`) as well as the repo copy, in the same response. Agents cannot write cursor.com canvas links; if a plan only has a cursor.com link, create the live file in the canvases folder and point the README at it.
+- Several worktrees can edit the same plan. Before writing a live canvas, `git pull` the latest repo copy and merge in the other agents' changes; never replace the live file with an older copy.
 
 ## New plans
 - Use the same layout as `docs/plans/canvases/repair-plan.canvas.tsx`: plain-language stages and steps (what is wrong, why it matters, the fix, who, done when), Decisions, Data safety, and Parked & future tabs.
