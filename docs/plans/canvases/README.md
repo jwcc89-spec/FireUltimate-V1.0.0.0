@@ -19,6 +19,14 @@ Completed canvas plans live in [`docs/completed/`](../../completed/README.md) �
 | Dispatch audio (branch `features/worktree-3`) | Planning — updated December 17, 2026 evening (Chicago). Own Pi recorder (no TwoToneDetect/IaR code); version 1 is 30-second clips, replay, tone alerts. Next is 0.3 station hardware. | Open beside chat: [dispatch-audio-plan.canvas.tsx](/Users/jeremywichtner/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-worktree3/canvases/dispatch-audio-plan.canvas.tsx) | `dispatch-audio-plan.canvas.tsx` |
 | Shared foundations (branch `features/worktree-3`) | Planning — created December 17, 2026 evening (Chicago). File storage, superadmin console, mutual-aid department links used by the phone, Logistics, and dispatch audio plans. Next is 0.2 questions. | Open beside chat: [shared-foundations-plan.canvas.tsx](/Users/jeremywichtner/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-worktree3/canvases/shared-foundations-plan.canvas.tsx) | `shared-foundations-plan.canvas.tsx` |
 
+## Meeting notes (source input for plans)
+
+| Meeting | Status | File |
+|---------|--------|------|
+| FirstDue demo, December 17, 2026 | Part 1 recorded verbatim with screenshots; Part 2 pending; then question round, plan mapping, and prioritizing | [`docs/meetings/2026-12-17-firstdue-demo-notes.md`](../../meetings/2026-12-17-firstdue-demo-notes.md) |
+
+When a plan step comes from meeting notes, cite the file and bullet so the exact wording can be pulled later.
+
 ## Archived from this folder (December 15, 2026)
 
 | Plan | Now at |

@@ -28,5 +28,6 @@ Updated: 2026-12-17 (America/Chicago) — Groups plan closed and archived. Opera
 - Custom roles (old Stages 13–14): dropped for now (operator, 2026-12-17). Do not start unless named.
 
 ## Open decisions / Later
+- FirstDue demo notes Part 1 recorded verbatim: `docs/meetings/2026-12-17-firstdue-demo-notes.md`. Part 2 pending from operator; then question round, map items to canvases or new plans, then prioritize.
 - Production migration `20261216180000_add_maintenance_assigned_user_id`: needs written OK (backup Neon, apply, then main merge). Tracked on backlog plan.
 - Backlog: custom User Types as roles; separate `settings.<module>` keys; Twilio webhooks; SSE; attachments; push; digests; group membership audit; mixed conversations.
