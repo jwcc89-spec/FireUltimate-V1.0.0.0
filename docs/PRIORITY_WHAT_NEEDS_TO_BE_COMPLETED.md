@@ -55,11 +55,10 @@ Primary touchpoints for BI items:
 | Canvas file | Current state | Open items still to complete |
 |-------------|---------------|------------------------------|
 | `backlog-integration-plan.canvas.tsx` | Active planning-only handoff | BI-0.1 through BI-6.2 (all items listed in top-priority section above). Parked leftovers from NERIS EMS-look and KANCOMM. |
-| `groups-permissions-messaging-plan.canvas.tsx` | Active | **Next = Stage G** (production Resend + Twilio live send). Stages 0–11 Done. |
 | `nemsis-compliance-plan.canvas.tsx` | Active | Continue from the step marked Next on that canvas. |
 | `schedule-mobile-plan.canvas.tsx` | Parked (do not start until asked) | M1–M5 (all New): choose phone layout, then mobile header/day list/pickers/day-block modal sequence. |
 | `repair-plan.canvas.tsx` | Mixed historical plan (many done; remaining items still tracked). Updated 2026-12-11 with Eric Hoffmann FR answers; ESO/PSTRAX parked. | 9C (New), 10/11/13/15/17/18/20/21/23/26/27/28 (Updated), 21A (New). FR vendor wait is A3 only. |
-| Completed canvases (weekday schedule, Steps 5–6 design, KANCOMM, Kelly, NERIS EMS look, schedule visual) | Archived under `docs/completed/` | See `docs/completed/README.md`. |
+| Completed canvases (weekday schedule, Steps 5–6 design, KANCOMM, Kelly, NERIS EMS look, schedule visual, Groups/Permissions/Messaging) | Archived under `docs/completed/` | See `docs/completed/README.md`. |
 
 ---
 

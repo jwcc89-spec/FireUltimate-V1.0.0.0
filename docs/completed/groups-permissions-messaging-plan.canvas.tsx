@@ -161,22 +161,6 @@ const stages: StageDef[] = [
         who: "Agent built the code. Operator applied the staging migration December 17; agent merged to staging. Production migration waits for a later written OK.",
         agent: "Auto (Composer)",
         done: "Done December 17, 2026. Staging migration applied, merged to staging/staging-checks, kankakee click checks passed (picker stores the user id, a rename keeps the assignment and sends no new alert, only the assigned person is alerted). Production migration 20261216180000_add_maintenance_assigned_user_id still needs a written OK." },
-      { n: "13", title: "Department-defined extra roles (User Types as real roles)", status: "Next",
-        problem: "Personnel Management > User Types lets departments name types (Captain, etc.), but Access still only uses Superadmin / Admin / Subadmin / User as role minimums. Custom types are mostly labels.",
-        why: "Operator brought this back after Stage 12 (December 16). User Types live in Admin Functions > Personnel Management and should mean something in Access.",
-        fix: "Design how custom User Types become permission-bearing (or map onto Access role choices) without breaking Groups Allow/Deny or lockouts. Likely needs auth/catalog changes — explicit approval before coding. Coordinate with Stage 14 so Access dropdowns and role defaults stay consistent.",
-        files: ["Personnel User Types UI/API", "server/auth/accessCatalog.mjs + access.mjs", "Access Settings role-minimum UI", "tests for defaults + no lockout"],
-        who: "Agent after operator approves the role model; careful auth review.",
-        agent: "Claude Opus (authorization)",
-        done: "A department User Type can be used as an Access role-minimum (or equivalent) without locking out superadmins; Groups overrides still work." },
-      { n: "14", title: "Custom user types appear in Access role dropdowns", status: "New",
-        problem: "Access/Restrictions role-minimum dropdowns only list Superadmin, Admin, Subadmin, User — not department User Types from Personnel Management.",
-        why: "Pairs with Stage 13. Completes the Personnel Management → Access loop the operator wants after Stage 12.",
-        fix: "Wire Access UI (and server validation) to the same User Types list once Stage 13 defines how they bear permissions. No orphan labels in Access that the server ignores.",
-        files: ["src/access/AccessSettingsPage.tsx / AccessGrantDrawer", "accessCatalog / permissions role lists", "tests"],
-        who: "Agent after Stage 13 model is approved.",
-        agent: "Sonnet or Opus",
-        done: "Access role-minimum choices include department User Types that Stage 13 made real; saving one is enforced on the server." },
     ],
   },
 ];
@@ -281,6 +265,7 @@ const decided: string[][] = [
   ["2026-12-15", "Stage G Done", "Operator set Resend/Twilio on production (from vendor dashboards; staging had none), Neon smsFromNumber for cifpdil, MESSAGING_MODE=live, Send code text confirmed. Left live. Groups plan stages 0–11 + G all Done."],
   ["2026-12-16", "Parked cleanup", "Moved to backlog: Twilio webhooks, SSE/WebSocket, attachments, mobile push, digests, group membership audit, mixed conversations. Next = Stage 12 assignedTo."],
   ["2026-12-16", "Stages 13–14 back", "Department-defined roles (8) and Access user-type dropdowns (11) brought back onto this plan after Stage 12. Separate settings.<module> keys (10) moved to backlog."],
+  ["2026-12-17", "Plan closed", "Operator decided to keep the four built-in roles (no custom roles for now). Stages 13–14 and the Stage 12 production migration moved to the backlog plan (Parked from other plans). This plan is archived to docs/completed/."],
   ["2026-12-17", "Stage 12 Done","Operator click checks passed on kankakee. Next = Stage 13 (needs written approval of the User Types → Access role model before any code)."],
   ["2026-12-17", "Stage 12 staging", "Operator applied migration 20261216180000_add_maintenance_assigned_user_id on staging Neon; code merged to staging/staging-checks. Next = kankakee click check."],
   ["2026-12-16", "Stage 12 schema", "Operator approved nullable MaintenanceRecord.assignedUserId, keep detailsJson.assignedTo as the display name, unique-name backfill, SetNull if the person is deleted, and a picker of sign-in accounts only."],
@@ -288,13 +273,12 @@ const decided: string[][] = [
 ];
 
 const stillOpen: string[][] = [
-  ["Production migration 20261216180000_add_maintenance_assigned_user_id — needs written OK (backup Neon, apply, then main merge)", "Before next production release"],
-  ["Stage 13 role model — how User Types bear permissions vs Groups overrides (auth OK required)", "Before Stage 13 build"],
+  ["None on this plan. Stage 12 production migration (20261216180000_add_maintenance_assigned_user_id) is tracked on the backlog plan.", "Backlog plan"],
 ];
 
 function StepCard({ s }: { s: Step }) {
   return (
-    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New" || s.n === "12" || s.n === "13" || s.n === "14"}>
+    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New" || s.n === "12"}>
       <CardHeader trailing={<Pill size="sm" active={s.status === "Next" || s.status === "Done"}>{s.status ? `Stage ${s.n} · ${s.status}` : `Stage ${s.n}`}</Pill>}>{s.title}</CardHeader>
       <CardBody>
         <Stack gap={8}>
@@ -448,16 +432,17 @@ function Safety() {
 function Parked() {
   return (
     <Stack gap={12}>
-      <H2>On this plan vs backlog (December 16, 2026)</H2>
-      <Callout tone="info" title="Session close">
-        {"Stage 12 Done. Next = Stage 13 (department roles / User Types) and Stage 14 (those types in Access dropdowns). Item 10 (separate settings keys) and other former Parked items live on the backlog plan."}
+      <H2>Moved to backlog (December 17, 2026)</H2>
+      <Callout tone="info" title="Plan closed">
+        {"All stages Done. Stages 13–14 (custom roles) were dropped from this plan because the operator is keeping the four built-in roles for now. They and the Stage 12 production migration live on the backlog plan."}
       </Callout>
       <Table
         headers={["Item", "Where"]}
         rows={[
           ["Maintenance assignedTo user id", "This plan — Stage 12 Done (December 17)"],
-          ["Department-defined extra roles (User Types)", "This plan — Stage 13 Next"],
-          ["Custom user types in Access dropdowns", "This plan — Stage 14 New"],
+          ["Stage 12 production migration (needs written OK)", "Backlog — Parked from other plans"],
+          ["Department-defined extra roles (User Types) — was Stage 13", "Backlog — Parked from other plans"],
+          ["Custom user types in Access dropdowns — was Stage 14", "Backlog — Parked from other plans"],
           ["Separate settings.<module> keys", "Backlog — Parked from other plans"],
           ["Twilio webhooks; SSE/WebSocket; attachments; push; digests; group membership audit; mixed conversations", "Backlog — Parked from other plans"],
         ]}
@@ -476,11 +461,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 17, 2026 (Chicago) · Stage 12 Done; Next = Stage 13 (approve role model first); live canvas id 455fa742</Text>
+        <Text size="small" tone="tertiary">Updated December 17, 2026 (Chicago) · Plan closed and archived; all stages Done; live canvas id 455fa742</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
-      <Callout tone="warning" title="Next — Stage 13 (department User Types as roles)">
-        {"Stages 0–12 and G Done. Next: Stage 13 department User Types as roles (needs your written approval of the role model; touches auth). Then Stage 14: those types in Access dropdowns. Production still needs the Stage 12 migration after a written OK. Separate settings keys and other parked items are on the backlog plan."}
+      <Callout tone="success" title="Plan complete — archived">
+        {"Stages 0–12 and G Done. Custom roles (old Stages 13–14) dropped for now and moved to the backlog plan, along with the Stage 12 production migration (needs a written OK). This file now lives in docs/completed/."}
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
