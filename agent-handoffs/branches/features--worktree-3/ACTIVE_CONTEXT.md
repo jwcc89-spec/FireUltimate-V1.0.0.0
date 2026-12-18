@@ -4,38 +4,32 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-16 (America/Chicago) — Stage 0 plan setup done (`a86761c` on this branch; staging merge `324df07`). Next = Stage 1.1 Logistics menu group, permission keys, move Checklists.
+Updated: 2026-12-17 evening (America/Chicago) — Planning review closed. All worktree-3 canvases now list Files / Checks / Gate per step. Logistics 1.1 hold released.
 
 ---
 
 ## Current branch
-- `features/worktree-3`. Stage 0 files landed in `a86761c`. Fetch the latest branch tip at session start. This branch was cut from older staging; before Stage 1.1 code, merge latest `staging/staging-checks` into this branch so menu/permission files match staging.
+- `features/worktree-3`. Fetch the latest branch tip at session start. Before Logistics Stage 1.1 code, merge latest `staging/staging-checks` into this branch so menu/permission files match staging.
+- `npm ci` was run 2026-12-17; rerun it if `package-lock.json` changes after a staging merge.
 - After lint/build/test (if code): pull this branch, commit + push, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. Switch back. Never force-push. No PR unless asked.
 
 ## Staging tip
-- Fetch latest after every push. Stage 0 plan merge was `324df07`; handoff-tip merge followed. Multiple worktrees push staging. README conflict kept staging archive rules + Logistics row.
+- Fetch latest after every push. Multiple worktrees push staging.
 
-## Active plan / Next
-- Plan: `docs/plans/canvases/logistics-plan.canvas.tsx` (live canvas + repo copy). Cursor plan file is no longer the live plan.
-- **Next:** Stage 1.1 — Logistics menu group, permission keys (`logistics.view`, `controlled.sign`, `controlled.manage`, `supplies.manage`, `ppe.manage`), move Checklists. No schema.
+## Active plans / Next
+- **Agent Next:** Logistics Stage 1.1 — `docs/plans/canvases/logistics-plan.canvas.tsx` (menu group + permission keys + move Checklists; no schema, no auth).
+- **Operator Next:** Phone plan Stage 1.1 Apple Developer enrollment, then 1.2 Google Play, 1.6 Critical Alerts request — `mobile-response-plan.canvas.tsx`.
+- Other plans (questions only): `payroll-plan` 0.3, `analytics-plan` 0.2, `dispatch-audio-plan` 0.3, `shared-foundations-plan` 0.2.
+- Product order: NEMSIS first (product code), then phone app, Logistics, Payroll, Analytics, dispatch audio. Shared foundations stages are built just before the first plan that needs them.
 
 ## Do not re-do
-- Stage 0 handoff folder, logistics canvas, README row, and task-2 note.
+- Stage 0 handoff folder, canvases, README rows, task-2 notes, and the Dec 17 evening review pass (Files / Checks / Gate on every step).
 
 ## Hard rules
 - Operator click tests only on `https://cifpdil.staging.fireultimate.app`, not local, unless there is no other way.
-- No Prisma schema / migration / auth without explicit approval. Stage 1.2 Assets needs schema approval. Stage 1.3 PIN needs auth approval.
+- No Prisma schema / migration / auth without explicit approval.
 - Tenant isolation; 24-hour time; no secrets in `payloadJson`; demo tenant persistent.
 - End responses with **Agent used for this response:** and the **model actually used**.
 
-## Open decisions / Later
-- Narcotics count frequency, starting drug list, tag colors.
-- Default PPE inspection and cleaning intervals.
-- Photo uploads (no file storage yet).
-- Parked: barcode scanning, offline phones, linking administered events to EMS charts.
-
-## Session end checklist (agents)
-1. Update this file — keep it short; archive old detail if needed.
-2. Add one `sessions/` note.
-3. Update canvas repo copy and live Cursor canvas if status changed.
-4. Commit + push per branch rules.
+## Open decisions
+- Each canvas's Decisions tab > Still open table is the source of truth.

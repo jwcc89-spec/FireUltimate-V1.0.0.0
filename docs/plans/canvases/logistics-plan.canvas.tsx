@@ -12,9 +12,14 @@ interface Step {
   fix: string;
   who: string;
   done: string;
+  files?: string;
+  checks?: string;
+  gate?: string;
 }
 
 interface StageDef { id: string; name: string; summary: string; steps: Step[] }
+
+const VERIFY = "cd /Users/jeremywichtner/CursorProjects/FireUltimate-worktree3 && npm run lint && npm run build && npm test";
 
 const stages: StageDef[] = [
   {
@@ -37,20 +42,29 @@ const stages: StageDef[] = [
         problem: "Readiness work is split across Apparatus, File Center, and unused placeholders. There is no Logistics group and no controlled-substance sign permission.",
         why: "Crews need one place for Checks, Controlled Substances, Assets, Supplies, PPE, Journal, and Checklists. Permission keys must exist before later screens can hide or allow those pages.",
         fix: "Add a top-level Logistics menu group in src/appData.ts with Checks, Controlled Substances, Assets, Supplies, PPE, Journal, and Checklists (moved from File Center). Add logistics.view, controlled.sign, controlled.manage, supplies.manage, and ppe.manage, plus server permission mapping. Apparatus > Inspections stays where it is. No schema. No auth change.",
-        who: "Agent; operator click-checks on cifpdil staging after merge.",
-        done: "The Logistics group appears with those items, Checklists opens from Logistics, File Center no longer holds Checklists, and each new key is mapped on the server. Lint, build, and module tests pass." },
+        who: "Agent (hold released December 17, 2026 evening); operator click-checks on cifpdil staging after merge.",
+        done: "The Logistics group appears with those items, Checklists opens from Logistics, File Center no longer holds Checklists, and each new key is mapped on the server. Lint, build, and module tests pass.",
+        files: "First: merge the latest origin/staging/staging-checks into features/worktree-3 so menu and permission files match staging. Then src/appData.ts (MAIN_MENUS: new Logistics group; move the Checklists submenu out of File Center), server/auth/accessCatalog.mjs (ACCESS_KEYS: logistics.view, controlled.sign, controlled.manage, supplies.manage, ppe.manage), server/auth/permissions.mjs (permissionForRequest mapping), scripts/check-access-keys.mjs (runs in npm test). Placeholder items (Checks, Controlled Substances, Assets, Supplies, PPE, Journal) use isBuilt false.",
+        checks: `${VERIFY}. Operator on https://cifpdil.staging.fireultimate.app after merge to staging/staging-checks: 1) Sign in as an admin. 2) The left menu shows Logistics with seven items. 3) Logistics > Checklists opens the same checklists as before. 4) File Center no longer lists Checklists. 5) Admin Functions > Manage Groups shows the five new permission keys when editing a group's access.`,
+        gate: "None. No schema, no auth." },
       { n: "1.2", title: "Asset model, migrate Kits, Assets UI (schema approval)", status: "New",
         problem: "Kits exist, but there is no Asset record for things with contents to check, such as Drug Box 1, a jump bag, or an RIT pack.",
         why: "Controlled lots live only in drug-box assets. Inspections and supplies also need a tenant-scoped asset that is assigned to an apparatus or a station.",
         fix: "Add an Asset model: name, type, serial, assigned apparatus or station, status, details. Every row has tenantId. Move existing Kit rows into Asset without losing any. Build Logistics > Assets list and editor. Apparatus and stations stay name references from DepartmentDetails.payloadJson, the same way Equipment.locationRef already works. Needs schema approval before any migration.",
         who: "Operator approves the schema; agent builds; operator applies the migration on staging after a backup.",
-        done: "Every former Kit is an Asset with the same contents, the Assets screen lists and edits them, and a second tenant cannot see the first tenant's assets." },
+        done: "Every former Kit is an Asset with the same contents, the Assets screen lists and edits them, and a second tenant cannot see the first tenant's assets.",
+        files: "prisma/schema.prisma (Asset, after approval), new migration that copies Kit rows, Kit API routes, new src/pages/logistics/AssetsPage.tsx.",
+        checks: `${VERIFY}. Before migrating: count Kit rows per tenant; after: Asset counts match. Neon backup branch backup-YYYY-MM-DD-logistics-assets first.`,
+        gate: "Schema approval." },
       { n: "1.3", title: "Member PIN: hashed, lockout, self-set, admin reset (auth approval)", status: "New",
         problem: "No PIN is stored or checked today. File Center checklists ask for a PIN, but the server only checks that the box is not empty. Apparatus inspections record only a typed name.",
         why: "Controlled Substances needs two people to sign with a secret each person sets. A typed name is not a signature.",
         fix: "Each member sets a 4 to 6 digit PIN from their own profile. Store only a hash. Lock after repeated wrong tries. Admins can reset a PIN and never see it. Add a server verify-PIN check used only for signing. The PIN never goes into payloadJson or the browser. The same check replaces the File Center checklist PIN box. This is an auth change and needs approval first. Do not put personnel fields on a new table without asking; person fields stay in Personnel Management.",
         who: "Operator approves the auth change; agent builds.",
-        done: "A member can set and use a PIN, an admin can reset it, wrong tries lock, the raw PIN is never stored, and the File Center checklist PIN is actually verified." },
+        done: "A member can set and use a PIN, an admin can reset it, wrong tries lock, the raw PIN is never stored, and the File Center checklist PIN is actually verified.",
+        files: "prisma/schema.prisma (PIN hash and lockout fields, after approval), new server/auth/pin.mjs (hash with a slow hash such as scrypt or bcrypt), checklist submit route, profile page.",
+        checks: `${VERIFY}. Add node --test: wrong PIN x5 locks; correct PIN verifies; hash never equals the PIN. Payroll 2.1 may reuse this PIN for the time clock.`,
+        gate: "Auth approval and schema approval." },
     ],
   },
   {
@@ -170,14 +184,27 @@ const decided = [
   ["Before 2026-12-16", "Phones", "Web first. Crew screens (Checks, running an inspection, narcotics count) must work on a phone.", "2.2, 3, 6.2"],
   ["2026-12-16", "Planning", "Stage 0 created the features--worktree-3 handoff and this canvas. After Stage 0, the live plan is this canvas plus docs/plans/canvases/logistics-plan.canvas.tsx.", "0"],
   ["2026-12-16", "Tests", "Operator click tests stay on https://cifpdil.staging.fireultimate.app. Tenant isolation. 24-hour time. No secrets in payloadJson. Demo tenant stays.", "All"],
+  ["2026-12-16", "Hold", "Stage 1.1 waited until the other planning questions were written down. Released 2026-12-17 evening. Product order after NEMSIS: phone app, then Logistics, then payroll, Analytics, dispatch audio.", "1.1"],
+  ["2026-12-16", "Phone tracking", "Later phone work includes Logistics tracking: narcotics, PPE, supplies, and apparatus inspections. That lives on the phone response plan Stage 5.1, after the response screen works.", "Phone 5.1"],
+  ["2026-12-16 evening", "Who reported an X", "Firefighter / Driver on the inspection is enough for now. A separate reporter name on each X item is not required.", "3"],
+  ["2026-12-16 evening", "PM schedules", "PM due dates belong on the calendar, not on the phone for now.", "Later"],
+  ["2026-12-17", "Call-type vitals", "Conditional vital rules are department-specific and admin-only for now. That work stays on the NEMSIS plan.", "Later"],
+  ["2026-12-17 afternoon", "PM on calendar", "When someone schedules a PM such as an oil change for A1, it appears on the calendar so the shift commander can see it and not put a crew on that unit, and so volunteers do not take that apparatus out.", "Later"],
+  ["2026-12-17 evening", "Hold released", "Planning review closed. Stage 1.1 is Next (no schema, no auth). Merge latest staging/staging-checks into this branch first.", "1.1"],
+  ["2026-12-17 evening", "Photos", "Photo uploads use the Shared foundations Stage 1 file store when it exists.", "6.1, 3"],
 ];
 
 const stillOpen = [
   ["Narcotics count", "How often is the count required (each shift or daily, per box)? What is the starting drug list (Fentanyl, Ketamine, Morphine, Versed)? What are the tag color choices?"],
   ["PPE intervals", "What are the default PPE inspection and cleaning intervals?"],
-  ["Photos", "Photo uploads for journal and inspections wait: the app has no file storage yet."],
+  ["Photos", "Photo uploads for journal and inspections wait for Shared foundations Stage 1 (file storage)."],
   ["Schema / auth", "Stage 1.2 Assets, Stage 1.3 PIN, Stage 2.1 narcotics models, and later new tables each need explicit approval before build."],
 ];
+
+function Line({ label, value }: { label: string; value?: string }) {
+  if (!value) return null;
+  return <Text size="small" tone="secondary"><Text as="span" weight="semibold">{label}: </Text>{value}</Text>;
+}
 
 function StepCard({ s }: { s: Step }) {
   return (
@@ -189,6 +216,9 @@ function StepCard({ s }: { s: Step }) {
           <Text size="small"><Text as="span" weight="semibold">Why it matters: </Text>{s.why}</Text>
           <Text size="small"><Text as="span" weight="semibold">The fix: </Text>{s.fix}</Text>
           <Divider />
+          <Line label="Files to touch" value={s.files} />
+          <Line label="Checks" value={s.checks} />
+          <Line label="Gate" value={s.gate} />
           <Row gap={16} wrap>
             <Text size="small" tone="secondary"><Text as="span" weight="semibold">Who: </Text>{s.who}</Text>
             <Text size="small" tone="secondary"><Text as="span" weight="semibold">Done when: </Text>{s.done}</Text>
@@ -202,8 +232,8 @@ function StepCard({ s }: { s: Step }) {
 function StartHere() {
   return (
     <Stack gap={14}>
-      <Callout tone="info" title="Next: Stage 1.1">
-        Add the Logistics menu group and permission keys, and move Checklists into Logistics. No schema. No auth. Wait for go before edits.
+      <Callout tone="info" title="Next: Stage 1.1 (hold released December 17 evening)">
+        Merge the latest staging/staging-checks into features/worktree-3, then add the Logistics menu group and permission keys and move Checklists. No schema and no auth.
       </Callout>
       <Callout tone="warning" title="Hard rules">
         Click tests only on cifpdil staging. Tenant isolation on every read and write. 24-hour time. No secrets in payloadJson. Demo tenant stays. No schema, migration, or auth without approval. Narcotics records are never hard-deleted. Migrations only add tables or columns.
@@ -325,8 +355,8 @@ function Parked() {
           ["Barcode scanning", "Not in version 1."],
           ["Working offline on phones", "Needs a phone app and local storage design."],
           ["Link administered events to EMS charts", "Version 1 records the event; chart linking is later."],
-          ["Photo uploads on journal and inspections", "No file storage yet."],
-          ["Installable phone app (PWA)", "Not in version 1. Crew screens still must work in a narrow browser."],
+          ["Photo uploads on journal and inspections", "Waits for Shared foundations Stage 1 (file storage)."],
+          ["Phone app", "Owned by the phone response plan (Capacitor store app). Logistics crew screens still must work in a narrow browser. Later phone tracking is Stage 5.1 of that plan."],
         ]}
         striped
       />
@@ -352,11 +382,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 16, 2026 (Chicago) · Branch features/worktree-3 · Stage 0 done · Next is Stage 1.1 Logistics menu, permission keys, move Checklists</Text>
+        <Text size="small" tone="tertiary">Updated December 17, 2026 evening (Chicago) · Branch features/worktree-3 · Stage 0 done · Next is Stage 1.1</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
-      <Callout tone="success" title="Stage 0 is done (December 16, 2026)">
-        Handoff folder, this canvas, the repo copy, the canvas README row, and the task-2 note are in place. No app code. Next is Stage 1.1 after the operator says go.
+      <Callout tone="success" title="Stage 0 is done; Stage 1.1 is Next">
+        Planning review closed December 17 evening and the hold is released. Stage 1.1 is menu and permission keys only: no schema, no auth. Merge latest staging/staging-checks first.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
