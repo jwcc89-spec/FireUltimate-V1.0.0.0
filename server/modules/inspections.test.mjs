@@ -474,9 +474,9 @@ test("Repair Needed and Repair Made file work orders with who, when and the insp
     assert.equal(fixed.status, 201);
     assert.equal(fixed.json.data.results["engine-1"].recordId, leakId);
     const made = (await call("GET", `/api/maintenance/records/${fixed.json.data.results["engine-2"].recordId}`)).json.data;
-    assert.equal(made.status, "Completed");
+    assert.equal(made.status, "Draft");
     assert.equal(made.performedByName, "Alice Adams");
-    assert.equal(made.completedDate, "2026-12-17");
+    assert.equal(made.completedDate, "");
     assert.deepEqual(made.laborHours, [
       {
         personName: "Alice Adams",
@@ -486,8 +486,9 @@ test("Repair Needed and Repair Made file work orders with who, when and the insp
         note: `Repair made during inspection ${fixed.json.data.submissionNumber}`,
       },
     ]);
-    assert.deepEqual(made.completedReadings, { mileage: 50100, engineHours: 4005, pumpHours: 901 });
+    assert.equal(made.completedReadings, null);
     assert.match(made.description, /Repair made: Topped off with 1 gal/);
+    assert.match(made.comments[0].body, /Saved as Draft until a cost, a part and an attachment are added/);
     const coolantId = first.json.data.results["engine-2"].recordId;
     const coolant = (await call("GET", `/api/maintenance/records/${coolantId}`)).json.data;
     assert.equal(coolant.status, "Open");
@@ -524,6 +525,96 @@ test("records keep opening readings and add completion readings that can't go be
     assert.deepEqual(done.json.data.completedReadings, { mileage: 50020, engineHours: 4002, pumpHours: 900 });
     const reopened = await call("PATCH", `/api/maintenance/records/${id}`, { user: "chief", role: "admin", body: { status: "In Progress" } });
     assert.equal(reopened.json.data.completedReadings, null);
+  } finally {
+    await close();
+  }
+});
+
+test("Repair Made stays Draft until a cost, a part and an attachment are on the record", async () => {
+  const { call, close } = await startServer();
+  try {
+    const part = await call("POST", "/api/maintenance/parts", {
+      role: "admin",
+      body: { partNumber: "CL-1", description: "Coolant", unitCost: 12, reorderLevel: 1 },
+    });
+    const partId = part.json.data.id;
+    await call("POST", `/api/maintenance/parts/${partId}/stock`, { role: "admin", body: { kind: "received", quantity: 4 } });
+    const attachment = { name: "receipt.txt", type: "text/plain", size: 4, dataUrl: "data:text/plain;base64,b2s=" };
+    const base = {
+      subjectRef: "E1",
+      completedOn: "2026-12-17",
+      completedByName: "Alice Adams",
+      details: READINGS,
+    };
+
+    const drafted = await call("POST", "/api/inspections", {
+      body: {
+        ...base,
+        results: {
+          "engine-2": {
+            result: "O",
+            workOrder: { problem: "Coolant low", repair: "Topped off", performedBy: "Alice Adams", laborHours: 0.5, laborType: "On Shift" },
+          },
+        },
+      },
+    });
+    assert.equal(drafted.status, 201);
+    const draftId = drafted.json.data.results["engine-2"].recordId;
+    const draft = (await call("GET", `/api/maintenance/records/${draftId}`)).json.data;
+    assert.equal(draft.status, "Draft");
+    const blocked = await call("PATCH", `/api/maintenance/records/${draftId}`, {
+      user: "chief",
+      role: "admin",
+      body: { status: "Completed", performedByName: "Alice Adams", readings: READINGS.readings },
+    });
+    assert.equal(blocked.status, 400);
+    assert.match(blocked.json.message, /cost, a part and an attachment/);
+
+    const finished = await call("PATCH", `/api/maintenance/records/${draftId}`, {
+      user: "chief",
+      role: "admin",
+      body: {
+        status: "Completed",
+        performedByName: "Alice Adams",
+        readings: READINGS.readings,
+        costs: [{ description: "Coolant", amount: 12, vendorId: "" }],
+        parts: [{ partId, quantity: 1 }],
+        attachments: [attachment],
+      },
+    });
+    assert.equal(finished.status, 200);
+    assert.equal(finished.json.data.status, "Completed");
+    assert.equal(finished.json.data.costs.length, 1);
+    assert.equal(finished.json.data.parts.length, 1);
+    assert.equal(finished.json.data.attachments.length, 1);
+
+    const completeOnSubmit = await call("POST", "/api/inspections", {
+      body: {
+        ...base,
+        details: { ...READINGS, readings: { mileage: 50100, engineHours: 4005, pumpHours: 901 } },
+        results: {
+          "engine-2": {
+            result: "O",
+            workOrder: {
+              problem: "Coolant low",
+              repair: "Topped off",
+              performedBy: "Alice Adams",
+              laborHours: 0.5,
+              costs: [{ description: "Coolant", amount: 12 }],
+              parts: [{ partId, quantity: 1 }],
+              attachments: [attachment],
+            },
+          },
+        },
+      },
+    });
+    assert.equal(completeOnSubmit.status, 201);
+    const made = (await call("GET", `/api/maintenance/records/${completeOnSubmit.json.data.results["engine-2"].recordId}`)).json.data;
+    assert.equal(made.status, "Completed");
+    assert.equal(made.costs[0].description, "Coolant");
+    assert.equal(made.parts[0].partId, partId);
+    assert.equal(made.attachments[0].name, "receipt.txt");
+    assert.deepEqual((await call("GET", `/api/maintenance/records/${made.id}`, { tenant: "tenantB" })).status, 404);
   } finally {
     await close();
   }

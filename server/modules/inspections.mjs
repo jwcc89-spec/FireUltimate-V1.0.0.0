@@ -7,7 +7,16 @@ import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_INSPECTION_SECTIONS, DEFAULT_INSPECTION_TEMPLATE_NAME } from "./inspectionDefaults.mjs";
 import { notifyInspectionSubmitted } from "../notifications/moduleAlerts.mjs";
 import { registerInventoryRoutes, unitInventorySections } from "./apparatusInventory.mjs";
-import { LABOR_TYPES, apparatusStatusFor, createInspectionWorkOrder, noteRepairOnOpenRecord, readingsOf } from "./maintenance.mjs";
+import {
+  LABOR_TYPES,
+  apparatusStatusFor,
+  cleanAttachments,
+  cleanCosts,
+  createInspectionWorkOrder,
+  noteRepairOnOpenRecord,
+  readingsOf,
+} from "./maintenance.mjs";
+import { cleanPartsUsed } from "./parts.mjs";
 import {
   actorOf,
   detailsOf,
@@ -24,7 +33,7 @@ import {
 /** OK, X = Repair Needed, O = Repair Made, NA = Not Applicable. */
 const RESULTS = ["OK", "X", "O", "NA"];
 const PRIORITIES = ["Low", "Medium", "High", "Urgent"];
-const OPEN_RECORD_STATUSES = ["Open", "Assigned", "In Progress", "Parts Ordered"];
+const OPEN_RECORD_STATUSES = ["Draft", "Open", "Assigned", "In Progress", "Parts Ordered"];
 /** Equipment List items kept on the inspected unit are added as rows to this section. */
 const EQUIPMENT_SECTION_ID = "special";
 const EQUIPMENT_ITEM_PREFIX = "equipment-";
@@ -164,6 +173,9 @@ function cleanWorkOrder(result, raw) {
       performedBy: text(source.performedBy, 200),
       laborHours: Number.isFinite(hours) && hours > 0 && hours <= 1000 ? Math.round(hours * 100) / 100 : null,
       laborType: oneOf(source.laborType, LABOR_TYPES, "On Shift"),
+      costs: cleanCosts(source.costs) ?? [],
+      parts: cleanPartsUsed(source.parts) ?? [],
+      attachments: cleanAttachments(source.attachments, [], ""),
     };
   }
   return null;

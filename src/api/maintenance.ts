@@ -2,7 +2,7 @@
 
 export type MaintenanceAssetKind = "apparatus" | "equipment";
 
-export const OPEN_MAINTENANCE_STATUSES = ["Scheduled", "Open", "Assigned", "In Progress", "Parts Ordered"] as const;
+export const OPEN_MAINTENANCE_STATUSES = ["Draft", "Scheduled", "Open", "Assigned", "In Progress", "Parts Ordered"] as const;
 export const MAINTENANCE_LABOR_TYPES = ["On Shift", "Overtime", "Comp Time"] as const;
 
 /** One labor line on a record. Read by the cost and down time report, and later by payroll. */

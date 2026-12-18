@@ -150,6 +150,7 @@ function LaborPanel({
     hours: lines.filter((line) => line.laborType === type).reduce((sum, line) => sum + (Number(line.hours) || 0), 0),
   }));
   const personOptions = (current: string) => toOptions(Array.from(new Set([...personnel, ...(current ? [current] : [])])));
+  const laborTypeOptions = toOptions(MAINTENANCE_LABOR_TYPES);
   return (
     <article className="panel">
       <div className="panel-header">
@@ -158,81 +159,66 @@ function LaborPanel({
       </div>
       <p className="field-hint">{totals.map((entry) => `${entry.type} ${formatHours(entry.hours)}`).join(" · ")}</p>
       {lines.length === 0 ? <p className="field-hint">No labor logged on this ticket yet.</p> : null}
-      {lines.length > 0 ? (
-        <div className="maintenance-labor-table">
-          <div className="maintenance-labor-row maintenance-labor-head" aria-hidden="true">
-            <span>Date Worked</span>
-            <span>Person</span>
-            <span>Hours</span>
-            <span>Pay Type</span>
-            <span>Note</span>
-            <span />
-          </div>
-          {lines.map((line, index) => (
-            <div key={index} className="maintenance-labor-row">
-              <input
-                type="date"
-                aria-label="Date worked"
-                value={line.workDate}
-                disabled={disabled}
-                onChange={(event) => setLine(index, { workDate: event.target.value })}
-              />
-              <NerisFlatSingleOptionSelect
-                inputId={`maintenance-labor-person-${index}`}
-                usePortal
-                value={line.personName}
-                options={personOptions(line.personName)}
-                placeholder="Select personnel..."
-                allowClear
-                disabled={disabled}
-                onChange={(value) => setLine(index, { personName: value })}
-              />
-              <input
-                type="number"
-                min={0}
-                step={0.25}
-                placeholder="Hours"
-                aria-label="Hours"
-                value={line.hours || ""}
-                disabled={disabled}
-                onChange={(event) => setLine(index, { hours: Number(event.target.value) || 0 })}
-              />
-              <select
-                aria-label="Pay type"
-                value={line.laborType}
-                disabled={disabled}
-                onChange={(event) => setLine(index, { laborType: event.target.value })}
+      <div className="maintenance-cost-list">
+        {lines.map((line, index) => (
+          <div key={index} className="maintenance-cost-row maintenance-labor-row">
+            <input
+              type="date"
+              aria-label="Date worked"
+              value={line.workDate}
+              disabled={disabled}
+              onChange={(event) => setLine(index, { workDate: event.target.value })}
+            />
+            <NerisFlatSingleOptionSelect
+              inputId={`maintenance-labor-person-${index}`}
+              usePortal
+              value={line.personName}
+              options={personOptions(line.personName)}
+              placeholder="Select personnel..."
+              allowClear
+              disabled={disabled}
+              onChange={(value) => setLine(index, { personName: value })}
+            />
+            <input
+              type="number"
+              min={0}
+              step={0.25}
+              placeholder="Hours"
+              aria-label="Hours"
+              value={line.hours || ""}
+              disabled={disabled}
+              onChange={(event) => setLine(index, { hours: Number(event.target.value) || 0 })}
+            />
+            <NerisFlatSingleOptionSelect
+              inputId={`maintenance-labor-type-${index}`}
+              usePortal
+              value={line.laborType || "On Shift"}
+              options={laborTypeOptions}
+              placeholder="Pay type"
+              disabled={disabled}
+              onChange={(value) => setLine(index, { laborType: value || "On Shift" })}
+            />
+            <input
+              type="text"
+              aria-label="Note"
+              placeholder="Note (optional)"
+              value={line.note}
+              disabled={disabled}
+              onChange={(event) => setLine(index, { note: event.target.value })}
+            />
+            {!disabled ? (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Remove labor line"
+                onClick={() => onChange(lines.filter((_, lineIndex) => lineIndex !== index))}
               >
-                {MAINTENANCE_LABOR_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                aria-label="Note"
-                placeholder="Note (optional)"
-                value={line.note}
-                disabled={disabled}
-                onChange={(event) => setLine(index, { note: event.target.value })}
-              />
-              {!disabled ? (
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label="Remove labor line"
-                  onClick={() => onChange(lines.filter((_, lineIndex) => lineIndex !== index))}
-                >
-                  <Trash2 size={15} />
-                </button>
-              ) : (
-                <span />
-              )}
-            </div>
-          ))}
-        </div>
-      ) : null}
+                <Trash2 size={15} />
+              </button>
+            ) : null}
+          </div>
+        ))}
+      </div>
       {!disabled ? (
         <div>
           <button
@@ -833,6 +819,12 @@ export function MaintenanceRecordForm({
                     />
                     Work Complete
                   </label>
+                ) : null}
+                {opening?.source?.kind === "inspection" && opening.source.result === "O" && form.status !== "Completed" ? (
+                  <p className="field-hint">
+                    This Repair Made record stays Draft until it has a cost, a part and an attachment. Add them on the Costs,
+                    Parts and Attachments tabs, then check Work Complete.
+                  </p>
                 ) : null}
                 {form.status === "Completed" ? (
                   <div className="maintenance-completion-section">

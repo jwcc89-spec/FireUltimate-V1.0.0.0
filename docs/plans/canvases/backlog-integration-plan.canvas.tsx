@@ -382,10 +382,10 @@ const stages: StageDef[] = [
         why:
           "Crews need each unit's compartments, subheaders and items on its inspection, and a fix made on the spot must be documented.",
         fix:
-          "New ApparatusInventory table (migration 20261218030000, additive). Apparatus > Equipment List > Compartment Inventory tab: compartments > subheaders > items with quantity, reorder, copy from another unit (maintenance.manage to save). Each item joins that unit's inspection under its subheader. Every row is now an OK check box plus a Repair Needed / Repair Made / N/A dropdown. Repair Made opens a short work order the crew must fully complete (problem, repair, performed by, labor hours) before the inspection can be submitted; it files a Completed record and notes any still-open record for that item.",
+          "New ApparatusInventory table (migration 20261218030000, additive). Apparatus > Equipment List > Compartment Inventory tab: compartments > subheaders > items with quantity, reorder, copy from another unit (maintenance.manage to save). Each item joins that unit's inspection under its subheader. Every row is now an OK check box plus a Repair Needed / Repair Made / N/A dropdown. Repair Made opens a work order the crew must fill in (problem, repair, performed by, labor hours) before the inspection can be submitted. Costs, parts and an attachment can be added there and are not required to submit the inspection. Without all three, the record is saved as Draft. With all three, it is Completed. A Draft Repair Made record cannot be completed until those three are on it.",
         who: "Agent (done). Operator: apply migration on staging, then click-check.",
         done:
-          "Admins configure compartment inventories, crews check them on the inspection, and Repair Made files a completed work order.",
+          "Admins configure compartment inventories, crews check them on the inspection, and Repair Made files a work order that stays Draft until costs, parts and an attachment are added.",
       },
       {
         n: "5.2",
@@ -418,13 +418,13 @@ const stages: StageDef[] = [
       {
         n: "5.4",
         title: "Dedicated Labor tab on work orders",
-        status: "Done",
+        status: "Updated",
         problem:
-          "Labor hours were only editable inside the Completion section, with no date worked or note.",
+          "The first Labor tab used a tight table that did not match Costs and Parts.",
         why:
-          "Hours by pay type feed the Cost and Down Time report now and payroll later, so they need to be logged any time and dated.",
+          "Hours by pay type feed the Cost and Down Time report now and payroll later, so the tab has to be as easy to use as Costs and Parts.",
         fix:
-          "Work-order tabs are Details, Costs, Parts, Labor, Attachments. Labor lines: Date Worked, Person, Hours, Pay Type (On Shift, Overtime, Comp Time), Note, with totals by pay type. Stored in detailsJson.laborHours (no schema change); older lines show a blank date. Repair Made on an inspection adds a dated labor line with the crew's chosen pay type. Same tab on Equipment Maintenance (shared form).",
+          "Labor uses the same panel, row list, dropdowns and Add button as Costs and Parts. Each line is Date Worked, Person, Hours, Pay Type (On Shift, Overtime, Comp Time) and Note, with a total and a total for each pay type. Stored in detailsJson.laborHours. Repair Made still adds a dated labor line.",
         who: "Agent (done). Payroll link waits for the payroll plan.",
         done:
           "Anyone who can edit the ticket logs dated labor by pay type on the Labor tab, and the Cost and Down Time report still totals it.",
@@ -533,7 +533,11 @@ const decided = [
   ],
   [
     "Inspection result control (Dec 17)",
-    "OK check box plus a dropdown: Repair Needed (short work order for maintenance), Repair Made (crew fully documents the fix before submit), N/A. Stored values stay OK / X / O / NA.",
+    "OK check box plus a dropdown: Repair Needed (short work order for maintenance), Repair Made (crew documents the fix before submit), N/A. Stored values stay OK / X / O / NA.",
+  ],
+  [
+    "Repair Made completion (Dec 18)",
+    "Costs, parts and an attachment are optional on the truck inspection. A Repair Made record is Completed only when it has at least one cost, one part and one attachment. Otherwise it is saved as Draft, and Work Complete stays blocked until those three are added.",
   ],
   [
     "Labor tracking (Dec 17)",
@@ -541,7 +545,7 @@ const decided = [
   ],
   [
     "When work orders are filed (Dec 17)",
-    "On inspection submit, so every record carries the inspection's final readings and number. Repair Made records are created Completed by the server for the crew (maintenance.submit), without giving crews close rights.",
+    "On inspection submit, so every record carries the inspection's final readings and number. Repair Made is Completed by the server only when the inspection included a cost, a part and an attachment. Otherwise it is Draft. Crews still cannot close records themselves.",
   ],
 ];
 
@@ -764,7 +768,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 17, 2026 (late) - Stage 5 (5.1–5.4, incl. Labor tab) built on features/worktree-3 (needs staging migration 20261218030000 + click-check); parked leftovers from NERIS EMS-look, KANCOMM, and the closed Groups plan
+          Updated Dec 18, 2026 - Stage 5 click-check: Labor tab matched to Costs and Parts; Repair Made stays Draft until a cost, a part and an attachment are added. Staging migration 20261218030000 still needed before compartment checks.
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>

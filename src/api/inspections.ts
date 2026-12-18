@@ -54,6 +54,10 @@ export interface RepairMadeOrder {
   laborHours: number | null;
   /** On Shift, Overtime or Comp Time. */
   laborType: string;
+  /** Optional on the inspection. Without a cost, a part and an attachment the work order stays Draft. */
+  costs?: { description: string; amount: number; vendorId: string }[];
+  parts?: { partId: string; quantity: number }[];
+  attachments?: { name: string; type: string; size: number; dataUrl: string }[];
 }
 
 export interface InspectionItemResult {

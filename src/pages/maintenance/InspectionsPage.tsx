@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, ClipboardCheck, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, ClipboardCheck, Plus, Trash2 } from "lucide-react";
 import {
   INSPECTION_ISSUE_RESULTS,
   INSPECTION_RESULTS,
@@ -29,17 +29,23 @@ import {
   getApparatusStatus,
   getMaintenanceRecords,
   getMaintenanceTypes,
+  getParts,
   getPmSchedules,
+  getVendors,
+  type MaintenanceAttachment,
+  type MaintenanceCostLine,
   type MaintenanceReadings,
   type MaintenanceRecordSummary,
   type MaintenanceType,
+  type Part,
   type PmSchedule,
+  type Vendor,
 } from "../../api/maintenance";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { fullNameForUsername, useModuleLookups } from "../../moduleLookups";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { useMyPermissions } from "../../useMyPermissions";
-import { errorText, formatDateKey, formatReading, isOilChangeType, toOptions, todayKey } from "./maintenanceUtils";
+import { errorText, formatDateKey, formatMoney, formatReading, isOilChangeType, partLabel, readFileAsDataUrl, toOptions, todayKey } from "./maintenanceUtils";
 import { AccessGate } from "../../access/AccessGate";
 
 const READING_KEYS: Array<[keyof InspectionDetails["readings"], string]> = [
@@ -441,9 +447,12 @@ function workOrderComplete(entry: InspectionItemResult | undefined): boolean {
   return true;
 }
 
+const MAX_ATTACHMENT_BYTES = 1_500_000;
+
 /**
- * Short work order for one inspection item. Repair Needed asks only what maintenance needs to start;
- * Repair Made asks the crew to document the fix in full. Who, when and the readings are stamped on submit.
+ * Short work order for one inspection item. Repair Needed asks only what maintenance needs to start.
+ * Repair Made asks the crew to document the fix. Costs, parts and attachments are optional here; without
+ * all three the filed work order stays Draft. Who, when and the readings are stamped on submit.
  */
 function InspectionWorkOrderDialog({
   prompt,
@@ -451,6 +460,8 @@ function InspectionWorkOrderDialog({
   unitName,
   personnelOptions,
   defaultPerformer,
+  parts,
+  vendors,
   onSave,
   onCancel,
 }: {
@@ -459,6 +470,8 @@ function InspectionWorkOrderDialog({
   unitName: string;
   personnelOptions: { value: string; label: string }[];
   defaultPerformer: string;
+  parts: Part[];
+  vendors: Vendor[];
   onSave: (order: RepairNeededOrder | RepairMadeOrder) => void;
   onCancel: () => void;
 }) {
@@ -471,7 +484,33 @@ function InspectionWorkOrderDialog({
       ? { ...initial, laborType: initial.laborType || "On Shift" }
       : { problem: "", repair: "", performedBy: defaultPerformer, laborHours: null, laborType: "On Shift" },
   );
+  const [costs, setCosts] = useState<MaintenanceCostLine[]>(() =>
+    isRepairMadeOrder(initial) ? (initial.costs ?? []).map((cost) => ({ ...cost, vendorId: cost.vendorId ?? "" })) : [],
+  );
+  const [partLines, setPartLines] = useState<{ partId: string; quantity: number }[]>(() =>
+    isRepairMadeOrder(initial) ? (initial.parts ?? []).map((line) => ({ partId: line.partId, quantity: line.quantity || 1 })) : [],
+  );
+  const [attachments, setAttachments] = useState<MaintenanceAttachment[]>(() =>
+    isRepairMadeOrder(initial) ? (initial.attachments ?? []) : [],
+  );
   const [error, setError] = useState("");
+  const vendorOptions = vendors.map((vendor) => ({ value: vendor.id, label: vendor.name }));
+  const laborTypeOptions = toOptions(MAINTENANCE_LABOR_TYPES);
+  const costTotal = costs.reduce((sum, cost) => sum + (Number(cost.amount) || 0), 0);
+
+  const addFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    const added: MaintenanceAttachment[] = [];
+    for (const file of files) {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        setError(`${file.name} is larger than 1.5 MB. Larger files will work once file storage is added.`);
+        continue;
+      }
+      added.push({ name: file.name, type: file.type, size: file.size, dataUrl: await readFileAsDataUrl(file) });
+    }
+    if (added.length > 0) setAttachments((previous) => [...previous, ...added]);
+  };
 
   const save = () => {
     if (repairMade) {
@@ -482,7 +521,14 @@ function InspectionWorkOrderDialog({
         !((made.laborHours ?? 0) > 0) && "Labor Hours",
       ].filter(Boolean);
       if (missing.length > 0) return setError(`Fill in: ${missing.join(", ")}.`);
-      onSave({ ...made, problem: made.problem.trim(), repair: made.repair.trim() });
+      onSave({
+        ...made,
+        problem: made.problem.trim(),
+        repair: made.repair.trim(),
+        costs: costs.map((cost) => ({ description: cost.description, amount: Number(cost.amount) || 0, vendorId: cost.vendorId })),
+        parts: partLines.filter((line) => line.partId).map((line) => ({ partId: line.partId, quantity: Math.max(1, Math.round(line.quantity) || 1) })),
+        attachments,
+      });
       return;
     }
     if (!needed.description.trim()) return setError("Describe what needs to be repaired.");
@@ -542,13 +588,14 @@ function InspectionWorkOrderDialog({
             </label>
             <label>
               Pay Type
-              <select value={made.laborType} onChange={(event) => setMade({ ...made, laborType: event.target.value })}>
-                {MAINTENANCE_LABOR_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
+              <NerisFlatSingleOptionSelect
+                inputId="inspection-repair-pay-type"
+                usePortal
+                value={made.laborType || "On Shift"}
+                options={laborTypeOptions}
+                placeholder="Pay type"
+                onChange={(value) => setMade({ ...made, laborType: value || "On Shift" })}
+              />
             </label>
           </div>
         ) : (
@@ -582,9 +629,155 @@ function InspectionWorkOrderDialog({
             </label>
           </div>
         )}
+        {repairMade ? (
+          <div className="inspection-repair-support">
+            <article className="panel">
+              <div className="panel-header">
+                <h3>Costs</h3>
+                <strong>Total {formatMoney(costTotal)}</strong>
+              </div>
+              {costs.length === 0 ? <p className="field-hint">No cost lines yet.</p> : null}
+              <div className="maintenance-cost-list">
+                {costs.map((cost, index) => (
+                  <div key={index} className="maintenance-cost-row">
+                    <input
+                      type="text"
+                      placeholder="Description (parts, labor...)"
+                      value={cost.description}
+                      onChange={(event) =>
+                        setCosts(costs.map((entry, entryIndex) => (entryIndex === index ? { ...entry, description: event.target.value } : entry)))
+                      }
+                    />
+                    <NerisFlatSingleOptionSelect
+                      inputId={`inspection-repair-cost-vendor-${index}`}
+                      usePortal
+                      value={cost.vendorId}
+                      options={vendorOptions}
+                      placeholder="Vendor (optional)"
+                      searchPlaceholder="Search vendors..."
+                      allowClear
+                      onChange={(value) =>
+                        setCosts(costs.map((entry, entryIndex) => (entryIndex === index ? { ...entry, vendorId: value } : entry)))
+                      }
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      placeholder="0.00"
+                      value={Number.isFinite(cost.amount) ? String(cost.amount) : ""}
+                      onChange={(event) =>
+                        setCosts(costs.map((entry, entryIndex) => (entryIndex === index ? { ...entry, amount: Number(event.target.value) } : entry)))
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label="Remove cost line"
+                      onClick={() => setCosts(costs.filter((_, entryIndex) => entryIndex !== index))}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="secondary-button compact-button maintenance-icon-button"
+                onClick={() => setCosts([...costs, { description: "", amount: 0, vendorId: "" }])}
+              >
+                <Plus size={14} aria-hidden="true" /> Add Cost Line
+              </button>
+            </article>
+            <article className="panel">
+              <div className="panel-header">
+                <h3>Parts Used</h3>
+              </div>
+              {partLines.length === 0 ? <p className="field-hint">No parts on this ticket yet.</p> : null}
+              <div className="maintenance-cost-list">
+                {partLines.map((line, index) => {
+                  const part = parts.find((entry) => entry.id === line.partId);
+                  const options = parts.map((entry) => ({ value: entry.id, label: `${partLabel(entry)} (${entry.onHand} on hand)` }));
+                  return (
+                    <div key={`${line.partId}-${index}`} className="maintenance-cost-row maintenance-part-row">
+                      <NerisFlatSingleOptionSelect
+                        inputId={`inspection-repair-part-${index}`}
+                        usePortal
+                        value={line.partId}
+                        options={options}
+                        placeholder="Search part number or description..."
+                        searchPlaceholder="Search parts..."
+                        onChange={(value) =>
+                          setPartLines(partLines.map((entry, entryIndex) => (entryIndex === index ? { ...entry, partId: value } : entry)))
+                        }
+                      />
+                      <label className="maintenance-inline-field">
+                        Qty
+                        <input
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={line.quantity || ""}
+                          onChange={(event) =>
+                            setPartLines(
+                              partLines.map((entry, entryIndex) =>
+                                entryIndex === index ? { ...entry, quantity: Math.max(0, Math.round(Number(event.target.value) || 0)) } : entry,
+                              ),
+                            )
+                          }
+                        />
+                      </label>
+                      <span className="field-hint">{part ? `${formatMoney(part.unitCost * line.quantity)} · ${part.onHand} on hand` : ""}</span>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label="Remove part"
+                        onClick={() => setPartLines(partLines.filter((_, entryIndex) => entryIndex !== index))}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className="secondary-button compact-button maintenance-icon-button"
+                onClick={() => setPartLines([...partLines, { partId: "", quantity: 1 }])}
+              >
+                Add Part Used
+              </button>
+            </article>
+            <article className="panel">
+              <h3>Attachments</h3>
+              {attachments.length === 0 ? <p className="field-hint">No attachments yet.</p> : null}
+              <ul className="list-card">
+                {attachments.map((attachment, index) => (
+                  <li key={`${attachment.name}-${index}`}>
+                    <div>
+                      <span>{attachment.name}</span>
+                      <p>{Math.max(1, Math.round(attachment.size / 1024))} KB</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="secondary-button compact-button"
+                      onClick={() => setAttachments(attachments.filter((_, entryIndex) => entryIndex !== index))}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <label className="maintenance-textarea-label">
+                Add files (up to 1.5 MB each for now)
+                <input type="file" multiple onChange={(event) => void addFiles(event)} />
+              </label>
+            </article>
+          </div>
+        ) : null}
         <p className="field-hint">
           {repairMade
-            ? "Filed as a completed work order when the inspection is submitted, with your name, the time and this inspection's readings."
+            ? "Costs, parts and an attachment are optional on the inspection. Without all three, the work order is saved as Draft when the inspection is submitted. Your name, the time and this inspection's readings are stamped either way."
             : "Sent to maintenance when the inspection is submitted, with your name, the time and this inspection's readings."}
         </p>
         {error ? <p className="field-error">{error}</p> : null}
@@ -640,8 +833,26 @@ function InspectionForm({
   const [inventoryForUnit, setInventoryForUnit] = useState<{ unit: string; sections: InspectionSection[] } | null>(null);
   const compartmentSections = inventoryForUnit && inventoryForUnit.unit === subjectRef ? inventoryForUnit.sections : [];
   const [workOrderFor, setWorkOrderFor] = useState<WorkOrderPrompt | null>(null);
+  const [parts, setParts] = useState<Part[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([getParts(), getVendors()])
+      .then(([nextParts, nextVendors]) => {
+        if (!active) return;
+        setParts(nextParts);
+        setVendors(nextVendors);
+      })
+      .catch(() => {
+        if (active) setError("Could not load parts and vendors for Repair Made.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1129,6 +1340,8 @@ function InspectionForm({
           unitName={unitLabel(subjectRef)}
           personnelOptions={personnelOptions}
           defaultPerformer={completedByName}
+          parts={parts}
+          vendors={vendors}
           onSave={saveWorkOrder}
           onCancel={cancelWorkOrder}
         />

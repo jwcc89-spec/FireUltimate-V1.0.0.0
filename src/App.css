@@ -8482,7 +8482,15 @@ button.personnel-schedule-open-token-claim {
 
 .inspection-work-order {
   width: min(40rem, 94vw);
+  max-height: 90vh;
+  overflow: auto;
   justify-items: stretch;
+}
+
+.inspection-repair-support {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
 }
 
 .inspection-work-order-wide {
@@ -15404,32 +15412,13 @@ body.neris-ehr-open .page-content {
   box-shadow: 0 0 0 1px #f59e0b;
 }
 
-.maintenance-labor-table {
-  display: grid;
-  gap: 0.45rem;
-  margin-bottom: 0.75rem;
+.maintenance-cost-row.maintenance-labor-row {
+  grid-template-columns: 140px minmax(0, 1.3fr) 80px minmax(120px, 0.9fr) minmax(0, 1.2fr) auto;
 }
 
-.maintenance-labor-row {
-  display: grid;
-  grid-template-columns: 150px minmax(160px, 1.2fr) 90px 130px minmax(140px, 1fr) 32px;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.maintenance-labor-head {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #64748b;
-}
-
-@media (max-width: 760px) {
-  .maintenance-labor-row {
-    grid-template-columns: minmax(0, 1fr) 90px;
-  }
-
-  .maintenance-labor-head {
-    display: none;
+@media (max-width: 900px) {
+  .maintenance-cost-row.maintenance-labor-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

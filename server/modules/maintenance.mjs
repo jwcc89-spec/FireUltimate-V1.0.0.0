@@ -24,7 +24,7 @@ import {
 } from "./moduleHelpers.mjs";
 import { cleanPartsUsed, loadRecordParts, replaceRecordParts } from "./parts.mjs";
 
-export const OPEN_STATUSES = ["Scheduled", "Open", "Assigned", "In Progress", "Parts Ordered"];
+export const OPEN_STATUSES = ["Draft", "Scheduled", "Open", "Assigned", "In Progress", "Parts Ordered"];
 const CLOSED_STATUSES = ["Completed", "Cancelled"];
 const RECORD_STATUSES = [...OPEN_STATUSES, ...CLOSED_STATUSES];
 const PRIORITIES = ["Low", "Medium", "High", "Urgent"];
@@ -185,6 +185,15 @@ function scheduledDueDateError(status, dueDate) {
   return null;
 }
 
+/** Repair Made stays Draft until the record has a cost line, a part and an attachment. */
+export function repairMadeSupportError(costs, parts, attachments) {
+  const hasCost = Array.isArray(costs) && costs.some((cost) => text(cost?.description, 300) || Number(cost?.amount) > 0);
+  const hasPart = Array.isArray(parts) && parts.some((part) => text(part?.partId, 60));
+  const hasAttachment = Array.isArray(attachments) && attachments.length > 0;
+  if (hasCost && hasPart && hasAttachment) return null;
+  return "Add a cost, a part and an attachment before completing this Repair Made record.";
+}
+
 function missingReadingsError(assetKind, readings) {
   if (assetKind !== "apparatus") return null;
   if (readings.mileage === null || readings.engineHours === null) {
@@ -216,7 +225,7 @@ function cleanAssets(raw, assetKind) {
   return assets;
 }
 
-function cleanAttachments(raw, previous, actor) {
+export function cleanAttachments(raw, previous, actor) {
   if (!Array.isArray(raw)) return previous;
   const previousById = new Map(previous.map((item) => [item.id, item]));
   const attachments = [];
@@ -250,7 +259,7 @@ function cleanAttachments(raw, previous, actor) {
   return attachments;
 }
 
-function cleanCosts(raw) {
+export function cleanCosts(raw) {
   if (!Array.isArray(raw)) return null;
   return raw.slice(0, 100).map((entry) => {
     const amount = Number(entry?.amount);
@@ -549,9 +558,10 @@ function formatReadingsLine(readings) {
 }
 
 /**
- * Work order raised from an apparatus inspection. Repair Needed opens a record for maintenance to work;
- * Repair Made files a Completed record documenting the crew's fix. Both stamp who opened it, when, and the
- * inspection's readings, and start the comment trail with where the record came from.
+ * Work order raised from an apparatus inspection. Repair Needed opens a record for maintenance to work.
+ * Repair Made records the crew's fix. Costs, parts and an attachment are optional on the inspection; without
+ * all three the record stays Draft. Both stamp who opened it, when, and the inspection's readings, and start
+ * the comment trail with where the record came from.
  */
 export async function createInspectionWorkOrder(prisma, request, input) {
   const tenantId = request.tenant?.id;
@@ -562,6 +572,11 @@ export async function createInspectionWorkOrder(prisma, request, input) {
   const readings = input.assetKind === "apparatus" ? cleanReadings(input.readings) : { mileage: null, engineHours: null, pumpHours: null };
   const assets = [{ kind: input.assetKind, ref: input.asset.ref, label: input.asset.label || input.asset.ref }];
   const workOrder = input.workOrder;
+  const costs = repairMade ? cleanCosts(workOrder.costs) ?? [] : [];
+  const partsUsed = repairMade ? cleanPartsUsed(workOrder.parts) ?? [] : [];
+  const attachments = repairMade ? cleanAttachments(workOrder.attachments, [], actor) : [];
+  for (const cost of costs) await assertBelongsToTenant(prisma, "vendor", cost.vendorId, tenantId, "The cost vendor");
+  const repairComplete = repairMade && !repairMadeSupportError(costs, partsUsed, attachments);
   const description = repairMade
     ? `${input.itemLabel}: ${workOrder.problem}\nRepair made: ${workOrder.repair}`
     : `${input.itemLabel}: ${workOrder.description}`;
@@ -572,7 +587,7 @@ export async function createInspectionWorkOrder(prisma, request, input) {
     openedAt: now.toISOString(),
     openedByName: actorName,
     openReadings: input.assetKind === "apparatus" ? readings : null,
-    completedReadings: repairMade && input.assetKind === "apparatus" ? readings : null,
+    completedReadings: repairComplete && input.assetKind === "apparatus" ? readings : null,
     source: {
       kind: "inspection",
       result: input.result,
@@ -584,7 +599,7 @@ export async function createInspectionWorkOrder(prisma, request, input) {
     pmPerformed: [],
     oilChange: cleanOilChange({}),
     outOfServiceAt: !repairMade && workOrder.outOfService ? now.toISOString() : "",
-    completedAt: repairMade ? now.toISOString() : "",
+    completedAt: repairComplete ? now.toISOString() : "",
     location: "",
     locationDetails: "",
     laborHours: repairMade
@@ -598,31 +613,40 @@ export async function createInspectionWorkOrder(prisma, request, input) {
           },
         ])
       : [],
-    attachments: [],
+    attachments,
   };
   let created = null;
   for (let attempt = 0; attempt < 3 && !created; attempt += 1) {
     const recordNumber = await nextRecordNumber(prisma, tenantId);
     try {
-      created = await prisma.maintenanceRecord.create({
-        data: {
-          tenantId,
-          recordNumber,
-          assetKind: input.assetKind,
-          assetRef: input.asset.ref,
-          typeId: input.typeId || null,
-          description: text(description, 4000),
-          status: repairMade ? "Completed" : "Open",
-          priority: repairMade ? "Medium" : oneOf(workOrder.priority, PRIORITIES, "Medium"),
-          completedDate: repairMade ? input.completedOn : null,
-          performedByKind: "personnel",
-          performedByName: repairMade ? workOrder.performedBy : "",
-          outOfService: !repairMade && workOrder.outOfService === true,
-          detailsJson: details,
-          createdBy: actor,
-          updatedBy: actor,
-        },
-        include: RECORD_INCLUDE,
+      created = await prisma.$transaction(async (tx) => {
+        const row = await tx.maintenanceRecord.create({
+          data: {
+            tenantId,
+            recordNumber,
+            assetKind: input.assetKind,
+            assetRef: input.asset.ref,
+            typeId: input.typeId || null,
+            description: text(description, 4000),
+            status: repairMade ? (repairComplete ? "Completed" : "Draft") : "Open",
+            priority: repairMade ? "Medium" : oneOf(workOrder.priority, PRIORITIES, "Medium"),
+            completedDate: repairComplete ? input.completedOn : null,
+            performedByKind: "personnel",
+            performedByName: repairMade ? workOrder.performedBy : "",
+            outOfService: !repairMade && workOrder.outOfService === true,
+            detailsJson: details,
+            createdBy: actor,
+            updatedBy: actor,
+            costs: {
+              create: costs.map((cost) => ({ ...cost, tenantId, createdBy: actor, updatedBy: actor })),
+            },
+          },
+          include: RECORD_INCLUDE,
+        });
+        if (partsUsed.length > 0) {
+          await replaceRecordParts(tx, { tenantId, recordId: row.id, actor, partsUsed });
+        }
+        return row;
       });
     } catch (error) {
       if (!isUniqueViolation(error) || attempt === 2) throw error;
@@ -631,7 +655,7 @@ export async function createInspectionWorkOrder(prisma, request, input) {
   const unitText = input.unitLabel ? ` of ${input.unitLabel}` : "";
   const opening = input.assetKind === "apparatus" ? ` Readings at opening: ${formatReadingsLine(readings)}.` : "";
   const body = repairMade
-    ? `Repair made during inspection ${input.submissionNumber}${unitText} (${input.itemLabel}), documented by ${actorName}. Performed by ${workOrder.performedBy}, ${workOrder.laborHours} labor hours.${opening}`
+    ? `Repair made during inspection ${input.submissionNumber}${unitText} (${input.itemLabel}), documented by ${actorName}. Performed by ${workOrder.performedBy}, ${workOrder.laborHours} labor hours.${opening}${repairComplete ? "" : " Saved as Draft until a cost, a part and an attachment are added."}`
     : `Opened from inspection ${input.submissionNumber}${unitText} (${input.itemLabel}) by ${actorName}.${opening}`;
   await prisma.comment.create({
     data: {
@@ -962,6 +986,18 @@ function registerRecordRoutes(app, prisma) {
       const costs = cleanCosts(body.costs);
       if (costs) {
         for (const cost of costs) await assertBelongsToTenant(prisma, "vendor", cost.vendorId, tenantId, "The cost vendor");
+      }
+      if (completingNow && previousDetails.source?.kind === "inspection" && previousDetails.source?.result === "O") {
+        const supportCosts =
+          costs ??
+          (await prisma.maintenanceCost.findMany({
+            where: { tenantId, recordId: existing.id, deletedAt: null },
+            select: { description: true, amount: true },
+          }));
+        const supportParts = partsUsed ?? (await loadRecordParts(prisma, tenantId, existing.id));
+        const supportAttachments = Array.isArray(nextDetails.attachments) ? nextDetails.attachments : [];
+        const supportError = repairMadeSupportError(supportCosts, supportParts, supportAttachments);
+        if (supportError) throw new PublicError(supportError);
       }
       const now = new Date();
       const updated = await prisma.$transaction(async (tx) => {

@@ -1,7 +1,7 @@
 /** Works out which maintenance alerts a save should send. Called after the save committed; never throws. */
 import { notifyEvent } from "./dispatch.mjs";
 
-const OPEN = ["Scheduled", "Open", "Assigned", "In Progress", "Parts Ordered"];
+const OPEN = ["Draft", "Scheduled", "Open", "Assigned", "In Progress", "Parts Ordered"];
 
 function detailsOf(row) {
   const raw = row?.detailsJson;
