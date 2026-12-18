@@ -6,34 +6,50 @@ import {
   QM_SUMMARY_FIELD_KEYS,
   QM_SUMMARY_FIELD_LABELS,
   saveQmSettings,
+  summaryFieldsForType,
   type QmReviewType,
   type QmSettings,
   type QmSummaryFieldKey,
 } from "../../api/qm";
+import { QM_CHART_FIELD_BY_KEY, QM_CHART_FIELDS } from "../../ems/qmSummaryFields";
+import { NerisFlatMultiOptionSelect } from "../../NerisFlatSelects";
 import { errorText } from "../maintenance/maintenanceUtils";
+
+/** A review type plus the Summary page fields chosen for it (saved in the QM lists by type name). */
+type EditableType = QmReviewType & { summaryFields: string[] };
+
+const BUILT_IN = new Set<string>(QM_SUMMARY_FIELD_KEYS);
+const CHART_FIELD_OPTIONS = QM_CHART_FIELDS.map((entry) => ({ value: entry.key, label: `${entry.section} › ${entry.label}` }));
 
 const linesOf = (value: string) => [...new Set(value.split("\n").map((line) => line.trim()).filter(Boolean))];
 
-function newType(sortOrder: number): QmReviewType {
-  return { id: "", name: "", statuses: [{ name: "Review Complete", needsFeedback: false }], autoCreateOnLock: false, reviewerGroupIds: [], sortOrder, enabled: true };
+function newType(sortOrder: number): EditableType {
+  return {
+    id: "",
+    name: "",
+    statuses: [{ name: "Review Complete", needsFeedback: false }],
+    autoCreateOnLock: false,
+    reviewerGroupIds: [],
+    sortOrder,
+    enabled: true,
+    summaryFields: [...QM_SUMMARY_FIELD_KEYS],
+  };
 }
 
 /** EMS Settings > Quality Management: review types, their statuses, who reviews them, and the feedback / rating lists. Saves on its own. */
 export function QmSettingsPanel() {
-  const [settings, setSettings] = useState<QmSettings | null>(null);
+  const [settings, setSettings] = useState<(Omit<QmSettings, "reviewTypes"> & { reviewTypes: EditableType[] }) | null>(null);
   const [categories, setCategories] = useState("");
   const [ratings, setRatings] = useState("");
-  const [clinicalFields, setClinicalFields] = useState<QmSummaryFieldKey[]>([]);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const take = (next: QmSettings) => {
-    setSettings(next);
+    setSettings({ ...next, reviewTypes: next.reviewTypes.map((type) => ({ ...type, summaryFields: summaryFieldsForType(next, type.name) })) });
     setCategories(next.feedbackCategories.join("\n"));
     setRatings(next.ratings.join("\n"));
-    setClinicalFields(clinicalSummaryFieldsOf(next));
     setDirty(false);
   };
 
@@ -46,18 +62,22 @@ export function QmSettingsPanel() {
   if (!settings) return error ? <p className="field-error">{error}</p> : <p className="field-hint">Loading…</p>;
 
   const groups = settings.groups ?? [];
-  const setTypes = (reviewTypes: QmReviewType[]) => {
+  const setTypes = (reviewTypes: EditableType[]) => {
     setSettings({ ...settings, reviewTypes });
     setDirty(true);
     setMessage("");
   };
-  const setType = (index: number, changes: Partial<QmReviewType>) =>
+  const setType = (index: number, changes: Partial<EditableType>) =>
     setTypes(settings.reviewTypes.map((type, at) => (at === index ? { ...type, ...changes } : type)));
 
-  const toggleClinicalField = (key: QmSummaryFieldKey, on: boolean) => {
-    setClinicalFields((current) => (on ? [...current.filter((entry) => entry !== key), key] : current.filter((entry) => entry !== key)));
-    setDirty(true);
-    setMessage("");
+  const toggleBuiltIn = (index: number, key: QmSummaryFieldKey) => {
+    const current = settings.reviewTypes[index].summaryFields;
+    setType(index, { summaryFields: current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key] });
+  };
+  const setChartFields = (index: number, joined: string) => {
+    const picked = joined.split(",").map((entry) => entry.trim()).filter((entry) => QM_CHART_FIELD_BY_KEY.has(entry));
+    const builtIns = settings.reviewTypes[index].summaryFields.filter((entry) => BUILT_IN.has(entry));
+    setType(index, { summaryFields: [...builtIns, ...picked] });
   };
 
   const save = async () => {
@@ -68,7 +88,10 @@ export function QmSettingsPanel() {
         reviewTypes: settings.reviewTypes.map((type, index) => ({ ...type, sortOrder: index })),
         feedbackCategories: linesOf(categories),
         ratings: linesOf(ratings),
-        clinicalSummaryFields: clinicalFields.length ? clinicalFields : clinicalSummaryFieldsOf(null),
+        clinicalSummaryFields: clinicalSummaryFieldsOf(settings),
+        summaryFieldsByType: Object.fromEntries(
+          settings.reviewTypes.filter((type) => type.name.trim()).map((type) => [type.name.trim().toLowerCase(), type.summaryFields]),
+        ),
       });
       take({ ...next, groups });
       setMessage("Saved.");
@@ -155,6 +178,38 @@ export function QmSettingsPanel() {
               <Plus size={14} aria-hidden="true" /> Add status
             </button>
           </div>
+          <div className="qm-type-summary">
+            <span className="ems-edit-label">Summary page fields</span>
+            <p className="field-hint">
+              Tap what reviewers see on this type&apos;s Summary tab. Turning off <strong>Lead provider</strong> also hides crew names and signatures on
+              this type&apos;s PCR. The patient&apos;s name is never shown on the Summary.
+            </p>
+            <div className="qm-chips">
+              {QM_SUMMARY_FIELD_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={type.summaryFields.includes(key) ? "active" : ""}
+                  aria-pressed={type.summaryFields.includes(key)}
+                  onClick={() => toggleBuiltIn(index, key)}
+                >
+                  {QM_SUMMARY_FIELD_LABELS[key]}
+                </button>
+              ))}
+            </div>
+            <label className="qm-type-summary-more" htmlFor={`qm-summary-more-${index}`}>
+              More fields from the chart
+            </label>
+            <NerisFlatMultiOptionSelect
+              inputId={`qm-summary-more-${index}`}
+              value={type.summaryFields.filter((entry) => !BUILT_IN.has(entry)).join(",")}
+              options={CHART_FIELD_OPTIONS}
+              onChange={(joined) => setChartFields(index, joined)}
+              placeholder="Add any field from the chart"
+              searchPlaceholder="Search chart fields..."
+              usePortal
+            />
+          </div>
           <div className="qm-type-groups">
             <span className="ems-edit-label">Reviewed by (leave all unchecked for everyone with EMS Quality Management)</span>
             {groups.length === 0 ? <p className="field-hint">No groups yet. Add them under Admin &gt; Groups.</p> : null}
@@ -189,20 +244,6 @@ export function QmSettingsPanel() {
           <textarea rows={6} value={ratings} onChange={(event) => (setRatings(event.target.value), setDirty(true), setMessage(""))} />
         </label>
       </div>
-      <fieldset className="qm-type-card">
-        <legend>Clinical Summary rows</legend>
-        <p className="field-hint">
-          Tick what a Clinical review shows on the Summary tab. Lead provider stays off unless you turn it on — when it is off, the Clinical PCR also hides crew and provider names and the signature page. Documentation and Billing keep the full list.
-        </p>
-        <div className="ems-hidden-group">
-          {QM_SUMMARY_FIELD_KEYS.map((key) => (
-            <label key={key} className="ems-edit-check">
-              <input type="checkbox" checked={clinicalFields.includes(key)} onChange={(event) => toggleClinicalField(key, event.target.checked)} />
-              {QM_SUMMARY_FIELD_LABELS[key]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
       {error ? <p className="field-error">{error}</p> : null}
       <div className="header-actions">
         {message ? <span className="field-hint">{message}</span> : null}

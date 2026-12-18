@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, ChevronDown, ChevronLeft, ExternalLink, FileText, Info, MessageCircle, MessagesSquare, Minus, Plus, Send, StickyNote } from "lucide-react";
+import { displayValue } from "../../ems/emsClinical";
 import { optionLabel } from "../../ems/emsForm";
+import { QM_CHART_FIELD_BY_KEY } from "../../ems/qmSummaryFields";
 import { emsStatusTone, getEmsSettings, type EmsAgencySettings } from "../../api/ems";
 import {
   addQmFeedback,
@@ -183,12 +185,21 @@ const SUMMARY_CODE_KEYS: Partial<Record<QmSummaryFieldKey, string>> = {
   transportDisposition: "eDisposition.30",
 };
 
-const codeLabel = (key: string, code: string) => (code ? optionLabel(key, code) || code : "");
+/** Wording for a code, using the chart field's own pick list first (ICD-10 impressions live there), then the NEMSIS dictionary. */
+function codeLabel(key: string, code: string): string {
+  if (!code) return "";
+  const chart = QM_CHART_FIELD_BY_KEY.get(key);
+  if (chart) {
+    const text = displayValue(chart.field, code);
+    if (text && text !== code) return text;
+  }
+  return optionLabel(key, code) || code;
+}
 
 function summaryValue(summary: QmReviewDetail["summary"], key: QmSummaryFieldKey): string {
   if (key === "serviceDate") return formatDateKey(summary.serviceDate);
   if (key === "age") return [summary.age, codeLabel("ePatient.16", summary.ageUnits)].filter(Boolean).join(" ");
-  if (key === "secondaryImpressions") return summary.secondaryImpressions.map((code) => codeLabel("eSituation.12", code)).join(", ");
+  if (key === "secondaryImpressions") return summary.secondaryImpressions.map((code) => codeLabel("eSituation.12", code)).join("; ");
   const codeKey = SUMMARY_CODE_KEYS[key];
   const raw = summary[key] ?? "";
   return codeKey ? codeLabel(codeKey, raw) : raw;
@@ -514,8 +525,30 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
   const { review, summary, report } = detail;
   const mineNow = review.reviewerUserId !== "" && review.reviewerUserId === detail.viewerUserId;
   const clinical = review.reviewTypeName.trim().toLowerCase() === "clinical";
-  const summaryKeys = clinical ? clinicalSummaryFieldsOf({ clinicalSummaryFields: detail.clinicalSummaryFields }) : (Object.keys(QM_SUMMARY_FIELD_LABELS) as QmSummaryFieldKey[]);
+  const summaryKeys: string[] =
+    detail.summaryFields ??
+    (clinical ? clinicalSummaryFieldsOf({ clinicalSummaryFields: detail.clinicalSummaryFields }) : (Object.keys(QM_SUMMARY_FIELD_LABELS) as QmSummaryFieldKey[]));
   const show = (key: QmSummaryFieldKey) => summaryKeys.includes(key);
+  const chartSections: { title: string; items: { key: string; label: string; value: string }[] }[] = [];
+  for (const key of summaryKeys) {
+    const chart = QM_CHART_FIELD_BY_KEY.get(key);
+    if (!chart) continue;
+    const item = { key, label: chart.label, value: displayValue(chart.field, report.payload[key]) };
+    const section = chartSections.find((entry) => entry.title === chart.section);
+    if (section) section.items.push(item);
+    else chartSections.push({ title: chart.section, items: [item] });
+  }
+  const incidentKeys: QmSummaryFieldKey[] = ["serviceDate", "unit", "incidentNumber", "leadProvider", "lockedBy"];
+  const clinicalKeys: QmSummaryFieldKey[] = [
+    "dispatchComplaint",
+    "unitDisposition",
+    "cadCallType",
+    "transportDisposition",
+    "chiefComplaint",
+    "dispositionLabel",
+    "primaryImpression",
+    "secondaryImpressions",
+  ];
   const summaryItem = (key: QmSummaryFieldKey) =>
     show(key) ? <SummaryItem key={key} label={QM_SUMMARY_FIELD_LABELS[key]} value={summaryValue(summary, key)} /> : null;
   const patientParts = [
@@ -540,8 +573,8 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
     }
     if (next && next !== review.id) navigate(`/reporting/qm/${encodeURIComponent(next)}`);
   };
-  /** Same as the Lead provider checkbox: when off, Clinical PCR also hides crew/provider names. */
-  const hideCrewOnPcr = clinical && !summaryKeys.includes("leadProvider");
+  /** Same as the Lead provider checkbox: when off, the PCR also hides crew/provider names and signatures. */
+  const hideCrewOnPcr = !summaryKeys.includes("leadProvider");
 
   const changeStatus = (next: string) => {
     if (next === review.status) return;
@@ -688,24 +721,24 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
                     </div>
                   </div>
                 </SummarySection>
-                <SummarySection title="Incident">
-                  {summaryItem("serviceDate")}
-                  {summaryItem("unit")}
-                  {summaryItem("incidentNumber")}
-                  {showPatient ? <SummaryItem label="Patient" value={patientParts.join(", ")} /> : null}
-                  {summaryItem("leadProvider")}
-                  {summaryItem("lockedBy")}
-                </SummarySection>
-                <SummarySection title="Clinical">
-                  {summaryItem("dispatchComplaint")}
-                  {summaryItem("unitDisposition")}
-                  {summaryItem("cadCallType")}
-                  {summaryItem("transportDisposition")}
-                  {summaryItem("chiefComplaint")}
-                  {summaryItem("dispositionLabel")}
-                  {summaryItem("primaryImpression")}
-                  {summaryItem("secondaryImpressions")}
-                </SummarySection>
+                {incidentKeys.some(show) || showPatient ? (
+                  <SummarySection title="Incident">
+                    {summaryItem("serviceDate")}
+                    {summaryItem("unit")}
+                    {summaryItem("incidentNumber")}
+                    {showPatient ? <SummaryItem label="Patient" value={patientParts.join(", ")} /> : null}
+                    {summaryItem("leadProvider")}
+                    {summaryItem("lockedBy")}
+                  </SummarySection>
+                ) : null}
+                {clinicalKeys.some(show) ? <SummarySection title="Clinical">{clinicalKeys.map(summaryItem)}</SummarySection> : null}
+                {chartSections.map((section) => (
+                  <SummarySection key={section.title} title={section.title}>
+                    {section.items.map((item) => (
+                      <SummaryItem key={item.key} label={item.label} value={item.value} />
+                    ))}
+                  </SummarySection>
+                ))}
               </div>
             ) : null}
             {tab === "pcr" ? (

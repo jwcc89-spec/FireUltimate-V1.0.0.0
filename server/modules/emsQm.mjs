@@ -110,6 +110,31 @@ function cleanClinicalSummaryFields(raw) {
   return next.length ? next : [...DEFAULT_CLINICAL_SUMMARY_FIELDS];
 }
 
+/** Built-in summary rows, or any chart field key (NEMSIS element or custom.*). */
+const SUMMARY_ENTRY = /^(e[A-Z][A-Za-z]*\.\d{2,3}|custom\.[A-Za-z0-9_.]{1,60})$/;
+
+/** { "<review type name, lower case>": [fields in order] }. Missing types use the defaults. */
+function cleanSummaryFieldsByType(raw) {
+  if (!isPlainObject(raw)) return {};
+  const allowed = new Set(SUMMARY_FIELD_KEYS);
+  const out = {};
+  for (const [name, list] of Object.entries(raw).slice(0, 30)) {
+    const key = text(name, 60).toLowerCase();
+    if (!key || !Array.isArray(list)) continue;
+    out[key] = [...new Set(list.map((entry) => text(entry, 80)).filter((entry) => allowed.has(entry) || SUMMARY_ENTRY.test(entry)))].slice(0, 80);
+  }
+  return out;
+}
+
+/** Summary rows for one review type: its saved list, else Clinical's older list, else every built-in row. */
+export function summaryFieldsFor(lists, typeName) {
+  const key = String(typeName ?? "").trim().toLowerCase();
+  const saved = lists.summaryFieldsByType?.[key];
+  if (Array.isArray(saved)) return saved;
+  if (key === "clinical") return lists.clinicalSummaryFields;
+  return [...SUMMARY_FIELD_KEYS];
+}
+
 /** QM pick lists kept in EmsAgencySettings.detailsJson.qm. */
 export function cleanQmLists(raw) {
   const source = isPlainObject(raw) ? raw : {};
@@ -117,6 +142,7 @@ export function cleanQmLists(raw) {
     feedbackCategories: cleanNameList(source.feedbackCategories, DEFAULT_FEEDBACK_CATEGORIES),
     ratings: cleanNameList(source.ratings, DEFAULT_RATINGS, 20),
     clinicalSummaryFields: cleanClinicalSummaryFields(source.clinicalSummaryFields),
+    summaryFieldsByType: cleanSummaryFieldsByType(source.summaryFieldsByType),
   };
 }
 
@@ -274,8 +300,14 @@ function serializeNote(row) {
   return { id: row.id, text: row.text, createdBy: row.createdBy, createdAt: row.createdAt.toISOString() };
 }
 
-export function serializeMessage(row) {
-  return { id: row.id, authorName: row.authorName, text: row.text, createdAt: row.createdAt.toISOString() };
+export function serializeMessage(row, viewerUserId = "") {
+  return {
+    id: row.id,
+    authorName: row.authorName,
+    text: row.text,
+    createdAt: row.createdAt.toISOString(),
+    mine: Boolean(viewerUserId) && row.authorUserId === viewerUserId,
+  };
 }
 
 function byCreated(a, b) {
@@ -296,7 +328,7 @@ export async function crewQmView(prisma, tenantId, reportId) {
   const messages = await prisma.emsQmMessage.findMany({ where: { tenantId, reportId } });
   return {
     feedback: feedback.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    messages: messages.sort(byCreated).map(serializeMessage),
+    messages: messages.sort(byCreated).map((row) => serializeMessage(row)),
   };
 }
 
@@ -307,7 +339,7 @@ export async function addQmMessage(prisma, request, tenantId, reportId) {
   const row = await prisma.emsQmMessage.create({
     data: { tenantId, reportId, authorUserId: request.auth?.userId ?? null, authorName, text: body },
   });
-  return serializeMessage(row);
+  return serializeMessage(row, request.auth?.userId ?? "");
 }
 
 function str(value) {
@@ -486,6 +518,7 @@ export function register(app, prisma) {
         feedbackCategories: body.feedbackCategories,
         ratings: body.ratings,
         clinicalSummaryFields: body.clinicalSummaryFields,
+        summaryFieldsByType: body.summaryFieldsByType,
       });
       await prisma.emsAgencySettings.upsert({
         where: { tenantId },
@@ -608,6 +641,7 @@ export function register(app, prisma) {
           statuses: statusChoices(type),
           summary: reviewSummary(report),
           clinicalSummaryFields: lists.clinicalSummaryFields,
+          summaryFields: summaryFieldsFor(lists, type?.name),
           report: {
             id: report.id,
             reportNumber: report.reportNumber,
@@ -633,7 +667,7 @@ export function register(app, prisma) {
           },
           feedback: feedback.sort(byCreated).map(serializeFeedback),
           notes: notes.sort(byCreated).map(serializeNote),
-          messages: messages.sort(byCreated).map(serializeMessage),
+          messages: messages.sort(byCreated).map((row) => serializeMessage(row, request.auth?.userId ?? "")),
           otherReviews: siblings
             .filter((entry) => visible.has(entry.reviewTypeId))
             .sort((a, b) => a.reviewNumber - b.reviewNumber)
