@@ -4,27 +4,32 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-17 evening (America/Chicago) — Planning review closed. All worktree-3 canvases now list Files / Checks / Gate per step. Logistics 1.1 hold released.
+Updated: 2026-12-17 late (America/Chicago). Pivoted from Logistics to Maintenance Logs: backlog plan Stage 5 (5.1–5.3) built, waiting on the staging migration and operator click-check.
 
 ---
 
 ## Current branch
-- `features/worktree-3`. Fetch the latest branch tip at session start. Before Logistics Stage 1.1 code, merge latest `staging/staging-checks` into this branch so menu/permission files match staging.
+- `features/worktree-3`. Fetch at session start. Merge latest `staging/staging-checks` in before code (other worktrees push staging often).
 - `npm ci` was run 2026-12-17; rerun it if `package-lock.json` changes after a staging merge.
 - After lint/build/test (if code): pull this branch, commit + push, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. Switch back. Never force-push. No PR unless asked.
 
 ## Staging tip
-- 2026-12-17 evening: staging was merged into this branch and staging fast-forwarded to it. Fetch latest after every push; multiple worktrees push staging.
+- 2026-12-17 late: Stage 5 merged to staging. **Migration `20261218030000_add_apparatus_inventory` is not applied on staging yet.** Until it is, inspections work but the Compartment Inventory tab errors on save.
 - `npm test`: 2 tests (`server/auth/sessions.test.mjs`, `server/fireRecovery.test.mjs`) need a local Postgres on 5432 and fail without it; the rest pass.
 
 ## Active plans / Next
-- **Agent Next:** Logistics Stage 1.1 — `docs/plans/canvases/logistics-plan.canvas.tsx` (menu group + permission keys + move Checklists; no schema, no auth).
-- **Operator Next:** Phone plan Stage 1.1 Apple Developer enrollment, then 1.2 Google Play, 1.6 Critical Alerts request — `mobile-response-plan.canvas.tsx`.
-- Other plans (questions only): `payroll-plan` 0.3, `analytics-plan` 0.2, `dispatch-audio-plan` 0.3, `shared-foundations-plan` 0.2.
-- Product order: NEMSIS first (product code), then phone app, Logistics, Payroll, Analytics, dispatch audio. Shared foundations stages are built just before the first plan that needs them.
+- **Agent Next:** backlog plan Stage 5 fixes from the operator's click-check (`docs/plans/canvases/backlog-integration-plan.canvas.tsx`, Stage 5). After that, ask the operator: back to Logistics Stage 1.1 or more Maintenance.
+- **Operator Next:** apply the migration on staging Neon, then click-check Stage 5 (steps in the Dec 17 late chat).
+- Logistics Stage 1.1 (`logistics-plan.canvas.tsx`) is paused, not cancelled. Logistics Stage 3 (templates) must keep the Stage 5 result control and work-order dialog.
+- Phone plan operator steps unchanged (`mobile-response-plan.canvas.tsx` 1.1, 1.2, 1.6).
+
+## Stage 5 map (for fixes)
+- Server: `server/modules/apparatusInventory.mjs` (new), `inspections.mjs` (work orders on submit), `maintenance.mjs` (`createInspectionWorkOrder`, opening/completion readings).
+- Client: `src/pages/maintenance/InspectionsPage.tsx`, `CompartmentInventoryPanel.tsx` (new), `EquipmentListPage.tsx`, `MaintenanceRecordForm.tsx` (shared by Maintenance Logs and Equipment Maintenance).
+- Tests: `server/modules/inspections.test.mjs`.
 
 ## Do not re-do
-- Stage 0 handoff folder, canvases, README rows, task-2 notes, and the Dec 17 evening review pass (Files / Checks / Gate on every step).
+- Stage 0 handoff folder, canvases, README rows, Dec 17 review pass, backlog Stage 5 build.
 
 ## Hard rules
 - Operator click tests only on `https://cifpdil.staging.fireultimate.app`, not local, unless there is no other way.

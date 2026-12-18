@@ -371,47 +371,47 @@ const stages: StageDef[] = [
     id: "5",
     name: "Stage 5 - Apparatus inspections, inventory, and work-order lifecycle",
     summary:
-      "This area is mostly unbuilt and should be treated as a module implementation stage, not a small patch stage.",
+      "Built Dec 17, 2026 on features/worktree-3. The Maintenance module already existed (records, PM, parts, inspections); Stage 5 filled the gaps below. Waiting on: staging migration + operator click-check.",
     steps: [
       {
         n: "5.1",
-        title: "Equipment inventory model with compartments/subheaders",
-        status: "New",
+        title: "Compartment inventory and OK / Repair Needed / Repair Made / N/A checks",
+        status: "Done",
         problem:
-          "Apparatus equipment list, maintenance logs, and inspection workflows are placeholder entries.",
+          "Inspections had OK / X / O / N/A buttons and no per-unit compartment inventory. Repair Made did nothing.",
         why:
-          "Requested compartment and checklist behavior requires structured inventory data.",
+          "Crews need each unit's compartments, subheaders and items on its inspection, and a fix made on the spot must be documented.",
         fix:
-          "Implement Apparatus > Equipment List and related admin config with compartment/subheader structure and item-level check states (OK, X, NA).",
-        who: "Agent (schema approval likely required)",
+          "New ApparatusInventory table (migration 20261218030000, additive). Apparatus > Equipment List > Compartment Inventory tab: compartments > subheaders > items with quantity, reorder, copy from another unit (maintenance.manage to save). Each item joins that unit's inspection under its subheader. Every row is now an OK check box plus a Repair Needed / Repair Made / N/A dropdown. Repair Made opens a short work order the crew must fully complete (problem, repair, performed by, labor hours) before the inspection can be submitted; it files a Completed record and notes any still-open record for that item.",
+        who: "Agent (done). Operator: apply migration on staging, then click-check.",
         done:
-          "Admins can configure compartment/grouped inventory templates and crews can execute checks against them.",
+          "Admins configure compartment inventories, crews check them on the inspection, and Repair Made files a completed work order.",
       },
       {
         n: "5.2",
-        title: "Inspection X-path quick triage and work-order creation",
-        status: "New",
+        title: "Repair Needed quick triage and work-order creation",
+        status: "Done",
         problem:
-          "When X is selected, requested focused triage workflow and work-order stamping fields do not exist.",
+          "X opened the full maintenance form, and the record's readings were overwritten at completion.",
         why:
           "Maintenance committee needs standardized defect intake with minimal user friction.",
         fix:
-          "Build inspection-to-work-order flow that hides nonessential fields on X selection and captures submitter, open timestamp, and snapshot odometer/hours at creation.",
-        who: "Agent (schema approval likely required)",
+          "Repair Needed opens a short dialog (what needs repair, priority, out of service). On submit the server files the record (Deficiency) with opened-by, opened time, the inspection's mileage / engine / pump hours, a link back to the inspection, and a first audit comment. An item with a still-open record links to it instead of making a duplicate. If any work order fails, the inspection stays a draft with the ones already made linked.",
+        who: "Agent (done).",
         done:
           "X path opens concise triage form, creates work order with opening metrics and audit trail first comment.",
       },
       {
         n: "5.3",
         title: "Work-order completion gate fields and dual metric snapshots",
-        status: "New",
+        status: "Done",
         problem:
-          "Completion-only fields and open-vs-complete metrics are not currently represented.",
+          "Completion-only fields and open-vs-complete metrics were not separately represented.",
         why:
           "Downtime analytics requires both starting and completion metrics.",
         fix:
-          "Add completion checkbox flow: reveal completion fields only when completing; preserve required completion mileage/engine/pump hours while storing opening snapshots.",
-        who: "Agent (schema approval likely required)",
+          "Records store openReadings (inspection readings, or the unit's latest readings for records entered by hand) and completedReadings (set on completion, cleared on reopen) in detailsJson. Completion readings can't be lower than opening. Record form: Work Complete check box (managers) reveals the completion fields; Mileage and Engine Hours still required, Pump Hours optional as before; opening stamp with a link to the source inspection.",
+        who: "Agent (done).",
         done:
           "Each work order records both opening and completion metrics and supports downstream analytics without manual reconstruction.",
       },
@@ -486,8 +486,8 @@ const touchpoints = [
   ],
   [
     "Apparatus inspections/inventory/maintenance",
-    "src/appData.ts (apparatus and fire-prevention placeholders) + new pages and APIs",
-    "Current entries are not built, so this is net-new module implementation.",
+    "server/modules/inspections.mjs, apparatusInventory.mjs, maintenance.mjs; src/pages/maintenance/InspectionsPage.tsx, EquipmentListPage.tsx, CompartmentInventoryPanel.tsx, MaintenanceRecordForm.tsx",
+    "Stage 5 work lives here. MaintenanceRecordForm is shared by Maintenance Logs and Equipment Maintenance.",
   ],
   [
     "NERIS typo fix",
@@ -509,6 +509,22 @@ const decided = [
     "Tenant safety",
     "All new reads/writes remain tenant-scoped; no cross-tenant shared state for events, markers, trades, or work orders.",
   ],
+  [
+    "Apparatus module data model (Dec 17)",
+    "Schema OK given. One new table (ApparatusInventory). Opening/completion readings and the inspection link live in MaintenanceRecord.detailsJson, so staging keeps working before the migration.",
+  ],
+  [
+    "Who owns inspection repair flow (Dec 17)",
+    "This plan (Stage 5), not the Logistics plan. Logistics Stage 3 (templates) must keep OK check box + Repair Needed / Repair Made / N/A and the work-order dialog.",
+  ],
+  [
+    "Inspection result control (Dec 17)",
+    "OK check box plus a dropdown: Repair Needed (short work order for maintenance), Repair Made (crew fully documents the fix before submit), N/A. Stored values stay OK / X / O / NA.",
+  ],
+  [
+    "When work orders are filed (Dec 17)",
+    "On inspection submit, so every record carries the inspection's final readings and number. Repair Made records are created Completed by the server for the crew (maintenance.submit), without giving crews close rights.",
+  ],
 ];
 
 const stillOpen = [
@@ -519,10 +535,6 @@ const stillOpen = [
   [
     "Events storage strategy",
     "Do we approve schema-backed event tables now, or ship a no-schema interim model first?",
-  ],
-  [
-    "Apparatus module data model",
-    "Approve schema expansion for inventory templates and maintenance work orders before Stage 5 implementation.",
   ],
   [
     "Takeover screen source",
@@ -584,7 +596,7 @@ function StartHere() {
           ["Stage 2", "CAD parsing hardening for ICOMM + KANCOMM", "Failed incident creation/update on malformed dispatch mail"],
           ["Stage 3", "Calendar/events buildout + command calendar UX", "No shared events platform for standard users"],
           ["Stage 4", "Mapping markers, takeover defaults, OOS visibility", "Operational map context remains placeholder-level"],
-          ["Stage 5", "Apparatus inspections/inventory/work orders", "No structured maintenance lifecycle or analytics"],
+          ["Stage 5 (built Dec 17)", "Apparatus inspections/inventory/work orders", "No structured maintenance lifecycle or analytics"],
           ["Stage 6", "Low-risk typo/copy cleanup", "Terminology and quality debt persists"],
         ]}
       />
@@ -663,6 +675,7 @@ function ParkedFromOtherPlans() {
           ["Separate settings.<module> keys", "Gears today use each module's manage key (e.g. maintenance.manage). Splitting setup vs manage needs new permission keys + server checks (auth OK). Lower priority — moved from Groups Dec 16.", "Groups plan"],
           ["Department User Types as real roles (was Groups Stage 13)", "Personnel Management > User Types are labels only; Access uses Superadmin / Admin / Subadmin / User. Operator decided Dec 17 to keep the four roles for now. If revived: pick a role model first (auth OK, maybe schema), no superadmin lockout, Groups Allow/Deny must still work.", "Groups plan"],
           ["User Types in Access role dropdowns (was Groups Stage 14)", "Only after the item above. Access role-minimum dropdowns would list department User Types, enforced on the server. No orphan labels the server ignores.", "Groups plan"],
+          ["Production migration for ApparatusInventory (Stage 5)", "20261218030000_add_apparatus_inventory: apply on staging Neon before click-checking compartments. Production: written OK, Neon backup, apply, then merge staging to main.", "Stage 5"],
           ["Production migration for maintenance assignedUserId (Groups Stage 12)", "20261216180000_add_maintenance_assigned_user_id is applied on staging Neon only. Production: written OK, Neon backup, apply, then merge staging to main. Do this before any main merge that includes Stage 12 code.", "Groups plan"],
         ]}
         striped
@@ -733,7 +746,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 17, 2026 - planning-only; parked leftovers from NERIS EMS-look, KANCOMM, and the closed Groups plan (Stages 13–14, Stage 12 production migration)
+          Updated Dec 17, 2026 (late) - Stage 5 built on features/worktree-3 (needs staging migration 20261218030000 + click-check); parked leftovers from NERIS EMS-look, KANCOMM, and the closed Groups plan
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>
