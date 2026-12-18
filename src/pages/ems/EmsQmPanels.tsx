@@ -8,13 +8,16 @@ export function QmFeedbackList({ feedback, empty }: { feedback: QmFeedback[]; em
   return (
     <ul className="qm-feedback-list">
       {feedback.map((item) => (
-        <li key={item.id}>
-          <strong>{item.category || "Feedback"}</strong>
-          {item.reviewType ? <span className="field-hint"> · {item.reviewType} review</span> : null}
+        <li key={item.id} className={item.sentToCrewAt ? "sent" : ""}>
+          <div className="qm-feedback-head">
+            <span className="qm-chip">{item.category || "Feedback"}</span>
+            {item.reviewType ? <span className="field-hint">{item.reviewType} review</span> : null}
+            <span className={`qm-feedback-sent${item.sentToCrewAt ? " yes" : ""}`}>{item.sentToCrewAt ? "Sent to crew" : "Not sent yet"}</span>
+          </div>
           <p>{item.text}</p>
           <small>
             {item.createdBy} · {formatTimestamp24(item.createdAt)}
-            {item.sentToCrewAt ? ` · sent to crew ${formatTimestamp24(item.sentToCrewAt)}` : " · not sent yet"}
+            {item.sentToCrewAt ? ` · sent ${formatTimestamp24(item.sentToCrewAt)}` : ""}
           </small>
         </li>
       ))}
