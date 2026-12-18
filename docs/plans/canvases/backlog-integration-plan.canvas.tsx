@@ -641,7 +641,7 @@ function ParkedFromOtherPlans() {
     <Stack gap={12}>
       <H2>Parked from other plans</H2>
       <Callout tone="info" title="Source">
-        NERIS EMS-look (Dec 13). KANCOMM leftovers (Dec 15). Groups cleanup (Dec 16). Do not start until named. Still on Groups plan (not here): Stage 12 assignedTo, Stage 13 department roles, Stage 14 Access user-type dropdowns.
+        NERIS EMS-look (Dec 13). KANCOMM leftovers (Dec 15). Groups cleanup (Dec 16). Groups plan closed Dec 17 (Stages 13–14 and the Stage 12 production migration moved here; plan archived to docs/completed/). Do not start until named.
       </Callout>
       <Table
         headers={["Item", "Notes", "From"]}
@@ -661,6 +661,9 @@ function ParkedFromOtherPlans() {
           ["Group create/rename/delete/membership audit rows", "Permission grants already audit; membership churn may not. Small additive AccountAuditLog work when named.", "Groups plan"],
           ["Groups + named people in one conversation", "Parked — operator does not foresee needing mixed recipients. Schema would need redesign. Stay groups-OR-people.", "Groups plan"],
           ["Separate settings.<module> keys", "Gears today use each module's manage key (e.g. maintenance.manage). Splitting setup vs manage needs new permission keys + server checks (auth OK). Lower priority — moved from Groups Dec 16.", "Groups plan"],
+          ["Department User Types as real roles (was Groups Stage 13)", "Personnel Management > User Types are labels only; Access uses Superadmin / Admin / Subadmin / User. Operator decided Dec 17 to keep the four roles for now. If revived: pick a role model first (auth OK, maybe schema), no superadmin lockout, Groups Allow/Deny must still work.", "Groups plan"],
+          ["User Types in Access role dropdowns (was Groups Stage 14)", "Only after the item above. Access role-minimum dropdowns would list department User Types, enforced on the server. No orphan labels the server ignores.", "Groups plan"],
+          ["Production migration for maintenance assignedUserId (Groups Stage 12)", "20261216180000_add_maintenance_assigned_user_id is applied on staging Neon only. Production: written OK, Neon backup, apply, then merge staging to main. Do this before any main merge that includes Stage 12 code.", "Groups plan"],
         ]}
         striped
       />
@@ -730,7 +733,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 16, 2026 - planning-only; parked leftovers from NERIS EMS-look, KANCOMM, and Groups plan cleanup
+          Updated Dec 17, 2026 - planning-only; parked leftovers from NERIS EMS-look, KANCOMM, and the closed Groups plan (Stages 13–14, Stage 12 production migration)
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>

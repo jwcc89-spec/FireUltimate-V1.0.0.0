@@ -437,7 +437,7 @@ Use this section as the high-level backlog pointer. Track detailed deferred/futu
 - **Staging** needs `prisma migrate deploy` for this migration.
 
 **Groups, permissions and messaging (2026-11-30 and 2026-12-05, branch `feature/demo-modules`, decided by the user):**
-- **Plan:** `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` (Stages 0–11). It replaces Phases B–D of `docs/plans/TENANT_ROLES_AND_PERMISSIONS_PLAN.md`.
+- **Plan:** `docs/completed/groups-permissions-messaging-plan.canvas.tsx` (Stages 0–12 and G Done; archived 2026-12-17). Custom roles (old Stages 13–14) and the Stage 12 production migration moved to the backlog plan; the four built-in roles stay for now. It replaces Phases B–D of `docs/plans/TENANT_ROLES_AND_PERMISSIONS_PLAN.md`.
 - **Permissions:** each permission keeps its lowest-role setting as the base. Groups and single people can get Allow or Deny overrides. A person's override beats a group's. A group Deny beats a group Allow. Superadmins are always allowed. With no overrides, everyone keeps today's access.
 - **Admin screens:** the Access/Restrictions page is grouped into sections with search. Department superadmins get an "Edit Access" mode that puts a lock badge on protected pages and buttons. Restricted items are hidden. Pages have View and Edit levels. Granted Admin Functions pages open to non-admins. Each module page gets a settings gear for people with that module's settings permission.
 - **Groups:** only admins create, rename, delete and set permissions on groups. Group Leaders only add and remove members.

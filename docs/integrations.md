@@ -75,7 +75,7 @@ This document describes how FireUltimate connects to **external systems**. It is
 |--------|--------|
 | **Integrated / live (cifpdil)** | Bell alerts, email (Resend), text (Twilio), phone verify, and group/person conversations. Staging stays `MESSAGING_MODE=log`. Production cifpdil is `MESSAGING_MODE=live` (Stage G Done 2026-12-15). Inbound CAD email is separate (`POST /api/cad/inbound-email`). |
 
-- **Plan:** [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx) (Stages 7–8 and 10 built; Stage 11 Release). Decided 2026-11-30; channel defaults and groups-or-people locked 2026-12-14.
+- **Plan:** [completed/groups-permissions-messaging-plan.canvas.tsx](completed/groups-permissions-messaging-plan.canvas.tsx) (all stages Done; archived 2026-12-17). Decided 2026-11-30; channel defaults and groups-or-people locked 2026-12-14.
 - **Email provider:** Resend. Sends from the `fireultimate.app` domain (SPF and DKIM records in Cloudflare DNS). Called with `fetch` (`POST https://api.resend.com/emails`); no npm package. Outbox worker runs about every 15 s.
 - **Text provider:** Twilio, one account owned by Fire Ultimate.
   - US carriers require A2P 10DLC registration: one brand (Fire Ultimate) and one "Account notifications" campaign.
@@ -125,7 +125,7 @@ This document describes how FireUltimate connects to **external systems**. It is
 | NERIS | Yes | `server/neris-proxy.mjs`, `Tenant.nerisEntityId`, `POST /api/neris/export` |
 | Fire Recovery USA | In progress / planned | [procedures/FIRE_RECOVERY_USA_API_REFERENCE.md](procedures/FIRE_RECOVERY_USA_API_REFERENCE.md) |
 | NEMSIS | Demo EHR; draft XML download only (not validated); no submission | [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md), `server/modules/ems.mjs` |
-| Resend (email) and Twilio (text) | Yes (cifpdil live 2026-12-15; staging stays log) | [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx), PRIORITY F7 |
+| Resend (email) and Twilio (text) | Yes (cifpdil live 2026-12-15; staging stays log) | [completed/groups-permissions-messaging-plan.canvas.tsx](completed/groups-permissions-messaging-plan.canvas.tsx), PRIORITY F7 |
 | ESO | No (parked research) | PRIORITY F9; repair-plan Parked & future |
 | PSTRAX | No (parked research; future integration) | PRIORITY F10; repair-plan Parked & future |
 

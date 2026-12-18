@@ -14,7 +14,7 @@ Before ending ANY response: `git status` must be clean (never leave work uncommi
 
 Read only:
 1) agent-handoffs/branches/feature--demo-modules/ACTIVE_CONTEXT.md
-2) The Stage marked Next in docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx
+2) The plan/stage I name in this message (Groups plan is archived; leftovers are on docs/plans/canvases/backlog-integration-plan.canvas.tsx)
 Do not read ACTIVE_CONTEXT_ARCHIVE.md unless you need older history.
 
 Hard rules: staging-only click tests on https://kankakee.staging.fireultimate.app; tenant isolation; 24h time; no secrets in payloadJson; demo tenant stays.
