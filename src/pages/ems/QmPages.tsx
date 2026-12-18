@@ -11,6 +11,7 @@ import {
   getQmPeople,
   getQmReview,
   getQmReviews,
+  qmStatusTone,
   QM_SUMMARY_FIELD_LABELS,
   type QmReviewDetail,
   type QmReviewRow,
@@ -19,6 +20,7 @@ import {
   updateQmReview,
 } from "../../api/qm";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
+import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
 import { EmsPrintView } from "./EmsPrintView";
 import { QmFeedbackList, QmMessageThread } from "./EmsQmPanels";
@@ -87,6 +89,10 @@ function buildCallRows(reviews: QmReviewRow[], typeId: string, status: string): 
     });
   }
   return rows.sort((a, b) => b.sortKey - a.sortKey);
+}
+
+function StatusBadge({ status }: { status: string }) {
+  return <span className={`tone tone-${qmStatusTone(status)}`}>{status}</span>;
 }
 
 function summaryValue(summary: QmReviewDetail["summary"], key: QmSummaryFieldKey): string {
@@ -234,8 +240,7 @@ export function QmListPage() {
       value: (row) => row.reviewsByType[type.id]?.status || NOT_STARTED,
       render: (row) => {
         const review = row.reviewsByType[type.id];
-        if (!review) return <span className="field-hint">{NOT_STARTED}</span>;
-        return review.status;
+        return <StatusBadge status={review?.status || NOT_STARTED} />;
       },
     }));
     return [...base, ...typeColumns];
@@ -257,22 +262,30 @@ export function QmListPage() {
       <button type="button" className={`secondary-button compact-button ${mine ? "" : "department-toggle-active"}`} onClick={() => setMine(false)}>
         All
       </button>
-      <select aria-label="Review type" value={typeId} onChange={(event) => setTypeId(event.target.value)}>
-        <option value="">All types</option>
-        {types.map((type) => (
-          <option key={type.id} value={type.id}>
-            {type.name}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
-        <option value="">All statuses</option>
-        {statusOptions.map((entry) => (
-          <option key={entry} value={entry}>
-            {entry}
-          </option>
-        ))}
-      </select>
+      <div className="qm-toolbar-select">
+        <NerisFlatSingleOptionSelect
+          inputId="qm-filter-type"
+          value={typeId}
+          options={types.map((type) => ({ value: type.id, label: type.name }))}
+          onChange={setTypeId}
+          placeholder="All types"
+          searchPlaceholder="Search types..."
+          allowClear
+          usePortal
+        />
+      </div>
+      <div className="qm-toolbar-select">
+        <NerisFlatSingleOptionSelect
+          inputId="qm-filter-status"
+          value={status}
+          options={statusOptions.map((entry) => ({ value: entry, label: entry }))}
+          onChange={setStatus}
+          placeholder="All statuses"
+          searchPlaceholder="Search statuses..."
+          allowClear
+          usePortal
+        />
+      </div>
     </>
   );
 
@@ -431,25 +444,29 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
         </div>
         <div className="header-actions qm-review-actions">
           {detail.otherReviews.length > 1 ? (
-            <label>
-              Reviews on this chart
-              <select value={review.id} onChange={(event) => navigate(`/reporting/qm/${encodeURIComponent(event.target.value)}`)}>
-                {detail.otherReviews.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.reviewTypeName} ({entry.status})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="qm-header-field">
+              <label htmlFor="qm-switch-review">Reviews on this chart</label>
+              <NerisFlatSingleOptionSelect
+                inputId="qm-switch-review"
+                value={review.id}
+                options={detail.otherReviews.map((entry) => ({ value: entry.id, label: `${entry.reviewTypeName} — ${entry.status}` }))}
+                onChange={(next) => {
+                  if (next && next !== review.id) navigate(`/reporting/qm/${encodeURIComponent(next)}`);
+                }}
+                searchPlaceholder="Search reviews..."
+                usePortal
+              />
+            </div>
           ) : null}
           {detail.addableTypes.length > 0 ? (
-            <label>
-              Add review
-              <select
+            <div className="qm-header-field">
+              <label htmlFor="qm-add-review">Add review</label>
+              <NerisFlatSingleOptionSelect
+                inputId="qm-add-review"
                 value=""
                 disabled={busy}
-                onChange={(event) => {
-                  const nextTypeId = event.target.value;
+                options={detail.addableTypes.map((type) => ({ value: type.id, label: type.name }))}
+                onChange={(nextTypeId) => {
                   if (!nextTypeId) return;
                   setBusy(true);
                   void addQmReview(report.id, nextTypeId)
@@ -457,27 +474,31 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
                     .catch((addError) => setError(errorText(addError, "Could not add the review.")))
                     .finally(() => setBusy(false));
                 }}
-              >
-                <option value="">Pick a type</option>
-                {detail.addableTypes.map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                placeholder="Pick a type"
+                searchPlaceholder="Search types..."
+                usePortal
+              />
+            </div>
           ) : null}
-          <label>
-            Status
-            <select value={review.status} disabled={busy} onChange={(event) => changeStatus(event.target.value)}>
-              {detail.statuses.map((status) => (
-                <option key={status.name} value={status.name}>
-                  {status.name}
-                  {status.needsFeedback ? " (sends to crew)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="qm-header-field">
+            <label htmlFor="qm-review-status">
+              Status <StatusBadge status={review.status} />
+            </label>
+            <NerisFlatSingleOptionSelect
+              inputId="qm-review-status"
+              value={review.status}
+              disabled={busy}
+              options={detail.statuses.map((status) => ({
+                value: status.name,
+                label: status.needsFeedback ? `${status.name} (sends to crew)` : status.name,
+              }))}
+              onChange={(next) => {
+                if (next) changeStatus(next);
+              }}
+              searchPlaceholder="Search statuses..."
+              usePortal
+            />
+          </div>
         </div>
       </header>
       {error ? (
@@ -580,49 +601,53 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
               ) : null}
             </div>
             {detail.canAssign ? (
-              <label>
-                Assign to
-                <select
+              <div className="qm-header-field">
+                <label htmlFor="qm-assign">Assign to</label>
+                <NerisFlatSingleOptionSelect
+                  inputId="qm-assign"
                   value={review.reviewerUserId}
                   disabled={busy}
-                  onChange={(event) => void run(() => updateQmReview(review.id, { reviewerUserId: event.target.value }))}
-                >
-                  <option value="">Unassigned</option>
-                  {people.map((person) => (
-                    <option key={person.userId} value={person.userId}>
-                      {person.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={people.map((person) => ({ value: person.userId, label: person.name }))}
+                  onChange={(next) => void run(() => updateQmReview(review.id, { reviewerUserId: next }))}
+                  placeholder="Unassigned"
+                  searchPlaceholder="Search people..."
+                  allowClear
+                  usePortal
+                />
+              </div>
             ) : null}
-            <label>
-              Rating
-              <select value={review.rating} disabled={busy} onChange={(event) => void run(() => updateQmReview(review.id, { rating: event.target.value }))}>
-                <option value="">No rating</option>
-                {detail.ratings.map((rating) => (
-                  <option key={rating} value={rating}>
-                    {rating}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="qm-header-field">
+              <label htmlFor="qm-rating">Rating</label>
+              <NerisFlatSingleOptionSelect
+                inputId="qm-rating"
+                value={review.rating}
+                disabled={busy}
+                options={detail.ratings.map((rating) => ({ value: rating, label: rating }))}
+                onChange={(next) => void run(() => updateQmReview(review.id, { rating: next }))}
+                placeholder="No rating"
+                searchPlaceholder="Search ratings..."
+                allowClear
+                usePortal
+              />
+            </div>
           </article>
 
           <article className="panel">
             <h2>Feedback for the crew</h2>
             <QmFeedbackList feedback={detail.feedback} empty="No feedback yet." />
-            <label>
-              Category
-              <select value={category} onChange={(event) => setCategory(event.target.value)}>
-                <option value="">Pick a category</option>
-                {detail.feedbackCategories.map((entry) => (
-                  <option key={entry} value={entry}>
-                    {entry}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="qm-header-field">
+              <label htmlFor="qm-feedback-category">Category</label>
+              <NerisFlatSingleOptionSelect
+                inputId="qm-feedback-category"
+                value={category}
+                options={detail.feedbackCategories.map((entry) => ({ value: entry, label: entry }))}
+                onChange={setCategory}
+                placeholder="Pick a category"
+                searchPlaceholder="Search categories..."
+                allowClear
+                usePortal
+              />
+            </div>
             <textarea rows={3} value={feedbackText} placeholder="What needs fixing or what went well" onChange={(event) => setFeedbackText(event.target.value)} />
             <button
               type="button"

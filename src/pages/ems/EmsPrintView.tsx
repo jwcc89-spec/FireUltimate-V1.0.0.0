@@ -412,6 +412,7 @@ export function EmsPrintView({
         </Box>
       ) : null}
 
+      {hideCrewIdentity ? null : (
       <div className="ems-pcr-signature-page">
         <Box title="Billing Authorization and Signatures">
           {signatures.length === 0 ? (
@@ -432,6 +433,7 @@ export function EmsPrintView({
           )}
         </Box>
       </div>
+      )}
       <footer className="ems-pcr-footer">{footerLeft}</footer>
     </div>
   );
