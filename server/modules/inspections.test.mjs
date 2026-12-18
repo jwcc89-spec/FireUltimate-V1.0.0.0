@@ -22,6 +22,7 @@ function createFakePrisma() {
     checklistSubmission: [],
     part: [],
     partTransaction: [],
+    user: [],
   };
   let nextId = 1;
   const matches = (row, where = {}) =>

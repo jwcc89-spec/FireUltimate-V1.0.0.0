@@ -126,6 +126,8 @@ model MaintenanceRecord {
   vendorId        String?
   /// Shown on the display board's apparatus panel while the record is open.
   outOfService    Boolean   @default(false)
+  /// Sign-in account this record is assigned to. The display name stays in detailsJson.assignedTo.
+  assignedUserId  String?
   /// Fields still changing: assets, location, location details, attachments.
   detailsJson     Json      @default("{}")
   createdAt       DateTime  @default(now())
@@ -137,12 +139,14 @@ model MaintenanceRecord {
   tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   type             MaintenanceType?  @relation(fields: [typeId], references: [id], onDelete: SetNull)
   vendor           Vendor?           @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  assignedUser     User?             @relation("MaintenanceAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
   costs            MaintenanceCost[]
   partTransactions PartTransaction[]
 
   @@unique([tenantId, recordNumber])
   @@index([tenantId])
   @@index([tenantId, assetKind, status])
+  @@index([tenantId, assignedUserId])
 }
 
 /// Maintenance categories. Each department gets its own copy of the NFPA defaults (isSystem) and can add its own.
@@ -1078,6 +1082,7 @@ model User {
   conversationsCreated     Conversation[]            @relation("ConversationCreator")
   conversationParticipants ConversationParticipant[]
   conversationMessages     ConversationMessage[]     @relation("ConversationSender")
+  maintenanceAssignments   MaintenanceRecord[]       @relation("MaintenanceAssignee")
 
   @@unique([tenantId, username])
   @@index([tenantId])

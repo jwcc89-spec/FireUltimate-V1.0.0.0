@@ -97,6 +97,7 @@ export interface MaintenanceRecordSummary {
   /** ISO timestamps; blank when not set. */
   outOfServiceAt: string;
   completedAt: string;
+  assignedUserId: string;
   assignedTo: string;
   readings: MaintenanceReadings;
   pmPerformed: PmPerformedEntry[];
@@ -169,6 +170,7 @@ export interface MaintenanceRecordInput {
   vendorId: string;
   outOfService: boolean;
   outOfServiceAt: string;
+  assignedUserId: string;
   assignedTo: string;
   readings: MaintenanceReadings;
   pmPerformed: PmPerformedEntry[];
