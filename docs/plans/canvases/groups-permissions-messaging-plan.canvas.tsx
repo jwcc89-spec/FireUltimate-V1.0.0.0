@@ -129,22 +129,54 @@ const stages: StageDef[] = [
     id: "messaging", name: "Messaging and release",
     summary: "Full group conversations in the Messaging menu, then the staging check list and the production order.",
     steps: [
-      { n: "10", title: "Group conversations", status: "Next",
+      { n: "10", title: "Group conversations", status: "Done",
         problem: "Messaging > View/Create Messages are placeholders.",
         why: "Members need to message a whole group, and everyone sees the replies.",
-        fix: "Migration 20261206100000_add_conversations (Conversation, ConversationGroup, ConversationParticipant, ConversationMessage). Group conversations follow live membership. Routes in server/modules/messages.mjs; picking groups needs messages.send.group (default subadmin); anyone can message individual people. Inbox + thread page, New Message dialog, unread counts in the menu and the dashboard Unread Messages widget, 30 s refresh. Each message calls notifyEvent('message.new').",
-        files: ["prisma/schema.prisma + migration", "server/modules/messages.mjs + test (new)", "src/pages/messaging/MessagesPage.tsx, NewMessageDialog.tsx (new)", "src/appData.ts (isBuilt)", "dashboard Unread Messages widget"],
+        fix: "Built Dec 11 (waiting for staging migration + click check). Migration renamed 20261211180000_add_conversations so it sorts after the Dec 9-11 migrations; same approved tables, additive only. A conversation goes to groups OR people (not both): group conversations = live group members + the starter (participant rows are read markers only); people conversations = participant rows. Routes /api/messages/* check page.viewMessages.view / page.createMessage.view in the route; messages.send.group (new key, subadmin) gates picking groups. message.new is live and goes only to conversation members (sender excluded), link /messaging/view-messages?conversation=<id>. Unread badge on View Messages + 'Unread Messages' dashboard widget (add it from the widget list) share one 30 s poll. Original plan: Migration 20261206100000_add_conversations (Conversation, ConversationGroup, ConversationParticipant, ConversationMessage). Group conversations follow live membership. Routes in server/modules/messages.mjs; picking groups needs messages.send.group (default subadmin); anyone can message individual people. Inbox + thread page, New Message dialog, unread counts in the menu and the dashboard Unread Messages widget, 30 s refresh. Each message calls notifyEvent('message.new').",
+        files: ["prisma/schema.prisma + migrations/20261211180000_add_conversations", "server/modules/messages.mjs + messages.test.mjs (new)", "server/auth/accessCatalog.mjs (messages.send.group), server/notifications/events.mjs (message.new live)", "src/pages/messaging/MessagesPage.tsx, NewMessageDialog.tsx, useUnreadMessages.ts, UnreadMessagesBadge.tsx, messagingUtils.ts (new)", "src/api/messages.ts (new), src/App.tsx (routes + badge), src/appData.ts (isBuilt)", "dashboard 'messages' widget (dashboard.mjs, widgetCatalog.ts, DashboardWidgets.tsx)"],
         who: "Agent.",
         agent: "Grok or Sonnet",
         done: "A subadmin starts a Maintenance group conversation, Tim replies, every member sees both." },
-      { n: "11", title: "Release",
+      { n: "11", title: "Release", status: "Done",
         problem: "Five migrations and two vendors must reach production in the right order.",
         why: "A wrong order breaks sign-in pages or texts real members by accident.",
-        fix: "Full staging click check. Production order: Neon backup → 5 migrations → env vars with MESSAGING_MODE=log → merge → switch a department to live after one test text. Update data_model.md, system_architecture.md, integrations.md, handoff.",
-        files: ["docs/data_model.md", "docs/system_architecture.md", "docs/integrations.md", "handoff notes"],
+        fix: "Done Dec 14: checklist sections C–F. Production Neon has conversations; main merge bfa9a46 (PR #75); production smoke passed on cifpdil. Production Render: MESSAGING_MODE=log only — no RESEND_API_KEY, EMAIL_FROM, or TWILIO_* vars (copy from staging before G live send).",
+        files: ["docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md (new)", "docs/data_model.md", "docs/system_architecture.md", "docs/integrations.md", "handoff notes", "docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx"],
         who: "Agent and operator.",
         agent: "Auto",
         done: "Production runs the features with at least one department live." },
+      { n: "G", title: "One live department (cifpdil) — Resend + Twilio", status: "Done",
+        problem: "Production still has MESSAGING_MODE=log and no Resend/Twilio env vars, so email and text never leave the outbox.",
+        why: "cifpdil is the first live department; the Groups plan is not finished until one controlled live send works.",
+        fix: "Done December 15, 2026 (operator): Resend/Twilio vars were not on staging either — created/copied from Resend + Twilio dashboards onto production Render. cifpdil smsFromNumber + monthlyTextLimit=500 set in production Neon (TenantMessagingSettings). MESSAGING_MODE=live. Profile Send code received on the test phone at https://cifpdil.fireultimate.app. Left live. No schema/migration/auth.",
+        files: ["docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md §G", "docs/integrations.md", "Render production Environment", "production Neon TenantMessagingSettings", "https://cifpdil.fireultimate.app Settings > Profile"],
+        who: "Operator (Render + Neon + live smoke); agent (docs/canvas).",
+        agent: "Auto",
+        done: "Done December 15, 2026. cifpdil live; Send code text confirmed; production left on MESSAGING_MODE=live." },
+      { n: "12", title: "Maintenance assignedTo stores a user id (not only a name)", status: "Next",
+        problem: "Maintenance 'Assigned to' is free-text in detailsJson.assignedTo. The maintenance.assigned alert matches that string to a person's display name, so renames, typos, and two people with the same name miss or mis-route the alert.",
+        why: "Operator chose this as Next (December 16, 2026). Stages 13–14 (roles / Access user types) follow after this.",
+        fix: "Propose a small additive schema (or approved column on the maintenance record / details) that stores assignedUserId alongside or instead of the display name; person picker in the maintenance form; keep showing the name for humans; match alerts by user id. Needs explicit schema approval before code. Touch maintenance create/edit UI, maintenance.mjs PATCH assigned path, moduleAlerts / dispatch for maintenance.assigned, and any Analytics that read assignedTo.",
+        files: ["prisma/schema + migration (needs OK)", "server/modules/maintenance.mjs", "server/notifications/moduleAlerts.mjs or dispatch", "maintenance form UI (Apparatus Maintenance pages)", "tests for assign + alert recipient"],
+        who: "Agent after operator approves the schema shape; operator applies migration on staging then production.",
+        agent: "Claude Opus or Sonnet (schema + alert path)",
+        done: "Assigning Tim by picker stores his user id; renaming Tim does not break the alert; maintenance.assigned reaches Tim only." },
+      { n: "13", title: "Department-defined extra roles (User Types as real roles)", status: "New",
+        problem: "Personnel Management > User Types lets departments name types (Captain, etc.), but Access still only uses Superadmin / Admin / Subadmin / User as role minimums. Custom types are mostly labels.",
+        why: "Operator brought this back after Stage 12 (December 16). User Types live in Admin Functions > Personnel Management and should mean something in Access.",
+        fix: "Design how custom User Types become permission-bearing (or map onto Access role choices) without breaking Groups Allow/Deny or lockouts. Likely needs auth/catalog changes — explicit approval before coding. Coordinate with Stage 14 so Access dropdowns and role defaults stay consistent.",
+        files: ["Personnel User Types UI/API", "server/auth/accessCatalog.mjs + access.mjs", "Access Settings role-minimum UI", "tests for defaults + no lockout"],
+        who: "Agent after operator approves the role model; careful auth review.",
+        agent: "Claude Opus (authorization)",
+        done: "A department User Type can be used as an Access role-minimum (or equivalent) without locking out superadmins; Groups overrides still work." },
+      { n: "14", title: "Custom user types appear in Access role dropdowns", status: "New",
+        problem: "Access/Restrictions role-minimum dropdowns only list Superadmin, Admin, Subadmin, User — not department User Types from Personnel Management.",
+        why: "Pairs with Stage 13. Completes the Personnel Management → Access loop the operator wants after Stage 12.",
+        fix: "Wire Access UI (and server validation) to the same User Types list once Stage 13 defines how they bear permissions. No orphan labels in Access that the server ignores.",
+        files: ["src/access/AccessSettingsPage.tsx / AccessGrantDrawer", "accessCatalog / permissions role lists", "tests"],
+        who: "Agent after Stage 13 model is approved.",
+        agent: "Sonnet or Opus",
+        done: "Access role-minimum choices include department User Types that Stage 13 made real; saving one is enforced on the server." },
     ],
   },
 ];
@@ -183,8 +215,8 @@ const tables: string[][] = [
   ["20261202100000_add_personnel_details", "PersonnelDetails", "Stage 1"],
   ["20261203100000_add_groups_access", "Group, GroupMember, AccessGrant", "Stage 2"],
   ["20261207220000_add_notifications", "NotificationRule, NotificationRuleTarget, NotificationPreference, NotificationSettings, Notification, OutboundMessage", "Stage 7"],
-  ["20261205100000_add_messaging_settings", "TenantMessagingSettings, PhoneVerification", "Stage 8"],
-  ["20261206100000_add_conversations", "Conversation, ConversationGroup, ConversationParticipant, ConversationMessage", "Stage 10"],
+  ["20261209100000_add_messaging_settings", "TenantMessagingSettings, PhoneVerification", "Stage 8"],
+  ["20261211180000_add_conversations", "Conversation, ConversationGroup, ConversationParticipant, ConversationMessage", "Stage 10"],
 ];
 
 const decided: string[][] = [
@@ -231,22 +263,36 @@ const decided: string[][] = [
   ["2026-12-08", "Alerts", "Enabling an alert for a group or person starts that member with In-app, Email and Text on; each person can switch channels off. Person Disabled removes them from the rule (group enable still covers other members)."],
   ["2026-12-08", "Notifications UI", "Admin Notifications matches Access/Restrictions: side nav by area, Groups/People drawer with Enabled/Disabled."],  ["2026-12-10", "Stage 10 schema", "Operator approved the add_conversations schema: Conversation, ConversationGroup, ConversationParticipant (lastReadAt), ConversationMessage, all tenant-scoped. Stage 10 moved to the next session; Kelly Rotation redesign (kelly-vacation-plan) went first."],
   ["2026-12-11", "Stage 10 sequencing", "All Kelly items in kelly-vacation-plan (including 3.5 polish and 3.6 Admin Manual Trade Entry) will be completed before continuing with Stage 10."],
+  ["2026-12-11", "Stage 10 migration name", "Renamed to 20261211180000_add_conversations (same approved tables) so it sorts after migrations already on staging."],
+  ["2026-12-11", "Stage 10 recipients", "A new message goes to groups or to people, not both (the approved schema has no way to tell a named person from a group member's read marker). Group conversations follow live membership plus the starter."],
+  ["2026-12-14", "Stage 10 session close", "Merged to staging/staging-checks. Next = confirm migrate deploy + operator click check on kankakee. Staging branch rename docs use staging/staging-checks."],
+  ["2026-12-14", "Stage 10 migration", "Operator applied 20261211180000_add_conversations on staging Neon. Next = click check on kankakee."],
+  ["2026-12-14", "message.new channels", "Keep defaulting message.new to all channels (bell, email, text). People can still turn channels off in Settings > Notifications."],
+  ["2026-12-14", "Conversation recipients", "No groups + named people in one conversation. Stay groups-or-people only (parked: mixing them)."],
+  ["2026-12-14", "Stage 11 started", "Release checklist at docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md. Next = staging smoke (section C), then production only with written OK."],
+  ["2026-12-14", "Stage 11 section C", "Operator confirmed kankakee staging smoke complete. Next = production D–E (backup/migrate/env), then written OK for merge (F)."],
+  ["2026-12-14", "Stage 11 section D", "Production Neon: applied 20261211180000_add_conversations. Next = E (MESSAGING_MODE=log) then written OK for F."],
+  ["2026-12-14", "Stage 11 section E", "Production Render: MESSAGING_MODE=log is set. RESEND_API_KEY, EMAIL_FROM, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_MESSAGING_SERVICE_SID are NOT set on production (none exist). Live send waits on section G; copy from staging Render when ready."],
+  ["2026-12-14", "Stage 11 section F", "Operator approved merge staging/staging-checks → main (this chat). Merged as bfa9a46 (PR #75)."],
+  ["2026-12-14", "Stage 11 Done", "Production smoke passed on cifpdil. Features live in MESSAGING_MODE=log. Section G (copy Resend/Twilio vars, then live) was still parked."],
+  ["2026-12-15", "Branch", "Never create or switch branches without explicit operator OK. Stay on the named feature branch; no PR unless asked. Do not invent cursor/ heads for tooling."],
+  ["2026-12-15", "Canvas", "Live Groups plan link replaced: use canvas id 455fa742-ef44-4e50-a9a9-99185c4761a6 (old eb11eb44 failed to load after store conflict)."],
+  ["2026-12-15", "Stage G", "First live department is cifpdil production. Copy Resend/Twilio vars from staging Render → production, then MESSAGING_MODE=live and one controlled send."],
+  ["2026-12-15", "Stage G Done", "Operator set Resend/Twilio on production (from vendor dashboards; staging had none), Neon smsFromNumber for cifpdil, MESSAGING_MODE=live, Send code text confirmed. Left live. Groups plan stages 0–11 + G all Done."],
+  ["2026-12-16", "Parked cleanup", "Moved to backlog: Twilio webhooks, SSE/WebSocket, attachments, mobile push, digests, group membership audit, mixed conversations. Next = Stage 12 assignedTo."],
+  ["2026-12-16", "Stages 13–14 back", "Department-defined roles (8) and Access user-type dropdowns (11) brought back onto this plan after Stage 12. Separate settings.<module> keys (10) moved to backlog."],
+  ["2026-12-15", "Staging messaging env", "Operator added RESEND_* / TWILIO_* on staging Render; MESSAGING_MODE stays log."],
 ];
 
 const stillOpen: string[][] = [
-  ["Audit rows for group create/rename/delete and membership changes", "Later"],
-  ["Rename 'Access/Restrictions' to 'Access/Permissions'?", "Stage 4"],
-  ["Separate settings.<module> keys, so someone can change a module's settings without managing its records? Needs a server permission change (approval).", "Later"],
-  ["Text wording and sender name per department", "Stage 8"],
-  ["Default monthly text limit (for example 500)", "Stage 8"],
-  ["Include the address in incident texts?", "Stage 9"],
-  ["Custom user types from Personnel Management > User Types (for example Captain) do not show as role choices in Access/Restrictions, which only lists Superadmin, Admin, Subadmin, User. Support them there, or use Groups instead? Operator is deciding.", "Backlog"],
+  ["Stage 12 schema shape for assignedUserId (additive) — approve before coding", "Before Stage 12 build"],
+  ["Stage 13 role model — how User Types bear permissions vs Groups overrides (auth OK required)", "Before Stage 13 build"],
 ];
 
 function StepCard({ s }: { s: Step }) {
   return (
-    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New"}>
-      <CardHeader trailing={<Pill size="sm" active={s.status === "Next"}>{s.status ? `Stage ${s.n} · ${s.status}` : `Stage ${s.n}`}</Pill>}>{s.title}</CardHeader>
+    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New" || s.n === "12" || s.n === "13" || s.n === "14"}>
+      <CardHeader trailing={<Pill size="sm" active={s.status === "Next" || s.status === "Done"}>{s.status ? `Stage ${s.n} · ${s.status}` : `Stage ${s.n}`}</Pill>}>{s.title}</CardHeader>
       <CardBody>
         <Stack gap={8}>
           <Text size="small"><Text as="span" weight="semibold">What is wrong: </Text>{s.problem}</Text>
@@ -342,15 +388,18 @@ function Architecture() {
       <Table headers={["Migration", "Tables", "Stage"]} rows={tables} />
       <H2>Environment variables (Render and .env.server only)</H2>
       <Table
-        headers={["Name", "Purpose"]}
+        headers={["Name", "Purpose", "Production (Dec 15, 2026 — Stage G Done)"]}
         rows={[
-          ["MESSAGING_MODE", "log (record only, default on staging) or live (actually send)"],
-          ["RESEND_API_KEY", "Resend sending key"],
-          ["NOTIFY_EMAIL_FROM", "Sender, for example Fire Ultimate <alerts@fireultimate.app>"],
-          ["TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN", "Fire Ultimate's Twilio account"],
-          ["TWILIO_MESSAGING_SERVICE_SID", "Messaging Service holding every department number"],
+          ["MESSAGING_MODE", "log (record only) or live (actually send)", "live (cifpdil)"],
+          ["RESEND_API_KEY", "Resend sending key", "Set (from Resend dashboard)"],
+          ["EMAIL_FROM", "Sender, for example Fire Ultimate <alerts@fireultimate.app> (code reads EMAIL_FROM)", "Set"],
+          ["TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN", "Fire Ultimate's Twilio account", "Set (from Twilio console)"],
+          ["TWILIO_MESSAGING_SERVICE_SID", "Messaging Service holding every department number", "Set (from Twilio Messaging Service)"],
         ]}
       />
+      <Callout tone="success" title="Stage G Done — cifpdil live">
+        {"Production has Resend/Twilio vars and MESSAGING_MODE=live. cifpdil has smsFromNumber in TenantMessagingSettings. Profile Send code confirmed on the test phone."}
+      </Callout>
     </Stack>
   );
 }
@@ -396,17 +445,18 @@ function Safety() {
 function Parked() {
   return (
     <Stack gap={12}>
-      <H2>Later</H2>
+      <H2>On this plan vs backlog (December 16, 2026)</H2>
+      <Callout tone="info" title="Session close">
+        {"Next = Stage 12 (assignedTo user id). Then Stage 13 (department roles / User Types) and Stage 14 (those types in Access dropdowns). Item 10 (separate settings keys) and other former Parked items live on the backlog plan."}
+      </Callout>
       <Table
-        headers={["Item", "Why it waits"]}
+        headers={["Item", "Where"]}
         rows={[
-          ["Twilio delivery and inbound webhooks", "Needs new public routes (an auth change). Advanced Opt-Out handles STOP for now."],
-          ["Live updates (SSE or WebSocket) for the bell and conversations", "Refreshing every 30–60 seconds is enough for version 1"],
-          ["Store a user id for maintenance assignedTo", "Today it is a free-text name"],
-          ["Attachments in messages", "Waits for R2 file storage"],
-          ["Mobile push notifications", "Needs a mobile app"],
-          ["Daily digest emails", "Not requested yet"],
-          ["Department-defined extra roles", "The old Phase B; groups cover most needs"],
+          ["Maintenance assignedTo user id", "This plan — Stage 12 Next"],
+          ["Department-defined extra roles (User Types)", "This plan — Stage 13 New"],
+          ["Custom user types in Access dropdowns", "This plan — Stage 14 New"],
+          ["Separate settings.<module> keys", "Backlog — Parked from other plans"],
+          ["Twilio webhooks; SSE/WebSocket; attachments; push; digests; group membership audit; mixed conversations", "Backlog — Parked from other plans"],
         ]}
       />
     </Stack>
@@ -417,26 +467,17 @@ export default function Plan() {
   const theme = useHostTheme();
   const tabs = ["Start here", "Setup", "Access", "Notifications", "Messaging & release", "Alert events", "Module map", "How it works", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
-  const [tab, setTab] = useState<T>("Start here");
+  const [tab, setTab] = useState<T>("Messaging & release");
   const stageFor: Record<string, string> = { "Setup": "setup", "Access": "access", "Notifications": "notify", "Messaging & release": "messaging" };
   const st = stages.find((s) => s.id === stageFor[tab]);
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 11, 2026 (Chicago) · Twilio A2P approved and number Registered · Stages 0–9 passed on staging; Stage 10 next when named</Text>
+        <Text size="small" tone="tertiary">Updated December 16, 2026 (Chicago) · Next = Stage 12; then 13–14 (roles / Access types); live canvas id 455fa742</Text>
         <H1>Fire Ultimate — Groups, Permissions & Messaging</H1>
       </Stack>
-      <Callout tone="success" title="Stage 0 is done (December 6, 2026); A2P Registered (December 11)">
-        Plan, docs, and handoff notes are in the repo. Resend and Render staging messaging env vars are set. fireultimatehq.com hosts the Privacy Policy, Terms & Conditions, and text alert sign-up page. December 11, 2026: the Twilio A2P 10DLC campaign is approved and the messaging number shows Registered. App text sending still waits on Stage 8+.
-      </Callout>
-      <Callout tone="success" title="Stage 1 passed on staging">
-        Migration 20261202100000_add_personnel_details is applied to staging Neon (28 migrations). Stage 1 and the round-1 fixes (rename follows the schedule, Account Audit Log, form pop-ups, CSV conflicts, EMS units from apparatus) passed the re-check on staging/staging-checks. Production needs the same migration before this code reaches main.
-      </Callout>
-      <Callout tone="success" title="Stage 2 passed on staging">
-        Access catalog/resolver routes, Group/GroupMember/AccessGrant schema + migration 20261203100000_add_groups_access, and snapshot/precedence/tenant tests are merged to staging/staging-checks (PR #54). Operator applied the migration in staging Neon and confirmed the staging checks passed.
-      </Callout>
-      <Callout tone="success" title="Stage 3 passed on staging">
-        PR #57 merged Stage 3 into staging/staging-checks (commit 4dba6d5). Manage Groups UI + groups API routes/tests are on staging with tenant isolation and leader no-escalation checks. Click check round 1 found that non-admin leaders had no menu link to Manage Groups; fixed in e99858d (PR #58) and the re-check passed. Stage 4 (sectioned Access page) is built on feature/demo-modules; next is its staging click check.
+      <Callout tone="warning" title="Next — Stage 12 (maintenance assignedTo user id)">
+        {"Stages 0–11 and G Done. Next: Stage 12 assignedTo user id (schema OK before code). After that: Stage 13 department User Types as roles, Stage 14 those types in Access dropdowns. Separate settings keys and other parked items are on the backlog plan."}
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

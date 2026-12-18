@@ -25,6 +25,7 @@ export const WIDGETS: WidgetInfo[] = [
   { id: "calendar", title: "Calendar", description: "Scheduled events by month.", w: 4, h: 7 },
   { id: "quickLinks", title: "Quick Links", description: "Shortcuts to common pages.", w: 4, h: 4 },
   { id: "dtbs", title: "DTB's Due", description: "Daily Training Bulletins to acknowledge.", w: 4, h: 3 },
+  { id: "messages", title: "Unread Messages", description: "New messages in your conversations.", w: 3, h: 2 },
 ];
 
 export const WIDGET_BY_ID = new Map(WIDGETS.map((widget) => [widget.id, widget]));
@@ -67,4 +68,5 @@ export const WIDGET_LINKS: Partial<Record<DashboardWidgetId, string>> = {
   maintenance: "/apparatus/maintenance-logs",
   checksDue: "/file-center/checklists",
   trades: "/personnel/trades#active-requests",
+  messages: "/messaging/view-messages",
 };

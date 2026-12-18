@@ -24,7 +24,7 @@ Source of truth: `docs/plans/canvases/backlog-integration-plan.canvas.tsx` (canv
 | BI-1.1 | New | Roles / account management | Hide or lock superadmin account targets from admin-level Personnel Management actions. |
 | BI-1.2 | New | Audit visibility | Keep superadmin actions logged but filter admin-visible account-audit results. |
 | BI-1.3 | Updated | Role policy | Decide secretary/custom-role policy (label-only vs permission-bearing). |
-| BI-2.1 | Waiting on click check | CAD parsing | KANCOMM creates or updates one Draft by dispatch number. Plan: `docs/plans/canvases/kancomm-cad-parsing-plan.canvas.tsx`. Merged through PR #65. |
+| BI-2.1 | Done (plan archived) | CAD parsing | KANCOMM creates or updates one Draft by dispatch number. Plan archived: `docs/completed/kancomm-cad-parsing-plan.canvas.tsx`. Open leftovers on backlog “Parked from other plans”. Merged through PR #65. |
 | BI-2.2 | Waiting on click check | CAD parsing | ICOMM / KANCOMM profile on Incident Parsing. Crescent stays ICOMM. |
 | BI-2.3 | Waiting on click check | CAD parsing | HTML-only bodies, jammed/spaced city+occupancy, and dispatcher notes between the address and the CAD bracket. |
 | BI-2.4 | Waiting on click check | CAD tests | Unit fixtures cover short and notes bodies. Operator still confirms Preview, Raw Email Reprocess, and the occupancy column on staging. |
@@ -54,11 +54,12 @@ Primary touchpoints for BI items:
 
 | Canvas file | Current state | Open items still to complete |
 |-------------|---------------|------------------------------|
-| `backlog-integration-plan.canvas.tsx` | Active planning-only handoff | BI-0.1 through BI-6.2 (all items listed in top-priority section above). |
-| `weekday-schedule-test-plan.canvas.tsx` | Active | Step 7 (Next): push and run Watseka staging trial (`watsekademo.staging.fireultimate.app`). |
+| `backlog-integration-plan.canvas.tsx` | Active planning-only handoff | BI-0.1 through BI-6.2 (all items listed in top-priority section above). Parked leftovers from NERIS EMS-look and KANCOMM. |
+| `groups-permissions-messaging-plan.canvas.tsx` | Active | **Next = Stage G** (production Resend + Twilio live send). Stages 0–11 Done. |
+| `nemsis-compliance-plan.canvas.tsx` | Active | Continue from the step marked Next on that canvas. |
 | `schedule-mobile-plan.canvas.tsx` | Parked (do not start until asked) | M1–M5 (all New): choose phone layout, then mobile header/day list/pickers/day-block modal sequence. |
 | `repair-plan.canvas.tsx` | Mixed historical plan (many done; remaining items still tracked). Updated 2026-12-11 with Eric Hoffmann FR answers; ESO/PSTRAX parked. | 9C (New), 10/11/13/15/17/18/20/21/23/26/27/28 (Updated), 21A (New). FR vendor wait is A3 only. |
-| `step-5-6-secure-sessions-design.canvas.tsx` | Older design reference | Design reference only; implementation status tracked in security/task plans and completed archive docs. |
+| Completed canvases (weekday schedule, Steps 5–6 design, KANCOMM, Kelly, NERIS EMS look, schedule visual) | Archived under `docs/completed/` | See `docs/completed/README.md`. |
 
 ---
 
@@ -209,7 +210,7 @@ Every CAD item below is still open. Do not start coding until the operator names
 | C12 | Open | Automatic email cleanup after N days or M stored emails, with an admin setting. |
 | C13 | Open | Apparatus matching polish (own units vs mutual aid) and duplicate-call tuning. |
 | C14 | Open | Optional: the Cloudflare Worker drops a disallowed sender before it calls the API. |
-| F7 | Open / later | After CAD is reliable: in-app alerts, dispatcher-note alerts, a map, optional text messages, a mobile app, and a station-log summary. Depends on C1–C4 working first. **2026-12-05:** in-app alerts, email and optional text messages are planned in `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` (Stages 7–9, Resend + Twilio). The "new incident or CAD dispatch" alert there still depends on C1–C4. **2026-12-11:** Twilio A2P 10DLC campaign is approved and the messaging number shows **Registered** in Twilio. Carrier registration is ready; app send code still waits on the messaging plan (Stage 8+) and operator go-ahead. See `docs/integrations.md` (Email and text messaging). |
+| F7 | Partial / later | In-app alerts, email (Resend), and text (Twilio) are **live for cifpdil** (Groups plan Stages 7–G Done 2026-12-15). Still later in this row: dispatcher-note alerts, map pieces tied to CAD, mobile app, station-log summary. New incident/CAD alerts still depend on C1–C4 for full CAD reliability. See `docs/integrations.md`. |
 
 ---
 

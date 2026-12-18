@@ -158,25 +158,25 @@ Note: `dAgency.01`, `dAgency.02` and `dAgency.04` also appear in every EMS file 
 | eDisposition.30 | Transport Disposition | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Disposition |
 | eDisposition.32 | Level of Care Provided per Protocol | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Incident > Disposition |
 | eExam.01 | Estimated Body Weight in Kilograms | Recommended | EMS-1, EMS-2, EMS-3 | ON FORM | Patient > Demographics |
-| eExam.02 | Length Based Tape Measure |  | EMS-3 | ON FORM | Assessments > Assessment |
-| eExam.03 | Date/Time of Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessment |
-| eExam.04 | Skin Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Skin |
-| eExam.05 | Head Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Head |
-| eExam.06 | Face Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Face |
-| eExam.07 | Neck Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Neck |
-| eExam.09 | Heart Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Heart |
-| eExam.11 | Abdomen Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Abdomen |
-| eExam.12 | Pelvis/Genitourinary Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Pelvis / GU |
-| eExam.14 | Back and Spine Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Back / Spine |
-| eExam.15 | Extremity Assessment Finding Location |  | EMS-3 | ON FORM | Assessments > Extremities |
-| eExam.16 | Extremities Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Extremities |
-| eExam.18 | Eye Assessment |  | EMS-2 | ON FORM | Assessments > Eyes |
-| eExam.19 | Mental Status Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Mental Status |
-| eExam.20 | Neurological Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Neurological |
-| eExam.22 | Lung Assessment Finding Location |  | EMS-3 | ON FORM | Assessments > Lungs |
-| eExam.23 | Lung Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Lungs |
-| eExam.24 | Chest Assessment Finding Location |  | EMS-2 | ON FORM | Assessments > Chest |
-| eExam.25 | Chest Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Chest |
+| eExam.02 | Length Based Tape Measure |  | EMS-3 | ON FORM | Assessments > Length-Based Tape (Pediatric) |
+| eExam.03 | Date/Time of Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.04 | Skin Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.05 | Head Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.06 | Face Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.07 | Neck Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.09 | Heart Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.11 | Abdomen Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.12 | Pelvis/Genitourinary Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.14 | Back and Spine Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.15 | Extremity Assessment Finding Location |  | EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.16 | Extremities Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.18 | Eye Assessment |  | EMS-2 | ON FORM | Assessments > Assessments |
+| eExam.19 | Mental Status Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.20 | Neurological Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.22 | Lung Assessment Finding Location |  | EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.23 | Lung Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
+| eExam.24 | Chest Assessment Finding Location |  | EMS-2 | ON FORM | Assessments > Assessments |
+| eExam.25 | Chest Assessment |  | EMS-2, EMS-3 | ON FORM | Assessments > Assessments |
 | eHistory.01 | Barriers to Patient Care | Required | EMS-1, EMS-2, EMS-3, EMS-4, EMS-5 | ON FORM | Patient > History |
 | eHistory.02 | Last Name of Patient's Practitioner |  | EMS-1, EMS-5 | ON FORM | Patient > Practitioners |
 | eHistory.03 | First Name of Patient's Practitioner |  | EMS-1, EMS-5 | ON FORM | Patient > Practitioners |

@@ -291,3 +291,19 @@ One row each time a NERIS report is saved or unlocked. It records who, when, whi
 
 - Add-only. Rows are kept forever and shown inside that report. Approved and built October 30, 2026. Not applied to staging or production yet.
 - Department logo, dispatch workflow states, submenu visibility, and submenu cards are stored in `DepartmentDetails.payloadJson.sharedDepartmentSettings`. That object holds no passwords. The logo is limited to 500 KB.
+
+---
+
+## 14. Groups and messaging (Stages 1–10)
+
+Add-only tables under tenant isolation. Migrations through `20261211180000_add_conversations`. Staging has them; production needs Stage 11 migrate before Stage 10 code.
+
+| Table | Purpose |
+|-------|---------|
+| `Group` / `GroupMember` / `GroupAccessGrant` | Named groups, members, permission grants |
+| `Notification` / `NotificationRule` / `NotificationPreference` | Bell inbox, auto rules, per-user channel choices |
+| `PhoneVerificationChallenge` | 6-digit SMS verify for text consent |
+| `MessageOutbox` | Email/SMS queue (`MESSAGING_MODE=log` or live) |
+| `Conversation` / `ConversationParticipant` / `ConversationGroup` / `Message` | Threads to groups **or** named people (not both); group threads use live membership |
+
+`message.new` preferences default to bell + email + text on. No auth secrets in `payloadJson`.

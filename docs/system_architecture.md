@@ -197,13 +197,23 @@ For detailed multi-tenant and domain setup, see `docs/plans/task-2-multitenant-d
 
 ---
 
+## Modules added with Groups / Messaging (Stages 1–10)
+
+| Area | Where |
+|------|--------|
+| Groups and access grants | `server/modules/groups.mjs`, `server/auth/access.mjs`, `server/auth/accessCatalog.mjs` |
+| Notifications (bell, rules, preferences) | `server/modules/notifications.mjs`, `server/notifications/*` (dispatch, outbox worker ~15 s, email/SMS providers) |
+| Messaging (conversations) | `server/modules/messages.mjs`, `src/pages/messaging/*` |
+| Release checklist | `docs/procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md` |
+
+`MESSAGING_MODE=log` records outbound email/text without sending. Staging stays in `log` until the operator chooses live.
+
 ## Planned Modules (Not Yet Implemented)
 
-The following are planned but **not** currently implemented:
+The following are planned but **not** currently implemented as full products (pieces may already exist in staging):
 
-- NEMSIS EMS reporting
-- CAD / dispatch system integration
-- Persistent incident database (relational Incident table)
-- GIS routing / mapping
+- Full NEMSIS EMS go-live (compliance plan)
+- Twilio delivery / inbound webhooks (auth change; Later)
+- GIS routing
 
-Agents should not assume these systems or tables exist. Do not add code that depends on them without explicit approval.
+Agents should not assume unfinished systems or tables exist. Do not add code that depends on them without explicit approval.

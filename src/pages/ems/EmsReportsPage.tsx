@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Upload } from "lucide-react";
+import { Plus, TriangleAlert, Upload } from "lucide-react";
 import {
   createEmsReport,
   emsStatusTone,
@@ -11,6 +11,7 @@ import {
   type EmsReportSummary,
 } from "../../api/ems";
 import { getIncidentList } from "../../api/incidents";
+import { getNeedsFix } from "../../api/qm";
 import type { IncidentCallSummary } from "../../appData";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
@@ -18,12 +19,13 @@ import { fullNameForUsername, useModuleLookups } from "../../moduleLookups";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText, formatDateKey } from "../maintenance/maintenanceUtils";
 
-type ListFilter = "mine" | "Draft" | "In Review" | "Locked" | "all";
+type ListFilter = "mine" | "Draft" | "In Review" | "Info Needed" | "Locked" | "all";
 
 const FILTERS: { id: ListFilter; label: string }[] = [
   { id: "mine", label: "My Open" },
   { id: "Draft", label: "Draft" },
   { id: "In Review", label: "In Review" },
+  { id: "Info Needed", label: "Info Needed" },
   { id: "Locked", label: "Locked" },
   { id: "all", label: "All" },
 ];
@@ -128,6 +130,7 @@ export function EmsReportsPage() {
   const [viewer, setViewer] = useState("");
   const [importAllowed, setImportAllowed] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [needsFix, setNeedsFix] = useState<EmsReportSummary[]>([]);
   const importInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -135,6 +138,11 @@ export function EmsReportsPage() {
     void getEmsSettings()
       .then((settings) => {
         if (active) setImportAllowed(Boolean(settings.nemsisImportAllowed));
+      })
+      .catch(() => undefined);
+    void getNeedsFix()
+      .then((next) => {
+        if (active) setNeedsFix(next);
       })
       .catch(() => undefined);
     return () => {
@@ -334,6 +342,26 @@ export function EmsReportsPage() {
       </header>
       <EmsDemoBanner />
       {error ? <p className="field-error">{error}</p> : null}
+      {needsFix.length > 0 ? (
+        <article className="panel ems-needs-fix">
+          <h2>
+            <TriangleAlert size={16} aria-hidden="true" /> Needs my fix ({needsFix.length})
+          </h2>
+          <p className="field-hint">Quality Management sent these charts back. Open one, fix what QM listed, and Lock it again.</p>
+          <ul>
+            {needsFix.map((row) => (
+              <li key={row.id}>
+                <button type="button" className="link-button" onClick={() => navigate(`/reporting/ems/${encodeURIComponent(row.id)}`)}>
+                  EHR {row.reportNumber}
+                  {row.incidentNumber ? ` · Incident ${row.incidentNumber}` : ""}
+                  {row.serviceDate ? ` · ${formatDateKey(row.serviceDate)}` : ""}
+                  {row.unit ? ` · ${row.unit}` : ""}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </article>
+      ) : null}
       {creating ? (
         <NewEhrDialog onCancel={() => setCreating(false)} onCreated={(id) => navigate(`/reporting/ems/${encodeURIComponent(id)}`)} />
       ) : null}

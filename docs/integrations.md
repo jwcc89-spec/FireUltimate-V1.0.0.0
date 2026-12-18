@@ -73,22 +73,23 @@ This document describes how FireUltimate connects to **external systems**. It is
 
 | Status | Notes |
 |--------|--------|
-| **Planned; not implemented** | Nothing in the app sends email or text messages yet. The only email path today is **inbound** CAD email (Cloudflare Worker to `POST /api/cad/inbound-email`). |
+| **Integrated / live (cifpdil)** | Bell alerts, email (Resend), text (Twilio), phone verify, and group/person conversations. Staging stays `MESSAGING_MODE=log`. Production cifpdil is `MESSAGING_MODE=live` (Stage G Done 2026-12-15). Inbound CAD email is separate (`POST /api/cad/inbound-email`). |
 
-- **Plan:** [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx) (Stages 7–8 and 10). Decided 2026-11-30.
-- **Email provider:** Resend. Sends from the `fireultimate.app` domain (SPF and DKIM records in Cloudflare DNS). Called with `fetch` (`POST https://api.resend.com/emails`); no npm package.
+- **Plan:** [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx) (Stages 7–8 and 10 built; Stage 11 Release). Decided 2026-11-30; channel defaults and groups-or-people locked 2026-12-14.
+- **Email provider:** Resend. Sends from the `fireultimate.app` domain (SPF and DKIM records in Cloudflare DNS). Called with `fetch` (`POST https://api.resend.com/emails`); no npm package. Outbox worker runs about every 15 s.
 - **Text provider:** Twilio, one account owned by Fire Ultimate.
   - US carriers require A2P 10DLC registration: one brand (Fire Ultimate) and one "Account notifications" campaign.
   - One Messaging Service with Advanced Opt-Out on, so STOP replies are handled by Twilio.
   - **One phone number per department.** The number and a monthly text limit per department are set by Fire Ultimate through a platform admin-key route.
-  - **2026-12-11:** A2P 10DLC campaign is **approved** and the messaging number shows **Registered** in Twilio. Carrier side is ready; the app still does not send texts until messaging Stage 8+ ships (PRIORITY **F7**).
-- **Secrets:** environment variables only (`.env.server` locally, Render on staging and production). Never in the frontend and never in `DepartmentDetails.payloadJson`. Names: `MESSAGING_MODE`, `RESEND_API_KEY`, `NOTIFY_EMAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` (listed in `.env.server.example`).
-- **Safety switch:** `MESSAGING_MODE=log` records each email or text in the outbox table and the server log without sending it. Staging stays in `log` until the operator tests with one phone.
-- **Consent:** members choose email and text per alert in Settings > Notifications. Text needs a confirmed phone (a 6-digit code). Texts are a convenience, not a replacement for dispatch paging.
+  - **2026-12-11:** A2P 10DLC campaign is **approved** and the messaging number shows **Registered** in Twilio.
+- **Secrets:** environment variables only (`.env.server` locally, Render on staging and production). Never in the frontend and never in `DepartmentDetails.payloadJson`. Names: `MESSAGING_MODE`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` (listed in `.env.server.example`).
+- **Safety switch:** `MESSAGING_MODE=log` records each email or text in the outbox table and the server log without sending it. Staging stays in `log`. Production cifpdil is `live` after Stage G (2026-12-15).
+- **Consent:** members choose email and text per alert in Settings > Notifications. Text needs a confirmed phone (a 6-digit code). Texts are a convenience, not a replacement for dispatch paging. `message.new` defaults to bell + email + text on.
+- **Conversations:** Messaging > View/Create Messages. A thread is to groups **or** to named people, not both. Group threads follow live membership.
 - **Later:** Twilio delivery and inbound webhooks. They need new public routes, which is an auth change that needs approval.
 
-**Do this now:** Twilio A2P and number registration are done. Continue messaging plan Stages without inventing send code until Stage 8 is named.  
-**Do this later:** Update this section to "Integrated" when Stage 8 ships, and add the outbox worker to `docs/system_architecture.md`.
+**Do this now:** Nothing for messaging release — Stage G Done for cifpdil.  
+**Do this later:** Twilio delivery/inbound webhooks (auth change); other departments’ `smsFromNumber`; optional staging Render vars for safer staging live tests.
 
 ---
 
@@ -124,7 +125,7 @@ This document describes how FireUltimate connects to **external systems**. It is
 | NERIS | Yes | `server/neris-proxy.mjs`, `Tenant.nerisEntityId`, `POST /api/neris/export` |
 | Fire Recovery USA | In progress / planned | [procedures/FIRE_RECOVERY_USA_API_REFERENCE.md](procedures/FIRE_RECOVERY_USA_API_REFERENCE.md) |
 | NEMSIS | Demo EHR; draft XML download only (not validated); no submission | [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md), `server/modules/ems.mjs` |
-| Resend (email) and Twilio (text) | No (planned; A2P campaign approved, number Registered 2026-12-11) | [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx), PRIORITY F7 |
+| Resend (email) and Twilio (text) | Yes (cifpdil live 2026-12-15; staging stays log) | [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx), PRIORITY F7 |
 | ESO | No (parked research) | PRIORITY F9; repair-plan Parked & future |
 | PSTRAX | No (parked research; future integration) | PRIORITY F10; repair-plan Parked & future |
 

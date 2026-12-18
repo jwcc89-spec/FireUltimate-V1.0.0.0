@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Flame, MapPin, Search, UserCheck } from "lucide-react";
-import { searchEmsPatients, type EmsPatientMatch, type EmsPayload } from "../../api/ems";
-import { TIME_INTERVALS, asText, intervalText, isPatientLookupKey, loadedMiles } from "../../ems/emsForm";
+import { getEmsRouteMiles, searchEmsPatients, type EmsPatientMatch, type EmsPayload } from "../../api/ems";
+import { LOADED_MILES_KEY, TIME_INTERVALS, asText, intervalText, isPatientLookupKey, loadedMiles } from "../../ems/emsForm";
 import type { EmsFieldContext } from "./EmsFields";
 
 export function TimesSummary({ payload }: { payload: EmsPayload }) {
@@ -21,13 +21,66 @@ export function TimesSummary({ payload }: { payload: EmsPayload }) {
   );
 }
 
-export function MileageSummary({ payload }: { payload: EmsPayload }) {
-  const miles = loadedMiles(payload);
+const SCENE_ADDRESS = ["eScene.15", "eScene.17", "eScene.18", "eScene.19"];
+const DESTINATION_ADDRESS = ["eDisposition.03", "eDisposition.04", "eDisposition.05", "eDisposition.07"];
+const FIPS_TO_STATE: Record<string, string> = { "17": "IL", "18": "IN", "19": "IA", "26": "MI", "29": "MO", "55": "WI" };
+
+function oneLine(payload: EmsPayload, [street, city, state, zip]: string[]): string {
+  if (!asText(payload[street]).trim()) return "";
+  const stateCode = FIPS_TO_STATE[asText(payload[state])] ?? asText(payload[state]);
+  return [asText(payload[street]), asText(payload[city]), [stateCode, asText(payload[zip])].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+}
+
+/**
+ * Odometer miles, and Loaded Miles from the map: once the scene and destination addresses are both known and Loaded Miles is
+ * blank, it asks the server once for the driving distance (scene to hospital only; never the patient's home address).
+ */
+export function MileageSummary({ context }: { context: EmsFieldContext }) {
+  const { payload, disabled, patch } = context;
+  const odometer = loadedMiles(payload);
+  const from = oneLine(payload, SCENE_ADDRESS);
+  const to = oneLine(payload, DESTINATION_ADDRESS);
+  const pair = from && to ? `${from}|${to}` : "";
+  const [status, setStatus] = useState("");
+  const asked = useRef("");
+  const blank = !asText(payload[LOADED_MILES_KEY]);
+
+  const work = useCallback(async () => {
+    if (!from || !to) return;
+    setStatus("Working out miles from the map…");
+    try {
+      const result = await getEmsRouteMiles({ from, to });
+      if (result.found) {
+        patch({ [LOADED_MILES_KEY]: result.miles });
+        setStatus("");
+      } else setStatus("The map could not find a route. Enter Loaded Miles by hand.");
+    } catch {
+      setStatus("The map did not answer. Enter Loaded Miles by hand.");
+    }
+  }, [from, to, patch]);
+
+  useEffect(() => {
+    if (disabled || !pair || !blank || asked.current === pair) return;
+    const timer = window.setTimeout(() => {
+      asked.current = pair;
+      void work();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [disabled, pair, blank, work]);
+
   return (
-    <div className="ems-summary-card ems-interval-grid">
-      <div className="ems-interval">
-        <span>Loaded Miles</span>
-        <strong className={miles ? undefined : "muted"}>{miles || "--"}</strong>
+    <div className="ems-summary-card ems-summary-row">
+      <div className="ems-interval-grid">
+        <div className="ems-interval">
+          <span>Odometer Miles</span>
+          <strong className={odometer ? undefined : "muted"}>{odometer || "--"}</strong>
+        </div>
+      </div>
+      <div className="ems-summary-actions">
+        {status ? <small className="field-hint">{status}</small> : null}
+        <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={disabled || !pair} onClick={() => void work()}>
+          <MapPin size={14} aria-hidden="true" /> {pair ? "Loaded Miles from Map" : "Needs scene and destination address"}
+        </button>
       </div>
     </div>
   );
@@ -73,6 +126,7 @@ const SCENE_TO_HOME: [string, string][] = [
   ["eScene.21", "ePatient.07"],
   ["eScene.18", "ePatient.08"],
   ["eScene.19", "ePatient.09"],
+  ["eScene.22", "ePatient.10"],
 ];
 
 export function CopySceneAddress({ context }: { context: EmsFieldContext }) {

@@ -5,6 +5,8 @@ import {
   CREW_GROUP,
   EMS_SECTIONS,
   HOME_MEDS_GROUP,
+  buttonChoices,
+  fieldApplies,
   fieldKind,
   fieldOptions,
   isStateRequired,
@@ -12,8 +14,10 @@ import {
   nemsisElement,
   rowGroupFieldKeys,
   type EmsFieldDef,
+  type EmsGroup,
   type EmsRowGroup,
 } from "./emsForm";
+import { ALL_EXAM_REGIONS } from "./emsExam";
 
 /** Every field definition on the chart, including the fields inside repeating cards. */
 function allFields(): EmsFieldDef[] {
@@ -25,9 +29,12 @@ function allFields(): EmsFieldDef[] {
   for (const section of EMS_SECTIONS) {
     for (const group of section.groups) {
       fields.push(...(group.fields ?? []));
-      if (group.exam) {
-        fields.push({ key: group.exam.key });
-        if (group.exam.locationKey) fields.push({ key: group.exam.locationKey });
+      if (group.custom === "assessments") {
+        for (const region of ALL_EXAM_REGIONS) {
+          fields.push({ key: region.key });
+          if (region.locationKey) fields.push({ key: region.locationKey });
+        }
+        fields.push({ key: "eExam.03" });
       }
       if (group.rowGroup) addRowGroup(group.rowGroup);
     }
@@ -74,11 +81,29 @@ test("hospital results are never starred or listed as missing (they come back af
   assert.equal(isStateRequired("eDisposition.27"), true);
 });
 
+test("Depart Scene stays editable for No Patient Found; only Cancelled PTA greys it out", () => {
+  let timesGroup: EmsGroup | undefined;
+  let depart: EmsFieldDef | undefined;
+  for (const section of EMS_SECTIONS) {
+    for (const group of section.groups) {
+      const field = group.fields?.find((entry) => entry.key === "eTimes.09");
+      if (field) {
+        timesGroup = group;
+        depart = field;
+      }
+    }
+  }
+  assert.ok(timesGroup && depart);
+  assert.equal(fieldApplies(timesGroup, depart, { "eDisposition.27": "4227009" }), true);
+  assert.equal(fieldApplies(timesGroup, depart, { "eDisposition.27": "4227003" }), true);
+  assert.equal(fieldApplies(timesGroup, depart, { "eDisposition.27": "4227001" }), true);
+  assert.equal(fieldApplies(timesGroup, depart, { "eDisposition.27": "4227005" }), false);
+});
+
 test("lung and chest findings use the NEMSIS exam elements", () => {
-  const exams = EMS_SECTIONS.find((section) => section.id === "assessments")?.groups.filter((group) => group.exam) ?? [];
-  const byId = Object.fromEntries(exams.map((group) => [group.id, group.exam]));
-  assert.deepEqual(byId.lungs, { key: "eExam.23", locationKey: "eExam.22" });
-  assert.deepEqual(byId.chest, { key: "eExam.25", locationKey: "eExam.24" });
+  const byId = Object.fromEntries(ALL_EXAM_REGIONS.map((region) => [region.id, region]));
+  assert.deepEqual([byId.lungs.key, byId.lungs.locationKey], ["eExam.23", "eExam.22"]);
+  assert.deepEqual([byId.chest.key, byId.chest.locationKey], ["eExam.25", "eExam.24"]);
 });
 
 test("old flat charts move into rows: one protocol row per protocol, crew safety and other agencies in one row", () => {
@@ -120,6 +145,7 @@ test("every element the five pre-test charts use has a place on the chart (Stage
     "src/pages/ems/EmsSettingsPage.tsx",
     "src/pages/ems/EmsForms.tsx",
     "src/pages/ems/EmsPanels.tsx",
+    "src/ems/emsExam.ts",
     "src/pages/ems/EmsFields.tsx",
     "src/ems/emsClinical.ts",
   ];
@@ -143,4 +169,24 @@ test("every element the five pre-test charts use has a place on the chart (Stage
     }
   }
   assert.deepEqual([...missing].sort(), []);
+});
+
+test("Edit Fields quick codes keep all buttons even when the labels are long", () => {
+  const field: EmsFieldDef = {
+    key: "eDispatch.02",
+    label: "EMD Performed",
+    quick: ["2302001", "2302003", "2302005", "2302007"],
+  };
+  const choices = buttonChoices(field, fieldOptions(field));
+  assert.ok(choices);
+  assert.equal(choices!.buttons.length, 4, "all four Edit Fields picks must show (do not trim for row width)");
+  assert.deepEqual(
+    choices!.buttons.map((option) => option.value),
+    ["2302001", "2302003", "2302005", "2302007"],
+  );
+});
+
+test("dropdown mode from Edit Fields hides the buttons", () => {
+  const field: EmsFieldDef = { key: "eDispatch.02", label: "EMD Performed", dropdown: true, quick: ["2302001"] };
+  assert.equal(buttonChoices(field, fieldOptions(field)), null);
 });

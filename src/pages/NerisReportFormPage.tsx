@@ -108,6 +108,7 @@ import {
 import { NerisGroupedOptionSelect as NerisGroupedOptionSelectBase } from "../NerisGroupedOptionSelect";
 import { NerisPropertyContactPicker } from "./prevention/NerisPropertyContactPicker";
 import { useMyPermissions } from "../useMyPermissions";
+import { NerisCustomFieldsCard } from "./NerisCustomFieldsCard";
 
 /** NERIS EHR always portals dropdowns so ems-ehr-group overflow does not clip them. */
 function NerisFlatMultiOptionSelect(
@@ -9305,6 +9306,13 @@ function NerisReportFormPage({
                     );
                   })
               : null}
+            <NerisCustomFieldsCard
+              key={currentSection.id}
+              incidentId={callNumber}
+              sectionId={currentSection.id}
+              canEdit={canEdit && permissionGrants?.["reports.edit"] !== false}
+              canManage={permissionGrants?.["neris.settings"] === true}
+            />
           </div>
 
           <div className="ems-ehr-pager neris-form-actions">

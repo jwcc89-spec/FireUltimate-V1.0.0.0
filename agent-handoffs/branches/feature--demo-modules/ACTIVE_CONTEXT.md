@@ -1,43 +1,27 @@
 # Active Context Snapshot (feature/demo-modules)
 
-**Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older W0–W7 / EMS history.**
+**Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
-
-Updated: 2026-12-11 (America/Chicago) — Kelly 3.6 click check passed on kankakee staging (`2e9cd91`); all Kelly items done. Next = Groups Stage 10.
+Updated: 2026-12-16 (America/Chicago) — Next = Groups Stage 12; then 13–14. Session closed.
 
 ---
 
 ## Current branch
-- `feature/demo-modules` (from `staging/staging-checks`).
-- After lint/build/test: commit + push this branch, then fetch `staging/staging-checks`, merge this branch in (FF if possible), and **push staging**. No PR unless asked.
+- `feature/demo-modules` only. After changes: commit + push → pull/merge/push `staging/staging-checks` → switch back. **No PR unless asked. Never force-push. Never create/switch branches unless operator says so.** Production: merge staging → `main` only with written OK.
 
-## Staging tip
-- `2e9cd91` on `staging/staging-checks` (Kelly 3.6 passed + live/repo canvases synced; session-close commit pushed right after). Always fetch and quote the latest tip after pushing.
-- **Next:** **Groups Stage 10** (`docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`) — schema approved; apply `20261206100000_add_conversations` to staging **before** merging Stage 10 code.
+## Staging / production tip
+- Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: Resend/Twilio vars present; `MESSAGING_MODE=log`.
 
 ## Active plan
-- Groups canvas (**Next = Stage 10**): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
-- Kelly canvas (**All Done**, 3.6 passed 2026-12-11): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
-
-## Do not re-do
-- Kelly Batch 1, tweaks, Batch 2, Batch 3.1–3.5 + 3.5 follow-ups (3.2 dropped). Stages 0–9. Old `kellyRotations` ignored. Always fetch staging before merging.
-- 3.6 admin trade entry: admin entries skip accept/approval and save as approved; no trade alert yet (later: notify both people).
+- Groups (**Next = Stage 12** assignedTo user id; then 13 roles, 14 Access user types): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` · [455fa742](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/455fa742-ef44-4e50-a9a9-99185c4761a6)
+- Backlog (holds settings keys + other parked): `docs/plans/canvases/backlog-integration-plan.canvas.tsx` · [f0c37ac5](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/f0c37ac5-609e-4a27-af2b-c337ad901635)
 
 ## Hard rules
-- Schedule/Kelly click tests only on `https://kankakee.staging.fireultimate.app`. 24-hour time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
-- No Prisma schema / migration / auth without explicit approval.
-- Staging reset: superadmin + `*.staging.fireultimate.app` + non-demo only (never production).
-- `npm test`: 2 known local-Postgres failures OK.
+- 24h time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
+- No Prisma schema / migration / auth without explicit OK.
+- Stay on operator-named branch. Staging click tests on `*.staging.fireultimate.app`. Staging stays `MESSAGING_MODE=log` unless deliberately testing live.
 
 ## Open decisions / Later
-- CT hours reporting (start/end already stored on Kelly `comp_time` segment).
-- CT on extra (non-required) seats: `seatsForPerson` still refuses extra seats; ask if CT should split them too.
-- Vacation remove leaves seat open (operator OK for now).
-- Live Twilio test. Groups Stage 10 migration before code merge. EMS / other: see archive.
-
-## Session end checklist (agents)
-1. Update this file (tip, Next, blockers) — keep it short.
-2. Add one `sessions/` note for the work done.
-3. Update canvas repo copy if a stage status changed.
-4. Commit, push feature branch, then merge/push staging.
+- Stage 12: approve `assignedUserId` schema before coding.
+- Stages 13–14: approve User Types → Access role model (auth) before coding.
+- Backlog: separate `settings.<module>` keys; Twilio webhooks; SSE; attachments; push; digests; group membership audit; mixed conversations.

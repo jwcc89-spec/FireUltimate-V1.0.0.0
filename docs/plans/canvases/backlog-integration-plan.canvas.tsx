@@ -641,7 +641,7 @@ function ParkedFromOtherPlans() {
     <Stack gap={12}>
       <H2>Parked from other plans</H2>
       <Callout tone="info" title="Source">
-        Moved here December 13, 2026 when the NERIS EMS-look plan was archived to docs/completed. Do not start these until named.
+        NERIS EMS-look (Dec 13). KANCOMM leftovers (Dec 15). Groups cleanup (Dec 16). Do not start until named. Still on Groups plan (not here): Stage 12 assignedTo, Stage 13 department roles, Stage 14 Access user-type dropdowns.
       </Callout>
       <Table
         headers={["Item", "Notes", "From"]}
@@ -650,6 +650,17 @@ function ParkedFromOtherPlans() {
           ["Fire Recovery incident detail page", "Out of scope for NERIS form work.", "NERIS EMS look"],
           ["NERIS export detail page", "Out of scope for NERIS form work.", "NERIS EMS look"],
           ["Shared report-frame component for EMS and NERIS", "EMS-look reused EMS styles without changing EMS. Revisit if both forms keep growing.", "NERIS EMS look"],
+          ["KANCOMM occupancy migration check", "Apply prisma/migrations/20261207180000_add_incident_occupancy on a database only if Incidents still shows Unexpected incidents list error. Crescent/ICOMM unchanged.", "KANCOMM CAD parsing"],
+          ["KANCOMM callback phone after CAD bracket", "Trailing phone such as (877) 206-9141 after the CAD bracket is ignored today. Map to a callback field later if wanted.", "KANCOMM CAD parsing"],
+          ["KANCOMM header label parsing", "Optional later: Subject and Date email headers. Body parse already works for KANCOMM.", "KANCOMM CAD parsing"],
+          ["Twilio delivery and inbound webhooks", "Public Twilio callback routes + signature verify. STOP already works via Advanced Opt-Out. Needs auth/public-route approval.", "Groups plan"],
+          ["SSE / WebSocket for bell and conversations", "Instant updates instead of 30–60s polling. Ops complexity on Render; v1 polling is enough until people complain.", "Groups plan"],
+          ["Message attachments", "Photos/PDFs on threads. Waits for R2 (or similar) file storage + tenant-scoped upload APIs.", "Groups plan"],
+          ["Mobile push notifications", "Lock-screen pushes. Needs a mobile app (or PWA push) + device tokens. Separate product effort.", "Groups plan"],
+          ["Daily digest emails", "One rolled-up email instead of (or plus) per-event mail. Preference UI + scheduled job. Not requested yet.", "Groups plan"],
+          ["Group create/rename/delete/membership audit rows", "Permission grants already audit; membership churn may not. Small additive AccountAuditLog work when named.", "Groups plan"],
+          ["Groups + named people in one conversation", "Parked — operator does not foresee needing mixed recipients. Schema would need redesign. Stay groups-OR-people.", "Groups plan"],
+          ["Separate settings.<module> keys", "Gears today use each module's manage key (e.g. maintenance.manage). Splitting setup vs manage needs new permission keys + server checks (auth OK). Lower priority — moved from Groups Dec 16.", "Groups plan"],
         ]}
         striped
       />
@@ -719,7 +730,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 13, 2026 - planning-only backlog handoff; accepted parked items from completed NERIS EMS-look plan
+          Updated Dec 16, 2026 - planning-only; parked leftovers from NERIS EMS-look, KANCOMM, and Groups plan cleanup
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>

@@ -128,6 +128,7 @@ import {
   type PersonnelSeatRole,
 } from "./scheduleDomain";
 import { PersonnelTradesPage } from "./PersonnelTradesPage";
+import { MyNotificationsPage } from "./pages/personnel/MyNotificationsPage";
 import { MaintenancePage } from "./pages/maintenance/MaintenancePage";
 import { PersonnelDetailsFields } from "./pages/personnel/PersonnelDetailsFields";
 import {
@@ -164,6 +165,9 @@ import { PolicyLibraryPage } from "./pages/policies/PolicyLibraryPage";
 import { GroupsPage } from "./pages/groups/GroupsPage";
 import { NotificationBell } from "./pages/notifications/NotificationBell";
 import { NotificationRulesPage } from "./pages/notifications/NotificationRulesPage";
+import { MessagesPage } from "./pages/messaging/MessagesPage";
+import { CREATE_MESSAGE_PATH, VIEW_MESSAGES_PATH } from "./pages/messaging/messagingUtils";
+import { UnreadMessagesBadge } from "./pages/messaging/UnreadMessagesBadge";
 import { NotificationSettingsPage } from "./pages/notifications/NotificationSettingsPage";
 import { getMyGroups } from "./api/groups";
 import { InspectionsPage as FireInspectionsPage } from "./pages/prevention/InspectionsPage";
@@ -171,6 +175,8 @@ import { PrePlansPage } from "./pages/prevention/PrePlansPage";
 import { EmsReportsPage } from "./pages/ems/EmsReportsPage";
 import { EmsReportFormPage } from "./pages/ems/EmsReportFormPage";
 import { EmsSettingsPage } from "./pages/ems/EmsSettingsPage";
+import { EmsFixBadge } from "./pages/ems/EmsQmPanels";
+import { QmListPage, QmReviewPage } from "./pages/ems/QmPages";
 import { IncidentEhrPanel } from "./pages/ems/IncidentEhrPanel";
 import { useEmsIdleSignOut } from "./pages/ems/useEmsIdleSignOut";
 import { PropertiesPage } from "./pages/prevention/PropertiesPage";
@@ -3470,7 +3476,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const navigate = useNavigate();
   const permissionGrants = useMyPermissions();
   const pageModuleSettings = moduleSettingsForPath(normalizePath(location.pathname));
-  useEmsIdleSignOut(normalizePath(location.pathname).startsWith("/reporting/ems"), onLogout);
+  useEmsIdleSignOut(/^\/reporting\/(ems|qm)(\/|$)/.test(normalizePath(location.pathname)), onLogout);
   const [leadsAnyGroup, setLeadsAnyGroup] = useState(false);
   useEffect(() => {
     if (isAdminOrHigher(session.role)) return;
@@ -3801,6 +3807,8 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                           }}
                         >
                           {submenu.label}
+                          {submenu.path === VIEW_MESSAGES_PATH ? <UnreadMessagesBadge /> : null}
+                          {submenu.path === "/reporting/ems" ? <EmsFixBadge /> : null}
                         </NavLink>
                       );
                       return submenu.accessKey ? (
@@ -4254,9 +4262,9 @@ function DashboardAttentionAlerts({ anchorId }: { anchorId?: string }) {
   );
 }
 
-function DashboardPage({ role, submenuVisibility }: DashboardPageProps) {
+function DashboardPage(props: DashboardPageProps) {
+  void props;
   const location = useLocation();
-  const dashboardMenu = getMainMenuById("dashboard");
 
   useEffect(() => {
     const state = location.state as { focusAlerts?: boolean } | null;
@@ -4267,16 +4275,7 @@ function DashboardPage({ role, submenuVisibility }: DashboardPageProps) {
     });
   }, [location.state]);
 
-  return (
-    <ModuleDashboardPage
-      alerts={<DashboardAttentionAlerts anchorId="dashboard-alerts" />}
-      footer={
-        dashboardMenu ? (
-          <MenuDisplayCards menu={dashboardMenu} role={role} submenuVisibility={submenuVisibility} />
-        ) : null
-      }
-    />
-  );
+  return <ModuleDashboardPage alerts={<DashboardAttentionAlerts anchorId="dashboard-alerts" />} />;
 }
 
 function IncidentsListPage({
@@ -14209,6 +14208,11 @@ function RouteResolver({
   } else if (path.startsWith("/reporting/ems/")) {
     const emsReportId = decodeURIComponent(path.replace("/reporting/ems/", ""));
     content = <EmsReportFormPage key={emsReportId} reportId={emsReportId} />;
+  } else if (path === "/reporting/qm") {
+    content = <QmListPage />;
+  } else if (path.startsWith("/reporting/qm/")) {
+    const qmReviewId = decodeURIComponent(path.replace("/reporting/qm/", ""));
+    content = <QmReviewPage key={qmReviewId} reviewId={qmReviewId} />;
   } else if (path === "/reporting/neris/exports") {
     content = <NerisExportsPage incidentCalls={incidentCalls} exportHistory={nerisExportHistory} />;
   } else if (path.startsWith("/reporting/neris/exports/")) {
@@ -14350,6 +14354,10 @@ function RouteResolver({
     content = <GroupsPage role={role} />;
   } else if (path === NOTIFICATION_RULES_PATH) {
     content = <NotificationRulesPage />;
+  } else if (path === VIEW_MESSAGES_PATH) {
+    content = <MessagesPage key="messages-view" />;
+  } else if (path === CREATE_MESSAGE_PATH) {
+    content = <MessagesPage key="messages-create" startNew />;
   } else if (path === "/personnel/schedule") {
     if (!isAdminOrHigher(role) && !readSchedulerEnabledFromDraft()) {
       content = <Navigate to="/dashboard" replace />;
@@ -14358,6 +14366,8 @@ function RouteResolver({
     }
   } else if (path === "/personnel/trades") {
     content = <PersonnelTradesPage />;
+  } else if (path === "/personnel/notifications") {
+    content = <MyNotificationsPage />;
   } else if (path === "/apparatus") {
     content = <ApparatusOverviewPage />;
   } else if (path === "/apparatus/maintenance-logs") {

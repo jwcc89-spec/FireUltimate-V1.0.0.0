@@ -2,7 +2,8 @@
 import type { DemData } from "../ems/demModel";
 import { apiJson, send } from "./maintenance";
 
-export const EMS_STATUSES = ["Draft", "In Review", "Locked"] as const;
+/** "Info Needed": QM sent the locked chart back to its crew to fix and lock again. */
+export const EMS_STATUSES = ["Draft", "In Review", "Locked", "Info Needed"] as const;
 export type EmsStatus = (typeof EMS_STATUSES)[number];
 
 export type EmsScalar = string | number | boolean;
@@ -40,6 +41,8 @@ export interface EmsReportDetail extends EmsReportSummary {
   payload: EmsPayload;
   lockedAt: string;
   lockedBy: string;
+  /** Set by the server for the person asking: false while Locked, and on Info Needed for anyone not on the crew. */
+  viewerCanEdit?: boolean;
 }
 
 /** Labels the server can't work out from codes on its own; they fill the list columns. */
@@ -99,8 +102,22 @@ export interface EmsAgencySettings {
   otherAgencies?: { name: string; agencyId: string; serviceType: string }[];
   /** Optional fields the department turned off. Illinois-required fields always show. */
   hiddenFields: string[];
+  /** Fields only people with ems.adminFields see and fill (billing). They do not block Lock. Defaults to ePayment.01 and ePayment.50. */
+  adminOnlyFields?: string[];
+  /** Vital boxes every vital set must have (or mark Unable to Obtain): bp, pulse, resp, spo2, temp, scoring, ecg, pain, stroke. */
+  requiredVitals?: string[];
+  /** Vital boxes required only when another chart field has one of these answers (Edit Fields on Vitals). */
+  requiredVitalsWhen?: Record<string, { key: string; values: string[] }>;
   /** Agency demographics (NEMSIS DEM), by section; see src/ems/demModel.ts. */
   dem?: DemData;
+  /** Fields the department made required (Edit Fields). */
+  requiredFields?: string[];
+  /** Fields required only when another field has one of these answers. */
+  requiredWhen?: Record<string, { key: string; values: string[] }>;
+  /** Pick-list layout per field: a dropdown, or up to 4 answers as buttons with Other behind them. */
+  fieldButtons?: Record<string, { mode: "dropdown" | "buttons"; codes: string[] }>;
+  /** QM pick lists (edited on the Quality Management settings tab). */
+  qm?: { feedbackCategories: string[]; ratings: string[] };
 }
 
 const reportUrl = (id: string) => `/api/ems/reports/${encodeURIComponent(id)}`;
@@ -162,6 +179,21 @@ export interface EmsImportSkipped {
 export const importEmsNemsisXml = (xml: string) =>
   apiJson<EmsReportDetail & { importSkipped: EmsImportSkipped[] }>("/api/ems/reports/import-nemsis", send("POST", { xml }));
 
+/** City, state (FIPS), county (FIPS) and ZIP for a street address, from the US Census geocoder. Not for a patient's home address. */
+export interface EmsAddressMatch {
+  found: boolean;
+  city: string;
+  state: string;
+  county: string;
+  zip: string;
+}
+export const lookupEmsAddress = (input: { street: string; zip: string; city: string; state: string }) =>
+  apiJson<EmsAddressMatch>("/api/ems/address-lookup", send("POST", input));
+
+/** Driving miles between two addresses (scene to hospital), or found: false. */
+export const getEmsRouteMiles = (input: { from: string; to: string }) =>
+  apiJson<{ found: boolean; miles: string }>("/api/ems/route-miles", send("POST", input));
+
 export const getEmsLists = () => apiJson<EmsLists>("/api/ems/lists");
 export const getAllEmsLists = () => apiJson<EmsLists>("/api/ems/lists?all=1");
 export type EmsListItemInput = Pick<EmsListItem, "listKey" | "label" | "code" | "levels" | "details" | "enabled" | "sortOrder">;
@@ -200,6 +232,8 @@ export interface NemsisCheckResult {
   issues: NemsisIssue[];
   truncated: boolean;
   checkedAt: string;
+  /** Present when Validate filled eDisposition.02 from the Settings destination list. */
+  destinationCode?: string;
 }
 /** Builds this report's NEMSIS file on the server and checks it. Nothing is stored or sent anywhere. */
 export const checkEmsReportNemsis = (id: string) => apiJson<NemsisCheckResult>(`${reportUrl(id)}/validate`, send("POST", {}));
@@ -222,11 +256,39 @@ export async function downloadDemXml(): Promise<void> {
 export const checkDemNemsis = () => apiJson<NemsisCheckResult>("/api/ems/dem/validate", send("POST", {}));
 
 export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/settings");
-export const saveEmsSettings = (settings: EmsAgencySettings) => apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", settings));
+/** QM lists are left out: they save from the QM tab, and the server keeps the stored ones. */
+export const saveEmsSettings = (settings: EmsAgencySettings) =>
+  apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", { ...settings, qm: undefined }));
 
 export type EmsStatusAction = "submit" | "return" | "lock" | "unlock";
-export const changeEmsReportStatus = (id: string, action: EmsStatusAction, note = "") =>
-  apiJson<EmsReportDetail>(`${reportUrl(id)}/status`, send("POST", { action, note }));
+
+/** Thrown when Lock is refused because the NEMSIS check found errors. `result` is the same payload as Check NEMSIS file. */
+export class EmsNemsisLockError extends Error {
+  result: NemsisCheckResult;
+  constructor(message: string, result: NemsisCheckResult) {
+    super(message);
+    this.name = "EmsNemsisLockError";
+    this.result = result;
+  }
+}
+
+export async function changeEmsReportStatus(id: string, action: EmsStatusAction, note = ""): Promise<EmsReportDetail> {
+  const response = await fetch(`${reportUrl(id)}/status`, {
+    ...send("POST", { action, note }),
+    headers: { "Content-Type": "application/json" },
+  });
+  const json = (await response.json().catch(() => null)) as
+    | { data?: EmsReportDetail | NemsisCheckResult; message?: string }
+    | null;
+  if (!response.ok) {
+    const maybe = json?.data as NemsisCheckResult | undefined;
+    if (action === "lock" && maybe && Array.isArray(maybe.issues) && maybe.counts) {
+      throw new EmsNemsisLockError(json?.message ?? "The NEMSIS check found errors.", maybe);
+    }
+    throw new Error(json?.message ?? `Request failed (${response.status}).`);
+  }
+  return json?.data as EmsReportDetail;
+}
 
 export interface EmsComment {
   id: string;
@@ -246,6 +308,16 @@ export function patientName(report: Pick<EmsReportSummary, "patientFirstName" | 
 
 export function emsStatusTone(status: string): "positive" | "warning" | "neutral" {
   if (status === "Locked") return "positive";
-  if (status === "In Review") return "warning";
+  if (status === "In Review" || status === "Info Needed") return "warning";
   return "neutral";
 }
+
+export interface EmsSyncChange {
+  key: string;
+  label: string;
+  chartValue: string | string[];
+  sharedValue: string | string[];
+}
+/** Shared custom-field answers (from NERIS or another chart on this call) that differ from this chart. */
+export const getEmsCustomSync = (id: string) => apiJson<EmsSyncChange[]>(`${reportUrl(id)}/custom-sync`);
+export const applyEmsCustomSync = (id: string) => apiJson<EmsReportDetail>(`${reportUrl(id)}/custom-sync`, send("POST", {}));

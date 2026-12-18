@@ -29,6 +29,8 @@ import {
   House,
   ListOrdered,
   LoaderCircle,
+  Lock,
+  LockOpen,
   MapPin,
   MessageSquare,
   NotebookPen,
@@ -37,6 +39,10 @@ import {
   Printer,
   Radio,
   Package,
+  Pencil,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
   Receipt,
   ShieldAlert,
   ShieldCheck,
@@ -53,7 +59,9 @@ import {
   Workflow,
   type LucideProps,
 } from "lucide-react";
+import { getCustomFields, type CustomFieldDefinition } from "../../api/customFields";
 import {
+  applyEmsCustomSync,
   deleteEmsReport,
   downloadNemsisXml,
   emsStatusTone,
@@ -62,7 +70,10 @@ import {
   getEmsReportAccess,
   getEmsReportHistory,
   getEmsSettings,
+  getEmsCustomSync,
+  saveEmsSettings,
   changeEmsReportStatus,
+  EmsNemsisLockError,
   patientName,
   saveEmsReportOnLeave,
   updateEmsReport,
@@ -73,10 +84,14 @@ import {
   type EmsPayload,
   type EmsReportDetail,
   type EmsStatusAction,
+  type EmsSyncChange,
+  type NemsisCheckResult,
 } from "../../api/ems";
 import {
   asText,
+  DEFAULT_ADMIN_ONLY_FIELDS,
   EMS_SECTIONS,
+  LOCK_FILLED_KEYS,
   fieldApplies,
   fieldLabel,
   isStateRequired,
@@ -92,7 +107,8 @@ import {
   type EmsSection,
 } from "../../ems/emsForm";
 import { NEMSIS_ELEMENTS } from "../../ems/nemsisElements.generated";
-import { hasValue, missingRequired } from "../../ems/emsClinical";
+import { hasValue, missingRequired, timeWarnings } from "../../ems/emsClinical";
+import { buildEmsLayout, type EmsLayout } from "../../ems/emsLayout";
 import { useModuleLookups } from "../../moduleLookups";
 import { useMyPermissions } from "../../useMyPermissions";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
@@ -100,12 +116,16 @@ import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/main
 import { CrewTable, EmsField, HomeMedsTable, type EmsFieldContext } from "./EmsFields";
 import { EmsDemoBanner, IncidentPicker } from "./EmsReportsPage";
 import { CopySceneAddress, FireIncidentCard, MileageSummary, PatientLookupCard, TimesSummary } from "./EmsSummaries";
-import { CincinnatiPanel, ExamRegion, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
+import { AssessmentsPanel } from "./EmsAssessments";
+import { CincinnatiPanel, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
 import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
 import { SepsisPanel, SuppliesPanel } from "./EmsForms";
 import { RowGroupEditor } from "./EmsRowGroups";
-import { CommentsPanel, EmsPrintView, MissingPanel, NemsisCheckPanel, PrintPanel, StatusPanel } from "./EmsReview";
+import { CommentsPanel, MissingPanel, NemsisCheckPanel, StatusPanel } from "./EmsReview";
+import { EmsPrintView } from "./EmsPrintView";
 import { SignaturesPanel } from "./EmsSignatures";
+import { AddCustomFieldDialog, FieldSettingsDialog, VitalsEditFieldsPanel } from "./EmsEditFields";
+import { EmsQmCrewPanel } from "./EmsQmPanels";
 
 type Icon = ComponentType<LucideProps>;
 
@@ -177,7 +197,12 @@ const AUTOSAVE_DELAY_MS = 1500;
 type SaveState = "saved" | "pending" | "saving" | "error" | "conflict";
 
 /** Illinois-required fields that apply in a group, and how many have a value. */
-function groupProgress(group: EmsGroup, payload: EmsPayload): { filled: number; total: number } {
+function groupProgress(
+  group: EmsGroup,
+  payload: EmsPayload,
+  skip: ReadonlySet<string>,
+  isAgencyRequired?: EmsLayout["isAgencyRequired"],
+): { filled: number; total: number } {
   if (isUnableToObtain(payload, group)) return { filled: 0, total: 0 };
   let filled = 0;
   let total = 0;
@@ -187,17 +212,23 @@ function groupProgress(group: EmsGroup, payload: EmsPayload): { filled: number; 
     if (rowsOf(payload, rowsKey).length > 0) filled += 1;
   }
   for (const field of group.fields ?? []) {
-    if (!isStateRequired(field.key) || !fieldApplies(group, field, payload)) continue;
+    const required = isStateRequired(field.key) || Boolean(isAgencyRequired?.(field.key, payload));
+    if (skip.has(field.key) || !required || !fieldApplies(group, field, payload)) continue;
     total += 1;
     if (hasValue(payload, field.key)) filled += 1;
   }
   return { filled, total };
 }
 
-function sectionProgress(section: EmsSection, payload: EmsPayload): { filled: number; total: number } {
+function sectionProgress(
+  section: EmsSection,
+  payload: EmsPayload,
+  skip: ReadonlySet<string>,
+  isAgencyRequired?: EmsLayout["isAgencyRequired"],
+): { filled: number; total: number } {
   return section.groups.reduce(
     (sum, group) => {
-      const counts = groupProgress(group, payload);
+      const counts = groupProgress(group, payload, skip, isAgencyRequired);
       return { filled: sum.filled + counts.filled, total: sum.total + counts.total };
     },
     { filled: 0, total: 0 },
@@ -207,6 +238,7 @@ function sectionProgress(section: EmsSection, payload: EmsPayload): { filled: nu
 function historyLabel(fieldName: string): string {
   if (fieldName === "eCrew.CrewGroup") return "Crew";
   if (fieldName === "eHistory.CurrentMedsGroup") return "Current Medications";
+  if (fieldName.startsWith("custom.cf.")) return fieldName.replace("custom.cf.", "Department field ");
   if (fieldName.startsWith("custom.")) return fieldName.replace("custom.", "");
   const element = NEMSIS_ELEMENTS[fieldName];
   return element ? fieldLabel({ key: fieldName }) : fieldName;
@@ -214,9 +246,9 @@ function historyLabel(fieldName: string): string {
 
 const groupDomId = (groupId: string) => `ems-group-${groupId}`;
 
-/** Fields the department hid in EMS Settings. Illinois-required fields always show. */
-function shownFields(group: EmsGroup, hidden: Set<string>): EmsFieldDef[] {
-  return (group.fields ?? []).filter((field) => !hidden.has(field.key) || isStateRequired(field.key));
+/** Fields the department hid in EMS Settings (Illinois-required fields always show), minus admin-only fields the reader may not see. */
+function shownFields(group: EmsGroup, hidden: Set<string>, adminHidden: ReadonlySet<string>): EmsFieldDef[] {
+  return (group.fields ?? []).filter((field) => !adminHidden.has(field.key) && (!hidden.has(field.key) || isStateRequired(field.key)));
 }
 
 /** One EHR in a full-screen chart: tabs across the top, the tab's sub-sections pinned on the left, autosave. */
@@ -239,6 +271,16 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const [commentsKey, setCommentsKey] = useState("");
   const [openedGroups, setOpenedGroups] = useState<Set<string>>(() => new Set());
   const [exporting, setExporting] = useState(false);
+  const [locking, setLocking] = useState(false);
+  const [printedAt, setPrintedAt] = useState(() => new Date().toISOString());
+  /** Last NEMSIS Check or Lock attempt — kept here so leaving Review does not clear the list. */
+  const [nemsisResult, setNemsisResult] = useState<NemsisCheckResult | null>(null);
+  const [definitions, setDefinitions] = useState<CustomFieldDefinition[]>([]);
+  const [editMode, setEditMode] = useState(false);
+  const [editingField, setEditingField] = useState<EmsFieldDef | null>(null);
+  const [addingToGroup, setAddingToGroup] = useState("");
+  const [syncChanges, setSyncChanges] = useState<EmsSyncChange[]>([]);
+  const [syncOpen, setSyncOpen] = useState(false);
 
   const payloadRef = useRef<EmsPayload>({});
   const reportRef = useRef<EmsReportDetail | null>(null);
@@ -286,16 +328,42 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         if (active) setSettings(next);
       })
       .catch(() => undefined);
+    void getCustomFields()
+      .then((next) => {
+        if (active) setDefinitions(next);
+      })
+      .catch(() => undefined);
+    void getEmsCustomSync(reportId)
+      .then((next) => {
+        if (active) setSyncChanges(next);
+      })
+      .catch(() => undefined);
     loadHistory();
     return () => {
       active = false;
     };
   }, [reportId, loadHistory]);
 
+  const reloadDefinitions = useCallback(async () => {
+    setDefinitions(await getCustomFields());
+  }, []);
+  const layout = useMemo(() => buildEmsLayout(settings, definitions), [settings, definitions]);
+  const sections = layout.sections;
+
   const locked = report?.status === "Locked";
-  const canEdit = Boolean(report) && !locked && grants?.["ems.write"] !== false;
-  const canDelete = grants?.["ems.review"] === true;
+  const infoNeeded = report?.status === "Info Needed";
   const canReview = grants?.["ems.review"] === true;
+  const canDelete = canReview;
+  const canManageFields = grants?.["ems.manage"] === true;
+  // Locked: all regular fields are read-only (even for admins) until Unlock. Billing / admin-only fields may still be filled.
+  // Info Needed (sent back by QM): only the crew, the author and reviewers can edit (viewerCanEdit from the server).
+  const canEdit = Boolean(report) && grants?.["ems.write"] !== false && !locked && report?.viewerCanEdit !== false;
+  const canSeeAdminFields = canReview || grants?.["ems.adminFields"] === true;
+  const canEditAdminFields = Boolean(report) && canSeeAdminFields && grants?.["ems.write"] !== false && (!infoNeeded || report?.viewerCanEdit !== false);
+  const canSave = canEdit || canEditAdminFields;
+  const adminOnly = useMemo(() => new Set(settings?.adminOnlyFields ?? DEFAULT_ADMIN_ONLY_FIELDS), [settings]);
+  const adminHidden = useMemo(() => (canSeeAdminFields ? new Set<string>() : adminOnly), [adminOnly, canSeeAdminFields]);
+  const progressSkip = useMemo(() => new Set([...adminHidden, ...LOCK_FILLED_KEYS]), [adminHidden]);
 
   const patch = useCallback((changes: EmsPayload) => {
     const next = { ...payloadRef.current, ...changes };
@@ -337,10 +405,10 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   }, []);
 
   useEffect(() => {
-    if (saveState !== "pending" || !canEdit) return;
+    if (saveState !== "pending" || !canSave) return;
     const timer = window.setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [payload, saveState, canEdit, flush]);
+  }, [payload, saveState, canSave, flush]);
 
   useEffect(() => {
     const unsaved = () => versionRef.current !== savedVersionRef.current && reportRef.current;
@@ -366,8 +434,8 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     };
   }, []);
 
-  const sectionIndex = EMS_SECTIONS.findIndex((section) => section.id === sectionId);
-  const section = EMS_SECTIONS[sectionIndex] ?? EMS_SECTIONS[0];
+  const sectionIndex = sections.findIndex((section) => section.id === sectionId);
+  const section = sections[sectionIndex] ?? sections[0];
 
   useEffect(() => {
     const targets = section.groups
@@ -386,7 +454,47 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   }, [section, loading]);
 
   const context: EmsFieldContext = { payload, disabled: !canEdit, lookups, lists, settings, patch };
-  const missing = useMemo(() => missingRequired(payload), [payload]);
+  const adminContext: EmsFieldContext = { ...context, disabled: !canEditAdminFields };
+  // Lock needs every required field except admin-only ones and the author (filled in by Lock itself).
+  const lockMissing = useMemo(
+    () =>
+      missingRequired(payload, {
+        requiredVitals: settings?.requiredVitals,
+        requiredVitalsWhen: settings?.requiredVitalsWhen,
+        skip: new Set([...adminOnly, ...LOCK_FILLED_KEYS]),
+        sections,
+        isAgencyRequired: layout.isAgencyRequired,
+      }),
+    [payload, settings, adminOnly, sections, layout],
+  );
+  const missing = useMemo(
+    () =>
+      canSeeAdminFields
+        ? missingRequired(payload, {
+            requiredVitals: settings?.requiredVitals,
+            requiredVitalsWhen: settings?.requiredVitalsWhen,
+            skip: new Set(LOCK_FILLED_KEYS),
+            sections,
+            isAgencyRequired: layout.isAgencyRequired,
+          })
+        : lockMissing,
+    [payload, settings, canSeeAdminFields, lockMissing, sections, layout],
+  );
+  const warnings = useMemo(() => timeWarnings(payload), [payload]);
+
+  // Fields with a starting value (Complaint Type = Chief, Age Units = Years) are saved once so they count as answered.
+  useEffect(() => {
+    if (!canEdit) return;
+    const defaults: EmsPayload = {};
+    for (const entry of EMS_SECTIONS) {
+      for (const group of entry.groups) {
+        for (const field of group.fields ?? []) {
+          if (field.defaultValue && !asText(payloadRef.current[field.key])) defaults[field.key] = field.defaultValue;
+        }
+      }
+    }
+    if (Object.keys(defaults).length > 0) patch(defaults);
+  }, [canEdit, report?.id, patch]);
   const hidden = useMemo(() => new Set(settings?.hiddenFields ?? []), [settings]);
   const missingBySection = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -418,12 +526,35 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     }
   };
   const progress = useMemo(
-    () => Object.fromEntries(EMS_SECTIONS.map((entry) => [entry.id, sectionProgress(entry, payload)])),
-    [payload],
+    () => Object.fromEntries(sections.map((entry) => [entry.id, sectionProgress(entry, payload, progressSkip, layout.isAgencyRequired)])),
+    [payload, progressSkip, sections, layout],
   );
 
+  const saveFieldSettings = async (next: EmsAgencySettings) => {
+    setSettings(await saveEmsSettings(next));
+  };
+
+  const applySync = async () => {
+    const current = reportRef.current;
+    if (!current || !(await saveFirst())) return;
+    try {
+      const saved = await applyEmsCustomSync(current.id);
+      reportRef.current = saved;
+      payloadRef.current = migrateFlatRows(saved.payload ?? {});
+      versionRef.current = 0;
+      savedVersionRef.current = 0;
+      setReport(saved);
+      setPayload(payloadRef.current);
+      setSyncChanges([]);
+      setSyncOpen(false);
+      loadHistory();
+    } catch (syncError) {
+      setError(errorText(syncError, "Could not sync the shared fields."));
+    }
+  };
+
   const openSection = (id: string) => {
-    const next = EMS_SECTIONS.find((entry) => entry.id === id);
+    const next = sections.find((entry) => entry.id === id);
     if (!next) return;
     void flush();
     setSectionId(next.id);
@@ -453,12 +584,24 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     try {
       const saved = await changeEmsReportStatus(current.id, action, note);
       reportRef.current = saved;
+      // Lock fills in the author (eOther.08) on the server.
+      if (versionRef.current === savedVersionRef.current) {
+        payloadRef.current = migrateFlatRows(saved.payload ?? {});
+        setPayload(payloadRef.current);
+      }
       setReport(saved);
       setCommentsKey(`${saved.updatedAt}-${action}`);
       setError("");
+      if (action === "lock") setNemsisResult(null);
       loadHistory();
       return true;
     } catch (statusError) {
+      if (statusError instanceof EmsNemsisLockError) {
+        setNemsisResult(statusError.result);
+        setError(statusError.message);
+        jumpTo("review", "nemsis");
+        return false;
+      }
       setError(errorText(statusError, "Could not change the status."));
       return false;
     }
@@ -485,9 +628,31 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
       document.body.classList.remove("printing-ems");
       window.removeEventListener("afterprint", done);
     };
+    setPrintedAt(new Date().toISOString());
     document.body.classList.add("printing-ems");
     window.addEventListener("afterprint", done);
-    window.print();
+    // Let the print view pick up the new "Printed on" time first.
+    window.setTimeout(() => window.print(), 50);
+  };
+
+  const toggleLock = async () => {
+    if (locking) return;
+    if (locked) {
+      if (!canReview || !window.confirm("Unlock this chart? Fields can be edited again until it is locked.")) return;
+      setLocking(true);
+      await changeStatus("unlock", "");
+      setLocking(false);
+      return;
+    }
+    if (lockMissing.length > 0) {
+      setError(`Can't lock yet: ${lockMissing.length} required item${lockMissing.length === 1 ? " is" : "s are"} still empty. They are listed on the Review tab.`);
+      jumpTo("review", "missing");
+      return;
+    }
+    if (!window.confirm("Lock this chart? You will be recorded as the crew member completing it, and only an admin can change or unlock it.")) return;
+    setLocking(true);
+    await changeStatus("lock", "");
+    setLocking(false);
   };
 
   const close = async () => {
@@ -542,7 +707,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     return (
       <section className="ems-ehr">
         <div className="ems-ehr-missing">
-          <h1>EHR not found</h1>
+          <h1>{error ? "Can't open this EHR" : "EHR not found"}</h1>
           <p>{error || "This EHR does not exist or was deleted."}</p>
           <button type="button" className="secondary-button compact-button" onClick={() => navigate("/reporting/ems")}>
             Back to EMS Reports
@@ -575,26 +740,59 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
           <span className={`neris-status-pill tone tone-${emsStatusTone(report.status)}`}>{report.status}</span>
           <SaveIndicator state={saveState} savedAt={report.updatedAt} onRetry={() => void flush()} />
           <div className="ems-ehr-actions">
-            {canEdit ? (
+            {canEdit && (canReview || !report.incidentId) ? (
               <button type="button" className="secondary-button compact-button" onClick={() => setLinking(true)}>
                 {report.incidentId ? "Change Incident" : "Link Incident"}
               </button>
             ) : null}
-            <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={exporting} onClick={() => void exportXml()}>
-              <FileCode size={14} aria-hidden="true" /> {exporting ? "Building…" : "NEMSIS XML"}
-            </button>
+            {canManageFields ? (
+              <button
+                type="button"
+                className={`secondary-button compact-button maintenance-icon-button${editMode ? " active" : ""}`}
+                aria-pressed={editMode}
+                title="Change which fields show, which are required, and add department fields. Applies to every chart."
+                onClick={() => setEditMode((on) => !on)}
+              >
+                <SlidersHorizontal size={14} aria-hidden="true" /> {editMode ? "Done Editing Fields" : "Edit Fields"}
+              </button>
+            ) : null}
+            {canReview ? (
+              <button type="button" className="secondary-button compact-button maintenance-icon-button" disabled={exporting} onClick={() => void exportXml()}>
+                <FileCode size={14} aria-hidden="true" /> {exporting ? "Building…" : "NEMSIS XML"}
+              </button>
+            ) : null}
             {canDelete ? (
               <button type="button" className="secondary-button compact-button" onClick={() => void remove()}>
                 Delete
               </button>
             ) : null}
+            <button
+              type="button"
+              className={`ems-lock-button${locked ? " locked" : ""}`}
+              disabled={locking || (locked ? !canReview : !canEdit)}
+              aria-pressed={locked}
+              title={
+                locked
+                  ? canReview
+                    ? "Locked. Click to unlock."
+                    : `Locked by ${report.lockedBy}. Only an admin can unlock it.`
+                  : "Lock the chart when every required field is filled and the NEMSIS check has no errors."
+              }
+              onClick={() => void toggleLock()}
+            >
+              {locked ? <Lock size={14} aria-hidden="true" /> : <LockOpen size={14} aria-hidden="true" />}
+              {locking ? "Checking…" : locked ? "Locked" : "Lock"}
+            </button>
+            <button type="button" className="secondary-button compact-button maintenance-icon-button" onClick={printChart}>
+              <Printer size={14} aria-hidden="true" /> Print Chart
+            </button>
             <button type="button" className="primary-button compact-button" onClick={() => void close()}>
               Close
             </button>
           </div>
         </div>
         <nav className="ems-ehr-tabs" aria-label="EHR tabs">
-          {EMS_SECTIONS.map((entry) => {
+          {sections.map((entry) => {
             const TabIcon = SECTION_ICONS[entry.id] ?? FileText;
             const counts = progress[entry.id];
             const done = counts && counts.total > 0 && counts.filled === counts.total;
@@ -637,9 +835,80 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         </div>
       ) : null}
       {locked ? (
-        <div className="ems-ehr-alert" role="status">
-          This EHR is locked. A reviewer must unlock it before it can be changed.
+        <div className="ems-ehr-alert ems-ehr-locked" role="status">
+          <Lock size={14} aria-hidden="true" /> Locked {formatTimestamp24(report.lockedAt)} by {report.lockedBy}.{" "}
+          {canReview
+            ? "Fields are read-only. Click Locked to unlock before editing. Admin-only fields (billing) can still be filled in."
+            : canEditAdminFields
+              ? "Only the admin-only fields (for example billing) can still be filled in."
+              : "Only an admin can unlock it."}
         </div>
+      ) : null}
+      {infoNeeded ? (
+        <div className="ems-ehr-alert ems-ehr-info-needed" role="status">
+          <TriangleAlert size={14} aria-hidden="true" /> QM sent this chart back for more information.{" "}
+          {canEdit ? "Fix the items QM listed (top of this tab), then Lock again." : "Only the crew on this call can fix it."}
+        </div>
+      ) : null}
+      {editMode ? (
+        <div className="ems-ehr-alert ems-ehr-edit-mode" role="status">
+          <SlidersHorizontal size={14} aria-hidden="true" /> Editing fields for every chart in this department. Click a field to hide it, make it required, or
+          change how its answers show. Fields required by NEMSIS or Illinois always show.
+        </div>
+      ) : null}
+      {syncChanges.length > 0 && canEdit && !editMode ? (
+        <div className="ems-ehr-alert ems-ehr-sync" role="status">
+          <RefreshCw size={14} aria-hidden="true" /> {syncChanges.length} department field{syncChanges.length === 1 ? " was" : "s were"} changed on the NERIS
+          report or another chart for this call.
+          <button type="button" className="secondary-button compact-button" onClick={() => setSyncOpen(true)}>
+            Review &amp; Sync
+          </button>
+        </div>
+      ) : null}
+      {syncOpen ? (
+        <EditDialog title="Sync department fields" error="" saving={false} onSave={() => void applySync()} onCancel={() => setSyncOpen(false)}>
+          <p className="field-hint property-form-wide">Save copies the shared answers into this chart.</p>
+          <table className="ems-sync-table property-form-wide">
+            <thead>
+              <tr>
+                <th>Field</th>
+                <th>This chart</th>
+                <th>Shared answer</th>
+              </tr>
+            </thead>
+            <tbody>
+              {syncChanges.map((change) => (
+                <tr key={change.key}>
+                  <td>{change.label}</td>
+                  <td>{[change.chartValue].flat().join(", ") || "—"}</td>
+                  <td>{[change.sharedValue].flat().join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </EditDialog>
+      ) : null}
+      {editingField && settings ? (
+        <FieldSettingsDialog
+          field={editingField}
+          section={section}
+          settings={settings}
+          custom={layout.custom.get(editingField.key)}
+          onSaveSettings={saveFieldSettings}
+          onCustomChanged={reloadDefinitions}
+          onCancel={() => setEditingField(null)}
+        />
+      ) : null}
+      {addingToGroup ? (
+        <AddCustomFieldDialog
+          module="ems"
+          sectionId={section.id}
+          groupId={addingToGroup}
+          definitions={definitions}
+          allowLink
+          onDone={reloadDefinitions}
+          onCancel={() => setAddingToGroup("")}
+        />
       ) : null}
       {linking ? (
         <LinkIncidentDialog current={report.incidentId} onCancel={() => setLinking(false)} onPick={(id) => void linkIncident(id)} />
@@ -654,7 +923,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
             <ul>
               {section.groups.map((group) => {
                 const GroupIcon = GROUP_ICONS[group.icon];
-                const counts = groupProgress(group, payload);
+                const counts = groupProgress(group, payload, progressSkip, layout.isAgencyRequired);
                 const notApplicable = Boolean(group.applies && !group.applies(payload));
                 const done = counts.total > 0 && counts.filled === counts.total;
                 return (
@@ -725,9 +994,10 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
 
         <main className={`ems-ehr-content${section.id === "flowchart" ? " has-flow-bar" : ""}`}>
           <EmsDemoBanner />
+          {sectionIndex <= 0 ? <EmsQmCrewPanel reportId={report.id} infoNeeded={infoNeeded} canReply={canEdit} /> : null}
           {section.id !== "vitals" ? (
             <p className="ems-required-legend">
-              <span className="ems-required" aria-hidden="true" /> Required by Illinois
+              <span className="ems-required" aria-hidden="true" /> Required
               <span className="ems-required done" aria-hidden="true" /> Filled in
             </p>
           ) : null}
@@ -753,7 +1023,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
               const groupApplies = !group.applies || group.applies(payload);
               const folded = isFolded(group);
               const uto = isUnableToObtain(payload, group);
-              const fields = shownFields(group, hidden);
+              const fields = editMode ? (group.fields ?? []).filter((field) => !adminHidden.has(field.key)) : shownFields(group, hidden, adminHidden);
               const title = (
                 <>
                   <GroupIcon size={16} aria-hidden="true" /> {group.label}
@@ -790,22 +1060,47 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                   <div className="ems-ehr-group-body">
                     {!groupApplies && group.notApplicableMessage ? <p className="ems-ehr-na-message">{group.notApplicableMessage}</p> : null}
                     {group.summary === "times" ? <TimesSummary payload={payload} /> : null}
-                    {group.summary === "mileage" && groupApplies ? <MileageSummary payload={payload} /> : null}
+                    {group.summary === "mileage" && groupApplies ? <MileageSummary context={context} /> : null}
                     {group.summary === "fireIncident" ? <FireIncidentCard incidentId={report.incidentId} /> : null}
                     {group.summary === "patientLookup" ? <PatientLookupCard context={context} reportId={report.id} /> : null}
                     {group.summary === "copySceneAddress" ? <CopySceneAddress context={context} /> : null}
-                    {group.custom === "vitals" ? <VitalsPanel context={context} /> : null}
-                    {group.custom === "vitalsTrend" ? <VitalsTrend context={context} /> : null}
+                    {group.custom === "vitals" ? (
+                      editMode && settings ? (
+                        <VitalsEditFieldsPanel
+                          settings={settings}
+                          onSaveSettings={async (next) => {
+                            const saved = await saveEmsSettings(next);
+                            setSettings(saved);
+                          }}
+                        />
+                      ) : (
+                        <VitalsPanel context={context} />
+                      )
+                    ) : null}
+                    {group.custom === "vitalsTrend" && !editMode ? <VitalsTrend context={context} /> : null}
                     {group.custom === "medications" ? <MedicationsPanel context={context} /> : null}
                     {group.custom === "procedures" ? <ProceduresPanel context={context} /> : null}
                     {group.custom === "timeline" ? <TimelinePanel context={context} /> : null}
-                    {group.custom === "exam" ? <ExamRegion group={group} context={context} /> : null}
+                    {group.custom === "assessments" ? <AssessmentsPanel context={context} /> : null}
                     {group.custom === "narrative" ? <NarrativePanel context={context} /> : null}
                     {group.custom === "cincinnati" ? <CincinnatiPanel context={context} /> : null}
                     {group.custom === "race" ? <RacePanel context={context} /> : null}
                     {group.custom === "signatures" ? <SignaturesPanel context={context} /> : null}
-                    {group.custom === "missing" ? <MissingPanel missing={missing} onJump={jumpTo} /> : null}
-                    {group.custom === "nemsis" ? <NemsisCheckPanel reportId={report.id} saveFirst={saveFirst} onJump={jumpTo} /> : null}
+                    {group.custom === "missing" ? <MissingPanel missing={missing} warnings={warnings} onJump={jumpTo} /> : null}
+                    {group.custom === "nemsis" ? (
+                      <NemsisCheckPanel
+                        reportId={report.id}
+                        saveFirst={saveFirst}
+                        result={nemsisResult}
+                        onResult={(next) => {
+                          setNemsisResult(next);
+                          if (next?.destinationCode && asText(payloadRef.current["eDisposition.02"]) !== next.destinationCode) {
+                            patch({ "eDisposition.02": next.destinationCode });
+                          }
+                        }}
+                        onJump={jumpTo}
+                      />
+                    ) : null}
                     {group.custom === "status" ? (
                       <StatusPanel
                         key={report.reportNumber}
@@ -818,17 +1113,41 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                       />
                     ) : null}
                     {group.custom === "comments" ? <CommentsPanel reportId={report.id} refreshKey={commentsKey} /> : null}
-                    {group.custom === "print" ? <PrintPanel onPrint={printChart} /> : null}
                     {group.custom === "sepsis" ? <SepsisPanel context={context} /> : null}
                     {group.custom === "supplies" ? <SuppliesPanel context={context} /> : null}
                     {group.table === "crew" ? <CrewTable context={context} /> : null}
                     {group.table === "homeMeds" ? <HomeMedsTable context={context} /> : null}
                     {group.rowGroup ? <RowGroupEditor def={group.rowGroup} context={context} /> : null}
-                    {fields.length > 0 ? (
+                    {editMode ? (
+                      <EditFieldsList
+                        fields={fields}
+                        settings={settings}
+                        layout={layout}
+                        onEdit={setEditingField}
+                        onAdd={() => setAddingToGroup(group.id)}
+                        canAdd={!group.rowGroup && !group.table}
+                      />
+                    ) : fields.length > 0 ? (
                       <div className="ems-ehr-fields">
-                        {fields.map((field) => (
-                          <EmsField key={field.key} field={field} context={context} notApplicable={!fieldApplies(group, field, payload)} />
-                        ))}
+                        {fields.map((field) =>
+                          adminOnly.has(field.key) ? (
+                            <EmsField
+                              key={field.key}
+                              field={{ ...field, hint: [field.hint, "Admin only: crews do not see this field."].filter(Boolean).join(" ") }}
+                              context={adminContext}
+                              notApplicable={!fieldApplies(group, field, payload)}
+                              agencyRequired={layout.isAgencyRequired(field.key, payload)}
+                            />
+                          ) : (
+                            <EmsField
+                              key={field.key}
+                              field={field}
+                              context={context}
+                              notApplicable={!fieldApplies(group, field, payload)}
+                              agencyRequired={layout.isAgencyRequired(field.key, payload)}
+                            />
+                          ),
+                        )}
                       </div>
                     ) : null}
                   </div>
@@ -843,24 +1162,86 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
               type="button"
               className="secondary-button compact-button maintenance-icon-button"
               disabled={sectionIndex <= 0}
-              onClick={() => openSection(EMS_SECTIONS[sectionIndex - 1]?.id ?? "")}
+              onClick={() => openSection(sections[sectionIndex - 1]?.id ?? "")}
             >
-              <ChevronLeft size={14} aria-hidden="true" /> {EMS_SECTIONS[sectionIndex - 1]?.label ?? "Previous"}
+              <ChevronLeft size={14} aria-hidden="true" /> {sections[sectionIndex - 1]?.label ?? "Previous"}
             </button>
             <button
               type="button"
               className="primary-button compact-button maintenance-icon-button"
-              disabled={sectionIndex >= EMS_SECTIONS.length - 1}
-              onClick={() => openSection(EMS_SECTIONS[sectionIndex + 1]?.id ?? "")}
+              disabled={sectionIndex >= sections.length - 1}
+              onClick={() => openSection(sections[sectionIndex + 1]?.id ?? "")}
             >
-              {EMS_SECTIONS[sectionIndex + 1]?.label ?? "Next"} <ChevronRight size={14} aria-hidden="true" />
+              {sections[sectionIndex + 1]?.label ?? "Next"} <ChevronRight size={14} aria-hidden="true" />
             </button>
           </div>
         </main>
       </div>
       {section.id === "flowchart" ? <FlowchartBar context={context} /> : null}
-      <EmsPrintView report={report} payload={payload} settings={settings} />
+      <EmsPrintView report={report} payload={payload} settings={settings} printedAt={printedAt} hiddenKeys={adminHidden} />
     </section>
+  );
+}
+
+/** Edit Fields mode: each field as a row with its department settings and an Edit button. */
+function EditFieldsList({
+  fields,
+  settings,
+  layout,
+  onEdit,
+  onAdd,
+  canAdd,
+}: {
+  fields: EmsFieldDef[];
+  settings: EmsAgencySettings | null;
+  layout: EmsLayout;
+  onEdit: (field: EmsFieldDef) => void;
+  onAdd: () => void;
+  canAdd: boolean;
+}) {
+  const hidden = new Set(settings?.hiddenFields ?? []);
+  const required = new Set(settings?.requiredFields ?? []);
+  return (
+    <div className="ems-edit-list">
+      {fields.map((field) => {
+        const custom = layout.custom.get(field.key);
+        const stateRequired = isStateRequired(field.key);
+        const buttons = settings?.fieldButtons?.[field.key];
+        const when = custom ? custom.placement.requiredWhen : settings?.requiredWhen?.[field.key];
+        const tags = [
+          stateRequired ? "Required by Illinois" : "",
+          !stateRequired && (custom ? custom.placement.required : required.has(field.key)) ? "Required" : "",
+          !stateRequired && when?.key && when.values?.length ? "Required when…" : "",
+          hidden.has(field.key) && !stateRequired ? "Hidden" : "",
+          buttons?.mode === "dropdown" ? "Dropdown" : buttons?.mode === "buttons" ? `${buttons.codes.length} buttons` : "",
+          custom ? (custom.definition.linkedElement ? `Department field → ${custom.definition.linkedElement}` : "Department field") : "",
+        ].filter(Boolean);
+        return (
+          <button
+            key={field.key}
+            type="button"
+            className={`ems-edit-row${hidden.has(field.key) && !stateRequired ? " is-hidden" : ""}`}
+            disabled={!settings}
+            onClick={() => onEdit(field)}
+          >
+            <span className="ems-edit-row-label">{fieldLabel(field)}</span>
+            <span className="ems-edit-row-tags">
+              {tags.map((tag) => (
+                <span key={tag} className="ems-edit-tag">
+                  {tag}
+                </span>
+              ))}
+            </span>
+            <Pencil size={14} aria-hidden="true" />
+          </button>
+        );
+      })}
+      {canAdd ? (
+        <button type="button" className="secondary-button compact-button maintenance-icon-button ems-edit-add" onClick={onAdd}>
+          <Plus size={14} aria-hidden="true" /> Add department field
+        </button>
+      ) : null}
+    </div>
   );
 }
 

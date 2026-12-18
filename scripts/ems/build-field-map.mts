@@ -3,6 +3,7 @@
  * Run: npx tsx scripts/ems/build-field-map.mts
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { ALL_EXAM_REGIONS } from "../../src/ems/emsExam";
 import { CREW_GROUP, EMS_SECTIONS, HOME_MEDS_GROUP, nemsisElement, type EmsRowGroup } from "../../src/ems/emsForm";
 
 interface IllinoisElement {
@@ -28,10 +29,13 @@ for (const section of EMS_SECTIONS) {
     const place = `${section.label} > ${group.label}`;
     for (const field of group.fields ?? []) where.set(field.key, place);
     for (const key of group.table ? tableFields[group.table] : []) where.set(key, place);
-    // Exam regions (Assessments tab) keep their keys on group.exam, not in group.fields.
-    if (group.exam) {
-      where.set(group.exam.key, place);
-      if (group.exam.locationKey) where.set(group.exam.locationKey, place);
+    // Assessments tab: the regions are listed in emsExam.ts.
+    if (group.custom === "assessments") {
+      where.set("eExam.03", place);
+      for (const region of ALL_EXAM_REGIONS) {
+        where.set(region.key, place);
+        if (region.locationKey) where.set(region.locationKey, place);
+      }
     }
     if (group.rowGroup) for (const key of rowGroupKeys(group.rowGroup)) where.set(key, place);
   }

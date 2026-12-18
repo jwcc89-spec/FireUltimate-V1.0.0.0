@@ -5,6 +5,7 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "users.manage": "Add, edit, and remove user accounts in Personnel Management, and see the account audit log.",
   "settings.department": "Save department settings (Setup/Configuration and other Admin Functions screens) and open this Access page.",
   "groups.manage": "Create, rename, and delete groups, and set what each group is allowed or denied.",
+  "messages.send.group": "Pick whole groups as recipients in Messaging > Create Message. Anyone can still message individual people.",
   "notifications.manage": "Choose which groups get each alert, set quiet hours, and see the outgoing message list.",
   "incidents.view": "Open Incidents / Mapping and see incident lists and details.",
   "incidents.create": "Create a new incident by hand or edit an existing incident's details.",
@@ -33,8 +34,10 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "timesheets.approve": "Approve or return submitted timesheets.",
   "pay.view": "See wages and pay totals.",
   "ems.write": "Open, create, and edit EMS patient care reports.",
-  "ems.review": "Review, lock, unlock, and delete EMS reports.",
+  "ems.review": "Review, unlock, edit locked, and delete EMS reports. Locked charts open for these people.",
   "ems.manage": "Change EMS settings, pick lists, and the crew roster.",
+  "ems.adminFields": "See and fill the EMS fields marked admin only (for example billing), also after a chart is locked. Locked charts open for these people too.",
+  "ems.qm": "Open Reporting > Quality Management to review locked EMS charts, add feedback and notes, and message the crew.",
 };
 
 const PAGE_VIEW_DESCRIPTION =

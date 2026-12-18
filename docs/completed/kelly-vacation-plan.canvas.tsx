@@ -255,8 +255,8 @@ export default function Plan() {
       <Divider />
       {tab === "Start here" ? (
         <Stack gap={12}>
-          <Callout tone="info" title="Next">
-            All Kelly plan items (Batches 1–2 and Batch 3.1–3.6) are done and click-checked on kankakee staging. Next: Groups Stage 10 (apply `20261206100000_add_conversations` migration to staging before merging Stage 10 code).
+          <Callout tone="success" title="Archived">
+            All Kelly plan items (Batches 1–2 and Batch 3.1–3.6) are done and click-checked on kankakee staging. Repo copy moved to docs/completed on December 15, 2026. Groups Stages 0–11 later shipped; Groups Stage G (live Resend/Twilio) is the open messaging follow-up.
           </Callout>
           <Callout tone="warning" title="Hard rules">
             No schema, migration, or auth changes without approval. 24-hour time. Tenant isolation. Staging-only click checks.

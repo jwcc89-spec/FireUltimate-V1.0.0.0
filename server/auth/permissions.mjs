@@ -189,6 +189,16 @@ export function permissionForRequest(method, path, body) {
     return "prevention.manage";
   }
 
+  // EMS Quality Management: reviewers need ems.qm. QM settings check ems.qm or ems.manage in the route; saving needs ems.manage.
+  if (verb === "PUT" && route === "/api/ems/qm/settings") return "ems.manage";
+  if (verb === "GET" && route === "/api/ems/qm/settings") return null;
+  if (/^\/api\/ems\/qm(\/.*)?$/.test(route)) return "ems.qm";
+
+  // Custom fields: definitions carry no patient data (any member reads them); placing them is checked per module in the route.
+  // Shared answers belong to a call: reading needs incidents.view, saving from the NERIS report needs reports.edit.
+  if (verb === "GET" && route === "/api/custom-fields/values") return "incidents.view";
+  if (verb === "PUT" && route === "/api/custom-fields/values") return "reports.edit";
+
   // EMS reports hold patient information, so even reading them needs ems.write (unlike most module reads).
   if (verb === "DELETE" && /^\/api\/ems\/reports\/[^/]+$/.test(route)) return "ems.review";
   if (verb !== "GET" && route === "/api/ems/settings") return "ems.manage";
