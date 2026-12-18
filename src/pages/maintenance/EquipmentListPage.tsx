@@ -14,6 +14,13 @@ import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { useMyPermissions } from "../../useMyPermissions";
 import { errorText, toOptions } from "./maintenanceUtils";
 import { AccessGate } from "../../access/AccessGate";
+import { CompartmentInventoryPanel } from "./CompartmentInventoryPanel";
+
+type EquipmentTab = "equipment" | "compartments";
+
+function readTab(): EquipmentTab {
+  return new URLSearchParams(window.location.search).get("tab") === "compartments" ? "compartments" : "equipment";
+}
 
 type EquipmentDraft = Omit<EquipmentItem, "id"> & { id: string | null };
 
@@ -42,6 +49,12 @@ export function EquipmentListPage() {
   const [draft, setDraft] = useState<EquipmentDraft | null>(null);
   const [dialogError, setDialogError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState<EquipmentTab>(readTab);
+
+  const switchTab = (next: EquipmentTab) => {
+    window.history.replaceState(null, "", `${window.location.pathname}${next === "compartments" ? "?tab=compartments" : ""}`);
+    setTab(next);
+  };
 
   const load = useCallback(
     () =>
@@ -129,10 +142,14 @@ export function EquipmentListPage() {
       <header className="page-header">
         <div>
           <h1>Equipment List</h1>
-          <p>SCBA, hose, ladders, extinguishers and other equipment. These items can be picked in Equipment Maintenance.</p>
+          <p>
+            {tab === "equipment"
+              ? "SCBA, hose, ladders, extinguishers and other equipment. These items can be picked in Equipment Maintenance."
+              : "What each apparatus carries, by compartment and subheader. Every item is checked on that unit's inspection."}
+          </p>
         </div>
         <AccessGate permission="maintenance.manage" label="Add Equipment">
-        {canManage ? (
+        {canManage && tab === "equipment" ? (
           <button
             type="button"
             className="primary-button maintenance-icon-button"
@@ -146,7 +163,28 @@ export function EquipmentListPage() {
         ) : null}
         </AccessGate>
       </header>
-      {error ? <p className="field-error">{error}</p> : null}
+      <div className="department-editor-toolbar-actions" role="tablist">
+        {(
+          [
+            ["equipment", "Equipment"],
+            ["compartments", "Compartment Inventory"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            className={`secondary-button compact-button ${tab === value ? "department-toggle-active" : ""}`}
+            onClick={() => switchTab(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "compartments" ? <CompartmentInventoryPanel canManage={canManage} /> : null}
+      {error && tab === "equipment" ? <p className="field-error">{error}</p> : null}
+      {tab === "equipment" ? (
       <article className="panel">
         {loading ? (
           <p className="field-hint">Loading...</p>
@@ -165,6 +203,7 @@ export function EquipmentListPage() {
           />
         )}
       </article>
+      ) : null}
       {draft ? (
         <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-label="Equipment">
           <div className="schedule-notice maintenance-dialog">

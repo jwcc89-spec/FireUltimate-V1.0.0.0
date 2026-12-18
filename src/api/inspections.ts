@@ -1,6 +1,7 @@
 /** Apparatus inspections API client. */
 import { apiJson, send, type MaintenanceReadings } from "./maintenance";
 
+/** OK, X = Repair Needed, O = Repair Made, NA = Not Applicable. */
 export type InspectionResult = "OK" | "X" | "O" | "NA";
 
 export const INSPECTION_RESULTS: { value: InspectionResult; label: string; title: string }[] = [
@@ -10,10 +11,15 @@ export const INSPECTION_RESULTS: { value: InspectionResult; label: string; title
   { value: "NA", label: "N/A", title: "Not Applicable" },
 ];
 
+/** Choices in the dropdown beside the OK box. */
+export const INSPECTION_ISSUE_RESULTS = INSPECTION_RESULTS.filter((option) => option.value !== "OK");
+
 export interface InspectionSection {
   id: string;
   title: string;
   defaultNa?: boolean;
+  /** Set on sections built from the unit's compartment inventory. */
+  compartment?: boolean;
   items: InspectionItem[];
 }
 
@@ -22,6 +28,8 @@ export interface InspectionItem {
   label: string;
   /** Set on Special Equipment rows that come from the Equipment List. */
   equipmentId?: string;
+  /** Compartment subheader the item sits under. */
+  group?: string;
 }
 
 export interface InspectionTemplate {
@@ -32,11 +40,26 @@ export interface InspectionTemplate {
   sections: InspectionSection[];
 }
 
+/** Short work order filled in on the inspection; it becomes a maintenance record when the inspection is submitted. */
+export interface RepairNeededOrder {
+  description: string;
+  priority: string;
+  outOfService: boolean;
+}
+
+export interface RepairMadeOrder {
+  problem: string;
+  repair: string;
+  performedBy: string;
+  laborHours: number | null;
+}
+
 export interface InspectionItemResult {
   result: InspectionResult;
   note: string;
-  /** Maintenance record opened for an X result. */
+  /** Maintenance record for an X or O result. */
   recordId: string;
+  workOrder?: RepairNeededOrder | RepairMadeOrder;
 }
 
 export type InspectionReadings = MaintenanceReadings & { generatorHours: number | null };
@@ -68,6 +91,8 @@ export interface InspectionDetail extends InspectionSummary {
   details: InspectionDetails;
   results: Record<string, InspectionItemResult>;
   sections?: InspectionSection[];
+  /** Set when submitting kept the inspection as a draft because a work order could not be saved. */
+  warning?: string;
 }
 
 export interface InspectionInput {
@@ -98,6 +123,8 @@ export const updateInspection = (id: string, input: InspectionInput) =>
 export const deleteInspection = (id: string) => apiJson<void>(`/api/inspections/${encodeURIComponent(id)}`, send("DELETE"));
 export const getUnitEquipment = (unit: string) =>
   apiJson<InspectionItem[]>(`/api/inspections/unit-equipment?unit=${encodeURIComponent(unit)}`);
+export const getUnitInventory = (unit: string) =>
+  apiJson<InspectionSection[]>(`/api/inspections/unit-inventory?unit=${encodeURIComponent(unit)}`);
 export const getOpenDeficiencies = (unit: string) =>
   apiJson<{ byItem: Record<string, OpenDeficiency>; deficiencies: OpenDeficiency[] }>(
     `/api/inspections/open-deficiencies?unit=${encodeURIComponent(unit)}`,

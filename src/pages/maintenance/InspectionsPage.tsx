@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ClipboardCheck, Plus } from "lucide-react";
 import {
+  INSPECTION_ISSUE_RESULTS,
   INSPECTION_RESULTS,
   createInspection,
   getInspection,
@@ -8,6 +9,7 @@ import {
   getInspections,
   getOpenDeficiencies,
   getUnitEquipment,
+  getUnitInventory,
   updateInspection,
   type InspectionDetail,
   type InspectionDetails,
@@ -18,24 +20,24 @@ import {
   type InspectionSummary,
   type InspectionTemplate,
   type OpenDeficiency,
+  type RepairMadeOrder,
+  type RepairNeededOrder,
 } from "../../api/inspections";
 import {
+  MAINTENANCE_PRIORITIES,
   getApparatusStatus,
   getMaintenanceRecords,
   getMaintenanceTypes,
   getPmSchedules,
-  getVendors,
   type MaintenanceReadings,
   type MaintenanceRecordSummary,
   type MaintenanceType,
   type PmSchedule,
-  type Vendor,
 } from "../../api/maintenance";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { fullNameForUsername, useModuleLookups } from "../../moduleLookups";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { useMyPermissions } from "../../useMyPermissions";
-import { MaintenanceRecordForm } from "./MaintenanceRecordForm";
 import { errorText, formatDateKey, formatReading, isOilChangeType, toOptions, todayKey } from "./maintenanceUtils";
 import { AccessGate } from "../../access/AccessGate";
 
@@ -169,8 +171,10 @@ function sectionSummary(section: InspectionSection, results: Record<string, Insp
   const repairs = entries.filter((entry) => entry?.result === "X").length;
   const parts = [];
   if (showProgress) parts.push(`${entries.filter(Boolean).length} of ${section.items.length} answered`);
+  const made = entries.filter((entry) => entry?.result === "O").length;
   if (repairs > 0) parts.push(`${repairs} repair needed`);
   else if (!showProgress) parts.push("No repairs needed");
+  if (made > 0) parts.push(`${made} repair made`);
   return parts.join(" · ");
 }
 
@@ -319,8 +323,8 @@ export function InspectionsPage({ username }: { username: string }) {
         <div>
           <h1>Apparatus Inspections</h1>
           <p>
-            Completed inspections, newest first. Use Save on the bay iPad to finish later on a computer. A Repair Needed result opens a
-            maintenance record for the unit.
+            Completed inspections, newest first. Use Save on the bay iPad to finish later on a computer. Repair Needed and Repair Made
+            results file a work order for the unit when the inspection is submitted.
           </p>
         </div>
         <AccessGate permission="maintenance.submit" label="New Inspection">
@@ -348,31 +352,44 @@ export function InspectionsPage({ username }: { username: string }) {
   );
 }
 
-function ResultButtons({
+/** OK check box, plus a dropdown for Repair Needed, Repair Made or N/A. Picking one clears the other. */
+function ResultControl({
+  itemId,
+  label,
   value,
-  disabled,
   onChange,
 }: {
+  itemId: string;
+  label: string;
   value: InspectionResult | "";
-  disabled?: boolean;
-  onChange: (result: InspectionResult) => void;
+  onChange: (result: InspectionResult | "") => void;
 }) {
+  const issue = value && value !== "OK" ? value : "";
   return (
-    <span className="inspection-result-buttons" role="radiogroup">
-      {INSPECTION_RESULTS.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={value === option.value}
-          title={option.title}
-          disabled={disabled}
-          className={`inspection-result-button ${value === option.value ? `inspection-result-active tone-${RESULT_TONE[option.value]}` : ""}`}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
+    <span className="inspection-result-control">
+      <label className={`inspection-ok-box ${value === "OK" ? "inspection-ok-checked" : ""}`}>
+        <input
+          type="checkbox"
+          aria-label={`${label} OK`}
+          checked={value === "OK"}
+          onChange={(event) => onChange(event.target.checked ? "OK" : "")}
+        />
+        OK
+      </label>
+      <select
+        id={`inspection-issue-${itemId}`}
+        aria-label={`${label} issue`}
+        className={`inspection-issue-select ${issue ? `tone-${RESULT_TONE[issue]}` : ""}`}
+        value={issue}
+        onChange={(event) => onChange(event.target.value as InspectionResult | "")}
+      >
+        <option value="">—</option>
+        {INSPECTION_ISSUE_RESULTS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.title}
+          </option>
+        ))}
+      </select>
     </span>
   );
 }
@@ -380,9 +397,194 @@ function ResultButtons({
 function InspectionLegend() {
   return (
     <span className="field-hint inspection-legend">
-      <strong>OK</strong> = OK · <strong>X</strong> = Repair Needed · <strong>O</strong> = Repair Made · <strong>N/A</strong> = Not
-      Applicable
+      Check <strong>OK</strong>, or pick <strong>Repair Needed</strong> (opens a work order for maintenance),{" "}
+      <strong>Repair Made</strong> (document the fix) or <strong>N/A</strong>.
     </span>
+  );
+}
+
+/** Items grouped under their compartment subheaders, in order. Items with no subheader come first. */
+function groupedItems(items: InspectionItem[]): { group: string; items: InspectionItem[] }[] {
+  const groups: { group: string; items: InspectionItem[] }[] = [];
+  for (const item of items) {
+    const group = item.group ?? "";
+    const last = groups[groups.length - 1];
+    if (last && last.group === group) last.items.push(item);
+    else groups.push({ group, items: [item] });
+  }
+  return groups;
+}
+
+type WorkOrderPrompt = {
+  itemId: string;
+  label: string;
+  result: "X" | "O";
+  equipment: boolean;
+  /** Result to go back to when the dialog is cancelled. */
+  previous: InspectionItemResult | undefined;
+};
+
+function isRepairMadeOrder(order: InspectionItemResult["workOrder"]): order is RepairMadeOrder {
+  return Boolean(order && "repair" in order);
+}
+
+function workOrderComplete(entry: InspectionItemResult | undefined): boolean {
+  if (!entry || entry.recordId) return true;
+  const order = entry.workOrder;
+  if (entry.result === "X") return Boolean(order && !isRepairMadeOrder(order) && order.description.trim());
+  if (entry.result === "O") {
+    return Boolean(
+      isRepairMadeOrder(order) && order.problem.trim() && order.repair.trim() && order.performedBy.trim() && (order.laborHours ?? 0) > 0,
+    );
+  }
+  return true;
+}
+
+/**
+ * Short work order for one inspection item. Repair Needed asks only what maintenance needs to start;
+ * Repair Made asks the crew to document the fix in full. Who, when and the readings are stamped on submit.
+ */
+function InspectionWorkOrderDialog({
+  prompt,
+  initial,
+  unitName,
+  personnelOptions,
+  defaultPerformer,
+  onSave,
+  onCancel,
+}: {
+  prompt: WorkOrderPrompt;
+  initial: InspectionItemResult["workOrder"];
+  unitName: string;
+  personnelOptions: { value: string; label: string }[];
+  defaultPerformer: string;
+  onSave: (order: RepairNeededOrder | RepairMadeOrder) => void;
+  onCancel: () => void;
+}) {
+  const repairMade = prompt.result === "O";
+  const [needed, setNeeded] = useState<RepairNeededOrder>(() =>
+    initial && !isRepairMadeOrder(initial) ? initial : { description: "", priority: "Medium", outOfService: false },
+  );
+  const [made, setMade] = useState<RepairMadeOrder>(() =>
+    isRepairMadeOrder(initial) ? initial : { problem: "", repair: "", performedBy: defaultPerformer, laborHours: null },
+  );
+  const [error, setError] = useState("");
+
+  const save = () => {
+    if (repairMade) {
+      const missing = [
+        !made.problem.trim() && "Problem Found",
+        !made.repair.trim() && "Repair Made",
+        !made.performedBy.trim() && "Performed By",
+        !((made.laborHours ?? 0) > 0) && "Labor Hours",
+      ].filter(Boolean);
+      if (missing.length > 0) return setError(`Fill in: ${missing.join(", ")}.`);
+      onSave({ ...made, problem: made.problem.trim(), repair: made.repair.trim() });
+      return;
+    }
+    if (!needed.description.trim()) return setError("Describe what needs to be repaired.");
+    onSave({ ...needed, description: needed.description.trim() });
+  };
+
+  return (
+    <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-label={repairMade ? "Repair Made" : "Repair Needed"}>
+      <div className="schedule-notice maintenance-dialog inspection-work-order">
+        <h3>{repairMade ? "Repair Made" : "Repair Needed"}</h3>
+        <p className="field-hint">
+          {unitName ? `${unitName} · ` : ""}
+          {prompt.label}
+        </p>
+        {repairMade ? (
+          <div className="department-edit-grid">
+            <label className="maintenance-textarea-label inspection-work-order-wide">
+              <span>
+                Problem Found<span className="required-mark"> *</span>
+              </span>
+              <textarea rows={2} value={made.problem} onChange={(event) => setMade({ ...made, problem: event.target.value })} />
+            </label>
+            <label className="maintenance-textarea-label inspection-work-order-wide">
+              <span>
+                Repair Made<span className="required-mark"> *</span>
+              </span>
+              <textarea rows={3} value={made.repair} onChange={(event) => setMade({ ...made, repair: event.target.value })} />
+            </label>
+            <label>
+              <span>
+                Performed By<span className="required-mark"> *</span>
+              </span>
+              <NerisFlatSingleOptionSelect
+                inputId="inspection-repair-performed-by"
+                usePortal
+                value={made.performedBy}
+                options={
+                  made.performedBy && !personnelOptions.some((option) => option.value === made.performedBy)
+                    ? [{ value: made.performedBy, label: made.performedBy }, ...personnelOptions]
+                    : personnelOptions
+                }
+                placeholder="Select personnel..."
+                onChange={(value) => setMade({ ...made, performedBy: value })}
+              />
+            </label>
+            <label>
+              <span>
+                Labor Hours<span className="required-mark"> *</span>
+              </span>
+              <input
+                type="number"
+                min={0}
+                step={0.25}
+                value={made.laborHours ?? ""}
+                onChange={(event) => setMade({ ...made, laborHours: numberOrNull(event.target.value) })}
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="department-edit-grid">
+            <label className="maintenance-textarea-label inspection-work-order-wide">
+              <span>
+                What Needs Repair<span className="required-mark"> *</span>
+              </span>
+              <textarea rows={3} value={needed.description} onChange={(event) => setNeeded({ ...needed, description: event.target.value })} />
+            </label>
+            <label>
+              Priority
+              <select value={needed.priority} onChange={(event) => setNeeded({ ...needed, priority: event.target.value })}>
+                {MAINTENANCE_PRIORITIES.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {priority}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="maintenance-checkbox-label">
+              Out of Service
+              <span className="maintenance-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={needed.outOfService}
+                  onChange={(event) => setNeeded({ ...needed, outOfService: event.target.checked })}
+                />
+                {prompt.equipment ? "Take this equipment out of service" : "Take this unit out of service"}
+              </span>
+            </label>
+          </div>
+        )}
+        <p className="field-hint">
+          {repairMade
+            ? "Filed as a completed work order when the inspection is submitted, with your name, the time and this inspection's readings."
+            : "Sent to maintenance when the inspection is submitted, with your name, the time and this inspection's readings."}
+        </p>
+        {error ? <p className="field-error">{error}</p> : null}
+        <div className="header-actions">
+          <button type="button" className="primary-button compact-button" onClick={save}>
+            Save Work Order
+          </button>
+          <button type="button" className="secondary-button compact-button" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -398,11 +600,8 @@ function InspectionForm({
   onClose: (result: { kind: "draft" | "submitted"; id: string } | null) => void;
 }) {
   const lookups = useModuleLookups();
-  const grants = useMyPermissions();
-  const canManage = grants?.["maintenance.manage"] === true;
   const [template, setTemplate] = useState<InspectionTemplate | null>(null);
   const [types, setTypes] = useState<MaintenanceType[]>([]);
-  const [vendors, setVendors] = useState<Vendor[]>([]);
   const [schedules, setSchedules] = useState<PmSchedule[]>([]);
   const [readingsByUnit, setReadingsByUnit] = useState<Map<string, MaintenanceReadings & { generatorHours?: number | null }>>(new Map());
   const [records, setRecords] = useState<MaintenanceRecordSummary[]>([]);
@@ -425,7 +624,9 @@ function InspectionForm({
   const openDeficiencies = openForUnit && openForUnit.unit === subjectRef ? openForUnit.deficiencies : [];
   const [equipmentForUnit, setEquipmentForUnit] = useState<{ unit: string; items: InspectionItem[] } | null>(null);
   const unitItems = equipmentForUnit && equipmentForUnit.unit === subjectRef ? equipmentForUnit.items : [];
-  const [repairFor, setRepairFor] = useState<{ itemId: string; label: string; equipmentId?: string } | null>(null);
+  const [inventoryForUnit, setInventoryForUnit] = useState<{ unit: string; sections: InspectionSection[] } | null>(null);
+  const compartmentSections = inventoryForUnit && inventoryForUnit.unit === subjectRef ? inventoryForUnit.sections : [];
+  const [workOrderFor, setWorkOrderFor] = useState<WorkOrderPrompt | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -434,17 +635,15 @@ function InspectionForm({
     Promise.all([
       getInspectionTemplate(),
       getMaintenanceTypes(),
-      getVendors(),
       getPmSchedules(),
       getApparatusStatus(),
       getMaintenanceRecords("apparatus"),
       draftId ? getInspection(draftId) : Promise.resolve(null),
     ])
-      .then(([nextTemplate, nextTypes, nextVendors, nextSchedules, statuses, nextRecords, draft]) => {
+      .then(([nextTemplate, nextTypes, nextSchedules, statuses, nextRecords, draft]) => {
         if (!active) return;
         setTemplate(nextTemplate);
         setTypes(nextTypes);
-        setVendors(nextVendors);
         setSchedules(nextSchedules);
         setReadingsByUnit(new Map(statuses.map((unit) => [unit.unitId, unit.readings])));
         setRecords(nextRecords);
@@ -487,6 +686,11 @@ function InspectionForm({
         if (active) setEquipmentForUnit({ unit: subjectRef, items });
       })
       .catch(() => undefined);
+    getUnitInventory(subjectRef)
+      .then((nextSections) => {
+        if (active) setInventoryForUnit({ unit: subjectRef, sections: nextSections });
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -498,28 +702,69 @@ function InspectionForm({
   );
   const personnelOptions = useMemo(() => toOptions(lookups.personnel), [lookups.personnel]);
   const stationOptions = useMemo(() => toOptions(lookups.stations), [lookups.stations]);
-  const deficiencyTypeId = types.find((type) => type.name === "Deficiency")?.id ?? "";
-  const shownSections = template ? withEquipment(template.sections, unitItems) : [];
+  const shownSections = template ? [...withEquipment(template.sections, unitItems), ...compartmentSections] : [];
   const allItems = shownSections.flatMap((section) => section.items);
   const unanswered = allItems.filter((item) => !results[item.id]).length;
-  const equipmentOptions = unitItems.map((item) => ({ value: item.equipmentId ?? "", label: item.label }));
   const latest = subjectRef ? readingsByUnit.get(subjectRef) : undefined;
   const linkedDeficiencyIds = new Set(Object.values(openByItem).map((entry) => entry.recordId));
   const looseDeficiencies = openDeficiencies.filter((entry) => !linkedDeficiencyIds.has(entry.recordId));
+  const itemPath = (item: InspectionItem) => {
+    const section = shownSections.find((entry) => entry.items.some((candidate) => candidate.id === item.id));
+    return [section?.title, item.group, item.label].filter(Boolean).join(" > ");
+  };
 
-  const setResult = (item: InspectionItem, result: InspectionResult) => {
+  const openWorkOrder = (item: InspectionItem, result: "X" | "O", previous: InspectionItemResult | undefined) =>
+    setWorkOrderFor({ itemId: item.id, label: itemPath(item), result, equipment: Boolean(item.equipmentId), previous });
+
+  const setResult = (item: InspectionItem, result: InspectionResult | "") => {
     const itemId = item.id;
-    setResults((previous) => ({
-      ...previous,
-      [itemId]: { result, note: previous[itemId]?.note ?? "", recordId: result === "X" ? (previous[itemId]?.recordId ?? "") : "" },
+    const previous = results[itemId];
+    if (!result) {
+      setResults((current) => {
+        const next = { ...current };
+        delete next[itemId];
+        return next;
+      });
+      return;
+    }
+    const open = openByItem[itemId];
+    const keepOrder = previous?.result === result ? previous.workOrder : undefined;
+    const recordId = result === "X" && open && !keepOrder ? open.recordId : "";
+    setResults((current) => ({
+      ...current,
+      [itemId]: { result, note: current[itemId]?.note ?? "", recordId, ...(keepOrder ? { workOrder: keepOrder } : {}) },
     }));
-    if (result === "X" && !results[itemId]?.recordId && !openByItem[itemId]) {
+    if ((result === "X" && !recordId) || result === "O") {
       if (!subjectRef) {
-        setError("Pick the apparatus first so the repair can be logged against it.");
+        setError("Pick the apparatus first so the work order can be logged against it.");
         return;
       }
-      setRepairFor({ itemId, label: item.label, equipmentId: item.equipmentId });
+      if (!keepOrder) openWorkOrder(item, result, previous);
     }
+  };
+
+  const saveWorkOrder = (order: RepairNeededOrder | RepairMadeOrder) => {
+    if (!workOrderFor) return;
+    const { itemId, result } = workOrderFor;
+    setResults((current) => ({
+      ...current,
+      [itemId]: { result, note: current[itemId]?.note ?? "", recordId: "", workOrder: order },
+    }));
+    setWorkOrderFor(null);
+  };
+
+  const cancelWorkOrder = () => {
+    if (!workOrderFor) return;
+    const { itemId, previous } = workOrderFor;
+    if (!workOrderComplete(results[itemId])) {
+      setResults((current) => {
+        const next = { ...current };
+        if (previous && workOrderComplete(previous)) next[itemId] = previous;
+        else delete next[itemId];
+        return next;
+      });
+    }
+    setWorkOrderFor(null);
   };
 
   const selectApparatus = (ref: string) => {
@@ -589,11 +834,20 @@ function InspectionForm({
     ).map(([key, label]) => `${label} (last ${formatReading(latest?.[key] ?? null)})`);
     if (lower.length > 0) return setError(`These readings are lower than the last recorded: ${lower.join(", ")}.`);
     if (unanswered > 0) return setError(`${unanswered} items have no result yet. Use Mark Unchecked as OK if they are all OK.`);
+    const unfinished = allItems.filter((item) => !workOrderComplete(results[item.id])).map((item) => item.label);
+    if (unfinished.length > 0) return setError(`Finish the work order for: ${unfinished.join(", ")}.`);
     setSaving(true);
     try {
       const saved = savedDraftId
         ? await updateInspection(savedDraftId, payload(false))
         : await createInspection(payload(false));
+      if (saved.status === "Draft") {
+        setSavedDraftId(saved.id);
+        setResults((current) => ({ ...current, ...saved.results }));
+        setError(saved.warning || "The inspection was kept as a draft. Submit again to finish.");
+        setSaving(false);
+        return;
+      }
       onClose({ kind: "submitted", id: saved.id });
     } catch (saveError) {
       setError(errorText(saveError, "Could not save the inspection."));
@@ -777,45 +1031,59 @@ function InspectionForm({
           onToggle={() => sections.toggle(section.id)}
         >
           <div className="inspection-items">
-            {section.items.map((item) => {
-              const entry = results[item.id];
-              const open = openByItem[item.id];
-              return (
-                <div key={item.id} className={`inspection-item ${entry?.result === "X" ? "inspection-item-repair" : ""}`}>
-                  <span className="inspection-item-label">
-                    {item.label}
-                    {item.equipmentId ? <span className="tone tone-neutral inspection-equipment-tag">Equipment List</span> : null}
-                  </span>
-                  <ResultButtons value={entry?.result ?? ""} onChange={(result) => setResult(item, result)} />
-                  <span className="inspection-item-note">
-                    {open ? (
-                      <span className="tone tone-critical inspection-open-note" title={open.description}>
-                        Not corrected: {open.recordNumber} {open.description}
+            {groupedItems(section.items).map(({ group, items }) => (
+              <div key={`${section.id}-${group}`} className="inspection-item-group">
+                {group ? <h4 className="inspection-subheader">{group}</h4> : null}
+                {items.map((item) => {
+                  const entry = results[item.id];
+                  const open = openByItem[item.id];
+                  const pendingOrder = entry && (entry.result === "X" || entry.result === "O") && !entry.recordId;
+                  return (
+                    <div key={item.id} className={`inspection-item ${entry?.result === "X" ? "inspection-item-repair" : ""}`}>
+                      <span className="inspection-item-label">
+                        {item.label}
+                        {item.equipmentId ? <span className="tone tone-neutral inspection-equipment-tag">Equipment List</span> : null}
                       </span>
-                    ) : null}
-                    {entry?.result === "X" && entry.recordId ? (
-                      <span className="field-hint">Work order opened</span>
-                    ) : entry?.result === "X" && !open ? (
-                      <button
-                        type="button"
-                        className="edit-display-link"
-                        onClick={() => setRepairFor({ itemId: item.id, label: item.label, equipmentId: item.equipmentId })}
-                      >
-                        Open work order
-                      </button>
-                    ) : null}
-                    {entry ? (
-                      <input
-                        type="text"
-                        placeholder="Note (optional)"
-                        value={entry.note}
-                        onChange={(event) => setNote(item.id, event.target.value)}
+                      <ResultControl
+                        itemId={item.id}
+                        label={item.label}
+                        value={entry?.result ?? ""}
+                        onChange={(result) => setResult(item, result)}
                       />
-                    ) : null}
-                  </span>
-                </div>
-              );
-            })}
+                      <span className="inspection-item-note">
+                        {open ? (
+                          <span className="tone tone-critical inspection-open-note" title={open.description}>
+                            Not corrected: {open.recordNumber} {open.description}
+                          </span>
+                        ) : null}
+                        {entry?.result === "X" && entry.recordId ? (
+                          <span className="field-hint">Linked to the open work order</span>
+                        ) : null}
+                        {pendingOrder ? (
+                          <button
+                            type="button"
+                            className={`edit-display-link ${workOrderComplete(entry) ? "" : "inspection-order-missing"}`}
+                            onClick={() => openWorkOrder(item, entry.result as "X" | "O", entry)}
+                          >
+                            {workOrderComplete(entry)
+                              ? `${entry.result === "O" ? "Repair documented" : "Work order ready"} · Edit`
+                              : "Fill in work order"}
+                          </button>
+                        ) : null}
+                        {entry ? (
+                          <input
+                            type="text"
+                            placeholder="Note (optional)"
+                            value={entry.note}
+                            onChange={(event) => setNote(item.id, event.target.value)}
+                          />
+                        ) : null}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </InspectionSectionPanel>
       ))}
@@ -840,52 +1108,17 @@ function InspectionForm({
         </button>
       </div>
 
-      {repairFor ? (
-        <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-label="New maintenance">
-          <div className="schedule-notice maintenance-record-modal">
-            <MaintenanceRecordForm
-              recordId={null}
-              prefill={
-                repairFor.equipmentId
-                  ? {
-                      assets: [{ kind: "equipment", ref: repairFor.equipmentId, label: repairFor.label }],
-                      typeId: deficiencyTypeId,
-                      description: `Inspection of ${unitLabel(subjectRef)}: ${repairFor.label}${results[repairFor.itemId]?.note ? ` - ${results[repairFor.itemId].note}` : ""}`,
-                    }
-                  : {
-                      assets: [{ kind: "apparatus", ref: subjectRef, label: unitLabel(subjectRef) }],
-                      typeId: deficiencyTypeId,
-                      description: `Inspection: ${repairFor.label}${results[repairFor.itemId]?.note ? ` - ${results[repairFor.itemId].note}` : ""}`,
-                      readings: {
-                        mileage: details.readings.mileage,
-                        engineHours: details.readings.engineHours,
-                        pumpHours: details.readings.pumpHours,
-                      },
-                    }
-              }
-              schedules={schedules}
-              readingsByUnit={readingsByUnit}
-              assetKind={repairFor.equipmentId ? "equipment" : "apparatus"}
-              username={username}
-              canManage={canManage}
-              types={types}
-              vendors={vendors}
-              assetOptions={repairFor.equipmentId ? equipmentOptions : apparatusOptions}
-              stations={lookups.stations}
-              personnel={lookups.personnel}
-              onVendorCreated={(vendor) => setVendors((previous) => [...previous, vendor])}
-              onSaved={(record) => {
-                const itemId = repairFor.itemId;
-                setResults((previous) => ({
-                  ...previous,
-                  [itemId]: { result: "X", note: previous[itemId]?.note ?? "", recordId: record.id },
-                }));
-                setRepairFor(null);
-              }}
-              onClose={() => setRepairFor(null)}
-            />
-          </div>
-        </div>
+      {workOrderFor ? (
+        <InspectionWorkOrderDialog
+          key={workOrderFor.itemId}
+          prompt={workOrderFor}
+          initial={results[workOrderFor.itemId]?.result === workOrderFor.result ? results[workOrderFor.itemId]?.workOrder : undefined}
+          unitName={unitLabel(subjectRef)}
+          personnelOptions={personnelOptions}
+          defaultPerformer={completedByName}
+          onSave={saveWorkOrder}
+          onCancel={cancelWorkOrder}
+        />
       ) : null}
     </section>
   );
@@ -988,32 +1221,37 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
           onToggle={() => sections.toggle(section.id)}
         >
           <div className="inspection-items">
-            {section.items.map((item) => {
-              const entry = inspection.results[item.id];
-              const option = INSPECTION_RESULTS.find((result) => result.value === entry?.result);
-              return (
-                <div key={item.id} className={`inspection-item ${entry?.result === "X" ? "inspection-item-repair" : ""}`}>
-                  <span className="inspection-item-label">{item.label}</span>
-                  <span>
-                    {option ? (
-                      <span className={`tone tone-${RESULT_TONE[option.value]}`} title={option.title}>
-                        {option.label} {option.value === "X" || option.value === "O" ? `· ${option.title}` : ""}
+            {groupedItems(section.items).map(({ group, items }) => (
+              <div key={`${section.id}-${group}`} className="inspection-item-group">
+                {group ? <h4 className="inspection-subheader">{group}</h4> : null}
+                {items.map((item) => {
+                  const entry = inspection.results[item.id];
+                  const option = INSPECTION_RESULTS.find((result) => result.value === entry?.result);
+                  return (
+                    <div key={item.id} className={`inspection-item ${entry?.result === "X" ? "inspection-item-repair" : ""}`}>
+                      <span className="inspection-item-label">{item.label}</span>
+                      <span>
+                        {option ? (
+                          <span className={`tone tone-${RESULT_TONE[option.value]}`} title={option.title}>
+                            {option.value === "OK" || option.value === "NA" ? option.label : option.title}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
                       </span>
-                    ) : (
-                      "—"
-                    )}
-                  </span>
-                  <span className="inspection-item-note">
-                    {entry?.recordId ? (
-                      <a className="edit-display-link" href={recordLink(entry.recordId, Boolean(item.equipmentId))}>
-                        View work order
-                      </a>
-                    ) : null}
-                    {entry?.note ? <span className="field-hint">{entry.note}</span> : null}
-                  </span>
-                </div>
-              );
-            })}
+                      <span className="inspection-item-note">
+                        {entry?.recordId ? (
+                          <a className="edit-display-link" href={recordLink(entry.recordId, Boolean(item.equipmentId))}>
+                            View work order
+                          </a>
+                        ) : null}
+                        {entry?.note ? <span className="field-hint">{entry.note}</span> : null}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </InspectionSectionPanel>
       ))}

@@ -16,6 +16,7 @@ import {
   type MaintenanceLaborLine,
   type MaintenanceReadings,
   type MaintenanceRecordInput,
+  type MaintenanceRecordSource,
   type MaintenanceType,
   type Part,
   type PmSchedule,
@@ -30,6 +31,7 @@ import type { NerisValueOption } from "../../nerisMetadata";
 import {
   errorText,
   formatMoney,
+  formatReading,
   formatTimestamp24,
   isOilChangeType,
   isOpenStatus,
@@ -98,6 +100,26 @@ function emptyInput(assetKind: MaintenanceAssetKind): MaintenanceRecordInput {
 }
 
 type FormTab = "details" | "costs" | "parts" | "attachments";
+
+const READING_LABELS: [keyof MaintenanceReadings, string][] = [
+  ["mileage", "Mileage"],
+  ["engineHours", "Engine Hours"],
+  ["pumpHours", "Pump Hours"],
+];
+
+function readingsLine(readings: MaintenanceReadings | null): string {
+  const parts = READING_LABELS.filter(([key]) => readings?.[key] != null).map(
+    ([key, label]) => `${label} ${formatReading(readings?.[key] ?? null)}`,
+  );
+  return parts.length > 0 ? parts.join(" · ") : "No readings on file";
+}
+
+interface OpeningStamp {
+  openedAt: string;
+  openedByName: string;
+  openReadings: MaintenanceReadings | null;
+  source: MaintenanceRecordSource | null;
+}
 
 function LaborHoursEditor({
   lines,
@@ -218,6 +240,8 @@ export function MaintenanceRecordForm({
   const [createdBy, setCreatedBy] = useState(username);
   const [savedStatus, setSavedStatus] = useState("Open");
   const [completedAt, setCompletedAt] = useState("");
+  const [opening, setOpening] = useState<OpeningStamp | null>(null);
+  const [reopenStatus, setReopenStatus] = useState("In Progress");
   const [comments, setComments] = useState<MaintenanceComment[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
   const [tab, setTab] = useState<FormTab>("details");
@@ -287,6 +311,13 @@ export function MaintenanceRecordForm({
         setCreatedBy(record.createdBy);
         setSavedStatus(record.status);
         setCompletedAt(record.completedAt);
+        setOpening({
+          openedAt: record.openedAt,
+          openedByName: record.openedByName,
+          openReadings: record.openReadings,
+          source: record.source,
+        });
+        if (isOpenStatus(record.status)) setReopenStatus(record.status);
         setComments(record.comments);
         setPartLines(record.parts ?? []);
       })
@@ -389,9 +420,12 @@ export function MaintenanceRecordForm({
       ? { ...next, performedByName: myName }
       : next;
   const changeStatus = (status: string) => {
+    if (isOpenStatus(status)) setReopenStatus(status);
     setForm((previous) => withDefaultPerformer({ ...previous, status }));
     setNotice("");
   };
+  /** Work Complete: reveals the completion fields; unchecking goes back to the last open status. */
+  const setWorkComplete = (checked: boolean) => changeStatus(checked ? "Completed" : reopenStatus);
   const changePerformedByKind = (kind: MaintenanceRecordInput["performedByKind"]) => {
     setForm((previous) => withDefaultPerformer({ ...previous, performedByKind: kind }));
     setNotice("");
@@ -476,6 +510,7 @@ export function MaintenanceRecordForm({
       setCreatedBy(saved.createdBy);
       setSavedStatus(saved.status);
       setCompletedAt(saved.completedAt);
+      setOpening({ openedAt: saved.openedAt, openedByName: saved.openedByName, openReadings: saved.openReadings, source: saved.source });
       setComments(saved.comments);
       setPartLines(saved.parts ?? []);
       setPartsChanged(false);
@@ -583,6 +618,21 @@ export function MaintenanceRecordForm({
           <section className="panel-grid two-column">
             <article className="panel">
               <h3>General Information</h3>
+              {opening && !isNew ? (
+                <p className="field-hint maintenance-opened-stamp">
+                  Opened {formatTimestamp24(opening.openedAt)} by {opening.openedByName || createdBy}
+                  {assetKind === "apparatus" ? ` · ${readingsLine(opening.openReadings)}` : ""}
+                  {opening.source?.kind === "inspection" ? (
+                    <>
+                      {" · "}
+                      {opening.source.result === "O" ? "Repair made during " : "From "}
+                      <a className="edit-display-link" href={`/apparatus/inspections?report=${encodeURIComponent(opening.source.submissionId)}`}>
+                        inspection {opening.source.submissionNumber}
+                      </a>
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
               <fieldset className="maintenance-fieldset" disabled={!canEdit}>
                 <div className="department-edit-grid">
                   <label>
@@ -730,6 +780,16 @@ export function MaintenanceRecordForm({
                     <div />
                   )}
                 </div>
+                {canManage && form.status !== "Cancelled" ? (
+                  <label className="maintenance-checkbox-row maintenance-work-complete">
+                    <input
+                      type="checkbox"
+                      checked={form.status === "Completed"}
+                      onChange={(event) => setWorkComplete(event.target.checked)}
+                    />
+                    Work Complete
+                  </label>
+                ) : null}
                 {form.status === "Completed" ? (
                   <div className="maintenance-completion-section">
                     <h4>Completion</h4>
@@ -744,8 +804,13 @@ export function MaintenanceRecordForm({
                         ] as const
                       ).map(([key, label, required]) => (
                         <label key={key}>
-                          {label}
-                          {required ? " (needed to complete)" : ""}
+                          <span>
+                            Completion {label}
+                            {required ? <span className="required-mark"> *</span> : null}
+                          </span>
+                          {opening?.openReadings?.[key] != null ? (
+                            <span className="field-hint">Opened at {formatReading(opening.openReadings[key])}</span>
+                          ) : null}
                           <input
                             type="number"
                             min={0}
@@ -851,7 +916,9 @@ export function MaintenanceRecordForm({
                   </div>
                 ) : (
                   <p className="field-hint maintenance-completion-hint">
-                    Mileage, hours, location, who performed the work and labor hours appear when the status is Completed.
+                    {canManage
+                      ? "Check Work Complete to enter the completion mileage and hours, who performed the work and labor hours."
+                      : "Completion mileage, hours, who performed the work and labor hours are entered by maintenance when the work is complete."}
                   </p>
                 )}
                 <label className="maintenance-textarea-label">

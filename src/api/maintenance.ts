@@ -100,6 +100,14 @@ export interface MaintenanceRecordSummary {
   assignedUserId: string;
   assignedTo: string;
   readings: MaintenanceReadings;
+  /** Who opened the record, when (ISO), and the unit's readings at that moment. */
+  openedAt: string;
+  openedByName: string;
+  openReadings: MaintenanceReadings | null;
+  /** Readings entered when the record was completed; null while open. */
+  completedReadings: MaintenanceReadings | null;
+  /** Set when the record was filed from an inspection. */
+  source: MaintenanceRecordSource | null;
   pmPerformed: PmPerformedEntry[];
   oilChange: OilChangeDetails;
   location: string;
@@ -112,6 +120,16 @@ export interface MaintenanceRecordSummary {
   updatedAt: string;
   createdBy: string;
   updatedBy: string;
+}
+
+export interface MaintenanceRecordSource {
+  kind: "inspection";
+  /** "X" = Repair Needed, "O" = Repair Made. */
+  result: "X" | "O";
+  submissionId: string;
+  submissionNumber: string;
+  itemId: string;
+  itemLabel: string;
 }
 
 export interface MaintenanceRecordDetail extends MaintenanceRecordSummary {
@@ -322,3 +340,36 @@ export const updateEquipment = (id: string, input: Omit<EquipmentItem, "id">) =>
   apiJson<EquipmentItem>(`/api/equipment/${encodeURIComponent(id)}`, send("PATCH", input));
 export const deleteEquipment = (id: string) =>
   apiJson<void>(`/api/equipment/${encodeURIComponent(id)}`, send("DELETE"));
+
+export interface InventoryItem {
+  id: string;
+  label: string;
+  /** How many should be in the compartment; null when not counted. */
+  quantity: number | null;
+}
+
+export interface InventorySubheader {
+  id: string;
+  /** Blank for items listed straight under the compartment. */
+  title: string;
+  items: InventoryItem[];
+}
+
+export interface InventoryCompartment {
+  id: string;
+  title: string;
+  subheaders: InventorySubheader[];
+}
+
+export interface ApparatusInventory {
+  unitRef: string;
+  compartments: InventoryCompartment[];
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export const getApparatusInventory = (unitRef: string) =>
+  apiJson<ApparatusInventory>(`/api/equipment/inventory?unit=${encodeURIComponent(unitRef)}`);
+export const getApparatusInventories = () => apiJson<ApparatusInventory[]>("/api/equipment/inventory");
+export const saveApparatusInventory = (unitRef: string, compartments: InventoryCompartment[]) =>
+  apiJson<ApparatusInventory>("/api/equipment/inventory", send("PUT", { unitRef, compartments }));

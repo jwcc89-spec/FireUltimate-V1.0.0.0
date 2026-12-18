@@ -126,6 +126,35 @@ export function readingsOf(details) {
   return cleanReadings(details.readings);
 }
 
+/** Stored opening or completion readings, or null when the record has none. */
+function snapshotOf(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  try {
+    return cleanReadings(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** "Completion Mileage (45,000) is lower than when the record was opened (45,300)" for each meter that went down. */
+function belowOpeningError(opening, completion) {
+  if (!opening) return null;
+  const lower = READING_FIELDS.filter(
+    ([key]) => opening[key] != null && completion[key] != null && completion[key] < opening[key],
+  ).map(
+    ([key, label]) =>
+      `${label} ${Number(completion[key]).toLocaleString("en-US")} (opened at ${Number(opening[key]).toLocaleString("en-US")})`,
+  );
+  return lower.length > 0 ? `Completion readings can't be lower than when the record was opened: ${lower.join(", ")}.` : null;
+}
+
+/** The unit's latest known readings, for the opening snapshot of a record entered outside an inspection. */
+async function latestUnitReadings(prisma, tenantId, unitRef) {
+  if (!unitRef) return null;
+  const unit = (await apparatusStatusFor(prisma, tenantId)).find((entry) => entry.unitId === unitRef);
+  return unit ? snapshotOf(unit.readings) : null;
+}
+
 export const LABOR_TYPES = ["Comp Time", "Overtime", "On Shift"];
 
 /** Hours people spent on a ticket, by pay type, for the cost and down time report. */
@@ -317,6 +346,11 @@ function serializeRecord(row, { includeDetail = false, nameByUserId = null } = {
     assignedUserId: row.assignedUserId ?? "",
     assignedTo: liveName || storedName,
     readings: readingsOf(details),
+    openedAt: text(details.openedAt, 40) || row.createdAt.toISOString(),
+    openedByName: text(details.openedByName, 200) || row.createdBy,
+    openReadings: snapshotOf(details.openReadings),
+    completedReadings: snapshotOf(details.completedReadings) ?? (row.status === "Completed" ? readingsOf(details) : null),
+    source: details.source && typeof details.source === "object" ? details.source : null,
     pmPerformed: cleanPmPerformed(details.pmPerformed),
     oilChange: cleanOilChange(details.oilChange),
     location: text(details.location, 200),
@@ -501,6 +535,122 @@ export async function apparatusStatusFor(prisma, tenantId) {
   }));
 }
 
+function formatReadingsLine(readings) {
+  const parts = READING_FIELDS.filter(([key]) => readings?.[key] != null).map(
+    ([key, label]) => `${label} ${Number(readings[key]).toLocaleString("en-US")}`,
+  );
+  return parts.length > 0 ? parts.join(" · ") : "none entered";
+}
+
+/**
+ * Work order raised from an apparatus inspection. Repair Needed opens a record for maintenance to work;
+ * Repair Made files a Completed record documenting the crew's fix. Both stamp who opened it, when, and the
+ * inspection's readings, and start the comment trail with where the record came from.
+ */
+export async function createInspectionWorkOrder(prisma, request, input) {
+  const tenantId = request.tenant?.id;
+  const actor = actorOf(request);
+  const actorName = await fullNameFor(prisma, tenantId, actor);
+  const repairMade = input.result === "O";
+  const now = new Date();
+  const readings = input.assetKind === "apparatus" ? cleanReadings(input.readings) : { mileage: null, engineHours: null, pumpHours: null };
+  const assets = [{ kind: input.assetKind, ref: input.asset.ref, label: input.asset.label || input.asset.ref }];
+  const workOrder = input.workOrder;
+  const description = repairMade
+    ? `${input.itemLabel}: ${workOrder.problem}\nRepair made: ${workOrder.repair}`
+    : `${input.itemLabel}: ${workOrder.description}`;
+  const details = {
+    assets,
+    assignedTo: "",
+    readings,
+    openedAt: now.toISOString(),
+    openedByName: actorName,
+    openReadings: input.assetKind === "apparatus" ? readings : null,
+    completedReadings: repairMade && input.assetKind === "apparatus" ? readings : null,
+    source: {
+      kind: "inspection",
+      result: input.result,
+      submissionId: input.submissionId,
+      submissionNumber: input.submissionNumber,
+      itemId: input.itemId,
+      itemLabel: input.itemLabel,
+    },
+    pmPerformed: [],
+    oilChange: cleanOilChange({}),
+    outOfServiceAt: !repairMade && workOrder.outOfService ? now.toISOString() : "",
+    completedAt: repairMade ? now.toISOString() : "",
+    location: "",
+    locationDetails: "",
+    laborHours: repairMade ? [{ personName: workOrder.performedBy, hours: workOrder.laborHours, laborType: "On Shift" }] : [],
+    attachments: [],
+  };
+  let created = null;
+  for (let attempt = 0; attempt < 3 && !created; attempt += 1) {
+    const recordNumber = await nextRecordNumber(prisma, tenantId);
+    try {
+      created = await prisma.maintenanceRecord.create({
+        data: {
+          tenantId,
+          recordNumber,
+          assetKind: input.assetKind,
+          assetRef: input.asset.ref,
+          typeId: input.typeId || null,
+          description: text(description, 4000),
+          status: repairMade ? "Completed" : "Open",
+          priority: repairMade ? "Medium" : oneOf(workOrder.priority, PRIORITIES, "Medium"),
+          completedDate: repairMade ? input.completedOn : null,
+          performedByKind: "personnel",
+          performedByName: repairMade ? workOrder.performedBy : "",
+          outOfService: !repairMade && workOrder.outOfService === true,
+          detailsJson: details,
+          createdBy: actor,
+          updatedBy: actor,
+        },
+        include: RECORD_INCLUDE,
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error) || attempt === 2) throw error;
+    }
+  }
+  const unitText = input.unitLabel ? ` of ${input.unitLabel}` : "";
+  const opening = input.assetKind === "apparatus" ? ` Readings at opening: ${formatReadingsLine(readings)}.` : "";
+  const body = repairMade
+    ? `Repair made during inspection ${input.submissionNumber}${unitText} (${input.itemLabel}), documented by ${actorName}. Performed by ${workOrder.performedBy}, ${workOrder.laborHours} labor hours.${opening}`
+    : `Opened from inspection ${input.submissionNumber}${unitText} (${input.itemLabel}) by ${actorName}.${opening}`;
+  await prisma.comment.create({
+    data: {
+      tenantId,
+      ownerType: COMMENT_OWNER_TYPE,
+      ownerId: created.id,
+      body,
+      authorUserId: request.auth?.userId ?? null,
+      authorName: actorName,
+    },
+  });
+  if (input.assetKind === "equipment" && created.outOfService) {
+    await syncEquipmentStatus(prisma, { tenantId, assetKind: "equipment", assetRefs: [input.asset.ref], outOfService: true, actor });
+  }
+  await notifyMaintenanceSaved(prisma, request, { before: null, after: created });
+  return created;
+}
+
+/** Notes on an open record that a crew reported fixing it during an inspection. Maintenance still closes it. */
+export async function noteRepairOnOpenRecord(prisma, request, { recordId, submissionNumber, newRecordNumber }) {
+  const tenantId = request.tenant?.id;
+  const actor = actorOf(request);
+  const actorName = await fullNameFor(prisma, tenantId, actor);
+  await prisma.comment.create({
+    data: {
+      tenantId,
+      ownerType: COMMENT_OWNER_TYPE,
+      ownerId: recordId,
+      body: `${actorName} reported this repaired during inspection ${submissionNumber} (see ${newRecordNumber}). Close this record once confirmed.`,
+      authorUserId: request.auth?.userId ?? null,
+      authorName: actorName,
+    },
+  });
+}
+
 function registerRecordRoutes(app, prisma) {
   app.get("/api/maintenance/records", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
@@ -594,10 +744,17 @@ function registerRecordRoutes(app, prisma) {
         : null;
       const outOfService = body.outOfService === true;
       const assignment = await resolveAssignment(prisma, tenantId, body);
+      const openReadings = assetKind === "apparatus" ? await latestUnitReadings(prisma, tenantId, assets[0]?.ref) : null;
+      const openingError = completing ? belowOpeningError(openReadings, readings) : null;
+      if (openingError) throw new PublicError(openingError);
       const details = {
         assets,
         assignedTo: assignment.assignedTo,
         readings,
+        openedAt: new Date().toISOString(),
+        openedByName: await fullNameFor(prisma, tenantId, actor),
+        openReadings,
+        completedReadings: completing ? readings : null,
         pmPerformed: cleanPmPerformed(body.pmPerformed),
         oilChange: cleanOilChange(body.oilChange),
         outOfServiceAt: outOfService ? parseTimestamp(body.outOfServiceAt, "Taken Out of Service") || new Date().toISOString() : "",
@@ -746,6 +903,11 @@ function registerRecordRoutes(app, prisma) {
       if (completingNow) {
         const readingsError = missingReadingsError(existing.assetKind, readingsOf(nextDetails));
         if (readingsError) throw new PublicError(readingsError);
+        const openingError = belowOpeningError(snapshotOf(previousDetails.openReadings), readingsOf(nextDetails));
+        if (openingError) throw new PublicError(openingError);
+        nextDetails.completedReadings = readingsOf(nextDetails);
+      } else if (status === "Completed" && has("readings")) {
+        nextDetails.completedReadings = readingsOf(nextDetails);
       }
       if (has("outOfServiceAt")) nextDetails.outOfServiceAt = parseTimestamp(body.outOfServiceAt, "Taken Out of Service");
       const outOfService = data.outOfService ?? existing.outOfService;
@@ -758,6 +920,7 @@ function registerRecordRoutes(app, prisma) {
           parseDateOnly(new Date().toISOString().slice(0, 10), "Completed Date");
       } else if (wasClosed && OPEN_STATUSES.includes(status)) {
         nextDetails.completedAt = "";
+        nextDetails.completedReadings = null;
         data.completedDate = null;
       }
       if (has("location")) nextDetails.location = text(body.location, 200);
