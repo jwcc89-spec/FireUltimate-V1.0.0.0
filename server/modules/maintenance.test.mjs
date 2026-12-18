@@ -507,9 +507,9 @@ test("Scheduled needs a Due Date and labor hours are kept by pay type", async ()
     });
     assert.equal(labor.status, 200);
     assert.deepEqual(labor.json.data.laborHours, [
-      { personName: "Alice", hours: 1.5, laborType: "Overtime" },
-      { personName: "Bob", hours: 2, laborType: "Comp Time" },
-      { personName: "Cy", hours: 1, laborType: "On Shift" },
+      { personName: "Alice", workDate: "", hours: 1.5, laborType: "Overtime", note: "" },
+      { personName: "Bob", workDate: "", hours: 2, laborType: "Comp Time", note: "" },
+      { personName: "Cy", workDate: "", hours: 1, laborType: "On Shift", note: "" },
     ]);
     const listed = await call("GET", "/api/maintenance/records?assetKind=apparatus");
     assert.equal(listed.json.data.find((row) => row.id === id).laborHours.length, 3);

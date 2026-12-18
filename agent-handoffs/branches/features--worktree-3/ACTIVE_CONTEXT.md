@@ -4,7 +4,7 @@
 
 Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
 
-Updated: 2026-12-17 late (America/Chicago). Pivoted from Logistics to Maintenance Logs: backlog plan Stage 5 (5.1–5.3) built, waiting on the staging migration and operator click-check.
+Updated: 2026-12-17 late (America/Chicago). Pivoted from Logistics to Maintenance Logs: backlog plan Stage 5 (5.1–5.4, incl. Labor tab) built, waiting on the staging migration and operator click-check.
 
 ---
 

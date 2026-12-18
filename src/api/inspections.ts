@@ -52,6 +52,8 @@ export interface RepairMadeOrder {
   repair: string;
   performedBy: string;
   laborHours: number | null;
+  /** On Shift, Overtime or Comp Time. */
+  laborType: string;
 }
 
 export interface InspectionItemResult {

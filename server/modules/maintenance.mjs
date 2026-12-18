@@ -157,18 +157,24 @@ async function latestUnitReadings(prisma, tenantId, unitRef) {
 
 export const LABOR_TYPES = ["Comp Time", "Overtime", "On Shift"];
 
-/** Hours people spent on a ticket, by pay type, for the cost and down time report. */
+/**
+ * Hours people spent on a ticket: who, which day, how long and the pay type. Read by the cost and down
+ * time report now, and by payroll once it is built. Older lines have no workDate.
+ */
 export function cleanLaborHours(raw) {
   if (!Array.isArray(raw)) return [];
   const lines = [];
-  for (const entry of raw.slice(0, 50)) {
+  for (const entry of raw.slice(0, 100)) {
     const hours = Number(entry?.hours);
     if (!Number.isFinite(hours) || hours <= 0) continue;
     if (hours > 1000) throw new PublicError("Labor hours must be 1000 or less per line.");
+    const workDate = String(entry?.workDate ?? "").trim();
     lines.push({
       personName: text(entry?.personName, 200),
+      workDate: workDate && parseDateOnly(workDate, "Date Worked") ? workDate : "",
       hours: Math.round(hours * 100) / 100,
       laborType: LABOR_TYPES.includes(entry?.laborType) ? entry.laborType : "On Shift",
+      note: text(entry?.note, 300),
     });
   }
   return lines;
@@ -581,7 +587,17 @@ export async function createInspectionWorkOrder(prisma, request, input) {
     completedAt: repairMade ? now.toISOString() : "",
     location: "",
     locationDetails: "",
-    laborHours: repairMade ? [{ personName: workOrder.performedBy, hours: workOrder.laborHours, laborType: "On Shift" }] : [],
+    laborHours: repairMade
+      ? cleanLaborHours([
+          {
+            personName: workOrder.performedBy,
+            workDate: formatDateOnly(input.completedOn),
+            hours: workOrder.laborHours,
+            laborType: workOrder.laborType,
+            note: `Repair made during inspection ${input.submissionNumber}`,
+          },
+        ])
+      : [],
     attachments: [],
   };
   let created = null;

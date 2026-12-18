@@ -464,7 +464,10 @@ test("Repair Needed and Repair Made file work orders with who, when and the insp
         ...later,
         results: {
           "engine-1": { result: "X" },
-          "engine-2": { result: "O", workOrder: { problem: "Coolant low", repair: "Topped off with 1 gal", performedBy: "Alice Adams", laborHours: 0.25 } },
+          "engine-2": {
+            result: "O",
+            workOrder: { problem: "Coolant low", repair: "Topped off with 1 gal", performedBy: "Alice Adams", laborHours: 0.25, laborType: "Overtime" },
+          },
         },
       },
     });
@@ -474,7 +477,15 @@ test("Repair Needed and Repair Made file work orders with who, when and the insp
     assert.equal(made.status, "Completed");
     assert.equal(made.performedByName, "Alice Adams");
     assert.equal(made.completedDate, "2026-12-17");
-    assert.deepEqual(made.laborHours, [{ personName: "Alice Adams", hours: 0.25, laborType: "On Shift" }]);
+    assert.deepEqual(made.laborHours, [
+      {
+        personName: "Alice Adams",
+        workDate: "2026-12-17",
+        hours: 0.25,
+        laborType: "Overtime",
+        note: `Repair made during inspection ${fixed.json.data.submissionNumber}`,
+      },
+    ]);
     assert.deepEqual(made.completedReadings, { mileage: 50100, engineHours: 4005, pumpHours: 901 });
     assert.match(made.description, /Repair made: Topped off with 1 gal/);
     const coolantId = first.json.data.results["engine-2"].recordId;
@@ -513,6 +524,39 @@ test("records keep opening readings and add completion readings that can't go be
     assert.deepEqual(done.json.data.completedReadings, { mileage: 50020, engineHours: 4002, pumpHours: 900 });
     const reopened = await call("PATCH", `/api/maintenance/records/${id}`, { user: "chief", role: "admin", body: { status: "In Progress" } });
     assert.equal(reopened.json.data.completedReadings, null);
+  } finally {
+    await close();
+  }
+});
+
+test("labor lines keep the person, date worked, hours, pay type and note", async () => {
+  const { call, close } = await startServer();
+  try {
+    const record = await call("POST", "/api/maintenance/records", {
+      body: { assets: [{ ref: "E1", label: "Engine 1" }], description: "Replace wiper motor" },
+    });
+    const id = record.json.data.id;
+    const badDate = await call("PATCH", `/api/maintenance/records/${id}`, {
+      body: { laborHours: [{ personName: "Alice", workDate: "12/17/2026", hours: 2, laborType: "Overtime" }] },
+    });
+    assert.equal(badDate.status, 400);
+    assert.match(badDate.json.message, /Date Worked must be a date/);
+    const logged = await call("PATCH", `/api/maintenance/records/${id}`, {
+      body: {
+        laborHours: [
+          { personName: "Alice", workDate: "2026-12-17", hours: 2, laborType: "Overtime", note: "After shift" },
+          { personName: "Bob", workDate: "2026-12-18", hours: 1.5, laborType: "Bogus" },
+          { personName: "Nobody", hours: 0 },
+        ],
+      },
+    });
+    assert.equal(logged.status, 200);
+    assert.deepEqual(logged.json.data.laborHours, [
+      { personName: "Alice", workDate: "2026-12-17", hours: 2, laborType: "Overtime", note: "After shift" },
+      { personName: "Bob", workDate: "2026-12-18", hours: 1.5, laborType: "On Shift", note: "" },
+    ]);
+    const someoneElse = await call("PATCH", `/api/maintenance/records/${id}`, { user: "bob", body: { laborHours: [] } });
+    assert.equal(someoneElse.status, 403);
   } finally {
     await close();
   }

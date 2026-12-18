@@ -415,6 +415,20 @@ const stages: StageDef[] = [
         done:
           "Each work order records both opening and completion metrics and supports downstream analytics without manual reconstruction.",
       },
+      {
+        n: "5.4",
+        title: "Dedicated Labor tab on work orders",
+        status: "Done",
+        problem:
+          "Labor hours were only editable inside the Completion section, with no date worked or note.",
+        why:
+          "Hours by pay type feed the Cost and Down Time report now and payroll later, so they need to be logged any time and dated.",
+        fix:
+          "Work-order tabs are Details, Costs, Parts, Labor, Attachments. Labor lines: Date Worked, Person, Hours, Pay Type (On Shift, Overtime, Comp Time), Note, with totals by pay type. Stored in detailsJson.laborHours (no schema change); older lines show a blank date. Repair Made on an inspection adds a dated labor line with the crew's chosen pay type. Same tab on Equipment Maintenance (shared form).",
+        who: "Agent (done). Payroll link waits for the payroll plan.",
+        done:
+          "Anyone who can edit the ticket logs dated labor by pay type on the Labor tab, and the Cost and Down Time report still totals it.",
+      },
     ],
   },
   {
@@ -520,6 +534,10 @@ const decided = [
   [
     "Inspection result control (Dec 17)",
     "OK check box plus a dropdown: Repair Needed (short work order for maintenance), Repair Made (crew fully documents the fix before submit), N/A. Stored values stay OK / X / O / NA.",
+  ],
+  [
+    "Labor tracking (Dec 17)",
+    "Dedicated Labor tab between Parts and Attachments. Each line is person, date worked, hours, pay type and note, so payroll can read it later. Pay types stay On Shift / Overtime / Comp Time until payroll defines its own.",
   ],
   [
     "When work orders are filed (Dec 17)",
@@ -746,7 +764,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 17, 2026 (late) - Stage 5 built on features/worktree-3 (needs staging migration 20261218030000 + click-check); parked leftovers from NERIS EMS-look, KANCOMM, and the closed Groups plan
+          Updated Dec 17, 2026 (late) - Stage 5 (5.1–5.4, incl. Labor tab) built on features/worktree-3 (needs staging migration 20261218030000 + click-check); parked leftovers from NERIS EMS-look, KANCOMM, and the closed Groups plan
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>

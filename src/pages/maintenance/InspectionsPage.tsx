@@ -24,6 +24,7 @@ import {
   type RepairNeededOrder,
 } from "../../api/inspections";
 import {
+  MAINTENANCE_LABOR_TYPES,
   MAINTENANCE_PRIORITIES,
   getApparatusStatus,
   getMaintenanceRecords,
@@ -466,7 +467,9 @@ function InspectionWorkOrderDialog({
     initial && !isRepairMadeOrder(initial) ? initial : { description: "", priority: "Medium", outOfService: false },
   );
   const [made, setMade] = useState<RepairMadeOrder>(() =>
-    isRepairMadeOrder(initial) ? initial : { problem: "", repair: "", performedBy: defaultPerformer, laborHours: null },
+    isRepairMadeOrder(initial)
+      ? { ...initial, laborType: initial.laborType || "On Shift" }
+      : { problem: "", repair: "", performedBy: defaultPerformer, laborHours: null, laborType: "On Shift" },
   );
   const [error, setError] = useState("");
 
@@ -536,6 +539,16 @@ function InspectionWorkOrderDialog({
                 value={made.laborHours ?? ""}
                 onChange={(event) => setMade({ ...made, laborHours: numberOrNull(event.target.value) })}
               />
+            </label>
+            <label>
+              Pay Type
+              <select value={made.laborType} onChange={(event) => setMade({ ...made, laborType: event.target.value })}>
+                {MAINTENANCE_LABOR_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
         ) : (

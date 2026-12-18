@@ -7,7 +7,7 @@ import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_INSPECTION_SECTIONS, DEFAULT_INSPECTION_TEMPLATE_NAME } from "./inspectionDefaults.mjs";
 import { notifyInspectionSubmitted } from "../notifications/moduleAlerts.mjs";
 import { registerInventoryRoutes, unitInventorySections } from "./apparatusInventory.mjs";
-import { apparatusStatusFor, createInspectionWorkOrder, noteRepairOnOpenRecord, readingsOf } from "./maintenance.mjs";
+import { LABOR_TYPES, apparatusStatusFor, createInspectionWorkOrder, noteRepairOnOpenRecord, readingsOf } from "./maintenance.mjs";
 import {
   actorOf,
   detailsOf,
@@ -163,6 +163,7 @@ function cleanWorkOrder(result, raw) {
       repair: text(source.repair, 2000),
       performedBy: text(source.performedBy, 200),
       laborHours: Number.isFinite(hours) && hours > 0 && hours <= 1000 ? Math.round(hours * 100) / 100 : null,
+      laborType: oneOf(source.laborType, LABOR_TYPES, "On Shift"),
     };
   }
   return null;

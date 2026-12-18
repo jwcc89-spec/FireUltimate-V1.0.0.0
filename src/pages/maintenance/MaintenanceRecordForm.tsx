@@ -99,7 +99,7 @@ function emptyInput(assetKind: MaintenanceAssetKind): MaintenanceRecordInput {
   };
 }
 
-type FormTab = "details" | "costs" | "parts" | "attachments";
+type FormTab = "details" | "costs" | "parts" | "labor" | "attachments";
 
 const READING_LABELS: [keyof MaintenanceReadings, string][] = [
   ["mileage", "Mileage"],
@@ -121,91 +121,133 @@ interface OpeningStamp {
   source: MaintenanceRecordSource | null;
 }
 
-function LaborHoursEditor({
+function formatHours(hours: number): string {
+  return hours.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+/**
+ * Labor tab: who worked on the ticket, which day, how many hours and the pay type. The cost and down time
+ * report totals these by pay type, and payroll will read the same lines.
+ */
+function LaborPanel({
   lines,
   personnel,
+  defaultPerson,
   disabled,
   onChange,
 }: {
   lines: MaintenanceLaborLine[];
   personnel: string[];
+  defaultPerson: string;
   disabled: boolean;
   onChange: (next: MaintenanceLaborLine[]) => void;
 }) {
   const setLine = (index: number, patch: Partial<MaintenanceLaborLine>) =>
     onChange(lines.map((line, lineIndex) => (lineIndex === index ? { ...line, ...patch } : line)));
+  const total = lines.reduce((sum, line) => sum + (Number(line.hours) || 0), 0);
   const totals = MAINTENANCE_LABOR_TYPES.map((type) => ({
     type,
     hours: lines.filter((line) => line.laborType === type).reduce((sum, line) => sum + (Number(line.hours) || 0), 0),
-  })).filter((entry) => entry.hours > 0);
+  }));
   const personOptions = (current: string) => toOptions(Array.from(new Set([...personnel, ...(current ? [current] : [])])));
   return (
-    <div className="maintenance-labor">
-      <div className="maintenance-labor-header">
-        <span className="maintenance-field-label">Labor Hours</span>
-        <span className="field-hint">
-          {totals.length ? totals.map((entry) => `${entry.type} ${entry.hours}`).join(" · ") : "Hours worked on this ticket, by pay type"}
-        </span>
+    <article className="panel">
+      <div className="panel-header">
+        <h3>Labor</h3>
+        <strong>Total {formatHours(total)} hours</strong>
       </div>
-      {lines.map((line, index) => (
-        <div key={index} className="maintenance-labor-row">
-          <NerisFlatSingleOptionSelect
-            inputId={`maintenance-labor-person-${index}`}
-            usePortal
-            value={line.personName}
-            options={personOptions(line.personName)}
-            placeholder="Person (optional)"
-            allowClear
-            disabled={disabled}
-            onChange={(value) => setLine(index, { personName: value })}
-          />
-          <input
-            type="number"
-            min={0}
-            step={0.25}
-            placeholder="Hours"
-            aria-label="Hours"
-            value={line.hours || ""}
-            disabled={disabled}
-            onChange={(event) => setLine(index, { hours: Number(event.target.value) || 0 })}
-          />
-          <div className="department-editor-toolbar-actions" role="group" aria-label="Pay type">
-            {MAINTENANCE_LABOR_TYPES.map((type) => (
-              <button
-                key={type}
-                type="button"
-                disabled={disabled}
-                className={`secondary-button compact-button ${line.laborType === type ? "department-toggle-active" : ""}`}
-                onClick={() => setLine(index, { laborType: type })}
-              >
-                {type}
-              </button>
-            ))}
+      <p className="field-hint">{totals.map((entry) => `${entry.type} ${formatHours(entry.hours)}`).join(" · ")}</p>
+      {lines.length === 0 ? <p className="field-hint">No labor logged on this ticket yet.</p> : null}
+      {lines.length > 0 ? (
+        <div className="maintenance-labor-table">
+          <div className="maintenance-labor-row maintenance-labor-head" aria-hidden="true">
+            <span>Date Worked</span>
+            <span>Person</span>
+            <span>Hours</span>
+            <span>Pay Type</span>
+            <span>Note</span>
+            <span />
           </div>
-          {!disabled ? (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Remove labor line"
-              onClick={() => onChange(lines.filter((_, lineIndex) => lineIndex !== index))}
-            >
-              <Trash2 size={15} />
-            </button>
-          ) : null}
+          {lines.map((line, index) => (
+            <div key={index} className="maintenance-labor-row">
+              <input
+                type="date"
+                aria-label="Date worked"
+                value={line.workDate}
+                disabled={disabled}
+                onChange={(event) => setLine(index, { workDate: event.target.value })}
+              />
+              <NerisFlatSingleOptionSelect
+                inputId={`maintenance-labor-person-${index}`}
+                usePortal
+                value={line.personName}
+                options={personOptions(line.personName)}
+                placeholder="Select personnel..."
+                allowClear
+                disabled={disabled}
+                onChange={(value) => setLine(index, { personName: value })}
+              />
+              <input
+                type="number"
+                min={0}
+                step={0.25}
+                placeholder="Hours"
+                aria-label="Hours"
+                value={line.hours || ""}
+                disabled={disabled}
+                onChange={(event) => setLine(index, { hours: Number(event.target.value) || 0 })}
+              />
+              <select
+                aria-label="Pay type"
+                value={line.laborType}
+                disabled={disabled}
+                onChange={(event) => setLine(index, { laborType: event.target.value })}
+              >
+                {MAINTENANCE_LABOR_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                aria-label="Note"
+                placeholder="Note (optional)"
+                value={line.note}
+                disabled={disabled}
+                onChange={(event) => setLine(index, { note: event.target.value })}
+              />
+              {!disabled ? (
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Remove labor line"
+                  onClick={() => onChange(lines.filter((_, lineIndex) => lineIndex !== index))}
+                >
+                  <Trash2 size={15} />
+                </button>
+              ) : (
+                <span />
+              )}
+            </div>
+          ))}
         </div>
-      ))}
+      ) : null}
       {!disabled ? (
         <div>
           <button
             type="button"
             className="secondary-button compact-button maintenance-icon-button"
-            onClick={() => onChange([...lines, { personName: "", hours: 0, laborType: "On Shift" }])}
+            onClick={() =>
+              onChange([...lines, { personName: defaultPerson, workDate: todayKey(), hours: 0, laborType: "On Shift", note: "" }])
+            }
           >
-            <Plus size={14} aria-hidden="true" /> Add Labor Hours
+            <Plus size={14} aria-hidden="true" /> Add Labor
           </button>
         </div>
       ) : null}
-    </div>
+      <p className="field-hint">Lines with no hours are dropped. Labor changes are kept when you click Save.</p>
+    </article>
   );
 }
 
@@ -595,7 +637,7 @@ export function MaintenanceRecordForm({
       {notice ? <p className="cad-dispatch-save-ok" role="status">{notice}</p> : null}
 
       <div className="department-editor-toolbar-actions">
-        {(["details", "costs", "parts", "attachments"] as FormTab[]).map((value) => (
+        {(["details", "costs", "parts", "labor", "attachments"] as FormTab[]).map((value) => (
           <button
             key={value}
             type="button"
@@ -608,7 +650,9 @@ export function MaintenanceRecordForm({
                 ? `Costs (${form.costs.length})`
                 : value === "parts"
                   ? `Parts (${partLines.length})`
-                  : `Attachments (${form.attachments.length})`}
+                  : value === "labor"
+                    ? `Labor (${formatHours(form.laborHours.reduce((sum, line) => sum + (Number(line.hours) || 0), 0))} h)`
+                    : `Attachments (${form.attachments.length})`}
           </button>
         ))}
       </div>
@@ -907,18 +951,19 @@ export function MaintenanceRecordForm({
                     )}
                   </label>
                     </div>
-                    <LaborHoursEditor
-                      lines={form.laborHours}
-                      personnel={personnel}
-                      disabled={!canEdit}
-                      onChange={(next) => update("laborHours", next)}
-                    />
+                    <p className="field-hint">
+                      Labor hours are logged on the{" "}
+                      <button type="button" className="edit-display-link" onClick={() => setTab("labor")}>
+                        Labor tab
+                      </button>
+                      .
+                    </p>
                   </div>
                 ) : (
                   <p className="field-hint maintenance-completion-hint">
                     {canManage
-                      ? "Check Work Complete to enter the completion mileage and hours, who performed the work and labor hours."
-                      : "Completion mileage, hours, who performed the work and labor hours are entered by maintenance when the work is complete."}
+                      ? "Check Work Complete to enter the completion mileage and hours and who performed the work. Labor hours go on the Labor tab."
+                      : "Completion mileage, hours and who performed the work are entered by maintenance when the work is complete. Labor hours go on the Labor tab."}
                   </p>
                 )}
                 <label className="maintenance-textarea-label">
@@ -1221,6 +1266,16 @@ export function MaintenanceRecordForm({
             });
             setPartPrompt(null);
           }}
+        />
+      ) : null}
+
+      {tab === "labor" ? (
+        <LaborPanel
+          lines={form.laborHours}
+          personnel={personnel}
+          defaultPerson={myName}
+          disabled={!canEdit}
+          onChange={(next) => update("laborHours", next)}
         />
       ) : null}
 

@@ -15404,28 +15404,32 @@ body.neris-ehr-open .page-content {
   box-shadow: 0 0 0 1px #f59e0b;
 }
 
-.maintenance-labor {
+.maintenance-labor-table {
   display: grid;
   gap: 0.45rem;
-}
-
-.maintenance-labor-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
 .maintenance-labor-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) 90px auto auto;
+  grid-template-columns: 150px minmax(160px, 1.2fr) 90px 130px minmax(140px, 1fr) 32px;
   align-items: center;
   gap: 0.45rem;
+}
+
+.maintenance-labor-head {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
 }
 
 @media (max-width: 760px) {
   .maintenance-labor-row {
     grid-template-columns: minmax(0, 1fr) 90px;
+  }
+
+  .maintenance-labor-head {
+    display: none;
   }
 }
 

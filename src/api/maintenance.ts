@@ -5,10 +5,14 @@ export type MaintenanceAssetKind = "apparatus" | "equipment";
 export const OPEN_MAINTENANCE_STATUSES = ["Scheduled", "Open", "Assigned", "In Progress", "Parts Ordered"] as const;
 export const MAINTENANCE_LABOR_TYPES = ["On Shift", "Overtime", "Comp Time"] as const;
 
+/** One labor line on a record. Read by the cost and down time report, and later by payroll. */
 export interface MaintenanceLaborLine {
   personName: string;
+  /** YYYY-MM-DD; blank on lines entered before dates were tracked. */
+  workDate: string;
   hours: number;
   laborType: string;
+  note: string;
 }
 export const MAINTENANCE_STATUSES = [...OPEN_MAINTENANCE_STATUSES, "Completed", "Cancelled"] as const;
 export const MAINTENANCE_PRIORITIES = ["Low", "Medium", "High", "Urgent"] as const;
