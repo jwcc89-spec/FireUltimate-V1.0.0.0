@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-17 (America/Chicago) — Groups plan closed and archived. Operator keeps the four built-in roles (no custom roles for now). No active plan on this branch; operator names the next task.
+Updated: 2026-12-17 (America/Chicago) — Groups plan closed and archived. Operator keeps the four built-in roles (no custom roles for now). No active plan on this branch; operator names the next task. Branch + staging tip at `986a73f` before session-close commit. Detail: `sessions/2026-12-17-groups-plan-closed.md`.
 
 ---
 
