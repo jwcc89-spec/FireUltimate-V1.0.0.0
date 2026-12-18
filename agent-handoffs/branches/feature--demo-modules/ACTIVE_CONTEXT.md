@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-17 (America/Chicago) — Stage 12 merged to staging (migration applied); Next = kankakee click check.
+Updated: 2026-12-17 (America/Chicago) — Stage 12 Done (kankakee click checks passed). Next = Stage 13.
 
 ---
 
@@ -14,7 +14,7 @@ Updated: 2026-12-17 (America/Chicago) — Stage 12 merged to staging (migration 
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: Resend/Twilio vars present; `MESSAGING_MODE=log`.
 
 ## Active plan
-- Groups (**Next = Stage 12** kankakee click check; then 13 roles, 14 Access user types): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` · [455fa742](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/455fa742-ef44-4e50-a9a9-99185c4761a6)
+- Groups (Stage 12 Done; **Next = Stage 13** User Types as roles, then 14 Access user types): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx` · [455fa742](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/455fa742-ef44-4e50-a9a9-99185c4761a6)
 - Backlog (holds settings keys + other parked): `docs/plans/canvases/backlog-integration-plan.canvas.tsx` · [f0c37ac5](https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/f0c37ac5-609e-4a27-af2b-c337ad901635)
 
 ## Hard rules
@@ -23,9 +23,9 @@ Updated: 2026-12-17 (America/Chicago) — Stage 12 merged to staging (migration 
 - Stay on operator-named branch. Staging click tests on `*.staging.fireultimate.app`. Staging stays `MESSAGING_MODE=log` unless deliberately testing live.
 
 ## Do not re-do
-- Stage 12 schema debate. Approved: nullable `assignedUserId`, name stays in `detailsJson.assignedTo`, unique-name backfill, SetNull on user delete, picker = sign-in accounts only.
+- Stage 12 (assignedUserId): built, on staging, click-checked. Detail: `sessions/2026-12-17-stage12-done.md`.
 
 ## Open decisions / Later
-- Stage 12: kankakee click check. Production migration later (written OK).
-- Stages 13–14: approve User Types → Access role model (auth) before coding.
+- Production migration `20261216180000_add_maintenance_assigned_user_id`: needs written OK (backup Neon, apply, then main merge).
+- Stage 13 (then 14): operator must approve the User Types → Access role model (auth) in writing before any code.
 - Backlog: separate `settings.<module>` keys; Twilio webhooks; SSE; attachments; push; digests; group membership audit; mixed conversations.

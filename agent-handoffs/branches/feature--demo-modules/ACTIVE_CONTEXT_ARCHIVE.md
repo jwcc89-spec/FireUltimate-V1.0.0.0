@@ -130,3 +130,8 @@ Finished history moved out of ACTIVE_CONTEXT: Stage 11 C–F complete on product
 
 ## Session close pointer (2026-12-16)
 - Groups Stage G Done earlier same day (cifpdil live). Parked cleanup → backlog; Stages 12–14 sequenced. Detail: `sessions/2026-12-15-stage-g-done-cifpdil-live.md`, `sessions/2026-12-16-groups-parked-to-backlog.md`, `sessions/2026-12-16-session-close-stages-12-14.md`.
+
+---
+
+## 2026-12-17 — Groups Stage 12 Done
+- Maintenance `assignedUserId` built, staging migration applied, merged to staging, kankakee click checks passed. Detail: `sessions/2026-12-17-stage12-done.md`.
