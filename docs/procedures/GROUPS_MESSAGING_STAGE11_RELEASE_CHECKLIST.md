@@ -65,9 +65,9 @@ Next: sections D–E (backup, migrate, env), then written OK for section F (prod
 A2P approval does **not** add Render env vars. Staging may already have them; production often does not until you copy them.
 
 1. [x] `MESSAGING_MODE=log` set on production Render (2026-12-14).
-2. [ ] **Before live email (section G):** `RESEND_API_KEY` and `EMAIL_FROM` — **not on production today** (no variables exist).
-3. [ ] **Before live text (section G):** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` — **not on production today** (no variables exist). Copy from staging Render when ready. Keep `MESSAGING_MODE=log` until G.
-4. [x] Do **not** set `MESSAGING_MODE=live` until section G.
+2. [x] **Live email (section G):** `RESEND_API_KEY` and `EMAIL_FROM` set on production (from Resend dashboard; staging had none) — 2026-12-15.
+3. [x] **Live text (section G):** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` set on production (from Twilio console) — 2026-12-15.
+4. [x] `MESSAGING_MODE=live` set after vars + cifpdil number (section G) — 2026-12-15.
 
 **OK to merge (F) with only item 1.** Outbox rows record email/text in log mode without calling Resend/Twilio.
 
@@ -76,25 +76,28 @@ A2P approval does **not** add Render env vars. Staging may already have them; pr
 ## F. Production code
 
 1. [x] Operator says **yes in writing** for production merge (this chat counts) — 2026-12-14.
-2. [ ] Apply any migrations still pending on production that are on the staging tip (at merge time: `20261214180000_add_custom_fields_and_ems_qm` if not already applied). Conversations is already applied.
-3. [ ] Merge `staging/staging-checks` into `main`.
-4. [ ] Wait for Render production deploy.
-5. [ ] Smoke on production (`https://cifpdil.fireultimate.app`):
-   - [ ] Sign in / sign out
-   - [ ] Manage Groups opens
-   - [ ] Messaging: person-to-person message in log mode (no real SMS)
-   - [ ] Bell / Personnel > Notifications load
-6. [ ] Update handoff: production tip SHA, smoke result.
+2. [x] Pending migrations on production tip applied as needed (conversations already applied; operator completed release smoke).
+3. [x] Merged to `main` as `bfa9a46` (PR [#75](https://github.com/jwcc89-spec/FireUltimate-V1.0.0.0/pull/75) / release branch `cursor/stage11-groups-messaging-release-1349`).
+4. [x] Render production deploy live.
+5. [x] Smoke on production (`https://cifpdil.fireultimate.app`) — **passed 2026-12-14 (America/Chicago)** (operator):
+   - [x] Sign in / sign out
+   - [x] Manage Groups opens
+   - [x] Messaging: person-to-person message in log mode (no real SMS)
+   - [x] Bell / Personnel > Notifications load
+6. [x] Handoff: production tip `bfa9a46`; smoke passed; still `MESSAGING_MODE=log` with **no** Resend/Twilio vars on production.
 
 ---
 
 ## G. One live department (only after F passes)
 
-1. [ ] Pick one department and set its Twilio from-number / monthly limit (platform admin messaging route) if not already set.
-2. [ ] Confirm one test phone is verified in Profile.
-3. [ ] Switch Render to `MESSAGING_MODE=live` **or** keep log and document that live is still deferred (operator choice).
-4. [ ] If live: send one maintenance or message alert to the test phone only; confirm receipt; then leave live or revert to log.
-5. [ ] Mark Stage 11 Done on the Groups canvas when production is running the features with at least one department as intended.
+**Done 2026-12-15 (America/Chicago)** — **cifpdil** production live (`https://cifpdil.fireultimate.app`). Left on `MESSAGING_MODE=live`.
+
+1. [x] Pick one department: **cifpdil**.
+2. [x] Set cifpdil Twilio from-number / monthly limit in production Neon `TenantMessagingSettings` (`smsFromNumber`, `monthlyTextLimit=500`).
+3. [x] Set Resend + Twilio env vars on **production** Render from vendor dashboards (staging had none): `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`.
+4. [x] Switch production Render to `MESSAGING_MODE=live`.
+5. [x] Live smoke: Profile **Send code** → text received and phone confirmed on cifpdil.
+6. [x] Groups canvas Stage G marked Done.
 
 ---
 
@@ -102,8 +105,8 @@ A2P approval does **not** add Render env vars. Staging may already have them; pr
 
 - [x] `docs/data_model.md` — Groups / notifications / messaging / conversation tables
 - [x] `docs/system_architecture.md` — modules + outbox worker
-- [x] `docs/integrations.md` — Email/text section status = built (log default)
-- [ ] Handoff / canvas Stage 11 Done when G finishes
+- [x] `docs/integrations.md` — Email/text section status = integrated / live (cifpdil)
+- [x] Handoff / canvas Stages 0–11 + G Done (cifpdil live)
 
 ---
 

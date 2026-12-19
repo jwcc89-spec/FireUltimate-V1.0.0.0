@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { EmsPayload, EmsRow } from "../api/ems";
 import {
+  effectiveRequiredVitals,
   isInfantPatient,
   missingRequired,
   missingSignatures,
@@ -70,6 +71,19 @@ test("required vitals: each set lists its empty fields, and UTO boxes are skippe
   assert.equal(vitals.length, 1);
   assert.match(vitals[0].label, /^Vitals 13:05: Respiration \(/);
   assert.doesNotMatch(vitals[0].label, /Pain|Blood Pressure|Pulse/);
+});
+
+test("effectiveRequiredVitals adds ECG when the required-when rule matches", () => {
+  const always = ["bp", "pulse"];
+  const when = { ecg: { key: "eSituation.11", values: ["Chest Pain"] } };
+  assert.deepEqual(
+    effectiveRequiredVitals(always, when, (key) => (key === "eSituation.11" ? ["Chest Pain"] : [])).sort(),
+    ["bp", "ecg", "pulse"],
+  );
+  assert.deepEqual(
+    effectiveRequiredVitals(always, when, () => []).sort(),
+    ["bp", "pulse"],
+  );
 });
 
 test("required vitals: Palpated BP skips Diastolic; infant needs APGAR", () => {

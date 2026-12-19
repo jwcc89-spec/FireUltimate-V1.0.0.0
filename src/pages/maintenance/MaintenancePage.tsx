@@ -93,6 +93,23 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
   const canSubmit = grants ? grants["maintenance.submit"] !== false : false;
   const lookups = useModuleLookups();
   const myName = fullNameForUsername(lookups, username);
+  const [myUserId, setMyUserId] = useState("");
+  useEffect(() => {
+    let active = true;
+    fetch("/api/users")
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((json: { users?: { id?: string; username?: string }[] } | null) => {
+        if (!active || !Array.isArray(json?.users)) return;
+        const mine = json.users.find((user) => String(user.username ?? "").trim().toLowerCase() === username.trim().toLowerCase());
+        setMyUserId(String(mine?.id ?? ""));
+      })
+      .catch(() => {
+        if (active) setMyUserId("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [username]);
 
   const [linkParams] = useState(readLinkParams);
   const [tab, setTab] = useState<PageTab>(linkParams.tab);
@@ -192,7 +209,9 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
           return (
             isOpenStatus(record.status) &&
             (record.createdBy === username ||
-              (myName !== "" && (record.assignedTo === myName || record.performedByName === myName)))
+              (myUserId !== "" && record.assignedUserId === myUserId) ||
+              (!record.assignedUserId && myName !== "" && record.assignedTo === myName) ||
+              (myName !== "" && record.performedByName === myName))
           );
         }
         if (filter === "open") return isOpenStatus(record.status);
@@ -202,7 +221,7 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
         if (filter === "complete") return record.status === "Completed";
         return true;
       }),
-    [filter, myName, records, today, typeFilter, username],
+    [filter, myName, myUserId, records, today, typeFilter, username],
   );
 
   const typeTree = useMemo(() => {

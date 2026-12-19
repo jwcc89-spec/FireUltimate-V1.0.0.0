@@ -60,7 +60,7 @@ export const MODULE_SETTINGS: ModuleSettings[] = [
   {
     id: "ems",
     title: "EMS",
-    pages: ["/reporting/ems"],
+    pages: ["/reporting/ems", "/reporting/qm"],
     links: [{ label: "EMS Settings", path: "/reporting/ems/settings", permission: "ems.manage" }],
   },
   {

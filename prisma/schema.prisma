@@ -60,6 +60,7 @@ model Tenant {
   maintenanceCosts            MaintenanceCost[]
   pmSchedules                 PmSchedule[]
   equipment                   Equipment[]
+  apparatusInventories        ApparatusInventory[]
   parts                       Part[]
   partTransactions            PartTransaction[]
   checklistTemplates          ChecklistTemplate[]
@@ -126,6 +127,8 @@ model MaintenanceRecord {
   vendorId        String?
   /// Shown on the display board's apparatus panel while the record is open.
   outOfService    Boolean   @default(false)
+  /// Sign-in account this record is assigned to. The display name stays in detailsJson.assignedTo.
+  assignedUserId  String?
   /// Fields still changing: assets, location, location details, attachments.
   detailsJson     Json      @default("{}")
   createdAt       DateTime  @default(now())
@@ -137,12 +140,14 @@ model MaintenanceRecord {
   tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   type             MaintenanceType?  @relation(fields: [typeId], references: [id], onDelete: SetNull)
   vendor           Vendor?           @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  assignedUser     User?             @relation("MaintenanceAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
   costs            MaintenanceCost[]
   partTransactions PartTransaction[]
 
   @@unique([tenantId, recordNumber])
   @@index([tenantId])
   @@index([tenantId, assetKind, status])
+  @@index([tenantId, assignedUserId])
 }
 
 /// Maintenance categories. Each department gets its own copy of the NFPA defaults (isSystem) and can add its own.
@@ -655,6 +660,27 @@ model Equipment {
   @@index([tenantId])
 }
 
+/// Equipment carried on one apparatus, grouped by compartment and subheader. Each inspection of the unit
+/// gets a check row per item and keeps a copy of the layout it was filled with.
+model ApparatusInventory {
+  id               String    @id @default(cuid())
+  tenantId         String
+  /// The unit ID from Department Details.
+  unitRef          String
+  /// [{ id, title, subheaders: [{ id, title, items: [{ id, label, quantity }] }] }]
+  compartmentsJson Json      @default("[]")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  createdBy        String    @default("")
+  updatedBy        String    @default("")
+  deletedAt        DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, unitRef])
+  @@index([tenantId])
+}
+
 /// A note on any record in the operations modules (maintenance, inspections, policies and so on).
 model Comment {
   id           String    @id @default(cuid())
@@ -1078,6 +1104,7 @@ model User {
   conversationsCreated     Conversation[]            @relation("ConversationCreator")
   conversationParticipants ConversationParticipant[]
   conversationMessages     ConversationMessage[]     @relation("ConversationSender")
+  maintenanceAssignments   MaintenanceRecord[]       @relation("MaintenanceAssignee")
 
   @@unique([tenantId, username])
   @@index([tenantId])

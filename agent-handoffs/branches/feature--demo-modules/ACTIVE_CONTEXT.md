@@ -1,42 +1,32 @@
 # Active Context Snapshot (feature/demo-modules)
 
-**Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older W0–W7 / EMS history.**
+**Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Agents (not the operator) keep this file current at session end. Keep it short: current tip, Next step, hard rules, and pointers. Move long finished history into `ACTIVE_CONTEXT_ARCHIVE.md`.
-
-Updated: 2026-12-14 (America/Chicago) — Stage 11 F: merge to main approved. Production `MESSAGING_MODE=log` only; no Resend/Twilio vars.
+Updated: 2026-12-17 (America/Chicago) — Groups plan closed and archived. Operator keeps the four built-in roles (no custom roles for now). No active plan on this branch; operator names the next task. Branch + staging tip at `986a73f` before session-close commit. Detail: `sessions/2026-12-17-groups-plan-closed.md`.
 
 ---
 
 ## Current branch
-- `feature/demo-modules` (from `staging/staging-checks`).
-- After lint/build/test: commit + push this branch, then fetch `staging/staging-checks`, merge this branch in (FF if possible, else `--no-ff`), and **push staging**. No PR unless asked. Never force-push. Production cuts: merge `staging/staging-checks` → `main` when operator says yes.
+- `feature/demo-modules` only. After changes: commit + push → pull/merge/push `staging/staging-checks` → switch back. **No PR unless asked. Never force-push. Never create/switch branches unless operator says so.** Production: merge staging → `main` only with written OK.
+- Stage 12 migration `20261216180000_add_maintenance_assigned_user_id` is applied on staging Neon. **Production Neon not applied** — needs written OK before any main merge.
 
 ## Staging / production tip
-- **Production env:** `MESSAGING_MODE=log` only. **No** `RESEND_API_KEY`, `EMAIL_FROM`, or `TWILIO_*` on production Render (none exist). Live send = section G after copying from staging.
-- **Production Neon:** `20261211180000_add_conversations` applied. Before/with Stage 11 code from full staging tip, also apply `20261214180000_add_custom_fields_and_ems_qm` if still pending.
-- **Next:** Finish F (pending EMS migration if needed → main deploy → production smoke). Then optional G.
+- Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: Resend/Twilio vars present; `MESSAGING_MODE=log`.
 
 ## Active plan
-- Groups canvas (**Stage 11** Release / F): `docs/plans/canvases/groups-permissions-messaging-plan.canvas.tsx`
-- Kelly canvas (**All Done**, 3.6 passed 2026-12-11): `docs/plans/canvases/kelly-vacation-plan.canvas.tsx`
-
-## Do not re-do
-- Groups Stages 0–10. Stage 11 C–E (smoke, conversations migrate, MESSAGING_MODE=log). Decisions: all-channel `message.new`; no groups+people mix.
-- Mac `.env.server` is staging (`ep-delicate-bar`); production migrate uses Render production `DATABASE_URL`.
+- None on this branch. Groups plan archived: `docs/completed/groups-permissions-messaging-plan.canvas.tsx`
+- Backlog (holds old Stages 13–14, Stage 12 production migration, settings keys, other parked): `docs/plans/canvases/backlog-integration-plan.canvas.tsx` — tab "Parked from other plans". Live canvas: `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/backlog-integration-plan.canvas.tsx` (worktree-3 also edits Stage 5; pull before syncing).
 
 ## Hard rules
-- 24-hour time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
-- No Prisma schema / migration / auth without explicit approval.
-- Staging reset: superadmin + `*.staging.fireultimate.app` + non-demo only (never production).
-- `npm test`: 2 known local-Postgres failures OK.
+- Every plan update goes to BOTH the repo copy and the live canvas file under `~/.cursor/projects/<workspace>/canvases/` (operator plans from the live canvas). cursor.com canvas links cannot be written by agents.
+- 24h time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
+- No Prisma schema / migration / auth without explicit OK.
+- Stay on operator-named branch. Staging click tests on `*.staging.fireultimate.app`. Staging stays `MESSAGING_MODE=log` unless deliberately testing live.
+
+## Do not re-do
+- Groups plan Stages 0–12 and G: Done. Stage 12 detail: `sessions/2026-12-17-stage12-done.md`.
+- Custom roles (old Stages 13–14): dropped for now (operator, 2026-12-17). Do not start unless named.
 
 ## Open decisions / Later
-- Section G: copy Resend/Twilio vars to production, then one live department (optional).
-- Parked: groups+people in one conversation; Twilio webhooks. EMS / other: see archive.
-
-## Session end checklist (agents)
-1. Update this file (tip, Next, blockers) — keep it short.
-2. Add one `sessions/` note for the work done.
-3. Update canvas repo copy if a stage status changed.
-4. Commit, push feature branch, then merge/push staging.
+- Production migration `20261216180000_add_maintenance_assigned_user_id`: needs written OK (backup Neon, apply, then main merge). Tracked on backlog plan.
+- Backlog: custom User Types as roles; separate `settings.<module>` keys; Twilio webhooks; SSE; attachments; push; digests; group membership audit; mixed conversations.

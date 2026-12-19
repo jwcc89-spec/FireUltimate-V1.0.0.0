@@ -16,6 +16,7 @@ import {
   type MaintenanceLaborLine,
   type MaintenanceReadings,
   type MaintenanceRecordInput,
+  type MaintenanceRecordSource,
   type MaintenanceType,
   type Part,
   type PmSchedule,
@@ -30,6 +31,7 @@ import type { NerisValueOption } from "../../nerisMetadata";
 import {
   errorText,
   formatMoney,
+  formatReading,
   formatTimestamp24,
   isOilChangeType,
   isOpenStatus,
@@ -84,6 +86,7 @@ function emptyInput(assetKind: MaintenanceAssetKind): MaintenanceRecordInput {
     vendorId: "",
     outOfService: false,
     outOfServiceAt: "",
+    assignedUserId: "",
     assignedTo: "",
     readings: { ...EMPTY_READINGS },
     pmPerformed: [],
@@ -96,93 +99,141 @@ function emptyInput(assetKind: MaintenanceAssetKind): MaintenanceRecordInput {
   };
 }
 
-type FormTab = "details" | "costs" | "parts" | "attachments";
+type FormTab = "details" | "costs" | "parts" | "labor" | "attachments";
 
-function LaborHoursEditor({
+const READING_LABELS: [keyof MaintenanceReadings, string][] = [
+  ["mileage", "Mileage"],
+  ["engineHours", "Engine Hours"],
+  ["pumpHours", "Pump Hours"],
+];
+
+function readingsLine(readings: MaintenanceReadings | null): string {
+  const parts = READING_LABELS.filter(([key]) => readings?.[key] != null).map(
+    ([key, label]) => `${label} ${formatReading(readings?.[key] ?? null)}`,
+  );
+  return parts.length > 0 ? parts.join(" · ") : "No readings on file";
+}
+
+interface OpeningStamp {
+  openedAt: string;
+  openedByName: string;
+  openReadings: MaintenanceReadings | null;
+  source: MaintenanceRecordSource | null;
+}
+
+function formatHours(hours: number): string {
+  return hours.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+/**
+ * Labor tab: who worked on the ticket, which day, how many hours and the pay type. The cost and down time
+ * report totals these by pay type, and payroll will read the same lines.
+ */
+function LaborPanel({
   lines,
   personnel,
+  defaultPerson,
   disabled,
   onChange,
 }: {
   lines: MaintenanceLaborLine[];
   personnel: string[];
+  defaultPerson: string;
   disabled: boolean;
   onChange: (next: MaintenanceLaborLine[]) => void;
 }) {
   const setLine = (index: number, patch: Partial<MaintenanceLaborLine>) =>
     onChange(lines.map((line, lineIndex) => (lineIndex === index ? { ...line, ...patch } : line)));
+  const total = lines.reduce((sum, line) => sum + (Number(line.hours) || 0), 0);
   const totals = MAINTENANCE_LABOR_TYPES.map((type) => ({
     type,
     hours: lines.filter((line) => line.laborType === type).reduce((sum, line) => sum + (Number(line.hours) || 0), 0),
-  })).filter((entry) => entry.hours > 0);
+  }));
   const personOptions = (current: string) => toOptions(Array.from(new Set([...personnel, ...(current ? [current] : [])])));
+  const laborTypeOptions = toOptions(MAINTENANCE_LABOR_TYPES);
   return (
-    <div className="maintenance-labor">
-      <div className="maintenance-labor-header">
-        <span className="maintenance-field-label">Labor Hours</span>
-        <span className="field-hint">
-          {totals.length ? totals.map((entry) => `${entry.type} ${entry.hours}`).join(" · ") : "Hours worked on this ticket, by pay type"}
-        </span>
+    <article className="panel">
+      <div className="panel-header">
+        <h3>Labor</h3>
+        <strong>Total {formatHours(total)} hours</strong>
       </div>
-      {lines.map((line, index) => (
-        <div key={index} className="maintenance-labor-row">
-          <NerisFlatSingleOptionSelect
-            inputId={`maintenance-labor-person-${index}`}
-            usePortal
-            value={line.personName}
-            options={personOptions(line.personName)}
-            placeholder="Person (optional)"
-            allowClear
-            disabled={disabled}
-            onChange={(value) => setLine(index, { personName: value })}
-          />
-          <input
-            type="number"
-            min={0}
-            step={0.25}
-            placeholder="Hours"
-            aria-label="Hours"
-            value={line.hours || ""}
-            disabled={disabled}
-            onChange={(event) => setLine(index, { hours: Number(event.target.value) || 0 })}
-          />
-          <div className="department-editor-toolbar-actions" role="group" aria-label="Pay type">
-            {MAINTENANCE_LABOR_TYPES.map((type) => (
+      <p className="field-hint">{totals.map((entry) => `${entry.type} ${formatHours(entry.hours)}`).join(" · ")}</p>
+      {lines.length === 0 ? <p className="field-hint">No labor logged on this ticket yet.</p> : null}
+      <div className="maintenance-cost-list">
+        {lines.map((line, index) => (
+          <div key={index} className="maintenance-cost-row maintenance-labor-row">
+            <input
+              type="date"
+              aria-label="Date worked"
+              value={line.workDate}
+              disabled={disabled}
+              onChange={(event) => setLine(index, { workDate: event.target.value })}
+            />
+            <NerisFlatSingleOptionSelect
+              inputId={`maintenance-labor-person-${index}`}
+              usePortal
+              value={line.personName}
+              options={personOptions(line.personName)}
+              placeholder="Select personnel..."
+              allowClear
+              disabled={disabled}
+              onChange={(value) => setLine(index, { personName: value })}
+            />
+            <input
+              type="number"
+              min={0}
+              step={0.25}
+              placeholder="Hours"
+              aria-label="Hours"
+              value={line.hours || ""}
+              disabled={disabled}
+              onChange={(event) => setLine(index, { hours: Number(event.target.value) || 0 })}
+            />
+            <NerisFlatSingleOptionSelect
+              inputId={`maintenance-labor-type-${index}`}
+              usePortal
+              value={line.laborType || "On Shift"}
+              options={laborTypeOptions}
+              placeholder="Pay type"
+              disabled={disabled}
+              onChange={(value) => setLine(index, { laborType: value || "On Shift" })}
+            />
+            <input
+              type="text"
+              aria-label="Note"
+              placeholder="Note (optional)"
+              value={line.note}
+              disabled={disabled}
+              onChange={(event) => setLine(index, { note: event.target.value })}
+            />
+            {!disabled ? (
               <button
-                key={type}
                 type="button"
-                disabled={disabled}
-                className={`secondary-button compact-button ${line.laborType === type ? "department-toggle-active" : ""}`}
-                onClick={() => setLine(index, { laborType: type })}
+                className="icon-button"
+                aria-label="Remove labor line"
+                onClick={() => onChange(lines.filter((_, lineIndex) => lineIndex !== index))}
               >
-                {type}
+                <Trash2 size={15} />
               </button>
-            ))}
+            ) : null}
           </div>
-          {!disabled ? (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Remove labor line"
-              onClick={() => onChange(lines.filter((_, lineIndex) => lineIndex !== index))}
-            >
-              <Trash2 size={15} />
-            </button>
-          ) : null}
-        </div>
-      ))}
+        ))}
+      </div>
       {!disabled ? (
         <div>
           <button
             type="button"
             className="secondary-button compact-button maintenance-icon-button"
-            onClick={() => onChange([...lines, { personName: "", hours: 0, laborType: "On Shift" }])}
+            onClick={() =>
+              onChange([...lines, { personName: defaultPerson, workDate: todayKey(), hours: 0, laborType: "On Shift", note: "" }])
+            }
           >
-            <Plus size={14} aria-hidden="true" /> Add Labor Hours
+            <Plus size={14} aria-hidden="true" /> Add Labor
           </button>
         </div>
       ) : null}
-    </div>
+      <p className="field-hint">Lines with no hours are dropped. Labor changes are kept when you click Save.</p>
+    </article>
   );
 }
 
@@ -211,11 +262,14 @@ export function MaintenanceRecordForm({
   const [partLines, setPartLines] = useState<RecordPartLine[]>([]);
   const [partsChanged, setPartsChanged] = useState(false);
   const [form, setForm] = useState<MaintenanceRecordInput>(() => ({ ...emptyInput(assetKind), ...prefill }));
+  const [assignees, setAssignees] = useState<{ id: string; username: string; name: string }[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(recordId);
   const [recordNumber, setRecordNumber] = useState("");
   const [createdBy, setCreatedBy] = useState(username);
   const [savedStatus, setSavedStatus] = useState("Open");
   const [completedAt, setCompletedAt] = useState("");
+  const [opening, setOpening] = useState<OpeningStamp | null>(null);
+  const [reopenStatus, setReopenStatus] = useState("In Progress");
   const [comments, setComments] = useState<MaintenanceComment[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
   const [tab, setTab] = useState<FormTab>("details");
@@ -225,6 +279,30 @@ export function MaintenanceRecordForm({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/users")
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((json: { users?: { id?: string; username?: string; name?: string }[] } | null) => {
+        if (!active || !Array.isArray(json?.users)) return;
+        setAssignees(
+          json.users
+            .map((user) => ({
+              id: String(user.id ?? "").trim(),
+              username: String(user.username ?? "").trim(),
+              name: String(user.name ?? user.username ?? "").trim(),
+            }))
+            .filter((user) => user.id && user.name),
+        );
+      })
+      .catch(() => {
+        if (active) setAssignees([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!recordId) return;
@@ -246,6 +324,7 @@ export function MaintenanceRecordForm({
           vendorId: record.vendorId,
           outOfService: record.outOfService,
           outOfServiceAt: record.outOfServiceAt,
+          assignedUserId: record.assignedUserId ?? "",
           assignedTo: record.assignedTo,
           readings: record.readings ?? { ...EMPTY_READINGS },
           pmPerformed: record.pmPerformed ?? [],
@@ -260,6 +339,13 @@ export function MaintenanceRecordForm({
         setCreatedBy(record.createdBy);
         setSavedStatus(record.status);
         setCompletedAt(record.completedAt);
+        setOpening({
+          openedAt: record.openedAt,
+          openedByName: record.openedByName,
+          openReadings: record.openReadings,
+          source: record.source,
+        });
+        if (isOpenStatus(record.status)) setReopenStatus(record.status);
         setComments(record.comments);
         setPartLines(record.parts ?? []);
       })
@@ -294,10 +380,31 @@ export function MaintenanceRecordForm({
     return toOptions(Array.from(names));
   }, [form.performedByName, personnel]);
   const assignedToOptions = useMemo(() => {
-    const names = new Set(personnel);
-    if (form.assignedTo) names.add(form.assignedTo);
-    return toOptions(Array.from(names));
-  }, [form.assignedTo, personnel]);
+    const nameCounts = new Map<string, number>();
+    for (const person of assignees) {
+      const key = person.name.toLowerCase();
+      nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+    }
+    const options = assignees
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name) || a.username.localeCompare(b.username))
+      .map((person) => ({
+        value: person.id,
+        label: (nameCounts.get(person.name.toLowerCase()) ?? 0) > 1 ? `${person.name} (${person.username})` : person.name,
+      }));
+    if (!form.assignedUserId && form.assignedTo) {
+      const unique = assignees.filter((person) => person.name.toLowerCase() === form.assignedTo.trim().toLowerCase());
+      if (unique.length !== 1) options.unshift({ value: `legacy:${form.assignedTo}`, label: form.assignedTo });
+    }
+    return options;
+  }, [assignees, form.assignedTo, form.assignedUserId]);
+  const uniqueNameMatch = assignees.filter(
+    (person) => person.name.toLowerCase() === form.assignedTo.trim().toLowerCase(),
+  );
+  const assignedToValue =
+    form.assignedUserId ||
+    (uniqueNameMatch.length === 1 ? uniqueNameMatch[0].id : "") ||
+    (form.assignedTo ? `legacy:${form.assignedTo}` : "");
   const stationOptions = useMemo(() => toOptions(stations), [stations]);
   const primaryAsset = form.assets[0];
   const extraAssets = form.assets.slice(1);
@@ -341,9 +448,12 @@ export function MaintenanceRecordForm({
       ? { ...next, performedByName: myName }
       : next;
   const changeStatus = (status: string) => {
+    if (isOpenStatus(status)) setReopenStatus(status);
     setForm((previous) => withDefaultPerformer({ ...previous, status }));
     setNotice("");
   };
+  /** Work Complete: reveals the completion fields; unchecking goes back to the last open status. */
+  const setWorkComplete = (checked: boolean) => changeStatus(checked ? "Completed" : reopenStatus);
   const changePerformedByKind = (kind: MaintenanceRecordInput["performedByKind"]) => {
     setForm((previous) => withDefaultPerformer({ ...previous, performedByKind: kind }));
     setNotice("");
@@ -428,6 +538,7 @@ export function MaintenanceRecordForm({
       setCreatedBy(saved.createdBy);
       setSavedStatus(saved.status);
       setCompletedAt(saved.completedAt);
+      setOpening({ openedAt: saved.openedAt, openedByName: saved.openedByName, openReadings: saved.openReadings, source: saved.source });
       setComments(saved.comments);
       setPartLines(saved.parts ?? []);
       setPartsChanged(false);
@@ -437,6 +548,8 @@ export function MaintenanceRecordForm({
         costs: saved.costs,
         completedDate: saved.completedDate,
         outOfServiceAt: saved.outOfServiceAt,
+        assignedUserId: saved.assignedUserId ?? "",
+        assignedTo: saved.assignedTo,
       }));
       setChanged(true);
       setNotice(`Saved ${saved.recordNumber}.`);
@@ -510,7 +623,7 @@ export function MaintenanceRecordForm({
       {notice ? <p className="cad-dispatch-save-ok" role="status">{notice}</p> : null}
 
       <div className="department-editor-toolbar-actions">
-        {(["details", "costs", "parts", "attachments"] as FormTab[]).map((value) => (
+        {(["details", "costs", "parts", "labor", "attachments"] as FormTab[]).map((value) => (
           <button
             key={value}
             type="button"
@@ -523,7 +636,9 @@ export function MaintenanceRecordForm({
                 ? `Costs (${form.costs.length})`
                 : value === "parts"
                   ? `Parts (${partLines.length})`
-                  : `Attachments (${form.attachments.length})`}
+                  : value === "labor"
+                    ? `Labor (${formatHours(form.laborHours.reduce((sum, line) => sum + (Number(line.hours) || 0), 0))} h)`
+                    : `Attachments (${form.attachments.length})`}
           </button>
         ))}
       </div>
@@ -533,6 +648,21 @@ export function MaintenanceRecordForm({
           <section className="panel-grid two-column">
             <article className="panel">
               <h3>General Information</h3>
+              {opening && !isNew ? (
+                <p className="field-hint maintenance-opened-stamp">
+                  Opened {formatTimestamp24(opening.openedAt)} by {opening.openedByName || createdBy}
+                  {assetKind === "apparatus" ? ` · ${readingsLine(opening.openReadings)}` : ""}
+                  {opening.source?.kind === "inspection" ? (
+                    <>
+                      {" · "}
+                      {opening.source.result === "O" ? "Repair made during " : "From "}
+                      <a className="edit-display-link" href={`/apparatus/inspections?report=${encodeURIComponent(opening.source.submissionId)}`}>
+                        inspection {opening.source.submissionNumber}
+                      </a>
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
               <fieldset className="maintenance-fieldset" disabled={!canEdit}>
                 <div className="department-edit-grid">
                   <label>
@@ -600,9 +730,27 @@ export function MaintenanceRecordForm({
                     <NerisFlatSingleOptionSelect
                       inputId="maintenance-assigned-to"
                       usePortal
-                      value={form.assignedTo}
+                      value={assignedToValue}
                       options={assignedToOptions}
-                      onChange={(value) => update("assignedTo", value)}
+                      onChange={(value) => {
+                        if (!value) {
+                          setForm((previous) => ({ ...previous, assignedUserId: "", assignedTo: "" }));
+                          setChanged(true);
+                          return;
+                        }
+                        if (value.startsWith("legacy:")) {
+                          setForm((previous) => ({ ...previous, assignedUserId: "", assignedTo: value.slice("legacy:".length) }));
+                          setChanged(true);
+                          return;
+                        }
+                        const person = assignees.find((entry) => entry.id === value);
+                        setForm((previous) => ({
+                          ...previous,
+                          assignedUserId: person?.id ?? "",
+                          assignedTo: person?.name ?? "",
+                        }));
+                        setChanged(true);
+                      }}
                       placeholder="Select personnel..."
                       allowClear
                       disabled={!canEdit}
@@ -662,6 +810,22 @@ export function MaintenanceRecordForm({
                     <div />
                   )}
                 </div>
+                {canManage && form.status !== "Cancelled" ? (
+                  <label className="maintenance-checkbox-row maintenance-work-complete">
+                    <input
+                      type="checkbox"
+                      checked={form.status === "Completed"}
+                      onChange={(event) => setWorkComplete(event.target.checked)}
+                    />
+                    Work Complete
+                  </label>
+                ) : null}
+                {opening?.source?.kind === "inspection" && opening.source.result === "O" && form.status !== "Completed" ? (
+                  <p className="field-hint">
+                    This Repair Made record stays Draft until it has a cost, a part and an attachment. Add them on the Costs,
+                    Parts and Attachments tabs, then check Work Complete.
+                  </p>
+                ) : null}
                 {form.status === "Completed" ? (
                   <div className="maintenance-completion-section">
                     <h4>Completion</h4>
@@ -676,8 +840,13 @@ export function MaintenanceRecordForm({
                         ] as const
                       ).map(([key, label, required]) => (
                         <label key={key}>
-                          {label}
-                          {required ? " (needed to complete)" : ""}
+                          <span>
+                            Completion {label}
+                            {required ? <span className="required-mark"> *</span> : null}
+                          </span>
+                          {opening?.openReadings?.[key] != null ? (
+                            <span className="field-hint">Opened at {formatReading(opening.openReadings[key])}</span>
+                          ) : null}
                           <input
                             type="number"
                             min={0}
@@ -774,16 +943,19 @@ export function MaintenanceRecordForm({
                     )}
                   </label>
                     </div>
-                    <LaborHoursEditor
-                      lines={form.laborHours}
-                      personnel={personnel}
-                      disabled={!canEdit}
-                      onChange={(next) => update("laborHours", next)}
-                    />
+                    <p className="field-hint">
+                      Labor hours are logged on the{" "}
+                      <button type="button" className="edit-display-link" onClick={() => setTab("labor")}>
+                        Labor tab
+                      </button>
+                      .
+                    </p>
                   </div>
                 ) : (
                   <p className="field-hint maintenance-completion-hint">
-                    Mileage, hours, location, who performed the work and labor hours appear when the status is Completed.
+                    {canManage
+                      ? "Check Work Complete to enter the completion mileage and hours and who performed the work. Labor hours go on the Labor tab."
+                      : "Completion mileage, hours and who performed the work are entered by maintenance when the work is complete. Labor hours go on the Labor tab."}
                   </p>
                 )}
                 <label className="maintenance-textarea-label">
@@ -1086,6 +1258,16 @@ export function MaintenanceRecordForm({
             });
             setPartPrompt(null);
           }}
+        />
+      ) : null}
+
+      {tab === "labor" ? (
+        <LaborPanel
+          lines={form.laborHours}
+          personnel={personnel}
+          defaultPerson={myName}
+          disabled={!canEdit}
+          onChange={(next) => update("laborHours", next)}
         />
       ) : null}
 

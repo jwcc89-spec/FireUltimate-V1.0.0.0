@@ -248,7 +248,7 @@ export default function Design() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Steps 5 and 6 built on the practice branch October 29, 2026 · Not on staging or production · Practice copy: cursor/stage-b-foundation-b5ff · Saved in repo: docs/plans/canvases/step-5-6-secure-sessions-design.canvas.tsx</Text>
+        <Text size="small" tone="tertiary">Steps 5 and 6 built on the practice branch October 29, 2026 · Not on staging or production · Practice copy: cursor/stage-b-foundation-b5ff · Archived in repo: docs/completed/step-5-6-secure-sessions-design.canvas.tsx</Text>
         <H1>Secure sessions and access controls — design</H1>
       </Stack>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>

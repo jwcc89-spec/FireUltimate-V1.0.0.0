@@ -210,6 +210,8 @@ const patientContact = (payload: EmsPayload) => has(payload, "eDisposition.27", 
 const isTransferRun = (payload: EmsPayload) => ["2205005", "2205007", "2205015", "2205017", "2205019"].some((code) => has(payload, "eResponse.05", code));
 const transportedByUnit = (payload: EmsPayload) =>
   ["4230001", "4230003"].some((code) => has(payload, "eDisposition.30", code));
+/** Illinois/national: Unit Left Scene is required unless Cancelled Prior to Arrival (4227005), including No Patient Found. */
+const unitLeftSceneApplies = (payload: EmsPayload) => !has(payload, "eDisposition.27", "4227005");
 const possibleInjury = (payload: EmsPayload) => has(payload, "eSituation.02", "9922005");
 const inArrest = (payload: EmsPayload) => ["3001003", "3001005"].some((code) => has(payload, "eArrest.01", code));
 /** Endotracheal tube or supraglottic airway on the procedure list. */
@@ -361,9 +363,9 @@ export const COUNTRY_FOR_STATE: Record<string, string> = {
 };
 
 /** Address groups the County search button can fill from street + ZIP: street, ZIP, city, state, county, country keys. */
-export const ADDRESS_LOOKUP: Record<string, { street: string; zip: string; city: string; state: string; country: string; patientHome?: boolean }> = {
+export const ADDRESS_LOOKUP: Record<string, { street: string; zip: string; city: string; state: string; country: string }> = {
   "eScene.21": { street: "eScene.15", zip: "eScene.19", city: "eScene.17", state: "eScene.18", country: "eScene.22" },
-  "ePatient.07": { street: "ePatient.05", zip: "ePatient.09", city: "ePatient.06", state: "ePatient.08", country: "ePatient.10", patientHome: true },
+  "ePatient.07": { street: "ePatient.05", zip: "ePatient.09", city: "ePatient.06", state: "ePatient.08", country: "ePatient.10" },
   "eDisposition.06": { street: "eDisposition.03", zip: "eDisposition.07", city: "eDisposition.04", state: "eDisposition.05", country: "eDisposition.08" },
 };
 
@@ -693,7 +695,7 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eTimes.06", label: "On Scene" },
           { key: "eTimes.07", label: "At Patient" },
           { key: "eTimes.08", label: "Transfer of Care (to other EMS)" },
-          { key: "eTimes.09", label: "Depart Scene", applies: transportedByUnit },
+          { key: "eTimes.09", label: "Depart Scene", applies: unitLeftSceneApplies },
           { key: "eTimes.11", label: "At Destination", applies: transportedByUnit },
           { key: "eTimes.12", label: "Transfer of Care at Destination", applies: transportedByUnit },
           { key: "eTimes.17", label: "Arrived at Staging Area" },
@@ -1593,14 +1595,17 @@ function fitsOneRow(labels: string[], withOther: boolean): boolean {
   return count <= ROW_MAX_BUTTONS && chars <= ROW_MAX_CHARS;
 }
 
-/** Which options show as buttons while the field is empty, and which sit behind "Other". null = dropdown only. */
+/** Which options show as buttons while the field is empty, and which sit behind "Other". null = dropdown only.
+ * When the field (or Edit Fields) names specific codes in `quick`, those buttons always show — even if the labels are long.
+ * Auto-picked buttons still shrink to one row so the chart stays readable. */
 export function buttonChoices(field: EmsFieldDef, options: NemsisOption[]): { buttons: NemsisOption[]; rest: NemsisOption[] } | null {
   if (field.dropdown || options.length === 0) return null;
   const short = (option: NemsisOption) => ({ ...option, label: field.quickLabels?.[option.value] ?? option.label });
   const isNegative = (option: NemsisOption) => option.value.startsWith("8801");
   let buttons: NemsisOption[];
-  if (field.quick?.length) {
-    buttons = field.quick.map((code) => options.find((option) => option.value === code)).filter((option): option is NemsisOption => Boolean(option));
+  const explicit = Boolean(field.quick?.length);
+  if (explicit) {
+    buttons = field.quick!.map((code) => options.find((option) => option.value === code)).filter((option): option is NemsisOption => Boolean(option));
   } else {
     const none = options.find((option) => /^None\b/.test(option.label));
     const base = options.filter((option) => !isNegative(option));
@@ -1608,7 +1613,9 @@ export function buttonChoices(field: EmsFieldDef, options: NemsisOption[]): { bu
   }
   buttons = buttons.map(short);
   if (buttons.length === 2 && buttons[0].value === "9923001" && buttons[1].value === "9923003") buttons = [buttons[1], buttons[0]];
-  while (buttons.length > 0 && !fitsOneRow(buttons.map((option) => option.label), buttons.length < options.length)) buttons = buttons.slice(0, -1);
+  if (!explicit) {
+    while (buttons.length > 0 && !fitsOneRow(buttons.map((option) => option.label), buttons.length < options.length)) buttons = buttons.slice(0, -1);
+  }
   if (buttons.length === 0) return null;
   const shown = new Set(buttons.map((option) => option.value));
   return { buttons, rest: options.filter((option) => !shown.has(option.value)) };

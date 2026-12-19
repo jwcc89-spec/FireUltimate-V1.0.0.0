@@ -1,5 +1,6 @@
 /** Clinical helpers for the EHR tabs: GCS, vital flags, timeline, stroke scales, narrative draft, missing fields. */
 import type { EmsPayload, EmsRow, EmsValue } from "../api/ems";
+import { requiredWhenMet } from "../api/customFields";
 import { assessmentSummary, assessmentsOf } from "./emsExam";
 import {
   ASSESSMENT_GROUP,
@@ -20,6 +21,7 @@ import {
   optionLabel,
   rowsOf,
   type EmsFieldDef,
+  type EmsSection,
 } from "./emsForm";
 
 export function hasValue(payload: EmsPayload, key: string): boolean {
@@ -239,8 +241,23 @@ export const VITAL_CATEGORY_LABELS: Record<VitalCategory, string> = {
   stroke: "Stroke Scale",
 };
 
-/** Required vital boxes when the department has not chosen its own (EMS Settings > Vitals). */
+/** Required vital boxes when the department has not chosen its own (Edit Fields on Vitals). */
 export const DEFAULT_REQUIRED_VITALS: VitalCategory[] = ["bp", "pulse", "resp", "scoring", "pain"];
+
+/** Always-required vitals plus any boxes whose required-when rule matches the chart answers. */
+export function effectiveRequiredVitals(
+  always: string[] | undefined,
+  when: Record<string, { key?: string; values?: string[] }> | undefined,
+  valueOf: (key: string) => string[],
+): VitalCategory[] {
+  const required = new Set<VitalCategory>(
+    (always ?? DEFAULT_REQUIRED_VITALS).filter((entry): entry is VitalCategory => entry in VITAL_CATEGORY_KEYS),
+  );
+  for (const [category, rule] of Object.entries(when ?? {})) {
+    if (category in VITAL_CATEGORY_KEYS && requiredWhenMet(rule, valueOf)) required.add(category as VitalCategory);
+  }
+  return [...required];
+}
 
 /** Fallback keys when a category has no conditional rules (used only as a category membership check). */
 export const VITAL_CATEGORY_KEYS: Record<VitalCategory, string[]> = {
@@ -444,18 +461,37 @@ const VITALS_PLACE = { sectionId: "vitals", sectionLabel: "Vitals", groupId: "vi
 
 /** Illinois-required fields that apply and are still empty, plus required vitals and signatures, in tab order. */
 /** `skip`: field keys that never count as missing here (admin-only fields, and fields filled when the chart is locked). */
-export function missingRequired(payload: EmsPayload, options: { requiredVitals?: string[]; skip?: ReadonlySet<string> } = {}): MissingItem[] {
+export function missingRequired(
+  payload: EmsPayload,
+  options: {
+    requiredVitals?: string[];
+    /** Vital boxes required only when another field has certain answers (12.4). */
+    requiredVitalsWhen?: Record<string, { key?: string; values?: string[] }>;
+    skip?: ReadonlySet<string>;
+    /** The department's layout (custom fields placed into groups); defaults to the built-in form. */
+    sections?: EmsSection[];
+    /** Fields the department made required, on top of Illinois. */
+    isAgencyRequired?: (key: string, payload: EmsPayload) => boolean;
+  } = {},
+): MissingItem[] {
   const missing: MissingItem[] = [];
   const skip = options.skip ?? new Set<string>();
-  const requiredVitals = (options.requiredVitals ?? DEFAULT_REQUIRED_VITALS).filter((entry): entry is VitalCategory => entry in VITAL_CATEGORY_KEYS);
-  for (const section of EMS_SECTIONS) {
+  const valueOf = (key: string) => {
+    const value = payload[key];
+    if (Array.isArray(value)) return value.map(String);
+    const text = asText(value).trim();
+    return text ? [text] : [];
+  };
+  const requiredVitals = effectiveRequiredVitals(options.requiredVitals, options.requiredVitalsWhen, valueOf);
+  const isRequired = (key: string) => isStateRequired(key) || Boolean(options.isAgencyRequired?.(key, payload));
+  for (const section of options.sections ?? EMS_SECTIONS) {
     for (const group of section.groups) {
       if ((group.applies && !group.applies(payload)) || isUnableToObtain(payload, group)) continue;
       const base = { sectionId: section.id, sectionLabel: section.label, groupId: group.id, groupLabel: group.label };
       const rowsKey = group.table === "crew" ? CREW_GROUP : group.requiredRowsKey;
       if (rowsKey && ROW_REQUIREMENTS[rowsKey] && rowsOf(payload, rowsKey).length === 0) missing.push({ ...base, label: ROW_REQUIREMENTS[rowsKey] });
       for (const field of group.fields ?? []) {
-        if (skip.has(field.key) || !isStateRequired(field.key) || !fieldApplies(group, field, payload) || hasValue(payload, field.key)) continue;
+        if (skip.has(field.key) || !isRequired(field.key) || !fieldApplies(group, field, payload) || hasValue(payload, field.key)) continue;
         missing.push({ ...base, label: fieldLabel(field) });
       }
       if (group.id === "vitalSets") {

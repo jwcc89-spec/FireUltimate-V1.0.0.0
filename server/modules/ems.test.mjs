@@ -10,7 +10,20 @@ import { namesOnUnit, parseAt, shiftDaysCovering } from "./emsScheduleCrew.mjs";
 
 /** In-memory stand-in for the Prisma calls the EMS routes make. */
 function createFakePrisma() {
-  const tables = { emsReport: [], emsReportChange: [], emsAccessLog: [], emsListItem: [], emsAgencySettings: [], incident: [], comment: [] };
+  const tables = {
+    emsReport: [],
+    emsReportChange: [],
+    emsAccessLog: [],
+    emsListItem: [],
+    emsAgencySettings: [],
+    incident: [],
+    comment: [],
+    emsQmReviewType: [],
+    emsQmReview: [],
+    customFieldDefinition: [],
+    customFieldPlacement: [],
+    customFieldValue: [],
+  };
   let nextId = 1;
   const matches = (row, where = {}) =>
     Object.entries(where).every(([key, expected]) => {

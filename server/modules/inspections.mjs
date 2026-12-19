@@ -6,7 +6,17 @@
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_INSPECTION_SECTIONS, DEFAULT_INSPECTION_TEMPLATE_NAME } from "./inspectionDefaults.mjs";
 import { notifyInspectionSubmitted } from "../notifications/moduleAlerts.mjs";
-import { apparatusStatusFor, readingsOf } from "./maintenance.mjs";
+import { registerInventoryRoutes, unitInventorySections } from "./apparatusInventory.mjs";
+import {
+  LABOR_TYPES,
+  apparatusStatusFor,
+  cleanAttachments,
+  cleanCosts,
+  createInspectionWorkOrder,
+  noteRepairOnOpenRecord,
+  readingsOf,
+} from "./maintenance.mjs";
+import { cleanPartsUsed } from "./parts.mjs";
 import {
   actorOf,
   detailsOf,
@@ -20,8 +30,10 @@ import {
   text,
 } from "./moduleHelpers.mjs";
 
+/** OK, X = Repair Needed, O = Repair Made, NA = Not Applicable. */
 const RESULTS = ["OK", "X", "O", "NA"];
-const OPEN_RECORD_STATUSES = ["Open", "Assigned", "In Progress", "Parts Ordered"];
+const PRIORITIES = ["Low", "Medium", "High", "Urgent"];
+const OPEN_RECORD_STATUSES = ["Draft", "Open", "Assigned", "In Progress", "Parts Ordered"];
 /** Equipment List items kept on the inspected unit are added as rows to this section. */
 const EQUIPMENT_SECTION_ID = "special";
 const EQUIPMENT_ITEM_PREFIX = "equipment-";
@@ -52,6 +64,11 @@ function withEquipment(sections, equipmentItems) {
   );
 }
 
+function savedInventorySections(row) {
+  const saved = detailsOf(row).inventorySections;
+  return Array.isArray(saved) ? saved.filter((section) => section && typeof section === "object" && Array.isArray(section.items)) : [];
+}
+
 function savedEquipmentItems(row) {
   const saved = detailsOf(row).equipmentItems;
   return Array.isArray(saved)
@@ -60,6 +77,41 @@ function savedEquipmentItems(row) {
         .map((entry) => ({ id: text(entry.id, 80), label: text(entry.label, 300), equipmentId: text(entry.equipmentId, 60) }))
         .filter((entry) => entry.id.startsWith(EQUIPMENT_ITEM_PREFIX))
     : [];
+}
+
+/** Each item's label, its "Section > Subheader > Item" path for work orders, and its Equipment List id. */
+function itemLabels(sections) {
+  const labels = new Map();
+  for (const section of sections) {
+    for (const item of section.items ?? []) {
+      const path = [section.title, item.group, item.label].filter(Boolean).join(" > ");
+      labels.set(item.id, { label: item.label, path, equipmentId: item.equipmentId ?? "" });
+    }
+  }
+  return labels;
+}
+
+/** { [itemId]: recordId } for items on this unit whose Repair Needed record from an earlier inspection is still open. */
+async function openRecordsByItem(prisma, tenantId, unit) {
+  const open = await prisma.maintenanceRecord.findMany({
+    where: { tenantId, deletedAt: null, status: { in: OPEN_RECORD_STATUSES } },
+    select: { id: true },
+  });
+  const openIds = new Set(open.map((record) => record.id));
+  if (openIds.size === 0) return {};
+  const submissions = await prisma.checklistSubmission.findMany({
+    where: { tenantId, deletedAt: null, subjectKind: "apparatus", subjectRef: unit },
+    orderBy: { createdAt: "asc" },
+    select: { resultsJson: true },
+  });
+  const byItem = {};
+  for (const submission of submissions) {
+    const results = submission.resultsJson && typeof submission.resultsJson === "object" ? submission.resultsJson : {};
+    for (const [itemId, entry] of Object.entries(results)) {
+      if (entry?.result === "X" && openIds.has(entry?.recordId)) byItem[itemId] = entry.recordId;
+    }
+  }
+  return byItem;
 }
 
 /** Seeds the default template (version 1) for the department the first time inspections are used. */
@@ -100,6 +152,43 @@ function serializeTemplate({ template, version }) {
   return { templateId: template.id, versionId: version.id, version: version.version, name: template.name, sections: sectionsOf(version) };
 }
 
+/**
+ * The short work order filled in on the inspection. Repair Needed: what is wrong, priority, out of service.
+ * Repair Made: the problem, the repair, who did it and labor hours.
+ */
+function cleanWorkOrder(result, raw) {
+  const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  if (result === "X") {
+    return {
+      description: text(source.description, 2000),
+      priority: oneOf(source.priority, PRIORITIES, "Medium"),
+      outOfService: source.outOfService === true,
+    };
+  }
+  if (result === "O") {
+    const hours = Number(source.laborHours);
+    return {
+      problem: text(source.problem, 2000),
+      repair: text(source.repair, 2000),
+      performedBy: text(source.performedBy, 200),
+      laborHours: Number.isFinite(hours) && hours > 0 && hours <= 1000 ? Math.round(hours * 100) / 100 : null,
+      laborType: oneOf(source.laborType, LABOR_TYPES, "On Shift"),
+      costs: cleanCosts(source.costs) ?? [],
+      parts: cleanPartsUsed(source.parts) ?? [],
+      attachments: cleanAttachments(source.attachments, [], ""),
+    };
+  }
+  return null;
+}
+
+export function workOrderMissing(entry) {
+  if (entry.recordId) return false;
+  const order = entry.workOrder;
+  if (entry.result === "X") return !order?.description;
+  if (entry.result === "O") return !order?.problem || !order?.repair || !order?.performedBy || !(order?.laborHours > 0);
+  return false;
+}
+
 function cleanResults(raw, itemIds) {
   const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const results = {};
@@ -107,7 +196,8 @@ function cleanResults(raw, itemIds) {
     if (!itemIds.has(itemId)) continue;
     const result = oneOf(entry?.result, RESULTS, "");
     if (!result) continue;
-    results[itemId] = { result, note: text(entry?.note, 500), recordId: text(entry?.recordId, 60) };
+    const workOrder = cleanWorkOrder(result, entry?.workOrder);
+    results[itemId] = { result, note: text(entry?.note, 500), recordId: text(entry?.recordId, 60), ...(workOrder ? { workOrder } : {}) };
   }
   return results;
 }
@@ -176,6 +266,8 @@ async function nextSubmissionNumber(prisma, tenantId) {
 }
 
 export function register(app, prisma) {
+  registerInventoryRoutes(app, prisma);
+
   app.get("/api/inspections/template", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
@@ -271,6 +363,18 @@ export function register(app, prisma) {
     }
   });
 
+  app.get("/api/inspections/unit-inventory", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const unit = text(request.query.unit, 200);
+      if (!unit) throw new PublicError("Pick an apparatus.");
+      response.json({ ok: true, data: await unitInventorySections(prisma, tenantId, unit) });
+    } catch (error) {
+      sendError(response, error, "Could not load the compartments on this unit.");
+    }
+  });
+
   app.get("/api/inspections/:id", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
@@ -289,7 +393,7 @@ export function register(app, prisma) {
         ok: true,
         data: {
           ...serializeSubmission(row, { includeDetail: true }),
-          sections: withEquipment(sectionsOf(version), savedEquipmentItems(row)),
+          sections: [...withEquipment(sectionsOf(version), savedEquipmentItems(row)), ...savedInventorySections(row)],
         },
       });
     } catch (error) {
@@ -307,9 +411,9 @@ export function register(app, prisma) {
 
     const { template, version } = await ensureDefaultTemplate(prisma, tenantId);
     const onUnit = await unitEquipment(prisma, tenantId, subjectRef);
-    const itemIds = new Set(
-      withEquipment(sectionsOf(version), onUnit).flatMap((section) => (section.items ?? []).map((item) => item.id)),
-    );
+    const inventorySections = await unitInventorySections(prisma, tenantId, subjectRef);
+    const shownSections = [...withEquipment(sectionsOf(version), onUnit), ...inventorySections];
+    const itemIds = new Set(shownSections.flatMap((section) => (section.items ?? []).map((item) => item.id)));
     const results = cleanResults(body.results, itemIds);
     const equipmentItems = onUnit.filter((item) => results[item.id]);
     const recordIds = [...new Set(Object.values(results).map((entry) => entry.recordId).filter(Boolean))];
@@ -321,6 +425,12 @@ export function register(app, prisma) {
       const foundIds = new Set(found.map((row) => row.id));
       for (const entry of Object.values(results)) {
         if (entry.recordId && !foundIds.has(entry.recordId)) entry.recordId = "";
+      }
+    }
+    const stillOpen = await openRecordsByItem(prisma, tenantId, subjectRef);
+    for (const [itemId, entry] of Object.entries(results)) {
+      if (entry.result === "X" && !entry.recordId && !entry.workOrder?.description && stillOpen[itemId]) {
+        entry.recordId = stillOpen[itemId];
       }
     }
     const details = cleanDetails(body.details);
@@ -336,18 +446,86 @@ export function register(app, prisma) {
       const unit = (await apparatusStatusFor(prisma, tenantId)).find((entry) => entry.unitId === subjectRef);
       const lower = readingsBelowLast(details.readings, unit?.readings);
       if (lower.length > 0) throw new PublicError(`These readings are lower than the last recorded: ${lower.join(", ")}.`);
+      const labels = itemLabels(shownSections);
+      const unfinished = Object.entries(results)
+        .filter(([, entry]) => workOrderMissing(entry))
+        .map(([itemId]) => labels.get(itemId)?.label ?? itemId);
+      if (unfinished.length > 0) throw new PublicError(`Finish the work order for: ${unfinished.join(", ")}.`);
     }
     return {
       template,
       version,
       subjectRef,
+      shownSections,
       completedOn: completedOn ?? new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`),
       completedByName,
       repairCount: Object.values(results).filter((entry) => entry.result === "X").length,
       resultsJson: results,
-      detailsJson: { ...details, equipmentItems },
+      detailsJson: { ...details, equipmentItems, inventorySections },
       status: draft ? "Draft" : "Submitted",
     };
+  }
+
+  /**
+   * Files the work order for each Repair Needed and Repair Made result that doesn't have one yet. If one
+   * fails, the inspection goes back to Draft with the records already made linked, so submitting again
+   * doesn't make duplicates.
+   */
+  async function fileWorkOrders(request, submission, payload) {
+    if (submission.status !== "Submitted") return { row: submission, warning: "" };
+    const tenantId = submission.tenantId;
+    const results = { ...(submission.resultsJson ?? {}) };
+    const pending = Object.entries(results).filter(([, entry]) => (entry.result === "X" || entry.result === "O") && !entry.recordId);
+    if (pending.length === 0) return { row: submission, warning: "" };
+    const labels = itemLabels(payload.shownSections);
+    const deficiency = await prisma.maintenanceType.findFirst({
+      where: { tenantId, name: "Deficiency", deletedAt: null },
+      select: { id: true },
+    });
+    const openByItem = await openRecordsByItem(prisma, tenantId, submission.subjectRef);
+    const readings = detailsOf(submission).readings ?? {};
+    try {
+      for (const [itemId, entry] of pending) {
+        const item = labels.get(itemId);
+        const created = await createInspectionWorkOrder(prisma, request, {
+          result: entry.result,
+          workOrder: entry.workOrder,
+          assetKind: item?.equipmentId ? "equipment" : "apparatus",
+          asset: item?.equipmentId
+            ? { ref: item.equipmentId, label: item.label }
+            : { ref: submission.subjectRef, label: submission.subjectRef },
+          unitLabel: submission.subjectRef,
+          typeId: deficiency?.id ?? null,
+          readings,
+          completedOn: submission.completedOn,
+          submissionId: submission.id,
+          submissionNumber: submission.submissionNumber,
+          itemId,
+          itemLabel: item?.path ?? itemId,
+        });
+        results[itemId] = { ...entry, recordId: created.id };
+        const stillOpen = openByItem[itemId];
+        if (entry.result === "O" && stillOpen) {
+          await noteRepairOnOpenRecord(prisma, request, {
+            recordId: stillOpen,
+            submissionNumber: submission.submissionNumber,
+            newRecordNumber: created.recordNumber,
+          });
+        }
+      }
+    } catch (error) {
+      console.error("Inspection work order failed", error);
+      await prisma.checklistSubmission.updateMany({
+        where: { id: submission.id, tenantId },
+        data: { status: "Draft", resultsJson: results },
+      });
+      return {
+        row: await prisma.checklistSubmission.findFirst({ where: { id: submission.id, tenantId } }),
+        warning: "Some work orders could not be saved, so the inspection was kept as a draft. Submit again to finish.",
+      };
+    }
+    await prisma.checklistSubmission.updateMany({ where: { id: submission.id, tenantId }, data: { resultsJson: results } });
+    return { row: await prisma.checklistSubmission.findFirst({ where: { id: submission.id, tenantId } }), warning: "" };
   }
 
   app.post("/api/inspections", async (request, response) => {
@@ -384,8 +562,9 @@ export function register(app, prisma) {
           if (!isUniqueViolation(error) || attempt === 2) throw error;
         }
       }
-      await notifyInspectionSubmitted(prisma, request, { before: null, after: created });
-      response.status(201).json({ ok: true, data: serializeSubmission(created, { includeDetail: true }) });
+      const filed = await fileWorkOrders(request, created, payload);
+      await notifyInspectionSubmitted(prisma, request, { before: null, after: filed.row });
+      response.status(201).json({ ok: true, data: { ...serializeSubmission(filed.row, { includeDetail: true }), warning: filed.warning } });
     } catch (error) {
       sendError(response, error, "Could not save the inspection.");
     }
@@ -421,8 +600,9 @@ export function register(app, prisma) {
         },
       });
       const row = await prisma.checklistSubmission.findFirst({ where: { id: existing.id, tenantId } });
-      await notifyInspectionSubmitted(prisma, request, { before: existing, after: row });
-      response.json({ ok: true, data: serializeSubmission(row, { includeDetail: true }) });
+      const filed = await fileWorkOrders(request, row, payload);
+      await notifyInspectionSubmitted(prisma, request, { before: existing, after: filed.row });
+      response.json({ ok: true, data: { ...serializeSubmission(filed.row, { includeDetail: true }), warning: filed.warning } });
     } catch (error) {
       sendError(response, error, "Could not save the inspection.");
     }

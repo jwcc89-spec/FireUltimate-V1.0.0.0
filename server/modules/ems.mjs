@@ -7,6 +7,8 @@
  * billing) can lock when the NEMSIS check has no errors; the locker becomes the author (eOther.08). A locked chart
  * opens only for those same groups (plus whoever locked it). A locked chart is read-only until unlocked — even for
  * reviewers — except ems.adminFields holders may still change the admin-only fields (billing).
+ * QM (emsQm.mjs) can send a locked chart back as "Info Needed": it reopens for its crew and author only until they lock again.
+ * Department custom fields (customFields.mjs) are stored as "custom.cf.<key>"; a save shares them with the call's other reports.
  */
 import { hasPermission } from "../auth/access.mjs";
 import { canonicalRole } from "../auth/permissions.mjs";
@@ -21,6 +23,8 @@ import { importNemsisEmsXml } from "./emsNemsisImport.mjs";
 import { validateNemsisXml } from "./emsNemsisValidate.mjs";
 import { memberLevels } from "./personnel.mjs";
 import { scheduleCrew } from "./emsScheduleCrew.mjs";
+import { chartSyncChanges, chartValuesFromShared, pushChartValues } from "./customFields.mjs";
+import { INFO_NEEDED_REPORT_STATUS, addQmMessage, cleanQmLists, crewQmView, onChartLocked } from "./emsQm.mjs";
 import {
   actorOf,
   detailsOf,
@@ -32,10 +36,12 @@ import {
   text,
 } from "./moduleHelpers.mjs";
 
-export const EMS_STATUSES = ["Draft", "In Review", "Locked"];
+/** "Info Needed": QM sent the locked chart back; only its crew (and reviewers) can open and fix it, then lock again. */
+export const EMS_STATUSES = ["Draft", "In Review", "Locked", "Info Needed"];
 
 const ELEMENT_KEY = /^[ed][A-Z][A-Za-z]+\.(\d{2}|[A-Za-z]+Group)$/;
-const CUSTOM_KEY = /^custom\.[A-Za-z][A-Za-z0-9_]{0,60}$/;
+/** Our own chart keys ("custom.cadCallType") and department custom fields ("custom.cf.district"). */
+const CUSTOM_KEY = /^custom\.(cf\.)?[A-Za-z][A-Za-z0-9_]{0,60}$/;
 const MAX_PAYLOAD_CHARS = 1_500_000;
 const MAX_KEYS = 600;
 const MAX_ROWS = 200;
@@ -57,7 +63,7 @@ const REPORT_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]{0,29}$/;
 const STATUS_ACTIONS = {
   submit: { from: ["Draft"], to: "In Review", reviewer: false },
   return: { from: ["In Review"], to: "Draft", reviewer: true },
-  lock: { from: ["Draft", "In Review"], to: "Locked", reviewer: false },
+  lock: { from: ["Draft", "In Review", "Info Needed"], to: "Locked", reviewer: false },
   unlock: { from: ["Locked"], to: "In Review", reviewer: true },
 };
 
@@ -196,12 +202,13 @@ function serializeSummary(row) {
   };
 }
 
-function serializeDetail(row) {
+function serializeDetail(row, viewer = null) {
   return {
     ...serializeSummary(row),
     payload: payloadOf(row),
     lockedAt: row.lockedAt ? row.lockedAt.toISOString() : "",
     lockedBy: row.lockedBy,
+    ...(viewer ? { viewerCanEdit: canEditReport(row, viewer) } : {}),
   };
 }
 
@@ -364,11 +371,23 @@ export function canLockReport(row, viewer) {
   return Boolean(viewer.reviewer || viewer.adminFields || isOnCrew(row, viewer));
 }
 
-/** A locked chart opens only for reviewers, admin-only-field staff and the people on its crew (or who locked it). */
-export function canOpenReport(row, viewer) {
-  if (row.status !== "Locked" || viewer.reviewer || viewer.adminFields) return true;
+/** True when the viewer is on the crew or locked the chart (its author). */
+function isCrewOrAuthor(row, viewer) {
   const names = [...crewNamesOf(row), str(row.lockedBy).toLowerCase()].filter(Boolean);
   return names.some((name) => viewer.names.has(name));
+}
+
+/** A locked (or QM Info Needed) chart opens only for reviewers, admin-only-field staff and the people on its crew (or who locked it). */
+export function canOpenReport(row, viewer) {
+  if ((row.status !== "Locked" && row.status !== INFO_NEEDED_REPORT_STATUS) || viewer.reviewer || viewer.adminFields) return true;
+  return isCrewOrAuthor(row, viewer);
+}
+
+/** Locked: read-only for everyone. Info Needed: reopened for its crew and the author only (reviewers too). */
+export function canEditReport(row, viewer) {
+  if (row.status === "Locked") return false;
+  if (row.status === INFO_NEEDED_REPORT_STATUS) return viewer.reviewer || isCrewOrAuthor(row, viewer);
+  return true;
 }
 
 const LOCKED_CHART_MESSAGE = "This chart is locked. Only admins, EMS reviewers and the crew on this call can open it.";
@@ -461,7 +480,7 @@ function cleanSettings(raw) {
   const crew = Array.isArray(raw.crew) ? raw.crew.slice(0, 500) : [];
   const hidden = Array.isArray(raw.hiddenFields) ? raw.hiddenFields.slice(0, 400) : [];
   const otherAgencies = Array.isArray(raw.otherAgencies) ? raw.otherAgencies.slice(0, 200) : [];
-  return {
+  const cleaned = {
     agencyStateId: text(raw.agencyStateId, 50),
     agencyNumber: text(raw.agencyNumber, 50),
     agencyName: text(raw.agencyName, 200),
@@ -492,8 +511,59 @@ function cleanSettings(raw) {
     requiredVitals: Array.isArray(raw.requiredVitals)
       ? [...new Set(raw.requiredVitals.filter((entry) => VITAL_CATEGORIES.includes(entry)))]
       : DEFAULT_REQUIRED_VITALS,
+    requiredVitalsWhen: cleanRequiredVitalsWhen(raw.requiredVitalsWhen),
+    requiredFields: Array.isArray(raw.requiredFields)
+      ? [...new Set(raw.requiredFields.slice(0, 400).filter((key) => typeof key === "string" && ELEMENT_KEY.test(key)))]
+      : [],
+    requiredWhen: cleanRequiredWhenMap(raw.requiredWhen),
+    fieldButtons: cleanFieldButtons(raw.fieldButtons),
+    qm: cleanQmLists(raw.qm),
     dem: cleanDem(raw.dem),
   };
+  // Hidden fields cannot also be required (Edit Fields).
+  const hiddenKeys = new Set(cleaned.hiddenFields);
+  cleaned.requiredFields = cleaned.requiredFields.filter((key) => !hiddenKeys.has(key));
+  for (const key of Object.keys(cleaned.requiredWhen)) {
+    if (hiddenKeys.has(key)) delete cleaned.requiredWhen[key];
+  }
+  return cleaned;
+}
+
+/** Vital boxes required only when another chart field has certain answers (12.4). */
+function cleanRequiredVitalsWhen(raw) {
+  if (!isPlainObject(raw)) return {};
+  const clean = {};
+  for (const [category, rule] of Object.entries(raw).slice(0, 20)) {
+    if (!VITAL_CATEGORIES.includes(category) || !isPlainObject(rule) || !isAllowedKey(text(rule.key, 80))) continue;
+    const values = Array.isArray(rule.values) ? [...new Set(rule.values.map((value) => text(value, 120)).filter(Boolean))].slice(0, 50) : [];
+    if (values.length) clean[category] = { key: text(rule.key, 80), values };
+  }
+  return clean;
+}
+
+/** { element: { key, values } }: the element is required only when another field has one of these answers (12.2). */
+function cleanRequiredWhenMap(raw) {
+  if (!isPlainObject(raw)) return {};
+  const clean = {};
+  for (const [key, rule] of Object.entries(raw).slice(0, 400)) {
+    if (!ELEMENT_KEY.test(key) || !isPlainObject(rule) || !isAllowedKey(text(rule.key, 80))) continue;
+    const values = Array.isArray(rule.values) ? [...new Set(rule.values.map((value) => text(value, 120)).filter(Boolean))].slice(0, 50) : [];
+    if (values.length) clean[key] = { key: text(rule.key, 80), values };
+  }
+  return clean;
+}
+
+/** { element: { mode: "dropdown" | "buttons", codes } }: up to 4 answers as buttons with Other behind them (12.1). */
+function cleanFieldButtons(raw) {
+  if (!isPlainObject(raw)) return {};
+  const clean = {};
+  for (const [key, entry] of Object.entries(raw).slice(0, 400)) {
+    if (!ELEMENT_KEY.test(key) || !isPlainObject(entry)) continue;
+    const mode = entry.mode === "dropdown" ? "dropdown" : "buttons";
+    const codes = Array.isArray(entry.codes) ? [...new Set(entry.codes.map((code) => text(code, 40)).filter(Boolean))].slice(0, 4) : [];
+    if (mode === "dropdown" || codes.length) clean[key] = { mode, codes: mode === "dropdown" ? [] : codes };
+  }
+  return clean;
 }
 
 const LIST_LEVELS = ["EMR", "BLS", "ILS", "ALS"];
@@ -605,7 +675,7 @@ export function register(
       const incident = await findIncident(prisma, tenantId, incidentId);
       const agency = await agencySettingsFor(prisma, tenantId);
       const scene = incident ? await sceneFieldsWithLookup(incident.address, { state: agency.agencyState }, addressLookup) : null;
-      const base = incident ? payloadFromIncident(incident, scene) : {};
+      const base = incident ? { ...payloadFromIncident(incident, scene), ...(await chartValuesFromShared(prisma, tenantId, incident.id)) } : {};
       // 2516009 = Years: most patients' age is entered in years. 2803001 = Complaint Type Chief (Primary).
       const payload = { "ePatient.16": "2516009", "eSituation.03": "2803001", ...base, ...cleanPayload(request.body?.payload) };
       for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -706,7 +776,7 @@ export function register(
       const found = await openableReport(prisma, request, response, tenantId);
       if (!found) return;
       await logAccess(prisma, tenantId, request, "view", found.row);
-      response.json({ ok: true, data: serializeDetail(found.row) });
+      response.json({ ok: true, data: serializeDetail(found.row, found.viewer) });
     } catch (error) {
       sendError(response, error, "Could not load the EMS report.");
     }
@@ -755,6 +825,10 @@ export function register(
         return;
       }
       const viewer = await viewerFor(prisma, request, tenantId);
+      if (row.status === INFO_NEEDED_REPORT_STATUS && !canEditReport(row, viewer)) {
+        response.status(403).json({ ok: false, message: "QM sent this chart back to its crew. Only the crew on this call can fix it." });
+        return;
+      }
       const adminOnly = new Set((await agencySettingsFor(prisma, tenantId)).adminOnlyFields);
       // Locked charts are read-only for everyone (including admins) except admin-only fields for billing/reviewers.
       const adminFieldsOnly = row.status === "Locked";
@@ -834,6 +908,15 @@ export function register(
         data.incidentId = incidentId;
       }
       const updated = await prisma.emsReport.update({ where: { id: row.id }, data });
+      if (data.payload) {
+        await pushChartValues(prisma, {
+          tenantId,
+          incidentId: updated.incidentId,
+          changedKeys: changedKeys(before, data.payload),
+          payload: data.payload,
+          actor,
+        });
+      }
       if (fieldNames.length > 0) {
         await prisma.emsReportChange.create({
           data: {
@@ -845,7 +928,7 @@ export function register(
           },
         });
       }
-      response.json({ ok: true, data: serializeDetail(updated) });
+      response.json({ ok: true, data: serializeDetail(updated, viewer) });
     } catch (error) {
       sendError(response, error, "Could not save the EMS report.");
     }
@@ -926,8 +1009,10 @@ export function register(
         if (str(payloadOf(row)["eDisposition.02"]) !== str(checked["eDisposition.02"])) changed.push("eDisposition.02");
       }
       if (actionName === "unlock") Object.assign(data, { lockedAt: null, lockedBy: "" });
+      const wasInfoNeeded = row.status === INFO_NEEDED_REPORT_STATUS;
       const updated = await prisma.emsReport.update({ where: { id: row.id }, data });
       await logChange(prisma, tenantId, row.id, request, actor, changed);
+      if (action.to === "Locked") await onChartLocked(prisma, { tenantId, report: updated, actor, wasInfoNeeded });
       const note = text(request.body?.note, 2000);
       if (note) {
         await prisma.comment.create({
@@ -941,9 +1026,89 @@ export function register(
           },
         });
       }
-      response.json({ ok: true, data: serializeDetail(updated) });
+      response.json({ ok: true, data: serializeDetail(updated, await viewerFor(prisma, request, tenantId)) });
     } catch (error) {
       sendError(response, error, "Could not change the report status.");
+    }
+  });
+
+  /** QM on the crew's side: feedback already sent to them and the message thread (never reviewer notes). */
+  app.get("/api/ems/reports/:id/qm", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      response.json({ ok: true, data: await crewQmView(prisma, tenantId, found.row.id) });
+    } catch (error) {
+      sendError(response, error, "Could not load QM feedback.");
+    }
+  });
+
+  app.post("/api/ems/reports/:id/qm/messages", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      const { row, viewer } = found;
+      if (!viewer.reviewer && !isCrewOrAuthor(row, viewer)) {
+        response.status(403).json({ ok: false, message: "Only the crew on this call can answer QM." });
+        return;
+      }
+      response.status(201).json({ ok: true, data: await addQmMessage(prisma, request, tenantId, row.id) });
+    } catch (error) {
+      sendError(response, error, "Could not send the message.");
+    }
+  });
+
+  /** Charts QM sent back that this person must fix (they are on the crew or locked it). */
+  app.get("/api/ems/needs-fix", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const rows = await prisma.emsReport.findMany({ where: { tenantId, status: INFO_NEEDED_REPORT_STATUS, deletedAt: null } });
+      const viewer = await viewerFor(prisma, request, tenantId);
+      response.json({ ok: true, data: rows.filter((row) => isCrewOrAuthor(row, viewer)).map(serializeSummary) });
+    } catch (error) {
+      sendError(response, error, "Could not load charts that need fixing.");
+    }
+  });
+
+  /** Shared custom-field answers (from NERIS or another chart on this call) that differ from this chart. */
+  app.get("/api/ems/reports/:id/custom-sync", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      const { row } = found;
+      response.json({ ok: true, data: await chartSyncChanges(prisma, { tenantId, incidentId: row.incidentId, payload: payloadOf(row) }) });
+    } catch (error) {
+      sendError(response, error, "Could not check shared fields.");
+    }
+  });
+
+  app.post("/api/ems/reports/:id/custom-sync", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      const { row, viewer } = found;
+      if (!canEditReport(row, viewer)) throw new PublicError("This chart can't be edited right now, so shared fields can't be synced.");
+      const changes = await chartSyncChanges(prisma, { tenantId, incidentId: row.incidentId, payload: payloadOf(row) });
+      if (changes.length === 0) {
+        response.json({ ok: true, data: serializeDetail(row, viewer) });
+        return;
+      }
+      const actor = await fullNameFor(prisma, tenantId, actorOf(request));
+      const payload = { ...payloadOf(row), ...Object.fromEntries(changes.map((change) => [change.key, change.sharedValue])) };
+      const updated = await prisma.emsReport.update({ where: { id: row.id }, data: { payload, updatedBy: actor } });
+      await logChange(prisma, tenantId, row.id, request, actor, ["shared fields synced", ...changes.map((change) => change.key)]);
+      response.json({ ok: true, data: serializeDetail(updated, viewer) });
+    } catch (error) {
+      sendError(response, error, "Could not sync shared fields.");
     }
   });
 
@@ -1276,9 +1441,11 @@ export function register(
     if (!tenantId) return;
     try {
       const body = isPlainObject(request.body) ? { ...request.body } : request.body;
-      if (isPlainObject(body) && body.dem === undefined) {
-        // A save that does not mention the demographics (for example an older page) must not erase them.
-        body.dem = detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } })).dem;
+      if (isPlainObject(body) && (body.dem === undefined || body.qm === undefined)) {
+        // A save that does not mention the demographics or QM lists (for example an older page) must not erase them.
+        const saved = detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } }));
+        if (body.dem === undefined) body.dem = saved.dem;
+        if (body.qm === undefined) body.qm = saved.qm;
       }
       const detailsJson = cleanSettings(body);
       const updatedBy = actorOf(request);

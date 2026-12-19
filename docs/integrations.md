@@ -73,9 +73,9 @@ This document describes how FireUltimate connects to **external systems**. It is
 
 | Status | Notes |
 |--------|--------|
-| **Built on staging (Stages 7–10 Done); production = Stage 11** | Bell alerts, email/text outbox, phone verify, and group/person conversations are live on staging. Production release follows [procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md](procedures/GROUPS_MESSAGING_STAGE11_RELEASE_CHECKLIST.md). Inbound CAD email is separate (`POST /api/cad/inbound-email`). |
+| **Integrated / live (cifpdil)** | Bell alerts, email (Resend), text (Twilio), phone verify, and group/person conversations. Staging stays `MESSAGING_MODE=log`. Production cifpdil is `MESSAGING_MODE=live` (Stage G Done 2026-12-15). Inbound CAD email is separate (`POST /api/cad/inbound-email`). |
 
-- **Plan:** [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx) (Stages 7–8 and 10 built; Stage 11 Release). Decided 2026-11-30; channel defaults and groups-or-people locked 2026-12-14.
+- **Plan:** [completed/groups-permissions-messaging-plan.canvas.tsx](completed/groups-permissions-messaging-plan.canvas.tsx) (all stages Done; archived 2026-12-17). Decided 2026-11-30; channel defaults and groups-or-people locked 2026-12-14.
 - **Email provider:** Resend. Sends from the `fireultimate.app` domain (SPF and DKIM records in Cloudflare DNS). Called with `fetch` (`POST https://api.resend.com/emails`); no npm package. Outbox worker runs about every 15 s.
 - **Text provider:** Twilio, one account owned by Fire Ultimate.
   - US carriers require A2P 10DLC registration: one brand (Fire Ultimate) and one "Account notifications" campaign.
@@ -83,13 +83,13 @@ This document describes how FireUltimate connects to **external systems**. It is
   - **One phone number per department.** The number and a monthly text limit per department are set by Fire Ultimate through a platform admin-key route.
   - **2026-12-11:** A2P 10DLC campaign is **approved** and the messaging number shows **Registered** in Twilio.
 - **Secrets:** environment variables only (`.env.server` locally, Render on staging and production). Never in the frontend and never in `DepartmentDetails.payloadJson`. Names: `MESSAGING_MODE`, `RESEND_API_KEY`, `EMAIL_FROM`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` (listed in `.env.server.example`).
-- **Safety switch:** `MESSAGING_MODE=log` records each email or text in the outbox table and the server log without sending it. Staging and the first production deploy stay in `log` until the operator runs one test text.
+- **Safety switch:** `MESSAGING_MODE=log` records each email or text in the outbox table and the server log without sending it. Staging stays in `log`. Production cifpdil is `live` after Stage G (2026-12-15).
 - **Consent:** members choose email and text per alert in Settings > Notifications. Text needs a confirmed phone (a 6-digit code). Texts are a convenience, not a replacement for dispatch paging. `message.new` defaults to bell + email + text on.
 - **Conversations:** Messaging > View/Create Messages. A thread is to groups **or** to named people, not both. Group threads follow live membership.
 - **Later:** Twilio delivery and inbound webhooks. They need new public routes, which is an auth change that needs approval.
 
-**Do this now:** Follow Stage 11 checklist (staging smoke → production migrate including `20261211180000_add_conversations` → `MESSAGING_MODE=log` → merge → optional live).  
-**Do this later:** Mark this section "Integrated / live" when a department is deliberately on `MESSAGING_MODE=live`.
+**Do this now:** Nothing for messaging release — Stage G Done for cifpdil.  
+**Do this later:** Twilio delivery/inbound webhooks (auth change); other departments’ `smsFromNumber`; optional staging Render vars for safer staging live tests.
 
 ---
 
@@ -125,7 +125,7 @@ This document describes how FireUltimate connects to **external systems**. It is
 | NERIS | Yes | `server/neris-proxy.mjs`, `Tenant.nerisEntityId`, `POST /api/neris/export` |
 | Fire Recovery USA | In progress / planned | [procedures/FIRE_RECOVERY_USA_API_REFERENCE.md](procedures/FIRE_RECOVERY_USA_API_REFERENCE.md) |
 | NEMSIS | Demo EHR; draft XML download only (not validated); no submission | [plans/ems-ehr-build-plan.md](plans/ems-ehr-build-plan.md), `server/modules/ems.mjs` |
-| Resend (email) and Twilio (text) | No (planned; A2P campaign approved, number Registered 2026-12-11) | [plans/canvases/groups-permissions-messaging-plan.canvas.tsx](plans/canvases/groups-permissions-messaging-plan.canvas.tsx), PRIORITY F7 |
+| Resend (email) and Twilio (text) | Yes (cifpdil live 2026-12-15; staging stays log) | [completed/groups-permissions-messaging-plan.canvas.tsx](completed/groups-permissions-messaging-plan.canvas.tsx), PRIORITY F7 |
 | ESO | No (parked research) | PRIORITY F9; repair-plan Parked & future |
 | PSTRAX | No (parked research; future integration) | PRIORITY F10; repair-plan Parked & future |
 

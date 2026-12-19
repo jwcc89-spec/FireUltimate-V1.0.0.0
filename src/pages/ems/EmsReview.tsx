@@ -263,6 +263,7 @@ export function StatusPanel({
         <span className="field-hint">
           {status === "Draft" ? "The crew is still working on this report." : null}
           {status === "In Review" ? "Waiting for a reviewer to approve or return it. The crew can still edit." : null}
+          {status === "Info Needed" ? "Quality Management sent this chart back. The crew fixes what QM listed, then locks it again." : null}
           {status === "Locked" ? `Locked ${formatTimestamp24(report.lockedAt)} by ${report.lockedBy}. Only an admin can edit or unlock it (Lock button in the top bar).` : null}
         </span>
       </div>

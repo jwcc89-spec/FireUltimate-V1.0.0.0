@@ -1,0 +1,462 @@
+import {
+  Callout, Card, CardBody, CardHeader, Divider, Grid, H1, H2, H3,
+  Pill, Row, Stack, Table, Text, useHostTheme, useState,
+} from "cursor/canvas";
+
+interface Step {
+  n: string;
+  title: string;
+  status?: "Done" | "Next" | "Updated" | "New";
+  problem: string;
+  why: string;
+  fix: string;
+  who: string;
+  done: string;
+  files?: string;
+  checks?: string;
+  gate?: string;
+}
+
+interface StageDef { id: string; name: string; summary: string; steps: Step[] }
+
+const VERIFY = "cd /Users/jeremywichtner/CursorProjects/FireUltimate-worktree3 && npm run lint && npm run build && npm test";
+
+const stages: StageDef[] = [
+  {
+    id: "0", name: "Stage 0 — Finish the planning questions",
+    summary: "Record what is already decided. Close the open questions before any app code, schema, or sign-in change.",
+    steps: [
+      { n: "0.1", title: "Record the December 16 and 17 answers", status: "Done",
+        problem: "The first phone-app request mixed IaR-style response, maps, inspections, payroll times, and install questions.",
+        why: "The first version has a clear shape: Crescent, iPad and phone screens that differ, members mark themselves, apparatus sign-in stays on.",
+        fix: "This canvas. Later work copies IaR simplicity: tap a call, set a status, see the map and who is responding.",
+        who: "Operator answered; agent recorded.",
+        done: "Decisions tab holds the answers through December 17 evening.",
+        gate: "None." },
+      { n: "0.2", title: "Close remaining phone-app questions", status: "Updated",
+        problem: "A few admin, status, and tester questions are still open (see Still open).",
+        why: "Store enrollment can start now. Status and tester questions must close before Stage 2 and 3 code.",
+        fix: "Operator answers the Still open table. Agent records each answer on the Decisions tab and removes the row. Stage 1 runs in parallel.",
+        who: "Operator.",
+        done: "Every Still open row marked 'before Stage 2' or 'before Stage 3' is answered.",
+        gate: "None." },
+    ],
+  },
+  {
+    id: "1", name: "Stage 1 — Apple and Google store preapproval (start now)",
+    summary: "Fire Ultimate HQ owns the store accounts. Departments only download the app and sign in. Locked-phone alerts need a real store app, so enrollment and listing prep start before app code.",
+    steps: [
+      { n: "1.1", title: "Enroll Apple Developer Program as Fire Ultimate HQ", status: "Next",
+        problem: "There is no Apple Developer account yet, and locked-phone alerts need a store path.",
+        why: "Account review can take days. Starting now keeps store setup off the critical path of NEMSIS and later app code.",
+        fix: "1) Go to developer.apple.com/programs/enroll and choose Organization. 2) Have the legal entity name, D-U-N-S number, website (fireultimatehq.com), and a work email on that domain ready. 3) Pay the yearly fee. 4) Record the Account Holder and any Admin users on the Decisions tab. No app code in this step.",
+        who: "Operator (Fire Ultimate HQ).",
+        done: "Apple Developer membership is Active, and Fire Ultimate HQ owns the account.",
+        gate: "Operator account. Still open: legal entity name and D-U-N-S." },
+      { n: "1.2", title: "Create Google Play Console for Fire Ultimate HQ", status: "New",
+        problem: "Android members also need locked-phone alerts from a store install.",
+        why: "Google Play also needs an organization account and a one-time fee. Start it with Apple.",
+        fix: "1) Go to play.google.com/console and create an Organization developer account. 2) Use the same legal name and D-U-N-S as Apple. 3) Pay the one-time fee and finish identity verification. No app code.",
+        who: "Operator (Fire Ultimate HQ).",
+        done: "Play Console is open and owned by Fire Ultimate HQ.",
+        gate: "Operator account." },
+      { n: "1.3", title: "Store listing prep: name, privacy, icons, bundle ids", status: "New",
+        problem: "App Store and Play need listing text, privacy policy URLs, icons, and permanent app ids before upload.",
+        why: "First submissions stall when privacy or identity is missing. Bundle ids can never change after the first upload.",
+        fix: "Pick the public app name (for example Fire Ultimate), the iOS bundle id and Android application id (for example app.fireultimate.response; same string on both), and confirm Privacy Policy and Terms URLs on fireultimatehq.com. The privacy policy must say the app uses location (route from the device to the call) and push notifications (CAD alerts). Draft the short store description. Icons and screenshots can be placeholders until screens exist.",
+        who: "Operator decides names; agent drafts the checklist and privacy wording.",
+        done: "Bundle ids, privacy URLs, and listing copy are on the Decisions tab.",
+        gate: "Operator decision. Still open: app name and bundle ids." },
+      { n: "1.4", title: "Push notification keys (APNs and FCM)", status: "New",
+        problem: "A locked-phone alert needs Apple Push Notification service and Firebase Cloud Messaging.",
+        why: "Keys take setup time and must sit on the server, never in the client.",
+        fix: "After 1.1 and 1.2: 1) In Apple Developer > Keys, create an APNs auth key (.p8); record Key ID and Team ID. 2) In Firebase console, create project Fire Ultimate, add the Android app id, download google-services.json (this file is not secret) and create a service account for server sends. 3) Planned Render env names: APNS_KEY_P8, APNS_KEY_ID, APNS_TEAM_ID, FCM_SERVICE_ACCOUNT_JSON. Do not put secrets in payloadJson or the repo. Send code waits for Stage 5.2.",
+        who: "Operator creates keys; agent documents env names.",
+        done: "APNs and FCM keys exist for Fire Ultimate HQ and the env names are listed here.",
+        gate: "Operator account." },
+      { n: "1.5", title: "TestFlight and internal Play testing path", status: "New",
+        problem: "The first outside testers need a review path before a public listing.",
+        why: "Internal TestFlight and internal Play testing let Crescent try the app before public release.",
+        fix: "Record the path: upload a build from Xcode or the Capacitor build, invite internal testers in App Store Connect (up to 100, no review), then external TestFlight if needed (short review). Android: Play Console > Internal testing track, add tester emails. No build until Stage 2.0 exists.",
+        who: "Agent documents; operator invites testers later.",
+        done: "The Decisions tab lists the first Crescent internal testers.",
+        gate: "Still open: first testers." },
+      { n: "1.6", title: "Apple Critical Alerts entitlement and Android alarm channel", status: "New",
+        problem: "A normal push is silent when the ring switch is off or Do Not Disturb is on. The operator wants CAD alerts to be able to override both, as a member setting, like IaR.",
+        why: "Critical Alerts need a separate Apple approval that can take weeks. Asking early keeps it off the critical path.",
+        fix: "1) After 1.1 is Active, submit Apple's Critical Alerts entitlement request (developer.apple.com/contact/request/notifications-critical-alerts-entitlement). Justification: fire and EMS members are paged to emergency calls; members opt in per device. 2) Android: plan a high-importance notification channel named CAD Alerts with alarm sound and Do Not Disturb override permission, requested from the member in app. 3) The override is off until the member turns it on in app settings (Stage 5.2).",
+        who: "Operator submits the Apple request; agent drafts the justification text.",
+        done: "Apple grants the Critical Alerts entitlement (or the denial is recorded), and the Android channel plan is on the Decisions tab.",
+        gate: "Operator account. Depends on 1.1." },
+    ],
+  },
+  {
+    id: "2", name: "Stage 2 — App shell and sign-in for people and apparatus",
+    summary: "Capacitor wraps the existing React site. One app for every department. A department field sits above username. People use the website login. An apparatus can sign in and stay signed in.",
+    steps: [
+      { n: "2.0", title: "Capacitor shell for iOS and Android", status: "New",
+        problem: "The repo has no Capacitor, React Native, Expo, PWA manifest, or service worker. The site is React 19 + Vite 7.",
+        why: "Capacitor (decided 2026-12-17 evening) reuses the existing React screens inside a native app that can receive push alerts.",
+        fix: "1) Add @capacitor/core, @capacitor/cli, @capacitor/ios, @capacitor/android, and @capacitor/push-notifications as dependencies. 2) npx cap init with the Stage 1.3 app name and bundle id; webDir is the Vite build output (dist). 3) npx cap add ios and npx cap add android; commit the ios/ and android/ folders. 4) The app builds its API base URL from the department slug the member types: https://<slug>.fireultimate.app (production) or https://<slug>.staging.fireultimate.app (staging). This keeps tenant lookup host-based in server/neris-proxy.mjs (around L1957–2006), so no tenant-resolution change is needed. 5) A hidden tester switch (for example long-press the logo on sign-in) picks staging or production; default production. 6) Add the CORS and cookie settings the native origin needs (capacitor://localhost and https://localhost) on the server, scoped to these origins only. 7) No screen changes yet.",
+        who: "Agent builds; operator installs on one iPhone through TestFlight internal testing.",
+        done: "A TestFlight build opens, the tester switch reaches cifpdil staging, and the existing web sign-in page loads inside the app.",
+        files: "package.json, new capacitor.config.ts, new ios/ and android/ folders, vite.config.ts (base path if needed), server/neris-proxy.mjs (CORS origins).",
+        checks: `${VERIFY}. Then npx cap sync. Operator steps: 1) Install the TestFlight build. 2) Long-press the logo, choose staging. 3) See the cifpdil sign-in page.`,
+        gate: "Architecture approved 2026-12-17 (Capacitor). Needs Stage 1.1 and 1.3. CORS change is server config, not auth; confirm with operator before merge." },
+      { n: "2.1", title: "Department field, person login, stay signed in", status: "New",
+        problem: "The website picks the department from the address (cifpdil.staging.fireultimate.app). The app needs a Department box above Username. Sessions expire after 60 minutes idle (SESSION_IDLE_MS in server/auth/sessions.mjs).",
+        why: "Members install one app, type the slug, then their usual username and password, and stay signed in.",
+        fix: "1) Department field above Username on the app sign-in only; the website keeps the subdomain. 2) The slug sets the API host (Stage 2.0), so the server still resolves the tenant from the host and POST /api/auth/login (server/neris-proxy.mjs around L6428) is unchanged for tenant binding. 3) A wrong slug fails sign-in even if the credentials are valid elsewhere. 4) Add a mobile session type that is exempt from SESSION_IDLE_MS, can be revoked by an admin, and records it came from the app (Analytics 2.1 needs this). 5) Store the session token in the device secure storage, not localStorage.",
+        who: "Operator approves the auth change; agent builds; click-check on cifpdil staging.",
+        done: "A Crescent member opens the app, types cifpdil, signs in, stays signed in after an hour idle, and cannot see another department.",
+        files: "server/auth/sessions.mjs, server/neris-proxy.mjs (login), prisma/schema.prisma (Session source column, after approval), src/App.tsx (sign-in form, app-only field).",
+        checks: `${VERIFY}. Targeted API check: login on cifpdil host with a cifpdil user succeeds; same user against another tenant host fails. Operator: install build, sign in as cifpdil, wait 61+ minutes, still signed in.`,
+        gate: "Auth approval. Schema approval if Session needs a source or type column." },
+      { n: "2.2", title: "Apparatus sign-in, one device, no auto logout", status: "New",
+        problem: "A cab iPad must act as the apparatus. Today only a person signs in.",
+        why: "When a call comes in, the logged-in apparatus needs status buttons at the top. Two iPads must not both be Engine 1.",
+        fix: "1) Admin screen creates a one-time pairing code per apparatus (apparatus names come from DepartmentDetails.payloadJson). 2) The iPad enters the code; the server creates an apparatus session. 3) Only one live apparatus session per unit: a new pairing revokes the old one, enforced on the server. 4) Apparatus sessions do not auto-logout. 5) Admins can revoke. 6) Store only a hash of the pairing code; it expires after first use or 15 minutes.",
+        who: "Operator approves auth and schema; agent builds.",
+        done: "Engine 1 stays signed in on one iPad. A second Engine 1 pairing signs out the first. Revoke works.",
+        files: "server/auth/sessions.mjs, server/auth/permissions.mjs, prisma/schema.prisma (apparatus device table, after approval), new admin page under src/pages/.",
+        checks: `${VERIFY}. Operator on cifpdil staging: 1) Admin creates a pairing code for Engine 1. 2) Pair iPad A. 3) Pair iPad B with a new code. 4) iPad A is signed out.`,
+        gate: "Auth approval and schema approval." },
+    ],
+  },
+  {
+    id: "3", name: "Stage 3 — First response screens",
+    summary: "Live apparatus data first. iPad home looks like the station board. Phone home is CAD dispatches with swipe panes. Members mark themselves. Units use status buttons.",
+    steps: [
+      { n: "3.0", title: "Show real apparatus on Apparatus Responding", status: "New",
+        problem: "The incident page's Apparatus Responding list reads sample data (getIncidentCallDetail in src/appData.ts around L1300) or an empty list (src/App.tsx around L4937 and L5419). The stored Incident.apparatusJson is not shown.",
+        why: "Status buttons and the responding lists in 3.1 and 3.3 need real unit rows.",
+        fix: "Map Incident.apparatusJson (returned by incidentRowToApi in server/neris-proxy.mjs around L4496) into the incident detail's apparatus list. Keep sample data only for the demo tenant if it already relies on it. No schema.",
+        who: "Agent; operator click-check.",
+        done: "A CAD incident on cifpdil staging shows its real units under Apparatus Responding.",
+        files: "src/App.tsx, src/appData.ts, server/neris-proxy.mjs (read only unless the API lacks the field).",
+        checks: `${VERIFY}. Operator: open a recent CAD incident on https://cifpdil.staging.fireultimate.app; units match the CAD email.`,
+        gate: "None." },
+      { n: "3.1", title: "iPad home like the display board; phone home is CAD with swipes", status: "New",
+        problem: "The station board is a TV page. A phone screen is too small to copy that full board.",
+        why: "Crews on an iPad want the familiar board. A phone wants CAD first, then audio, apparatus, and personnel.",
+        fix: "On iPad width, the home screen reuses the display-board layout (src/pages/displays/DisplayBoardPage.tsx). On phone width, the first screen is CAD dispatches. Swipe left: audio dispatches, then apparatus responding, then personnel responding. The audio pane shows a 'Dispatch audio coming later' note until the dispatch audio plan Stage 2.1 exists. Mutual aid on duty and responding waits for Shared foundations Stage 3.",
+        who: "Agent; operator click-check on iPad and phone.",
+        done: "An iPad shows the board-like home. A phone opens on CAD and can swipe to audio (placeholder note), apparatus, and personnel.",
+        files: "src/pages/displays/DisplayBoardPage.tsx (reuse), new src/pages/mobile/ folder for phone panes, src/App.tsx (route).",
+        checks: `${VERIFY}. Operator: open the app on an iPad and a phone signed in to cifpdil staging; check each pane.`,
+        gate: "Depends on 2.1 and 3.0." },
+      { n: "3.2", title: "iPad call screen like the takeover; phone call screen is a route map", status: "New",
+        problem: "The display-board takeover is view-only. The incident detail page is a desktop editor.",
+        why: "Tapping a call must open the call: details, map, markers, and who is responding.",
+        fix: "iPad tap opens a takeover-style screen that routes from the device location. Phone tap opens that call's map with a route from the member's location and hydrant and map-marker overlays, reusing src/pages/displays/CallMap.tsx Directions. Default overlay radius 1,500 feet; each user can change it in app settings (stored per user). Uses @capacitor/geolocation; ask location permission only when the call screen opens. Marker editing waits.",
+        who: "Agent; operator click-check.",
+        done: "Tapping a call on iPad shows takeover details and a route. Tapping on a phone shows the route and markers within the chosen radius.",
+        files: "src/pages/displays/CallMap.tsx, src/pages/displays/DisplayBoardPage.tsx (takeover around L365), new mobile call screen.",
+        checks: `${VERIFY}. Operator on device: open a cifpdil call; route starts at your location; change radius in settings; markers update.`,
+        gate: "Depends on 3.1." },
+      { n: "3.3", title: "Unit status buttons and person status dropdown", status: "New",
+        problem: "Members cannot mark themselves. Units have no response buttons.",
+        why: "IaR-style response is the first useful action: see the call, then say where you are going.",
+        fix: "A logged-in apparatus sees status buttons: In Quarters, Dispatched, En Route, On Scene, Staging, Command, En Route to Hospital, At Hospital, Available. Command is apparatus-only. In Quarters is tracking; leaving the station sets Available. Available or In Quarters clears that apparatus from the call and stamps clear time. When the last apparatus goes Available, the call is cleared. A person opens the call and picks To Scene, To Station, or Unavailable. People and apparatus stay separate. Every status change is a history row (time, who, device), tenant-scoped. Answer the Still open rows on Dispatched and person-status reset before building.",
+        who: "Agent; operator click-check.",
+        done: "A member sets a personal status. A logged-in apparatus taps a status. Clear follows Available or In Quarters. The last Available clears the call.",
+        files: "prisma/schema.prisma (status history table, after approval), server route for status writes, mobile call screen, Incident.apparatusJson writer.",
+        checks: `${VERIFY}. Add node --test for the clear rules (last Available clears the call; In Quarters stamps clear). Operator: two devices on cifpdil staging, one apparatus and one member, walk a call from Dispatched to Available.`,
+        gate: "Schema approval for status history. Still open questions on Dispatched and person reset." },
+    ],
+  },
+  {
+    id: "4", name: "Stage 4 — Times, edits, and Sync",
+    summary: "Status stamps times. Those times fill the Incident, NERIS, and EMS unless a person already edited the file. Then Sync lets the crew accept or deny the whole list.",
+    steps: [
+      { n: "4.1", title: "Stamp times, allow later edits, fill reports", status: "New",
+        problem: "En route, on scene, and clear times live on the incident and on reports. Phone status does not write them.",
+        why: "Response times should land on the Incident, NERIS, and EMS without a second typing pass.",
+        fix: "1) A status stamp writes the time on the Incident (master record). 2) To know whether a person already saved NERIS or EMS, check for any NerisReportChange or EmsReportChange row from a person for that incident; use those existing tables before proposing a new column. 3) No person save: write the time into NerisDraft.payload (the same unit fields applyCadTimes in server/neris-proxy.mjs around L3320 fills: dispatchTime, enrouteTime, onSceneTime, clearTime) and EmsReport.payload eTimes. 4) Person save exists: show a Sync banner at the top with the proposed list; Accept or Deny applies the whole list; any user may tap. 5) Anyone in the department may edit a stamped time later. 6) 24-hour times.",
+        who: "Agent; operator click-check.",
+        done: "A stamp fills untouched reports. An edited report shows Sync, and Accept or Deny applies to the whole list.",
+        files: "server/neris-proxy.mjs (applyCadTimes pattern), src/pages/NerisReportFormPage.tsx, src/pages/ems/EmsSummaries.tsx, NerisReportChange and EmsReportChange (read).",
+        checks: `${VERIFY}. Add node --test for 'person save blocks auto-fill'. Operator on cifpdil staging: 1) New call, tap En Route, NERIS shows the time. 2) Save NERIS by hand, tap On Scene, Sync banner appears, Accept fills it.`,
+        gate: "Schema only if the change tables cannot tell a person save apart; approve first." },
+    ],
+  },
+  {
+    id: "5", name: "Stage 5 — Later phone work",
+    summary: "After the response screen works: inspections and Logistics tracking, schedule, map-marker edits, CAD alerts, map sharing, and store release.",
+    steps: [
+      { n: "5.1", title: "Inspections, Logistics tracking, schedule, marker edits", status: "New",
+        problem: "The full app later covers inspections, tracking, schedule, marker edits, and messaging.",
+        why: "Those screens are useful only after members can already take a call on the phone.",
+        fix: "After Stage 3 works: phone-width apparatus inspections and Logistics tracking (Logistics plan Stages 2, 3, 6.2). View the schedule. Edit and add map markers for people with maps.manage. Messaging waits for Groups Stage 10.",
+        who: "Agent after Stages 2–4; operator click-check.",
+        done: "A phone can open an inspection, a Logistics check, the schedule, and marker edits without breaking the response screens.",
+        gate: "Depends on the Logistics stages it shows." },
+      { n: "5.2", title: "CAD alerts by department rule, silent override toggle, store release", status: "New",
+        problem: "Alert rules differ by department. Locked-phone alerts need the store app and Stage 1.4 keys.",
+        why: "Crescent wants every CAD call to alert every member unless they turn alerts off. Kankakee wants each member to pick district and call type.",
+        fix: "1) Register each device's push token on sign-in (tenant-scoped, per user). 2) Hook into notifyIncidentCreated (server/notifications/moduleAlerts.mjs around L85) to send APNs and FCM pushes. 3) Department setting chooses the alert model. Crescent: all CAD calls to all members, with a personal off switch. Kankakee: each member filters by district and call type. 4) App setting 'Override silent and Do Not Disturb' per member, default off; uses the Critical Alerts entitlement (1.6) on iOS and the CAD Alerts alarm channel on Android. 5) The alert sounds while locked and does not open the app. 6) Release through App Store and Google Play.",
+        who: "Agent; operator click-check on both tenants.",
+        done: "Crescent members get every CAD alert unless they turn alerts off. A Kankakee member can limit by district and call type. With the override on, an alert sounds on a silenced phone.",
+        files: "server/notifications/moduleAlerts.mjs, server/notifications/events.mjs, new server/notifications/pushProvider.mjs, prisma/schema.prisma (device token table, after approval), app settings screen.",
+        checks: `${VERIFY}. Operator: phone on silent with override on; send a test CAD email to cifpdil staging; alert sounds while locked.`,
+        gate: "Schema approval for device tokens. Depends on 1.4 and 1.6." },
+      { n: "5.3", title: "Mutual-aid and public map sharing", status: "New",
+        problem: "The map sharing rules are decided but nothing builds them.",
+        why: "Neighbouring departments responding mutual aid need hydrants and pre-plans.",
+        fix: "Each marker, hydrant, and pre-plan gets a sharing level: private (default), mutual-aid only, or public (every Fire Ultimate department). View only for other departments. The creating town keeps ownership. Mutual-aid visibility uses canShareWith from Shared foundations Stage 3.",
+        who: "Agent; operator click-check on two tenants.",
+        done: "A cifpdil marker set to mutual-aid shows on a linked partner's map, not on an unlinked department's map. Public shows on all.",
+        files: "Map marker and hydrant models in prisma/schema.prisma (sharing column, after approval), src/pages/displays/CallMap.tsx, hydrant admin page.",
+        checks: `${VERIFY}. Add node --test that an unlinked tenant cannot read mutual-aid markers.`,
+        gate: "Schema approval. Depends on Shared foundations Stage 3." },
+    ],
+  },
+];
+
+const decided = [
+  ["2026-12-16", "Branch", "Planning and later work for this pass stay on features/worktree-3."],
+  ["2026-12-16", "First department", "Crescent-Iroquois (cifpdil)."],
+  ["2026-12-16", "Order", "NEMSIS first, then the phone app, then Logistics, payroll, Analytics, then dispatch audio."],
+  ["2026-12-16", "IaR model", "Copy the simple IaR-style flow members already know: see the call, mark a status, see the map and who is responding."],
+  ["2026-12-16", "Mark in", "Version 1 lets members mark themselves. Viewing the list without marking is not enough."],
+  ["2026-12-16", "Statuses", "Apparatus uses status buttons. A person opens the call and picks a status from a dropdown. When a call comes in and the apparatus is logged in, the apparatus status buttons sit at the top."],
+  ["2026-12-16", "One apparatus login", "Only one live login per apparatus. Apparatus logins do not auto-logout, similar to the display board."],
+  ["2026-12-16", "Edit times", "Times can be edited after the stamp. Anyone in the department may edit, by default."],
+  ["2026-12-16", "Fill reports", "A stamp fills the Incident, NERIS, and EMS unless a person already edited that NERIS or EMS file. Then Sync shows the proposed values."],
+  ["2026-12-16", "Home screens (replaced)", "Replaced 2026-12-17: phone home is CAD dispatches with swipe panes. iPad home still looks like the display board."],
+  ["2026-12-16", "Open a call", "iPad opens a takeover-style screen. Phone opens that call's map, with the route from the user's current location and the map markers."],
+  ["2026-12-16", "Marker edits", "Add or edit map markers on the phone only after the response screen works."],
+  ["2026-12-16", "Later tracking", "Later phone work includes inspections and Logistics tracking: narcotics, PPE, supplies, and the rest."],
+  ["2026-12-16", "Messaging", "Phone messaging can wait."],
+  ["2026-12-16", "Connection", "Version 1 uses a live connection. Offline is later."],
+  ["2026-12-16", "Devices", "iPhone and Android. Department phones and personal phones."],
+  ["2026-12-16", "Sign-in", "Same username and password as the website, plus a separate apparatus sign-in."],
+  ["2026-12-16", "One app", "One app for every department. A department field sits above username, for example cifpdil."],
+  ["2026-12-16", "Install (replaced)", "Replaced 2026-12-17: a store app is the install path because locked-phone alerts need it."],
+  ["2026-12-16 evening", "CAD alert", "Send an alert while the phone is locked. Do not open the app. The member opens the app to mark a status."],
+  ["2026-12-16 evening", "Apparatus statuses", "In Quarters, Dispatched, En Route, On Scene, Staging, Command, En Route to Hospital, At Hospital, Available."],
+  ["2026-12-16 evening", "Person statuses", "To Scene, To Station, Unavailable."],
+  ["2026-12-16 evening", "Apparatus pairing", "One shared iPad per unit for now. One-time pairing code. A second iPad pairing signs out the old one. Admins create or revoke."],
+  ["2026-12-16 evening", "Person session", "A member can always stay signed in on the app."],
+  ["2026-12-16 evening", "Call screen", "Call type, call details, address, units, and a map with hydrant and map-marker overlays."],
+  ["2026-12-16 evening", "Map radius", "Default 1,500 feet. Each user can change that in app settings."],
+  ["2026-12-16 evening", "Takeover route", "The iPad takeover map automatically routes from the device's current location."],
+  ["2026-12-16 evening", "Master times", "The Incident is the master record for button-stamped times. Any person save on NERIS or EMS blocks auto-fill of that report. An Incident edit does not block the stamp."],
+  ["2026-12-16 evening", "Sync", "Sync accepts or denies the whole proposed list at once. Any user may tap Sync."],
+  ["2026-12-16 evening", "Mutual aid calls", "Version 1 stays inside one department's calls."],
+  ["2026-12-16 evening", "People and units", "A person status and an apparatus status both stay visible. Volunteer members may never reach the station or a seat."],
+  ["2026-12-16 evening", "App department field", "App only. The website keeps the subdomain. A wrong slug fails sign-in even with valid credentials for another department."],
+  ["2026-12-16 evening", "Status path", "A member opens the app, then marks the status."],
+  ["2026-12-17", "Clear", "When the unit is clear, it is no longer attached to the call, and that apparatus clear time updates."],
+  ["2026-12-17", "Store app", "A store app is fine if it can be published. The operator has not published to the Apple store before."],
+  ["2026-12-17", "Map sharing", "View only. Admins pick the mutual-aid departments. Sharing shows a whole layer. The other town does not have to accept. Each marker, hydrant, or pre-plan can be private, mutual-aid only, or public. The creating town keeps ownership."],
+  ["2026-12-17", "Command", "Command is an apparatus status only."],
+  ["2026-12-17", "In Quarters", "In Quarters is a tracking status. A full-time apparatus that leaves the station sets Available."],
+  ["2026-12-17", "Phone home", "Phone main screen shows CAD dispatches. Swipe left: audio dispatches, then apparatus responding, then personnel responding. Mutual aid on duty and responding is wanted later."],
+  ["2026-12-17 afternoon", "Stage 1", "Apple and Google store preapproval is Stage 1 and can start now. Fire Ultimate HQ owns the developer accounts. Departments only download and sign in."],
+  ["2026-12-17 afternoon", "CAD alerts", "Per department. Crescent: every CAD call alerts all members unless they turn alerts off. Kankakee: each member picks district and call type filters."],
+  ["2026-12-17 afternoon", "Public map", "Public means every Fire Ultimate department can see the shared layer."],
+  ["2026-12-17 afternoon", "Clear rule", "Available or In Quarters clears that apparatus from the call and stamps clear time. If the unit forgets Available, In Quarters still stamps clear. When the last apparatus goes Available, the call is cleared."],
+  ["2026-12-17 evening", "App technology", "Capacitor wraps the existing React + Vite site for iOS and Android (Stage 2.0)."],
+  ["2026-12-17 evening", "Silent override", "CAD alerts can override silent and Do Not Disturb. Each member turns it on or off in app settings, like IaR. Request Apple Critical Alerts in Stage 1.6; Android uses an alarm-style channel."],
+  ["2026-12-17 evening", "Shared pieces", "Mutual-aid links, file storage, and the superadmin console live on the Shared foundations canvas. Map sharing (5.3) depends on its Stage 3."],
+];
+
+const stillOpen = [
+  ["Store legal entity (before 1.1)", "Exact legal name and D-U-N-S number for Fire Ultimate HQ."],
+  ["App name and bundle ids (before 1.3)", "Confirm public app name, iOS bundle id, and Android application id."],
+  ["First TestFlight testers (before 2.0)", "Which Crescent people should be the first internal testers?"],
+  ["Dispatched status (before 3.3)", "Is Dispatched set automatically when the CAD email lists the unit, or only by the button?"],
+  ["Person status reset (before 3.3)", "When does a member's To Scene / To Station clear: when the call clears, after a set time, or by hand?"],
+  ["Times to Payroll (before 3.3)", "Which statuses count toward call pay: person To Scene/To Station until call clear, or apparatus times only?"],
+  ["Mutual aid responders", "How partner on-duty and responding units show in the app. Tracked on Shared foundations Stage 3; check IaR."],
+];
+
+function Line({ label, value }: { label: string; value?: string }) {
+  if (!value) return null;
+  return <Text size="small" tone="secondary"><Text as="span" weight="semibold">{label}: </Text>{value}</Text>;
+}
+
+function StepCard({ s }: { s: Step }) {
+  return (
+    <Card collapsible defaultOpen={s.status === "Next" || s.status === "Updated" || s.status === "New"}>
+      <CardHeader trailing={<Pill size="sm" active={s.status === "Next"}>{s.status ? `Step ${s.n} · ${s.status}` : `Step ${s.n}`}</Pill>}>{s.title}</CardHeader>
+      <CardBody>
+        <Stack gap={8}>
+          <Text size="small"><Text as="span" weight="semibold">What is wrong: </Text>{s.problem}</Text>
+          <Text size="small"><Text as="span" weight="semibold">Why it matters: </Text>{s.why}</Text>
+          <Text size="small"><Text as="span" weight="semibold">The fix: </Text>{s.fix}</Text>
+          <Divider />
+          <Line label="Files to touch" value={s.files} />
+          <Line label="Checks" value={s.checks} />
+          <Line label="Gate" value={s.gate} />
+          <Row gap={16} wrap>
+            <Text size="small" tone="secondary"><Text as="span" weight="semibold">Who: </Text>{s.who}</Text>
+            <Text size="small" tone="secondary"><Text as="span" weight="semibold">Done when: </Text>{s.done}</Text>
+          </Row>
+        </Stack>
+      </CardBody>
+    </Card>
+  );
+}
+
+function StartHere() {
+  return (
+    <Stack gap={14}>
+      <Callout tone="info" title="Next: Stage 1.1 Apple Developer enrollment">
+        Fire Ultimate HQ enrolls in the Apple Developer Program now, then Google Play (1.2) and the Critical Alerts request (1.6). NEMSIS stays first for product code. Remaining questions can finish in parallel.
+      </Callout>
+      <Callout tone="warning" title="Hard rules">
+        Click tests only on cifpdil staging. Tenant isolation. 24-hour time. No secrets in payloadJson or the repo. Demo tenant stays. No schema, migration, or auth without approval. The department field, mobile session, and apparatus sign-in are auth changes.
+      </Callout>
+      <H2>What version 1 must do</H2>
+      <Text>Members open one app, type the department, sign in, see calls, mark a status, and open the map. An iPad in the apparatus stays signed in as that unit and shows status buttons when a call arrives. Times flow into the Incident, NERIS, and EMS, with Sync when a person already edited the report.</Text>
+      <Grid columns={2} gap={14}>
+        <Card>
+          <CardHeader>Already in the app</CardHeader>
+          <CardBody>
+            <Stack gap={6}>
+              <Text size="small">The station display board shows recent calls and a takeover with call details and a map.</Text>
+              <Text size="small">The incident page has a Live Map with nearby hydrants and markers.</Text>
+              <Text size="small">CallMap can draw Directions from a station or from this device's location.</Text>
+              <Text size="small">A new CAD call already sends an in-app alert (notifyIncidentCreated).</Text>
+              <Text size="small">Incident.apparatusJson stores CAD units.</Text>
+            </Stack>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader>Not in the app yet</CardHeader>
+          <CardBody>
+            <Stack gap={6}>
+              <Text size="small">No Capacitor or native app project.</Text>
+              <Text size="small">No department box on sign-in; sessions end after 60 minutes idle.</Text>
+              <Text size="small">Apparatus Responding shows sample data, not apparatusJson.</Text>
+              <Text size="small">No apparatus login, status buttons, or push to phones.</Text>
+            </Stack>
+          </CardBody>
+        </Card>
+      </Grid>
+      <H2>Build order</H2>
+      <Table
+        headers={["Stage", "Purpose", "Schema or auth?"]}
+        rows={[
+          ["0 — Questions", "Record answers; remaining questions finish while Stage 1 runs", "None."],
+          ["1 — Store preapproval", "Apple, Google, listing, push keys, TestFlight path, Critical Alerts", "No app code. Operator accounts."],
+          ["2 — Shell and sign-in", "Capacitor shell, department field, mobile session, apparatus login", "Auth approval. Schema for session source and apparatus devices."],
+          ["3 — Response screens", "Live apparatus list, iPad board, phone swipes, route map, statuses", "Schema approval for status history."],
+          ["4 — Times and Sync", "Stamp times, fill reports or Sync", "Approve first if a new column is required."],
+          ["5 — Later phone work", "Logistics screens, alerts and silent override, map sharing, release", "Schema for device tokens and sharing level."],
+        ]}
+      />
+      <H3>How the pieces connect</H3>
+      <Table
+        headers={["From", "To", "Rule"]}
+        rows={[
+          ["Department slug", "API host", "App calls https://<slug>.fireultimate.app; server resolves tenant from host."],
+          ["Person status", "Call screen", "Dropdown on the call. Other members see that person responding."],
+          ["Apparatus status buttons", "Call screen and unit times", "Only the one logged-in apparatus for that unit can tap them."],
+          ["Available or In Quarters", "Clear time", "Clears that apparatus. Last Available clears the call."],
+          ["Status stamp", "Incident, NERIS, EMS", "Fill all three unless a person already saved that report. Then Sync."],
+          ["Mutual-aid links", "Map sharing", "Shared foundations Stage 3 decides who can see mutual-aid items."],
+        ]}
+        striped
+      />
+    </Stack>
+  );
+}
+
+function DecisionsTab() {
+  return (
+    <Stack gap={14}>
+      <H2>Decided</H2>
+      <Table headers={["Date", "Topic", "Decision"]} rows={decided} striped />
+      <H2>Still open — Stage 1 store enrollment can start anyway</H2>
+      <Table headers={["Topic", "Question"]} rows={stillOpen} striped />
+    </Stack>
+  );
+}
+
+function Safety() {
+  return (
+    <Stack gap={12}>
+      <H2>Data-safety rules for every phone-app change</H2>
+      <Table
+        headers={["Rule", "What it means"]}
+        rows={[
+          ["Tenant isolation", "The slug picks the host; the host picks the tenant. Every read and write still uses that tenantId."],
+          ["Auth approval", "Department field, mobile session, and apparatus login change sign-in. Build only after approval."],
+          ["One apparatus session", "Only one live login per apparatus. The server enforces that, not just the screen."],
+          ["Apparatus stays signed in", "An apparatus login does not follow the 60-minute person idle limit. Admins can revoke it."],
+          ["Push keys", "APNs and FCM keys live in Render env only. Never in payloadJson, the repo, or the app bundle."],
+          ["Session token on device", "Stored in secure device storage, not localStorage."],
+          ["Report edits win", "A person-saved NERIS or EMS time is not overwritten. Sync shows the proposed change first."],
+          ["Times", "Every stamped and edited time is 24-hour."],
+          ["Live connection", "Version 1 does not store calls for offline use."],
+          ["Staging", "Operator click tests on https://cifpdil.staging.fireultimate.app, using the app's staging switch."],
+          ["No schema without OK", "Status history, apparatus devices, device tokens, and sharing levels wait for approval. Neon backup branch before each migration."],
+        ]}
+        striped
+      />
+    </Stack>
+  );
+}
+
+function Parked() {
+  return (
+    <Stack gap={14}>
+      <H2>Parked for later</H2>
+      <Table
+        headers={["Item", "Why it waits"]}
+        rows={[
+          ["Offline maps and calls", "Version 1 needs a live connection."],
+          ["Phone messaging", "Groups Stage 10 group chat is still unbuilt, and messaging can wait."],
+          ["Mutual aid on duty and responding", "Needs Shared foundations Stage 3 and the IaR check."],
+          ["Edit map markers on the phone", "After the response screen works (5.1)."],
+          ["Phone schedule layout", "Parked in schedule-mobile-plan until the operator asks to fold it into Stage 5."],
+          ["Add to Home Screen", "Store app is the install path. Home Screen can be a secondary option later."],
+        ]}
+        striped
+      />
+    </Stack>
+  );
+}
+
+export default function Plan() {
+  const theme = useHostTheme();
+  const tabs = ["Start here", "Stage 0", "Stage 1 — Store", "Stage 2 — Sign-in", "Stage 3 — Response", "Stage 4 — Times", "Stage 5 — Later", "Decisions", "Data safety", "Parked & future"] as const;
+  type T = typeof tabs[number];
+  const [tab, setTab] = useState<T>("Start here");
+  const stageFor: Record<string, string> = {
+    "Stage 0": "0",
+    "Stage 1 — Store": "1",
+    "Stage 2 — Sign-in": "2",
+    "Stage 3 — Response": "3",
+    "Stage 4 — Times": "4",
+    "Stage 5 — Later": "5",
+  };
+  const st = stages.find((s) => s.id === stageFor[tab]);
+  return (
+    <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
+      <Stack gap={6}>
+        <Text size="small" tone="tertiary">Updated December 17, 2026 evening (Chicago) · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
+        <H1>Fire Ultimate — phone response app plan</H1>
+      </Stack>
+      <Callout tone="success" title="Stage 1 is store preapproval">
+        Apple and Google accounts start now under Fire Ultimate HQ, plus the Critical Alerts request. NEMSIS remains first for product code. No response-app code in Stage 1.
+      </Callout>
+      <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
+      <Divider />
+      {tab === "Start here" && <StartHere />}
+      {st && (
+        <Stack gap={10}>
+          <H2>{st.name}</H2>
+          <Text tone="secondary">{st.summary}</Text>
+          {st.steps.map((s) => <StepCard key={s.n} s={s} />)}
+        </Stack>
+      )}
+      {tab === "Decisions" && <DecisionsTab />}
+      {tab === "Data safety" && <Safety />}
+      {tab === "Parked & future" && <Parked />}
+    </Stack>
+  );
+}
