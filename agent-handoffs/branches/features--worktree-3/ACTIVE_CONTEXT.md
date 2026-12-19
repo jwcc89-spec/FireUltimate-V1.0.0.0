@@ -2,29 +2,35 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-18. Stage 5 click-check follow-up: Labor tab matches Costs and Parts. Repair Made stays Draft until the record has a cost, a part and an attachment.
+Updated: 2026-12-18 (Chicago). Stage 5 click-check passed. Waiting for go.
 
 ---
 
 ## Current branch
 - `features/worktree-3`. Fetch at session start. Merge latest `staging/staging-checks` in before code.
 - After lint/build/test: pull this branch, commit + push, then pull `staging/staging-checks` and merge this branch in. Never force-push.
+- Do not open a pull request from this branch into `main`. Staging stays the test branch. A `main` merge is a named production release.
 
-## Staging tip
-- **Migration `20261218030000_add_apparatus_inventory` still needs applying on staging** before compartment inventory saves.
-- `npm test`: `sessions.test.mjs` and `fireRecovery.test.mjs` need local Postgres and fail without it.
+## Tips
+- Feature and staging: session-end handoff after Stage 5 click-check. Confirm with `git log -1 --oneline`.
+- `main` and production already include PR 77 (merged 2026-12-18). Do not merge `main` again unless asked.
+- Production Neon: confirm `20261216180000_add_maintenance_assigned_user_id` and `20261218030000_add_apparatus_inventory` before treating maintenance screens as safe. Apply only after backup and written OK.
 
-## Active plans / Next
-- **Operator Next:** click-check the Labor tab and Repair Made draft rule on `https://cifpdil.staging.fireultimate.app`.
-- **Agent Next:** fix anything that click-check finds. Then ask: back to Logistics Stage 1.1 or more Maintenance.
-- Logistics Stage 1.1 is paused. Logistics Stage 3 must keep the inspection result control and work-order dialog.
+## Active plan / Next
+- Plan: `docs/plans/canvases/backlog-integration-plan.canvas.tsx`. Stage 5 click-check passed.
+- **Next:** wait for go. Then either Logistics Stage 1.1 or more Maintenance.
+- Logistics Stage 3 must keep the inspection result control and work-order dialog.
+
+## Do not re-do
+- Stage 5 Labor tab, Repair Made Draft rule, and the passed click-check.
 
 ## Hard rules
-- Operator click tests only on staging.
+- Operator click tests only on staging (`https://cifpdil.staging.fireultimate.app`).
 - No Prisma schema / migration / auth without explicit approval.
 - Tenant isolation; 24-hour time; no secrets in `payloadJson`; demo tenant stays.
 - End responses with **Agent used for this response:** and the model actually used.
 
 ## Open decisions
+- Production database after PR 77 is unconfirmed.
 - Repair Made completion currently requires a cost, a part and an attachment. Say so if a repair with no part should still be allowed to complete.
 - Pay types stay On Shift / Overtime / Comp Time.

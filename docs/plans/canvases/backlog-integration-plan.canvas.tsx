@@ -371,7 +371,7 @@ const stages: StageDef[] = [
     id: "5",
     name: "Stage 5 - Apparatus inspections, inventory, and work-order lifecycle",
     summary:
-      "Built Dec 17, 2026 on features/worktree-3. The Maintenance module already existed (records, PM, parts, inspections); Stage 5 filled the gaps below. Waiting on: staging migration + operator click-check.",
+      "Built Dec 17, 2026 on features/worktree-3. The Maintenance module already existed (records, PM, parts, inspections); Stage 5 filled the gaps below. Operator click-check passed Dec 18, 2026 (Chicago).",
     steps: [
       {
         n: "5.1",
@@ -383,7 +383,7 @@ const stages: StageDef[] = [
           "Crews need each unit's compartments, subheaders and items on its inspection, and a fix made on the spot must be documented.",
         fix:
           "New ApparatusInventory table (migration 20261218030000, additive). Apparatus > Equipment List > Compartment Inventory tab: compartments > subheaders > items with quantity, reorder, copy from another unit (maintenance.manage to save). Each item joins that unit's inspection under its subheader. Every row is now an OK check box plus a Repair Needed / Repair Made / N/A dropdown. Repair Made opens a work order the crew must fill in (problem, repair, performed by, labor hours) before the inspection can be submitted. Costs, parts and an attachment can be added there and are not required to submit the inspection. Without all three, the record is saved as Draft. With all three, it is Completed. A Draft Repair Made record cannot be completed until those three are on it.",
-        who: "Agent (done). Operator: apply migration on staging, then click-check.",
+        who: "Agent (done). Operator click-check passed.",
         done:
           "Admins configure compartment inventories, crews check them on the inspection, and Repair Made files a work order that stays Draft until costs, parts and an attachment are added.",
       },
@@ -418,14 +418,14 @@ const stages: StageDef[] = [
       {
         n: "5.4",
         title: "Dedicated Labor tab on work orders",
-        status: "Updated",
+        status: "Done",
         problem:
           "The first Labor tab used a tight table that did not match Costs and Parts.",
         why:
           "Hours by pay type feed the Cost and Down Time report now and payroll later, so the tab has to be as easy to use as Costs and Parts.",
         fix:
           "Labor uses the same panel, row list, dropdowns and Add button as Costs and Parts. Each line is Date Worked, Person, Hours, Pay Type (On Shift, Overtime, Comp Time) and Note, with a total and a total for each pay type. Stored in detailsJson.laborHours. Repair Made still adds a dated labor line.",
-        who: "Agent (done). Payroll link waits for the payroll plan.",
+        who: "Agent (done). Operator click-check passed. Payroll link waits for the payroll plan.",
         done:
           "Anyone who can edit the ticket logs dated labor by pay type on the Labor tab, and the Cost and Down Time report still totals it.",
       },
@@ -547,6 +547,10 @@ const decided = [
     "When work orders are filed (Dec 17)",
     "On inspection submit, so every record carries the inspection's final readings and number. Repair Made is Completed by the server only when the inspection included a cost, a part and an attachment. Otherwise it is Draft. Crews still cannot close records themselves.",
   ],
+  [
+    "Stage 5 click-check (Dec 18)",
+    "Operator click-check of the Labor tab and the Repair Made Draft rule passed on staging.",
+  ],
 ];
 
 const stillOpen = [
@@ -561,6 +565,14 @@ const stillOpen = [
   [
     "Takeover screen source",
     "Confirm which current or new route owns takeover map behavior before default basemap implementation.",
+  ],
+  [
+    "Production database after PR 77",
+    "PR 77 put this staging work on main and production before the planned production release. Confirm whether production Neon has assignedUserId and ApparatusInventory. Apply only after a production backup and written OK.",
+  ],
+  [
+    "Repair Made with no part",
+    "Completion currently requires a cost, a part and an attachment. Say so if a repair that used no part should still be allowed to complete.",
   ],
 ];
 
@@ -697,8 +709,8 @@ function ParkedFromOtherPlans() {
           ["Separate settings.<module> keys", "Gears today use each module's manage key (e.g. maintenance.manage). Splitting setup vs manage needs new permission keys + server checks (auth OK). Lower priority — moved from Groups Dec 16.", "Groups plan"],
           ["Department User Types as real roles (was Groups Stage 13)", "Personnel Management > User Types are labels only; Access uses Superadmin / Admin / Subadmin / User. Operator decided Dec 17 to keep the four roles for now. If revived: pick a role model first (auth OK, maybe schema), no superadmin lockout, Groups Allow/Deny must still work.", "Groups plan"],
           ["User Types in Access role dropdowns (was Groups Stage 14)", "Only after the item above. Access role-minimum dropdowns would list department User Types, enforced on the server. No orphan labels the server ignores.", "Groups plan"],
-          ["Production migration for ApparatusInventory (Stage 5)", "20261218030000_add_apparatus_inventory: apply on staging Neon before click-checking compartments. Production: written OK, Neon backup, apply, then merge staging to main.", "Stage 5"],
-          ["Production migration for maintenance assignedUserId (Groups Stage 12)", "20261216180000_add_maintenance_assigned_user_id is applied on staging Neon only. Production: written OK, Neon backup, apply, then merge staging to main. Do this before any main merge that includes Stage 12 code.", "Groups plan"],
+          ["Production migration for ApparatusInventory (Stage 5)", "20261218030000_add_apparatus_inventory. Stage 5 click-check passed on staging. PR 77 merged this code to main on Dec 18, 2026 before the planned production apply. Confirm production Neon. If the table is missing: written OK, Neon backup, then apply.", "Stage 5"],
+          ["Production migration for maintenance assignedUserId (Groups Stage 12)", "20261216180000_add_maintenance_assigned_user_id. PR 77 merged this code to main on Dec 18, 2026 before the planned production apply. Confirm production Neon. If the column is missing: written OK, Neon backup, then apply.", "Groups plan"],
         ]}
         striped
       />
@@ -768,7 +780,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 18, 2026 - Stage 5 click-check: Labor tab matched to Costs and Parts; Repair Made stays Draft until a cost, a part and an attachment are added. Staging migration 20261218030000 still needed before compartment checks.
+          Updated Dec 18, 2026 (Chicago) - Stage 5 click-check passed. Next: wait for go. Production database after PR 77 is still unconfirmed.
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>
