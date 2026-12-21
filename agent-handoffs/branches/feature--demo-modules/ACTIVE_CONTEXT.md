@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-20 (America/Chicago) — FirstDue meeting notes (both parts) recorded and mapped to canvases; planning only, no code. Active plan on this branch: FirstDue intake canvas. Earlier: Groups plan closed 2026-12-17 (`sessions/2026-12-17-groups-plan-closed.md`).
+Updated: 2026-12-21 (America/Chicago) — Caught up: merged staging `b6c4813` (fast-forward; NEMSIS 13.9, canvas weblinks). Branch + staging tip: `b6c4813` plus this session-close commit. Detail: `sessions/2026-12-21-caught-up-staging-b6c4813.md`. FirstDue notes recorded and mapped 2026-12-20; planning only, no code.
 
 ---
 
