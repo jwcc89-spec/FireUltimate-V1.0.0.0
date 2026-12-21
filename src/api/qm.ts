@@ -157,6 +157,15 @@ export interface QmReviewDetail {
   ratings: string[];
   canAssign: boolean;
   viewerUserId: string;
+  /** True for a Clinical-only reviewer: they cannot open the chart outside QM. */
+  viewerClinicalOnly?: boolean;
+}
+
+export interface QmPerson {
+  userId: string;
+  name: string;
+  /** Holds only Clinical Quality Management, so can take Clinical reviews only. */
+  clinicalOnly?: boolean;
 }
 
 export interface QmCrewView {
@@ -198,7 +207,7 @@ export function summaryFieldsForType(settings: Pick<QmSettings, "clinicalSummary
   return [...QM_SUMMARY_FIELD_KEYS];
 }
 
-export const getQmPeople = () => apiJson<{ userId: string; name: string }[]>("/api/ems/qm/people");
+export const getQmPeople = () => apiJson<QmPerson[]>("/api/ems/qm/people");
 export const getQmReviews = (filters: { mine?: boolean; typeId?: string; status?: string } = {}) => {
   const query = new URLSearchParams();
   if (filters.mine) query.set("mine", "1");

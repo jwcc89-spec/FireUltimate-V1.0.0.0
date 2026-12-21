@@ -84,6 +84,7 @@ import {
 } from "./auth/permissions.mjs";
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
 import { hasPermission, resolveAccess, whoHasAccess } from "./auth/access.mjs";
+import { clinicalQmLockdownAllows } from "./auth/clinicalQm.mjs";
 import { hoursTradeFieldError, tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
 import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
 import {
@@ -2081,6 +2082,17 @@ app.use(async (request, response, next) => {
       next();
       return;
     }
+    if (canonicalRole(request.auth.role) === "user") {
+      const access = await resolveAccess(prisma, request);
+      if (access.clinicalQmLockdown && !clinicalQmLockdownAllows(request.method, request.path)) {
+        response.status(403).json({
+          ok: false,
+          code: "FORBIDDEN",
+          message: "You do not have permission to do that.",
+        });
+        return;
+      }
+    }
     let permission = permissionForRequest(request.method, request.path, request.body);
     if (
       permission === "users.manage" &&
@@ -2176,6 +2188,7 @@ app.get("/api/permissions", async (request, response) => {
       role: canonicalRole(request.auth.role),
       grants: access.grants,
       canEditAccess: access.canEditAccess,
+      clinicalQmOnly: access.clinicalQmLockdown === true,
     });
   } catch (error) {
     response.status(500).json({

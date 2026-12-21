@@ -1,4 +1,5 @@
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY, ACCESS_KEYS } from "./accessCatalog.mjs";
+import { applyClinicalQmScope } from "./clinicalQm.mjs";
 import { canonicalRole, parseRole, roleLevel } from "./permissions.mjs";
 
 function userIdOf(request) {
@@ -146,14 +147,17 @@ export async function resolveAccess(prisma, request) {
     grants[key] = roleLevel(role) >= roleLevel(minimumRoles[key]);
   }
 
+  const scoped = applyClinicalQmScope(role, grants);
   return cacheableAccess(request, {
     tenantId,
     role,
     userId: currentUserId,
     groupIds,
-    grants,
+    grants: scoped.grants,
     minimumRoles,
     canEditAccess: false,
+    clinicalQmOnly: scoped.clinicalQmOnly,
+    clinicalQmLockdown: scoped.clinicalQmLockdown,
   });
 }
 

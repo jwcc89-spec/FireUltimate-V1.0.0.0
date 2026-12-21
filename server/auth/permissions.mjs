@@ -189,10 +189,12 @@ export function permissionForRequest(method, path, body) {
     return "prevention.manage";
   }
 
-  // EMS Quality Management: reviewers need ems.qm. QM settings check ems.qm or ems.manage in the route; saving needs ems.manage.
+  // EMS Quality Management: reviewers need ems.qm.clinical, which everyone with ems.qm also holds (see clinicalQm.mjs).
+  // A Clinical-only holder is limited to the Clinical review type inside the QM routes. QM settings check ems.qm or
+  // ems.manage in the route; saving needs ems.manage.
   if (verb === "PUT" && route === "/api/ems/qm/settings") return "ems.manage";
   if (verb === "GET" && route === "/api/ems/qm/settings") return null;
-  if (/^\/api\/ems\/qm(\/.*)?$/.test(route)) return "ems.qm";
+  if (/^\/api\/ems\/qm(\/.*)?$/.test(route)) return "ems.qm.clinical";
 
   // Custom fields: definitions carry no patient data (any member reads them); placing them is checked per module in the route.
   // Shared answers belong to a call: reading needs incidents.view, saving from the NERIS report needs reports.edit.

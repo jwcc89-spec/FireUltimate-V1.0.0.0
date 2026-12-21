@@ -38,6 +38,7 @@ export const ACCESS_CATALOG = [
   { key: "ems.adminFields", label: "See and fill admin-only EMS fields (billing), also on locked charts", section: "EMS", kind: "action", minimumRole: "admin", inherits: "ems.write" },
   { key: "messages.send.group", label: "Send messages to whole groups", section: "Messaging", kind: "action", minimumRole: "subadmin" },
   { key: "ems.qm", label: "EMS Quality Management: review locked charts, give feedback and message the crew", section: "EMS", kind: "action", minimumRole: "admin" },
+  { key: "ems.qm.clinical", label: "EMS Quality Management, Clinical reviews only: review locked charts of the Clinical type, give feedback and message the crew", section: "EMS", kind: "action", minimumRole: "admin" },
   // Page View keys: who sees a page in the menu and can open it. Defaults match each menu item's old
   // admin-only flag, so nobody gains or loses a page until a department changes it. Saving on a page
   // still needs that module's own key (for example maintenance.manage).

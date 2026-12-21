@@ -159,9 +159,9 @@ async function lockedChart(call, extra = {}) {
 }
 
 test("QM and custom-field routes map to the right permissions", () => {
-  assert.equal(permissionForRequest("GET", "/api/ems/qm/reviews"), "ems.qm");
-  assert.equal(permissionForRequest("PATCH", "/api/ems/qm/reviews/abc"), "ems.qm");
-  assert.equal(permissionForRequest("POST", "/api/ems/qm/reviews/abc/feedback"), "ems.qm");
+  assert.equal(permissionForRequest("GET", "/api/ems/qm/reviews"), "ems.qm.clinical");
+  assert.equal(permissionForRequest("PATCH", "/api/ems/qm/reviews/abc"), "ems.qm.clinical");
+  assert.equal(permissionForRequest("POST", "/api/ems/qm/reviews/abc/feedback"), "ems.qm.clinical");
   assert.equal(permissionForRequest("GET", "/api/ems/qm/settings"), null);
   assert.equal(permissionForRequest("PUT", "/api/ems/qm/settings"), "ems.manage");
   assert.equal(permissionForRequest("GET", "/api/ems/reports/abc/qm"), "ems.write");
@@ -286,6 +286,52 @@ test("review types limited to a reviewer group are hidden from people outside it
     const rating = await call("PATCH", `/api/ems/qm/reviews/${billing.id}`, { user: "carol", body: { rating: "Meets Standard" } });
     assert.equal(rating.status, 200);
     assert.equal((await call("PATCH", `/api/ems/qm/reviews/${billing.id}`, { user: "carol", body: { rating: "Great" } })).status, 400);
+  } finally {
+    await close();
+  }
+});
+
+test("a Clinical-only reviewer sees and works only Clinical reviews, and cannot be given the others", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    const chart = await lockedChart(call);
+    const first = (await call("GET", "/api/ems/qm/reviews", ADMIN)).json.data.reviews[0];
+    const detail = await call("GET", `/api/ems/qm/reviews/${first.id}`, ADMIN);
+    const clinicalType = detail.json.data.addableTypes.find((type) => type.name === "Clinical");
+    const clinical = await call("POST", "/api/ems/qm/reviews", { ...ADMIN, body: { reportId: chart.id, reviewTypeId: clinicalType.id } });
+    assert.equal(clinical.status, 201);
+    const documentation = first;
+
+    prisma.tables.accessGrant.push({ id: "gr1", tenantId: "tenantA", permission: "ems.qm.clinical", effect: "allow", userId: "tenantA-carol", groupId: null });
+
+    const list = await call("GET", "/api/ems/qm/reviews", { user: "carol" });
+    assert.deepEqual(list.json.data.reviews.map((review) => review.reviewTypeName), ["Clinical"]);
+    assert.deepEqual(list.json.data.reviewTypes.map((type) => type.name), ["Clinical"]);
+
+    assert.equal((await call("GET", `/api/ems/qm/reviews/${documentation.id}`, { user: "carol" })).status, 403);
+    assert.equal((await call("POST", `/api/ems/qm/reviews/${documentation.id}/feedback`, { user: "carol", body: { category: "Signatures", text: "x" } })).status, 403);
+    assert.equal((await call("POST", "/api/ems/qm/reviews", { user: "carol", body: { reportId: chart.id, reviewTypeId: detail.json.data.addableTypes.find((type) => type.name === "Billing").id } })).status, 400);
+
+    const open = await call("GET", `/api/ems/qm/reviews/${clinical.json.data.id}`, { user: "carol" });
+    assert.equal(open.status, 200);
+    assert.equal(open.json.data.viewerClinicalOnly, true);
+    assert.equal(open.json.data.canAssign, false);
+    assert.deepEqual(open.json.data.otherReviews.map((entry) => entry.reviewTypeName), ["Clinical"]);
+    assert.deepEqual(open.json.data.addableTypes, []);
+    assert.equal((await call("GET", `/api/ems/qm/reviews/${first.id}`, ADMIN)).json.data.viewerClinicalOnly, false);
+
+    assert.equal((await call("PATCH", `/api/ems/qm/reviews/${clinical.json.data.id}`, { user: "carol", body: { reviewerUserId: "me" } })).status, 200);
+    assert.equal((await call("POST", `/api/ems/qm/reviews/${clinical.json.data.id}/notes`, { user: "carol", body: { text: "Looks right." } })).status, 201);
+
+    const people = await call("GET", "/api/ems/qm/people", ADMIN);
+    assert.equal(people.json.data.find((person) => person.userId === "tenantA-carol")?.clinicalOnly, true);
+    assert.equal(people.json.data.find((person) => person.userId === "tenantA-rita")?.clinicalOnly, false);
+    const wrongType = await call("PATCH", `/api/ems/qm/reviews/${documentation.id}`, { ...ADMIN, body: { reviewerUserId: "tenantA-carol" } });
+    assert.equal(wrongType.status, 400);
+    assert.match(wrongType.json.message, /Clinical/);
+
+    const otherDepartment = await call("GET", "/api/ems/qm/reviews", { user: "carol", tenant: "tenantB" });
+    assert.equal(otherDepartment.json.data.reviews.length, 0, "the grant does not reach another department");
   } finally {
     await close();
   }

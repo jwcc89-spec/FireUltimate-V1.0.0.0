@@ -12,6 +12,7 @@ import {
   addQmReviewerMessage,
   clinicalSummaryFieldsOf,
   getQmPeople,
+  type QmPerson,
   getQmReview,
   getQmReviews,
   qmStatusTone,
@@ -445,7 +446,7 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
   const navigate = useNavigate();
   const [detail, setDetail] = useState<QmReviewDetail | null>(null);
   const [settings, setSettings] = useState<EmsAgencySettings | null>(null);
-  const [people, setPeople] = useState<{ userId: string; name: string }[]>([]);
+  const [people, setPeople] = useState<QmPerson[]>([]);
   const [tab, setTab] = useState<ReviewTab>("summary");
   const [zoom, setZoom] = useState(2);
   const [error, setError] = useState("");
@@ -667,9 +668,11 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
                 >
                   <Plus size={14} aria-hidden="true" />
                 </button>
-                <a className="secondary-button compact-button maintenance-icon-button" href={`/reporting/ems/${encodeURIComponent(report.id)}`} target="_blank" rel="noreferrer">
-                  <ExternalLink size={14} aria-hidden="true" /> Open chart
-                </a>
+                {detail.viewerClinicalOnly ? null : (
+                  <a className="secondary-button compact-button maintenance-icon-button" href={`/reporting/ems/${encodeURIComponent(report.id)}`} target="_blank" rel="noreferrer">
+                    <ExternalLink size={14} aria-hidden="true" /> Open chart
+                  </a>
+                )}
               </div>
             ) : null}
           </div>
@@ -694,7 +697,7 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
                           inputId="qm-assign"
                           value={review.reviewerUserId}
                           disabled={busy}
-                          options={people.map((person) => ({ value: person.userId, label: person.name }))}
+                          options={people.filter((person) => clinical || !person.clinicalOnly).map((person) => ({ value: person.userId, label: person.name }))}
                           onChange={(next) => void run(() => updateQmReview(review.id, { reviewerUserId: next }))}
                           placeholder="Assign to..."
                           searchPlaceholder="Search people..."
