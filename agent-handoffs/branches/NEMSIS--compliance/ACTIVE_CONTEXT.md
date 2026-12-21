@@ -11,7 +11,7 @@ Updated: 2026-12-21 evening (America/Chicago). Built 13.10–13.12. Next: 14.1 a
 - Plan canvas: repo copy AND the same Cursor weblink in `docs/plans/canvases/README.md` (`https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/77b8c064-648c-40e1-bfac-4b9b9482dee7`). After a plan change, republish that same link. Never force-push. No PR unless asked. No schema/migration/auth without operator OK.
 
 ## Tip
-- See `git log -1` on both branches. Merge staging into this branch before editing the canvas. Staging is the GitHub view of the plan weblinks.
+- Tip `4b3200a` on `NEMSIS/compliance` (13.10–13.12 built, pushed). Staging merge **blocked**: conflict in `src/pages/NerisCustomFieldsCard.tsx` vs `origin/staging/staging-checks` (`214aa3c`, NERIS Edit Fields). Do not pick a side until the operator says how. Staging does not have 13.10–13.12 yet.
 
 ## Plan and Next
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** 14.1 — EMS|MC research (after operator go). Waiting staging click-check for 13.10–13.12.
