@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-21 (Chicago). Caught up with staging `b6c4813`. Waiting for go.
+Updated: 2026-12-21 (Chicago). NERIS Aid + Edit Fields wave built. Logistics 1.1 still waits for go after this.
 
 ---
 
@@ -12,18 +12,17 @@ Updated: 2026-12-21 (Chicago). Caught up with staging `b6c4813`. Waiting for go.
 - Do not open a pull request from this branch into `main`. Staging stays the test branch. A `main` merge is a named production release.
 
 ## Tips
-- Feature and staging tip: latest commit on `features/worktree-3` after the 2026-12-21 catch-up that merged staging `b6c4813`. Confirm with `git log -1 --oneline`.
+- Confirm tip with `git log -1 --oneline` after the NERIS wave push/staging merge.
 - `main` and production already include PR 77 (merged 2026-12-18). Do not merge `main` again unless asked.
 - Production Neon: confirm `20261216180000_add_maintenance_assigned_user_id` and `20261218030000_add_apparatus_inventory` before treating maintenance screens as safe. Apply only after backup and written OK.
 
 ## Active plan / Next
-- Plan: `docs/plans/canvases/backlog-integration-plan.canvas.tsx`. Weblink: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/f0c37ac5-609e-4a27-af2b-c337ad901635`. Logistics weblink: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. Stage 5 click-check passed. After a plan change, republish the same weblink from `docs/plans/canvases/README.md`.
-- **Next:** wait for go. Then either Logistics Stage 1.1 or more Maintenance.
-- Logistics Stage 3 must keep the inspection result control and work-order dialog.
+- Logistics plan weblink: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next after staging click-check of this NERIS wave:** Logistics Stage 1.1 (or more Maintenance) when operator says go.
+- Just built (this session): NERIS Core Aid — Non FD Given/Received (local draft only), `EMS` in Non FD list, **Add Additional Aid** button, full EMS-style **Edit Fields** on NERIS (`nerisFieldLayout` in payloadJson, no schema). Property/content loss stays a department field until Incident Analysis UI exists.
 
 ## Do not re-do
 - Stage 5 Labor tab, Repair Made Draft rule, and the passed click-check.
-- Staging catch-up through `b6c4813`.
+- Staging catch-up through earlier tips; re-merge staging at session start.
 
 ## Hard rules
 - Operator click tests only on staging (`https://cifpdil.staging.fireultimate.app`).
@@ -35,3 +34,4 @@ Updated: 2026-12-21 (Chicago). Caught up with staging `b6c4813`. Waiting for go.
 - Production database after PR 77 is unconfirmed.
 - Repair Made completion currently requires a cost, a part and an attachment. Say so if a repair with no part should still be allowed to complete.
 - Pay types stay On Shift / Overtime / Comp Time.
+- NERIS Non FD direction and named private EMS agencies stay local (department fields / draft); not exported yet.

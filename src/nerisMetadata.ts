@@ -439,6 +439,7 @@ const NERIS_AID_TYPE_VALUES: readonly string[] = [
 
 const NERIS_AID_NONFD_VALUES: readonly string[] = [
   "LAW_ENFORCEMENT",
+  "EMS",
   "SOCIAL_SERVICES",
   "ANIMAL_SERVICES",
   "HOUSING_SERVICES",

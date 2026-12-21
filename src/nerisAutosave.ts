@@ -12,6 +12,7 @@ interface AidEntryLike {
 }
 
 interface NonFdAidEntryLike {
+  aidDirection?: string;
   aidType?: string;
 }
 
@@ -27,7 +28,7 @@ export function nerisDraftSignature(
   return JSON.stringify([
     sortedValues,
     aidEntries.map((entry) => [entry.aidDirection ?? "", entry.aidType ?? "", entry.aidDepartment ?? ""]),
-    nonFdAidEntries.map((entry) => entry.aidType ?? ""),
+    nonFdAidEntries.map((entry) => [entry.aidDirection ?? "", entry.aidType ?? ""]),
   ]);
 }
 

@@ -34,6 +34,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Sun,
   Trash2,
   TriangleAlert,
@@ -72,6 +73,7 @@ import {
   getNerisFieldsForSection,
   getNerisValueOptions,
   isFieldEffectivelyRequired,
+  isFieldRequiredByNeris,
   toNerisStateCode,
   toUsAddressStateCode,
   validateNerisSection,
@@ -108,7 +110,24 @@ import {
 import { NerisGroupedOptionSelect as NerisGroupedOptionSelectBase } from "../NerisGroupedOptionSelect";
 import { NerisPropertyContactPicker } from "./prevention/NerisPropertyContactPicker";
 import { useMyPermissions } from "../useMyPermissions";
+import { getCustomFields, type CustomFieldDefinition } from "../api/customFields";
+import {
+  emptyNerisFieldLayout,
+  getNerisFieldLayout,
+  nerisRequiredWhenMet,
+  saveNerisFieldLayout,
+  type NerisFieldLayout,
+} from "../api/nerisFieldLayout";
 import { NerisCustomFieldsCard } from "./NerisCustomFieldsCard";
+import {
+  NerisAddDepartmentFieldDialog,
+  NerisEditFieldsList,
+  NerisFieldSettingsDialog,
+} from "./neris/NerisEditFields";
+import {
+  placementsForNerisGroup,
+  type NerisCustomPlacement,
+} from "./neris/nerisCustomPlacements";
 
 /** NERIS EHR always portals dropdowns so ems-ehr-group overflow does not clip them. */
 function NerisFlatMultiOptionSelect(
@@ -247,6 +266,7 @@ interface NerisDraftAidEntry {
 }
 
 interface NerisDraftNonFdAidEntry {
+  aidDirection: string;
   aidType: string;
 }
 
@@ -379,6 +399,8 @@ interface AidEntry {
 }
 
 interface NonFdAidEntry {
+  /** Local only — not exported on nonfd_aids. */
+  aidDirection: string;
   aidType: string;
 }
 
@@ -396,6 +418,7 @@ const EMPTY_AID_ENTRY: AidEntry = {
 };
 
 const EMPTY_NONFD_AID_ENTRY: NonFdAidEntry = {
+  aidDirection: "",
   aidType: "",
 };
 
@@ -565,6 +588,13 @@ function NerisReportFormPage({
   const permissionGrants = useMyPermissions();
   // Report editors without incident-edit rights still keep units and IDs in the NERIS draft.
   const canEditIncidentRecord = permissionGrants?.["incidents.create"] === true;
+  const canManageFields = permissionGrants?.["neris.settings"] === true;
+  const [editFieldsMode, setEditFieldsMode] = useState(false);
+  const [fieldLayout, setFieldLayout] = useState<NerisFieldLayout | null>(null);
+  const [customFieldDefinitions, setCustomFieldDefinitions] = useState<CustomFieldDefinition[]>([]);
+  const [editingBuiltInField, setEditingBuiltInField] = useState<NerisFieldMetadata | null>(null);
+  const [editingCustomField, setEditingCustomField] = useState<NerisCustomPlacement | null>(null);
+  const [addingToGroupId, setAddingToGroupId] = useState<string | null>(null);
   const [narrativeBuilderModalOpen, setNarrativeBuilderModalOpen] = useState(false);
   const [narrativeBuilderSelectedId, setNarrativeBuilderSelectedId] = useState<string | null>(null);
   const [narrativeBuilderUserValues, setNarrativeBuilderUserValues] = useState<string[]>([]);
@@ -572,7 +602,7 @@ function NerisReportFormPage({
     string[]
   >([]);
 
-  const adminRequiredFieldIds = useMemo(
+  const setupRequiredFieldIds = useMemo(
     () =>
       new Set(
         nerisRequiredFieldOverrides.map((fieldId) => {
@@ -583,6 +613,35 @@ function NerisReportFormPage({
       ),
     [nerisRequiredFieldOverrides],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    void getNerisFieldLayout()
+      .then((layout) => {
+        if (!cancelled) setFieldLayout(layout);
+      })
+      .catch(() => {
+        if (!cancelled) setFieldLayout(emptyNerisFieldLayout());
+      });
+    void getCustomFields()
+      .then((definitions) => {
+        if (!cancelled) setCustomFieldDefinitions(definitions);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const refreshCustomFieldDefinitions = useCallback(async () => {
+    setCustomFieldDefinitions(await getCustomFields());
+  }, []);
+
+  const saveFieldLayout = useCallback(async (next: NerisFieldLayout) => {
+    const saved = await saveNerisFieldLayout(next);
+    setFieldLayout(saved);
+  }, []);
+
   const [fireRecoveryRequirementSettings, setFireRecoveryRequirementSettings] = useState(() =>
     parseRequirementSettings(null),
   );
@@ -737,6 +796,25 @@ function NerisReportFormPage({
       ),
     ),
   );
+  const adminRequiredFieldIds = useMemo(() => {
+    const set = new Set(setupRequiredFieldIds);
+    for (const id of fieldLayout?.requiredFields ?? []) set.add(id);
+    const valueOf = (key: string) => {
+      const raw = (formValues[key] ?? "").trim();
+      if (!raw) return [];
+      return raw.includes(",")
+        ? raw.split(",").map((entry) => entry.trim()).filter(Boolean)
+        : [raw];
+    };
+    for (const [fieldId, rule] of Object.entries(fieldLayout?.requiredWhen ?? {})) {
+      if (nerisRequiredWhenMet(rule, valueOf)) set.add(fieldId);
+    }
+    return set;
+  }, [setupRequiredFieldIds, fieldLayout, formValues]);
+  const hiddenFieldIds = useMemo(
+    () => new Set(fieldLayout?.hiddenFields ?? []),
+    [fieldLayout],
+  );
   const [incidentLocationOpen, setIncidentLocationOpen] = useState(true);
   const autoFillSeedRef = useRef<NerisFormValues>({ ...defaultFormValues });
   const userEditedReportRef = useRef(false);
@@ -842,6 +920,7 @@ function NerisReportFormPage({
   );
   const [additionalNonFdAidEntries, setAdditionalNonFdAidEntries] = useState<NonFdAidEntry[]>(() =>
     (persistedDraft?.additionalNonFdAidEntries ?? []).map((entry) => ({
+      aidDirection: entry.aidDirection ?? "",
       aidType: entry.aidType,
     })),
   );
@@ -1687,8 +1766,13 @@ function NerisReportFormPage({
     [currentSection.id],
   );
   const displayedSectionFields = useMemo(() => {
+    const withoutHidden = editFieldsMode
+      ? sectionFields
+      : sectionFields.filter(
+          (field) => !hiddenFieldIds.has(field.id) || isFieldRequiredByNeris(field),
+        );
     if (currentSection.id !== "location") {
-      return sectionFields;
+      return withoutHidden;
     }
 
     const locationFieldOrder = new Map<string, number>([
@@ -1711,12 +1795,12 @@ function NerisReportFormPage({
       ["location_notes", 17],
     ]);
 
-    return [...sectionFields].sort((left, right) => {
+    return [...withoutHidden].sort((left, right) => {
       const leftOrder = locationFieldOrder.get(left.id) ?? Number.MAX_SAFE_INTEGER;
       const rightOrder = locationFieldOrder.get(right.id) ?? Number.MAX_SAFE_INTEGER;
       return leftOrder - rightOrder;
     });
-  }, [currentSection.id, sectionFields]);
+  }, [currentSection.id, sectionFields, editFieldsMode, hiddenFieldIds]);
   const displayedSectionFieldsFiltered = useMemo(() => {
     if (!showRequiredOnly) return displayedSectionFields;
     const locationParts = new Set([
@@ -2113,7 +2197,7 @@ function NerisReportFormPage({
         nextValues.incident_aid_nonfd = "";
       }
       if (fieldId === "incident_aid_agency_type" && sanitizedValue === "NON_FD_AID") {
-        nextValues.incident_aid_direction = "";
+        // Keep incident_aid_direction for local Given/Received on Non FD Aid (not exported).
         nextValues.incident_aid_type = "";
         nextValues.incident_aid_department_name = "";
       }
@@ -3297,6 +3381,7 @@ function NerisReportFormPage({
         aidDepartment: entry.aidDepartment,
       })),
       additionalNonFdAidEntries: latest.additionalNonFdAidEntries.map((entry) => ({
+        aidDirection: entry.aidDirection,
         aidType: entry.aidType,
       })),
     };
@@ -3464,6 +3549,7 @@ function NerisReportFormPage({
         aidDepartment: entry.aidDepartment,
       })),
       additionalNonFdAidEntries: additionalNonFdAidEntries.map((entry) => ({
+        aidDirection: entry.aidDirection,
         aidType: entry.aidType,
       })),
     });
@@ -3548,6 +3634,7 @@ function NerisReportFormPage({
 
   const buildStoredAdditionalNonFdAidEntries = () =>
     additionalNonFdAidEntries.map((entry) => ({
+      aidDirection: entry.aidDirection,
       aidType: entry.aidType,
     }));
 
@@ -4997,9 +5084,9 @@ function NerisReportFormPage({
       }
     });
     additionalNonFdAidEntries.forEach((entry, index) => {
-      const value = entry.aidType.trim();
-      if (value) {
-        aidRows.push({ label: `Aid (Non-FD) #${index + 1}`, value });
+      const bits = [entry.aidDirection, entry.aidType].map((value) => value.trim()).filter(Boolean);
+      if (bits.length > 0) {
+        aidRows.push({ label: `Aid (Non-FD) #${index + 1}`, value: bits.join(" • ") });
       }
     });
     if (aidRows.length > 0) {
@@ -5259,13 +5346,17 @@ function NerisReportFormPage({
     setValidationModal(null);
   };
 
-  const updateAdditionalNonFdAidEntry = (index: number, nextValue: string) => {
+  const updateAdditionalNonFdAidEntry = (
+    index: number,
+    field: keyof NonFdAidEntry,
+    nextValue: string,
+  ) => {
     setAdditionalNonFdAidEntries((previous) =>
       previous.map((entry, entryIndex) =>
         entryIndex === index
           ? {
               ...entry,
-              aidType: nextValue,
+              [field]: nextValue,
             }
           : entry,
       ),
@@ -5324,6 +5415,8 @@ function NerisReportFormPage({
       : nerisSectionGroups(currentSection.id, currentSection.label);
   const fieldsByGroup = partitionFieldsByGroup(currentGroups, displayedSectionFieldsFiltered);
   const allFieldsByGroup = partitionFieldsByGroup(currentGroups, displayedSectionFields);
+  const firstFieldsGroupId =
+    currentGroups.find((group) => group.kind === "fields")?.id ?? currentSection.id;
   const visibleGroups = currentGroups.filter((group) => {
     if (currentSection.id === "admin") {
       if (group.id === "admin-submitted-vs-retrieved") {
@@ -5334,7 +5427,16 @@ function NerisReportFormPage({
       }
       return true;
     }
-    return group.kind === "custom" || (fieldsByGroup.get(group.id)?.length ?? 0) > 0;
+    if (group.kind === "custom") return true;
+    if (editFieldsMode) return group.kind === "fields";
+    const builtInCount = fieldsByGroup.get(group.id)?.length ?? 0;
+    const customCount = placementsForNerisGroup(
+      customFieldDefinitions,
+      currentSection.id,
+      group.id,
+      { includeSectionOrphans: group.id === firstFieldsGroupId },
+    ).length;
+    return builtInCount > 0 || customCount > 0;
   });
   const hasGroupAnchors = visibleGroups.length > 1;
   const groupAnchorId = (groupId: string) =>
@@ -5955,7 +6057,34 @@ function NerisReportFormPage({
             {(formValues.incident_has_aid ?? "") === "YES" &&
             (formValues.incident_aid_agency_type ?? "") === "NON_FD_AID" ? (
               <div className="neris-aid-question">
-                <label>Non FD Aid</label>
+                <label>Aid direction</label>
+                <div className="neris-single-choice-row" role="group" aria-label="Non FD aid direction">
+                  {getNerisValueOptions("aid_direction").map((option) => {
+                    const isSelected = option.value === (formValues.incident_aid_direction ?? "");
+                    return (
+                      <button
+                        key={`incident-nonfd-aid-direction-${option.value}`}
+                        type="button"
+                        className={`neris-single-choice-button${isSelected ? " selected" : ""}`}
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          updateFieldValue(
+                            "incident_aid_direction",
+                            togglePillValue(formValues.incident_aid_direction ?? "", option.value),
+                          )
+                        }
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="field-hint">Saved on this report for department tracking. Not sent in the NERIS export yet.</p>
+                {sectionErrors.incident_aid_direction ? (
+                  <small className="field-error">{sectionErrors.incident_aid_direction}</small>
+                ) : null}
+
+                <label className="neris-aid-subfield-label">Non FD Aid</label>
                 <NerisFlatMultiOptionSelect
                   inputId={`${inputId}-nonfd`}
                   value={formValues.incident_aid_nonfd ?? ""}
@@ -5972,13 +6101,40 @@ function NerisReportFormPage({
                     key={`additional-nonfd-aid-${entryIndex}`}
                     className="neris-additional-aid-entry"
                   >
+                    <label className="neris-aid-subfield-label">Aid direction</label>
+                    <div
+                      className="neris-single-choice-row"
+                      role="group"
+                      aria-label="Additional non FD aid direction"
+                    >
+                      {getNerisValueOptions("aid_direction").map((option) => {
+                        const isSelected = option.value === entry.aidDirection;
+                        return (
+                          <button
+                            key={`additional-nonfd-aid-direction-${entryIndex}-${option.value}`}
+                            type="button"
+                            className={`neris-single-choice-button${isSelected ? " selected" : ""}`}
+                            aria-pressed={isSelected}
+                            onClick={() =>
+                              updateAdditionalNonFdAidEntry(
+                                entryIndex,
+                                "aidDirection",
+                                togglePillValue(entry.aidDirection, option.value),
+                              )
+                            }
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                     <label className="neris-aid-subfield-label">Aid Type</label>
                     <NerisFlatSingleOptionSelect
                       inputId={`${inputId}-additional-nonfd-aid-type-${entryIndex}`}
                       value={entry.aidType}
                       options={getNerisValueOptions("aid_nonfd")}
                       onChange={(nextValue) =>
-                        updateAdditionalNonFdAidEntry(entryIndex, nextValue)
+                        updateAdditionalNonFdAidEntry(entryIndex, "aidType", nextValue)
                       }
                       placeholder="Select non FD aid type"
                       searchPlaceholder="Search non FD aid types..."
@@ -6013,10 +6169,10 @@ function NerisReportFormPage({
                 ) : null}
                 <button
                   type="button"
-                  className="neris-link-button"
+                  className="secondary-button compact-button"
                   onClick={addAdditionalNonFdAidEntry}
                 >
-                  Add Additional Aid Type -&gt; RL
+                  Add Additional Aid
                 </button>
               </div>
             ) : null}
@@ -6175,10 +6331,10 @@ function NerisReportFormPage({
 
                   <button
                     type="button"
-                    className="neris-link-button"
+                    className="secondary-button compact-button"
                     onClick={addAdditionalAidEntry}
                   >
-                    Add Additional Aid Type -&gt; RL
+                    Add Additional Aid
                   </button>
                 </>
               </div>
@@ -6503,6 +6659,18 @@ function NerisReportFormPage({
                 Unlock
               </button>
             ) : null}
+            {canManageFields ? (
+              <button
+                type="button"
+                className={`secondary-button compact-button maintenance-icon-button${editFieldsMode ? " active" : ""}`}
+                aria-pressed={editFieldsMode}
+                title="Change which fields show, which are required, and add department fields. Applies to every NERIS report."
+                onClick={() => setEditFieldsMode((on) => !on)}
+              >
+                <SlidersHorizontal size={14} aria-hidden="true" />{" "}
+                {editFieldsMode ? "Done Editing Fields" : "Edit Fields"}
+              </button>
+            ) : null}
             <button
               type="button"
               className="primary-button compact-button"
@@ -6542,6 +6710,13 @@ function NerisReportFormPage({
         </nav>
       </header>
 
+      {editFieldsMode ? (
+        <div className="ems-ehr-alert ems-ehr-edit-mode" role="status">
+          <SlidersHorizontal size={14} aria-hidden="true" /> Editing fields for every NERIS report in
+          this department. Click a field to hide it, make it required, or add a department field.
+          Fields required by NERIS always show.
+        </div>
+      ) : null}
       {persistedDraft?.reportRemoved ? (
         <div className="ems-ehr-alert neris-ehr-notice" role="status">
           This report is off the NERIS list. Making a change puts it back. The incident was not
@@ -9279,11 +9454,18 @@ function NerisReportFormPage({
             currentSection.id !== "riskReduction"
               ? visibleGroups
                   .filter((group) => group.kind === "fields")
-                  .map((group) => {
+                  .map((group, groupIndex) => {
                     const GroupIcon =
                       GROUP_ICONS[group.id] ??
                       SECTION_ICONS[currentSection.id] ??
                       FileText;
+                    const includeOrphans = group.id === firstFieldsGroupId || groupIndex === 0;
+                    const groupCustomPlacements = placementsForNerisGroup(
+                      customFieldDefinitions,
+                      currentSection.id,
+                      group.id,
+                      { includeSectionOrphans: includeOrphans },
+                    );
                     return (
                       <section
                         key={group.id}
@@ -9294,25 +9476,92 @@ function NerisReportFormPage({
                           <GroupIcon size={16} aria-hidden="true" /> {group.label}
                         </h3>
                         <div className="ems-ehr-group-body">
-                          <div
-                            className={`settings-form neris-field-grid${
-                              currentSection.id === "incidentTimes" ? " neris-field-grid-thirds" : ""
-                            }`}
-                          >
-                            {(fieldsByGroup.get(group.id) ?? []).flatMap(renderSectionFieldNodes)}
-                          </div>
+                          {editFieldsMode ? (
+                            <NerisEditFieldsList
+                              fields={allFieldsByGroup.get(group.id) ?? []}
+                              layout={fieldLayout}
+                              customPlacements={groupCustomPlacements}
+                              onEditBuiltIn={setEditingBuiltInField}
+                              onEditCustom={setEditingCustomField}
+                              onAdd={() => setAddingToGroupId(group.id)}
+                              canAdd={canManageFields}
+                            />
+                          ) : (
+                            <>
+                              <div
+                                className={`settings-form neris-field-grid${
+                                  currentSection.id === "incidentTimes" ? " neris-field-grid-thirds" : ""
+                                }`}
+                              >
+                                {(fieldsByGroup.get(group.id) ?? []).flatMap(renderSectionFieldNodes)}
+                              </div>
+                              <NerisCustomFieldsCard
+                                incidentId={callNumber}
+                                sectionId={currentSection.id}
+                                groupId={group.id}
+                                canEdit={canEdit && permissionGrants?.["reports.edit"] !== false}
+                                definitions={customFieldDefinitions}
+                              />
+                              {includeOrphans ? (
+                                <NerisCustomFieldsCard
+                                  incidentId={callNumber}
+                                  sectionId={currentSection.id}
+                                  groupId=""
+                                  canEdit={canEdit && permissionGrants?.["reports.edit"] !== false}
+                                  definitions={customFieldDefinitions}
+                                />
+                              ) : null}
+                            </>
+                      )}
                         </div>
                       </section>
                     );
                   })
               : null}
-            <NerisCustomFieldsCard
-              key={currentSection.id}
-              incidentId={callNumber}
-              sectionId={currentSection.id}
-              canEdit={canEdit && permissionGrants?.["reports.edit"] !== false}
-              canManage={permissionGrants?.["neris.settings"] === true}
-            />
+            {currentSection.id === "personOwner" ||
+            currentSection.id === "riskReduction" ||
+            currentSection.id === "fireRecoveryBilling" ? (
+              <section className="ems-ehr-group" id={nerisGroupDomId(`${currentSection.id}-department`)}>
+                <h3 className="ems-ehr-group-title">
+                  <SlidersHorizontal size={16} aria-hidden="true" /> Department fields
+                </h3>
+                <div className="ems-ehr-group-body">
+                  {editFieldsMode ? (
+                    <NerisEditFieldsList
+                      fields={[]}
+                      layout={fieldLayout}
+                      customPlacements={placementsForNerisGroup(
+                        customFieldDefinitions,
+                        currentSection.id,
+                        currentSection.id,
+                        { includeSectionOrphans: true },
+                      )}
+                      onEditBuiltIn={setEditingBuiltInField}
+                      onEditCustom={setEditingCustomField}
+                      onAdd={() => setAddingToGroupId(currentSection.id)}
+                      canAdd={canManageFields}
+                    />
+                  ) : (
+                    <>
+                      <NerisCustomFieldsCard
+                        incidentId={callNumber}
+                        sectionId={currentSection.id}
+                        groupId={currentSection.id}
+                        canEdit={canEdit && permissionGrants?.["reports.edit"] !== false}
+                        definitions={customFieldDefinitions}
+                      />
+                      <NerisCustomFieldsCard
+                        incidentId={callNumber}
+                        sectionId={currentSection.id}
+                        groupId=""
+                        canEdit={canEdit && permissionGrants?.["reports.edit"] !== false}
+                        definitions={customFieldDefinitions}
+                      />
+                    </>
+                  )}
+                </div>
+              </section>
+            ) : null}
           </div>
 
           <div className="ems-ehr-pager neris-form-actions">
@@ -9545,6 +9794,42 @@ function NerisReportFormPage({
             })()}
           </div>
         </div>
+      ) : null}
+
+      {editingBuiltInField && fieldLayout ? (
+        <NerisFieldSettingsDialog
+          field={{ id: editingBuiltInField.id, label: editingBuiltInField.label }}
+          layout={fieldLayout}
+          onSaveLayout={saveFieldLayout}
+          onCustomChanged={refreshCustomFieldDefinitions}
+          onCancel={() => setEditingBuiltInField(null)}
+        />
+      ) : null}
+      {editingCustomField && fieldLayout ? (
+        <NerisFieldSettingsDialog
+          field={{
+            id: editingCustomField.definition.chartKey,
+            label: editingCustomField.placement.label || editingCustomField.definition.label,
+          }}
+          layout={fieldLayout}
+          custom={editingCustomField}
+          onSaveLayout={saveFieldLayout}
+          onCustomChanged={async () => {
+            await refreshCustomFieldDefinitions();
+          }}
+          onCancel={() => setEditingCustomField(null)}
+        />
+      ) : null}
+      {addingToGroupId ? (
+        <NerisAddDepartmentFieldDialog
+          sectionId={currentSection.id}
+          groupId={addingToGroupId}
+          definitions={customFieldDefinitions}
+          onDone={async () => {
+            await refreshCustomFieldDefinitions();
+          }}
+          onCancel={() => setAddingToGroupId(null)}
+        />
       ) : null}
     </section>
   );
