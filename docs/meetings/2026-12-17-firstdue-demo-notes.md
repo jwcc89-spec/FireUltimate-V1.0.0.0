@@ -2,7 +2,7 @@
 
 - **Meeting:** Product demo with FirstDue (another fire software company)
 - **Recorded by:** Operator (Kankakee / Fire Ultimate)
-- **Status:** Part 1 of 2. Part 2 to be added by the operator.
+- **Status:** Complete. Part 1 recorded December 18, 2026; Part 2 recorded December 20, 2026 (Chicago).
 - **Branch when recorded:** `feature/demo-modules`
 - **Purpose:** Source input for adjusting existing canvas plans (`docs/plans/canvases/`) and creating new ones. When a plan step comes from these notes, cite this file and the bullet. If the operator does not remember the context of a question, agents pull the exact wording from here.
 
@@ -74,9 +74,55 @@ _Empty until Part 2 is added. Agents add questions here during the question roun
 
 ---
 
-## 4. Part 2 notes
+## 4. Part 2 notes (verbatim)
 
-_Placeholder. Operator adds the remaining notes here (verbatim)._
+Added December 20, 2026 (Chicago). Copied exactly as written by the operator. Do not edit wording or fix typos here. Bullets are numbered P2-1 to P2-38 in section 2b for citing; the numbers are not part of the original notes.
+
+- First due utilizes and AI assistant. It works by you talking into it so i can record your narrative. It transcribes a professional based narrative off of what you spoke. Additionally, it takes the information that you gave it and also populates the applicable fields in the NERIS report and EMS report.
+- We need to prepopulate medication dosages when a drug is clicked. Example, if the user selects abulterol, the preset dose would be 2.5 mg. All doses would pre populate from Region VII and an admin would be able to update them and also choose to use or not to use them. Additionally, the admin can set the range, meaning if i typed 25 instead of 2.5, and the range was 2.0-3.0, it would be bolded and red to warn the user that an incorrect dose may have been typed in. For all prepopulated doses, the user has to acknowlede by clicking a checkbox next to the dose in the treatment.
+- We currently utilize an admin "edit fields" to do conditionally required stuff. First due utilizes a workflow style, so for example, an admin can say anytime the call type is Chest pain, make x, y, z required etc.
+- We need to add a Required Fields button like the NERIS has, and it is natively actived. Anything not required is hidden by default. When unchecked, this does not unhide things the admin has selected as hidden.
+- In the EMS report, Incidents tab, Delays section, we need to have a "global" none/No Delay, so the user can click one box and all get clicked as non/No Delay that are active.
+- The above mentioned about workflows, the admin can also require certain procedures
+- We need to see what the rules are for the CMS level of BLS, ALS1, ALS2 etc so this can be auto assigned.
+- First Due has an "exposures" section inside of the EMS report, Inspection report, NERIS report all that link back to the personnel section. An exposure is something the firefighter is exposed to or injured by etc, its so that an exposure can be linked to a specific call, incident, or inspection, and in their personnel view all exposures are listed.
+- First Due has an awesome personnel view, that is significantly more built out than ours. I thought i had my video recording the entire time, but did not, so i will see if i can get access to see what that looks like
+- Exposures are also on the command (Command 360)
+- When an inspection is completed, but there were issues and needs a reinspection, it utilizes the same inspection number with a "-1" behind the original number, to indicate a reinspection. It keeps the dashboard clean.
+- Are we NERIS 1.5 compliant? that is something first due mentioned that they were.
+- First due has all protocols loaded into the system, and when the report is locked it automatically has an AI or something that does a QA/QM based on the protocol selected, so the person that does the documentation review can see it also. Its meant to assist the person doing the QM.
+- Admin has the privelages to allow what fields in the EMS report can be changed in each point of the QM, whether it is a Documentation, Billing, Or clinical QM
+- The AI that does the QA on reports gives a score based on how well the protocl was followed, times etc. There is also a scoring system that the Documentation and Clinical reviewer can assign. This all goes the individuals dashboard so they can see how they are doing. First due also says it can be used to give out awards at the end of the year to the personnel with the best scores on reports etc. May not be super useful, but something to work on implementing for the future.
+- The above comment is called the score card, this also can be pulled into the analytics
+- The mobile app can be used to request time off. This will be very important.
+- First due has a function named "call shifts" that automatically will robo call or text individuals when there is an open spot for overtime or just an open spot. The call shifts utilizes the personnel profile to see the set qualifications etc. it is also set by groups (i dont remember exactly what their groups area was but i think it is similar to our groups also).
+- After looking at a lot of first dues stuff, i realized we need to revamp our qualifications for scheduling. It is currently working and will be fine for now, but they are able to schedule and allow based on qualifications. Ours works as a heirarchy, which they way Kankakee works, the schedule works. But we do need to revamp ours. Additionally, we need to combine all of our "personnel" areas into a personnel management section. We have multiple areas (which we can also leave where there are) that allow us to edit personnel, whether it is schedule specific, general user access etc. First Due's personnel management section lets you do everything from that area. It is nice to have everything related to Lukas Gonda, for example, in one section. This is also where they set specific qualification the individual has that link to the schedule. So this is like a shared objective, that we will need to redesign the personnel management area and how the schedule checks for assignments etc.
+- With the above statement, this will also require us to revamp how the apparatus assignments are set. I wish i had that video, they had something similar to our day block view, but was laid out slightly better, and split shifts were easier to do etc.
+- The Call shift can automatically call based on the qualification needed. There is also a "smart" thing built in, that when the shift command clicks call shift, it first analyzes the day, to see what people can potentially be moved to a different assignment to open up a lower qualification for a potential to make more individuals eligible.
+- We need to be able to define minimum staffing requirements. This again goes with the entire schedule revamp
+- We have talked about a command type schedule view, First due also utilizes this, they call it the Shift Board and it is where the shift command goes 90% of the time to add and change update the schedule. I still think for us (Kankakee) what we have will work very well, but we will need to make some changes to how our scheduling logic works to fit all departments.
+- They have a scheduling deputy for off roster personnel. It will show "violations" with are preset work limits for part timers ex, can work over 30 hrs a week etc.
+- First due allows people to mark themselves as available on any day, this dispalays on the shift board somewhere, maybe in the scheduling deputy, so if there is an open shift, these individuals get called first, or notified first to fill an open shift
+- There is also a "Job Board" that allows admin to pre-post scheduled overtime for holidays, special PR events etc so people can volunteer and pick them up, can also be used to schedule or view available comp time for prevention beauru etc.
+- First Due integrates for vacation bidding. Kankakee does their vacation bidding once a year, starts with the senior member and they pick the nubmer of days they have available, they have a set time limit, then it goes to the next senior person. Some other departments do it where everyone has a 5 min time limit, they pick one day at a time starting with the most senior person.
+- There is a bulk check for hose testing, scba flow testing etc. This integrates into their assests (we will have the same assests category eventually) so if 30 sections of hose were tested, all can be checked and given the same pass fail, test date etc.
+- Bulk checks can be done for bottle hydro also
+- Health and wellness module is all based on exposures and uses expsoure types. Can link to a report, inspection, training, and populates any information indluding times and additional personnel. It also adds to the personnel record
+- Analaytics- they call it their ADHOC system. Uses first due (first in reports) that are basic templats. Can send reports via sftp ( i still dont know what this means). Can schedule reports to run on a frequency, every 6 months, every monday, after x numbers of a certain call type etc. can show when gear is expiring, hose is expring, if one scba bottle is up for hydro test, also shows how many others are due in the next 3 months, reports can be set to auto send to certain groups, individuals every week month etc.
+- There is pivot tables built into the analytics
+- Can embed reports on dashboards
+- Can use multiple reports (adhoc) dashboards based on EMS, Fire Inspections. Basically, when they open the ADHOC (which we will call analytics) they can create and customize different dashboards, so they are preset; EMS, Maintenance, Fire Reporting, Injuries, Inpsections Etc so they click between these dashboards and all the information is present and prebuilt and pulls the most current data. This is a huge feature, and the analytics will play a major role in our ability to sell the end product at the officer/chief level
+- Dashboards can be customized and sent to individuals ex: i set one for training records, overdue training etc, and can be set for all personnel, groups etc, and they can toggle through them on their dashboard page
+- Some dashboards are set to compare side by side for ex: succesful intubations in the last 6 months and then show how many people attended an intubation training, and the success of intubations over the 6 months after the training etc. It is utilized as a "forecaster" tool to see what trainings may be needed etc. This forecaster pulls data from everywhere in the system, including their training module, so see what needs to be focused on each month or each quarter. This is a standard or default dashboard
+- Most people utilize first watch which is a 3rd party app for data analysis and comparison. It sounds like first due used this as a base model and then created their own.
+
+Operator's closing lines (Part 2):
+
+> This summarizes all notes from my first due meeting. I still need to know what sftp is, what are pivot tables and how they help with analytics. I have access now to ESO's anayltics (called insights) and can send screen shots sometime of their prebuilt reports etc.
+>
+> We have a lot ahead of us, and now need to get these notes into the correct plans in the docs/plans/canvases and then start prioritizing what we need to get completed first. Remember i have multiple agents on branches and work trees running, so a lot of things can be completed simutaneously. Any work that should be completed first, that affects multiple areas, needs to be noted so we can tackle that first. I think there is already a shared type of plan for that.
+>
+> Dont mess this up, take your time, make the plan detailed etc. Make sure the live canvas is up to date when finished. If needed, compare the other most recently updated branches and see if their canvas plans they are utilizing have changed prior to updating.
 
 ---
 
