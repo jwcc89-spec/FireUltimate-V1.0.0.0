@@ -125,6 +125,15 @@ const stages: StageDef[] = [
         fix: "Asset content checks using the existing checklist item types: quantity and expiration per item. Equipment List stays the list of single tools. Both assets and equipment can be picked as inspection items.",
         who: "Agent; operator click-check.",
         done: "An inspection item can be an Asset, and the check records quantity and expiration for its contents." },
+      { n: "3.5", title: "Bulk test entry: hose, SCBA flow tests, and bottle hydro (FirstDue notes P2-28, P2-29)", status: "New",
+        problem: "Annual hose testing, SCBA flow testing, and cylinder hydrostatic tests are entered one item at a time, if at all.",
+        why: "When 30 sections of hose are tested on one day, the crew should check all 30 and enter the result once.",
+        fix: "1) On Equipment List and Assets, select many items (filter by type: hose, SCBA, cylinder). 2) One form: test type (hose service test, SCBA flow test, hydrostatic test), pass or fail, test date, tested by, vendor, note. Individual items can be switched to fail before saving. 3) Saving writes one maintenance record per item, so each item keeps its own history and next-due date. 4) The existing Maintenance compliance view (grouped by NFPA standard, such as 1962 for hose and 1852 for SCBA) shows the results. 5) Next-due dates feed the Analytics 'expiring soon' report (Analytics plan 4.3).",
+        who: "Agent; operator click-check.",
+        done: "Selecting 30 hose sections and entering one passed test creates 30 dated records; failing two of them marks only those two out of service.",
+        files: "src/pages/maintenance/EquipmentListPage.tsx, server/modules/maintenance.mjs, Assets screens from 1.2.",
+        checks: `${VERIFY}. Staging: bulk-test 3 hose items on cifpdil, then open each item's history.`,
+        gate: "No schema if results fit MaintenanceRecord.detailsJson; otherwise approve first. Assets part depends on 1.2." },
     ],
   },
   {
@@ -137,6 +146,15 @@ const stages: StageDef[] = [
         fix: "Supply items (category, unit, par/min level, vendor), lots with expiration at a station or asset, and a transaction ledger that follows the PartTransaction pattern (quantity on hand is the sum of transactions). Add a supplies check flow, reorder and expiration alerts, and usage reports. Replace the Medical Supplies placeholder. Needs schema approval.",
         who: "Operator approves schema; agent builds; operator click-check.",
         done: "A supply with a lot can be received, used, and counted. Reorder and expiration alerts fire. Medical Supplies placeholder is gone." },
+      { n: "4.2", title: "Restock list from the EMS chart takes supplies off the shelf (P1-9)", status: "New",
+        problem: "When a chart records an IV start, nothing knows that a catheter, start kit, and lock kit were used.",
+        why: "A restock list after a cardiac arrest saves the crew from guessing, and the supply count stays right.",
+        fix: "The EMS chart builds the restock list (NEMSIS plan 15.5: each procedure and medication maps to supply items). This step lets the crew confirm that list and post it as 'used' transactions against the unit's supply stock, which then drives reorder alerts.",
+        who: "Agent after 4.1 and NEMSIS 15.5; operator click-check.",
+        done: "Confirming a chart's restock list lowers the unit's stock for each item.",
+        files: "Supply ledger from 4.1, EMS chart restock panel (NEMSIS 15.5).",
+        checks: `${VERIFY}. Staging: chart an IV on cifpdil, confirm restock, see the counts drop.`,
+        gate: "Depends on 4.1 and NEMSIS plan 15.5." },
     ],
   },
   {
@@ -192,6 +210,7 @@ const decided = [
   ["2026-12-17 afternoon", "PM on calendar", "When someone schedules a PM such as an oil change for A1, it appears on the calendar so the shift commander can see it and not put a crew on that unit, and so volunteers do not take that apparatus out.", "Later"],
   ["2026-12-17 evening", "Hold released", "Planning review closed. Stage 1.1 is Next (no schema, no auth). Merge latest staging/staging-checks into this branch first.", "1.1"],
   ["2026-12-17 evening", "Photos", "Photo uploads use the Shared foundations Stage 1 file store when it exists.", "6.1, 3"],
+  ["2026-12-20", "FirstDue notes", "Bulk tests for hose, SCBA flow, and bottle hydro are 3.5. The EMS restock list posting to supplies is 4.2. PPE exposure events (5.1) will use the shared exposure record (Shared foundations Stage 6) so exposures show in one place on the person. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md.", "3.5, 4.2, 5.1"],
 ];
 
 const stillOpen = [
@@ -382,7 +401,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 17, 2026 evening (Chicago) · Branch features/worktree-3 · Stage 0 done · Next is Stage 1.1</Text>
+        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · FirstDue notes added (3.5 bulk tests, 4.2 restock) · Branch features/worktree-3 · Stage 0 done · Next is Stage 1.1</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
       <Callout tone="success" title="Stage 0 is done; Stage 1.1 is Next">

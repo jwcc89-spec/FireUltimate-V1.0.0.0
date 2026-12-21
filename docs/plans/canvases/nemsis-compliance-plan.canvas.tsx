@@ -714,13 +714,13 @@ const stages: StageDef[] = [
       },
       {
         n: "13.9",
-        status: "Next",
+        status: "Updated",
         title: "A user who can only do Clinical QM reviews",
         problem: "A User already sees many parts of the platform (incidents, schedule, messaging, EMS charts, and more). There is no account that can open only Clinical Quality Management.",
         why: "Outside or dedicated clinical reviewers should not see crew charts, personnel, or other department modules.",
         fix: "Needs an access/auth change, so it waits for operator OK. Two paths: (A, recommended first) keep the User role, put the person in a Clinical Review group, grant only EMS Quality Management for the Clinical type, and block every other page and action. (B) add a new role below User with no default page grants, then grant only Clinical QM. Path B is cleaner isolation and is still an auth change. Either path must keep tenant isolation and must not give ems.write or unlock. The clinical reviewer can open the QM list, Clinical reviews, Summary, PCR, feedback, notes and messages for charts in their department. They cannot open Reporting > EMS, NERIS, Admin Functions, or other modules.",
         who: "Agent after operator approves the access approach; this is an auth change",
-        done: "On staging, a Clinical-only account signs in, sees Quality Management and Clinical reviews only, and is blocked from every other page and API.",
+        done: "Built 2026-12-20 (path A approved by operator). Click-test on staging: a User in a Clinical Review group with only Allow on 'EMS Quality Management, Clinical reviews only' (ems.qm.clinical) signs in, lands on Quality Management, sees Clinical reviews only, and is blocked from every other page and API. No schema or migration.",
       },
     ],
   },
@@ -742,6 +742,102 @@ const stages: StageDef[] = [
       },
     ],
   },
+  {
+    id: "15",
+    name: "Stage 15 — Chart speed-ups from the FirstDue meeting (2026-12-20)",
+    summary:
+      "Ideas from the FirstDue demo (docs/meetings/2026-12-17-firstdue-demo-notes.md) that make the EMS chart faster and safer. 15.1 to 15.3 need no schema and can start after 13.9 and 14.1. Exposures on the chart are planned on the Health and wellness canvas (Shared foundations Stage 6). The AI narrative is on the AI assistant canvas.",
+    steps: [
+      {
+        n: "15.1",
+        status: "New",
+        title: "One 'No Delay' for the whole Delays section (P2-5)",
+        problem: "Incident tab > Delays has five fields (Dispatch, Response, Scene, Transport, Turn-Around: eResponse.08 to .12). Crews pick None/No Delay in each one.",
+        why: "Most calls have no delays; one click should cover them.",
+        fix: "Add a 'No delays' check box at the top of the Delays section. Checked: every active (shown) delay field gets None/No Delay, and fields hidden by Edit Fields or by 'applies' rules (Transport Delays when not transported) are left alone. Unchecking clears only the values the box set. Choosing a real delay in any field unchecks the box.",
+        who: "Agent; operator click-check",
+        done: "One click fills No Delay in every visible delay field; Transport Delays stays empty on a non-transport chart; the export validates.",
+      },
+      {
+        n: "15.2",
+        status: "New",
+        title: "Required Fields button on the EMS chart, on by default (P2-4)",
+        problem: "The NERIS report has a 'show required fields only' switch (showRequiredOnly in src/pages/NerisReportFormPage.tsx). The EMS chart has none.",
+        why: "Crews should see only what they must fill first.",
+        fix: "Add a Required Fields switch to the EMS chart header, on when the chart opens. On: fields that are not required (by NEMSIS, Illinois, or Edit Fields rules, including required-when) are hidden. Off: those fields show again, but fields an admin hid in Edit Fields stay hidden. Required-when fields appear as soon as their condition becomes true.",
+        who: "Agent; operator click-check",
+        done: "A new chart opens with only required fields; turning the switch off shows the rest except admin-hidden fields.",
+      },
+      {
+        n: "15.3",
+        status: "New",
+        title: "Default medication doses with admin ranges and a confirm box (P2-2)",
+        problem: "Adding a medication fills time, name, code, crew, and authorization, not the dose (addTreatments in src/pages/ems/EmsFlowchart.tsx). Medication list items are seeded from Region VII (server/modules/emsDefaults.mjs) with routes only.",
+        why: "Example: albuterol defaults to 2.5 mg. A typed 25 instead of 2.5 should be caught.",
+        fix: "1) Each medication list item gets an optional default dose, unit, and allowed range (min and max) stored in its existing details JSON (no schema). 2) Seed defaults from the Region VII Standing Medical Orders. 3) EMS Settings: admin edits defaults and ranges and turns defaults on or off for the department. 4) On the chart, a default fills dose and unit and shows an unchecked 'Confirm dose' box beside it; the chart cannot lock until every defaulted dose is confirmed. 5) A dose outside the range shows bold red with a warning but can still be saved (the crew may have a reason).",
+        who: "Agent; operator supplies or confirms the Region VII dose list; operator click-check",
+        done: "Albuterol fills 2.5 mg with an unchecked confirm box; typing 25 shows red; the chart will not lock until the box is checked.",
+      },
+      {
+        n: "15.4",
+        status: "New",
+        title: "Suggest the CMS service level (BLS, ALS1, ALS2 and others) (P2-7)",
+        problem: "CMS Service Level (ePayment.50) is an admin-only field picked by hand.",
+        why: "The level follows Medicare rules from what was done: for example ALS2 needs three or more separate IV/IO medication administrations or certain procedures (such as intubation, cardiac pacing, defibrillation, central line, chest decompression, surgical airway, IO line). Getting it right matters for billing.",
+        fix: "Research first: write the CMS ambulance level rules (42 CFR 414.605 definitions and the CMS ALS2 procedure list) into a table and have the operator or billing contact confirm. Then compute a suggested level from the chart's medications, procedures, and transport, show it with the reason, and let the admin accept or change it. Never overwrite a level an admin already set.",
+        who: "Agent research, operator or EMS|MC contact confirms, then agent builds",
+        done: "A chart with intubation suggests ALS2 with the reason shown; an admin can override.",
+      },
+      {
+        n: "15.5",
+        status: "New",
+        title: "Restock list from procedures and medications (P1-9)",
+        problem: "Charting an IV does not tell anyone that a catheter, start kit, and lock kit were used.",
+        why: "After a cardiac arrest the crew needs a restock list without guessing.",
+        fix: "Admin maps each procedure and medication to supply items and quantities (EMS Settings). The chart builds a Restock list from what was charted, shown on the chart and printable. When Logistics supplies exist (Logistics plan 4.1 and 4.2), the crew can post the list to the unit's stock.",
+        who: "Agent; operator gives the first mappings (IV start, IO, intubation, CPR)",
+        done: "A chart with an IV start lists catheter, start kit, and lock kit on the Restock list.",
+      },
+      {
+        n: "15.6",
+        status: "New",
+        title: "Call-type workflow rules: required fields and required procedures (P2-3, P2-6)",
+        problem: "Edit Fields can require a field when another field has a value. FirstDue lets admins write workflows such as 'when the call type is Chest Pain, require these fields and these procedures'.",
+        why: "Protocol-driven charts are more complete and QM finds fewer gaps.",
+        fix: "Extend Edit Fields rules so a condition can require procedures or medications (for example a 12-lead on Chest Pain), not only fields, and so several conditions can combine. Use the shared rule format from Shared foundations Stage 7 so NERIS uses the same rules later.",
+        who: "Agent after the rule format is approved; operator click-check",
+        done: "A Chest Pain chart cannot lock until a 12-lead is charted; other call types are unaffected.",
+      },
+    ],
+  },
+  {
+    id: "16",
+    name: "Stage 16 — QM extras from the FirstDue meeting (2026-12-20)",
+    summary:
+      "Who can change what during each review type, and scores that build each member's score card. AI pre-review of charts is on the AI assistant canvas (Stage 2) and shows inside the QM review screen built here.",
+    steps: [
+      {
+        n: "16.1",
+        status: "New",
+        title: "Fields each review type may edit (P2-14)",
+        problem: "Admin-only fields (ems.adminFields) can be edited on a locked chart, but there is no per-review-type list.",
+        why: "A billing reviewer should fix billing fields only; a documentation reviewer may fix other fields; clinical may fix none.",
+        fix: "EMS Settings > Quality Management: for each review type (Documentation, Billing, Clinical, and admin-added types), pick which chart fields the reviewer may edit while that review is open. Every edit is logged with reviewer, time, old and new value. Stored with the QM settings in EmsAgencySettings.detailsJson. Touches who can edit, so it needs operator OK.",
+        who: "Agent after operator OK (access rule change); operator click-check",
+        done: "A billing reviewer can change ePayment fields on a locked chart and nothing else; the change log shows the edit.",
+      },
+      {
+        n: "16.2",
+        status: "New",
+        title: "Reviewer scores and a personal score card (P2-15, P2-16)",
+        problem: "QM has a rating list but no score per chart that rolls up per member.",
+        why: "Members should see how they are doing. Scores can feed Analytics and maybe year-end awards.",
+        fix: "Documentation and Clinical reviewers give a score (admin-set scale or checklist). The AI pre-review score (AI assistant plan 2.3) shows beside it when that exists. Each member's dashboard shows their own score card (average by month, recent feedback). Analytics plan 6.1 reports on it. Members see only their own scores.",
+        who: "Agent; operator picks the scale",
+        done: "A reviewer scores a chart; the crew member sees it on their score card; another member cannot.",
+      },
+    ],
+  },
 ];
 
 const timeline = [
@@ -755,6 +851,7 @@ const timeline = [
   ["Stages 11 and 12", "Operator review fixes (2026-12-13) and the admin field editor", "Order set by the operator"],
   ["Stage 13", "QM and print view redesign (needs a migration)", "After the Lock button (11.8)"],
   ["Stage 14", "EMS|MC billing research, then an export if they accept NEMSIS 3.5.1", "After QM list follow-ups; no live send until a BAA"],
+  ["Stages 15 and 16", "FirstDue meeting ideas: chart speed-ups and QM extras", "Proposed after 13.9 and 14.1; operator sets the order (FirstDue intake canvas)"],
 ];
 
 const decided = [
@@ -798,6 +895,7 @@ const decided = [
   ["Stage 11/12 decisions (2026-12-13)", "Order: 11.1 and 11.2 first, then 11.6 Multiple assessments + Quick Ax (2026-12-14), then the rest of Stage 11, with 11.13 Anatomical body picture near the end; 9.3 continues alongside. Lock: a top-bar 'Lock' button (grey open padlock, blue closed padlock) replaces Validate / Approve and Lock; it locks right away once all required fields (except admin-only) are filled and there are no Errors; only admins edit or unlock a locked chart; it then goes to QM, which can send it back. Gender: buttons (Female, Male, Unknown, Other). Corrected 2026-12-14: still exported as ePatient.13, because the Illinois rules require Gender when patient contact is made. Ethnicity: none (already a Race choice). Height: feet and inches custom field, not exported. Non-crew members: chart and printout only. Maps: US Census lookup plus a free routing service, scene to hospital only until BAAs. Edit Fields demo: the EMS chart's Incident tab. Storage: new tables for custom fields and links (migration to be reviewed before applying). Admin-only fields: through existing Groups & Permissions. 11.9 locked-chart view limits: approved."],
   ["QM (2026-12-13)", "Own submenu under Reporting, gated by a new 'EMS Quality Management' permission through Groups & Permissions (approved). Admin-editable review types (defaults Documentation, Clinical, Billing with ESO's statuses); the admin picks which types are created automatically on lock; reviewer groups per type; claim or admin-assign. Info Needed requires feedback, notifies the crew member who locked the chart (in-app plus email, no patient information), and unlocks the chart for its crew until they lock it again. Feedback goes to the crew; notes stay with reviewers. Admin rating list. All four tabs (Summary, PCR, Files, Messages) in the first version. Billing statuses are labels only. New tables approved in principle; the migration is reviewed before it is applied. Print view redesigned before or alongside QM; footer = Report #, Page X of Y, Printed on, Locked by, our report ID (ESO's PCRID, Template Version and Data Version are not required)."],
   ["NEMSIS vendor accounts (2026-12-10)", "Requested from Bengie Alexandre (NEMSIS TAC): Vendor 'Fire Ultimate HQ', Software 'Fire Ultimate', jeremy@fireultimatehq.com."],
+  ["FirstDue meeting (2026-12-20)", "EMS ideas from the FirstDue demo are Stages 15 (No Delay, Required Fields switch, default doses with ranges, CMS level, restock list, call-type workflow rules) and 16 (field edit rights per review type, score card). Source: docs/meetings/2026-12-17-firstdue-demo-notes.md. Order is set on the FirstDue intake canvas."],
 ];
 
 const stillOpen = [
@@ -818,16 +916,20 @@ const stillOpen = [
   ["QM list columns (2026-12-16)", "Decided with Batch D defaults: assigned date = lock time; Reviewer = selected type (or first unfinished when All); blank type cells say Not started."],
   ["Vitals required-when (2026-12-16)", "Batch D: Required when on Vitals can use any pick-list on any chart tab (CAD Call Type, Chief Complaint, Primary Impression, Dispatch complaint, and the rest)."],
   ["Depart Scene / eTimes.09 (2026-12-17)", "Editable whenever Unit Disposition is not Cancelled Prior to Arrival (4227005), including No Patient Found. Was wrongly tied to transport only; Illinois and national rules require left-scene time for any other disposition."],
-  ["Clinical PCR crew names (2026-12-17)", "When Lead provider is unchecked for Clinical Summary, the Clinical PCR hides crew/provider names too (not only the Summary tab). Documentation and Billing PCR stay full. Open chart in a new tab still shows names until 13.9 Clinical-only access."],
+  ["Clinical PCR crew names (2026-12-17)", "When Lead provider is unchecked for Clinical Summary, the Clinical PCR hides crew/provider names too (not only the Summary tab). Documentation and Billing PCR stay full. Open chart in a new tab still shows names for people who hold full EMS access; a Clinical-only reviewer (13.9) has no Open chart button."],
   ["QM look (2026-12-17)", "QM list and review screens use the app's searchable dropdowns (not plain browser selects). Review status badges: yellow In Progress / Incomplete / Pending / Not started; green Done / Do Not Bill / Complete / Closed / Billed; blue Reviewed / Approved; red Info Needed. Clinical PCR with crew hidden also hides the signature page. Redesign same evening (ESO-style): page title and helper text removed (breadcrumb already says Reporting > Quality Management); Reviews / Type / Status filter bar under the header; review screen has a dark top bar (review switcher with + Add review, Incident, EHR, Review Status with color dot, Claim), icon tabs (Summary, PCR, Messages), and a sectioned Summary (Review with reviewer/assign/rating, Incident, Clinical) showing labels instead of NEMSIS codes. Sidebar: Feedback (category chips, sent-to-crew marker) and Internal notes (sticky-note style)."],
   ["QM Summary fields per type (2026-12-17)", "EMS Settings > Quality Management: each review type has its own Summary page fields (tap the built-in rows, plus 'More fields from the chart' to add any single-value chart field, about 278). Saved in EmsAgencySettings.detailsJson.qm.summaryFieldsByType keyed by type name; no schema change. Clinical's older list is the fallback for Clinical. Patient name and identifiers are never offered. Turning off Lead provider on any type hides crew names and signatures on that type's PCR. Impressions show wording (Shortness of Breath (R06.02)), not just the ICD code. Messages tab is a chat thread (bubbles, yours on the right, Enter to send)."],
   ["QM settings look (2026-12-17)", "EMS Settings > Quality Management redesigned: 'How reviews move' intro, one card per review type (inline name, In use / Start when locked switches, trash icon), status rows with color dots and a Sends to crew switch (In Progress shown fixed first), Reviewed by group chips, Summary page fields, dashed Add review type, chip editors for Feedback categories and Ratings, sticky Save bar with unsaved-changes notice. Same saved data."],
   ["QM polish click test (2026-12-17)", "Operator reported all click checks complete for the same-day QM polish (status colors, ESO-style screens, per-type Summary fields, impression wording, chat Messages, QM settings redesign) and the Depart Scene / County lookup fixes."],
   ["Batch D click test (2026-12-17)", "Operator reported Batch D staging click checks passed. Only follow-up was Clinical PCR still showing crew names with Lead provider unchecked — fixed same day."],
-  ["Clinical-only account (2026-12-16)", "Auth change. Choose a Clinical Review group with every other page blocked, or a new role below User. Needs operator OK before any access change."],
+  ["Clinical-only account (2026-12-20)", "Operator approved path A: keep the User role and use a Clinical Review group. New access key ems.qm.clinical ('EMS Quality Management, Clinical reviews only'); everyone with ems.qm also holds it, so QM routes and the menu check this one key. A person who holds ems.qm.clinical but not ems.qm only sees review types named Clinical (list, detail, add, feedback, notes, messages) and can only be assigned Clinical reviews. If that person's role is User they are also locked down: every other grant is off, the app sends them to Quality Management, and the server refuses every route except sign-in, their own grants and the QM review routes, so pages added later stay closed without a deny list. They get no Open chart button, bell, dashboard or EMS access (no ems.write, unlock or manage). Roles, schema and migrations are unchanged. Setup: Admin Functions > Manage Groups, make a group 'Clinical Review', add the person, then Edit Access on the Quality Management page and Allow the group. The review type must keep the name Clinical."],
   ["EMS|MC contact (2026-12-16)", "Need a department or EMS|MC contact who can say what file they accept (NEMSIS 3.5.1 XML or another format) and whether a BAA is already in place."],
   ["QM Files tab (2026-12-14)", "Not built: EMS charts have no file attachments yet (ECG strips, face sheets). Decide whether to add chart attachments (likely a storage decision, possibly a migration) before building the Files tab."],
-  ["Production migration", "The Stage 12/13 migration is applied on staging only. Apply on production (Neon backup first) before Batch C reaches production."]
+  ["Production migration", "The Stage 12/13 migration is applied on staging only. Apply on production (Neon backup first) before Batch C reaches production."],
+  ["Region VII doses (before 15.3)", "Operator: confirm the default dose and allowed range list (or send the Region VII SMO dose table)."],
+  ["CMS level rules (before 15.4)", "Who confirms the CMS level rules: the operator, EMS|MC, or a department biller?"],
+  ["Restock mappings (before 15.5)", "Which supplies go with IV start, IO, intubation, and CPR?"],
+  ["Score scale (before 16.2)", "Score out of 100, 1 to 5, or a checklist? Do members see reviewer names on their score card?"],
 ];
 
 const safety = [
@@ -877,7 +979,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 17, 2026 8:50pm (America/Chicago) — Batch D and tonight's QM polish click-tested Done. Next: 13.9 Clinical-only reviewer (needs access OK), then 14.1 EMS|MC research. Next: 13.9 (access OK) then 14.1 EMS|MC research. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 20, 2026 (America/Chicago) — 13.9 Clinical-only reviewer built (path A) and waiting on staging click-test; then 14.1 EMS|MC research. FirstDue meeting ideas added as Stages 15 and 16 (planning only). Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

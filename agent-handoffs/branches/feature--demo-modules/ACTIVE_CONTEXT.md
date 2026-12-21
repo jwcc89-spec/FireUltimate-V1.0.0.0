@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-17 (America/Chicago) — Groups plan closed and archived. Operator keeps the four built-in roles (no custom roles for now). No active plan on this branch; operator names the next task. Branch + staging tip at `986a73f` before session-close commit. Detail: `sessions/2026-12-17-groups-plan-closed.md`.
+Updated: 2026-12-20 (America/Chicago) — FirstDue meeting notes (both parts) recorded and mapped to canvases; planning only, no code. Active plan on this branch: FirstDue intake canvas. Earlier: Groups plan closed 2026-12-17 (`sessions/2026-12-17-groups-plan-closed.md`).
 
 ---
 
@@ -14,7 +14,9 @@ Updated: 2026-12-17 (America/Chicago) — Groups plan closed and archived. Opera
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: Resend/Twilio vars present; `MESSAGING_MODE=log`.
 
 ## Active plan
-- None on this branch. Groups plan archived: `docs/completed/groups-permissions-messaging-plan.canvas.tsx`
+- FirstDue intake and priorities: `docs/plans/canvases/firstdue-intake-plan.canvas.tsx`. Live: `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/firstdue-intake-plan.canvas.tsx`. **Next: 1.1 operator answers (Still open), then 1.2 approve order and worktree lanes.** It routes work to other plans; build steps live on those plans.
+- New plans (live canvases in the V1 folder): command-360, fire-prevention, personnel-scheduling, ai-assistant, health-wellness. Edited: shared-foundations, mobile-response, logistics, analytics, payroll (live in the worktree3 folder), nemsis-compliance, backlog-integration (live in the V1 folder).
+- Groups plan archived: `docs/completed/groups-permissions-messaging-plan.canvas.tsx`
 - Backlog (holds old Stages 13–14, Stage 12 production migration, settings keys, other parked): `docs/plans/canvases/backlog-integration-plan.canvas.tsx` — tab "Parked from other plans". Live canvas: `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/backlog-integration-plan.canvas.tsx` (worktree-3 also edits Stage 5; pull before syncing).
 
 ## Hard rules
@@ -28,6 +30,6 @@ Updated: 2026-12-17 (America/Chicago) — Groups plan closed and archived. Opera
 - Custom roles (old Stages 13–14): dropped for now (operator, 2026-12-17). Do not start unless named.
 
 ## Open decisions / Later
-- FirstDue demo notes Part 1 recorded verbatim: `docs/meetings/2026-12-17-firstdue-demo-notes.md`. Part 2 pending from operator; then question round, map items to canvases or new plans, then prioritize.
+- FirstDue demo notes (verbatim, both parts, with mapping in section 5): `docs/meetings/2026-12-17-firstdue-demo-notes.md`. Proposed waves/lanes on the intake canvas need operator approval before any build starts.
 - Production migration `20261216180000_add_maintenance_assigned_user_id`: needs written OK (backup Neon, apply, then main merge). Tracked on backlog plan.
 - Backlog: custom User Types as roles; separate `settings.<module>` keys; Twilio webhooks; SSE; attachments; push; digests; group membership audit; mixed conversations.

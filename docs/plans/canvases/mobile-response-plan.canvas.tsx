@@ -209,6 +209,42 @@ const stages: StageDef[] = [
         files: "Map marker and hydrant models in prisma/schema.prisma (sharing column, after approval), src/pages/displays/CallMap.tsx, hydrant admin page.",
         checks: `${VERIFY}. Add node --test that an unlinked tenant cannot read mutual-aid markers.`,
         gate: "Schema approval. Depends on Shared foundations Stage 3." },
+      { n: "5.4", title: "Command 360 opens from the Command status (FirstDue notes P1-1)", status: "New",
+        problem: "Command is only an apparatus status today. FirstDue opens a command board when the unit taps Command on scene.",
+        why: "The operator wants the same: the iPad on the first-in unit becomes the command board (named Command 360).",
+        fix: "When an apparatus taps Command (3.3), offer 'Open Command 360' for that incident. The board itself (templates, drag and drop, PAR and IDLH timers, crews, benchmarks, building info) is planned on the Command 360 canvas. This step is only the entry point and the iPad layout.",
+        who: "Agent after Stage 3.3 and Command 360 Stage 1; operator click-check on an iPad.",
+        done: "Tapping Command on a logged-in apparatus opens the Command 360 board for that incident.",
+        files: "Phone call screen (Stage 3.2), Command 360 page (Command 360 plan).",
+        checks: `${VERIFY}. Operator: apparatus iPad, test CAD call on cifpdil staging, tap Command, board opens.`,
+        gate: "Depends on Stage 3.3 and the Command 360 plan." },
+      { n: "5.5", title: "Quick add pre-plan ticket with photos from the scene (P1-5)", status: "New",
+        problem: "Crews learn building facts on scene (contacts, size, hazards) and have nowhere fast to put them.",
+        why: "Information is lost if it waits for someone to type a full pre-plan later.",
+        fix: "A Quick Add button on the call screen and the map. It saves a short ticket against the address: contact name and phone, building size, hazards, free note, and photos. The ticket shows in Fire Prevention > Pre-Plans as 'Needs entry' so someone enters it properly later. Photos can also go straight into an existing pre-plan. The ticket record and the Pre-Plans list are Fire Prevention plan Stage 2. Photos need Shared foundations Stage 1 (file storage).",
+        who: "Agent; operator click-check from a phone on scene of a test call.",
+        done: "A phone saves a ticket with two photos; it appears on Pre-Plans as Needs entry for that address.",
+        files: "Phone call screen, map screen, Fire Prevention ticket API (Fire Prevention plan 2.1).",
+        checks: `${VERIFY}. Staging: save a ticket on cifpdil, confirm it lists under Pre-Plans and a second tenant cannot read it.`,
+        gate: "Depends on Fire Prevention plan 2.1 and Shared foundations Stage 1." },
+      { n: "5.6", title: "Apparatus narrative and actions taken from the app (P1-11)", status: "New",
+        problem: "The NERIS report already has a per-unit narrative under Resources (unitNarrative in resource_units_json). Nothing lets the unit fill it from the app.",
+        why: "The officer on each apparatus knows what that unit did. Filling it from the iPad saves the report writer from chasing every unit.",
+        fix: "When signed in as an apparatus, show 'Unit narrative' and 'Actions taken' for that unit on that call. Save into the same NERIS resource unit entry the desktop uses. Follow the Sync rule: if a person already edited that NERIS field, show the app text as a proposed value instead of overwriting. Desktop gets the same small editor for departments that use it. NERIS today has incident-level actions taken; per-unit actions taken must be checked against NERIS 1.5 (backlog plan Stage 7) before choosing where it is stored.",
+        who: "Agent; operator click-check.",
+        done: "An apparatus iPad saves a narrative and actions for its unit; the NERIS report shows them under that unit in Resources.",
+        files: "src/pages/NerisReportFormPage.tsx (resource unit section), NERIS draft save route in server/neris-proxy.mjs, phone call screen.",
+        checks: `${VERIFY}. Staging: apparatus login on cifpdil, save narrative, open the NERIS report and see it under the unit.`,
+        gate: "Depends on Stage 2.2 apparatus sign-in. Per-unit actions storage waits on backlog plan 7.1." },
+      { n: "5.7", title: "Request time off from the app (P2-17)", status: "New",
+        problem: "Members cannot request time off from a phone. The operator calls this very important.",
+        why: "Most time-off requests happen away from a desk.",
+        fix: "Phone screen to request time off (date, hours or full shift, type, note) and see the request status. Approval rules, request types, and the desktop approval screen are planned on the Personnel and scheduling plan Stage 5.1; this step is the phone screen only.",
+        who: "Agent after Personnel and scheduling 5.1; operator click-check.",
+        done: "A member requests a day off on the phone; a supervisor sees and approves it on the desktop; the schedule shows it.",
+        files: "Phone menu, Personnel and scheduling time-off API.",
+        checks: `${VERIFY}. Staging click steps on cifpdil with a member and a supervisor account.`,
+        gate: "Depends on Personnel and scheduling plan 5.1." },
     ],
   },
 ];
@@ -260,6 +296,7 @@ const decided = [
   ["2026-12-17 evening", "App technology", "Capacitor wraps the existing React + Vite site for iOS and Android (Stage 2.0)."],
   ["2026-12-17 evening", "Silent override", "CAD alerts can override silent and Do Not Disturb. Each member turns it on or off in app settings, like IaR. Request Apple Critical Alerts in Stage 1.6; Android uses an alarm-style channel."],
   ["2026-12-17 evening", "Shared pieces", "Mutual-aid links, file storage, and the superadmin console live on the Shared foundations canvas. Map sharing (5.3) depends on its Stage 3."],
+  ["2026-12-20", "FirstDue notes", "Four FirstDue meeting items land here as Stage 5.4 to 5.7: Command 360 entry, quick add pre-plan tickets with photos, apparatus narrative and actions, and time-off requests. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md. The full Command 360 board has its own canvas."],
 ];
 
 const stillOpen = [
@@ -438,7 +475,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 17, 2026 evening (Chicago) · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
+        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · FirstDue notes added as Stage 5.4 to 5.7 · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
         <H1>Fire Ultimate — phone response app plan</H1>
       </Stack>
       <Callout tone="success" title="Stage 1 is store preapproval">

@@ -68,15 +68,25 @@ An index only. The meaning is whatever the verbatim notes above say.
 
 ---
 
-## 3. Open questions for the operator
+## 3. Open questions and answers
 
-_Empty until Part 2 is added. Agents add questions here during the question round._
+### Operator's questions (answered December 20, 2026)
+
+- **What is SFTP?** Secure File Transfer Protocol: an encrypted way for one computer to put files into a folder on another computer, using a username and password or a key. Think of a locked shared drop box between two systems that works on a schedule without anyone emailing anything.
+- **CAD "pull XML and SFTP feed" (P1-2):** XML is a file format (structured text with labels, for example `<Unit>E1</Unit><OnScene>14:32:05</OnScene>`). The 911 center's CAD writes a file like that for each call and for every change. Either the CAD drops the files in an SFTP folder, or our server "pulls" them by asking the CAD's web address every 30 to 60 seconds. Either way we would get every update (units added, times, notes, closing), not just the first email. It needs the 911 center's agreement and their CAD vendor's export, and sometimes a fee and a VPN or IP allow list. Research step: backlog plan 2.5.
+- **"Send reports via SFTP" (P2-31):** a scheduled report file is dropped automatically into another organization's SFTP folder (billing company, city records system, state agency) instead of being emailed. Analytics plan 5.2.
+- **What are pivot tables and how do they help (P2-32)?** A pivot table regroups a long list into a summary grid you can rearrange by dragging. Example: 2,000 incident rows become stations down the side, months across the top, and call counts in each box; swap in average response time or call type without a programmer writing a new report. Officers answer new questions themselves and save the layout as a report or dashboard tile. Analytics plan 4.2.
+- **FirstWatch (P2-37):** a third-party data analysis service many EMS and fire agencies use to watch CAD and ePCR data, measure performance, and compare trends. Model for the Analytics forecaster (6.2).
+
+### Questions for the operator
+
+Kept on the canvases so they stay current. The full list is on the FirstDue intake canvas, Decisions tab (`docs/plans/canvases/firstdue-intake-plan.canvas.tsx`), with each question also on its owning plan's Still open table.
 
 ---
 
 ## 4. Part 2 notes (verbatim)
 
-Added December 20, 2026 (Chicago). Copied exactly as written by the operator. Do not edit wording or fix typos here. Bullets are numbered P2-1 to P2-38 in section 2b for citing; the numbers are not part of the original notes.
+Added December 20, 2026 (Chicago). Copied exactly as written by the operator. Do not edit wording or fix typos here. For citing, Part 1 bullets are P1-1 to P1-12 and Part 2 bullets are P2-1 to P2-37, counted in the order written (section 5 lists them). The numbers are not part of the original notes.
 
 - First due utilizes and AI assistant. It works by you talking into it so i can record your narrative. It transcribes a professional based narrative off of what you spoke. Additionally, it takes the information that you gave it and also populates the applicable fields in the NERIS report and EMS report.
 - We need to prepopulate medication dosages when a drug is clicked. Example, if the user selects abulterol, the preset dose would be 2.5 mg. All doses would pre populate from Region VII and an admin would be able to update them and also choose to use or not to use them. Additionally, the admin can set the range, meaning if i typed 25 instead of 2.5, and the range was 2.0-3.0, it would be bolded and red to warn the user that an incorrect dose may have been typed in. For all prepopulated doses, the user has to acknowlede by clicking a checkbox next to the dose in the treatment.
@@ -128,4 +138,56 @@ Operator's closing lines (Part 2):
 
 ## 5. Mapping to plans
 
-_Empty until the plan session. For each bullet, record which canvas plan it goes to (existing or new), the step, and the date decided._
+Mapped December 20, 2026. The visual version, with the build-first list and proposed order, is the FirstDue intake canvas (`docs/plans/canvases/firstdue-intake-plan.canvas.tsx`). Plan files are in `docs/plans/canvases/`. "Shared" means `shared-foundations-plan.canvas.tsx`.
+
+| Note | Summary (see exact words above) | Plan and step |
+|------|--------------------------------|---------------|
+| P1-1 | Command board (Command 360) | Command 360 plan (all stages); phone 5.4 |
+| P1-2 | CAD by XML pull and SFTP feed | Backlog 2.5 |
+| P1-3 | Colored zones, quick marker strip, popups; quick pre-plan in basic package | Fire Prevention 1.1–1.3; Shared 4 |
+| P1-4 | AI narrative fills NERIS/NEMSIS | AI assistant 1.1, 1.2 |
+| P1-5 | Quick add pre-plan ticket and photos | Phone 5.5; Fire Prevention 2.1, 2.2; Shared 1 |
+| P1-6 | Pre-plan organizer | Fire Prevention 4.1 |
+| P1-7 | RED BOX replacement in Command 360 | Command 360 3.1; Fire Prevention 2.2 |
+| P1-8 | Inspection contact log; NERIS contacts to review | Fire Prevention 3.3, 3.4 |
+| P1-9 | Procedure restock list | NEMSIS 15.5; Logistics 4.2 |
+| P1-10 | Failed item code reference | Fire Prevention 3.1 |
+| P1-11 | Apparatus narrative and actions from the app | Phone 5.6; backlog 7.1 |
+| P1-12 | Property and NERIS sync | Fire Prevention 5.1 |
+| P2-1 | AI assistant | AI assistant 1.1, 1.2 |
+| P2-2 | Default medication doses, ranges, confirm box | NEMSIS 15.3 |
+| P2-3 | Workflow rules by call type | NEMSIS 15.6; Shared 7 |
+| P2-4 | Required Fields button | NEMSIS 15.2; Shared 7 |
+| P2-5 | Global No Delay | NEMSIS 15.1 |
+| P2-6 | Workflows require procedures | NEMSIS 15.6 |
+| P2-7 | CMS level auto-assign | NEMSIS 15.4 |
+| P2-8 | Exposures section linked to personnel | Health and wellness 1.1–1.3; Shared 6 |
+| P2-9 | FirstDue personnel view | Personnel and scheduling 0.2, 1.1 |
+| P2-10 | Exposures on Command 360 | Command 360 4.3; Health and wellness 1.4 |
+| P2-11 | Reinspection number -1 | Fire Prevention 3.2 |
+| P2-12 | NERIS 1.5 | Backlog Stage 7 |
+| P2-13 | AI QA on lock | AI assistant 2.1, 2.2 |
+| P2-14 | QM field edit rights per review type | NEMSIS 16.1 |
+| P2-15 | AI score and reviewer scores | AI assistant 2.3; NEMSIS 16.2 |
+| P2-16 | Score card in Analytics | Analytics 6.1 |
+| P2-17 | Time off from the phone | Phone 5.7; Personnel and scheduling 5.1 |
+| P2-18 | Call shifts | Personnel and scheduling 4.1; Shared 8 |
+| P2-19 | Qualifications revamp; one Personnel Management section | Shared 5; Personnel and scheduling 1.1, 2.1 |
+| P2-20 | Apparatus assignments and split shifts | Personnel and scheduling 2.3 |
+| P2-21 | Smart call shift | Personnel and scheduling 4.2 |
+| P2-22 | Minimum staffing | Personnel and scheduling 2.2 |
+| P2-23 | Shift Board | Personnel and scheduling 3.1 (overlaps backlog 0.1, payroll 1.5) |
+| P2-24 | Scheduling deputy, part-time violations | Personnel and scheduling 3.2 |
+| P2-25 | Availability | Personnel and scheduling 3.3 |
+| P2-26 | Job Board, comp time | Personnel and scheduling 4.3; payroll Still open |
+| P2-27 | Vacation bidding | Personnel and scheduling 5.2 |
+| P2-28 | Bulk hose and SCBA tests | Logistics 3.5 |
+| P2-29 | Bulk hydro | Logistics 3.5 |
+| P2-30 | Health and wellness module | Health and wellness 2.2; Shared 6 |
+| P2-31 | Ad hoc reports, schedules, SFTP, expiring items | Analytics 4.1, 4.3, 5.1, 5.2 |
+| P2-32 | Pivot tables | Analytics 4.2 |
+| P2-33 | Embed reports on dashboards | Analytics 3.2 |
+| P2-34 | Prebuilt dashboards | Analytics 3.1 |
+| P2-35 | Share dashboards | Analytics 3.3 |
+| P2-36 | Forecaster | Analytics 6.2 |
+| P2-37 | FirstWatch | Analytics 6.2 |

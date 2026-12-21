@@ -182,6 +182,7 @@ const decided = [
   ["2026-12-17 afternoon", "POC schedule shape", "Copy ESO's rows: Weekday Station Coverage, On Call Nights, Weekend AM/PM, with names and open shifts."],
   ["2026-12-17 afternoon", "Pay on personnel", "Add an hourly rate for now, unless the department pays everyone the same (Crescent). Larger pay dashboard later."],
   ["2026-12-17 afternoon", "ESO time clock", "Separate sign-in page with IN, OUT, CLEAR, and a Note. Worksheet shows vehicle, shift, Emp ID, name, qualification, times, duration. Detail By Employee shows earning codes (ONW, OCPM, R) and cost centers."],
+  ["2026-12-20", "FirstDue notes", "The FirstDue meeting added a Personnel and scheduling plan (Shift Board, call shifts, Job Board, time off, vacation bidding, part-time hour limits) and a Personnel Management hub (Shared foundations Stage 5). Payroll keeps pay setup, time clock, time cards, and export. See Still open for the overlaps. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md."],
 ];
 
 const stillOpen = [
@@ -193,6 +194,10 @@ const stillOpen = [
   ["CSV columns (before 2.3)", "Suggested: Emp ID, name, date, pay code, hours, rate, estimated pay, cost center. Add or remove?"],
   ["Earning codes", "Should Fire Ultimate pay codes map 1:1 to ESO-style codes such as R, ONW, and OCPM?"],
   ["Personnel pay dashboard", "Larger profile later: certifications list layout and qualifications. Hourly rate only for now?"],
+  ["Command calendar vs Shift Board (before 1.5)", "1.5 here, backlog plan 0.1 (command-style month calendar), and the FirstDue Shift Board (Personnel and scheduling 3.1) look like one screen. Build one screen in one plan?"],
+  ["Open-seat reminders vs call shifts (before 3.2)", "3.2 open-seat reminders and the FirstDue call shifts feature (Personnel and scheduling 4.1) both notify people about open seats. Fold 3.2 reminders into call shifts?"],
+  ["Comp time (before 1.1)", "The FirstDue Job Board can show comp time for the prevention bureau. Does a comp time balance belong in payroll pay codes?"],
+  ["Rate location (before 1.2)", "Hourly rate goes on the new Personnel Management hub (Shared foundations Stage 5). Same column, new screen. OK?"],
 ];
 
 function Line({ label, value }: { label: string; value?: string }) {
@@ -233,7 +238,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 17, 2026 evening (Chicago) · Branch features/worktree-3 · Planning only · Next is Stage 0.3 pay rules</Text>
+        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · FirstDue overlaps added to Still open · Branch features/worktree-3 · Planning only · Next is Stage 0.3 pay rules</Text>
         <H1>Fire Ultimate — Payroll plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.3">
