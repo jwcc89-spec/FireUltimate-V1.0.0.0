@@ -8414,6 +8414,147 @@ button.personnel-schedule-open-token-claim {
   box-shadow: inset 0 0 0 2px currentColor;
 }
 
+.inspection-result-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspection-ok-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inspection-ok-box input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.inspection-ok-checked {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.inspection-issue-select {
+  min-width: 150px;
+  min-height: 34px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-weight: 600;
+}
+
+.inspection-issue-select.tone-critical,
+.inspection-issue-select.tone-warning,
+.inspection-issue-select.tone-neutral {
+  border-width: 2px;
+  border-color: currentColor;
+}
+
+.inspection-subheader {
+  margin: 10px 4px 2px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.inspection-item-group:first-child .inspection-subheader {
+  margin-top: 0;
+}
+
+.inspection-order-missing {
+  color: #c62828;
+  font-weight: 700;
+}
+
+.inspection-work-order {
+  width: min(40rem, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  justify-items: stretch;
+}
+
+.inspection-repair-support {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.inspection-work-order-wide {
+  grid-column: 1 / -1;
+}
+
+.maintenance-work-complete {
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+.maintenance-opened-stamp {
+  margin: -4px 0 10px;
+}
+
+.compartment-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.compartment-card-header,
+.compartment-subheader-header,
+.compartment-item-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.compartment-card-header input {
+  flex: 1 1 auto;
+  font-weight: 700;
+}
+
+.compartment-subheader {
+  margin: 10px 0 0 12px;
+  padding-left: 12px;
+  border-left: 2px solid #e2e8f0;
+}
+
+.compartment-subheader-header input {
+  flex: 1 1 auto;
+}
+
+.compartment-item-row {
+  margin: 6px 0 0 12px;
+}
+
+.compartment-item-row input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.compartment-item-row input[type="number"] {
+  width: 84px;
+}
+
+.compartment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0 12px;
+}
+
 .inspection-info-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -15271,28 +15412,13 @@ body.neris-ehr-open .page-content {
   box-shadow: 0 0 0 1px #f59e0b;
 }
 
-.maintenance-labor {
-  display: grid;
-  gap: 0.45rem;
+.maintenance-cost-row.maintenance-labor-row {
+  grid-template-columns: 140px minmax(0, 1.3fr) 80px minmax(120px, 0.9fr) minmax(0, 1.2fr) auto;
 }
 
-.maintenance-labor-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.maintenance-labor-row {
-  display: grid;
-  grid-template-columns: minmax(140px, 1fr) 90px auto auto;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-@media (max-width: 760px) {
-  .maintenance-labor-row {
-    grid-template-columns: minmax(0, 1fr) 90px;
+@media (max-width: 900px) {
+  .maintenance-cost-row.maintenance-labor-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

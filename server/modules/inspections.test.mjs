@@ -16,6 +16,7 @@ function createFakePrisma() {
     maintenanceCost: [],
     pmSchedule: [],
     equipment: [],
+    apparatusInventory: [],
     comment: [],
     checklistTemplate: [],
     checklistTemplateVersion: [],
@@ -141,26 +142,34 @@ test("inspections seed the default checklist and stay inside the department", as
     assert.equal(noReadings.status, 400);
     assert.match(noReadings.json.message, /Station, Mileage, Engine Hours, Pump Hours/);
 
-    const saved = await call("POST", "/api/inspections", {
-      body: {
-        subjectRef: "E1",
-        completedOn: "2026-11-25",
-        completedByName: "Alice Adams",
-        results: {
-          [mirrorItem]: { result: "X", recordId: record.json.data.id },
-          "engine-1": { result: "OK" },
-          "engine-2": { result: "X", recordId: otherDeptRecord.json.data.id },
-          "made-up": { result: "OK" },
-          "engine-3": { result: "maybe" },
-        },
-        details: { officer: "Lt. Brown", station: "Station 1", readings: { mileage: 45300, engineHours: 3370, pumpHours: 812 } },
+    const inspectionBody = (engine2) => ({
+      subjectRef: "E1",
+      completedOn: "2026-11-25",
+      completedByName: "Alice Adams",
+      results: {
+        [mirrorItem]: { result: "X", recordId: record.json.data.id },
+        "engine-1": { result: "OK" },
+        "engine-2": engine2,
+        "made-up": { result: "OK" },
+        "engine-3": { result: "maybe" },
       },
+      details: { officer: "Lt. Brown", station: "Station 1", readings: { mileage: 45300, engineHours: 3370, pumpHours: 812 } },
+    });
+    const noWorkOrder = await call("POST", "/api/inspections", {
+      body: inspectionBody({ result: "X", recordId: otherDeptRecord.json.data.id }),
+    });
+    assert.equal(noWorkOrder.status, 400);
+    assert.match(noWorkOrder.json.message, /Finish the work order for: Coolant level/);
+
+    const saved = await call("POST", "/api/inspections", {
+      body: inspectionBody({ result: "X", recordId: otherDeptRecord.json.data.id, workOrder: { description: "Low coolant" } }),
     });
     assert.equal(saved.status, 201);
     assert.match(saved.json.data.submissionNumber, /^INS-\d{2}-0001$/);
     assert.equal(saved.json.data.repairCount, 2);
     assert.deepEqual(Object.keys(saved.json.data.results).sort(), ["body-2", "engine-1", "engine-2"]);
-    assert.equal(saved.json.data.results["engine-2"].recordId, "");
+    assert.notEqual(saved.json.data.results["engine-2"].recordId, "");
+    assert.notEqual(saved.json.data.results["engine-2"].recordId, otherDeptRecord.json.data.id);
 
     const list = await call("GET", "/api/inspections");
     assert.equal(list.json.data.length, 1);
@@ -170,7 +179,7 @@ test("inspections seed the default checklist and stay inside the department", as
 
     const open = await call("GET", "/api/inspections/open-deficiencies?unit=E1");
     assert.equal(open.json.data.byItem[mirrorItem].recordId, record.json.data.id);
-    assert.equal(open.json.data.deficiencies.length, 1);
+    assert.equal(open.json.data.deficiencies.length, 2);
 
     const status = await call("GET", "/api/maintenance/apparatus-status");
     assert.equal(status.json.data.find((unit) => unit.unitId === "E1").readings.engineHours, 3370);
@@ -193,7 +202,7 @@ test("inspections seed the default checklist and stay inside the department", as
       body: { status: "Completed", performedByName: "Alice Adams", readings: { mileage: 45300, engineHours: 3370 } },
     });
     const afterFix = await call("GET", "/api/inspections/open-deficiencies?unit=E1");
-    assert.deepEqual(afterFix.json.data.byItem, {});
+    assert.deepEqual(Object.keys(afterFix.json.data.byItem), ["engine-2"]);
   } finally {
     await close();
   }
@@ -346,6 +355,299 @@ test("an inspection can be saved as a draft and submitted later without required
 
     const locked = await call("PATCH", `/api/inspections/${draft.json.data.id}`, { body: { subjectRef: "E1", draft: true } });
     assert.equal(locked.status, 400);
+  } finally {
+    await close();
+  }
+});
+
+const READINGS = { officer: "Lt. Brown", station: "Station 1", readings: { mileage: 50000, engineHours: 4000, pumpHours: 900 } };
+
+test("compartment inventory is manager-only, stays in the department and adds rows to the unit's inspection", async () => {
+  const { call, close } = await startServer();
+  try {
+    const layout = {
+      unitRef: "E1",
+      compartments: [
+        {
+          title: "Driver Side 1",
+          subheaders: [
+            { title: "Top Shelf", items: [{ label: "Halligan bar", quantity: 2 }, { label: "" }] },
+            { title: "", items: [{ label: "Flat head axe" }] },
+          ],
+        },
+      ],
+    };
+    assert.equal((await call("PUT", "/api/equipment/inventory", { body: layout })).status, 403);
+    assert.equal(permissionForRequest("PUT", "/api/equipment/inventory"), "maintenance.manage");
+    assert.equal(permissionForRequest("GET", "/api/equipment/inventory"), null);
+    const noName = await call("PUT", "/api/equipment/inventory", {
+      role: "admin",
+      body: { unitRef: "E1", compartments: [{ title: "", subheaders: [{ title: "Shelf", items: [] }] }] },
+    });
+    assert.equal(noName.status, 400);
+
+    const saved = await call("PUT", "/api/equipment/inventory", { role: "admin", body: layout });
+    assert.equal(saved.status, 200);
+    const [compartment] = saved.json.data.compartments;
+    assert.equal(compartment.subheaders[0].items.length, 1);
+    const halligan = compartment.subheaders[0].items[0];
+    assert.equal(halligan.quantity, 2);
+    assert.ok(halligan.id);
+
+    const again = await call("PUT", "/api/equipment/inventory", { role: "admin", body: { unitRef: "E1", compartments: saved.json.data.compartments } });
+    assert.equal(again.json.data.compartments[0].subheaders[0].items[0].id, halligan.id);
+    assert.deepEqual((await call("GET", "/api/equipment/inventory?unit=E1", { tenant: "tenantB" })).json.data.compartments, []);
+
+    const sections = (await call("GET", "/api/inspections/unit-inventory?unit=E1")).json.data;
+    assert.equal(sections[0].title, "Driver Side 1");
+    assert.deepEqual(sections[0].items[0], { id: `inv-${halligan.id}`, label: "Halligan bar (2)", group: "Top Shelf" });
+    assert.equal(sections[0].items[1].group, undefined);
+
+    const inspection = await call("POST", "/api/inspections", {
+      body: {
+        subjectRef: "E1",
+        completedOn: "2026-12-17",
+        completedByName: "Alice Adams",
+        details: READINGS,
+        results: { [`inv-${halligan.id}`]: { result: "OK" } },
+      },
+    });
+    assert.equal(inspection.status, 201);
+    assert.deepEqual(Object.keys(inspection.json.data.results), [`inv-${halligan.id}`]);
+
+    await call("PUT", "/api/equipment/inventory", { role: "admin", body: { unitRef: "E1", compartments: [] } });
+    const report = await call("GET", `/api/inspections/${inspection.json.data.id}`);
+    assert.equal(report.json.data.sections.at(-1).title, "Driver Side 1");
+  } finally {
+    await close();
+  }
+});
+
+test("Repair Needed and Repair Made file work orders with who, when and the inspection's readings", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    await call("GET", "/api/maintenance/types");
+    const base = { subjectRef: "E1", completedOn: "2026-12-17", completedByName: "Alice Adams", details: READINGS };
+    const first = await call("POST", "/api/inspections", {
+      body: {
+        ...base,
+        results: {
+          "engine-1": { result: "X", note: "", workOrder: { description: "Oil leak at pan", priority: "High", outOfService: true } },
+          "engine-2": { result: "X", note: "", workOrder: { description: "Coolant low" } },
+        },
+      },
+    });
+    assert.equal(first.status, 201);
+    const leakId = first.json.data.results["engine-1"].recordId;
+    const leak = (await call("GET", `/api/maintenance/records/${leakId}`)).json.data;
+    assert.equal(leak.status, "Open");
+    assert.equal(leak.priority, "High");
+    assert.equal(leak.outOfService, true);
+    assert.equal(leak.typeName, "Deficiency");
+    assert.match(leak.description, /^1\. Engine > Engine oil level: Oil leak at pan$/);
+    assert.deepEqual(leak.openReadings, { mileage: 50000, engineHours: 4000, pumpHours: 900 });
+    assert.equal(leak.completedReadings, null);
+    assert.equal(leak.openedByName, "alice");
+    assert.ok(leak.openedAt);
+    assert.equal(leak.source.submissionNumber, first.json.data.submissionNumber);
+    assert.match(leak.comments[0].body, /^Opened from inspection INS-\d{2}-0001 of E1 \(1\. Engine > Engine oil level\) by alice\. Readings at opening: Mileage 50,000/);
+
+    const later = { ...base, details: { ...READINGS, readings: { mileage: 50100, engineHours: 4005, pumpHours: 901 } } };
+    const incomplete = await call("POST", "/api/inspections", {
+      body: { ...later, results: { "engine-2": { result: "O", workOrder: { problem: "Coolant low", repair: "Topped off" } } } },
+    });
+    assert.equal(incomplete.status, 400);
+    assert.match(incomplete.json.message, /Finish the work order for: Coolant level/);
+
+    const fixed = await call("POST", "/api/inspections", {
+      body: {
+        ...later,
+        results: {
+          "engine-1": { result: "X" },
+          "engine-2": {
+            result: "O",
+            workOrder: { problem: "Coolant low", repair: "Topped off with 1 gal", performedBy: "Alice Adams", laborHours: 0.25, laborType: "Overtime" },
+          },
+        },
+      },
+    });
+    assert.equal(fixed.status, 201);
+    assert.equal(fixed.json.data.results["engine-1"].recordId, leakId);
+    const made = (await call("GET", `/api/maintenance/records/${fixed.json.data.results["engine-2"].recordId}`)).json.data;
+    assert.equal(made.status, "Draft");
+    assert.equal(made.performedByName, "Alice Adams");
+    assert.equal(made.completedDate, "");
+    assert.deepEqual(made.laborHours, [
+      {
+        personName: "Alice Adams",
+        workDate: "2026-12-17",
+        hours: 0.25,
+        laborType: "Overtime",
+        note: `Repair made during inspection ${fixed.json.data.submissionNumber}`,
+      },
+    ]);
+    assert.equal(made.completedReadings, null);
+    assert.match(made.description, /Repair made: Topped off with 1 gal/);
+    assert.match(made.comments[0].body, /Saved as Draft until a cost, a part and an attachment are added/);
+    const coolantId = first.json.data.results["engine-2"].recordId;
+    const coolant = (await call("GET", `/api/maintenance/records/${coolantId}`)).json.data;
+    assert.equal(coolant.status, "Open");
+    assert.match(coolant.comments.at(-1).body, /reported this repaired during inspection INS-\d{2}-0002/);
+    assert.equal(prisma.tables.maintenanceRecord.filter((row) => row.tenantId === "tenantA").length, 3);
+  } finally {
+    await close();
+  }
+});
+
+test("records keep opening readings and add completion readings that can't go below them", async () => {
+  const { call, close } = await startServer();
+  try {
+    await call("POST", "/api/inspections", {
+      body: { subjectRef: "E1", completedOn: "2026-12-17", completedByName: "Alice", details: READINGS, results: {} },
+    });
+    const created = await call("POST", "/api/maintenance/records", {
+      body: { assets: [{ ref: "E1", label: "Engine 1" }], description: "Brake squeal" },
+    });
+    assert.deepEqual(created.json.data.openReadings, { mileage: 50000, engineHours: 4000, pumpHours: 900 });
+    const id = created.json.data.id;
+    const complete = (readings) =>
+      call("PATCH", `/api/maintenance/records/${id}`, {
+        user: "chief",
+        role: "admin",
+        body: { status: "Completed", performedByName: "Bob", readings },
+      });
+    const lower = await complete({ mileage: 49000, engineHours: 4001 });
+    assert.equal(lower.status, 400);
+    assert.match(lower.json.message, /Mileage 49,000 \(opened at 50,000\)/);
+    const done = await complete({ mileage: 50020, engineHours: 4002, pumpHours: 900 });
+    assert.equal(done.status, 200);
+    assert.deepEqual(done.json.data.openReadings, { mileage: 50000, engineHours: 4000, pumpHours: 900 });
+    assert.deepEqual(done.json.data.completedReadings, { mileage: 50020, engineHours: 4002, pumpHours: 900 });
+    const reopened = await call("PATCH", `/api/maintenance/records/${id}`, { user: "chief", role: "admin", body: { status: "In Progress" } });
+    assert.equal(reopened.json.data.completedReadings, null);
+  } finally {
+    await close();
+  }
+});
+
+test("Repair Made stays Draft until a cost, a part and an attachment are on the record", async () => {
+  const { call, close } = await startServer();
+  try {
+    const part = await call("POST", "/api/maintenance/parts", {
+      role: "admin",
+      body: { partNumber: "CL-1", description: "Coolant", unitCost: 12, reorderLevel: 1 },
+    });
+    const partId = part.json.data.id;
+    await call("POST", `/api/maintenance/parts/${partId}/stock`, { role: "admin", body: { kind: "received", quantity: 4 } });
+    const attachment = { name: "receipt.txt", type: "text/plain", size: 4, dataUrl: "data:text/plain;base64,b2s=" };
+    const base = {
+      subjectRef: "E1",
+      completedOn: "2026-12-17",
+      completedByName: "Alice Adams",
+      details: READINGS,
+    };
+
+    const drafted = await call("POST", "/api/inspections", {
+      body: {
+        ...base,
+        results: {
+          "engine-2": {
+            result: "O",
+            workOrder: { problem: "Coolant low", repair: "Topped off", performedBy: "Alice Adams", laborHours: 0.5, laborType: "On Shift" },
+          },
+        },
+      },
+    });
+    assert.equal(drafted.status, 201);
+    const draftId = drafted.json.data.results["engine-2"].recordId;
+    const draft = (await call("GET", `/api/maintenance/records/${draftId}`)).json.data;
+    assert.equal(draft.status, "Draft");
+    const blocked = await call("PATCH", `/api/maintenance/records/${draftId}`, {
+      user: "chief",
+      role: "admin",
+      body: { status: "Completed", performedByName: "Alice Adams", readings: READINGS.readings },
+    });
+    assert.equal(blocked.status, 400);
+    assert.match(blocked.json.message, /cost, a part and an attachment/);
+
+    const finished = await call("PATCH", `/api/maintenance/records/${draftId}`, {
+      user: "chief",
+      role: "admin",
+      body: {
+        status: "Completed",
+        performedByName: "Alice Adams",
+        readings: READINGS.readings,
+        costs: [{ description: "Coolant", amount: 12, vendorId: "" }],
+        parts: [{ partId, quantity: 1 }],
+        attachments: [attachment],
+      },
+    });
+    assert.equal(finished.status, 200);
+    assert.equal(finished.json.data.status, "Completed");
+    assert.equal(finished.json.data.costs.length, 1);
+    assert.equal(finished.json.data.parts.length, 1);
+    assert.equal(finished.json.data.attachments.length, 1);
+
+    const completeOnSubmit = await call("POST", "/api/inspections", {
+      body: {
+        ...base,
+        details: { ...READINGS, readings: { mileage: 50100, engineHours: 4005, pumpHours: 901 } },
+        results: {
+          "engine-2": {
+            result: "O",
+            workOrder: {
+              problem: "Coolant low",
+              repair: "Topped off",
+              performedBy: "Alice Adams",
+              laborHours: 0.5,
+              costs: [{ description: "Coolant", amount: 12 }],
+              parts: [{ partId, quantity: 1 }],
+              attachments: [attachment],
+            },
+          },
+        },
+      },
+    });
+    assert.equal(completeOnSubmit.status, 201);
+    const made = (await call("GET", `/api/maintenance/records/${completeOnSubmit.json.data.results["engine-2"].recordId}`)).json.data;
+    assert.equal(made.status, "Completed");
+    assert.equal(made.costs[0].description, "Coolant");
+    assert.equal(made.parts[0].partId, partId);
+    assert.equal(made.attachments[0].name, "receipt.txt");
+    assert.deepEqual((await call("GET", `/api/maintenance/records/${made.id}`, { tenant: "tenantB" })).status, 404);
+  } finally {
+    await close();
+  }
+});
+
+test("labor lines keep the person, date worked, hours, pay type and note", async () => {
+  const { call, close } = await startServer();
+  try {
+    const record = await call("POST", "/api/maintenance/records", {
+      body: { assets: [{ ref: "E1", label: "Engine 1" }], description: "Replace wiper motor" },
+    });
+    const id = record.json.data.id;
+    const badDate = await call("PATCH", `/api/maintenance/records/${id}`, {
+      body: { laborHours: [{ personName: "Alice", workDate: "12/17/2026", hours: 2, laborType: "Overtime" }] },
+    });
+    assert.equal(badDate.status, 400);
+    assert.match(badDate.json.message, /Date Worked must be a date/);
+    const logged = await call("PATCH", `/api/maintenance/records/${id}`, {
+      body: {
+        laborHours: [
+          { personName: "Alice", workDate: "2026-12-17", hours: 2, laborType: "Overtime", note: "After shift" },
+          { personName: "Bob", workDate: "2026-12-18", hours: 1.5, laborType: "Bogus" },
+          { personName: "Nobody", hours: 0 },
+        ],
+      },
+    });
+    assert.equal(logged.status, 200);
+    assert.deepEqual(logged.json.data.laborHours, [
+      { personName: "Alice", workDate: "2026-12-17", hours: 2, laborType: "Overtime", note: "After shift" },
+      { personName: "Bob", workDate: "2026-12-18", hours: 1.5, laborType: "On Shift", note: "" },
+    ]);
+    const someoneElse = await call("PATCH", `/api/maintenance/records/${id}`, { user: "bob", body: { laborHours: [] } });
+    assert.equal(someoneElse.status, 403);
   } finally {
     await close();
   }

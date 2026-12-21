@@ -371,49 +371,63 @@ const stages: StageDef[] = [
     id: "5",
     name: "Stage 5 - Apparatus inspections, inventory, and work-order lifecycle",
     summary:
-      "This area is mostly unbuilt and should be treated as a module implementation stage, not a small patch stage.",
+      "Built Dec 17, 2026 on features/worktree-3. The Maintenance module already existed (records, PM, parts, inspections); Stage 5 filled the gaps below. Operator click-check passed Dec 18, 2026 (Chicago).",
     steps: [
       {
         n: "5.1",
-        title: "Equipment inventory model with compartments/subheaders",
-        status: "New",
+        title: "Compartment inventory and OK / Repair Needed / Repair Made / N/A checks",
+        status: "Done",
         problem:
-          "Apparatus equipment list, maintenance logs, and inspection workflows are placeholder entries.",
+          "Inspections had OK / X / O / N/A buttons and no per-unit compartment inventory. Repair Made did nothing.",
         why:
-          "Requested compartment and checklist behavior requires structured inventory data.",
+          "Crews need each unit's compartments, subheaders and items on its inspection, and a fix made on the spot must be documented.",
         fix:
-          "Implement Apparatus > Equipment List and related admin config with compartment/subheader structure and item-level check states (OK, X, NA).",
-        who: "Agent (schema approval likely required)",
+          "New ApparatusInventory table (migration 20261218030000, additive). Apparatus > Equipment List > Compartment Inventory tab: compartments > subheaders > items with quantity, reorder, copy from another unit (maintenance.manage to save). Each item joins that unit's inspection under its subheader. Every row is now an OK check box plus a Repair Needed / Repair Made / N/A dropdown. Repair Made opens a work order the crew must fill in (problem, repair, performed by, labor hours) before the inspection can be submitted. Costs, parts and an attachment can be added there and are not required to submit the inspection. Without all three, the record is saved as Draft. With all three, it is Completed. A Draft Repair Made record cannot be completed until those three are on it.",
+        who: "Agent (done). Operator click-check passed.",
         done:
-          "Admins can configure compartment/grouped inventory templates and crews can execute checks against them.",
+          "Admins configure compartment inventories, crews check them on the inspection, and Repair Made files a work order that stays Draft until costs, parts and an attachment are added.",
       },
       {
         n: "5.2",
-        title: "Inspection X-path quick triage and work-order creation",
-        status: "New",
+        title: "Repair Needed quick triage and work-order creation",
+        status: "Done",
         problem:
-          "When X is selected, requested focused triage workflow and work-order stamping fields do not exist.",
+          "X opened the full maintenance form, and the record's readings were overwritten at completion.",
         why:
           "Maintenance committee needs standardized defect intake with minimal user friction.",
         fix:
-          "Build inspection-to-work-order flow that hides nonessential fields on X selection and captures submitter, open timestamp, and snapshot odometer/hours at creation.",
-        who: "Agent (schema approval likely required)",
+          "Repair Needed opens a short dialog (what needs repair, priority, out of service). On submit the server files the record (Deficiency) with opened-by, opened time, the inspection's mileage / engine / pump hours, a link back to the inspection, and a first audit comment. An item with a still-open record links to it instead of making a duplicate. If any work order fails, the inspection stays a draft with the ones already made linked.",
+        who: "Agent (done).",
         done:
           "X path opens concise triage form, creates work order with opening metrics and audit trail first comment.",
       },
       {
         n: "5.3",
         title: "Work-order completion gate fields and dual metric snapshots",
-        status: "New",
+        status: "Done",
         problem:
-          "Completion-only fields and open-vs-complete metrics are not currently represented.",
+          "Completion-only fields and open-vs-complete metrics were not separately represented.",
         why:
           "Downtime analytics requires both starting and completion metrics.",
         fix:
-          "Add completion checkbox flow: reveal completion fields only when completing; preserve required completion mileage/engine/pump hours while storing opening snapshots.",
-        who: "Agent (schema approval likely required)",
+          "Records store openReadings (inspection readings, or the unit's latest readings for records entered by hand) and completedReadings (set on completion, cleared on reopen) in detailsJson. Completion readings can't be lower than opening. Record form: Work Complete check box (managers) reveals the completion fields; Mileage and Engine Hours still required, Pump Hours optional as before; opening stamp with a link to the source inspection.",
+        who: "Agent (done).",
         done:
           "Each work order records both opening and completion metrics and supports downstream analytics without manual reconstruction.",
+      },
+      {
+        n: "5.4",
+        title: "Dedicated Labor tab on work orders",
+        status: "Done",
+        problem:
+          "The first Labor tab used a tight table that did not match Costs and Parts.",
+        why:
+          "Hours by pay type feed the Cost and Down Time report now and payroll later, so the tab has to be as easy to use as Costs and Parts.",
+        fix:
+          "Labor uses the same panel, row list, dropdowns and Add button as Costs and Parts. Each line is Date Worked, Person, Hours, Pay Type (On Shift, Overtime, Comp Time) and Note, with a total and a total for each pay type. Stored in detailsJson.laborHours. Repair Made still adds a dated labor line.",
+        who: "Agent (done). Operator click-check passed. Payroll link waits for the payroll plan.",
+        done:
+          "Anyone who can edit the ticket logs dated labor by pay type on the Labor tab, and the Cost and Down Time report still totals it.",
       },
     ],
   },
@@ -486,8 +500,8 @@ const touchpoints = [
   ],
   [
     "Apparatus inspections/inventory/maintenance",
-    "src/appData.ts (apparatus and fire-prevention placeholders) + new pages and APIs",
-    "Current entries are not built, so this is net-new module implementation.",
+    "server/modules/inspections.mjs, apparatusInventory.mjs, maintenance.mjs; src/pages/maintenance/InspectionsPage.tsx, EquipmentListPage.tsx, CompartmentInventoryPanel.tsx, MaintenanceRecordForm.tsx",
+    "Stage 5 work lives here. MaintenanceRecordForm is shared by Maintenance Logs and Equipment Maintenance.",
   ],
   [
     "NERIS typo fix",
@@ -509,6 +523,34 @@ const decided = [
     "Tenant safety",
     "All new reads/writes remain tenant-scoped; no cross-tenant shared state for events, markers, trades, or work orders.",
   ],
+  [
+    "Apparatus module data model (Dec 17)",
+    "Schema OK given. One new table (ApparatusInventory). Opening/completion readings and the inspection link live in MaintenanceRecord.detailsJson, so staging keeps working before the migration.",
+  ],
+  [
+    "Who owns inspection repair flow (Dec 17)",
+    "This plan (Stage 5), not the Logistics plan. Logistics Stage 3 (templates) must keep OK check box + Repair Needed / Repair Made / N/A and the work-order dialog.",
+  ],
+  [
+    "Inspection result control (Dec 17)",
+    "OK check box plus a dropdown: Repair Needed (short work order for maintenance), Repair Made (crew documents the fix before submit), N/A. Stored values stay OK / X / O / NA.",
+  ],
+  [
+    "Repair Made completion (Dec 18)",
+    "Costs, parts and an attachment are optional on the truck inspection. A Repair Made record is Completed only when it has at least one cost, one part and one attachment. Otherwise it is saved as Draft, and Work Complete stays blocked until those three are added.",
+  ],
+  [
+    "Labor tracking (Dec 17)",
+    "Dedicated Labor tab between Parts and Attachments. Each line is person, date worked, hours, pay type and note, so payroll can read it later. Pay types stay On Shift / Overtime / Comp Time until payroll defines its own.",
+  ],
+  [
+    "When work orders are filed (Dec 17)",
+    "On inspection submit, so every record carries the inspection's final readings and number. Repair Made is Completed by the server only when the inspection included a cost, a part and an attachment. Otherwise it is Draft. Crews still cannot close records themselves.",
+  ],
+  [
+    "Stage 5 click-check (Dec 18)",
+    "Operator click-check of the Labor tab and the Repair Made Draft rule passed on staging.",
+  ],
 ];
 
 const stillOpen = [
@@ -521,12 +563,16 @@ const stillOpen = [
     "Do we approve schema-backed event tables now, or ship a no-schema interim model first?",
   ],
   [
-    "Apparatus module data model",
-    "Approve schema expansion for inventory templates and maintenance work orders before Stage 5 implementation.",
-  ],
-  [
     "Takeover screen source",
     "Confirm which current or new route owns takeover map behavior before default basemap implementation.",
+  ],
+  [
+    "Production database after PR 77",
+    "PR 77 put this staging work on main and production before the planned production release. Confirm whether production Neon has assignedUserId and ApparatusInventory. Apply only after a production backup and written OK.",
+  ],
+  [
+    "Repair Made with no part",
+    "Completion currently requires a cost, a part and an attachment. Say so if a repair that used no part should still be allowed to complete.",
   ],
 ];
 
@@ -584,7 +630,7 @@ function StartHere() {
           ["Stage 2", "CAD parsing hardening for ICOMM + KANCOMM", "Failed incident creation/update on malformed dispatch mail"],
           ["Stage 3", "Calendar/events buildout + command calendar UX", "No shared events platform for standard users"],
           ["Stage 4", "Mapping markers, takeover defaults, OOS visibility", "Operational map context remains placeholder-level"],
-          ["Stage 5", "Apparatus inspections/inventory/work orders", "No structured maintenance lifecycle or analytics"],
+          ["Stage 5 (built Dec 17)", "Apparatus inspections/inventory/work orders", "No structured maintenance lifecycle or analytics"],
           ["Stage 6", "Low-risk typo/copy cleanup", "Terminology and quality debt persists"],
         ]}
       />
@@ -663,7 +709,8 @@ function ParkedFromOtherPlans() {
           ["Separate settings.<module> keys", "Gears today use each module's manage key (e.g. maintenance.manage). Splitting setup vs manage needs new permission keys + server checks (auth OK). Lower priority — moved from Groups Dec 16.", "Groups plan"],
           ["Department User Types as real roles (was Groups Stage 13)", "Personnel Management > User Types are labels only; Access uses Superadmin / Admin / Subadmin / User. Operator decided Dec 17 to keep the four roles for now. If revived: pick a role model first (auth OK, maybe schema), no superadmin lockout, Groups Allow/Deny must still work.", "Groups plan"],
           ["User Types in Access role dropdowns (was Groups Stage 14)", "Only after the item above. Access role-minimum dropdowns would list department User Types, enforced on the server. No orphan labels the server ignores.", "Groups plan"],
-          ["Production migration for maintenance assignedUserId (Groups Stage 12)", "20261216180000_add_maintenance_assigned_user_id is applied on staging Neon only. Production: written OK, Neon backup, apply, then merge staging to main. Do this before any main merge that includes Stage 12 code.", "Groups plan"],
+          ["Production migration for ApparatusInventory (Stage 5)", "20261218030000_add_apparatus_inventory. Stage 5 click-check passed on staging. PR 77 merged this code to main on Dec 18, 2026 before the planned production apply. Confirm production Neon. If the table is missing: written OK, Neon backup, then apply.", "Stage 5"],
+          ["Production migration for maintenance assignedUserId (Groups Stage 12)", "20261216180000_add_maintenance_assigned_user_id. PR 77 merged this code to main on Dec 18, 2026 before the planned production apply. Confirm production Neon. If the column is missing: written OK, Neon backup, then apply.", "Groups plan"],
         ]}
         striped
       />
@@ -733,7 +780,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 17, 2026 - planning-only; parked leftovers from NERIS EMS-look, KANCOMM, and the closed Groups plan (Stages 13–14, Stage 12 production migration)
+          Updated Dec 18, 2026 (Chicago) - Stage 5 click-check passed. Next: wait for go. Production database after PR 77 is still unconfirmed.
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>

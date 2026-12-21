@@ -179,7 +179,7 @@ export function isOverdue(record: MaintenanceRecordSummary, today = todayKey()):
 
 export function statusTone(status: string): Tone {
   if (status === "Completed") return "positive";
-  if (status === "Scheduled") return "info";
+  if (status === "Draft" || status === "Scheduled") return "info";
   if (status === "Cancelled") return "neutral";
   if (status === "In Progress" || status === "Assigned" || status === "Parts Ordered") return "warning";
   return "critical";
