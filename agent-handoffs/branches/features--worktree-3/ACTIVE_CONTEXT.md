@@ -7,8 +7,8 @@ Updated: 2026-12-18 (Chicago). Stage 5 click-check passed. Waiting for go.
 ---
 
 ## Current branch
-- `features/worktree-3`. Fetch at session start. Merge latest `staging/staging-checks` in before code.
-- After lint/build/test: pull this branch, commit + push, then pull `staging/staging-checks` and merge this branch in. Never force-push.
+- `features/worktree-3`. Fetch at session start. Merge latest `staging/staging-checks` in before code or plan edits.
+- After lint/build/test: pull this branch, commit + push, then pull `staging/staging-checks` and merge this branch in. If Git reports a conflict, stop and name the files; do not edit those files or pick a side. Never force-push.
 - Do not open a pull request from this branch into `main`. Staging stays the test branch. A `main` merge is a named production release.
 
 ## Tips
@@ -17,7 +17,7 @@ Updated: 2026-12-18 (Chicago). Stage 5 click-check passed. Waiting for go.
 - Production Neon: confirm `20261216180000_add_maintenance_assigned_user_id` and `20261218030000_add_apparatus_inventory` before treating maintenance screens as safe. Apply only after backup and written OK.
 
 ## Active plan / Next
-- Plan: `docs/plans/canvases/backlog-integration-plan.canvas.tsx`. Stage 5 click-check passed.
+- Plan: `docs/plans/canvases/backlog-integration-plan.canvas.tsx`. Weblink: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/f0c37ac5-609e-4a27-af2b-c337ad901635`. Logistics weblink: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. Stage 5 click-check passed. After a plan change, republish the same weblink from `docs/plans/canvases/README.md`.
 - **Next:** wait for go. Then either Logistics Stage 1.1 or more Maintenance.
 - Logistics Stage 3 must keep the inspection result control and work-order dialog.
 

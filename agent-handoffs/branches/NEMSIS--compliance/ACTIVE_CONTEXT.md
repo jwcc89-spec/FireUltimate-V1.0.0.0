@@ -2,18 +2,19 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-21 (America/Chicago). 13.9 click-tested Done. Next: 13.10.
+Updated: 2026-12-21 (America/Chicago). Plan canvases use Cursor weblinks. Next: 13.10.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://cifpdil.staging.fireultimate.app` or ciems).
-- Session start: `git fetch origin && git pull --ff-only` on `NEMSIS/compliance`. Every change: lint/build/test if code → `git pull --ff-only` → commit + push → check out staging, `git pull --ff-only` → merge (FF if possible, else `--no-ff`) → push staging → switch back.
-- Plan canvas: repo copy AND live Cursor canvas (`~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/nemsis-compliance-plan.canvas.tsx`), then `cmp`. Never force-push. No PR unless asked. No schema/migration/auth without operator OK.
+- Session start: `git fetch origin && git pull --ff-only` on `NEMSIS/compliance`, then merge `origin/staging/staging-checks`. Every change: lint/build/test if code → `git pull --ff-only` → commit + push → check out staging, `git pull --ff-only` → merge (FF if possible, else `--no-ff`) → push staging → switch back.
+- If Git reports a conflict, stop and name the files. Do not edit those files or pick a side.
+- Plan canvas: repo copy AND the same Cursor weblink in `docs/plans/canvases/README.md` (`https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/77b8c064-648c-40e1-bfac-4b9b9482dee7`). After a plan change, republish that same link. Never force-push. No PR unless asked. No schema/migration/auth without operator OK.
 
 ## Tip
-- See `git log -1` on both branches. 13.9 is on both. Staging also has later merges from other branches; merge staging into this branch before editing the canvas so Stages 15–16 stay.
+- See `git log -1` on both branches. Merge staging into this branch before editing the canvas so Stages 15–16 stay. Staging is the GitHub view of the plan weblinks.
 
 ## Plan and Next
-- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. **Next:** 13.10 — Clinical review opens when Documentation is finished, and cannot start before that. Wait for operator go.
+- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** 13.10 — Clinical review opens when Documentation is finished, and cannot start before that. Wait for operator go.
 - Later, only after go: 13.11 ePCR labels, 13.12 resident ZIP on existing `ePayment.08`, 14.1 EMS|MC research, 14b.1 Physio cloud / LifePak 15 research. Stages 15–16 planning only.
 - Staging migration already applied: `20261214180000_add_custom_fields_and_ems_qm`. Production still needs Neon backup + migrate deploy before Batch C/D go live.
 

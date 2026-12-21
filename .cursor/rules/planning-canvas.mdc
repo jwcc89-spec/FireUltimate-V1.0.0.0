@@ -8,16 +8,20 @@ alwaysApply: true
 Multi-step work is planned and tracked in a **Cursor canvas plan**, not in a new markdown plan. Canvas plans are listed in `docs/plans/canvases/README.md`.
 
 ## At session start
-- Open the active canvas plan listed in `docs/plans/canvases/README.md` (read it with the canvas link, or read the repo copy if the link is unavailable).
+- Merge `origin/staging/staging-checks` into the working branch before reading or editing a plan. Staging is the GitHub source of truth for plans.
+- If Git reports a conflict, stop and name the conflicting files. Do not edit those files or pick a side.
+- Open the active canvas plan listed in `docs/plans/canvases/README.md` (read the Cursor weblink, or read the repo copy if the link is unavailable).
+- Compare the weblink in the working-branch README with the weblink in the staging README, and compare that plan with the repo copy. If they disagree, stop and report the difference.
 - Start from the step marked **Next**. Follow the plan's **Data safety** tab.
 
 ## While working
 - When a step finishes, a decision is made, or a finding changes the plan, update the canvas: step status (`Done`, `Next`, `Updated`, `New`), the **Decided** and **Still open** tables, and the "Updated" line at the top.
-- Use the user's existing canvas link when it can be saved in place; never create a second copy of the same plan without telling the user.
-- After every canvas update, copy the full canvas source into the repo copy (`docs/plans/canvases/<plan-name>.canvas.tsx`) and commit it, so the repo and the canvas always match.
-- **Always update the live canvas too (operator rule, 2026-12-17).** The operator plans from the live canvas. Any plan change the operator asks for must be written to the live file at `~/.cursor/projects/<workspace>/canvases/<plan-name>.canvas.tsx` (the path linked in `docs/plans/canvases/README.md`) as well as the repo copy, in the same response. Agents cannot write cursor.com canvas links; if a plan only has a cursor.com link, create the live file in the canvases folder and point the README at it.
-- Several worktrees can edit the same plan. Before writing a live canvas, `git pull` the latest repo copy and merge in the other agents' changes; never replace the live file with an older copy.
+- Republish the plan to the same Cursor weblink listed in `docs/plans/canvases/README.md`. Never create a second canvas of the same plan without telling the user.
+- After every canvas update, copy the full canvas source into the repo copy (`docs/plans/canvases/<plan-name>.canvas.tsx`) and commit it, so the repo and the published canvas always match.
+- Staging (`staging/staging-checks`) is the GitHub view of plans. After the feature-branch push, merge into staging and push staging, then recheck that the staging README weblink matches the published canvas and the repo copy.
+- Several worktrees can edit the same plan. Before republishing, merge staging, then pull the latest repo copy and keep the other agents' changes. Never replace the published canvas with an older copy.
+- Leave the SEO plan on `main` alone. Its README row stays a Mac path until the operator says otherwise.
 
 ## New plans
 - Use the same layout as `docs/plans/canvases/repair-plan.canvas.tsx`: plain-language stages and steps (what is wrong, why it matters, the fix, who, done when), Decisions, Data safety, and Parked & future tabs.
-- Add each new plan to `docs/plans/canvases/README.md` with its canvas link.
+- Add each new plan to `docs/plans/canvases/README.md` with its Cursor weblink.
