@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-18 (Chicago). Stage 5 click-check passed. Waiting for go.
+Updated: 2026-12-21 (Chicago). Caught up with staging `b6c4813`. Waiting for go.
 
 ---
 
@@ -12,7 +12,7 @@ Updated: 2026-12-18 (Chicago). Stage 5 click-check passed. Waiting for go.
 - Do not open a pull request from this branch into `main`. Staging stays the test branch. A `main` merge is a named production release.
 
 ## Tips
-- Feature and staging tip: latest commit on `features/worktree-3` after the Stage 5 click-check handoff. Confirm with `git log -1 --oneline`.
+- Feature and staging: catch-up commit after merging staging `b6c4813`. Confirm with `git log -1 --oneline`.
 - `main` and production already include PR 77 (merged 2026-12-18). Do not merge `main` again unless asked.
 - Production Neon: confirm `20261216180000_add_maintenance_assigned_user_id` and `20261218030000_add_apparatus_inventory` before treating maintenance screens as safe. Apply only after backup and written OK.
 
@@ -23,6 +23,7 @@ Updated: 2026-12-18 (Chicago). Stage 5 click-check passed. Waiting for go.
 
 ## Do not re-do
 - Stage 5 Labor tab, Repair Made Draft rule, and the passed click-check.
+- Staging catch-up through `b6c4813`.
 
 ## Hard rules
 - Operator click tests only on staging (`https://cifpdil.staging.fireultimate.app`).
