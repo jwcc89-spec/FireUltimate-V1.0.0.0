@@ -70,7 +70,7 @@ const LATER = [
   ["trade.decided", "Trades", "Trade decided", "A trade you requested is approved or denied.", "page.trades.view", false],
   ["trade.needsApproval", "Trades", "Trade needs approval", "A trade is waiting for an approver.", "page.trades.view", false],
   ["policy.assigned", "Policies", "Policy or DTB assigned to me", "A policy or DTB is assigned to you.", "policies.acknowledge", false],
-  ["ems.qmInfoNeeded", "EMS", "EMS chart needs my fix (QM)", "Quality review sent a chart you locked back with feedback. Only the report number is sent, never patient details.", "ems.write", false],
+  ["ems.qmInfoNeeded", "ePCR", "ePCR chart needs my fix (QM)", "Quality review sent a chart you locked back with feedback. Only the report number is sent, never patient details.", "ems.write", false],
   ["message.new", "Messaging", "New message", "A new message arrives in one of your conversations (group or person-to-person).", "page.viewMessages.view", false],
 ].map(([key, section, label, description, permission, urgent]) => ({
   key,

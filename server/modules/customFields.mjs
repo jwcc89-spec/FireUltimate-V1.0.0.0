@@ -79,7 +79,7 @@ export function cleanPlacementInput(raw, partial = false) {
   if (!isPlainObject(raw)) throw new PublicError("The field placement is not valid.");
   const data = {};
   if (!partial || raw.module !== undefined) {
-    if (!CUSTOM_FIELD_MODULES.includes(raw.module)) throw new PublicError("Pick EMS or NERIS.");
+    if (!CUSTOM_FIELD_MODULES.includes(raw.module)) throw new PublicError("Pick ePCR or NERIS.");
     data.module = raw.module;
   }
   if (!partial || raw.sectionId !== undefined) {
@@ -241,7 +241,7 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       if (!(await mayEditDefinitions(request))) {
-        response.status(403).json({ ok: false, message: "Adding custom fields needs EMS manage or NERIS settings permission." });
+        response.status(403).json({ ok: false, message: "Adding custom fields needs ePCR manage or NERIS settings permission." });
         return;
       }
       const data = cleanDefinitionInput(request.body);
@@ -266,7 +266,7 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       if (!(await mayEditDefinitions(request))) {
-        response.status(403).json({ ok: false, message: "Changing custom fields needs EMS manage or NERIS settings permission." });
+        response.status(403).json({ ok: false, message: "Changing custom fields needs ePCR manage or NERIS settings permission." });
         return;
       }
       const existing = await prisma.customFieldDefinition.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
@@ -291,7 +291,7 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       if (!(await mayEditDefinitions(request))) {
-        response.status(403).json({ ok: false, message: "Removing custom fields needs EMS manage or NERIS settings permission." });
+        response.status(403).json({ ok: false, message: "Removing custom fields needs ePCR manage or NERIS settings permission." });
         return;
       }
       const existing = await prisma.customFieldDefinition.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
@@ -320,7 +320,7 @@ export function register(app, prisma) {
       const definition = await prisma.customFieldDefinition.findFirst({ where: { id: definitionId, tenantId, deletedAt: null } });
       if (!definition) throw new PublicError("That custom field was not found.");
       if (data.module === "neris" && definition.linkedElement) {
-        throw new PublicError("A field linked to a NEMSIS element can only be placed on the EMS chart.");
+        throw new PublicError("A field linked to a NEMSIS element can only be placed on the ePCR.");
       }
       const duplicate = await prisma.customFieldPlacement.findFirst({
         where: { tenantId, definitionId, module: data.module, sectionId: data.sectionId },

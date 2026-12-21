@@ -195,11 +195,79 @@ test("locking creates the auto Documentation review, numbered per department and
       detail.json.data.statuses.map((status) => status.name),
       ["In Progress", "Info Needed", "Approved", "Approved - Do Not Bill"],
     );
-    assert.equal(detail.json.data.addableTypes.length, 2);
+    // Clinical is hidden until Documentation is finished; Billing stays addable.
+    assert.deepEqual(
+      detail.json.data.addableTypes.map((type) => type.name).sort(),
+      ["Billing"],
+    );
 
     const added = await call("POST", "/api/ems/qm/reviews", { ...ADMIN, body: { reportId: chart.id, reviewTypeId: detail.json.data.addableTypes[0].id } });
     assert.equal(added.status, 201);
     assert.equal(added.json.data.reviewNumber, 2);
+    assert.equal(added.json.data.reviewTypeName, "Billing");
+  } finally {
+    await close();
+  }
+});
+
+test("Clinical opens only after Documentation is finished, and Documentation/Clinical names stay locked", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    const chart = await lockedChart(call);
+    const list = await call("GET", "/api/ems/qm/reviews", ADMIN);
+    const documentation = list.json.data.reviews.find((review) => review.reviewTypeName === "Documentation");
+    const settings = await call("GET", "/api/ems/qm/settings", ADMIN);
+    const clinicalType = settings.json.data.reviewTypes.find((type) => type.name === "Clinical");
+    const documentationType = settings.json.data.reviewTypes.find((type) => type.name === "Documentation");
+
+    const tooSoon = await call("POST", "/api/ems/qm/reviews", { ...ADMIN, body: { reportId: chart.id, reviewTypeId: clinicalType.id } });
+    assert.equal(tooSoon.status, 400);
+    assert.match(tooSoon.json.message, /Documentation/);
+    assert.equal(prisma.tables.emsQmReview.filter((row) => row.reviewTypeId === clinicalType.id).length, 0);
+
+    const approved = await call("PATCH", `/api/ems/qm/reviews/${documentation.id}`, { ...ADMIN, body: { status: "Approved" } });
+    assert.equal(approved.status, 200);
+    const after = await call("GET", "/api/ems/qm/reviews", ADMIN);
+    assert.ok(after.json.data.reviews.some((review) => review.reviewTypeName === "Clinical"));
+
+    const detail = await call("GET", `/api/ems/qm/reviews/${documentation.id}`, ADMIN);
+    assert.equal(detail.json.data.addableTypes.some((type) => type.name === "Clinical"), false, "Clinical already exists");
+
+    const rename = await call("PUT", "/api/ems/qm/settings", {
+      ...ADMIN,
+      body: {
+        reviewTypes: settings.json.data.reviewTypes.map((type) => ({
+          ...type,
+          name: type.id === documentationType.id ? "Docs" : type.name,
+        })),
+        feedbackCategories: ["Signatures"],
+        ratings: ["Meets Standard"],
+      },
+    });
+    assert.equal(rename.status, 400);
+    assert.match(rename.json.message, /cannot be renamed/);
+
+    const remove = await call("PUT", "/api/ems/qm/settings", {
+      ...ADMIN,
+      body: {
+        reviewTypes: settings.json.data.reviewTypes.filter((type) => type.name !== "Clinical"),
+        feedbackCategories: ["Signatures"],
+        ratings: ["Meets Standard"],
+      },
+    });
+    assert.equal(remove.status, 400);
+    assert.match(remove.json.message, /cannot be removed/);
+
+    const otherChart = await lockedChart(call);
+    const otherDoc = (await call("GET", "/api/ems/qm/reviews", ADMIN)).json.data.reviews.find(
+      (review) => review.reportId === otherChart.id && review.reviewTypeName === "Documentation",
+    );
+    assert.equal((await call("PATCH", `/api/ems/qm/reviews/${otherDoc.id}`, { ...ADMIN, body: { status: "Approved - Do Not Bill" } })).status, 200);
+    assert.ok(
+      (await call("GET", "/api/ems/qm/reviews", ADMIN)).json.data.reviews.some(
+        (review) => review.reportId === otherChart.id && review.reviewTypeName === "Clinical",
+      ),
+    );
   } finally {
     await close();
   }
@@ -296,11 +364,14 @@ test("a Clinical-only reviewer sees and works only Clinical reviews, and cannot 
   try {
     const chart = await lockedChart(call);
     const first = (await call("GET", "/api/ems/qm/reviews", ADMIN)).json.data.reviews[0];
-    const detail = await call("GET", `/api/ems/qm/reviews/${first.id}`, ADMIN);
-    const clinicalType = detail.json.data.addableTypes.find((type) => type.name === "Clinical");
-    const clinical = await call("POST", "/api/ems/qm/reviews", { ...ADMIN, body: { reportId: chart.id, reviewTypeId: clinicalType.id } });
-    assert.equal(clinical.status, 201);
+    assert.equal(first.reviewTypeName, "Documentation");
+    assert.equal((await call("PATCH", `/api/ems/qm/reviews/${first.id}`, { ...ADMIN, body: { status: "Approved" } })).status, 200);
+    const clinicalRow = (await call("GET", "/api/ems/qm/reviews", ADMIN)).json.data.reviews.find((review) => review.reviewTypeName === "Clinical");
+    assert.ok(clinicalRow, "Approving Documentation opens Clinical");
+    const clinical = { json: { data: clinicalRow }, status: 200 };
     const documentation = first;
+    const detail = await call("GET", `/api/ems/qm/reviews/${first.id}`, ADMIN);
+    assert.equal(detail.json.data.addableTypes.some((type) => type.name === "Billing"), true);
 
     prisma.tables.accessGrant.push({ id: "gr1", tenantId: "tenantA", permission: "ems.qm.clinical", effect: "allow", userId: "tenantA-carol", groupId: null });
 

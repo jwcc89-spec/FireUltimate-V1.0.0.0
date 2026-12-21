@@ -87,6 +87,7 @@ import {
   type EmsSyncChange,
   type NemsisCheckResult,
 } from "../../api/ems";
+import { applyResidentServiceArea } from "../../ems/residentServiceArea";
 import {
   asText,
   DEFAULT_ADMIN_ONLY_FIELDS,
@@ -284,9 +285,14 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
 
   const payloadRef = useRef<EmsPayload>({});
   const reportRef = useRef<EmsReportDetail | null>(null);
+  const settingsRef = useRef<EmsAgencySettings | null>(null);
   const versionRef = useRef(0);
   const savedVersionRef = useRef(0);
   const savingRef = useRef(false);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   const loadHistory = useCallback(() => {
     void getEmsReportHistory(reportId)
@@ -313,7 +319,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         setSaveState("saved");
       })
       .catch((loadError) => {
-        if (active) setError(errorText(loadError, "Could not load this EHR."));
+        if (active) setError(errorText(loadError, "Could not load this ePCR."));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -365,13 +371,20 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const adminHidden = useMemo(() => (canSeeAdminFields ? new Set<string>() : adminOnly), [adminOnly, canSeeAdminFields]);
   const progressSkip = useMemo(() => new Set([...adminHidden, ...LOCK_FILLED_KEYS]), [adminHidden]);
 
-  const patch = useCallback((changes: EmsPayload) => {
-    const next = { ...payloadRef.current, ...changes };
-    payloadRef.current = next;
-    versionRef.current += 1;
-    setPayload(next);
-    setSaveState((previous) => (previous === "conflict" ? previous : "pending"));
-  }, []);
+  const patch = useCallback(
+    (changes: EmsPayload) => {
+      let next: EmsPayload = { ...payloadRef.current, ...changes };
+      // Stage 13.12: when the patient home ZIP changes, fill ePayment.08 from the admin resident ZIP list.
+      if ("ePatient.09" in changes) {
+        next = applyResidentServiceArea(next, settingsRef.current?.residentZipCodes);
+      }
+      payloadRef.current = next;
+      versionRef.current += 1;
+      setPayload(next);
+      setSaveState((previous) => (previous === "conflict" ? previous : "pending"));
+    },
+    [],
+  );
 
   const flush = useCallback(async (): Promise<boolean> => {
     const current = reportRef.current;
@@ -395,7 +408,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
       setSaveState(versionRef.current === version ? "saved" : "pending");
       return versionRef.current === version;
     } catch (saveError) {
-      const message = errorText(saveError, "Could not save this EHR.");
+      const message = errorText(saveError, "Could not save this ePCR.");
       setError(message);
       setSaveState(message.includes("after you opened it") ? "conflict" : "error");
       return false;
@@ -685,20 +698,20 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   };
 
   const remove = async () => {
-    if (!report || !window.confirm(`Delete EHR ${report.reportNumber}? It will be hidden from the list.`)) return;
+    if (!report || !window.confirm(`Delete ePCR ${report.reportNumber}? It will be hidden from the list.`)) return;
     try {
       await deleteEmsReport(report.id);
       savedVersionRef.current = versionRef.current;
       navigate("/reporting/ems");
     } catch (deleteError) {
-      setError(errorText(deleteError, "Could not delete this EHR."));
+      setError(errorText(deleteError, "Could not delete this ePCR."));
     }
   };
 
   if (loading) {
     return (
       <section className="ems-ehr">
-        <p className="field-hint ems-ehr-loading">Loading EHR...</p>
+        <p className="field-hint ems-ehr-loading">Loading ePCR...</p>
       </section>
     );
   }
@@ -707,10 +720,10 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     return (
       <section className="ems-ehr">
         <div className="ems-ehr-missing">
-          <h1>{error ? "Can't open this EHR" : "EHR not found"}</h1>
-          <p>{error || "This EHR does not exist or was deleted."}</p>
+          <h1>{error ? "Can't open this ePCR" : "ePCR not found"}</h1>
+          <p>{error || "This ePCR does not exist or was deleted."}</p>
           <button type="button" className="secondary-button compact-button" onClick={() => navigate("/reporting/ems")}>
-            Back to EMS Reports
+            Back to ePCR
           </button>
         </div>
       </section>
@@ -726,12 +739,12 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
       <header className="ems-ehr-header">
         <div className="ems-ehr-topline">
           <button type="button" className="ems-ehr-back" onClick={() => void close()}>
-            <ChevronLeft size={18} aria-hidden="true" /> EMS Reports
+            <ChevronLeft size={18} aria-hidden="true" /> ePCR
           </button>
           <div className="ems-ehr-identity">
             <h1>{name || "Unnamed Patient"}</h1>
             <span>
-              EHR {report.reportNumber}
+              ePCR {report.reportNumber}
               {unit ? ` · ${unit}` : ""}
               {age ? ` · ${age} ${asText(payload["ePatient.16"]) === "2516009" ? "yrs" : ""}`.trimEnd() : ""}
               {report.serviceDate ? ` · ${formatDateKey(report.serviceDate)}` : ""}
@@ -791,7 +804,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
             </button>
           </div>
         </div>
-        <nav className="ems-ehr-tabs" aria-label="EHR tabs">
+        <nav className="ems-ehr-tabs" aria-label="ePCR tabs">
           {sections.map((entry) => {
             const TabIcon = SECTION_ICONS[entry.id] ?? FileText;
             const counts = progress[entry.id];
@@ -1281,7 +1294,7 @@ function LinkIncidentDialog({ current, onCancel, onPick }: { current: string; on
         <IncidentPicker inputId="ems-link-incident" value={incidentId} onChange={setIncidentId} />
       </label>
       <p className="field-hint property-form-wide">
-        Linking only connects the two records. Fields already typed in the EHR are not changed. Clear the box and save to unlink.
+        Linking only connects the two records. Fields already typed in the ePCR are not changed. Clear the box and save to unlink.
       </p>
     </EditDialog>
   );

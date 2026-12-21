@@ -34,7 +34,7 @@ export function IncidentEhrPanel({ incidentId }: { incidentId: string }) {
     void createEmsReport({ incidentId })
       .then((report) => navigate(`/reporting/ems/${encodeURIComponent(report.id)}`))
       .catch((startError) => {
-        setError(errorText(startError, "Could not start the EHR."));
+        setError(errorText(startError, "Could not start the ePCR."));
         setStarting(false);
       });
   };
@@ -42,22 +42,22 @@ export function IncidentEhrPanel({ incidentId }: { incidentId: string }) {
   return (
     <article className="panel ems-incident-panel">
       <div className="ems-incident-panel-header">
-        <h2>EMS Reports (EHR)</h2>
+        <h2>ePCR</h2>
         <button type="button" className="primary-button compact-button maintenance-icon-button" disabled={starting} onClick={start}>
-          <Plus size={14} aria-hidden="true" /> {starting ? "Starting..." : "Start EHR"}
+          <Plus size={14} aria-hidden="true" /> {starting ? "Starting..." : "Start ePCR"}
         </button>
       </div>
       {error ? <p className="field-error">{error}</p> : null}
       {reports === null ? (
         <p className="field-hint">Loading...</p>
       ) : reports.length === 0 ? (
-        <p className="field-hint">No EHR for this incident yet. Start one for each patient.</p>
+        <p className="field-hint">No ePCR for this incident yet. Start one for each patient.</p>
       ) : (
         <ul className="ems-incident-list">
           {reports.map((report) => (
             <li key={report.id}>
               <button type="button" className="link-button" onClick={() => navigate(`/reporting/ems/${encodeURIComponent(report.id)}`)}>
-                EHR {report.reportNumber}
+                ePCR {report.reportNumber}
               </button>
               <span>{patientName(report) || "Patient not entered"}</span>
               <span>{report.unit || "—"}</span>

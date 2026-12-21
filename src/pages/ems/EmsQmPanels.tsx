@@ -155,7 +155,7 @@ export function EmsFixBadge() {
   }, []);
   if (count === 0) return null;
   return (
-    <span className="nav-count-badge" title={`${count} EMS chart${count === 1 ? "" : "s"} QM sent back for you to fix`}>
+    <span className="nav-count-badge" title={`${count} ePCR chart${count === 1 ? "" : "s"} QM sent back for you to fix`}>
       {count}
     </span>
   );

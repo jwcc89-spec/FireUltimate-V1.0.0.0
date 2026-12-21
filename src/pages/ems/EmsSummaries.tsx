@@ -91,7 +91,7 @@ export function FireIncidentCard({ incidentId }: { incidentId: string }) {
   if (!incidentId) {
     return (
       <div className="ems-summary-card ems-summary-row">
-        <p className="field-hint">This EHR isn't linked to an incident. Use Link Incident in the header to connect it.</p>
+        <p className="field-hint">This ePCR isn't linked to an incident. Use Link Incident in the header to connect it.</p>
       </div>
     );
   }
@@ -174,7 +174,7 @@ export function PatientLookupCard({ context, reportId }: { context: EmsFieldCont
     const overwrites = Object.keys(match.demographics).some(
       (key) => isPatientLookupKey(key) && asText(payload[key]) && JSON.stringify(payload[key]) !== JSON.stringify(match.demographics[key]),
     );
-    if (overwrites && !window.confirm("Replace the demographics and history already on this EHR with the earlier record?")) return;
+    if (overwrites && !window.confirm("Replace the demographics and history already on this ePCR with the earlier record?")) return;
     patch({ ...match.demographics });
     setMatches(null);
   };
@@ -184,7 +184,7 @@ export function PatientLookupCard({ context, reportId }: { context: EmsFieldCont
       <div className="ems-summary-row">
         <div>
           <strong>Find Patient Record</strong>
-          <p className="field-hint">Enter the last name and date of birth below, then search earlier EHRs to fill in demographics and history.</p>
+          <p className="field-hint">Enter the last name and date of birth below, then search earlier ePCRs to fill in demographics and history.</p>
         </div>
         <button
           type="button"
@@ -196,7 +196,7 @@ export function PatientLookupCard({ context, reportId }: { context: EmsFieldCont
         </button>
       </div>
       {error ? <p className="field-error">{error}</p> : null}
-      {matches && matches.length === 0 ? <p className="field-hint">No earlier EHR matches this name and date of birth.</p> : null}
+      {matches && matches.length === 0 ? <p className="field-hint">No earlier ePCR matches this name and date of birth.</p> : null}
       {matches && matches.length > 0 ? (
         <ul className="ems-lookup-results">
           {matches.map((match) => (
@@ -206,7 +206,7 @@ export function PatientLookupCard({ context, reportId }: { context: EmsFieldCont
                   {asText(match.demographics["ePatient.02"])}, {asText(match.demographics["ePatient.03"])}
                 </strong>
                 <span>
-                  DOB {asText(match.demographics["ePatient.17"])} · EHR {match.reportNumber}
+                  DOB {asText(match.demographics["ePatient.17"])} · ePCR {match.reportNumber}
                   {match.serviceDate ? ` · ${match.serviceDate.slice(0, 10)}` : ""}
                 </span>
                 <span>{[asText(match.demographics["ePatient.05"]), asText(match.demographics["ePatient.06"])].filter(Boolean).join(", ")}</span>

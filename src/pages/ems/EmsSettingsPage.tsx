@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   addEmsListItem,
   deleteEmsListItem,
@@ -15,6 +15,7 @@ import {
 } from "../../api/ems";
 import { getPersonnel, savePersonnelEms, type PersonnelDetails } from "../../api/personnel";
 import { capabilityForUnitType, DEFAULT_ADMIN_ONLY_FIELDS, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
+import { normalizeZip5 } from "../../ems/residentServiceArea";
 import { useModuleLookups } from "../../moduleLookups";
 import { getNerisValueOptions } from "../../nerisMetadata";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
@@ -25,6 +26,40 @@ import { QmSettingsPanel } from "./QmSettingsPanel";
 import { facilityImporter, personnelImporter, stationImporter, vehicleImporter } from "../../ems/demImport";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
+
+function ResidentZipAdd({ existing, onAdd }: { existing: string[]; onAdd: (zip: string) => void }) {
+  const [draft, setDraft] = useState("");
+  const add = () => {
+    const zip = normalizeZip5(draft);
+    if (!zip || existing.includes(zip)) {
+      setDraft("");
+      return;
+    }
+    onAdd(zip);
+    setDraft("");
+  };
+  return (
+    <div className="qm-chip-editor-add">
+      <input
+        value={draft}
+        maxLength={10}
+        inputMode="numeric"
+        placeholder="Add ZIP (for example 60901)"
+        aria-label="Add resident ZIP code"
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            add();
+          }
+        }}
+      />
+      <button type="button" className="secondary-button compact-button" disabled={!normalizeZip5(draft)} onClick={add}>
+        <Plus size={14} aria-hidden="true" /> Add
+      </button>
+    </div>
+  );
+}
 
 type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "qm";
 
@@ -259,7 +294,7 @@ function HiddenFields({ settings, set }: { settings: EmsAgencySettings; set: (ch
       <p className="field-hint">Untick a field to hide it on every chart. Fields Illinois requires always show and can't be hidden. Hidden fields keep any value already saved.</p>
       <p className="field-hint">
         Tick <strong>Admin only</strong> for answers crews don't know (for example billing). Crews don't see those fields and they don't block Lock. Admins and anyone given
-        &quot;See and fill admin-only EMS fields&quot; in Groups &amp; Permissions see them and can fill them in, even after the chart is locked.
+        &quot;See and fill admin-only ePCR fields&quot; in Groups &amp; Permissions see them and can fill them in, even after the chart is locked.
       </p>
       {EMS_SECTIONS.map((section) => {
         const groups = section.groups.filter((group) => (group.fields ?? []).length > 0);
@@ -329,7 +364,7 @@ export function EmsSettingsPage() {
   useEffect(() => {
     void getEmsSettings()
       .then((next) => setSettings({ ...next, hiddenFields: next.hiddenFields ?? [] }))
-      .catch((loadError) => setError(errorText(loadError, "Could not load EMS settings.")));
+      .catch((loadError) => setError(errorText(loadError, "Could not load ePCR settings.")));
     void getPersonnel()
       .then(setMembers)
       .catch((loadError) => setError(errorText(loadError, "Could not load department members.")));
@@ -418,7 +453,7 @@ export function EmsSettingsPage() {
       setDirty(false);
       setMessage("Saved.");
     } catch (saveError) {
-      setError(errorText(saveError, "Could not save EMS settings."));
+      setError(errorText(saveError, "Could not save ePCR settings."));
     } finally {
       setSaving(false);
     }
@@ -427,7 +462,7 @@ export function EmsSettingsPage() {
   if (grants && grants["ems.manage"] !== true) {
     return (
       <section className="page-section">
-        <p className="field-error">EMS Settings needs the EMS manage permission. Ask an administrator.</p>
+        <p className="field-error">ePCR Settings needs the ePCR manage permission. Ask an administrator.</p>
       </section>
     );
   }
@@ -437,9 +472,9 @@ export function EmsSettingsPage() {
       <header className="page-header">
         <div>
           <button type="button" className="link-button maintenance-icon-button" onClick={() => navigate("/reporting/ems")}>
-            <ChevronLeft size={14} aria-hidden="true" /> EMS Reports
+            <ChevronLeft size={14} aria-hidden="true" /> ePCR
           </button>
-          <h1 className="page-title-keep">EMS Settings</h1>
+          <h1 className="page-title-keep">ePCR Settings</h1>
           <p>Agency details, units, crew, pick lists and which optional fields show on charts.</p>
         </div>
         <div className="header-actions">
@@ -451,7 +486,7 @@ export function EmsSettingsPage() {
           ) : null}
         </div>
       </header>
-      <nav className="ems-settings-tabs" aria-label="EMS settings">
+      <nav className="ems-settings-tabs" aria-label="ePCR settings">
         {TABS.map((entry) => (
           <button key={entry.id} type="button" className={tab === entry.id ? "active" : ""} onClick={() => setTab(entry.id)}>
             {entry.label}
@@ -522,7 +557,35 @@ export function EmsSettingsPage() {
                   Example: <strong>{reportYear}-{"1".padStart(settings.reportNumberDigits, "0")}</strong> (the next report in a new year starts at 1 again)
                 </small>
               </div>
-              <p className="field-hint">The report number format applies to new EHRs. A reviewer can change one EHR's number on its Review tab.</p>
+              <p className="field-hint">The report number format applies to new ePCRs. A reviewer can change one ePCR's number on its Review tab.</p>
+              <div className="ems-resident-zips">
+                <span>Resident ZIP codes (billing)</span>
+                <p className="field-hint">
+                  When the patient home ZIP matches one of these, Patient Resides in Service Area (ePayment.08) is set to Resident. Other ZIPs are set to Not a
+                  Resident. Billing can still change the answer. Leave the list empty to turn this off.
+                </p>
+                <div className="qm-chip-editor">
+                  <div className="qm-chip-editor-list">
+                    {(settings.residentZipCodes ?? []).length === 0 ? <span className="field-hint">None yet.</span> : null}
+                    {(settings.residentZipCodes ?? []).map((zip) => (
+                      <span key={zip} className="qm-chip-pill">
+                        {zip}
+                        <button
+                          type="button"
+                          aria-label={`Remove ZIP ${zip}`}
+                          onClick={() => set({ residentZipCodes: (settings.residentZipCodes ?? []).filter((entry) => entry !== zip) })}
+                        >
+                          <X size={12} aria-hidden="true" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <ResidentZipAdd
+                    existing={settings.residentZipCodes ?? []}
+                    onAdd={(zip) => set({ residentZipCodes: [...(settings.residentZipCodes ?? []), zip] })}
+                  />
+                </div>
+              </div>
             </div>
           ) : null}
           {tab === "units" ? (

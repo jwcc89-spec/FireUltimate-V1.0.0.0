@@ -140,7 +140,7 @@ export function NerisCustomFieldsCard({
         ) : null}
       </div>
       <div className="ems-ehr-group-body">
-        <p className="field-hint">Your department&apos;s own fields. They are not sent to NERIS. EMS charts on this call share the same answers.</p>
+        <p className="field-hint">Your department&apos;s own fields. They are not sent to NERIS. ePCRs on this call share the same answers.</p>
         {placed.length === 0 ? <p className="field-hint">No department fields on this tab yet.</p> : null}
         <div className="ems-ehr-fields">
           {placed.map((entry) => {
@@ -149,7 +149,7 @@ export function NerisCustomFieldsCard({
               <div key={entry.placement.id} className="ems-edit-row">
                 <span className="ems-edit-row-label">{field.label}</span>
                 <span className="ems-edit-row-tags">
-                  {entry.definition.placements.some((placement) => placement.module === "ems") ? <span className="ems-edit-tag">Also on EMS</span> : null}
+                  {entry.definition.placements.some((placement) => placement.module === "ems") ? <span className="ems-edit-tag">Also on ePCR</span> : null}
                 </span>
                 <button type="button" className="link-button" aria-label={`Remove ${field.label}`} onClick={() => void remove(entry.placement.id, field.label ?? "")}>
                   <Trash2 size={14} aria-hidden="true" />

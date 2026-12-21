@@ -100,6 +100,8 @@ export interface EmsAgencySettings {
   nemsisImportAllowed?: boolean;
   /** Agencies often on scene (police, fire, other EMS): picked from a list on the chart's Other Agencies at Scene cards. serviceType is an eScene.04 code. */
   otherAgencies?: { name: string; agencyId: string; serviceType: string }[];
+  /** Service-area ZIP codes: matching patient home ZIP (ePatient.09) fills ePayment.08 as Resident (Stage 13.12). */
+  residentZipCodes?: string[];
   /** Optional fields the department turned off. Illinois-required fields always show. */
   hiddenFields: string[];
   /** Fields only people with ems.adminFields see and fill (billing). They do not block Lock. Defaults to ePayment.01 and ePayment.50. */

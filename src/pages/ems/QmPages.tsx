@@ -25,6 +25,7 @@ import {
 } from "../../api/qm";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
+import { useClinicalQmOnly } from "../../useMyPermissions";
 import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
 import { EmsPrintView } from "./EmsPrintView";
 import { QmFeedbackList, QmMessageThread } from "./EmsQmPanels";
@@ -234,6 +235,7 @@ function initialsOf(name: string): string {
 /** Reporting > Quality Management: one row per locked chart, with a status column for each review type. */
 export function QmListPage() {
   const navigate = useNavigate();
+  const clinicalOnly = useClinicalQmOnly();
   const [rows, setRows] = useState<QmReviewRow[]>([]);
   const [types, setTypes] = useState<QmReviewType[]>([]);
   const [mine, setMine] = useState(false);
@@ -243,6 +245,12 @@ export function QmListPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!clinicalOnly || types.length === 0) return;
+    const clinical = types.find((type) => type.name.trim().toLowerCase() === "clinical");
+    if (clinical && typeId !== clinical.id) setTypeId(clinical.id);
+  }, [clinicalOnly, types, typeId]);
 
   useEffect(() => {
     let active = true;
@@ -331,7 +339,7 @@ export function QmListPage() {
       },
       {
         id: "chart",
-        label: "EHR #",
+        label: "ePCR #",
         width: 110,
         value: (row) => row.reportNumber,
         render: (row) => row.reportNumber,
@@ -381,7 +389,7 @@ export function QmListPage() {
         type="search"
         className="maintenance-search"
         value={search}
-        placeholder="Search EHR, incident, unit, crew, status"
+        placeholder="Search ePCR, incident, unit, crew, status"
         aria-label="Search reviews"
         onChange={(event) => setSearch(event.target.value)}
       />
@@ -400,12 +408,19 @@ export function QmListPage() {
           ]}
           onSelect={(next) => setMine(next === "mine")}
         />
-        <QmBarMenu
-          label="Type"
-          value={typeId}
-          options={[{ value: "", label: "All Types" }, ...types.map((type) => ({ value: type.id, label: `${type.name} Reviews` }))]}
-          onSelect={setTypeId}
-        />
+        {clinicalOnly ? (
+          <div className="qm-bar-locked" aria-label="Type filter locked to Clinical Reviews">
+            <span className="qm-bar-label">Type</span>
+            <span className="qm-bar-value">Clinical Reviews</span>
+          </div>
+        ) : (
+          <QmBarMenu
+            label="Type"
+            value={typeId}
+            options={[{ value: "", label: "All Types" }, ...types.map((type) => ({ value: type.id, label: `${type.name} Reviews` }))]}
+            onSelect={setTypeId}
+          />
+        )}
         <QmBarMenu
           label="Status"
           value={status}
@@ -608,7 +623,7 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
           <span className="qm-bar-value">{summary.incidentNumber || "—"}</span>
         </div>
         <div className="qm-bar-static">
-          <span className="qm-bar-label">EHR</span>
+          <span className="qm-bar-label">ePCR</span>
           <span className="qm-bar-value">
             {report.reportNumber} <span className={`tone tone-${emsStatusTone(report.status)}`}>{report.status}</span>
           </span>

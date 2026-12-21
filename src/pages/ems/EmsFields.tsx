@@ -1100,7 +1100,7 @@ function DestinationInput({
       />
       {needsCode && !code ? (
         <small className="field-error">
-          Illinois needs an IDPH Destination Code for this Type of Destination. Pick a hospital that shows a code, or add the code in EMS Settings → Pick Lists → Destinations.
+          Illinois needs an IDPH Destination Code for this Type of Destination. Pick a hospital that shows a code, or add the code in ePCR Settings → Pick Lists → Destinations.
         </small>
       ) : code ? (
         <small className="field-hint">IDPH Destination Code on this chart: {code}</small>
@@ -1153,7 +1153,7 @@ export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
         <p className="field-hint">None Reported — the NEMSIS file will say the patient has no current medications.</p>
       ) : rows.length === 0 ? (
         <p className="field-hint">
-          No home medications listed. Pick from the department list (EMS Settings → Pick Lists → Medications), or choose None Reported when the patient takes none.
+          No home medications listed. Pick from the department list (ePCR Settings → Pick Lists → Medications), or choose None Reported when the patient takes none.
         </p>
       ) : null}
       {noneReported

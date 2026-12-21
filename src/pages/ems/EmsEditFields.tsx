@@ -117,6 +117,14 @@ function RequiredWhenEditor({
 }
 
 /** Settings for one field on the chart: hide, required, required when, and dropdown or buttons. */
+
+function moduleLabel(module: string): string {
+  const value = module.trim().toLowerCase();
+  if (value === "ems") return "ePCR";
+  if (value === "neris") return "NERIS";
+  return module.toUpperCase();
+}
+
 export function FieldSettingsDialog({
   field,
   section,
@@ -233,7 +241,7 @@ export function FieldSettingsDialog({
             {CUSTOM_FIELD_KIND_LABELS[custom.definition.kind]}
             {custom.definition.linkedElement ? `, sent to NEMSIS as ${custom.definition.linkedElement}` : ", kept out of the NEMSIS and NERIS files"}.
             {otherScreens.length
-              ? ` Also on: ${otherScreens.map((placement) => `${placement.module.toUpperCase()} ${placement.sectionId}${placement.label ? ` ("${placement.label}")` : ""}`).join(", ")}. A change on one screen shows on the others.`
+              ? ` Also on: ${otherScreens.map((placement) => `${moduleLabel(placement.module)} ${placement.sectionId}${placement.label ? ` ("${placement.label}")` : ""}`).join(", ")}. A change on one screen shows on the others.`
               : ""}
           </p>
           {listKind ? (
@@ -425,7 +433,7 @@ export function AddCustomFieldDialog({
               value={definitionId}
               options={reusable.map((definition) => ({
                 value: definition.id,
-                label: `${definition.label} (${definition.placements.map((placement) => placement.module.toUpperCase()).join(", ") || "not placed"})`,
+                label: `${definition.label} (${definition.placements.map((placement) => moduleLabel(placement.module)).join(", ") || "not placed"})`,
               }))}
               onChange={setDefinitionId}
               placeholder="Pick a field"

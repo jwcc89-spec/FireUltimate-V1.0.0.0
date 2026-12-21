@@ -25,6 +25,7 @@ import { memberLevels } from "./personnel.mjs";
 import { scheduleCrew } from "./emsScheduleCrew.mjs";
 import { chartSyncChanges, chartValuesFromShared, pushChartValues } from "./customFields.mjs";
 import { INFO_NEEDED_REPORT_STATUS, addQmMessage, cleanQmLists, crewQmView, onChartLocked } from "./emsQm.mjs";
+import { applyResidentServiceArea, cleanResidentZipCodes } from "./residentServiceArea.mjs";
 import {
   actorOf,
   detailsOf,
@@ -364,7 +365,7 @@ export function isOnCrew(row, viewer) {
 }
 
 /**
- * Who may Lock: EMS reviewers, admin-only-field (billing) staff, or a crew member named on this chart.
+ * Who may Lock: ePCR reviewers, admin-only-field (billing) staff, or a crew member named on this chart.
  * A non-crew member with only ems.write cannot lock (they must not become the author).
  */
 export function canLockReport(row, viewer) {
@@ -390,15 +391,15 @@ export function canEditReport(row, viewer) {
   return true;
 }
 
-const LOCKED_CHART_MESSAGE = "This chart is locked. Only admins, EMS reviewers and the crew on this call can open it.";
+const LOCKED_CHART_MESSAGE = "This chart is locked. Only admins, ePCR reviewers and the crew on this call can open it.";
 const LOCK_CREW_MESSAGE =
-  "You are not on the crew for this chart. Only a crew member listed on this call, an EMS reviewer, or billing staff (admin-only EMS fields) can lock it.";
+  "You are not on the crew for this chart. Only a crew member listed on this call, an ePCR reviewer, or billing staff (admin-only ePCR fields) can lock it.";
 
 /** The report if it exists in this department and the caller may open it; otherwise answers 404 or 403 and returns null. */
 async function openableReport(prisma, request, response, tenantId) {
   const row = await findReport(prisma, tenantId, request.params.id);
   if (!row) {
-    response.status(404).json({ ok: false, message: "EMS report not found." });
+    response.status(404).json({ ok: false, message: "ePCR not found." });
     return null;
   }
   const viewer = await viewerFor(prisma, request, tenantId);
@@ -475,7 +476,7 @@ const DEFAULT_REQUIRED_VITALS = ["bp", "pulse", "resp", "scoring", "pain"];
 export const DEFAULT_ADMIN_ONLY_FIELDS = ["ePayment.01", "ePayment.50"];
 
 function cleanSettings(raw) {
-  if (!isPlainObject(raw)) throw new PublicError("EMS settings are not valid.");
+  if (!isPlainObject(raw)) throw new PublicError("ePCR settings are not valid.");
   const units = Array.isArray(raw.units) ? raw.units.slice(0, 100) : [];
   const crew = Array.isArray(raw.crew) ? raw.crew.slice(0, 500) : [];
   const hidden = Array.isArray(raw.hiddenFields) ? raw.hiddenFields.slice(0, 400) : [];
@@ -504,6 +505,8 @@ function cleanSettings(raw) {
       .filter(isPlainObject)
       .map((agency) => ({ name: text(agency.name, 200), agencyId: text(agency.agencyId, 50), serviceType: text(agency.serviceType, 20) }))
       .filter((agency) => agency.name),
+    /** Admin list of service-area ZIP codes; fills ePayment.08 from the patient home ZIP (13.12). */
+    residentZipCodes: cleanResidentZipCodes(raw.residentZipCodes),
     hiddenFields: [...new Set(hidden.filter((key) => typeof key === "string" && isAllowedKey(key)))],
     adminOnlyFields: Array.isArray(raw.adminOnlyFields)
       ? [...new Set(raw.adminOnlyFields.slice(0, 200).filter((key) => typeof key === "string" && ELEMENT_KEY.test(key)))]
@@ -662,7 +665,7 @@ export function register(
       const viewer = await viewerFor(prisma, request, tenantId);
       response.json({ ok: true, data: rows.filter((row) => canOpenReport(row, viewer)).map(serializeSummary) });
     } catch (error) {
-      sendError(response, error, "Could not load EMS reports.");
+      sendError(response, error, "Could not load ePCRs.");
     }
   });
 
@@ -709,7 +712,7 @@ export function register(
         }
       }
     } catch (error) {
-      sendError(response, error, "Could not create the EMS report.");
+      sendError(response, error, "Could not create the ePCR.");
     }
   });
 
@@ -778,7 +781,7 @@ export function register(
       await logAccess(prisma, tenantId, request, "view", found.row);
       response.json({ ok: true, data: serializeDetail(found.row, found.viewer) });
     } catch (error) {
-      sendError(response, error, "Could not load the EMS report.");
+      sendError(response, error, "Could not load the ePCR.");
     }
   });
 
@@ -793,7 +796,7 @@ export function register(
       }
       const row = await findReport(prisma, tenantId, request.params.id);
       if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
+        response.status(404).json({ ok: false, message: "ePCR not found." });
         return;
       }
       const entries = await prisma.emsAccessLog.findMany({
@@ -821,7 +824,7 @@ export function register(
     try {
       const row = await findReport(prisma, tenantId, request.params.id);
       if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
+        response.status(404).json({ ok: false, message: "ePCR not found." });
         return;
       }
       const viewer = await viewerFor(prisma, request, tenantId);
@@ -874,6 +877,12 @@ export function register(
           const from = takeAdminFields ? source : before;
           if (from[key] === undefined) delete payload[key];
           else payload[key] = from[key];
+        }
+        // Stage 13.12: when the patient home ZIP changes, fill ePayment.08 from the resident ZIP list.
+        const zipChanged = String(payload["ePatient.09"] ?? "") !== String(before["ePatient.09"] ?? "");
+        if (zipChanged && !adminFieldsOnly) {
+          const agency = await agencySettingsFor(prisma, tenantId);
+          Object.assign(payload, applyResidentServiceArea(payload, agency.residentZipCodes));
         }
         payload["eRecord.01"] = reportNumber;
         fieldNames = [...fieldNames, ...changedKeys(before, payload).filter((key) => key !== "eRecord.01")];
@@ -930,7 +939,7 @@ export function register(
       }
       response.json({ ok: true, data: serializeDetail(updated, viewer) });
     } catch (error) {
-      sendError(response, error, "Could not save the EMS report.");
+      sendError(response, error, "Could not save the ePCR.");
     }
   });
 
@@ -940,7 +949,7 @@ export function register(
     try {
       const row = await findReport(prisma, tenantId, request.params.id);
       if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
+        response.status(404).json({ ok: false, message: "ePCR not found." });
         return;
       }
       const actor = await fullNameFor(prisma, tenantId, actorOf(request));
@@ -950,7 +959,7 @@ export function register(
       });
       response.json({ ok: true, data: null });
     } catch (error) {
-      sendError(response, error, "Could not delete the EMS report.");
+      sendError(response, error, "Could not delete the ePCR.");
     }
   });
 
@@ -960,7 +969,7 @@ export function register(
     try {
       const row = await findReport(prisma, tenantId, request.params.id);
       if (!row) {
-        response.status(404).json({ ok: false, message: "EMS report not found." });
+        response.status(404).json({ ok: false, message: "ePCR not found." });
         return;
       }
       const actionName = text(request.body?.action, 20);
@@ -1361,7 +1370,7 @@ export function register(
     if (!tenantId) return;
     try {
       if (!(await hasPermission(prisma, request, "ems.manage"))) {
-        response.status(403).json({ ok: false, message: "Downloading the demographics file needs the EMS manage permission." });
+        response.status(403).json({ ok: false, message: "Downloading the demographics file needs the ePCR manage permission." });
         return;
       }
       const { xml } = buildDemXml(await agencySettingsFor(prisma, tenantId));
@@ -1379,7 +1388,7 @@ export function register(
     if (!tenantId) return;
     try {
       if (!(await hasPermission(prisma, request, "ems.manage"))) {
-        response.status(403).json({ ok: false, message: "Checking the demographics file needs the EMS manage permission." });
+        response.status(403).json({ ok: false, message: "Checking the demographics file needs the ePCR manage permission." });
         return;
       }
       const { xml, problems } = buildDemXml(await agencySettingsFor(prisma, tenantId));
@@ -1417,7 +1426,7 @@ export function register(
         },
       });
     } catch (error) {
-      sendError(response, error, "Could not load EMS settings.");
+      sendError(response, error, "Could not load ePCR settings.");
     }
   });
 
@@ -1456,7 +1465,7 @@ export function register(
       });
       response.json({ ok: true, data: { ...cleanSettings(detailsOf(row)), memberLevels: await memberLevels(prisma, tenantId) } });
     } catch (error) {
-      sendError(response, error, "Could not save EMS settings.");
+      sendError(response, error, "Could not save ePCR settings.");
     }
   });
 }

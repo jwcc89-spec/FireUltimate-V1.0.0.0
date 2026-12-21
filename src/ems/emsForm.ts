@@ -656,7 +656,7 @@ export const EMS_SECTIONS: EmsSection[] = [
             label: "Destination Code (IDPH)",
             kind: "text",
             half: true,
-            hint: "Filled from EMS Settings → Pick Lists → Destinations when you pick a hospital. Illinois needs this when Type of Destination is a hospital.",
+            hint: "Filled from ePCR Settings → Pick Lists → Destinations when you pick a hospital. Illinois needs this when Type of Destination is a hospital.",
           },
           { key: "eDisposition.03", label: "Street Address" },
           { key: "eDisposition.04", label: "City", kind: "text", half: true },

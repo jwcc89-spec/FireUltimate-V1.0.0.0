@@ -22,6 +22,11 @@ type EditableType = QmReviewType & { summaryFields: string[] };
 const BUILT_IN = new Set<string>(QM_SUMMARY_FIELD_KEYS);
 const CHART_FIELD_OPTIONS = QM_CHART_FIELDS.map((entry) => ({ value: entry.key, label: `${entry.section} › ${entry.label}` }));
 const ACCENTS = ["#6366f1", "#0ea5e9", "#22c55e", "#f59e0b", "#ec4899", "#14b8a6"];
+/** Documentation and Clinical names stay fixed (Stage 13.10). */
+function isLockedReviewTypeName(name: string): boolean {
+  const value = name.trim().toLowerCase();
+  return value === "documentation" || value === "clinical";
+}
 
 function newType(sortOrder: number): EditableType {
   return {
@@ -192,23 +197,34 @@ export function QmSettingsPanel() {
           style={{ borderTopColor: ACCENTS[index % ACCENTS.length] }}
         >
           <header className="qm-set-card-head">
-            <input
-              className="qm-set-name"
-              value={type.name}
-              maxLength={60}
-              placeholder="Review type name"
-              aria-label="Review type name"
-              onChange={(event) => setType(index, { name: event.target.value })}
-            />
+            {isLockedReviewTypeName(type.name) ? (
+              <span className="qm-set-name locked" title="This review type name cannot be changed">
+                {type.name}
+              </span>
+            ) : (
+              <input
+                className="qm-set-name"
+                value={type.name}
+                maxLength={60}
+                placeholder="Review type name"
+                aria-label="Review type name"
+                onChange={(event) => setType(index, { name: event.target.value })}
+              />
+            )}
             <Switch on={type.enabled} label="In use" onChange={(next) => setType(index, { enabled: next })} />
-            <Switch on={type.autoCreateOnLock} label="Start when a chart is locked" onChange={(next) => setType(index, { autoCreateOnLock: next })} />
+            {type.name.trim().toLowerCase() === "clinical" ? (
+              <span className="field-hint qm-set-locked-hint">Starts after Documentation is finished</span>
+            ) : (
+              <Switch on={type.autoCreateOnLock} label="Start when a chart is locked" onChange={(next) => setType(index, { autoCreateOnLock: next })} />
+            )}
             <button
               type="button"
               className="qm-icon-button danger"
               aria-label={`Remove ${type.name || "this"} review type`}
-              title="Remove review type"
-              disabled={settings.reviewTypes.length <= 1}
+              title={isLockedReviewTypeName(type.name) ? "Documentation and Clinical cannot be removed" : "Remove review type"}
+              disabled={settings.reviewTypes.length <= 1 || isLockedReviewTypeName(type.name)}
               onClick={() => {
+                if (isLockedReviewTypeName(type.name)) return;
                 if (window.confirm(`Remove the ${type.name || "new"} review type? Reviews already started keep their history.`)) {
                   setTypes(settings.reviewTypes.filter((_, at) => at !== index));
                 }
@@ -263,7 +279,7 @@ export function QmSettingsPanel() {
             <h4>
               <Users size={16} aria-hidden="true" /> Reviewed by
             </h4>
-            <p className="field-hint">Pick groups to limit who sees this type. None picked means everyone with EMS Quality Management.</p>
+            <p className="field-hint">Pick groups to limit who sees this type. None picked means everyone with ePCR Quality Management.</p>
             {groups.length === 0 ? <p className="field-hint">No groups yet. Add them under Admin &gt; Groups.</p> : null}
             <div className="qm-chips">
               {groups.map((group) => {

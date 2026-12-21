@@ -59,9 +59,9 @@ export const MODULE_SETTINGS: ModuleSettings[] = [
   },
   {
     id: "ems",
-    title: "EMS",
+    title: "ePCR",
     pages: ["/reporting/ems", "/reporting/qm"],
-    links: [{ label: "EMS Settings", path: "/reporting/ems/settings", permission: "ems.manage" }],
+    links: [{ label: "ePCR Settings", path: "/reporting/ems/settings", permission: "ems.manage" }],
   },
   {
     id: "schedule",

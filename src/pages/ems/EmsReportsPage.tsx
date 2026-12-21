@@ -91,7 +91,7 @@ function NewEhrDialog({ onCancel, onCreated }: { onCancel: () => void; onCreated
   const [error, setError] = useState("");
   return (
     <EditDialog
-      title="New EHR"
+      title="New ePCR"
       error={error}
       saving={saving}
       onSave={() => {
@@ -100,7 +100,7 @@ function NewEhrDialog({ onCancel, onCreated }: { onCancel: () => void; onCreated
         void createEmsReport(incidentId ? { incidentId } : {})
           .then((report) => onCreated(report.id))
           .catch((createError) => {
-            setError(errorText(createError, "Could not create the EHR."));
+            setError(errorText(createError, "Could not create the ePCR."));
             setSaving(false);
           });
       }}
@@ -111,7 +111,7 @@ function NewEhrDialog({ onCancel, onCreated }: { onCancel: () => void; onCreated
         <IncidentPicker inputId="new-ehr-incident" value={incidentId} onChange={setIncidentId} />
       </label>
       <p className="field-hint property-form-wide">
-        Linking an incident copies its number, address and call time into the EHR. You can link one later too.
+        Linking an incident copies its number, address and call time into the ePCR. You can link one later too.
       </p>
     </EditDialog>
   );
@@ -178,7 +178,7 @@ export function EmsReportsPage() {
         if (active) setRows(next);
       })
       .catch((loadError) => {
-        if (active) setError(errorText(loadError, "Could not load EHRs."));
+        if (active) setError(errorText(loadError, "Could not load ePCRs."));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -282,7 +282,7 @@ export function EmsReportsPage() {
         className="maintenance-search"
         value={search}
         placeholder="Search report, incident, address, unit, patient"
-        aria-label="Search EHRs"
+        aria-label="Search ePCRs"
         onChange={(event) => setSearch(event.target.value)}
       />
       {FILTERS.map((entry) => (
@@ -300,17 +300,17 @@ export function EmsReportsPage() {
 
   const emptyText =
     rows.length === 0
-      ? "No EHRs yet. Click New EHR, or Start EHR on an incident."
+      ? "No ePCRs yet. Click New ePCR, or Start ePCR on an incident."
       : filter === "mine"
-        ? "None of your open EHRs match. Try All."
-        : "No EHRs match this search.";
+        ? "None of your open ePCRs match. Try All."
+        : "No ePCRs match this search.";
 
   return (
     <section className="page-section">
       <header className="page-header">
         <div>
-          <h1 className="page-title-keep">EMS Reports (EHR)</h1>
-          <p>Patient care reports. Each EHR can be linked to an incident.</p>
+          <h1 className="page-title-keep">ePCR</h1>
+          <p>Patient care reports. Each ePCR can be linked to an incident.</p>
         </div>
         <div className="header-actions">
           {importAllowed ? (
@@ -336,7 +336,7 @@ export function EmsReportsPage() {
             </>
           ) : null}
           <button type="button" className="primary-button compact-button maintenance-icon-button" onClick={() => setCreating(true)}>
-            <Plus size={14} aria-hidden="true" /> New EHR
+            <Plus size={14} aria-hidden="true" /> New ePCR
           </button>
         </div>
       </header>
@@ -352,7 +352,7 @@ export function EmsReportsPage() {
             {needsFix.map((row) => (
               <li key={row.id}>
                 <button type="button" className="link-button" onClick={() => navigate(`/reporting/ems/${encodeURIComponent(row.id)}`)}>
-                  EHR {row.reportNumber}
+                  ePCR {row.reportNumber}
                   {row.incidentNumber ? ` · Incident ${row.incidentNumber}` : ""}
                   {row.serviceDate ? ` · ${formatDateKey(row.serviceDate)}` : ""}
                   {row.unit ? ` · ${row.unit}` : ""}

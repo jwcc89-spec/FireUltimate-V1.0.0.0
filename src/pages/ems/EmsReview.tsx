@@ -309,7 +309,7 @@ export function StatusPanel({
           >
             Change Number
           </button>
-          <small className="field-hint">New reports use the format set in EMS Settings on the EMS Reports page.</small>
+          <small className="field-hint">New reports use the format set in ePCR Settings on the ePCR page.</small>
         </div>
       ) : null}
     </div>

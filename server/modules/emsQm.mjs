@@ -17,6 +17,22 @@ import { actorOf, detailsOf, formatDateOnly, fullNameFor, isUniqueViolation, sen
 
 export const START_STATUS = "In Progress";
 export const INFO_NEEDED_REPORT_STATUS = "Info Needed";
+/** Documentation statuses that mean the chart is ready for Clinical review (Stage 13.10). */
+export const DOCUMENTATION_FINISHED_STATUSES = ["Approved", "Approved - Do Not Bill"];
+
+export function isDocumentationTypeName(name) {
+  return String(name ?? "").trim().toLowerCase() === "documentation";
+}
+
+/** Documentation and Clinical names stay fixed so Clinical-after-Documentation and Clinical-only access keep working. */
+export function isLockedReviewTypeName(name) {
+  return isDocumentationTypeName(name) || isClinicalTypeName(name);
+}
+
+export function isDocumentationFinishedStatus(status) {
+  const value = String(status ?? "").trim().toLowerCase();
+  return DOCUMENTATION_FINISHED_STATUSES.some((entry) => entry.toLowerCase() === value);
+}
 
 export const DEFAULT_REVIEW_TYPES = [
   {
@@ -256,10 +272,27 @@ async function nextReviewNumber(prisma, tenantId) {
   return rows.reduce((max, row) => Math.max(max, Number(row.reviewNumber) || 0), 0) + 1;
 }
 
-/** Creates one review; returns the existing one when this chart already has that type. */
-async function createReview(prisma, tenantId, report, type, actor) {
+/** True when this chart's Documentation review is Approved or Approved - Do Not Bill. */
+async function documentationFinishedForReport(prisma, tenantId, reportId, types) {
+  const documentation = types.find((type) => isDocumentationTypeName(type.name));
+  if (!documentation) return false;
+  const review = await prisma.emsQmReview.findFirst({ where: { tenantId, reportId, reviewTypeId: documentation.id } });
+  return Boolean(review && isDocumentationFinishedStatus(review.status));
+}
+
+/**
+ * Creates one review; returns the existing one when this chart already has that type.
+ * A new Clinical review is refused until Documentation is finished (Stage 13.10). Existing Clinical reviews stay.
+ */
+async function createReview(prisma, tenantId, report, type, actor, { types = null, allowClinicalBeforeDocumentation = false } = {}) {
   const existing = await prisma.emsQmReview.findFirst({ where: { tenantId, reportId: report.id, reviewTypeId: type.id } });
   if (existing) return existing;
+  if (isClinicalTypeName(type.name) && !allowClinicalBeforeDocumentation) {
+    const allTypes = types ?? (await activeTypes(prisma, tenantId));
+    if (!(await documentationFinishedForReport(prisma, tenantId, report.id, allTypes))) {
+      throw new PublicError("Clinical review starts only after Documentation is Approved or Approved - Do Not Bill.");
+    }
+  }
   for (let attempt = 1; attempt <= 4; attempt += 1) {
     try {
       return await prisma.emsQmReview.create({
@@ -283,6 +316,13 @@ async function createReview(prisma, tenantId, report, type, actor) {
   return null;
 }
 
+/** When Documentation reaches a finished status, open Clinical automatically if the chart does not already have one. */
+async function openClinicalAfterDocumentation(prisma, tenantId, report, actor, types) {
+  const clinical = types.find((type) => isClinicalTypeName(type.name) && type.enabled);
+  if (!clinical || !report) return null;
+  return createReview(prisma, tenantId, report, clinical, actor, { types, allowClinicalBeforeDocumentation: true });
+}
+
 /**
  * Called after a chart is locked. Creates the auto-create reviews, and when the crew re-locked after Info Needed, sends those
  * reviews back to the reviewer as In Progress. Never throws: a QM problem must not undo a lock.
@@ -291,8 +331,12 @@ export async function onChartLocked(prisma, { tenantId, report, actor, wasInfoNe
   try {
     await ensureDefaultReviewTypes(prisma, tenantId, actor);
     const types = await activeTypes(prisma, tenantId);
+    const documentationDone = await documentationFinishedForReport(prisma, tenantId, report.id, types);
     for (const type of types) {
-      if (type.enabled && type.autoCreateOnLock) await createReview(prisma, tenantId, report, type, actor);
+      if (!(type.enabled && type.autoCreateOnLock)) continue;
+      // Clinical waits for finished Documentation even if an admin turns on "Start when locked".
+      if (isClinicalTypeName(type.name) && !documentationDone) continue;
+      await createReview(prisma, tenantId, report, type, actor, { types });
     }
     if (wasInfoNeeded) {
       const reviews = await prisma.emsQmReview.findMany({ where: { tenantId, reportId: report.id } });
@@ -481,7 +525,7 @@ export function register(app, prisma) {
     try {
       const allowed = (await hasPermission(prisma, request, "ems.qm")) || (await hasPermission(prisma, request, "ems.manage"));
       if (!allowed) {
-        response.status(403).json({ ok: false, message: "QM settings need the EMS Quality Management or EMS manage permission." });
+        response.status(403).json({ ok: false, message: "QM settings need the ePCR Quality Management or ePCR manage permission." });
         return;
       }
       await ensureDefaultReviewTypes(prisma, tenantId, actorOf(request));
@@ -518,19 +562,33 @@ export function register(app, prisma) {
       const actor = actorOf(request);
       const existing = await activeTypes(prisma, tenantId);
       const existingIds = new Set(existing.map((type) => type.id));
+      const existingById = new Map(existing.map((type) => [type.id, type]));
       const kept = new Set();
       for (const type of cleaned) {
         const { id, ...data } = type;
         data.reviewerGroupIds = data.reviewerGroupIds.filter((groupId) => groups.has(groupId));
         if (id && existingIds.has(id)) {
+          const prior = existingById.get(id);
+          if (prior && isLockedReviewTypeName(prior.name) && data.name !== prior.name) {
+            throw new PublicError(`The ${prior.name} review type cannot be renamed.`);
+          }
+          // Clinical is opened by finished Documentation, not by chart lock.
+          if (prior && isClinicalTypeName(prior.name)) data.autoCreateOnLock = false;
           kept.add(id);
           await prisma.emsQmReviewType.update({ where: { id }, data: { ...data, updatedBy: actor } });
         } else {
+          if (isLockedReviewTypeName(data.name) && existing.some((entry) => entry.name.toLowerCase() === data.name.toLowerCase())) {
+            throw new PublicError(`A review type named ${data.name} already exists and cannot be duplicated.`);
+          }
+          if (isClinicalTypeName(data.name)) data.autoCreateOnLock = false;
           await prisma.emsQmReviewType.create({ data: { tenantId, ...data, updatedBy: actor } });
         }
       }
       for (const type of existing) {
         if (!kept.has(type.id)) {
+          if (isLockedReviewTypeName(type.name)) {
+            throw new PublicError(`The ${type.name} review type cannot be removed.`);
+          }
           await prisma.emsQmReviewType.update({ where: { id: type.id }, data: { deletedAt: new Date(), updatedBy: actor } });
         }
       }
@@ -626,7 +684,7 @@ export function register(app, prisma) {
       const visible = await visibleTypeIds(prisma, request, tenantId, types);
       const type = types.find((entry) => entry.id === text(request.body?.reviewTypeId, 60) && entry.enabled);
       if (!type || !visible.has(type.id)) throw new PublicError("Pick a review type you can review.");
-      const review = await createReview(prisma, tenantId, report, type, await fullNameFor(prisma, tenantId, actorOf(request)));
+      const review = await createReview(prisma, tenantId, report, type, await fullNameFor(prisma, tenantId, actorOf(request)), { types });
       response.status(201).json({ ok: true, data: serializeReviewRow(review, type, report) });
     } catch (error) {
       sendError(response, error, "Could not add the review.");
@@ -693,7 +751,15 @@ export function register(app, prisma) {
             .sort((a, b) => a.reviewNumber - b.reviewNumber)
             .map((entry) => ({ id: entry.id, reviewNumber: entry.reviewNumber, reviewTypeName: typeById.get(entry.reviewTypeId)?.name ?? "", status: entry.status })),
           addableTypes: types
-            .filter((entry) => entry.enabled && visible.has(entry.id) && !siblings.some((sibling) => sibling.reviewTypeId === entry.id))
+            .filter((entry) => {
+              if (!(entry.enabled && visible.has(entry.id))) return false;
+              if (siblings.some((sibling) => sibling.reviewTypeId === entry.id)) return false;
+              // Hide + Add Clinical until Documentation is finished (Stage 13.10).
+              if (isClinicalTypeName(entry.name) && !siblings.some((sibling) => isDocumentationTypeName(typeById.get(sibling.reviewTypeId)?.name) && isDocumentationFinishedStatus(sibling.status))) {
+                return false;
+              }
+              return true;
+            })
             .map((entry) => ({ id: entry.id, name: entry.name })),
           ...lists,
           canAssign: isAdminOrHigher(request.auth?.role),
@@ -712,7 +778,7 @@ export function register(app, prisma) {
     try {
       const found = await loadReview(request, response, tenantId);
       if (!found) return;
-      const { review, type } = found;
+      const { review, type, types } = found;
       const body = isPlainObject(request.body) ? request.body : {};
       const actor = await fullNameFor(prisma, tenantId, actorOf(request));
       const data = { updatedBy: actor };
@@ -730,7 +796,7 @@ export function register(app, prisma) {
         }
         if (wanted) {
           const person = (await reviewerChoices(prisma, tenantId)).find((entry) => entry.userId === wanted);
-          if (!person) throw new PublicError("That person does not have EMS Quality Management.");
+          if (!person) throw new PublicError("That person does not have ePCR Quality Management.");
           if (person.clinicalOnly && !isClinicalTypeName(type?.name)) throw new PublicError("That person can only take Clinical reviews.");
           data.reviewerUserId = wanted;
           data.reviewerName = await fullNameFor(prisma, tenantId, person.username);
@@ -746,6 +812,7 @@ export function register(app, prisma) {
         data.rating = rating;
       }
       let sendToCrew = false;
+      let openClinical = false;
       if (body.status !== undefined) {
         const status = text(body.status, 60);
         if (!statusChoices(type).some((entry) => entry.name === status)) throw new PublicError("Pick a status from this review type.");
@@ -754,11 +821,21 @@ export function register(app, prisma) {
           if (feedback.length === 0) throw new PublicError(`Add at least one feedback item before setting ${status}.`);
           sendToCrew = true;
         }
+        if (status !== review.status && isDocumentationTypeName(type?.name) && isDocumentationFinishedStatus(status)) {
+          openClinical = true;
+        }
         data.status = status;
       }
       const updated = await prisma.emsQmReview.update({ where: { id: review.id }, data });
       const report = await prisma.emsReport.findFirst({ where: { id: review.reportId, tenantId } });
       if (sendToCrew && report) await sendFeedbackToCrew(prisma, request, { tenantId, review: updated, report, actor });
+      if (openClinical && report) {
+        try {
+          await openClinicalAfterDocumentation(prisma, tenantId, report, actor, types);
+        } catch (error) {
+          console.error("[ems qm] could not open Clinical after Documentation:", error instanceof Error ? error.message : error);
+        }
+      }
       const fresh = report ? await prisma.emsReport.findFirst({ where: { id: report.id, tenantId } }) : null;
       response.json({ ok: true, data: serializeReviewRow(updated, type, fresh) });
     } catch (error) {
@@ -834,8 +911,8 @@ async function sendFeedbackToCrew(prisma, request, { tenantId, review, report, a
     tenantId,
     eventKey: "ems.qmInfoNeeded",
     actorUserId: request.auth?.userId ?? "",
-    title: `EMS report ${report.reportNumber} needs your fix`,
-    body: `Quality review feedback is waiting on EMS report ${report.reportNumber}. Open the report to see it, fix it and lock it again.`,
+    title: `ePCR ${report.reportNumber} needs your fix`,
+    body: `Quality review feedback is waiting on ePCR ${report.reportNumber}. Open the report to see it, fix it and lock it again.`,
     linkPath: `/reporting/ems/${report.id}`,
     directUserIds: authorIds,
   });

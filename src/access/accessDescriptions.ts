@@ -33,11 +33,11 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "timesheets.submit": "Enter and submit time entries.",
   "timesheets.approve": "Approve or return submitted timesheets.",
   "pay.view": "See wages and pay totals.",
-  "ems.write": "Open, create, and edit EMS patient care reports.",
-  "ems.review": "Review, unlock, edit locked, and delete EMS reports. Locked charts open for these people.",
-  "ems.manage": "Change EMS settings, pick lists, and the crew roster.",
-  "ems.adminFields": "See and fill the EMS fields marked admin only (for example billing), also after a chart is locked. Locked charts open for these people too.",
-  "ems.qm": "Open Reporting > Quality Management to review locked EMS charts, add feedback and notes, and message the crew.",
+  "ems.write": "Open, create, and edit ePCRs.",
+  "ems.review": "Review, unlock, edit locked, and delete ePCRs. Locked charts open for these people.",
+  "ems.manage": "Change ePCR settings, pick lists, and the crew roster.",
+  "ems.adminFields": "See and fill the ePCR fields marked admin only (for example billing), also after a chart is locked. Locked charts open for these people too.",
+  "ems.qm": "Open Reporting > Quality Management to review locked ePCRs, add feedback and notes, and message the crew.",
   "ems.qm.clinical":
     "Open Reporting > Quality Management for Clinical reviews only. Everyone with Quality Management also has this. A User who holds only this (for example through a Clinical Review group) sees nothing else in the app.",
 };
