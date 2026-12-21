@@ -714,13 +714,43 @@ const stages: StageDef[] = [
       },
       {
         n: "13.9",
-        status: "Updated",
+        status: "Done",
         title: "A user who can only do Clinical QM reviews",
         problem: "A User already sees many parts of the platform (incidents, schedule, messaging, EMS charts, and more). There is no account that can open only Clinical Quality Management.",
         why: "Outside or dedicated clinical reviewers should not see crew charts, personnel, or other department modules.",
         fix: "Needs an access/auth change, so it waits for operator OK. Two paths: (A, recommended first) keep the User role, put the person in a Clinical Review group, grant only EMS Quality Management for the Clinical type, and block every other page and action. (B) add a new role below User with no default page grants, then grant only Clinical QM. Path B is cleaner isolation and is still an auth change. Either path must keep tenant isolation and must not give ems.write or unlock. The clinical reviewer can open the QM list, Clinical reviews, Summary, PCR, feedback, notes and messages for charts in their department. They cannot open Reporting > EMS, NERIS, Admin Functions, or other modules.",
         who: "Agent after operator approves the access approach; this is an auth change",
-        done: "Built 2026-12-20 (path A approved by operator). Click-test on staging: a User in a Clinical Review group with only Allow on 'EMS Quality Management, Clinical reviews only' (ems.qm.clinical) signs in, lands on Quality Management, sees Clinical reviews only, and is blocked from every other page and API. No schema or migration.",
+        done: "Built 2026-12-20 (path A). Operator reported all 13.9 staging click checks passed on 2026-12-21. A User in a Clinical Review group with only Allow on ems.qm.clinical signs in, lands on Quality Management, sees Clinical reviews only, and is blocked from every other page and API. No schema or migration. Edit Access stays Super Admin only.",
+      },
+      {
+        n: "13.10",
+        status: "Next",
+        title: "Clinical review starts only after Documentation is finished",
+        problem: "A reviewer still has to add a Clinical review by hand. Clinical can also be started before Documentation is done.",
+        why: "Clinical review should follow a finished documentation review, without an extra click, and should not start on a chart whose documentation is still open.",
+        fix: "When the Documentation review reaches a finished status (Approved or Approved - Do Not Bill, unless the operator names other finished statuses), create the Clinical review automatically if the chart does not already have one. Hide the + Add Clinical review action until Documentation is finished. The server refuses to create or open a new Clinical review before that. Charts that already have a Clinical review keep it. Billing stays manual. No schema change: this uses the existing review tables and statuses.",
+        who: "Agent after operator OK; operator click-check",
+        done: "On staging, finishing Documentation opens a Clinical review with no Add click, and Clinical cannot be started while Documentation is still open.",
+      },
+      {
+        n: "13.11",
+        status: "New",
+        title: "Call the EMS chart ePCR in the screens people see",
+        problem: "Menus, page titles, settings and messages say EMS. The operator wants the patient-care record named ePCR (electronic Patient Care Report).",
+        why: "Crews and reviewers already use that name.",
+        fix: "Replace user-facing EMS labels for the chart and Reporting menu with ePCR, everywhere those labels appear (menu, chart, list, print, QM, settings, alerts, help text). Keep internal names: /api/ems routes, ems.* permission keys, database tables, and NEMSIS XML. NERIS wording stays NERIS. List the screens that change before editing, then change them in one pass.",
+        who: "Agent after operator OK; operator click-check",
+        done: "A crew member and a reviewer see ePCR on the menu and chart screens, and no leftover EMS label for the same thing.",
+      },
+      {
+        n: "13.12",
+        status: "New",
+        title: "Resident from the patient ZIP, for billing",
+        problem: "Billing already has Patient Resides in Service Area (ePayment.08), but it is filled by hand. There is no admin list of resident ZIP codes.",
+        why: "Billing uses residency when insurance does not cover the full bill. A 60901 patient should be marked resident when the admin has set 60901.",
+        fix: "Do not add a second box. Keep ePayment.08. In agency settings the admin enters one or more resident ZIP codes. When the patient home ZIP matches, set ePayment.08 to Resident Within EMS Service Area; when it does not match and a ZIP list exists, set Not a Resident. An admin or billing user can still change the answer. Store the ZIP list in existing EMS settings JSON. No schema change unless a later question needs one. Matching uses the patient home ZIP, not the scene ZIP.",
+        who: "Agent after operator OK; operator sets the first ZIPs and click-checks",
+        done: "With resident ZIP 60901, a patient address with ZIP 60901 shows Resident, and another ZIP shows Not a Resident; billing can still change it.",
       },
     ],
   },
@@ -739,6 +769,24 @@ const stages: StageDef[] = [
         fix: "Research only until the operator approves a vendor conversation. Collect: whether EMS|MC accepts NEMSIS 3.5.1 EMSDataSet XML; file drop vs API vs NEMSIS web services; how often files go; credentials; whether they need DEM; import confirmation reports; BAA; and whether they want only charts QM marked billable. FireUltimate already builds NEMSIS XML for IDPH; a billing export can reuse that file if EMS|MC accepts it. Secrets stay on the server. No live send, and no call to EMS|MC, until the operator approves.",
         who: "Agent research; operator contacts EMS|MC or a department that already sends them charts",
         done: "A short written list of what EMS|MC requires, what FireUltimate already has, and what would need to be built, with no live connection yet.",
+      },
+    ],
+  },
+  {
+    id: "14b",
+    name: "Stage 14b — Physio cloud and the LifePak 15 (research first)",
+    summary:
+      "Find how FireUltimate can bring LifePak 15 monitor data into the ePCR through Physio cloud. No live connection and no patient data leaves the product until a BAA and the operator approve.",
+    steps: [
+      {
+        n: "14b.1",
+        status: "New",
+        title: "Find what Physio cloud can send from a LifePak 15",
+        problem: "Crews retype monitor information that the LifePak 15 already recorded. FireUltimate has no Physio cloud connection.",
+        why: "Vitals, 12-leads and events are faster and more accurate if they come from the monitor.",
+        fix: "Research only until the operator approves a vendor conversation. Collect: whether Physio cloud (or LIFENET) offers an API or file export for a department's LifePak 15 cases; which fields map to NEMSIS vitals, ECG and events; credentials; timing (during the call or after); BAA; and whether the department already has a Physio account. Secrets stay on the server. No call to Physio and no import of a real patient case until the operator approves.",
+        who: "Agent research; operator contacts the Physio / LifePak account holder",
+        done: "A short written list of what Physio cloud provides, what would map onto the ePCR, and what would need to be built, with no live connection.",
       },
     ],
   },
@@ -851,6 +899,7 @@ const timeline = [
   ["Stages 11 and 12", "Operator review fixes (2026-12-13) and the admin field editor", "Order set by the operator"],
   ["Stage 13", "QM and print view redesign (needs a migration)", "After the Lock button (11.8)"],
   ["Stage 14", "EMS|MC billing research, then an export if they accept NEMSIS 3.5.1", "After QM list follow-ups; no live send until a BAA"],
+  ["Stage 14b", "Physio cloud / LifePak 15 research", "After the operator orders it; no live connection until a BAA"],
   ["Stages 15 and 16", "FirstDue meeting ideas: chart speed-ups and QM extras", "Proposed after 13.9 and 14.1; operator sets the order (FirstDue intake canvas)"],
 ];
 
@@ -922,7 +971,13 @@ const stillOpen = [
   ["QM settings look (2026-12-17)", "EMS Settings > Quality Management redesigned: 'How reviews move' intro, one card per review type (inline name, In use / Start when locked switches, trash icon), status rows with color dots and a Sends to crew switch (In Progress shown fixed first), Reviewed by group chips, Summary page fields, dashed Add review type, chip editors for Feedback categories and Ratings, sticky Save bar with unsaved-changes notice. Same saved data."],
   ["QM polish click test (2026-12-17)", "Operator reported all click checks complete for the same-day QM polish (status colors, ESO-style screens, per-type Summary fields, impression wording, chat Messages, QM settings redesign) and the Depart Scene / County lookup fixes."],
   ["Batch D click test (2026-12-17)", "Operator reported Batch D staging click checks passed. Only follow-up was Clinical PCR still showing crew names with Lead provider unchecked — fixed same day."],
-  ["Clinical-only account (2026-12-20)", "Operator approved path A: keep the User role and use a Clinical Review group. New access key ems.qm.clinical ('EMS Quality Management, Clinical reviews only'); everyone with ems.qm also holds it, so QM routes and the menu check this one key. A person who holds ems.qm.clinical but not ems.qm only sees review types named Clinical (list, detail, add, feedback, notes, messages) and can only be assigned Clinical reviews. If that person's role is User they are also locked down: every other grant is off, the app sends them to Quality Management, and the server refuses every route except sign-in, their own grants and the QM review routes, so pages added later stay closed without a deny list. They get no Open chart button, bell, dashboard or EMS access (no ems.write, unlock or manage). Roles, schema and migrations are unchanged. Setup: Admin Functions > Manage Groups, make a group 'Clinical Review', add the person, then Edit Access on the Quality Management page and Allow the group. The review type must keep the name Clinical."],
+  ["Edit Access (2026-12-21)", "Edit Access is Super Admin only. Admin, subadmin and User accounts do not get it. Click checks must not ask a department admin to turn on Edit Access. This stays as it is."],
+  ["13.9 click test (2026-12-21)", "Operator reported all 13.9 staging click checks passed. 13.9 is Done."],
+  ["Clinical-only account (2026-12-20)", "Operator approved path A: keep the User role and use a Clinical Review group. New access key ems.qm.clinical ('EMS Quality Management, Clinical reviews only'); everyone with ems.qm also holds it, so QM routes and the menu check this one key. A person who holds ems.qm.clinical but not ems.qm only sees review types named Clinical (list, detail, add, feedback, notes, messages) and can only be assigned Clinical reviews. If that person's role is User they are also locked down: every other grant is off, the app sends them to Quality Management, and the server refuses every route except sign-in, their own grants and the QM review routes, so pages added later stay closed without a deny list. They get no Open chart button, bell, dashboard or EMS access (no ems.write, unlock or manage). Roles, schema and migrations are unchanged. Setup: Admin Functions > Manage Groups, make a group 'Clinical Review', add the person, then a Super Admin uses Edit Access on the Quality Management page and Allows the group. The review type must keep the name Clinical."],
+  ["Clinical after Documentation (2026-12-21)", "Operator asked: a Clinical review should open by itself when Documentation is completed, and must not start before that. Exact finished statuses still to confirm (plan default: Approved and Approved - Do Not Bill)."],
+  ["ePCR name (2026-12-21)", "Operator asked to replace user-facing EMS labels with ePCR everywhere. Internal routes and permission keys stay unless a later approval says otherwise."],
+  ["Resident ZIP (2026-12-21)", "Billing already has ePayment.08 Patient Resides in Service Area. Plan: admin resident ZIP list auto-fills that field from the patient home ZIP. Confirm the list can hold more than one ZIP."],
+  ["Physio cloud (2026-12-21)", "Research how LifePak 15 data reaches the chart. No vendor call until the operator approves."],
   ["EMS|MC contact (2026-12-16)", "Need a department or EMS|MC contact who can say what file they accept (NEMSIS 3.5.1 XML or another format) and whether a BAA is already in place."],
   ["QM Files tab (2026-12-14)", "Not built: EMS charts have no file attachments yet (ECG strips, face sheets). Decide whether to add chart attachments (likely a storage decision, possibly a migration) before building the Files tab."],
   ["Production migration", "The Stage 12/13 migration is applied on staging only. Apply on production (Neon backup first) before Batch C reaches production."],
@@ -939,13 +994,14 @@ const safety = [
   ["Secrets", "IDPH credentials never in payloadJson, the browser, or the repo."],
   ["Tenant isolation", "Every EMS read, write, export, validation and submission is scoped to request.tenant.id; tests prove a second department is blocked."],
   ["Database", "No schema, migration, auth, or session change without approval. Neon backup, then migration on staging, then merge."],
+  ["Edit Access", "Super Admin only. Do not offer Edit Access to admin or other roles."],
   ["NERIS", "Never change the NERIS export or NerisDraft."],
   ["Demo tenant", "Stays as is; do not reset."],
 ];
 
 const parked = [
   ["Kankakee FD", "Second agency once its IDPH agency ID is known."],
-  ["Workflow", "CAD automatic drafts, monitor import (Zoll / LifePak), hospital hand-off, offline tablets. EMS|MC billing moved to Stage 14."],
+  ["Workflow", "CAD automatic drafts, hospital hand-off, offline tablets. LifePak 15 / Physio cloud research is Stage 14b. EMS|MC billing is Stage 14."],
   ["Agency custom fields", "Moved into Stage 12 (Edit Fields) on 2026-12-13."],
   ["Recertification", "NEMSIS Collect Data testing repeats every two years; future NEMSIS versions."],
 ];
@@ -979,7 +1035,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 20, 2026 (America/Chicago) — 13.9 Clinical-only reviewer built (path A) and waiting on staging click-test; then 14.1 EMS|MC research. FirstDue meeting ideas added as Stages 15 and 16 (planning only). Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 21, 2026 (America/Chicago) — 13.9 click-tested Done. Next: 13.10 Clinical review only after Documentation is finished. Then 13.11 ePCR labels, 13.12 resident ZIP, 14.1 EMS|MC research, 14b.1 Physio cloud research. Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
