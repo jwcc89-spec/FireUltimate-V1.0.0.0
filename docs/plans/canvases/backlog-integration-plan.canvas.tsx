@@ -251,6 +251,20 @@ const stages: StageDef[] = [
         done:
           "Tests prove ICOMM compatibility and KANCOMM support in both preview and ingest paths.",
       },
+      {
+        n: "2.5",
+        title: "Research a live CAD feed (XML pull or SFTP) instead of email only (FirstDue notes P1-2)",
+        status: "New",
+        problem:
+          "CAD data arrives only as dispatch emails (POST /api/cad/inbound-email in server/neris-proxy.mjs, KANCOMM parser in server/kancommParse.mjs). Follow-up emails update the incident, but anything the 911 center does not email (unit times, later notes, disposition) never arrives. FirstDue gets CAD data through an XML pull and an SFTP feed.",
+        why:
+          "A feed gives every change to the call (units added, times, notes, closing) instead of only the first page, and is more reliable than reading email text.",
+        fix:
+          "Research only, no code. 1) Ask KANCOMM and ICOMM which CAD software they run and whether it can export incidents as XML (or JSON) by: a) a web address we pull every 30 to 60 seconds, b) files dropped on an SFTP server (theirs or ours), or c) a push to our web address. 2) Ask for a sample file, the update frequency, what fields it carries, whether it sends updates and closes, cost, and any VPN or IP allow-list rule. 3) Write a short findings note and a build proposal: a per-department feed setting, credentials in Render env or a secret store (never payloadJson), the same incident create and update automation the email path uses, and email kept as backup. SFTP means Secure File Transfer Protocol: an encrypted way for one computer to put files in a folder on another.",
+        who: "Operator contacts the 911 centers; agent writes questions and the findings note",
+        done:
+          "Findings note in docs/ lists, per 911 center, whether a feed is possible, its format, and cost, with a go or no-go recommendation.",
+      },
     ],
   },
   {
@@ -465,6 +479,55 @@ const stages: StageDef[] = [
       },
     ],
   },
+  {
+    id: "7",
+    name: "Stage 7 - NERIS 1.5 check (FirstDue notes P2-12)",
+    summary:
+      "FirstDue says it is NERIS 1.5 compliant. docs/plans/NERIS_N13_SCHEMA_VERSION_FINDINGS.md found the live NERIS API reports 1.5.3, the national 1.5 schema took effect 2026-10-01, and our field lists (src/nerisMetadata.ts) are pre-1.5. cifpdil submits to NERIS production, so this is a compliance check first.",
+    steps: [
+      {
+        n: "7.1",
+        title: "Confirm what NERIS accepts from us today and what 1.5 changes",
+        status: "New",
+        problem:
+          "The app talks to the NERIS v1 API without a pinned schema version, and the 1.5 gap list in the findings doc has not been checked against live submissions.",
+        why:
+          "If 1.5 rejects or drops values we send (incident types, location uses, tactics, fire module fields), cifpdil reports could fail or lose data without anyone noticing.",
+        fix:
+          "1) Read the latest cifpdil submissions and NERIS responses for errors or warnings. 2) Compare the 1.5 gap list in the findings doc with src/nerisMetadata.ts and mark each item: required by 1.5, optional, or new values only. 3) Check whether NERIS 1.5 has per-unit actions taken (needed for phone plan 5.6). 4) Write the result into the findings doc with a must-fix list. No code change and no NERIS export change in this step.",
+        who: "Agent",
+        done:
+          "Findings doc has a dated 1.5 must-fix list and says whether any cifpdil submission was rejected or warned.",
+      },
+      {
+        n: "7.2",
+        title: "Update NERIS field lists to 1.5",
+        status: "New",
+        problem:
+          "Pick lists and fields follow the pre-1.5 dictionary.",
+        why:
+          "Crews must be able to choose the values 1.5 expects, and old saved reports must still open.",
+        fix:
+          "Update src/nerisMetadata.ts for the must-fix items from 7.1, keep old values readable on saved drafts, and map renamed values on export. Any change to the export shape is listed for operator approval first (NERIS export rule).",
+        who: "Agent after operator approves the must-fix list",
+        done:
+          "A new cifpdil staging report with 1.5 values validates against the NERIS test environment, and an older draft still opens.",
+      },
+      {
+        n: "7.3",
+        title: "Staging export check and production release",
+        status: "New",
+        problem:
+          "1.5 changes touch a live production integration.",
+        why: "A broken NERIS export stops cifpdil reporting.",
+        fix:
+          "Run the NERIS export tests, submit a test incident to the NERIS test environment from staging, then release with written OK.",
+        who: "Agent; operator gives written OK for production",
+        done:
+          "Test submission accepted; production release done with OK.",
+      },
+    ],
+  },
 ];
 
 const touchpoints = [
@@ -551,6 +614,10 @@ const decided = [
     "Stage 5 click-check (Dec 18)",
     "Operator click-check of the Labor tab and the Repair Made Draft rule passed on staging.",
   ],
+  [
+    "FirstDue meeting (Dec 20)",
+    "Added 2.5 (research a live CAD feed by XML pull or SFTP) and Stage 7 (NERIS 1.5 check). The FirstDue Shift Board overlaps 0.1 and 3.2, and the quick pre-plan markers overlap 4.1; see Still open. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md.",
+  ],
 ];
 
 const stillOpen = [
@@ -573,6 +640,14 @@ const stillOpen = [
   [
     "Repair Made with no part",
     "Completion currently requires a cost, a part and an attachment. Say so if a repair that used no part should still be allowed to complete.",
+  ],
+  [
+    "Command calendar vs Shift Board (before 0.1)",
+    "0.1 command-style month calendar, 3.2 calendar design spec, payroll 1.5 command month calendar, and the FirstDue Shift Board (Personnel and scheduling plan 3.1) look like one screen. Build it once, in which plan?",
+  ],
+  [
+    "Marker library vs quick pre-plan markers (before 4.1)",
+    "4.1 marker icon library should match the Fire Prevention plan Stage 1 quick pre-plan markers (FDC, Knox, FACP, shutoffs). Build 4.1 there, or keep it here and have Fire Prevention reuse it?",
   ],
 ];
 
@@ -632,6 +707,7 @@ function StartHere() {
           ["Stage 4", "Mapping markers, takeover defaults, OOS visibility", "Operational map context remains placeholder-level"],
           ["Stage 5 (built Dec 17)", "Apparatus inspections/inventory/work orders", "No structured maintenance lifecycle or analytics"],
           ["Stage 6", "Low-risk typo/copy cleanup", "Terminology and quality debt persists"],
+          ["Stage 7 (Dec 20)", "NERIS 1.5 check from the FirstDue meeting", "cifpdil NERIS submissions may fail or lose values under 1.5"],
         ]}
       />
       <Callout tone="warning" title="Approval gates before coding starts">
@@ -749,6 +825,7 @@ export default function Plan() {
     "Stage 4",
     "Stage 5",
     "Stage 6",
+    "Stage 7",
     "Code touchpoints",
     "Decisions",
     "Data safety",
@@ -765,6 +842,7 @@ export default function Plan() {
     "Stage 4": "4",
     "Stage 5": "5",
     "Stage 6": "6",
+    "Stage 7": "7",
   };
   const stage = stages.find((s) => s.id === stageFor[tab]);
 
@@ -780,7 +858,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 18, 2026 (Chicago) - Stage 5 click-check passed. Next: wait for go. Production database after PR 77 is still unconfirmed.
+          Updated Dec 20, 2026 (Chicago) - FirstDue meeting added 2.5 (live CAD feed research) and Stage 7 (NERIS 1.5 check). Stage 5 click-check passed Dec 18. Next: wait for go. Production database after PR 77 is still unconfirmed.
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>

@@ -99,6 +99,120 @@ const stages: StageDef[] = [
         gate: "Schema approval. Needs the download list." },
     ],
   },
+  {
+    id: "3", name: "Stage 3 — Dashboards (FirstDue notes P2-33, P2-34, P2-35)",
+    summary: "Prebuilt and custom dashboards that pull live data: EMS, Maintenance, Fire Reporting, Injuries, Inspections. The operator calls this a huge selling point for officers and chiefs.",
+    steps: [
+      { n: "3.1", title: "Named dashboards with live tiles", status: "New",
+        problem: "The Dashboard page (src/pages/dashboard/DashboardPage.tsx, react-grid-layout) has one layout of fixed widgets. There is no set of topic dashboards.",
+        why: "FirstDue users open Analytics and click between EMS, Maintenance, Fire Reporting, Injuries, and Inspections dashboards that are already built and current.",
+        fix: "1) A dashboard is a named layout of tiles. Each tile is a saved report (1.2) shown as a number, chart, or table, refreshed on open. 2) Ship default dashboards: EMS, Maintenance, Fire Reporting, Injuries and exposures, Inspections. 3) Admins copy and edit a default or build a new one. 4) Reuse the existing grid layout from the Dashboard page.",
+        who: "Agent; operator picks the default tiles (Still open); operator click-check.",
+        done: "Opening Analytics shows the five default dashboards; switching between them loads current numbers for cifpdil only.",
+        files: "src/pages/dashboard/DashboardPage.tsx and DashboardWidgets.tsx (reuse), new src/pages/analytics/Dashboards*.tsx, server/analytics/.",
+        checks: `${VERIFY}. Add node --test that a tile query never returns another tenant's rows.`,
+        gate: "Schema approval for saved dashboards. Depends on 1.1 and 1.2." },
+      { n: "3.2", title: "Embed any saved report on a dashboard", status: "New",
+        problem: "Saved reports and dashboards are separate ideas today.",
+        why: "A chief should pin the exact report they care about.",
+        fix: "From any saved report, 'Add to dashboard' picks a dashboard and a tile style. The tile shows the report's latest result and opens the full report on click.",
+        who: "Agent; operator click-check.",
+        done: "A saved report added to a dashboard shows there and opens on click.",
+        files: "src/pages/analytics/.",
+        checks: `${VERIFY}.`,
+        gate: "Depends on 3.1." },
+      { n: "3.3", title: "Share dashboards to people and groups; toggle on the home dashboard", status: "New",
+        problem: "Everyone sees the same dashboard page.",
+        why: "Example from the notes: a training dashboard with overdue training sent to all personnel or a group, which each person can flip to on their own dashboard page.",
+        fix: "An admin shares a dashboard with all personnel, a group (existing Groups), or named people. Each person's Dashboard page gets a switcher listing the dashboards shared with them. Tiles still run under that person's permissions, so nobody sees data their role cannot open.",
+        who: "Agent; operator click-check with two accounts.",
+        done: "A dashboard shared with a group appears in the switcher for a member of that group and not for someone outside it.",
+        files: "Dashboard page, Groups lookup (existing), server/analytics/.",
+        checks: `${VERIFY}. Staging: share to a test group on cifpdil, sign in as a member and a non-member.`,
+        gate: "Depends on 3.1." },
+    ],
+  },
+  {
+    id: "4", name: "Stage 4 — Report builder (ad hoc) and pivot tables (P2-31, P2-32)",
+    summary: "FirstDue calls this ADHOC, with starter templates ('First In reports'). We call it Analytics. Build any report from the data, not only the incident filters in Stage 1.",
+    steps: [
+      { n: "4.1", title: "Report builder with starter templates", status: "New",
+        problem: "Stage 1 covers incident counts with fixed filters. Officers will want reports on EMS, inspections, maintenance, personnel, and training too.",
+        why: "Without a builder, every new question needs a programmer.",
+        fix: "1) Pick a data set (Incidents, NERIS, EMS charts, Inspections, Maintenance and equipment, Personnel, Schedule, Exposures, QM scores). 2) Pick columns, filters, grouping, and sort. 3) Save as a template (1.2). 4) Ship starter templates for common questions. Each data set is a server-side view with a fixed column list and a tenantId filter; the browser never sends raw SQL. Patient-level EMS columns need ems view rights.",
+        who: "Agent; operator click-check.",
+        done: "An officer builds 'EMS calls by station by month' without code and saves it.",
+        files: "server/analytics/ (data set definitions), src/pages/analytics/ReportBuilder*.tsx.",
+        checks: `${VERIFY}. node --test for each data set: tenant filter and column allow-list.`,
+        gate: "Depends on 1.2. Exposure and QM data sets wait for those features." },
+      { n: "4.2", title: "Pivot tables", status: "New",
+        problem: "Reports are flat lists.",
+        why: "A pivot table regroups rows into a grid you can rearrange, for example stations down the side, months across the top, call counts in the cells. Officers can answer a new question by dragging fields instead of asking for a new report.",
+        fix: "Pivot view for any report result: choose row field, column field, and value (count, sum, average, minimum, maximum). Export the pivot to CSV. Save the pivot setup with the template.",
+        who: "Agent; operator click-check.",
+        done: "A saved pivot of calls by station and month matches the flat report totals.",
+        files: "src/pages/analytics/.",
+        checks: `${VERIFY}. Unit test the pivot math.`,
+        gate: "Depends on 4.1." },
+      { n: "4.3", title: "Expiring and due-soon reports", status: "New",
+        problem: "Nothing lists gear, hose, or SCBA cylinders coming due.",
+        why: "From the notes: show when gear and hose expire, and when one SCBA bottle is due for hydro, also show how many others are due in the next 3 months.",
+        fix: "Starter templates over Maintenance, Equipment, Assets, and PPE due dates: expiring now, due in 30, 60, 90 days, grouped by type and station. Uses next-due dates from Logistics 3.5 bulk tests and PPE (Logistics 5.1).",
+        who: "Agent.",
+        done: "The report lists every item due in the next 3 months for cifpdil.",
+        files: "server/analytics/ data sets for maintenance and equipment.",
+        checks: `${VERIFY}.`,
+        gate: "Depends on 4.1 and Logistics 3.5 or 5.1 for data." },
+    ],
+  },
+  {
+    id: "5", name: "Stage 5 — Scheduled reports and delivery (P2-31)",
+    summary: "Run a report on a schedule or a trigger and send it to people, groups, or an outside system.",
+    steps: [
+      { n: "5.1", title: "Report schedules and triggers", status: "New",
+        problem: "Reports only run when someone opens them.",
+        why: "Examples from the notes: every Monday, every 6 months, or after a set number of a certain call type.",
+        fix: "Each saved report can have schedules (daily, weekly on a day, monthly, every N months) and count triggers (after X calls of type Y since the last send). Times are 24-hour, department time zone. Runs on the shared job runner (Shared foundations Stage 8).",
+        who: "Agent; operator click-check.",
+        done: "A weekly Monday 0700 schedule produces a run each Monday on staging.",
+        files: "server/analytics/, shared job runner (Shared foundations 8.1).",
+        checks: `${VERIFY}. node --test for next-run calculation and the count trigger.`,
+        gate: "Depends on Shared foundations Stage 8 and schema approval for schedules." },
+      { n: "5.2", title: "Send to people, groups, or SFTP", status: "New",
+        problem: "No delivery exists for reports.",
+        why: "Chiefs want the report in their inbox. Some agencies want the file dropped automatically into another system's folder (SFTP: a secure file drop on another server).",
+        fix: "Delivery targets: named people, Groups, or an SFTP destination (host, folder, username; the password or key stays in server secret storage, never payloadJson). Email uses the existing Resend setup. Each send is logged as a report pull (2.2).",
+        who: "Agent; operator approves any secret storage design.",
+        done: "A scheduled report arrives by email to a test group, and a test SFTP folder receives the CSV.",
+        files: "server/notifications/ (email), shared delivery helpers (Shared foundations 8.2).",
+        checks: `${VERIFY}. Staging: send to the operator's email; SFTP to a test server only.`,
+        gate: "Depends on Shared foundations 8.2. SFTP credentials storage needs approval." },
+    ],
+  },
+  {
+    id: "6", name: "Stage 6 — Score card and forecaster (P2-15, P2-16, P2-36, P2-37)",
+    summary: "Personal report scores and a default 'forecaster' dashboard that compares training with results.",
+    steps: [
+      { n: "6.1", title: "Score card data in Analytics", status: "New",
+        problem: "QM scores (NEMSIS plan 16.2) and AI QA scores (AI assistant plan 2.3) will exist but are not reportable.",
+        why: "The notes ask for score cards on each person's dashboard and in Analytics, and maybe year-end awards.",
+        fix: "A QM scores data set for the report builder, a personal score card tile for each member (their own scores only), and an officer view by crew or shift. Awards report is a saved template, later.",
+        who: "Agent after NEMSIS 16.2.",
+        done: "A member sees only their own score card; an officer sees the crew view.",
+        files: "server/analytics/, Dashboard tile.",
+        checks: `${VERIFY}. node --test that a member cannot read another member's scores.`,
+        gate: "Depends on NEMSIS plan 16.2 and 4.1." },
+      { n: "6.2", title: "Forecaster dashboard: training vs results", status: "New",
+        problem: "No view links training to field results.",
+        why: "Example from the notes: successful intubations in the last 6 months, how many people attended intubation training, and the success rate in the 6 months after. It shows what to train on each month or quarter. FirstDue ships it as a standard dashboard, modeled on FirstWatch.",
+        fix: "A default dashboard with side-by-side comparisons over a chosen skill: field success rate before and after a training date, attendance, and a 'focus next' list ranked by drop in success. Needs a training data source. There is no Training module yet (menu shell only in src/appData.ts), so this waits for a training plan.",
+        who: "Agent after a Training module exists.",
+        done: "The intubation example renders from real EMS and training data on staging.",
+        files: "server/analytics/, EMS procedure data, future training tables.",
+        checks: `${VERIFY}.`,
+        gate: "Depends on a Training module (no plan yet) and 4.1." },
+    ],
+  },
 ];
 
 const decided = [
@@ -114,6 +228,7 @@ const decided = [
   ["2026-12-17 afternoon", "Last login", "Two columns: last desktop sign-in and last app sign-in."],
   ["2026-12-17 afternoon", "Report pull", "Any report download counts. Admin can open a user's pull history."],
   ["2026-12-17 afternoon", "EMS MC customers", "Kankakee and CI EMS already send to EMS MC. Format not known yet."],
+  ["2026-12-20", "FirstDue notes", "Dashboards, report builder, pivot tables, scheduled reports with delivery, expiring-items reports, score card, and the forecaster are Stages 3 to 6. Operator: Analytics is a major selling point at the officer and chief level. This replaces the 2026-12-17 note that a pinned dashboard is later. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md (P2-31 to P2-37)."],
 ];
 
 const stillOpen = [
@@ -122,7 +237,9 @@ const stillOpen = [
   ["ALS / BLS (before 1.1)", "Take it from the EMS chart level of care? What about fire calls with no chart?"],
   ["Menu placement (before 1.1)", "Replace the Admin Functions > Reports placeholder, or a new top-level Analytics menu?"],
   ["Pull list (before 2.2)", "Which downloads count? Suggested: NERIS export, EMS export, Analytics print/CSV, payroll CSV, personnel and hydrant CSV."],
-  ["FirstDue dashboard screenshots", "Operator will send screenshots of pinned reports and dashboards."],
+  ["ESO Insights screenshots (before 3.1)", "Operator now has ESO Insights access and will send screenshots of its prebuilt reports. FirstDue dashboard screenshots are still welcome."],
+  ["Default dashboard tiles (before 3.1)", "Which tiles go on the EMS, Maintenance, Fire Reporting, Injuries, and Inspections defaults?"],
+  ["FirstWatch (before 6.2)", "Does any department we serve already use FirstWatch? Its reports are a good model for the forecaster."],
   ["EMS MC format", "What do Kankakee and CI EMS send today: NEMSIS file, portal upload, or something else?"],
 ];
 
@@ -156,15 +273,15 @@ function StepCard({ s }: { s: Step }) {
 
 export default function Plan() {
   const theme = useHostTheme();
-  const tabs = ["Start here", "Stage 0", "Stage 1", "Stage 2", "Decisions", "Data safety", "Parked & future"] as const;
+  const tabs = ["Start here", "Stage 0", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
   const [tab, setTab] = useState<T>("Start here");
-  const stageFor: Record<string, string> = { "Stage 0": "0", "Stage 1": "1", "Stage 2": "2" };
+  const stageFor: Record<string, string> = { "Stage 0": "0", "Stage 1": "1", "Stage 2": "2", "Stage 3": "3", "Stage 4": "4", "Stage 5": "5", "Stage 6": "6" };
   const st = stages.find((s) => s.id === stageFor[tab]);
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 17, 2026 evening (Chicago) · Branch features/worktree-3 · Planning only · Next is Stage 0.2 definitions</Text>
+        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · FirstDue notes added as Stages 3 to 6 · Branch features/worktree-3 · Planning only · Next is Stage 0.2 definitions</Text>
         <H1>Fire Ultimate — Analytics plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.2">
@@ -181,6 +298,10 @@ export default function Plan() {
               ["0", "Council list, definitions, menu placement", "None."],
               ["1", "Analytics page, saved templates, print/export", "1.1 none. 1.2 schema."],
               ["2", "Last sign-ins, report-pull log", "Schema. 2.1 touches login; needs approval."],
+              ["3", "Dashboards: defaults, embed reports, share to people and groups", "Schema for saved dashboards."],
+              ["4", "Report builder, pivot tables, expiring-items reports", "Builds on 1.2 templates."],
+              ["5", "Scheduled reports and delivery (email, SFTP)", "Schema; depends on Shared foundations Stage 8."],
+              ["6", "Score card and forecaster", "Depends on NEMSIS 16.2 and a Training module."],
             ]}
           />
           <Callout tone="warning" title="Hard rules">
@@ -220,7 +341,8 @@ export default function Plan() {
         <Table
           headers={["Item", "Why it waits"]}
           rows={[
-            ["FirstDue-style pinned dashboard", "Waiting for the operator's screenshots."],
+            ["Year-end awards from score cards", "From the FirstDue notes (P2-15): may not be very useful. A saved report after 6.1, later."],
+            ["Training module", "No plan yet. The forecaster (6.2) and training exposures need it."],
             ["EMS MC", "Billing company. Send format unknown; billing work, not a chart field."],
             ["Conditionally required vitals", "Belongs on the NEMSIS plan after Stage 11.5's required-vitals setting."],
           ]}
