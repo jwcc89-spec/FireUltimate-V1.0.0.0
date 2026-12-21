@@ -222,7 +222,7 @@ import { AccessGate, AccessPageBar, EditAccessToggle } from "./access/AccessGate
 import { ModuleSettingsGear } from "./access/ModuleSettingsGear";
 import { moduleSettingsForMenu, moduleSettingsForPath } from "./access/moduleSettingsMap";
 import { AdminSideLayout } from "./components/AdminSideLayout";
-import { useMyPermissions } from "./useMyPermissions";
+import { useClinicalQmOnly, useMyPermissions } from "./useMyPermissions";
 
 interface SessionState {
   isAuthenticated: boolean;
@@ -3471,6 +3471,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const permissionGrants = useMyPermissions();
+  const clinicalQmOnly = useClinicalQmOnly();
   const pageModuleSettings = moduleSettingsForPath(normalizePath(location.pathname));
   useEmsIdleSignOut(/^\/reporting\/(ems|qm)(\/|$)/.test(normalizePath(location.pathname)), onLogout);
   const [leadsAnyGroup, setLeadsAnyGroup] = useState(false);
@@ -3490,6 +3491,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   }, [session.role, session.username]);
   const visibleMenus = useMemo(() => {
     let menus = getVisibleMenus(session.role, permissionGrants);
+    if (clinicalQmOnly) return menus.filter((menu) => menu.id === "reporting");
     if (permissionGrants && permissionGrants["incidents.view"] === false) {
       menus = menus.filter((menu) => menu.id !== "incidentsMapping");
     }
@@ -3518,7 +3520,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
       }
     }
     return menus;
-  }, [leadsAnyGroup, permissionGrants, session.role]);
+  }, [clinicalQmOnly, leadsAnyGroup, permissionGrants, session.role]);
   const activeMenu = useMemo(
     () => getMainMenuByPath(location.pathname),
     [location.pathname],
@@ -3891,18 +3893,20 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
           </div>
 
           <div className="topbar-right">
-            <NotificationBell
-              onOpenDashboardAlerts={() => {
-                if (normalizePath(location.pathname) === "/dashboard") {
-                  document.getElementById("dashboard-alerts")?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                  });
-                  return;
-                }
-                navigate("/dashboard", { state: { focusAlerts: true } });
-              }}
-            />
+            {clinicalQmOnly ? null : (
+              <NotificationBell
+                onOpenDashboardAlerts={() => {
+                  if (normalizePath(location.pathname) === "/dashboard") {
+                    document.getElementById("dashboard-alerts")?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                    return;
+                  }
+                  navigate("/dashboard", { state: { focusAlerts: true } });
+                }}
+              />
+            )}
 
             <EditAccessToggle />
 
@@ -14121,10 +14125,13 @@ function RouteResolver({
   const location = useLocation();
   const path = normalizePath(location.pathname);
   const permissionGrants = useMyPermissions();
+  const clinicalQmOnly = useClinicalQmOnly();
 
   let content: React.ReactNode;
 
-  if (path === "/") {
+  if (clinicalQmOnly && path !== "/reporting/qm" && !path.startsWith("/reporting/qm/")) {
+    content = <Navigate to="/reporting/qm" replace />;
+  } else if (path === "/") {
     content = <Navigate to="/dashboard" replace />;
   } else if (path === "/settings/profile") {
     content = <ProfileManagementPage username={username} />;

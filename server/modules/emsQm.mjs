@@ -1,12 +1,14 @@
 /**
  * EMS Quality Management (Stage 13): review types, reviews of locked charts, feedback, reviewer notes and the crew message thread.
- * Every query is filtered by tenantId. Routes under /api/ems/qm need ems.qm (permissionForRequest), except the settings:
- * reading them needs ems.qm or ems.manage, saving them needs ems.manage.
+ * Every query is filtered by tenantId. Routes under /api/ems/qm need ems.qm.clinical (permissionForRequest; everyone with ems.qm
+ * holds it too), except the settings: reading them needs ems.qm or ems.manage, saving them needs ems.manage.
+ * A holder of ems.qm.clinical without ems.qm (see auth/clinicalQm.mjs) only sees and works review types named Clinical.
  * Every review starts In Progress. Setting a status marked "needs feedback" (Info Needed) needs at least one feedback item;
  * it sends the feedback to the crew, reopens the chart for its crew only (status "Info Needed") and alerts the author.
  * When the crew locks again, those reviews go back to In Progress.
  */
-import { hasPermission, whoHasAccess } from "../auth/access.mjs";
+import { hasPermission, resolveAccess, whoHasAccess } from "../auth/access.mjs";
+import { isClinicalTypeName } from "../auth/clinicalQm.mjs";
 import { roleLevel } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { notifyEvent } from "../notifications/dispatch.mjs";
@@ -220,13 +222,33 @@ async function qmListsFor(prisma, tenantId) {
   return cleanQmLists(detailsOf(row).qm);
 }
 
-/** Admins see every review type; others see types with no reviewer groups or a group they belong to. */
-async function visibleTypeIds(prisma, request, tenantId, types) {
+/** True for a reviewer who holds ems.qm.clinical but not ems.qm: they can only work the Clinical review type. */
+async function isClinicalOnlyReviewer(prisma, request) {
+  return (await resolveAccess(prisma, request)).clinicalQmOnly === true;
+}
+
+/**
+ * Admins see every review type; others see types with no reviewer groups or a group they belong to.
+ * A Clinical-only reviewer is held to the types named Clinical, whatever the groups say.
+ */
+async function visibleTypeIds(prisma, request, tenantId, allTypes) {
+  const types = (await isClinicalOnlyReviewer(prisma, request)) ? allTypes.filter((type) => isClinicalTypeName(type.name)) : allTypes;
   if (isAdminOrHigher(request.auth?.role)) return new Set(types.map((type) => type.id));
   const userId = request.auth?.userId ?? "";
   const memberships = userId ? await prisma.groupMember.findMany({ where: { tenantId, userId }, select: { groupId: true } }) : [];
   const mine = new Set(memberships.map((row) => row.groupId));
   return new Set(types.filter((type) => groupIdsOf(type).length === 0 || groupIdsOf(type).some((id) => mine.has(id))).map((type) => type.id));
+}
+
+/** Everyone who can be assigned a review: full QM holders, plus Clinical-only holders (flagged, so they only take Clinical reviews). */
+async function reviewerChoices(prisma, tenantId) {
+  const [full, clinical] = await Promise.all([whoHasAccess(prisma, tenantId, "ems.qm"), whoHasAccess(prisma, tenantId, "ems.qm.clinical")]);
+  const fullIds = new Set(full.filter((entry) => entry.hasAccess).map((entry) => entry.userId));
+  const choices = full.filter((entry) => entry.hasAccess).map((entry) => ({ userId: entry.userId, username: entry.username, clinicalOnly: false }));
+  for (const entry of clinical) {
+    if (entry.hasAccess && !fullIds.has(entry.userId)) choices.push({ userId: entry.userId, username: entry.username, clinicalOnly: true });
+  }
+  return choices;
 }
 
 async function nextReviewNumber(prisma, tenantId) {
@@ -537,11 +559,9 @@ export function register(app, prisma) {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const access = await whoHasAccess(prisma, tenantId, "ems.qm");
       const people = [];
-      for (const entry of access) {
-        if (!entry.hasAccess) continue;
-        people.push({ userId: entry.userId, name: await fullNameFor(prisma, tenantId, entry.username) });
+      for (const entry of await reviewerChoices(prisma, tenantId)) {
+        people.push({ userId: entry.userId, name: await fullNameFor(prisma, tenantId, entry.username), clinicalOnly: entry.clinicalOnly });
       }
       response.json({ ok: true, data: people.sort((a, b) => a.name.localeCompare(b.name)) });
     } catch (error) {
@@ -678,6 +698,7 @@ export function register(app, prisma) {
           ...lists,
           canAssign: isAdminOrHigher(request.auth?.role),
           viewerUserId: request.auth?.userId ?? "",
+          viewerClinicalOnly: await isClinicalOnlyReviewer(prisma, request),
         },
       });
     } catch (error) {
@@ -708,9 +729,9 @@ export function register(app, prisma) {
           return;
         }
         if (wanted) {
-          const access = await whoHasAccess(prisma, tenantId, "ems.qm");
-          const person = access.find((entry) => entry.userId === wanted && entry.hasAccess);
+          const person = (await reviewerChoices(prisma, tenantId)).find((entry) => entry.userId === wanted);
           if (!person) throw new PublicError("That person does not have EMS Quality Management.");
+          if (person.clinicalOnly && !isClinicalTypeName(type?.name)) throw new PublicError("That person can only take Clinical reviews.");
           data.reviewerUserId = wanted;
           data.reviewerName = await fullNameFor(prisma, tenantId, person.username);
         } else {

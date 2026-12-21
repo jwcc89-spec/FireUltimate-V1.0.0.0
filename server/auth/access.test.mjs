@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ACCESS_KEYS } from "./accessCatalog.mjs";
 import { hasPermission, resolveAccess, whoHasAccess } from "./access.mjs";
+import { clinicalQmLockdownAllows } from "./clinicalQm.mjs";
 
 function createPrismaMock({ rolePermissions = [], groupMembers = [], accessGrants = [] } = {}) {
   const calls = {
@@ -104,6 +105,7 @@ test("baseline access snapshot matches current role policy with no grants", asyn
       "ems.adminFields",
       "ems.manage",
       "ems.qm",
+      "ems.qm.clinical",
       "ems.review",
       "ems.write",
       "groups.manage",
@@ -360,4 +362,83 @@ test("whoHasAccess agrees with resolveAccess for every person and stays in one d
     oldGroup: "Role too low",
   });
   assert.deepEqual(await whoHasAccess(prisma, "tenant-a", "not.a.key"), []);
+});
+
+test("Clinical-only reviewer: a User with only ems.qm.clinical is locked to QM; full QM holders and others are unchanged", async () => {
+  const allow = (permission, extra) => ({ tenantId: "tenant-a", permission, effect: "allow", ...extra });
+  const userGroup = { tenantId: "tenant-a", userId: "user-1", groupId: "g-clinical", groupTenantId: "tenant-a", groupDeletedAt: null };
+
+  const locked = await resolveAccess(
+    createPrismaMock({ groupMembers: [userGroup], accessGrants: [allow("ems.qm.clinical", { groupId: "g-clinical" })] }),
+    makeRequest({ role: "user" }),
+  );
+  assert.deepEqual(sortedAllowed(locked.grants), ["ems.qm.clinical"], "only the Clinical QM key stays on");
+  assert.equal(locked.clinicalQmOnly, true);
+  assert.equal(locked.clinicalQmLockdown, true);
+
+  const withoutGroup = await resolveAccess(createPrismaMock({ groupMembers: [userGroup] }), makeRequest({ role: "user" }));
+  assert.equal(withoutGroup.grants["ems.qm.clinical"], false);
+  assert.equal(withoutGroup.clinicalQmOnly, false);
+  assert.equal(withoutGroup.grants["ems.write"], true, "an ordinary User keeps the usual User access");
+
+  const full = await resolveAccess(
+    createPrismaMock({ accessGrants: [allow("ems.qm", { userId: "user-1" }), allow("ems.qm.clinical", { userId: "user-1" })] }),
+    makeRequest({ role: "user" }),
+  );
+  assert.equal(full.grants["ems.qm"], true);
+  assert.equal(full.grants["ems.qm.clinical"], true);
+  assert.equal(full.clinicalQmOnly, false);
+  assert.equal(full.clinicalQmLockdown, false);
+
+  const fullOnly = await resolveAccess(createPrismaMock({ accessGrants: [allow("ems.qm", { userId: "user-1" })] }), makeRequest({ role: "user" }));
+  assert.equal(fullOnly.grants["ems.qm.clinical"], true, "everyone with ems.qm also passes the QM route key");
+  assert.equal(fullOnly.grants["ems.write"], true);
+
+  const admin = await resolveAccess(createPrismaMock(), makeRequest({ role: "admin" }));
+  assert.equal(admin.grants["ems.qm"], true);
+  assert.equal(admin.grants["ems.qm.clinical"], true);
+  assert.equal(admin.clinicalQmLockdown, false);
+
+  const other = await resolveAccess(
+    createPrismaMock({ groupMembers: [userGroup], accessGrants: [allow("ems.qm.clinical", { groupId: "g-clinical" })] }),
+    makeRequest({ tenantId: "tenant-b", role: "user" }),
+  );
+  assert.equal(other.grants["ems.qm.clinical"], false, "a grant in another department does not apply");
+});
+
+test("Clinical-only lockdown allows only sign-in, own grants and the QM review routes", () => {
+  const allowed = [
+    ["GET", "/api/auth/session"],
+    ["POST", "/api/auth/logout"],
+    ["GET", "/api/permissions"],
+    ["GET", "/api/ems/qm/reviews"],
+    ["GET", "/api/ems/qm/reviews?typeId=abc"],
+    ["POST", "/api/ems/qm/reviews"],
+    ["GET", "/api/ems/qm/reviews/abc"],
+    ["PATCH", "/api/ems/qm/reviews/abc"],
+    ["POST", "/api/ems/qm/reviews/abc/feedback"],
+    ["POST", "/api/ems/qm/reviews/abc/notes"],
+    ["POST", "/api/ems/qm/reviews/abc/messages"],
+  ];
+  for (const [method, path] of allowed) assert.equal(clinicalQmLockdownAllows(method, path), true, `${method} ${path}`);
+  const blocked = [
+    ["GET", "/api/ems/reports"],
+    ["GET", "/api/ems/reports/abc"],
+    ["GET", "/api/ems/reports/abc/qm"],
+    ["GET", "/api/ems/settings"],
+    ["GET", "/api/ems/qm/settings"],
+    ["PUT", "/api/ems/qm/settings"],
+    ["GET", "/api/ems/qm/people"],
+    ["PUT", "/api/permissions"],
+    ["GET", "/api/incidents"],
+    ["GET", "/api/users"],
+    ["GET", "/api/department-details"],
+    ["GET", "/api/personnel/me"],
+    ["GET", "/api/dashboard/summary"],
+    ["GET", "/api/notifications"],
+    ["GET", "/api/neris/entities"],
+    ["GET", "/api/ems/qm/reviews/abc/extra"],
+    ["GET", "/api/authx"],
+  ];
+  for (const [method, path] of blocked) assert.equal(clinicalQmLockdownAllows(method, path), false, `${method} ${path}`);
 });

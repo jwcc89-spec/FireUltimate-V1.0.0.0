@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-17 8:50pm (America/Chicago). Batch D + same-day QM polish click-tested Done. Next: 13.9 (needs auth OK).
+Updated: 2026-12-20 (America/Chicago). 13.9 Clinical-only reviewer built (path A, operator-approved); staging click-test pending. Next after that: 14.1.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance` in worktree `/Users/jeremywichtner/CursorProjects/FireUltimate-worktree2`. Staging `staging/staging-checks` (operator tests: `https://ciems.staging.fireultimate.app` or cifpdil).
@@ -13,7 +13,7 @@ Updated: 2026-12-17 8:50pm (America/Chicago). Batch D + same-day QM polish click
 - See `git log -1` on both branches. Batch A/B/C/D Done. 13.2 migration applied on staging only.
 
 ## Plan and Next
-- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. **Next:** 13.9 Clinical-only reviewer (auth OK needed — group path A vs new role path B), then 14.1 EMS|MC research. Later: QM Files tab, production migrate, 9.1/9.3, 8.2–8.3, 10.1.
+- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`. **Next:** click-test 13.9 on staging (Clinical Review group + Allow `ems.qm.clinical`), then 14.1 EMS|MC research. Later: QM Files tab, production migrate, 9.1/9.3, 8.2–8.3, 10.1.
 - Staging migration already applied: `20261214180000_add_custom_fields_and_ems_qm`. Production still needs Neon backup + migrate deploy before Batch C/D go live.
 
 ## Hard rules
@@ -25,5 +25,6 @@ Updated: 2026-12-17 8:50pm (America/Chicago). Batch D + same-day QM polish click
 
 ## Open decisions / do-not-re-do
 - Do not re-do Batch A/B/C/D or the 2026-12-17 QM polish (ESO-style QM screens, status colors, per-type Summary fields in `detailsJson.qm.summaryFieldsByType`, chat Messages, QM settings cards) unless a new click-test bug.
-- Open: 13.9 Clinical-only account path (needs auth OK); EMS|MC contact/file format/BAA.
+- 13.9 decided: path A. Key `ems.qm.clinical`; User-role holder without `ems.qm` is locked to QM routes (`server/auth/clinicalQm.mjs`). Do not add a new role. Review type must stay named Clinical.
+- Open: EMS|MC contact/file format/BAA.
 - QM Files tab blocked on chart-attachments decision. Gender still `ePatient.13`. Software identity Version; BAAs; Crescent-Iroquois; NEMSIS vendor accounts.

@@ -262,7 +262,7 @@ export const MAIN_MENUS: MainMenu[] = [
       {
         label: "Quality Management",
         path: "/reporting/qm",
-        accessKey: "ems.qm",
+        accessKey: "ems.qm.clinical",
         summary: "Review locked EMS charts, give the crew feedback and send charts back for fixes.",
         adminOnly: true,
         isBuilt: true,
