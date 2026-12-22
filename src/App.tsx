@@ -363,6 +363,7 @@ interface NerisDraftAidEntry {
 }
 
 interface NerisDraftNonFdAidEntry {
+  aidDirection: string;
   aidType: string;
 }
 
@@ -2880,6 +2881,8 @@ function readNerisDraftStore(): Record<string, NerisStoredDraft> {
               }
               const entry = entryValue as Record<string, unknown>;
               entriesAccumulator.push({
+                aidDirection:
+                  typeof entry.aidDirection === "string" ? entry.aidDirection : "",
                 aidType: typeof entry.aidType === "string" ? entry.aidType : "",
               });
               return entriesAccumulator;
@@ -2974,7 +2977,10 @@ function normalizeApiDraftPayload(
         NerisDraftNonFdAidEntry[]
       >((acc, entry) => {
         if (!entry || typeof entry !== "object") return acc;
-        acc.push({ aidType: typeof entry.aidType === "string" ? entry.aidType : "" });
+        acc.push({
+          aidDirection: typeof entry.aidDirection === "string" ? entry.aidDirection : "",
+          aidType: typeof entry.aidType === "string" ? entry.aidType : "",
+        });
         return acc;
       }, [])
     : [];

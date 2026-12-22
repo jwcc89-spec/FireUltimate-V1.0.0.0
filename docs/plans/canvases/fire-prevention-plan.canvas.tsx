@@ -29,7 +29,7 @@ const stages: StageDef[] = [
     steps: [
       { n: "0.1", title: "Record the FirstDue notes and open this plan", status: "Done",
         problem: "Pre-plan and inspection ideas from the meeting had no plan.",
-        why: "They touch the basic package (quick pre-plan) and the Fire Prevention package (full pre-plan and inspections).",
+        why: "Quick pre-plan, full pre-plan, and inspections are separate menu items that SuperAdmin can switch on or off per department.",
         fix: "This canvas, created December 20, 2026.",
         who: "Agent.",
         done: "Plan exists and is listed in docs/plans/canvases/README.md.",
@@ -44,8 +44,8 @@ const stages: StageDef[] = [
     ],
   },
   {
-    id: "1", name: "Stage 1 — Quick pre-plan (basic package)",
-    summary: "From the notes (P1-3): the quick pre-plan comes with the basic package (CAD, map view). Colored zones, a strip of quick markers, and friendlier marker popups. Built from the existing map markers and geofences.",
+    id: "1", name: "Stage 1 — Quick pre-plan",
+    summary: "From the notes (P1-3): the quick pre-plan sits with CAD and map view. SuperAdmin can switch it separately from the full Fire Prevention pre-plan. Colored zones, a strip of quick markers, and friendlier marker popups. Built from the existing map markers and geofences.",
     steps: [
       { n: "1.1", title: "Quick marker strip on the map and the call screen (P1-3)", status: "New",
         problem: "Map markers exist (MapMarker types include hydrant, FDC, Knox, hazard, preplan), but there is no one-line summary of a building's key markers.",
@@ -176,6 +176,7 @@ const stages: StageDef[] = [
 
 const decided = [
   ["2026-12-20", "Packages", "Quick pre-plan (Stage 1) is part of the basic package with CAD and map view. The full pre-plan, inspections, and organizer are the Fire Prevention package (Shared foundations Stage 4)."],
+  ["2026-12-21", "Menu switches", "Named packages wait. SuperAdmin checkboxes turn each menu and submenu on or off, including Quick Pre-plan and the Fire Prevention pages (Shared foundations Stage 4)."],
   ["2026-12-20", "Quick add", "Crews create a quick add ticket on scene; someone enters it properly later. Photos can go to the ticket or straight into a pre-plan."],
   ["2026-12-20", "Failed items", "A failed inspection item needs a code reference (for example IFC)."],
   ["2026-12-20", "Reinspection numbers", "Reinspections use the original number with -1 behind it."],
@@ -191,9 +192,9 @@ const stillOpen = [
 ];
 
 const dependsOn = [
-  ["Shared foundations Stage 4", "Basic vs Fire Prevention package switches"],
+  ["Shared foundations Stage 4", "Menu and submenu switches for Quick Pre-plan and Fire Prevention pages"],
   ["Shared foundations Stage 1", "Photos, floor plans, documents"],
-  ["Backlog plan 4.1", "Marker icon library (Still open which plan builds it)"],
+  ["Backlog plan 4.1", "Marker icon library. Several plans name it, so build it once and point the others here."],
   ["Backlog plan 7.1", "NERIS 1.5 field names before 5.1"],
   ["Phone plan 5.5", "Quick add from the phone (uses 2.1)"],
   ["Command 360 Stage 3", "Uses floor plans and quick pre-plan data from here"],
@@ -235,7 +236,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · Created from the FirstDue meeting notes · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 questions</Text>
+        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · Menu switches noted · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 questions</Text>
         <H1>Fire Ultimate — Fire Prevention and pre-plans plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.2">
@@ -245,7 +246,7 @@ export default function Plan() {
       <Divider />
       {tab === "Start here" && (
         <Stack gap={12}>
-          <Text>Properties, Pre-Plans, and Inspections are already built. This plan adds the quick pre-plan for the basic package, quick add tickets, inspection improvements, the organizer, and the property and NERIS sync.</Text>
+          <Text>Properties, Pre-Plans, and Inspections are already built. This plan adds the quick pre-plan, quick add tickets, inspection improvements, the organizer, and the property and NERIS sync.</Text>
           <Text size="small" tone="secondary">Source: {NOTES} (Part 1 bullets 3, 5, 6, 7, 8, 10, 12; Part 2 bullet 11).</Text>
           <H3>Needs these first</H3>
           <Table headers={["Plan and step", "Why"]} rows={dependsOn} striped />

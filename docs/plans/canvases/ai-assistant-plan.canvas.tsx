@@ -34,13 +34,13 @@ const stages: StageDef[] = [
         who: "Agent.",
         done: "Plan exists and is listed in docs/plans/canvases/README.md.",
         gate: "None." },
-      { n: "0.2", title: "Vendor, BAA, and cost (Shared foundations 9.1)", status: "Next",
+      { n: "0.2", title: "Vendor, BAA, and cost (Shared foundations 9.1)", status: "Updated",
         problem: "No AI vendor is chosen and no BAA exists.",
-        why: "Nothing with patient data can be sent without a Business Associate Agreement and zero data retention (HIPAA, NEMSIS plan Stage 9).",
-        fix: "Operator picks a vendor, signs the BAA, and sets a price per department. Agent estimates cost per report from a few sample narratives (made-up data).",
-        who: "Operator.",
+        why: "Nothing with patient data can be sent without a Business Associate Agreement and zero data retention (HIPAA, NEMSIS plan Stage 9). AI is later in the build, not needed up front.",
+        fix: "Keep the vendor comparison on Shared foundations 9.1. When AI work starts, the operator reviews that table, picks a vendor, signs the BAA, and sets a price per department. Agent estimates cost per report from a few sample narratives (made-up data). Recheck each vendor page before signing.",
+        who: "Operator, later.",
         done: "Vendor and BAA recorded on Shared foundations 9.1.",
-        gate: "None." },
+        gate: "None. Not a blocker for earlier plans." },
     ],
   },
   {
@@ -55,7 +55,7 @@ const stages: StageDef[] = [
         done: "A dictated made-up call produces a draft narrative that the writer accepts into the report.",
         files: "src/pages/NerisReportFormPage.tsx, src/pages/ems/ narrative field, new server/ai/ routes.",
         checks: `${VERIFY}. No AI key in the browser bundle.`,
-        gate: "Depends on Shared foundations 9.1 and 9.2, and the AI package switch (Stage 4)." },
+        gate: "Depends on Shared foundations 9.1 and 9.2, and the AI menu switch (Stage 4)." },
       { n: "1.2", title: "Suggest NERIS and EMS field values from the narrative (P1-4, P2-1)", status: "New",
         problem: "Facts in the narrative (times, actions taken, vitals, medications) are entered again in fields.",
         why: "From the notes: the AI takes what you said and prepopulates the applicable fields in NERIS and the EMS report.",
@@ -108,7 +108,7 @@ const decided = [
 ];
 
 const stillOpen = [
-  ["Vendor (before 1.1)", "Which vendor, BAA signed, price to departments."],
+  ["Vendor (before 1.1, later)", "Review the comparison on Shared foundations 9.1, then pick a vendor, sign the BAA, and set the price to departments."],
   ["Audio keep (before 1.1)", "Delete audio right after transcription (suggested), or keep it with the report?"],
   ["Which fields (before 1.2)", "Start with times, actions taken, vitals, medications, and procedures?"],
   ["Protocols (before 2.1)", "Region VII SMOs as the first protocol set? Who approves the structured version?"],
@@ -117,7 +117,7 @@ const stillOpen = [
 const dependsOn = [
   ["Shared foundations Stage 9", "Vendor, BAA, server AI helper"],
   ["Shared foundations Stage 8", "Background job for pre-review on lock"],
-  ["Shared foundations Stage 4", "AI package switch"],
+  ["Shared foundations Stage 4", "AI menu switch"],
   ["NEMSIS plan Stages 13 and 16", "QM review screen and score card"],
 ];
 
@@ -157,11 +157,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · Created from the FirstDue meeting notes · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 vendor and BAA</Text>
+        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · AI vendor review parked until later · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 when AI work starts</Text>
         <H1>Fire Ultimate — AI assistant plan</H1>
       </Stack>
-      <Callout tone="warning" title="Next: Stage 0.2 (operator)">
-        No patient data goes to any AI service until a vendor signs a BAA with zero data retention. Testing before that uses made-up calls only.
+      <Callout tone="warning" title="Later: Stage 0.2 (operator)">
+        AI is not needed up front. The vendor comparison lives on Shared foundations 9.1. No patient data goes to any AI service until a vendor signs a BAA with zero data retention. Testing before that uses made-up calls only.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

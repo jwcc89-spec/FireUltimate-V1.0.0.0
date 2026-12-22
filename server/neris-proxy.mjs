@@ -5680,6 +5680,97 @@ app.patch("/api/neris/settings", async (request, response) => {
   }
 });
 
+// ----- /api/neris/field-layout (Edit Fields: hide / require / required-when; no secrets) -----
+const NERIS_FIELD_ID_PATTERN = /^[a-zA-Z0-9_.-]{1,80}$/;
+
+function getDefaultNerisFieldLayout() {
+  return { hiddenFields: [], requiredFields: [], requiredWhen: {} };
+}
+
+function normalizeNerisFieldLayout(raw) {
+  const defaults = getDefaultNerisFieldLayout();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return defaults;
+  const hiddenFields = Array.isArray(raw.hiddenFields)
+    ? [...new Set(raw.hiddenFields.slice(0, 400).filter((key) => typeof key === "string" && NERIS_FIELD_ID_PATTERN.test(key)))]
+    : [];
+  const hidden = new Set(hiddenFields);
+  const requiredFields = Array.isArray(raw.requiredFields)
+    ? [
+        ...new Set(
+          raw.requiredFields
+            .slice(0, 400)
+            .filter((key) => typeof key === "string" && NERIS_FIELD_ID_PATTERN.test(key) && !hidden.has(key)),
+        ),
+      ]
+    : [];
+  const requiredWhen = {};
+  if (raw.requiredWhen && typeof raw.requiredWhen === "object" && !Array.isArray(raw.requiredWhen)) {
+    for (const [fieldId, rule] of Object.entries(raw.requiredWhen).slice(0, 400)) {
+      if (!NERIS_FIELD_ID_PATTERN.test(fieldId) || hidden.has(fieldId)) continue;
+      if (!rule || typeof rule !== "object" || Array.isArray(rule)) continue;
+      const key = typeof rule.key === "string" ? rule.key.trim() : "";
+      const values = Array.isArray(rule.values)
+        ? [...new Set(rule.values.slice(0, 80).filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))]
+        : [];
+      if (!key || !NERIS_FIELD_ID_PATTERN.test(key) || values.length === 0) continue;
+      requiredWhen[fieldId] = { key, values };
+    }
+  }
+  return { hiddenFields, requiredFields, requiredWhen };
+}
+
+app.get("/api/neris/field-layout", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const details = await prisma.departmentDetails.findUnique({
+      where: { tenantId },
+      select: { payloadJson: true },
+    });
+    const payload =
+      details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
+    response.json({ ok: true, data: normalizeNerisFieldLayout(payload.nerisFieldLayout) });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Unexpected NERIS field layout read error."),
+    });
+  }
+});
+
+app.put("/api/neris/field-layout", async (request, response) => {
+  try {
+    const tenantId = request.tenant?.id;
+    if (!tenantId) {
+      response.status(400).json({ ok: false, message: "Missing tenant context." });
+      return;
+    }
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const cleaned = normalizeNerisFieldLayout(body);
+    const details = await prisma.departmentDetails.findUnique({
+      where: { tenantId },
+      select: { payloadJson: true },
+    });
+    const existingPayload =
+      details?.payloadJson && typeof details.payloadJson === "object" ? { ...details.payloadJson } : {};
+    const payloadToStore = { ...existingPayload, nerisFieldLayout: cleaned };
+    await prisma.departmentDetails.upsert({
+      where: { tenantId },
+      update: { payloadJson: payloadToStore },
+      create: { tenantId, payloadJson: payloadToStore },
+    });
+    response.json({ ok: true, data: cleaned });
+  } catch (error) {
+    response.status(500).json({
+      ok: false,
+      message: publicErrorMessage(error, "Unexpected NERIS field layout save error."),
+    });
+  }
+});
+
 // ----- Fire Recovery USA (incident billing) -----
 function maskFireRecoverySubscriptionKey(raw) {
   const s = trimValue(raw);

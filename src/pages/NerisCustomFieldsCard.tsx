@@ -1,61 +1,60 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { EmsPayload } from "../api/ems";
 import {
-  deleteCustomFieldPlacement,
   getCustomFieldValues,
   getCustomFields,
+  requiredWhenMet,
   saveCustomFieldValues,
   type CustomFieldDefinition,
   type CustomFieldValue,
 } from "../api/customFields";
 import { customFieldDef } from "../ems/emsLayout";
 import { useModuleLookups } from "../moduleLookups";
-import { AddCustomFieldDialog } from "./ems/EmsEditFields";
 import { EmsField, type EmsFieldContext } from "./ems/EmsFields";
 import { errorText } from "./maintenance/maintenanceUtils";
+import { placementsForNerisGroup } from "./neris/nerisCustomPlacements";
 
 const SAVE_DELAY_MS = 1000;
 
 /**
- * Department fields placed on one NERIS tab. Answers are stored per incident (shared with EMS charts on the call),
- * never in the NERIS draft or the NERIS export.
+ * Department fields placed on one NERIS tab/group (crew view).
+ * Admin changes use Edit Fields at the top of the report (same pattern as EMS).
+ * Answers are stored per incident and never go into the NERIS draft or export.
  */
 export function NerisCustomFieldsCard({
   incidentId,
   sectionId,
+  groupId,
   canEdit,
-  canManage,
+  definitions: definitionsProp,
 }: {
   incidentId: string;
   sectionId: string;
+  /** When set, only placements for this group (empty string matches legacy empty groupId). */
+  groupId?: string;
   canEdit: boolean;
-  canManage: boolean;
+  definitions?: CustomFieldDefinition[];
 }) {
   const lookups = useModuleLookups();
-  const [definitions, setDefinitions] = useState<CustomFieldDefinition[]>([]);
+  const [definitionsLocal, setDefinitionsLocal] = useState<CustomFieldDefinition[]>([]);
   const [values, setValues] = useState<Record<string, CustomFieldValue>>({});
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [saveState, setSaveState] = useState<"saved" | "pending" | "saving">("saved");
   const pending = useRef<Record<string, CustomFieldValue>>({});
-
-  const loadDefinitions = useCallback(async () => {
-    setDefinitions(await getCustomFields());
-  }, []);
+  const definitions = definitionsProp ?? definitionsLocal;
 
   useEffect(() => {
+    if (definitionsProp) return;
     let active = true;
     void getCustomFields()
       .then((next) => {
-        if (active) setDefinitions(next);
+        if (active) setDefinitionsLocal(next);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [definitionsProp]);
 
   useEffect(() => {
     if (!incidentId) return;
@@ -65,13 +64,8 @@ export function NerisCustomFieldsCard({
   }, [incidentId]);
 
   const placed = useMemo(
-    () =>
-      definitions
-        .flatMap((definition) =>
-          definition.placements.filter((placement) => placement.module === "neris" && placement.sectionId === sectionId).map((placement) => ({ definition, placement })),
-        )
-        .sort((a, b) => a.placement.sortOrder - b.placement.sortOrder),
-    [definitions, sectionId],
+    () => placementsForNerisGroup(definitions, sectionId, groupId ?? ""),
+    [definitions, sectionId, groupId],
   );
 
   useEffect(() => {
@@ -94,10 +88,18 @@ export function NerisCustomFieldsCard({
     return () => window.clearTimeout(timer);
   }, [saveState, values, incidentId]);
 
-  if (placed.length === 0 && !canManage) return null;
+  if (placed.length === 0) return null;
 
   const byKey = new Map(placed.map((entry) => [entry.definition.chartKey, entry.definition.id]));
-  const payload: EmsPayload = Object.fromEntries(placed.map(({ definition }) => [definition.chartKey, values[definition.id] ?? ""]));
+  const payload: EmsPayload = Object.fromEntries(
+    placed.map(({ definition }) => [definition.chartKey, values[definition.id] ?? ""]),
+  );
+  const valueOf = (key: string) => {
+    const raw = payload[key];
+    if (Array.isArray(raw)) return raw.map(String);
+    const text = String(raw ?? "").trim();
+    return text ? [text] : [];
+  };
   const context: EmsFieldContext = {
     payload,
     disabled: !canEdit || !incidentId,
@@ -116,68 +118,32 @@ export function NerisCustomFieldsCard({
     },
   };
 
-  const remove = async (placementId: string, label: string) => {
-    if (!window.confirm(`Remove ${label} from this NERIS tab? Saved answers stay with the incident.`)) return;
-    try {
-      await deleteCustomFieldPlacement(placementId);
-      await loadDefinitions();
-    } catch (removeError) {
-      setError(errorText(removeError, "Could not remove the field."));
-    }
-  };
-
   return (
-    <section className="ems-ehr-group neris-custom-fields">
-      <div className="ems-ehr-group-head">
-        <h3 className="ems-ehr-group-title">
-          <SlidersHorizontal size={16} aria-hidden="true" /> Department Fields
-        </h3>
-        {saveState !== "saved" ? <span className="field-hint">{saveState === "saving" ? "Saving…" : "Unsaved changes…"}</span> : null}
-        {canManage ? (
-          <button type="button" className="secondary-button compact-button" onClick={() => setEditing((on) => !on)}>
-            {editing ? "Done" : "Edit"}
-          </button>
-        ) : null}
-      </div>
-      <div className="ems-ehr-group-body">
-        <p className="field-hint">Your department&apos;s own fields. They are not sent to NERIS. ePCRs on this call share the same answers.</p>
-        {placed.length === 0 ? <p className="field-hint">No department fields on this tab yet.</p> : null}
-        <div className="ems-ehr-fields">
-          {placed.map((entry) => {
-            const field = customFieldDef(entry);
-            return editing ? (
-              <div key={entry.placement.id} className="ems-edit-row">
-                <span className="ems-edit-row-label">{field.label}</span>
-                <span className="ems-edit-row-tags">
-                  {entry.definition.placements.some((placement) => placement.module === "ems") ? <span className="ems-edit-tag">Also on ePCR</span> : null}
-                </span>
-                <button type="button" className="link-button" aria-label={`Remove ${field.label}`} onClick={() => void remove(entry.placement.id, field.label ?? "")}>
-                  <Trash2 size={14} aria-hidden="true" />
-                </button>
-              </div>
-            ) : (
-              <EmsField key={entry.placement.id} field={field} context={context} agencyRequired={entry.placement.required} />
-            );
-          })}
-        </div>
-        {editing ? (
-          <button type="button" className="secondary-button compact-button maintenance-icon-button ems-edit-add" onClick={() => setAdding(true)}>
-            <Plus size={14} aria-hidden="true" /> Add department field
-          </button>
-        ) : null}
-        {error ? <p className="field-error">{error}</p> : null}
-      </div>
-      {adding ? (
-        <AddCustomFieldDialog
-          module="neris"
-          sectionId={sectionId}
-          groupId=""
-          definitions={definitions}
-          allowLink={false}
-          onDone={loadDefinitions}
-          onCancel={() => setAdding(false)}
-        />
+    <div className="ems-ehr-fields neris-department-fields">
+      {saveState !== "saved" ? (
+        <p className="field-hint neris-department-fields-status">
+          {saveState === "saving" ? "Saving department fields…" : "Unsaved department field changes…"}
+        </p>
       ) : null}
-    </section>
+      {placed.map((entry) => {
+        const field = customFieldDef(entry);
+        const half =
+          field.kind === "text" ||
+          field.kind === "number" ||
+          field.kind === "date" ||
+          field.kind === "time";
+        const agencyRequired =
+          entry.placement.required || requiredWhenMet(entry.placement.requiredWhen, valueOf);
+        return (
+          <EmsField
+            key={entry.placement.id}
+            field={{ ...field, half: half || field.half }}
+            context={context}
+            agencyRequired={agencyRequired}
+          />
+        );
+      })}
+      {error ? <p className="field-error">{error}</p> : null}
+    </div>
   );
 }

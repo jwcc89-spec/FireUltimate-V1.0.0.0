@@ -30,13 +30,13 @@ const steps: Step[] = [
     fix: "Added to 7 existing canvases (Shared foundations, phone app, Logistics, Analytics, payroll, NEMSIS, backlog) and created 5 new ones (Command 360, Fire Prevention, Personnel and scheduling, AI assistant, Health and wellness). See the Every note tab.",
     who: "Agent, December 20, 2026.",
     done: "Every note has a plan and step on the Every note tab." },
-  { n: "1.1", title: "Operator answers the key questions", status: "Next",
+  { n: "1.1", title: "Operator answers the key questions", status: "Done",
     problem: "Several foundations cannot be designed without operator decisions.",
     why: "Packages, eligibility mode, exposure privacy, voice calls, and the AI vendor block several plans each.",
-    fix: "Answer the Still open table on the Decisions tab. Each row links to the plan where the answer is recorded.",
-    who: "Operator.",
+    fix: "Answered December 21, 2026 (Chicago). SuperAdmin menu checkboxes for every main menu and submenu (custom packages later). Everyone moves to seat qualifications. Exposure types are a starting list admins can extend; read by the member, admins, people attached to that report, and a health/safety officer the admin grants. Twilio Voice and SFTP are OK. AI vendor is later; comparison kept on Shared foundations 9.1. Overlaps that several plans name live in Shared foundations and are built once; call-shift OT hiring and open-seat sign-up reminders stay two separate tools. Answers copied to the owning canvases.",
+    who: "Operator answered; agent recorded.",
     done: "Rows answered and copied to the owning canvases." },
-  { n: "1.2", title: "Confirm the order and assign worktrees", status: "New",
+  { n: "1.2", title: "Confirm the order and assign worktrees", status: "Next",
     problem: "The Proposed order tab is a suggestion only.",
     why: "Several agents run on branches and worktrees at the same time; each needs a clear lane.",
     fix: "Operator approves or changes the waves and lanes. Agent updates each canvas's Next step and the README.",
@@ -85,7 +85,7 @@ const everyNote = [
   ["P2-20", "Apparatus assignments and split shifts easier", "Personnel and scheduling 2.3"],
   ["P2-21", "Smart call shift suggests moves", "Personnel and scheduling 4.2"],
   ["P2-22", "Minimum staffing", "Personnel and scheduling 2.2"],
-  ["P2-23", "Shift Board", "Personnel and scheduling 3.1 (overlaps backlog 0.1, payroll 1.5)"],
+  ["P2-23", "Shift Board", "Shared foundations 11.1 (Personnel 3.1, backlog 0.1 and 3.2, payroll 1.5 point there)"],
   ["P2-24", "Scheduling deputy and part-time violations", "Personnel and scheduling 3.2"],
   ["P2-25", "Members mark availability", "Personnel and scheduling 3.3"],
   ["P2-26", "Job Board and comp time", "Personnel and scheduling 4.3; payroll Still open"],
@@ -103,21 +103,22 @@ const everyNote = [
 ];
 
 const buildFirst = [
-  ["Shared 4 Module packages", "Every new module's menu and API", "4.1 decision now; 4.2 needs schema, auth, and the superadmin console (Stage 2)"],
-  ["Shared 5 Person record and qualifications", "Personnel and scheduling, call shifts, payroll rate, Command 360 crews, exposures, score cards", "5.1 field table now (no code); 5.2 schema"],
+  ["Shared 4 SuperAdmin menu switches", "Every department's main menus and submenus, and every new module", "4.1 decided: per-menu checkboxes now, custom packages later. 4.2 needs schema, auth, and the SuperAdmin menu under Admin Functions"],
+  ["Shared 5 Person record and qualifications", "Personnel and scheduling, OT callouts, payroll rate, Command 360 crews, exposures, score cards", "5.1 field table now (no code); 5.2 seat qualifications for every department (schema). Operator goal: finish Shared foundations first where possible"],
   ["Shared 1 File storage", "Quick add photos, pre-plan floor plans, Command 360 building tab, Logistics photos, dispatch audio", "Storage account and schema"],
   ["Shared 6 Exposure record", "EMS, NERIS, inspections, Command 360, PPE, Health and wellness", "Schema and privacy rule"],
   ["Shared 7 Field rules", "NEMSIS 15.2 and 15.6, NERIS conditional rules", "No schema expected"],
-  ["Shared 8 Jobs and delivery", "Scheduled reports, call shifts, reminders, retention", "Schema; voice and SFTP accounts"],
+  ["Shared 8 Jobs and delivery", "Scheduled reports, OT callouts, sign-up reminders, retention", "Schema; voice and SFTP accounts"],
   ["Shared 10 Live updates", "Command 360, phone call screens, display board", "Approval"],
-  ["Shared 9 AI service", "AI assistant only", "BAA first"],
+  ["Shared 9 AI service", "AI assistant only", "Later in the build. Vendor comparison is on 9.1 for review when it is time. BAA first"],
   ["Backlog 7.1 NERIS 1.5 check", "cifpdil live NERIS reporting, Command 360 4.2, Fire Prevention 5.1, phone 5.6", "Read-only research; do early"],
+  ["Shared 11 Shift Board", "Personnel 3.1, backlog 0.1 and 3.2, payroll 1.5 command calendars", "One screen. Build when the first of those plans needs it, then mark the others pointing at it"],
 ];
 
 const waves = [
   ["Wave 0 (now, no code)", "Operator answers Still open and sends screenshots. Agent: backlog 7.1 NERIS 1.5 check, Shared 5.1 person field table. Operator: call KANCOMM and ICOMM about a CAD feed (backlog 2.5)."],
   ["Wave 1 (quick wins, no schema)", "NEMSIS 15.1 No Delay, 15.2 Required Fields switch, 15.3 default doses (after 13.9 and 14.1). Fire Prevention 3.2 reinspection numbers and 3.1 code references. Backlog 7.2 if 7.1 finds must-fix items."],
-  ["Wave 2 (foundations, need approvals)", "Shared 4 packages, Shared 1 storage, Shared 5.2 qualifications, Shared 6 exposures, Shared 7 field rules, Shared 8 jobs, Shared 10 live updates. Build each just before its first user, in that order unless the operator changes it."],
+  ["Wave 2 (foundations, need approvals)", "Shared 4 SuperAdmin menu switches, Shared 1 storage, Shared 5.2 seat qualifications, Shared 6 exposures, Shared 7 field rules, Shared 8 jobs, Shared 10 live updates, Shared 11 Shift Board when the first calendar plan needs it. Operator goal: finish Shared foundations first where possible. Build each just before its first user unless the operator changes the order. AI (Shared 9) stays later."],
   ["Wave 3 (features on foundations)", "Personnel hub and schedule revamp, Fire Prevention Stages 1, 2, 4, 5, Health and wellness, Analytics 3 to 5 (after Analytics 1 and 2), NEMSIS 15.4 to 16.2, Logistics 3.5."],
   ["Wave 4 (after the phone app works)", "Phone 5.4 to 5.7, Command 360, AI assistant (after BAA), vacation bidding, forecaster (after a Training module)."],
 ];
@@ -130,14 +131,14 @@ const lanes = [
 ];
 
 const overlaps = [
-  ["Shift Board vs command calendars", "Personnel and scheduling 3.1, backlog 0.1 and 3.2, payroll 1.5", "Build one screen in one plan"],
-  ["Call shifts vs open-seat reminders", "Personnel and scheduling 4.1, payroll 3.2", "Fold reminders into call shifts?"],
-  ["Hourly rate location", "Payroll 1.2, Personnel hub 1.1", "Same field, shown on the hub"],
-  ["Exposures", "Logistics 5.1 PPE exposure, Shared 6, NERIS 'exposures' (different meaning)", "One record; screens say 'Personnel exposures'"],
-  ["Map marker icons", "Backlog 4.1, Fire Prevention 1.1, phone 5.1 marker edits", "One icon library"],
-  ["Required fields", "NEMSIS Stage 12 Edit Fields, CONDITIONAL_REQUIRED_FIELDS plan, Shared 7", "One rule format"],
+  ["Shift Board vs command calendars", "Personnel and scheduling 3.1, backlog 0.1 and 3.2, payroll 1.5", "Decided 2026-12-21: one dedicated screen on Shared foundations Stage 11. Build it when the first of those plans needs it, then point the other plans at the finished step."],
+  ["OT callout vs open-seat reminders", "Personnel and scheduling 4.1, payroll 3.2", "Decided 2026-12-21: two separate tools. Reminders ask people to open the calendar and sign up. The OT callout (name will change) runs when minimum manning is not met, using qualifications, the hiring equalization list, and the department overtime rules."],
+  ["Hourly rate location", "Payroll 1.2, Personnel hub 1.1", "Same field, shown on the hub. Shared person record (Stage 5) is the home."],
+  ["Exposures", "Logistics 5.1 PPE exposure, Shared 6, NERIS 'exposures' (different meaning)", "One record on Shared foundations 6; screens say 'Personnel exposures'"],
+  ["Map marker icons", "Backlog 4.1, Fire Prevention 1.1, phone 5.1 marker edits", "One icon library. Several plans name it, so it belongs with Shared foundations when built; the first plan that needs it builds it once and the others point there."],
+  ["Required fields", "NEMSIS Stage 12 Edit Fields, CONDITIONAL_REQUIRED_FIELDS plan, Shared 7", "One rule format on Shared foundations 7"],
   ["Restock", "NEMSIS 15.5 builds the list, Logistics 4.2 posts it", "Split agreed in both plans"],
-  ["Order decided 2026-12-16", "NEMSIS, phone app, Logistics, payroll, Analytics, dispatch audio", "New plans slot in by wave; operator may reorder"],
+  ["Order decided 2026-12-16", "NEMSIS, phone app, Logistics, payroll, Analytics, dispatch audio", "New plans slot in by wave; operator may reorder. Starting plans and lanes are 1.2."],
 ];
 
 const answers = [
@@ -156,16 +157,18 @@ const decided = [
   ["2026-12-20", "Command 360", "The command board feature is called Command 360."],
   ["2026-12-20", "Analytics", "Analytics is a major selling point at the officer and chief level."],
   ["2026-12-20", "Time off", "Time off from the phone is very important."],
+  ["2026-12-21", "Menu switches", "Custom packages and pricing wait. For now Fire Ultimate HQ uses a SuperAdmin menu, under Admin Functions and visible only to superadmin, with a checkbox for every main menu and submenu per department. Unchecking Personnel hides Schedule, Certifications, Trades, and Notifications. Checking only Personnel > Notifications shows that submenu and not the other Personnel pages."],
+  ["2026-12-21", "Seat qualifications", "Move every department to seat qualifications. Each department keeps a qualification list; qualifications sit on the person and on each apparatus seat. Today's logic already works this way but is hard-coded."],
+  ["2026-12-21", "Exposure privacy", "By default the member and admins can read a member's exposures. A company officer, or anyone attached to that exposure report, can read that report. A health/safety officer can read when an admin grants that permission. Example types: back injury, needle stick, OPIM in the mouth, bed bugs. Admins can add more types."],
+  ["2026-12-21", "Voice and SFTP", "OK to add Twilio Voice and an SFTP sender."],
+  ["2026-12-21", "AI vendor", "Later in the build, not needed up front. Keep the vendor comparison on Shared foundations 9.1 so the operator can review it when it is time."],
+  ["2026-12-21", "Shared work first", "If several plans name the same piece, it lives on Shared foundations and is built once. Goal: finish Shared foundations first where possible, unless something else must be built first. If a feature plan reaches a shared screen, build that screen then and point the other plans at the finished step. Priority can change; starting plans are chosen in 1.2."],
+  ["2026-12-21", "Reminders vs OT callout", "Open-seat reminders and the OT callout are two separate tools. The current name 'call shifts' will be changed later."],
 ];
 
 const stillOpen = [
-  ["Package list", "Which packages, and which modules in each?", "Shared foundations 4.1"],
-  ["Eligibility mode", "Kankakee hierarchy kept, exact qualifications for others?", "Shared foundations 5.2"],
-  ["Exposure types and privacy", "Which types; who can read a member's exposures?", "Health and wellness 0.2"],
-  ["Voice calls and SFTP", "OK to add Twilio Voice and an SFTP sender?", "Shared foundations 8.2"],
-  ["AI vendor", "Which vendor, BAA, price?", "Shared foundations 9.1"],
-  ["Overlaps", "Shift Board home; call shifts vs payroll reminders", "Personnel and scheduling 0.3"],
-  ["Order and lanes", "Approve or change the waves and worktree lanes", "This canvas 1.2"],
+  ["Order and lanes", "Approve or change the waves and worktree lanes. Operator is reviewing.", "This canvas 1.2"],
+  ["Screenshots", "Kankakee command board, RED BOX, ESO Insights, FirstDue personnel view, Shift Board, pre-plan organizer", "This canvas 1.3"],
 ];
 
 function StepCard({ s }: { s: Step }) {
@@ -195,11 +198,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Next is Step 1.1 operator answers, then 1.2 order and lanes</Text>
+        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Step 1.1 answers recorded · Next is Step 1.2 order and lanes</Text>
         <H1>Fire Ultimate — FirstDue meeting intake and priorities</H1>
       </Stack>
-      <Callout tone="info" title="Next: Step 1.1 and 1.2">
-        Answer the Still open rows, then approve or change the Proposed order and worktree lanes. Nothing is built from this canvas; it routes work to the owning plans.
+      <Callout tone="info" title="Next: Step 1.2">
+        Step 1.1 answers are recorded on the Decisions tab and on the owning canvases. Approve or change the Proposed order and worktree lanes. Nothing is built from this canvas; it routes work to the owning plans.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
@@ -209,16 +212,16 @@ export default function Plan() {
           <Table
             headers={["Plan", "What it got", "Canvas file"]}
             rows={[
-              ["Shared foundations (updated)", "Stages 4 to 10: packages, person record, exposures, field rules, jobs and delivery, AI service, live updates", "shared-foundations-plan.canvas.tsx"],
+              ["Shared foundations (updated)", "Stages 4 to 11: SuperAdmin menu switches, person record and seat qualifications, exposures, field rules, jobs and delivery, AI service, live updates, Shift Board", "shared-foundations-plan.canvas.tsx"],
               ["Phone response app (updated)", "5.4 Command 360 entry, 5.5 quick add, 5.6 unit narrative, 5.7 time off", "mobile-response-plan.canvas.tsx"],
               ["NEMSIS compliance (updated)", "Stage 15 chart speed-ups, Stage 16 QM extras", "nemsis-compliance-plan.canvas.tsx"],
               ["Analytics (updated)", "Stages 3 to 6: dashboards, report builder, pivots, schedules, score card, forecaster", "analytics-plan.canvas.tsx"],
               ["Logistics (updated)", "3.5 bulk tests, 4.2 restock posting", "logistics-plan.canvas.tsx"],
               ["Backlog (updated)", "2.5 CAD feed research, Stage 7 NERIS 1.5", "backlog-integration-plan.canvas.tsx"],
-              ["Payroll (updated)", "Overlap questions in Still open", "payroll-plan.canvas.tsx"],
+              ["Payroll (updated)", "Shift Board points at Shared foundations 11; sign-up reminders stay separate from OT callouts", "payroll-plan.canvas.tsx"],
               ["Command 360 (new)", "Command board", "command-360-plan.canvas.tsx"],
               ["Fire Prevention (new)", "Quick pre-plan, quick add, inspections, organizer, NERIS sync", "fire-prevention-plan.canvas.tsx"],
-              ["Personnel and scheduling (new)", "Person hub, qualifications, Shift Board, call shifts, time off, bidding", "personnel-scheduling-plan.canvas.tsx"],
+              ["Personnel and scheduling (new)", "Person hub, seat qualifications, Shift Board pointer, OT callouts, time off, bidding", "personnel-scheduling-plan.canvas.tsx"],
               ["AI assistant (new)", "Voice narrative, AI QA", "ai-assistant-plan.canvas.tsx"],
               ["Health and wellness (new)", "Exposures and the module", "health-wellness-plan.canvas.tsx"],
             ]}

@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-21 evening (America/Chicago). Built 13.10–13.12. Next: 14.1 after go.
+Updated: 2026-12-22 early (America/Chicago). Built 13.10–13.12. Staging merge resolved. Next: 14.1 after go.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance`. Cloud agents use the repo already open; confirm with `pwd`. Do not `cd` to a Mac path. Staging `staging/staging-checks` (operator tests: `https://cifpdil.staging.fireultimate.app` or ciems).
@@ -11,7 +11,7 @@ Updated: 2026-12-21 evening (America/Chicago). Built 13.10–13.12. Next: 14.1 a
 - Plan canvas: repo copy AND the same Cursor weblink in `docs/plans/canvases/README.md` (`https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/77b8c064-648c-40e1-bfac-4b9b9482dee7`). After a plan change, republish that same link. Never force-push. No PR unless asked. No schema/migration/auth without operator OK.
 
 ## Tip
-- Tip `4b3200a` on `NEMSIS/compliance` (13.10–13.12 built, pushed). Staging merge **blocked**: conflict in `src/pages/NerisCustomFieldsCard.tsx` vs `origin/staging/staging-checks` (`214aa3c`, NERIS Edit Fields). Do not pick a side until the operator says how. Staging does not have 13.10–13.12 yet.
+- Operator chose: keep staging’s NERIS card (`NerisCustomFieldsCard.tsx`), then rename leftover NERIS labels “EMS charts” / “Also on EMS” to ePCR. README kept staging’s backlog row and NEMSIS 13.10–13.12 row. Next: 14.1 after go. Click-check 13.10–13.12 on staging.
 
 ## Plan and Next
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** 14.1 — EMS|MC research (after operator go). Waiting staging click-check for 13.10–13.12.
@@ -29,6 +29,7 @@ Updated: 2026-12-21 evening (America/Chicago). Built 13.10–13.12. Next: 14.1 a
 
 ## Open decisions / do-not-re-do
 - Do not re-do Batch A/B/C/D, the 2026-12-17 QM polish, 13.9, or 13.10–13.12 unless a new click-test bug.
+- Staging NERIS Edit Fields rewrite stays. Do not restore the old NERIS department-fields card Edit/Add/Remove UI.
 - 13.9 decided: path A. Key `ems.qm.clinical`; User without `ems.qm` is locked to QM routes. Review type must stay named Clinical. No new role.
 - 13.10 decided: finished Documentation = Approved and Approved - Do Not Bill; Documentation and Clinical names locked.
 - 13.12 decided: multi-ZIP list allowed; reuse `ePayment.08`; patient home ZIP only.

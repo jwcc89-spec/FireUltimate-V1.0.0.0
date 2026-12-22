@@ -19,7 +19,7 @@ test("signature changes when aid entries change", () => {
     base,
     nerisDraftSignature({}, [{ aidDirection: "given", aidType: "fire", aidDepartment: "X" }], []),
   );
-  assert.notEqual(base, nerisDraftSignature({}, [], [{ aidType: "ems" }]));
+  assert.notEqual(base, nerisDraftSignature({}, [], [{ aidDirection: "GIVEN", aidType: "ems" }]));
 });
 
 test("save clock is 24-hour and zero padded", () => {

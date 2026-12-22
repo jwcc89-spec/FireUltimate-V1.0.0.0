@@ -3601,6 +3601,37 @@ tbody tr:last-of-type td {
   gap: 0.42rem;
 }
 
+.neris-additional-aid-entry-head,
+.neris-pending-aid-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.neris-additional-aid-entry-head {
+  justify-content: space-between;
+}
+
+.neris-additional-aid-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: #b91c1c;
+  padding: 0.2rem;
+  cursor: pointer;
+}
+
+.neris-additional-aid-delete-button:hover:not(:disabled) {
+  color: #7f1d1d;
+}
+
+.neris-additional-aid-delete-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .neris-link-button {
   border: 0;
   background: none;
@@ -17003,6 +17034,49 @@ body.neris-ehr-open .page-content {
 
 .neris-custom-fields .ems-ehr-fields {
   margin-top: 0.5rem;
+}
+
+/* Department fields on NERIS: match EMS chart field styling (not full-bleed browser inputs). */
+.neris-ehr .neris-department-fields {
+  margin-top: 0.75rem;
+  max-width: 720px;
+}
+
+.neris-ehr .neris-department-fields-status {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.neris-ehr .neris-department-fields .ems-field input[type="text"],
+.neris-ehr .neris-department-fields .ems-field input[type="number"],
+.neris-ehr .neris-department-fields .ems-field input[type="date"],
+.neris-ehr .neris-department-fields .ems-field input[type="time"],
+.neris-ehr .neris-department-fields .ems-field textarea {
+  width: 100%;
+  max-width: 100%;
+  border: 0;
+  border-bottom: 1px solid #aab4c3;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.4rem 0.1rem;
+  font-size: 0.95rem;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+
+.neris-ehr .neris-department-fields .ems-field textarea {
+  border: 1px solid #aab4c3;
+  border-radius: 6px;
+  padding: 0.5rem;
+}
+
+.neris-ehr .neris-department-fields .ems-field input[type="text"]:focus,
+.neris-ehr .neris-department-fields .ems-field input[type="number"]:focus,
+.neris-ehr .neris-department-fields .ems-field input[type="date"]:focus,
+.neris-ehr .neris-department-fields .ems-field input[type="time"]:focus {
+  outline: none;
+  border-bottom: 2px solid var(--ems-accent, #2563eb);
+  padding-bottom: calc(0.4rem - 1px);
 }
 
 @media (max-width: 1000px) {

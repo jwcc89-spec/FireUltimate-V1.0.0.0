@@ -47,9 +47,9 @@ const stages: StageDef[] = [
         problem:
           "The schedule already supports week/month toggling, but command-level month visibility by apparatus and seat is still hard to scan quickly.",
         why:
-          "This is the central operations request and should become the baseline schedule surface for officers.",
+          "This is the central operations request and should become the baseline schedule surface for officers. Personnel 3.1 and payroll 1.5 name the same command staffing view.",
         fix:
-          "Add a command view mode in src/PersonnelSchedulePage.tsx (calendarViewMode, month nav, schedule grid render) with condensed per-day apparatus staffing lines. Keep current day-block editing intact. Style changes go in src/App.css under existing personnel-schedule classes.",
+          "Do not build a second copy. The Shift Board lives on Shared foundations Stage 11. If this step is the first plan to need that screen, build Shared foundations 11.1 then and point this step at it. Keep current day-block editing intact. Style changes go in src/App.css under existing personnel-schedule classes.",
         who: "Agent",
         done:
           "Month view shows each apparatus row with per-day condensed staffing, with no regression to existing drag/drop, OT splits, and day block edits.",
@@ -294,9 +294,9 @@ const stages: StageDef[] = [
         problem:
           "Requested command-board month layout needs explicit structure before implementation.",
         why:
-          "Another agent must build with minimal ambiguity.",
+          "Another agent must build with minimal ambiguity. This spec belongs with the one Shift Board on Shared foundations 11.",
         fix:
-          "Use Personnel Schedule month grid foundations (src/PersonnelSchedulePage.tsx) and define command board sections: per-day staffing, trades/OT badges, event overlays, and apparatus status chips. Style in src/App.css using existing neutral palette and dense table semantics.",
+          "Write the command board sections against Shared foundations 11.1: per-day staffing, trades/OT badges, event overlays, and apparatus status chips. Do not start a second command calendar.",
         who: "Agent",
         done:
           "Design spec is approved and directly implementable in existing schedule layout architecture.",
@@ -618,6 +618,10 @@ const decided = [
     "FirstDue meeting (Dec 20)",
     "Added 2.5 (research a live CAD feed by XML pull or SFTP) and Stage 7 (NERIS 1.5 check). The FirstDue Shift Board overlaps 0.1 and 3.2, and the quick pre-plan markers overlap 4.1; see Still open. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md.",
   ],
+  [
+    "Shift Board home (Dec 21)",
+    "One Shift Board on Shared foundations Stage 11. Backlog 0.1 and 3.2 point there. Build it when the first plan needs it.",
+  ],
 ];
 
 const stillOpen = [
@@ -642,12 +646,8 @@ const stillOpen = [
     "Completion currently requires a cost, a part and an attachment. Say so if a repair that used no part should still be allowed to complete.",
   ],
   [
-    "Command calendar vs Shift Board (before 0.1)",
-    "0.1 command-style month calendar, 3.2 calendar design spec, payroll 1.5 command month calendar, and the FirstDue Shift Board (Personnel and scheduling plan 3.1) look like one screen. Build it once, in which plan?",
-  ],
-  [
     "Marker library vs quick pre-plan markers (before 4.1)",
-    "4.1 marker icon library should match the Fire Prevention plan Stage 1 quick pre-plan markers (FDC, Knox, FACP, shutoffs). Build 4.1 there, or keep it here and have Fire Prevention reuse it?",
+    "4.1 marker icon library should match the Fire Prevention plan Stage 1 quick pre-plan markers (FDC, Knox, FACP, shutoffs). Several plans name it, so build it once (Shared foundations if it is still unowned when work starts) and point the other plans there.",
   ],
 ];
 
@@ -858,7 +858,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 20, 2026 (Chicago) - FirstDue meeting added 2.5 (live CAD feed research) and Stage 7 (NERIS 1.5 check). Stage 5 click-check passed Dec 18. Next: wait for go. Production database after PR 77 is still unconfirmed.
+          Updated December 21, 2026 (Chicago) - Shift Board overlap points at Shared foundations Stage 11. FirstDue meeting added 2.5 (live CAD feed research) and Stage 7 (NERIS 1.5 check). Stage 5 click-check passed Dec 18. Next: wait for go. Production database after PR 77 is still unconfirmed.
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>

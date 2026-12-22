@@ -104,6 +104,7 @@ export function permissionForRequest(method, path, body) {
     return "neris.export";
   }
   if (verb === "PATCH" && route === "/api/neris/settings") return "neris.settings";
+  if (verb !== "GET" && route === "/api/neris/field-layout") return "neris.settings";
   if (route === "/api/neris/debug" || route.startsWith("/api/neris/debug/")) return "neris.debug";
 
   if (

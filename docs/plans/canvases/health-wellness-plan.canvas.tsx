@@ -34,11 +34,11 @@ const stages: StageDef[] = [
         who: "Agent.",
         done: "Plan exists and is listed in docs/plans/canvases/README.md.",
         gate: "None." },
-      { n: "0.2", title: "Exposure types and privacy rule", status: "Next",
+      { n: "0.2", title: "Exposure types and privacy rule", status: "Done",
         problem: "No exposure type list or read rule exists.",
         why: "Exposure records are personal health data.",
-        fix: "Operator picks the exposure types (suggested: smoke and products of combustion, blood or body fluid, airborne disease, hazardous materials, noise, heat stress, physical injury, other) and who may read a member's exposures (member, company officer, health or safety officer role, admins).",
-        who: "Operator.",
+        fix: "Decided December 21, 2026. Starting types include back injury, needle stick, OPIM in the mouth, and bed bugs; admins can add more. By default the member and admins can read a member's exposures. A company officer, or anyone attached to that exposure report, can read that report. A health/safety officer can read when an admin grants that permission.",
+        who: "Operator decided; agent recorded.",
         done: "Types and read rule recorded; Shared foundations 6.1 can be designed.",
         gate: "None." },
     ],
@@ -104,7 +104,7 @@ const stages: StageDef[] = [
         done: "The health officer filters smoke exposures for last quarter and exports them.",
         files: "New src/pages/health/, server/modules/exposures.mjs.",
         checks: `${VERIFY}.`,
-        gate: "Health and wellness package switch (Shared foundations Stage 4)." },
+        gate: "Health and wellness menu switch (Shared foundations Stage 4)." },
     ],
   },
 ];
@@ -112,17 +112,17 @@ const stages: StageDef[] = [
 const decided = [
   ["2026-12-20", "One record", "Exposures from EMS, NERIS, inspections, Command 360, and training all link to the person."],
   ["2026-12-20", "Name", "Screens say 'Personnel exposures' so they are not confused with NERIS exposures (nearby property)."],
+  ["2026-12-21", "Types", "Starting examples: back injury, needle stick, OPIM in the mouth, bed bugs. Admins can add more types."],
+  ["2026-12-21", "Who can read", "The member and admins by default. A company officer or anyone attached to that exposure report can read that report. A health/safety officer can read when an admin grants that permission."],
 ];
 
 const stillOpen = [
-  ["Exposure types (before Shared 6.1)", "Which types? Use the suggested list?"],
-  ["Who can read (before Shared 6.1)", "Member, officer, health or safety officer, admin?"],
   ["Follow-up (before 2.2)", "Track medical follow-up (for example post-exposure testing) or only the record?"],
 ];
 
 const dependsOn = [
   ["Shared foundations Stage 6", "The exposure record"],
-  ["Shared foundations Stage 4", "Health and wellness package switch"],
+  ["Shared foundations Stage 4", "Health and wellness menu switch"],
   ["Personnel and scheduling 1.1", "Person page with an Exposures tab"],
   ["Logistics plan 5.1", "PPE exposure events feed the same record"],
 ];
@@ -163,11 +163,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · Created from the FirstDue meeting notes · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 types and privacy</Text>
+        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · Types and privacy recorded · Branch feature/demo-modules (planning) · Planning only · Next waits on Shared foundations 6.1</Text>
         <H1>Fire Ultimate — Exposures and health and wellness plan</H1>
       </Stack>
-      <Callout tone="info" title="Next: Stage 0.2">
-        Pick the exposure types and who may read them. Then Shared foundations 6.1 can be designed.
+      <Callout tone="info" title="Next: Shared foundations 6.1">
+        Types and the read rule are recorded. Shared foundations 6.1 designs the exposure record. Follow-up tracking is still open before Stage 2.2.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
@@ -198,7 +198,7 @@ export default function Plan() {
         <Table
           headers={["Rule", "What it means"]}
           rows={[
-            ["Personal health data", "Read only by the member and roles chosen in 0.2. Access is logged."],
+            ["Personal health data", "Read by the member, admins, people attached to that exposure report, and a health/safety officer the admin grants. Access is logged."],
             ["Tenant isolation", "Exposures belong to one department."],
             ["Reports untouched", "NERIS and NEMSIS exports do not change."],
             ["Schema", "The exposure table waits for approval (Shared foundations 6.1). Neon backup branch first."],

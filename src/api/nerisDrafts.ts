@@ -8,7 +8,7 @@ export interface NerisDraftPayload {
   reportStatus?: string;
   lastSavedAt?: string;
   additionalAidEntries?: Array<{ aidDirection?: string; aidType?: string; aidDepartment?: string }>;
-  additionalNonFdAidEntries?: Array<{ aidType?: string }>;
+  additionalNonFdAidEntries?: Array<{ aidDirection?: string; aidType?: string }>;
 }
 
 export interface NerisDraftRecord {

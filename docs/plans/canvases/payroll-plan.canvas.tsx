@@ -92,12 +92,12 @@ const stages: StageDef[] = [
       { n: "1.5", title: "Command month calendar of people and times", status: "New",
         problem: "Command cannot see a month of individuals with their hours in one view.",
         why: "Decided 2026-12-16 evening as the main extra view.",
-        fix: "A read-only month calendar listing each person and their scheduled and clocked times per day, filterable by person and group. Uses schedule rows plus approved time cards (after Stage 2).",
+        fix: "A read-only month calendar listing each person and their scheduled and clocked times per day, filterable by person and group. Uses schedule rows plus approved time cards (after Stage 2). If this plan is the first to need a command staffing board, build Shared foundations 11.1 then and point this step's command view at that screen. Do not build a second Shift Board here.",
         who: "Agent; operator click-check.",
         done: "A command user opens the month and sees each person's times per day.",
         files: "new src/pages/payroll/CommandCalendar.tsx, schedule and time card APIs.",
         checks: `${VERIFY}. Operator click-check on cifpdil staging.`,
-        gate: "Depends on 1.4; clocked times depend on Stage 2." },
+        gate: "Depends on 1.4; clocked times depend on Stage 2. Command staffing board is Shared foundations 11.1." },
     ],
   },
   {
@@ -135,7 +135,7 @@ const stages: StageDef[] = [
   },
   {
     id: "3", name: "Stage 3 — Call pay, extra personnel, schedule time",
-    summary: "Call hours from reports, additional NERIS personnel, education and on-call entries, meeting and training rosters, and open-seat reminders.",
+    summary: "Call hours from reports, additional NERIS personnel, education and on-call entries, meeting and training rosters, and open-seat sign-up reminders. OT hiring callouts stay on the Personnel and scheduling plan.",
     steps: [
       { n: "3.1", title: "Call pay and additional NERIS personnel", status: "New",
         problem: "People who respond off a unit have no payroll path.",
@@ -148,8 +148,8 @@ const stages: StageDef[] = [
         gate: "NERIS export shape unchanged unless approved. Depends on phone plan 3.3 for stamps." },
       { n: "3.2", title: "Education, on-call, meetings, trainings, open seats", status: "New",
         problem: "Education, on-call, meetings, and trainings have no roster or pay path. Open seats send no reminder.",
-        why: "Payroll needs those hours, and command needs a nudge when a seat stays open.",
-        fix: "Education and on-call are payroll entries first and can also show in the schedule Info section (src/App.tsx around L939). Meetings and trainings get a roster an admin marks (members later, with approval). Open-seat reminders start 7 days out (admin can change), repeat daily until filled, and go to the audience the admin picks (Scheduling Group, all members, or members not scheduled) by text and bell, respecting each user's notification settings.",
+        why: "Payroll needs those hours, and members need a nudge to open the calendar and sign up for an open seat. That is separate from an OT callout when minimum manning is not met.",
+        fix: "Education and on-call are payroll entries first and can also show in the schedule Info section (src/App.tsx around L939). Meetings and trainings get a roster an admin marks (members later, with approval). Open-seat sign-up reminders start 7 days out (admin can change), repeat daily until filled, and go to the audience the admin picks (Scheduling Group, all members, or members not scheduled) by text and bell, respecting each user's notification settings. They do not hire overtime and do not replace Personnel 4.1.",
         who: "Agent; operator click-check.",
         done: "An education entry pays and shows in Info, a training keeps a roster, and an open seat sends the daily reminder.",
         files: "src/pages/groups/GroupsPage.tsx (Scheduling Groups), server/notifications/smsProvider.mjs, src/pages/notifications/NotificationBell.tsx, a daily job.",
@@ -183,6 +183,8 @@ const decided = [
   ["2026-12-17 afternoon", "Pay on personnel", "Add an hourly rate for now, unless the department pays everyone the same (Crescent). Larger pay dashboard later."],
   ["2026-12-17 afternoon", "ESO time clock", "Separate sign-in page with IN, OUT, CLEAR, and a Note. Worksheet shows vehicle, shift, Emp ID, name, qualification, times, duration. Detail By Employee shows earning codes (ONW, OCPM, R) and cost centers."],
   ["2026-12-20", "FirstDue notes", "The FirstDue meeting added a Personnel and scheduling plan (Shift Board, call shifts, Job Board, time off, vacation bidding, part-time hour limits) and a Personnel Management hub (Shared foundations Stage 5). Payroll keeps pay setup, time clock, time cards, and export. See Still open for the overlaps. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md."],
+  ["2026-12-21", "Shift Board", "Command staffing board lives on Shared foundations Stage 11. Payroll 1.5 keeps the pay-oriented month of people and times, and points at Stage 11 if a Shift Board is needed."],
+  ["2026-12-21", "Reminders vs OT callout", "3.2 reminders ask people to open the calendar and sign up. OT callouts (Personnel 4.1) hire overtime when minimum manning is not met. They stay separate."],
 ];
 
 const stillOpen = [
@@ -194,8 +196,6 @@ const stillOpen = [
   ["CSV columns (before 2.3)", "Suggested: Emp ID, name, date, pay code, hours, rate, estimated pay, cost center. Add or remove?"],
   ["Earning codes", "Should Fire Ultimate pay codes map 1:1 to ESO-style codes such as R, ONW, and OCPM?"],
   ["Personnel pay dashboard", "Larger profile later: certifications list layout and qualifications. Hourly rate only for now?"],
-  ["Command calendar vs Shift Board (before 1.5)", "1.5 here, backlog plan 0.1 (command-style month calendar), and the FirstDue Shift Board (Personnel and scheduling 3.1) look like one screen. Build one screen in one plan?"],
-  ["Open-seat reminders vs call shifts (before 3.2)", "3.2 open-seat reminders and the FirstDue call shifts feature (Personnel and scheduling 4.1) both notify people about open seats. Fold 3.2 reminders into call shifts?"],
   ["Comp time (before 1.1)", "The FirstDue Job Board can show comp time for the prevention bureau. Does a comp time balance belong in payroll pay codes?"],
   ["Rate location (before 1.2)", "Hourly rate goes on the new Personnel Management hub (Shared foundations Stage 5). Same column, new screen. OK?"],
 ];
@@ -238,7 +238,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · FirstDue overlaps added to Still open · Branch features/worktree-3 · Planning only · Next is Stage 0.3 pay rules</Text>
+        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · FirstDue overlaps recorded · Branch features/worktree-3 · Planning only · Next is Stage 0.3 pay rules</Text>
         <H1>Fire Ultimate — Payroll plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.3">
