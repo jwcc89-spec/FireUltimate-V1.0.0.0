@@ -366,6 +366,12 @@ export function VitalsEditor({
   const cpss = cincinnatiResult(root);
   const race = raceScore(root);
   const reperfusion = asText(root["custom.strokeReperfusion"]);
+  // Pain Scale Type starts as Numeric unless the crew picks Faces or FLACC.
+  useEffect(() => {
+    if (disabled || asText(row["eVitals.28"])) return;
+    ctx.patch({ "eVitals.28": PAIN_NUMERIC });
+  }, [disabled, row, ctx]);
+
   useEffect(() => {
     if (disabled || (strokeType !== CPSS && strokeType !== RACE)) return;
     const result = strokeType === CPSS ? (cpss === "Positive" ? "3329005" : cpss === "Negative" ? "3329001" : "") : race === null ? "" : race >= 5 ? "3329005" : "3329001";
@@ -661,12 +667,13 @@ export function VitalsEditor({
               <button
                 key={value}
                 type="button"
-                className={`neris-single-choice-button${asText(row["eVitals.28"]) === value ? " selected" : ""}`}
+                className={`neris-single-choice-button${(asText(row["eVitals.28"]) || PAIN_NUMERIC) === value ? " selected" : ""}`}
                 disabled={disabled}
                 onClick={() => {
                   const clearFlacc = Object.fromEntries(FLACC_ITEMS.map((item) => [item.key, ""]));
+                  const currentType = asText(row["eVitals.28"]) || PAIN_NUMERIC;
                   ctx.patch({
-                    "eVitals.28": asText(row["eVitals.28"]) === value ? "" : value,
+                    "eVitals.28": currentType === value ? "" : value,
                     "eVitals.27": "",
                     ...clearFlacc,
                   });
@@ -727,7 +734,12 @@ export function VitalsEditor({
                     style={{ height: `${24 + score * 9}px`, background: `hsl(${120 - score * 12}, 65%, 46%)` }}
                     disabled={disabled}
                     aria-label={`Pain ${score}`}
-                    onClick={() => ctx.patch({ "eVitals.27": pain === String(score) ? "" : String(score) })}
+                    onClick={() =>
+                      ctx.patch({
+                        "eVitals.27": pain === String(score) ? "" : String(score),
+                        ...(!asText(row["eVitals.28"]) ? { "eVitals.28": PAIN_NUMERIC } : {}),
+                      })
+                    }
                   >
                     {score}
                   </button>

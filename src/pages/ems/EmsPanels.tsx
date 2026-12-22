@@ -143,7 +143,7 @@ export function VitalsPanel({ context }: { context: EmsFieldContext }) {
   const [openId, setOpenId] = useState("");
   const rows = rowsOf(context.payload, VITALS_GROUP).sort(byTime("eVitals.01"));
   const open = rows.find((row) => row.id === openId);
-  const add = () => setOpenId(addRow(context, VITALS_GROUP, { "eVitals.01": nowStamp(), "eVitals.02": "9923001" }));
+  const add = () => setOpenId(addRow(context, VITALS_GROUP, { "eVitals.01": nowStamp(), "eVitals.02": "9923001", "eVitals.28": "3328003" }));
 
   return (
     <div className="ems-panel">

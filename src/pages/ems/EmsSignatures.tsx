@@ -8,6 +8,7 @@ import {
   clockOf,
   isSignatureComplete as isComplete,
   missingSignatures,
+  signatureNameSeed,
   signaturePresetOf as presetOf,
 } from "../../ems/emsClinical";
 import { EmsField, type EmsFieldContext } from "./EmsFields";
@@ -165,16 +166,15 @@ export function SignaturesPanel({ context }: { context: EmsFieldContext }) {
                   reveal(mine[0].id);
                   return;
                 }
+                const names = signatureNameSeed(context.payload, preset.label);
                 const seed: Omit<EmsRow, "id"> = {
                   "eOther.12": preset.type,
                   "eOther.13": preset.reasons,
                   "eOther.15": "4515031",
                   [PRESET_KEY]: preset.label,
+                  ...(names.first ? { "eOther.21": names.first } : {}),
+                  ...(names.last ? { "eOther.20": names.last } : {}),
                 };
-                if (preset.label === "Patient" || preset.label === "Refusal (Patient)") {
-                  seed["eOther.21"] = asText(context.payload["ePatient.03"]);
-                  seed["eOther.20"] = asText(context.payload["ePatient.02"]);
-                }
                 addRow(context, SIGNATURE_GROUP, seed);
               }}
             >

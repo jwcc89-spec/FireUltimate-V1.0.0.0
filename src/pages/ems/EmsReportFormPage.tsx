@@ -369,7 +369,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const canSave = canEdit || canEditAdminFields;
   const adminOnly = useMemo(() => new Set(settings?.adminOnlyFields ?? DEFAULT_ADMIN_ONLY_FIELDS), [settings]);
   const adminHidden = useMemo(() => (canSeeAdminFields ? new Set<string>() : adminOnly), [adminOnly, canSeeAdminFields]);
-  const progressSkip = useMemo(() => new Set([...adminHidden, ...LOCK_FILLED_KEYS]), [adminHidden]);
+  const progressSkip = useMemo(() => new Set([...adminOnly, ...LOCK_FILLED_KEYS]), [adminOnly]);
 
   const patch = useCallback(
     (changes: EmsPayload) => {
@@ -480,19 +480,8 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
       }),
     [payload, settings, adminOnly, sections, layout],
   );
-  const missing = useMemo(
-    () =>
-      canSeeAdminFields
-        ? missingRequired(payload, {
-            requiredVitals: settings?.requiredVitals,
-            requiredVitalsWhen: settings?.requiredVitalsWhen,
-            skip: new Set(LOCK_FILLED_KEYS),
-            sections,
-            isAgencyRequired: layout.isAgencyRequired,
-          })
-        : lockMissing,
-    [payload, settings, canSeeAdminFields, lockMissing, sections, layout],
-  );
+  // Review, tab counts and Lock all ignore admin-only billing fields. Billing fills those after Lock.
+  const missing = lockMissing;
   const warnings = useMemo(() => timeWarnings(payload), [payload]);
 
   // Fields with a starting value (Complaint Type = Chief, Age Units = Years) are saved once so they count as answered.
@@ -1146,7 +1135,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                           adminOnly.has(field.key) ? (
                             <EmsField
                               key={field.key}
-                              field={{ ...field, hint: [field.hint, "Admin only: crews do not see this field."].filter(Boolean).join(" ") }}
+                              field={{ ...field, hint: [field.hint, "Admin only: crews do not see this field. It does not block Lock; billing can fill it later."].filter(Boolean).join(" ") }}
                               context={adminContext}
                               notApplicable={!fieldApplies(group, field, payload)}
                               agencyRequired={layout.isAgencyRequired(field.key, payload)}

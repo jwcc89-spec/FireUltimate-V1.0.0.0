@@ -7,6 +7,8 @@ import {
   missingRequired,
   missingSignatures,
   missingVitalFields,
+  signatureNameSeed,
+  splitCrewName,
   requiredVitalFields,
   timelineOf,
   timeWarnings,
@@ -43,6 +45,31 @@ test("signatures: patient contact and transport add the patient and receiving st
     "eOther.SignatureGroup": [signed("Primary Provider"), signed("Secondary Provider")],
   };
   assert.deepEqual(missingSignatures(payload), ["Patient, Patient Representative or Refusal signature", "Receiving Facility Staff signature"]);
+});
+
+test("signature names: primary caregiver and pilot fill from crew roles", () => {
+  assert.deepEqual(splitCrewName("Jane Q Public"), { first: "Jane", last: "Q Public" });
+  const payload: EmsPayload = {
+    "ePatient.02": "Patient",
+    "ePatient.03": "Pat",
+    "eCrew.CrewGroup": [
+      { id: "c1", "eCrew.01": "Alex Pilot", "eCrew.03": ["2403001"] },
+      { id: "c2", "eCrew.01": "Blair Caregiver", "eCrew.03": ["2403011", "2403013"] },
+    ],
+  };
+  assert.deepEqual(signatureNameSeed(payload, "Primary Provider"), { first: "Blair", last: "Caregiver" });
+  assert.deepEqual(signatureNameSeed(payload, "Secondary Provider"), { first: "Alex", last: "Pilot" });
+  assert.deepEqual(signatureNameSeed(payload, "Patient"), { first: "Pat", last: "Patient" });
+});
+
+test("admin-only billing fields do not count as missing when skipped for Lock", () => {
+  const payload: EmsPayload = {};
+  const listed = missingRequired(payload).map((item) => item.label);
+  assert.ok(listed.includes("Primary Method of Payment"));
+  assert.ok(listed.includes("CMS Service Level"));
+  const skipped = missingRequired(payload, { skip: new Set(["ePayment.01", "ePayment.50"]) }).map((item) => item.label);
+  assert.equal(skipped.includes("Primary Method of Payment"), false);
+  assert.equal(skipped.includes("CMS Service Level"), false);
 });
 
 test("signatures: a row with no status does not count", () => {

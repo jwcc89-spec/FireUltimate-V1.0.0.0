@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-22 early (America/Chicago). Built 13.10–13.12. Staging merge resolved. Next: 14.1 after go.
+Updated: 2026-12-22 (America/Chicago). 13.10–13.12 click-check fixes: signature names, Numeric pain default, Lock ignores billing fields. Next: 14.1 after go.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance`. Cloud agents use the repo already open; confirm with `pwd`. Do not `cd` to a Mac path. Staging `staging/staging-checks` (operator tests: `https://cifpdil.staging.fireultimate.app` or ciems).
@@ -14,7 +14,7 @@ Updated: 2026-12-22 early (America/Chicago). Built 13.10–13.12. Staging merge 
 - Operator chose: keep staging’s NERIS card (`NerisCustomFieldsCard.tsx`), then rename leftover NERIS labels “EMS charts” / “Also on EMS” to ePCR. README kept staging’s backlog row and NEMSIS 13.10–13.12 row. Next: 14.1 after go. Click-check 13.10–13.12 on staging.
 
 ## Plan and Next
-- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** 14.1 — EMS|MC research (after operator go). Waiting staging click-check for 13.10–13.12.
+- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** 14.1 — EMS|MC research (after operator go). Waiting staging click-check for 13.10–13.12, including the 2026-12-22 lock/signature/pain fixes.
 - Built this session: 13.10 Clinical after Documentation (Approved / Approved - Do Not Bill; locked Documentation + Clinical names; Clinical-only Type polish), 13.11 ePCR labels, 13.12 resident ZIP list → ePayment.08. No schema/migration/auth.
 - Later: 14b.1 Physio cloud research. Stages 15–16 planning only.
 - Staging migration already applied: `20261214180000_add_custom_fields_and_ems_qm`. Production still needs Neon backup + migrate deploy before Batch C/D go live.
@@ -30,6 +30,7 @@ Updated: 2026-12-22 early (America/Chicago). Built 13.10–13.12. Staging merge 
 ## Open decisions / do-not-re-do
 - Do not re-do Batch A/B/C/D, the 2026-12-17 QM polish, 13.9, or 13.10–13.12 unless a new click-test bug.
 - Staging NERIS Edit Fields rewrite stays. Do not restore the old NERIS department-fields card Edit/Add/Remove UI.
+- Lock must not require ePayment.01 / ePayment.50 (admin-only billing). Primary Provider signature name = Primary Patient Caregiver; Secondary = Driver/Pilot. Pain Scale Type defaults to Numeric.
 - 13.9 decided: path A. Key `ems.qm.clinical`; User without `ems.qm` is locked to QM routes. Review type must stay named Clinical. No new role.
 - 13.10 decided: finished Documentation = Approved and Approved - Do Not Bill; Documentation and Clinical names locked.
 - 13.12 decided: multi-ZIP list allowed; reuse `ePayment.08`; patient home ZIP only.

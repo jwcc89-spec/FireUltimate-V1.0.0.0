@@ -401,6 +401,34 @@ export function missingVitalFields(row: EmsRow, category: VitalCategory, root: E
     .map((field) => field.label);
 }
 
+/** NEMSIS crew roles used to fill provider signature names. */
+const PRIMARY_CAREGIVER_ROLES = ["2403011", "2403013"];
+const PILOT_ROLES = ["2403001", "2403003"];
+
+/** Split a crew display name into signature first / last name. */
+export function splitCrewName(fullName: string): { first: string; last: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { first: "", last: "" };
+  if (parts.length === 1) return { first: parts[0], last: "" };
+  return { first: parts[0], last: parts.slice(1).join(" ") };
+}
+
+function crewWithRole(payload: EmsPayload, roles: string[]): string {
+  const crew = rowsOf(payload, CREW_GROUP);
+  const match = crew.find((row) => asList(row["eCrew.03"]).some((role) => roles.includes(role)));
+  return match ? asText(match["eCrew.01"]).trim() : "";
+}
+
+/** First and last name to seed when a signature button is clicked. */
+export function signatureNameSeed(payload: EmsPayload, preset: string): { first: string; last: string } {
+  if (preset === "Patient" || preset === "Refusal (Patient)") {
+    return { first: asText(payload["ePatient.03"]).trim(), last: asText(payload["ePatient.02"]).trim() };
+  }
+  if (preset === "Primary Provider") return splitCrewName(crewWithRole(payload, PRIMARY_CAREGIVER_ROLES));
+  if (preset === "Secondary Provider") return splitCrewName(crewWithRole(payload, PILOT_ROLES));
+  return { first: "", last: "" };
+}
+
 /** Signature buttons on the Signatures tab. `custom.signaturePreset` on each row names which one it is. */
 export const SIGNATURE_PRESETS: { label: string; type: string; reasons: string[] }[] = [
   { label: "Primary Provider", type: "4512003", reasons: ["4513007"] },
