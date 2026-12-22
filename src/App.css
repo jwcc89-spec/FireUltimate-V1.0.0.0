@@ -3601,6 +3601,37 @@ tbody tr:last-of-type td {
   gap: 0.42rem;
 }
 
+.neris-additional-aid-entry-head,
+.neris-pending-aid-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.neris-additional-aid-entry-head {
+  justify-content: space-between;
+}
+
+.neris-additional-aid-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: #b91c1c;
+  padding: 0.2rem;
+  cursor: pointer;
+}
+
+.neris-additional-aid-delete-button:hover:not(:disabled) {
+  color: #7f1d1d;
+}
+
+.neris-additional-aid-delete-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .neris-link-button {
   border: 0;
   background: none;

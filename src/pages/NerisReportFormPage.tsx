@@ -5346,6 +5346,33 @@ function NerisReportFormPage({
     setValidationModal(null);
   };
 
+  const cancelPendingAdditionalAid = () => {
+    setPendingAdditionalAid(null);
+    setValidationModal(null);
+  };
+
+  const removeAdditionalAidEntry = (index: number) => {
+    setAdditionalAidEntries((previous) => previous.filter((_, entryIndex) => entryIndex !== index));
+    setSaveMessage("");
+    setErrorMessage("");
+    setValidationModal(null);
+    if (reportStatus !== "Draft") {
+      setReportStatus("Draft");
+    }
+  };
+
+  const removeAdditionalNonFdAidEntry = (index: number) => {
+    setAdditionalNonFdAidEntries((previous) =>
+      previous.filter((_, entryIndex) => entryIndex !== index),
+    );
+    setSaveMessage("");
+    setErrorMessage("");
+    setValidationModal(null);
+    if (reportStatus !== "Draft") {
+      setReportStatus("Draft");
+    }
+  };
+
   const updateAdditionalNonFdAidEntry = (
     index: number,
     field: keyof NonFdAidEntry,
@@ -6101,6 +6128,18 @@ function NerisReportFormPage({
                     key={`additional-nonfd-aid-${entryIndex}`}
                     className="neris-additional-aid-entry"
                   >
+                    <div className="neris-additional-aid-entry-head">
+                      <label className="neris-aid-subfield-label">Additional Non FD Aid</label>
+                      <button
+                        type="button"
+                        className="neris-additional-aid-delete-button"
+                        aria-label={`Remove additional Non FD Aid ${entryIndex + 1}`}
+                        disabled={!canEdit}
+                        onClick={() => removeAdditionalNonFdAidEntry(entryIndex)}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </div>
                     <label className="neris-aid-subfield-label">Aid direction</label>
                     <div
                       className="neris-single-choice-row"
@@ -6155,14 +6194,29 @@ function NerisReportFormPage({
                     <label className="neris-aid-subfield-label">Aid Type</label>
                     <div className="neris-single-choice-row" role="group" aria-label="Additional aid type">
                       {getNerisValueOptions("aid_agency_type").map((option) => (
-                        <button
+                        <span
                           key={`pending-aid-type-${option.value}`}
-                          type="button"
-                          className="neris-single-choice-button"
-                          onClick={() => commitPendingAdditionalAidAs(option.value as "FIRE_DEPARTMENT" | "NON_FD_AID")}
+                          className="neris-pending-aid-choice"
                         >
-                          {option.label}
-                        </button>
+                          <button
+                            type="button"
+                            className="neris-single-choice-button"
+                            onClick={() => commitPendingAdditionalAidAs(option.value as "FIRE_DEPARTMENT" | "NON_FD_AID")}
+                          >
+                            {option.label}
+                          </button>
+                          {option.value === "NON_FD_AID" ? (
+                            <button
+                              type="button"
+                              className="neris-additional-aid-delete-button"
+                              aria-label="Cancel additional aid"
+                              disabled={!canEdit}
+                              onClick={cancelPendingAdditionalAid}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                            </button>
+                          ) : null}
+                        </span>
                       ))}
                     </div>
                   </div>
@@ -6244,6 +6298,18 @@ function NerisReportFormPage({
                 <>
                   {additionalAidEntries.map((entry, entryIndex) => (
                     <div key={`additional-aid-${entryIndex}`} className="neris-additional-aid-entry">
+                      <div className="neris-additional-aid-entry-head">
+                        <label className="neris-aid-subfield-label">Additional aid</label>
+                        <button
+                          type="button"
+                          className="neris-additional-aid-delete-button"
+                          aria-label={`Remove additional aid ${entryIndex + 1}`}
+                          disabled={!canEdit}
+                          onClick={() => removeAdditionalAidEntry(entryIndex)}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
                       <label className="neris-aid-subfield-label">Aid direction</label>
                       <div
                         className="neris-single-choice-row"
@@ -6316,14 +6382,29 @@ function NerisReportFormPage({
                       <label className="neris-aid-subfield-label">Aid Type</label>
                       <div className="neris-single-choice-row" role="group" aria-label="Additional aid type">
                         {getNerisValueOptions("aid_agency_type").map((option) => (
-                          <button
+                          <span
                             key={`pending-aid-type-fd-${option.value}`}
-                            type="button"
-                            className="neris-single-choice-button"
-                            onClick={() => commitPendingAdditionalAidAs(option.value as "FIRE_DEPARTMENT" | "NON_FD_AID")}
+                            className="neris-pending-aid-choice"
                           >
-                            {option.label}
-                          </button>
+                            <button
+                              type="button"
+                              className="neris-single-choice-button"
+                              onClick={() => commitPendingAdditionalAidAs(option.value as "FIRE_DEPARTMENT" | "NON_FD_AID")}
+                            >
+                              {option.label}
+                            </button>
+                            {option.value === "NON_FD_AID" ? (
+                              <button
+                                type="button"
+                                className="neris-additional-aid-delete-button"
+                                aria-label="Cancel additional aid"
+                                disabled={!canEdit}
+                                onClick={cancelPendingAdditionalAid}
+                              >
+                                <Trash2 size={14} aria-hidden="true" />
+                              </button>
+                            ) : null}
+                          </span>
                         ))}
                       </div>
                     </div>
