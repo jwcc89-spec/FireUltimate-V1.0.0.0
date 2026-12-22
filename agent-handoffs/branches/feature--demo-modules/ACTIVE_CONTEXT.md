@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-22 (America/Chicago) — FirstDue 1.1 recorded. Tip: `214aa3c` plus this plan commit. Detail: `sessions/2026-12-22-firstdue-1.1-recorded.md`.
+Updated: 2026-12-22 (America/Chicago) — Amazon S3 chosen for Shared foundations Stage 1. Tip: see latest commit on this branch. Detail: `sessions/2026-12-22-amazon-s3-recorded.md`.
 
 ---
 
@@ -11,10 +11,11 @@ Updated: 2026-12-22 (America/Chicago) — FirstDue 1.1 recorded. Tip: `214aa3c` 
 - Stage 12 migration `20261216180000_add_maintenance_assigned_user_id` is applied on staging Neon. **Production Neon not applied** — needs written OK before any main merge.
 
 ## Staging / production tip
-- Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: Resend/Twilio vars present; `MESSAGING_MODE=log`. Staging branch tip includes `214aa3c` (NERIS Aid Given/Received and EMS-style Edit Fields).
+- Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: Resend/Twilio vars present; `MESSAGING_MODE=log`. Staging branch tip includes Logistics 1.1 and NEMSIS lock/meds fixes from `418d112`.
 
 ## Active plan
-- FirstDue intake: `docs/plans/canvases/firstdue-intake-plan.canvas.tsx`. Weblink: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/4695b09a-79d0-41bf-83e1-b7fea8a114fd`. **Next: 1.2 approve order and worktree lanes.** Wait for go. 1.3 screenshots still open. Routes work only; build steps live on owning plans.
+- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx`. Weblink: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/a312ce1c-798b-43e1-8220-9ced9d20c1c8`. **Next: mutual-aid responder question, then Stage 5.1 person-field table** (no code). Stage 1 waits until the operator creates a private Amazon S3 bucket. Auth code for the Superadmin role change waits for written OK.
+- FirstDue intake: `docs/plans/canvases/firstdue-intake-plan.canvas.tsx`. **1.2 order and lanes still open** unless the operator confirms recording. 1.3 screenshots still open.
 - Other plans: Cursor weblinks in `docs/plans/canvases/README.md`. After a plan change, republish the same weblink and update the repo copy. Merge staging before plan edits.
 
 ## Hard rules
@@ -22,13 +23,14 @@ Updated: 2026-12-22 (America/Chicago) — FirstDue 1.1 recorded. Tip: `214aa3c` 
 - 24h time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
 - No Prisma schema / migration / auth without explicit OK.
 - Stay on operator-named branch. Staging click tests on `*.staging.fireultimate.app`. Staging stays `MESSAGING_MODE=log` unless deliberately testing live.
+- Amazon S3 keys stay in Render env. Bucket stays private. AWS BAA before any real patient file.
 
 ## Do not re-do
 - Groups plan Stages 0–12 and G: Done. Custom roles (old Stages 13–14): dropped for now (2026-12-17).
-- FirstDue notes Part 1+2 recorded and mapped (2026-12-20). FirstDue 1.1 answers recorded (2026-12-21/22): SuperAdmin menu switches, seat qualifications, exposure privacy, voice/SFTP OK, AI later, Shift Board on Shared 11, reminders vs OT callout separate. Do not start 1.2 or NEMSIS 13.10 without go.
+- FirstDue 1.1 answers recorded. Amazon S3, Superadmin reserved for Fire Ultimate HQ, and Admin access tools recorded 2026-12-22. Do not start NEMSIS 13.10 without go.
 
 ## Open decisions / Later
-- FirstDue 1.2 waves/lanes still need operator answers. 1.3 screenshots still open.
-- Shared foundations 0.2 still open: storage provider, HQ tenant, mutual-aid responders.
-- Production migration `20261216180000_add_maintenance_assigned_user_id`: needs written OK. Tracked on backlog plan.
-- Backlog parked: custom User Types as roles; `settings.<module>` keys; Twilio webhooks; SSE; attachments; push; digests; group membership audit; mixed conversations.
+- Mutual-aid responders: how a partner's units appear in the phone app.
+- Operator creates the S3 bucket when Stage 1 starts. Written auth OK before Superadmin role code.
+- FirstDue 1.2 waves/lanes and 1.3 screenshots.
+- Production migration `20261216180000_add_maintenance_assigned_user_id`: needs written OK.

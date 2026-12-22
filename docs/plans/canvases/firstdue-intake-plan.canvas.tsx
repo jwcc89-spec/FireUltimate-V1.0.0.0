@@ -105,7 +105,7 @@ const everyNote = [
 const buildFirst = [
   ["Shared 4 SuperAdmin menu switches", "Every department's main menus and submenus, and every new module", "4.1 decided: per-menu checkboxes now, custom packages later. 4.2 needs schema, auth, and the SuperAdmin menu under Admin Functions"],
   ["Shared 5 Person record and qualifications", "Personnel and scheduling, OT callouts, payroll rate, Command 360 crews, exposures, score cards", "5.1 field table now (no code); 5.2 seat qualifications for every department (schema). Operator goal: finish Shared foundations first where possible"],
-  ["Shared 1 File storage", "Quick add photos, pre-plan floor plans, Command 360 building tab, Logistics photos, dispatch audio", "Storage account and schema"],
+  ["Shared 1 File storage", "Quick add photos, pre-plan floor plans, Command 360 building tab, Logistics photos, dispatch audio", "Amazon S3 decided December 22, 2026. Operator creates the private bucket. Schema approval. AWS BAA before any real patient file."],
   ["Shared 6 Exposure record", "EMS, NERIS, inspections, Command 360, PPE, Health and wellness", "Schema and privacy rule"],
   ["Shared 7 Field rules", "NEMSIS 15.2 and 15.6, NERIS conditional rules", "No schema expected"],
   ["Shared 8 Jobs and delivery", "Scheduled reports, OT callouts, sign-up reminders, retention", "Schema; voice and SFTP accounts"],
@@ -164,6 +164,7 @@ const decided = [
   ["2026-12-21", "AI vendor", "Later in the build, not needed up front. Keep the vendor comparison on Shared foundations 9.1 so the operator can review it when it is time."],
   ["2026-12-21", "Shared work first", "If several plans name the same piece, it lives on Shared foundations and is built once. Goal: finish Shared foundations first where possible, unless something else must be built first. If a feature plan reaches a shared screen, build that screen then and point the other plans at the finished step. Priority can change; starting plans are chosen in 1.2."],
   ["2026-12-21", "Reminders vs OT callout", "Open-seat reminders and the OT callout are two separate tools. The current name 'call shifts' will be changed later."],
+  ["2026-12-22", "File storage", "Amazon S3. Recorded on Shared foundations Stage 1. Operator creates the private bucket. AWS BAA before any real patient file."],
 ];
 
 const stillOpen = [
@@ -198,7 +199,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Step 1.1 answers recorded · Next is Step 1.2 order and lanes</Text>
+        <Text size="small" tone="tertiary">Updated December 22, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Amazon S3 recorded for Shared foundations Stage 1 · Next is Step 1.2 order and lanes</Text>
         <H1>Fire Ultimate — FirstDue meeting intake and priorities</H1>
       </Stack>
       <Callout tone="info" title="Next: Step 1.2">

@@ -33,12 +33,12 @@ const stages: StageDef[] = [
         who: "Agent.",
         done: "Plan exists. Dependent plans link to these stage numbers.",
         gate: "None. Planning only." },
-      { n: "0.2", title: "Answer the Still open questions", status: "Next",
-        problem: "Storage provider and mutual-aid responder rules are not chosen yet.",
-        why: "Stage 1 cannot start without a storage account. Stage 3 needs the IaR comparison.",
-        fix: "Operator answers the Still open table. Agent records answers on the Decisions tab. FirstDue foundation answers from December 21, 2026 are already recorded (menu switches, seat qualifications, exposure privacy, voice and SFTP, AI later).",
+      { n: "0.2", title: "Answer the Still open questions", status: "Updated",
+        problem: "Mutual-aid responder rules are not chosen yet. Storage is decided: Amazon S3 (December 22, 2026).",
+        why: "Stage 1 cannot start until the operator creates the S3 bucket. Stage 3 needs the IaR comparison.",
+        fix: "Operator answers the remaining Still open table. Agent records answers on the Decisions tab. December 22, 2026: Amazon S3 chosen; Superadmin reserved for Fire Ultimate HQ; department Admin gets Edit Access, person overrides, and Who has access now; staging schedule reset stays Superadmin.",
         who: "Operator.",
-        done: "Storage provider chosen and mutual-aid responder visibility rule written down.",
+        done: "Mutual-aid responder visibility rule written down. Storage provider is already Amazon S3.",
         gate: "None." },
       { n: "0.3", title: "Add the FirstDue meeting foundations (Stages 4 to 11)", status: "Updated",
         problem: "The FirstDue meeting notes (docs/meetings/2026-12-17-firstdue-demo-notes.md) added features that share the same building blocks: module packages, one person record with qualifications, exposures, field rules, background jobs, an AI service, and live screen updates.",
@@ -56,12 +56,12 @@ const stages: StageDef[] = [
       { n: "1.1", title: "Storage account, server upload and download helpers, retention delete", status: "New",
         problem: "There is no S3, R2, or blob storage. src/pages/prevention/preventionUtils.ts stores images as base64 in JSON until storage exists.",
         why: "Dispatch audio (30-second clips, 90-day keep) and Logistics photos cannot be built without a file store. Base64 in JSON bloats rows and cannot expire.",
-        fix: "1) Operator creates the storage bucket (Cloudflare R2 suggested; S3-compatible). 2) Keys go in Render env only (for example STORAGE_BUCKET, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY, STORAGE_ENDPOINT). Never in payloadJson or the browser. 3) Add a server helper module (for example server/storage/fileStore.mjs) with putObject, getSignedUrl (short expiry), deleteObject. 4) Every object key starts with the tenantId: <tenantId>/<module>/<id>. 5) Downloads go through a server route that checks the session tenant before returning a signed URL. 6) A daily job deletes objects past their module's retention (dispatch audio: 90 days). 7) A file metadata table (tenantId, module, key, size, contentType, createdAt, deleteAfter) needs schema approval.",
-        who: "Operator creates the bucket and env vars; operator approves the schema; agent builds.",
+        fix: "Decided December 22, 2026: Amazon S3. Chosen so file storage is set up once, including later patient files. The AWS BAA is accepted in AWS Artifact at no extra BAA fee; S3 is on the AWS HIPAA-eligible list. Sign the BAA before any real patient file is stored. Staging keeps made-up data until then. 1) Operator creates a private S3 bucket and an AWS account for Fire Ultimate HQ. 2) Keys go in Render env only (STORAGE_BUCKET, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY, STORAGE_REGION). Never in payloadJson or the browser. 3) Add a server helper module (for example server/storage/fileStore.mjs) with putObject, getSignedUrl (short expiry), deleteObject. 4) Every object key starts with the tenantId: <tenantId>/<module>/<id>. 5) Downloads go through a server route that checks the session tenant before returning a signed URL. The bucket stays private. 6) A daily job deletes objects past their module's retention (dispatch audio: 90 days). 7) A file metadata table (tenantId, module, key, size, contentType, createdAt, deleteAfter) needs schema approval.",
+        who: "Operator creates the S3 bucket, AWS BAA, and env vars; operator approves the schema; agent builds.",
         done: "A test upload from one tenant can be downloaded by that tenant only, a second tenant gets 403/404, and an object past deleteAfter is removed by the job.",
         files: "New server/storage/fileStore.mjs; route registration in server/modules/registerModuleRoutes.mjs; prisma/schema.prisma (after approval); render.yaml or Render dashboard env.",
         checks: `${VERIFY}. Add a node --test file for tenant prefix and signed URL tenant check. Staging: 1) Merge to staging/staging-checks. 2) Apply the approved migration after a Neon backup branch named backup-YYYY-MM-DD-file-storage. 3) Agent runs a targeted API check (upload, download as cifpdil, download attempt from another tenant host fails).`,
-        gate: "Operator account and env vars; schema approval for the metadata table." },
+        gate: "Operator creates the S3 bucket and env vars; schema approval for the metadata table. AWS BAA before any real patient file." },
     ],
   },
   {
@@ -71,12 +71,12 @@ const stages: StageDef[] = [
       { n: "2.1", title: "Superadmin-only page and server guard", status: "New",
         problem: "The superadmin role exists (src/roleHierarchy.ts), but there is no superadmin screen. Platform routes in server/neris-proxy.mjs (around L1780) need the PLATFORM_ADMIN_KEY header.",
         why: "Dispatch audio tone setup and department menu switches must live on a screen only Fire Ultimate HQ can open.",
-        fix: "1) Add a SuperAdmin menu under Admin Functions, visible only when the signed-in user is superadmin. Department admins do not see it and cannot open its pages. 2) Server guard: the session user must have role superadmin (operator confirms which tenant is HQ). 3) First panel: tenant list (read only). 4) Menu-switch list for each department (Stage 4.2). 5) Later panels are added by other plans (dispatch audio tones). 6) Every platform write is logged with actor and time. Do not expose PLATFORM_ADMIN_KEY to the browser.",
+        fix: "Decided December 22, 2026: Superadmin is reserved for Fire Ultimate HQ company staff. Each department gets a superadmin account, default username superadmin, used only by Fire Ultimate HQ. Department users are Admin and below. Department staff cannot see the Superadmin role, the SuperAdmin menu, or that account. More HQ usernames can be added later. Department Admin gets Edit Access, person overrides, and Who has access now on Admin Functions > Personnel Management > Access/Restrictions. The staging schedule reset stays Superadmin. 1) Add a SuperAdmin menu under Admin Functions, visible only when the signed-in user is superadmin. 2) Server guard: the session user must have role superadmin. 3) First panel: tenant list (read only). 4) Menu-switch list for each department (Stage 4.2). 5) Later panels are added by other plans (dispatch audio tones). 6) Every platform write is logged with actor and time. Do not expose PLATFORM_ADMIN_KEY to the browser. Auth code waits for written OK.",
         who: "Operator approves the auth change; agent builds.",
-        done: "A superadmin sees Admin Functions > SuperAdmin and the tenant list. A department admin does not see that menu, and opening the page or its API returns 403.",
-        files: "src/App.tsx (route), new src/pages/platform/PlatformPage.tsx, server/auth/permissions.mjs, server/auth/accessCatalog.mjs, src/roleHierarchy.ts (read only), server/neris-proxy.mjs (platform routes).",
-        checks: `${VERIFY}. Staging click steps: 1) Sign in as the HQ superadmin, open Admin Functions > SuperAdmin, see tenants. 2) Sign in on https://cifpdil.staging.fireultimate.app as a department admin; SuperAdmin is not in Admin Functions, and opening the page is access denied.`,
-        gate: "Auth approval. Still open: which tenant counts as HQ." },
+        done: "The HQ superadmin sees Admin Functions > SuperAdmin and the tenant list. A department admin does not see that menu, and opening the page or its API returns 403. A department admin can use Edit Access, person overrides, and Who has access now.",
+        files: "src/App.tsx (route), new src/pages/platform/PlatformPage.tsx, server/auth/permissions.mjs, server/auth/accessCatalog.mjs, src/roleHierarchy.ts (read only), server/neris-proxy.mjs (platform routes), Access/Restrictions person-override and who-has-access checks.",
+        checks: `${VERIFY}. Staging click steps: 1) Sign in as the HQ superadmin, open Admin Functions > SuperAdmin, see tenants. 2) Sign in on https://cifpdil.staging.fireultimate.app as a department admin; SuperAdmin is not in Admin Functions, and opening the page is access denied. 3) As that department admin, open Access/Restrictions, set a person override, and open Who has access now.`,
+        gate: "Written auth approval before any role or access code changes." },
     ],
   },
   {
@@ -120,7 +120,7 @@ const stages: StageDef[] = [
     id: "5", name: "Stage 5 — One person record and qualifications",
     summary: "From the FirstDue notes (P2-9, P2-19): everything about one person in one place, and qualifications that the schedule, OT callouts, Command 360, and payroll can all read.",
     steps: [
-      { n: "5.1", title: "List every place a person is edited today and pick the master record", status: "New",
+      { n: "5.1", title: "List every place a person is edited today and pick the master record", status: "Next",
         problem: "Person data is split: Personnel Management (users, PersonnelDetails, access), Scheduler Settings > Personnel (schedulerPersonnel in DepartmentDetails.payloadJson, with qualifications), Profile, EMS Settings crew roster, and schedule assignments.",
         why: "The Personnel Management hub, qualification-based scheduling, OT callouts, exposures, score cards, and pay rates all need one answer to 'who is this person and what are they qualified for'.",
         fix: "Agent writes a field-by-field table (field, where stored, who edits, who reads) and proposes the master record for each field. No code. The existing screens can stay where they are (operator, P2-19); the hub links to them.",
@@ -261,12 +261,15 @@ const decided = [
   ["2026-12-21", "AI later", "AI vendor choice waits. Comparison table below is for review when that work starts."],
   ["2026-12-21", "Shift Board home", "One Shift Board on Stage 11. Build it when the first of Personnel 3.1, backlog 0.1/3.2, or payroll 1.5 needs it, then point the other plans here."],
   ["2026-12-21", "Reminders vs OT callout", "Open-seat sign-up reminders and the OT callout are separate. The OT callout name will change later."],
+  ["2026-12-22", "File storage", "Amazon S3. Set up once, including later patient files. AWS BAA is accepted in AWS Artifact at no extra BAA fee. Sign it before any real patient file is stored. Operator creates the private bucket and puts keys in Render env only."],
+  ["2026-12-22", "Superadmin role", "Superadmin is reserved for Fire Ultimate HQ company staff. Each department gets a superadmin account, default username superadmin, used only by Fire Ultimate HQ. Department users are Admin and below and cannot see the Superadmin role, menu, or account. More HQ usernames later if needed."],
+  ["2026-12-22", "Admin access tools", "Department Admin gets Edit Access, person overrides, and Who has access now on Admin Functions > Personnel Management > Access/Restrictions. The staging schedule reset stays Superadmin."],
+  ["2026-12-22", "Shared foundations order", "Do not walk Stage 0 through 11 in number order. Planning leftovers first (5.1, remaining mutual-aid question), then Stage 2 SuperAdmin, Stage 4 menu switches, Stage 5.2 seat qualifications, Stage 6 exposures, Stage 8.1 jobs, Stage 1 S3 storage, Stage 8.2 voice and SFTP, Stage 7 field rules, Stage 3 mutual aid, Stage 10 live updates, Stage 11 Shift Board when needed. Stage 9 AI stays later."],
 ];
 
 const stillOpen = [
-  ["Storage provider", "Cloudflare R2 (suggested, low egress cost) or AWS S3? Who creates the account?"],
-  ["HQ tenant", "Which tenant is Fire Ultimate HQ for the superadmin guard?"],
   ["Mutual-aid responders", "How should a partner's on-duty and responding units appear in the phone app? Check IaR's setup."],
+  ["S3 bucket", "Operator creates the Fire Ultimate HQ AWS account and a private S3 bucket before Stage 1 is built. Auth code for the Superadmin role change still needs written OK."],
 ];
 
 const aiVendors = [
@@ -334,11 +337,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · FirstDue 1.1 answers recorded · Stage 11 Shift Board added · Branch features/worktree-3 · Planning only · Next is Stage 0.2 questions</Text>
+        <Text size="small" tone="tertiary">Updated December 22, 2026 (Chicago) · Amazon S3 chosen · Superadmin reserved for Fire Ultimate HQ · Branch feature/demo-modules · Planning only · Next is the mutual-aid question, then Stage 5.1</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
-      <Callout tone="info" title="Next: Stage 0.2 remaining questions">
-        Pick the storage provider, name the HQ tenant, and check IaR for mutual-aid responders. FirstDue answers for menu switches, seat qualifications, exposure privacy, and voice/SFTP are recorded. AI vendor review is later. Operator goal: finish this plan first where possible. Build each stage when the first dependent plan reaches it, then point the other plans at the finished step.
+      <Callout tone="info" title="Next: mutual-aid question, then Stage 5.1">
+        Amazon S3 is the file store. Superadmin is reserved for Fire Ultimate HQ. Department Admin gets Edit Access, person overrides, and Who has access now. The remaining planning question is how mutual-aid responders appear in the phone app. Stage 5.1, the person-field table, needs no schema. Stage 1 waits until the operator creates the S3 bucket. Auth code waits for written OK. AI vendor review is later.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
@@ -375,7 +378,8 @@ export default function Plan() {
           headers={["Rule", "What it means"]}
           rows={[
             ["Tenant prefix", "Every stored file key starts with tenantId. Downloads check the session tenant first."],
-            ["Secrets", "Storage keys and PLATFORM_ADMIN_KEY stay in Render env. Never in payloadJson or the browser."],
+            ["Secrets", "Amazon S3 keys and PLATFORM_ADMIN_KEY stay in Render env. Never in payloadJson or the browser. The S3 bucket stays private."],
+            ["Patient files", "Sign the AWS BAA in AWS Artifact before any real patient file is stored in S3. Staging uses made-up data until then."],
             ["Cross-tenant reads", "Only through canShareWith or a public flag. Default is private."],
             ["Menu switches", "Only Fire Ultimate HQ sets them, from Admin Functions > SuperAdmin. Never stored where a department admin can edit."],
             ["Patient data to AI", "Nothing with patient data goes to an AI vendor without a signed BAA and zero retention."],
