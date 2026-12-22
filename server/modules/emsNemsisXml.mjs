@@ -26,6 +26,7 @@ import { illinoisCustomConfigurationLines, illinoisCustomResults, isIllinois, ve
 
 const STRUCTURE = JSON.parse(readFileSync(new URL("../nemsis/emsStructure.generated.json", import.meta.url), "utf8"));
 const GNIS = JSON.parse(readFileSync(new URL("../nemsis/gnis-cities.generated.json", import.meta.url), "utf8")).states;
+const PACKAGE = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 const SCHEMA_VERSION = STRUCTURE.version;
 export const STATE_FIPS = {
   AL: "01", AK: "02", AZ: "04", AR: "05", CA: "06", CO: "08", CT: "09", DE: "10", DC: "11", FL: "12",
@@ -47,7 +48,7 @@ const SYMPTOM_NOT_PRESENT = "8801031";
 const UNABLE_TO_COMPLETE = "8801023";
 const HOME_MEDS_UTO = "homeMeds";
 
-export const SOFTWARE = { creator: "FireUltimate", name: "FireUltimate EMS", version: "1.0" };
+export const SOFTWARE = { creator: "Fire Ultimate HQ", name: "Fire Ultimate", version: PACKAGE.version };
 
 export function escapeXml(value) {
   return String(value)

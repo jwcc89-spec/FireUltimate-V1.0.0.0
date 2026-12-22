@@ -30,6 +30,13 @@ test("the DEM-1 test case, entered on the Demographics screens, exports as a DEM
   assert.deepEqual(errors.map((issue) => `${issue.source} ${issue.element} ${issue.message}`), []);
 });
 
+test("the DEM file writes Fire Ultimate HQ, Fire Ultimate, and the package version", () => {
+  const { xml } = buildDemXml(demOneSettings());
+  assert.match(xml, /<dRecord\.01>Fire Ultimate HQ<\/dRecord\.01>/);
+  assert.match(xml, /<dRecord\.02>Fire Ultimate<\/dRecord\.02>/);
+  assert.match(xml, /<dRecord\.03>2\.1\.2<\/dRecord\.03>/);
+});
+
 test("the Agency tab values win, group UUIDs stay the same, and an unknown city is reported", () => {
   const settings = demOneSettings();
   settings.agencyName = "Renamed Agency";

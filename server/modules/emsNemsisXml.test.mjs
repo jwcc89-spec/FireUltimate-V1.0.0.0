@@ -337,6 +337,13 @@ test("home medications Unable to Obtain exports eHistory.12 Unable to Complete",
   assert.deepEqual(hit, []);
 });
 
+test("the EMS file writes Fire Ultimate HQ, Fire Ultimate, and the package version", () => {
+  const xml = buildNemsisXml({ id: "r1", tenantId: "t1", reportNumber: "26-0001" }, {}, {});
+  assert.match(xml, /<eRecord\.02>Fire Ultimate HQ<\/eRecord\.02>/);
+  assert.match(xml, /<eRecord\.03>Fire Ultimate<\/eRecord\.03>/);
+  assert.match(xml, /<eRecord\.04>2\.1\.2<\/eRecord\.04>/);
+});
+
 test("a lone medication pertinent negative is not written as nil on eMedications.03", () => {
   const xml = buildNemsisXml(
     { id: "med-pn", tenantId: "t1", reportNumber: "26-0007" },

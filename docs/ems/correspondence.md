@@ -2,6 +2,16 @@
 
 Newest first. Facts that change the plan are copied into the canvas (`docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`).
 
+## 2026-12-22 — NEMSIS TAC ticket NEMSD-7883
+
+**Received.** Bengie Alexandre said a Compliance Testing Application account is required before testing, a Vendor Service Account submits test data, and the Okta user account logs in to view results. He asked us to review the account details and submit the application so they can set up the VSA and Okta accounts. Amanda Pope said email replies to the support desk are disabled; reply on the ticket.
+
+**Sent by operator (help desk, NEMSD-7883):** follow-up posted on the ticket. Exact ticket text was not pasted into this log.
+
+**Waiting:** NEMSIS reply. Do not treat a Jira “join team nemsis.jira” prompt as ticket access; that queue URL is a staff page. Use the customer portal.
+
+**Product identity decided the same day:** Creator `Fire Ultimate HQ`, software name `Fire Ultimate`, version `2.1.2`.
+
 ## 2026-12-10 — Kelly Vrablic (IDPH EMS Data Manager)
 
 **Received.** Kelly wrote:

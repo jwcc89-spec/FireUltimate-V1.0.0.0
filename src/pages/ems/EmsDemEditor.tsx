@@ -447,7 +447,7 @@ const SOURCE_LABEL: Record<NemsisIssue["source"], string> = {
   national: "National rule",
   illinois: "Illinois rule",
   pretest: "Test rule",
-  app: "FireUltimate check",
+  app: "Fire Ultimate check",
 };
 
 const ELEMENT_NAMES: Record<string, string> = (() => {
