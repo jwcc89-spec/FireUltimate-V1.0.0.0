@@ -730,7 +730,7 @@ const stages: StageDef[] = [
         why: "Clinical review should follow a finished documentation review, without an extra click, and should not start on a chart whose documentation is still open.",
         fix: "When the Documentation review reaches a finished status (Approved or Approved - Do Not Bill, unless the operator names other finished statuses), create the Clinical review automatically if the chart does not already have one. Hide the + Add Clinical review action until Documentation is finished. The server refuses to create or open a new Clinical review before that. Charts that already have a Clinical review keep it. Billing stays manual. No schema change: this uses the existing review tables and statuses.",
         who: "Agent after operator OK; operator click-check",
-        done: "Built 2026-12-21: finishing Documentation (Approved / Approved - Do Not Bill) auto-creates Clinical; server and UI refuse Clinical before that; Documentation and Clinical names locked; Clinical-only Type shows locked Clinical Reviews. Waiting staging click-check.",
+        done: "Built 2026-12-21: finishing Documentation (Approved / Approved - Do Not Bill) auto-creates Clinical; server and UI refuse Clinical before that; Documentation and Clinical names locked; Clinical-only Type shows locked Clinical Reviews. Operator reported staging click-check passed 2026-12-22.",
       },
       {
         n: "13.11",
@@ -740,7 +740,7 @@ const stages: StageDef[] = [
         why: "Crews and reviewers already use that name.",
         fix: "Replace user-facing EMS labels for the chart and Reporting menu with ePCR, everywhere those labels appear (menu, chart, list, print, QM, settings, alerts, help text). Keep internal names: /api/ems routes, ems.* permission keys, database tables, and NEMSIS XML. NERIS wording stays NERIS. List the screens that change before editing, then change them in one pass.",
         who: "Agent after operator OK; operator click-check",
-        done: "Built 2026-12-21: user-facing EMS/EHR chart labels say ePCR; internal routes and ems.* keys unchanged. Waiting staging click-check.",
+        done: "Built 2026-12-21: user-facing EMS/EHR chart labels say ePCR; internal routes and ems.* keys unchanged. Operator reported staging click-check passed 2026-12-22.",
       },
       {
         n: "13.12",
@@ -750,7 +750,7 @@ const stages: StageDef[] = [
         why: "Billing uses residency when insurance does not cover the full bill. A 60901 patient should be marked resident when the admin has set 60901.",
         fix: "Do not add a second box. Keep ePayment.08. In agency settings the admin enters one or more resident ZIP codes. When the patient home ZIP matches, set ePayment.08 to Resident Within EMS Service Area; when it does not match and a ZIP list exists, set Not a Resident. An admin or billing user can still change the answer. Store the ZIP list in existing EMS settings JSON. No schema change unless a later question needs one. Matching uses the patient home ZIP, not the scene ZIP.",
         who: "Agent after operator OK; operator sets the first ZIPs and click-checks",
-        done: "Built 2026-12-21: agency settings resident ZIP list (one or more) auto-fills ePayment.08 from patient home ZIP; billing can still change it. Waiting staging click-check.",
+        done: "Built 2026-12-21: agency settings resident ZIP list (one or more) auto-fills ePayment.08 from patient home ZIP; billing can still change it. Operator reported staging click-check passed 2026-12-22.",
       },
     ],
   },
@@ -918,7 +918,7 @@ const decided = [
   ["Legal name (2026-12-10)", "Fire Ultimate HQ is the legal business name (a DBA). The parent company name must not appear on anything: not in software identity (dRecord.01 = 'Fire Ultimate HQ'), exports, screens, or docs."],
   ["FirstDue meeting (2026-12-20)", "EMS ideas from the FirstDue demo are Stages 15 (No Delay, Required Fields switch, default doses with ranges, CMS level, restock list, call-type workflow rules) and 16 (field edit rights per review type, score card). Source: docs/meetings/2026-12-17-firstdue-demo-notes.md. Order is set on the FirstDue intake canvas."],
   ["13.10–13.12 (2026-12-21)", "Finished Documentation statuses: Approved and Approved - Do Not Bill. Documentation and Clinical review type names are locked (no rename/remove). Clinical opens automatically when Documentation finishes; server and UI refuse new Clinical before that. Clinical-only reviewers see a locked Type label (Clinical Reviews). User-facing EMS/EHR product labels say ePCR; internal routes and keys unchanged. Resident ZIP list (one or more) in agency settings fills ePayment.08 from patient home ZIP. No schema/migration/auth change."],
-  ["Lock click-check (2026-12-22)", "History Medications is required when patient contact is made: list a medication with RxNorm, or None Reported. UTO exports Unable to Complete. Other Associated Symptoms no longer offers Symptom Not Present as a fake symptom code. Assessed-absent symptoms go on Symptoms Assessed, Not Present and export as eSituation.10 with PN plus the ICD-10 code."]
+  ["Lock click-check (2026-12-22)", "History Medications is required when patient contact is made: list a medication with RxNorm, or None Reported. UTO exports Unable to Complete. Other Associated Symptoms no longer offers Symptom Not Present as a fake symptom code. Assessed-absent symptoms go on Symptoms Assessed, Not Present and export as eSituation.10 with PN plus the ICD-10 code. Operator reported all staging click-checks passed 2026-12-22."]
 
 ];
 
@@ -993,7 +993,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 22, 2026 (America/Chicago) — Lock click-check: Current Medications required; eSituation.10 Symptom Not Present export fixed. Waiting staging click-check. Next: 14.1 EMS|MC research. Also planned: 14b.1 Physio cloud. Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 22, 2026 (America/Chicago) — 13.10–13.12 and lock click-checks passed. Next: 14.1 EMS|MC research (wait for go). Also planned: 14b.1 Physio cloud. Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
