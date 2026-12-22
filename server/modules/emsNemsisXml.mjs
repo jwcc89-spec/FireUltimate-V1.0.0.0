@@ -8,6 +8,10 @@
  * Rules (Stage 2):
  * - Required elements with no value are written as Not Recorded (xsi:nil + NV="7701003").
  * - A stored Not Value code (77xxxxx) or pertinent negative code (88xxxxx) is written as the NV / PN attribute.
+ * - eSituation.10, eMedications.03 and eProcedures.03 keep a value when they have a PN (national rules 6–8).
+ *   A lone "Symptom Not Present" on eSituation.10 becomes Not Applicable. Assessed-absent symptoms live in
+ *   custom.symptomsNotPresent and export as eSituation.10 with PN="8801031" plus the ICD-10 code.
+ * - History Medications marked Unable to Obtain export eHistory.12 as Unable to Complete (PN 8801023).
  * - Optional groups with no values are left out. App-only keys (custom.*) are never written.
  * - Local times (2026-11-28T14:05) get the department's UTC offset for that date.
  * - City names (eScene.17, ePatient.06, eDisposition.04) become GNIS codes using server/nemsis/gnis-cities.generated.json.
@@ -34,8 +38,14 @@ export const STATE_FIPS = {
 const LOCAL_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 const TIME_ZONE = "America/Chicago";
 const NOT_RECORDED = "7701003";
+const NOT_APPLICABLE = "7701001";
 const NV_CODE = /^77\d{5}$/;
 const PN_CODE = /^88\d{5}$/;
+/** These PNs sit beside a real code; writing xsi:nil fails national Schematron. */
+const PN_WITH_VALUE = new Set(["eSituation.10", "eMedications.03", "eProcedures.03"]);
+const SYMPTOM_NOT_PRESENT = "8801031";
+const UNABLE_TO_COMPLETE = "8801023";
+const HOME_MEDS_UTO = "homeMeds";
 
 export const SOFTWARE = { creator: "FireUltimate", name: "FireUltimate EMS", version: "1.0" };
 
@@ -153,6 +163,21 @@ function textOf(key, value) {
   return LOCAL_STAMP.test(text) ? withOffset(text) : text;
 }
 
+function listOf(value) {
+  if (Array.isArray(value)) return value.map((entry) => textOf("", entry)).filter(Boolean);
+  const text = textOf("", value);
+  return text ? [text] : [];
+}
+
+/** Unable to Obtain on History → Medications: Illinois still needs eHistory.12 as a value or PN. */
+function applyHomeMedsUto(payload) {
+  if (!listOf(payload?.["custom.unableToObtain"]).includes(HOME_MEDS_UTO)) return payload;
+  const rows = Array.isArray(payload["eHistory.CurrentMedsGroup"]) ? payload["eHistory.CurrentMedsGroup"] : [];
+  const filled = rows.some((row) => textOf("eHistory.12", row?.["eHistory.12"]));
+  if (filled) return payload;
+  return { ...payload, "eHistory.CurrentMedsGroup": [{ id: "uto", "eHistory.12": UNABLE_TO_COMPLETE }] };
+}
+
 function isRepeating(node) {
   return node.max === "unbounded" || node.max > 1;
 }
@@ -161,14 +186,48 @@ function needsNotValue(node) {
   return Boolean(node.nil) && (node.min >= 1 || node.u === "Required" || node.u === "Mandatory");
 }
 
+/** Other Associated Symptoms: present ICD codes, assessed-absent ICD codes with PN, or a Not Value. */
+function situation10Lines(node, scope, indent) {
+  const present = [];
+  const notValues = [];
+  let loneNotPresent = false;
+  for (const entry of listOf(scope[node.n])) {
+    if (NV_CODE.test(entry)) notValues.push(entry);
+    else if (entry === SYMPTOM_NOT_PRESENT || PN_CODE.test(entry)) loneNotPresent = true;
+    else present.push(entry);
+  }
+  const absent = listOf(scope["custom.symptomsNotPresent"]).filter((entry) => !NV_CODE.test(entry) && !PN_CODE.test(entry));
+  const lines = [];
+  for (const code of present) lines.push(`${indent}<${node.n}>${escapeXml(code)}</${node.n}>`);
+  for (const code of absent) lines.push(`${indent}<${node.n} PN="${SYMPTOM_NOT_PRESENT}">${escapeXml(code)}</${node.n}>`);
+  if (lines.length > 0) return { lines, hasValue: true };
+  if (notValues.length > 0) {
+    return { lines: [`${indent}<${node.n} xsi:nil="true" NV="${notValues[0]}"/>`], hasValue: true };
+  }
+  if (loneNotPresent) {
+    // Old charts stored Symptom Not Present as if it were a symptom code. PN needs an ICD-10 value, so send Not Applicable.
+    return { lines: [`${indent}<${node.n} xsi:nil="true" NV="${NOT_APPLICABLE}"/>`], hasValue: true };
+  }
+  if (needsNotValue(node)) {
+    const attribute = node.nv ? ` NV="${NOT_RECORDED}"` : "";
+    return { lines: [`${indent}<${node.n} xsi:nil="true"${attribute}/>`], hasValue: false };
+  }
+  return { lines: [], hasValue: false };
+}
+
 /** Lines for one leaf element. `hasValue` is true when real data (not a Not Value filler) was written. */
 function leafLines(node, scope, indent) {
+  if (node.n === "eSituation.10") return situation10Lines(node, scope, indent);
   const raw = scope[node.n];
   const entries = (Array.isArray(raw) ? raw : [raw]).map((entry) => textOf(node.n, entry)).filter(Boolean);
   const wanted = isRepeating(node) ? entries : entries.slice(0, 1);
   const lines = [];
   for (const entry of wanted) {
     if (node.pn && PN_CODE.test(entry)) {
+      if (PN_WITH_VALUE.has(node.n)) {
+        // A lone PN cannot be written as nil on these elements; fall through to Not Recorded when nothing else is stored.
+        continue;
+      }
       // A pertinent negative replaces the value, so it only fits elements that can be nil.
       if (node.nil) lines.push(`${indent}<${node.n} xsi:nil="true" PN="${entry}"/>`);
     } else if (node.nv && node.nil && NV_CODE.test(entry)) {
@@ -238,7 +297,8 @@ export function buildNemsisXml(report, payload, settings) {
   const state = String(settings?.agencyState ?? "").toUpperCase();
   const agencyNumber = settings?.agencyNumber ?? "";
   const withCodes = applyDestinationCodes(payload, settings?.destinations);
-  const chart = resolveCities(withCodes, settings).payload;
+  const withMeds = applyHomeMedsUto(withCodes);
+  const chart = resolveCities(withMeds, settings).payload;
   const data = {
     ...chart,
     "eRecord.01": report.reportNumber,

@@ -7,6 +7,8 @@ import {
   CREW_GROUP,
   EMS_SECTIONS,
   HOME_MEDS_GROUP,
+  HOME_MED_NONE_REPORTED,
+  SYMPTOMS_NOT_PRESENT_KEY,
   MEDICATIONS_GROUP,
   PROCEDURES_GROUP,
   SIGNATURE_GROUP,
@@ -28,6 +30,18 @@ export function hasValue(payload: EmsPayload, key: string): boolean {
   const value = payload[key];
   if (Array.isArray(value)) return value.length > 0;
   return asText(value).trim().length > 0;
+}
+
+/** Illinois Rule 116: at least one current medication with an RxNorm code, or None Reported. */
+export function homeMedsComplete(payload: EmsPayload): boolean {
+  const rows = rowsOf(payload, HOME_MEDS_GROUP);
+  if (rows.some((row) => asText(row["eHistory.12"]) === HOME_MED_NONE_REPORTED)) return true;
+  return rows.some((row) => /^\d{2,}$/.test(asText(row["eHistory.12"])));
+}
+
+/** Other Associated Symptoms is filled by a present symptom, a Not Value, or an assessed-absent symptom. */
+export function otherSymptomsComplete(payload: EmsPayload): boolean {
+  return hasValue(payload, "eSituation.10") || hasValue(payload, SYMPTOMS_NOT_PRESENT_KEY);
 }
 
 /** Eye + verbal + motor when all three are scored (the codes are the score, 1-6). */
@@ -518,8 +532,12 @@ export function missingRequired(
       const base = { sectionId: section.id, sectionLabel: section.label, groupId: group.id, groupLabel: group.label };
       const rowsKey = group.table === "crew" ? CREW_GROUP : group.requiredRowsKey;
       if (rowsKey && ROW_REQUIREMENTS[rowsKey] && rowsOf(payload, rowsKey).length === 0) missing.push({ ...base, label: ROW_REQUIREMENTS[rowsKey] });
+      if (group.id === "homeMeds" && !homeMedsComplete(payload)) {
+        missing.push({ ...base, label: "Current Medications (list a medication with RxNorm, or None Reported)" });
+      }
       for (const field of group.fields ?? []) {
-        if (skip.has(field.key) || !isRequired(field.key) || !fieldApplies(group, field, payload) || hasValue(payload, field.key)) continue;
+        if (skip.has(field.key) || !isRequired(field.key) || !fieldApplies(group, field, payload)) continue;
+        if (field.key === "eSituation.10" ? otherSymptomsComplete(payload) : hasValue(payload, field.key)) continue;
         missing.push({ ...base, label: fieldLabel(field) });
       }
       if (group.id === "vitalSets") {

@@ -292,3 +292,57 @@ test("applyDestinationCodes fills a blank eDisposition.02 from the Settings hosp
   );
   assert.match(xml, /<eDisposition\.02>0480<\/eDisposition\.02>/);
 });
+
+function crescentChart() {
+  const source = readFileSync(new URL(`../../docs/ems/nemsis-pretesting/xml/full/${CASES[0]}`, import.meta.url), "utf8");
+  const { payload } = payloadFrom(source);
+  delete payload["eCustomResults.ResultsGroup"];
+  Object.assign(payload, { "eResponse.01": "9999", "eResponse.13": "Medic 1", "eDispatch.02": "2302001", "ePatient.13": "9906001" });
+  for (const row of payload["eProcedures.ProcedureGroup"] ?? []) if (!/^([1-9]|10)$/.test(row["eProcedures.05"] ?? "")) row["eProcedures.05"] = "1";
+  return payload;
+}
+
+test("Symptom Not Present on eSituation.10 is not written as a nil pertinent negative", async () => {
+  const payload = crescentChart();
+  payload["eSituation.10"] = ["8801031"];
+  const xml = buildNemsisXml({ id: "s10", tenantId: "t", reportNumber: "26-0004" }, payload, CRESCENT);
+  assert.match(xml, /<eSituation\.10 xsi:nil="true" NV="7701001"\/>/);
+  assert.doesNotMatch(xml, /eSituation\.10[^>]*PN=/);
+  const result = await validateNemsisXml(xml, { illinois: true });
+  const hit = result.issues.filter((issue) => issue.level === "error" && /Other Associated Symptoms has a Pertinent Negative/.test(issue.message));
+  assert.deepEqual(hit, []);
+});
+
+test("assessed-absent symptoms export as eSituation.10 with PN and the ICD-10 code", async () => {
+  const payload = crescentChart();
+  payload["eSituation.10"] = ["R50.9"];
+  payload["custom.symptomsNotPresent"] = ["R07.9"];
+  const xml = buildNemsisXml({ id: "s10b", tenantId: "t", reportNumber: "26-0005" }, payload, CRESCENT);
+  assert.match(xml, /<eSituation\.10>R50\.9<\/eSituation\.10>/);
+  assert.match(xml, /<eSituation\.10 PN="8801031">R07\.9<\/eSituation\.10>/);
+  assert.doesNotMatch(xml, /custom\.symptomsNotPresent/);
+  const result = await validateNemsisXml(xml, { illinois: true });
+  const errors = result.issues.filter((issue) => issue.level === "error");
+  assert.deepEqual(errors, [], JSON.stringify(errors.slice(0, 5)));
+});
+
+test("home medications Unable to Obtain exports eHistory.12 Unable to Complete", async () => {
+  const payload = crescentChart();
+  delete payload["eHistory.CurrentMedsGroup"];
+  payload["custom.unableToObtain"] = ["homeMeds"];
+  const xml = buildNemsisXml({ id: "meds-uto", tenantId: "t", reportNumber: "26-0006" }, payload, CRESCENT);
+  assert.match(xml, /<eHistory\.12 xsi:nil="true" PN="8801023"\/>/);
+  const result = await validateNemsisXml(xml, { illinois: true });
+  const hit = result.issues.filter((issue) => issue.level === "error" && /Current Medications/.test(issue.message));
+  assert.deepEqual(hit, []);
+});
+
+test("a lone medication pertinent negative is not written as nil on eMedications.03", () => {
+  const xml = buildNemsisXml(
+    { id: "med-pn", tenantId: "t1", reportNumber: "26-0007" },
+    { "eMedications.MedicationGroup": [{ id: "g1", "eMedications.03": "8801019" }] },
+    {},
+  );
+  assert.doesNotMatch(xml, /eMedications\.03[^>]*PN=/);
+  assert.match(xml, /<eMedications\.03 xsi:nil="true" NV="7701003"\/>/);
+});

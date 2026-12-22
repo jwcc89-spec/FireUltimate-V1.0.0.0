@@ -108,7 +108,7 @@ import {
   type EmsSection,
 } from "../../ems/emsForm";
 import { NEMSIS_ELEMENTS } from "../../ems/nemsisElements.generated";
-import { hasValue, missingRequired, timeWarnings } from "../../ems/emsClinical";
+import { hasValue, homeMedsComplete, missingRequired, timeWarnings } from "../../ems/emsClinical";
 import { buildEmsLayout, type EmsLayout } from "../../ems/emsLayout";
 import { useModuleLookups } from "../../moduleLookups";
 import { useMyPermissions } from "../../useMyPermissions";
@@ -212,11 +212,15 @@ function groupProgress(
     total += 1;
     if (rowsOf(payload, rowsKey).length > 0) filled += 1;
   }
+  if (group.id === "homeMeds" && (!group.applies || group.applies(payload))) {
+    total += 1;
+    if (homeMedsComplete(payload)) filled += 1;
+  }
   for (const field of group.fields ?? []) {
     const required = isStateRequired(field.key) || Boolean(isAgencyRequired?.(field.key, payload));
     if (skip.has(field.key) || !required || !fieldApplies(group, field, payload)) continue;
     total += 1;
-    if (hasValue(payload, field.key)) filled += 1;
+    if (field.key === "eSituation.10" ? hasValue(payload, "eSituation.10") || hasValue(payload, "custom.symptomsNotPresent") : hasValue(payload, field.key)) filled += 1;
   }
   return { filled, total };
 }
@@ -1118,7 +1122,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.custom === "sepsis" ? <SepsisPanel context={context} /> : null}
                     {group.custom === "supplies" ? <SuppliesPanel context={context} /> : null}
                     {group.table === "crew" ? <CrewTable context={context} /> : null}
-                    {group.table === "homeMeds" ? <HomeMedsTable context={context} /> : null}
+                    {group.table === "homeMeds" && groupApplies ? <HomeMedsTable context={context} required /> : null}
                     {group.rowGroup ? <RowGroupEditor def={group.rowGroup} context={context} /> : null}
                     {editMode ? (
                       <EditFieldsList

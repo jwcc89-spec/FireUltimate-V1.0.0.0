@@ -917,7 +917,8 @@ const decided = [
   ["IDPH testing (Kelly, 2026-12-10)", "IDPH does not require compliance testing from vendors or agencies. Credentials are issued about two weeks before go-live. Stage 7 (NEMSIS TAC) is optional for Illinois. Emails logged in docs/ems/correspondence.md."],
   ["Legal name (2026-12-10)", "Fire Ultimate HQ is the legal business name (a DBA). The parent company name must not appear on anything: not in software identity (dRecord.01 = 'Fire Ultimate HQ'), exports, screens, or docs."],
   ["FirstDue meeting (2026-12-20)", "EMS ideas from the FirstDue demo are Stages 15 (No Delay, Required Fields switch, default doses with ranges, CMS level, restock list, call-type workflow rules) and 16 (field edit rights per review type, score card). Source: docs/meetings/2026-12-17-firstdue-demo-notes.md. Order is set on the FirstDue intake canvas."],
-  ["13.10–13.12 (2026-12-21)", "Finished Documentation statuses: Approved and Approved - Do Not Bill. Documentation and Clinical review type names are locked (no rename/remove). Clinical opens automatically when Documentation finishes; server and UI refuse new Clinical before that. Clinical-only reviewers see a locked Type label (Clinical Reviews). User-facing EMS/EHR product labels say ePCR; internal routes and keys unchanged. Resident ZIP list (one or more) in agency settings fills ePayment.08 from patient home ZIP. No schema/migration/auth change."]
+  ["13.10–13.12 (2026-12-21)", "Finished Documentation statuses: Approved and Approved - Do Not Bill. Documentation and Clinical review type names are locked (no rename/remove). Clinical opens automatically when Documentation finishes; server and UI refuse new Clinical before that. Clinical-only reviewers see a locked Type label (Clinical Reviews). User-facing EMS/EHR product labels say ePCR; internal routes and keys unchanged. Resident ZIP list (one or more) in agency settings fills ePayment.08 from patient home ZIP. No schema/migration/auth change."],
+  ["Lock click-check (2026-12-22)", "History Medications is required when patient contact is made: list a medication with RxNorm, or None Reported. UTO exports Unable to Complete. Other Associated Symptoms no longer offers Symptom Not Present as a fake symptom code. Assessed-absent symptoms go on Symptoms Assessed, Not Present and export as eSituation.10 with PN plus the ICD-10 code."]
 
 ];
 
@@ -992,7 +993,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 21, 2026 evening (America/Chicago) — Built 13.10–13.12 (waiting staging click-check). Next: 14.1 EMS|MC research. Also planned: 14b.1 Physio cloud. Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 22, 2026 (America/Chicago) — Lock click-check: Current Medications required; eSituation.10 Symptom Not Present export fixed. Waiting staging click-check. Next: 14.1 EMS|MC research. Also planned: 14b.1 Physio cloud. Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

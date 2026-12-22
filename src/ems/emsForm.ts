@@ -179,6 +179,9 @@ export interface EmsSection {
 
 export const CREW_GROUP = "eCrew.CrewGroup";
 export const HOME_MEDS_GROUP = "eHistory.CurrentMedsGroup";
+/** ICD-10 codes for other symptoms the crew checked and did not find. Export writes eSituation.10 with PN Symptom Not Present. */
+export const SYMPTOMS_NOT_PRESENT_KEY = "custom.symptomsNotPresent";
+export const HOME_MED_NONE_REPORTED = "8801015";
 export const VITALS_GROUP = "eVitals.VitalGroup";
 export const MEDICATIONS_GROUP = "eMedications.MedicationGroup";
 export const PROCEDURES_GROUP = "eProcedures.ProcedureGroup";
@@ -205,7 +208,7 @@ const has = (payload: EmsPayload, key: string, code: string) => {
   return Array.isArray(value) ? value.some((entry) => entry === code) : value === code;
 };
 const isFemale = (payload: EmsPayload) => has(payload, "ePatient.25", "9919001");
-const patientContact = (payload: EmsPayload) => has(payload, "eDisposition.27", "4227001");
+export const patientContact = (payload: EmsPayload) => has(payload, "eDisposition.27", "4227001");
 /** Hospital or facility transfers and other routine medical transport (run types 2205005, 2205007, 2205015, 2205017, 2205019). */
 const isTransferRun = (payload: EmsPayload) => ["2205005", "2205007", "2205015", "2205017", "2205019"].some((code) => has(payload, "eResponse.05", code));
 const transportedByUnit = (payload: EmsPayload) =>
@@ -853,7 +856,15 @@ export const EMS_SECTIONS: EmsSection[] = [
           { key: "eHistory.07", label: "Environmental / Food Allergies (SNOMED codes)", placeholder: "SNOMED code, 6 or more digits" },
         ],
       },
-      { id: "homeMeds", label: "Medications", icon: "medications", table: "homeMeds", uto: true },
+      {
+        id: "homeMeds",
+        label: "Medications",
+        icon: "medications",
+        table: "homeMeds",
+        uto: true,
+        applies: patientContact,
+        notApplicableMessage: "Not applicable — no patient contact.",
+      },
     ],
   },
   {
@@ -1030,7 +1041,20 @@ export const EMS_SECTIONS: EmsSection[] = [
         icon: "symptoms",
         fields: [
           { key: "eSituation.09", label: "Primary Symptom", kind: "select", options: SYMPTOM_OPTIONS },
-          { key: "eSituation.10", label: "Other Associated Symptoms", kind: "multi", options: SYMPTOM_OPTIONS },
+          {
+            key: "eSituation.10",
+            label: "Other Associated Symptoms",
+            kind: "multi",
+            options: SYMPTOM_OPTIONS,
+            hint: "Symptoms that are present besides the primary symptom.",
+          },
+          {
+            key: SYMPTOMS_NOT_PRESENT_KEY,
+            label: "Symptoms Assessed, Not Present",
+            kind: "multi",
+            options: SYMPTOM_OPTIONS,
+            hint: "Symptoms you checked for that the patient does not have. The NEMSIS file records each one as Symptom Not Present.",
+          },
         ],
       },
       {
@@ -1455,7 +1479,10 @@ export function isStateRequired(key: string): boolean {
  * Code list for a field: its own list, else the NEMSIS one, with pertinent negatives (Refused, Unable to Complete...) after.
  * Pertinent negatives are only offered on elements that can be empty (nillable); the export cannot write them on the others
  * (decided in Stage 5, for example the exam regions), so offering them would lose what the crew picked.
+ * eSituation.10, eMedications.03 and eProcedures.03 need a real code beside the PN, so those PNs are not listed as values.
  */
+const PN_NEEDS_VALUE = new Set(["eSituation.10", "eMedications.03", "eProcedures.03"]);
+
 export function fieldOptions(field: EmsFieldDef): NemsisOption[] {
   const element = nemsisElement(field.key);
   const base = field.options ?? element?.options ?? [];
@@ -1464,7 +1491,8 @@ export function fieldOptions(field: EmsFieldDef): NemsisOption[] {
   const ordered = first.length
     ? [...first.flatMap((code) => base.filter((option) => option.value === code)), ...base.filter((option) => !first.includes(option.value))]
     : base;
-  return [...ordered.map((option) => ({ ...option, label: option.label.replace(/ \(DEPRECATED\)$/, "") })), ...(element?.nillable ? (element.pertinentNegatives ?? []) : [])];
+  const negatives = element?.nillable && !PN_NEEDS_VALUE.has(field.key) ? (element.pertinentNegatives ?? []) : [];
+  return [...ordered.map((option) => ({ ...option, label: option.label.replace(/ \(DEPRECATED\)$/, "") })), ...negatives];
 }
 
 /** NEMSIS types that hold a file (base64): device waveforms, lab images, attachments, signatures. */

@@ -12,6 +12,7 @@ import {
   isStateRequired,
   migrateFlatRows,
   nemsisElement,
+  SYMPTOM_OPTIONS,
   rowGroupFieldKeys,
   type EmsFieldDef,
   type EmsGroup,
@@ -73,6 +74,8 @@ test("pertinent negatives are only offered where the export can write them (elem
   assert.ok(!exam.some((code) => code.startsWith("8801")), "eExam.07 cannot be empty, so it has no pertinent negatives");
   const history = fieldOptions({ key: "eHistory.17" }).map((option) => option.value);
   assert.ok(history.some((code) => code.startsWith("8801")), "eHistory.17 can be empty, so Refused and Unable to Complete stay");
+  const symptoms = fieldOptions({ key: "eSituation.10", options: SYMPTOM_OPTIONS }).map((option) => option.value);
+  assert.ok(!symptoms.includes("8801031"), "Symptom Not Present needs an ICD-10 code beside it, so it is not a symptom choice");
 });
 
 test("hospital results are never starred or listed as missing (they come back after the call)", () => {

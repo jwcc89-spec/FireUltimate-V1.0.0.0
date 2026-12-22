@@ -18,6 +18,8 @@ import {
   COUNTRY_FOR_STATE,
   CREW_GROUP,
   HOME_MEDS_GROUP,
+  HOME_MED_NONE_REPORTED,
+  SYMPTOMS_NOT_PRESENT_KEY,
   NON_CREW_GROUP,
   ageFromBirthDate,
   asList,
@@ -739,7 +741,11 @@ export function EmsField({
   }
 
   const badFormat = Boolean(field.check) && kind === "text" && !matchesPattern(field.key, text);
-  const filled = kind !== "readonly" && (asList(value).length > 0 || text.trim() !== "");
+  const filled =
+    kind !== "readonly" &&
+    (field.key === "eSituation.10"
+      ? asList(value).length > 0 || asList(payload[SYMPTOMS_NOT_PRESENT_KEY]).length > 0
+      : asList(value).length > 0 || text.trim() !== "");
   const timeWarning = kind === "time" && !context.root ? timeWarnings(payload).find((warning) => warning.key === field.key) : undefined;
   return (
     <div className={className}>
@@ -1110,7 +1116,6 @@ function DestinationInput({
 }
 
 /** NEMSIS pertinent negative: Current Medications — None Reported (Illinois requires a value or PN when patient contact is made). */
-const HOME_MED_NONE_REPORTED = "8801015";
 
 const emptyHomeMed = (): EmsRow => ({
   id: newRowId(),
@@ -1123,7 +1128,7 @@ const emptyHomeMed = (): EmsRow => ({
 });
 
 /** Patient home medications. Pick from EMS Settings > Pick Lists > Medications (fills RxNorm), or mark None Reported. */
-export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
+export function HomeMedsTable({ context, required = false }: { context: EmsFieldContext; required?: boolean }) {
   const { payload, disabled, patch, lists } = context;
   const rows = rowsOf(payload, HOME_MEDS_GROUP);
   const catalog = lists.medications ?? [];
@@ -1134,6 +1139,7 @@ export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
   const update = (id: string, changes: Partial<EmsRow>) =>
     write(rows.map((row) => (row.id === id ? ({ ...row, ...changes } as EmsRow) : row)));
   const noneReported = rows.length === 1 && asText(rows[0]["eHistory.12"]) === HOME_MED_NONE_REPORTED;
+  const complete = noneReported || rows.some((row) => /^\d{2,}$/.test(asText(row["eHistory.12"])));
 
   const setNoneReported = () => {
     if (noneReported) {
@@ -1149,12 +1155,18 @@ export function HomeMedsTable({ context }: { context: EmsFieldContext }) {
 
   return (
     <div className="ems-table-block">
+      <p className="ems-field-label">
+        Current Medications
+        {required ? <span className={`ems-required${complete ? " done" : ""}`} aria-label="required" /> : null}
+      </p>
       {noneReported ? (
         <p className="field-hint">None Reported — the NEMSIS file will say the patient has no current medications.</p>
       ) : rows.length === 0 ? (
         <p className="field-hint">
-          No home medications listed. Pick from the department list (ePCR Settings → Pick Lists → Medications), or choose None Reported when the patient takes none.
+          Required when patient contact is made. Pick from the department list (ePCR Settings → Pick Lists → Medications), or choose None Reported when the patient takes none.
         </p>
+      ) : !complete ? (
+        <p className="field-hint">Each listed medication needs an RxNorm code, or choose None Reported.</p>
       ) : null}
       {noneReported
         ? null

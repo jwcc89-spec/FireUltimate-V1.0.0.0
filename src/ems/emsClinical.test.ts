@@ -4,7 +4,9 @@ import type { EmsPayload, EmsRow } from "../api/ems";
 import {
   effectiveRequiredVitals,
   isInfantPatient,
+  homeMedsComplete,
   missingRequired,
+  otherSymptomsComplete,
   missingSignatures,
   missingVitalFields,
   signatureNameSeed,
@@ -60,6 +62,36 @@ test("signature names: primary caregiver and pilot fill from crew roles", () => 
   assert.deepEqual(signatureNameSeed(payload, "Primary Provider"), { first: "Blair", last: "Caregiver" });
   assert.deepEqual(signatureNameSeed(payload, "Secondary Provider"), { first: "Alex", last: "Pilot" });
   assert.deepEqual(signatureNameSeed(payload, "Patient"), { first: "Pat", last: "Patient" });
+});
+
+test("current medications are required when patient contact is made", () => {
+  const contact: EmsPayload = { "eDisposition.27": "4227001" };
+  const listed = missingRequired(contact).map((item) => item.label);
+  assert.ok(listed.includes("Current Medications (list a medication with RxNorm, or None Reported)"));
+  assert.equal(homeMedsComplete(contact), false);
+  assert.equal(
+    homeMedsComplete({
+      ...contact,
+      "eHistory.CurrentMedsGroup": [{ id: "m1", "eHistory.12": "8801015", "custom.medicationName": "None Reported" }],
+    }),
+    true,
+  );
+  assert.equal(
+    homeMedsComplete({
+      ...contact,
+      "eHistory.CurrentMedsGroup": [{ id: "m1", "eHistory.12": "313002", "custom.medicationName": "Aspirin" }],
+    }),
+    true,
+  );
+  const noContact = missingRequired({ "eDisposition.27": "4227005" }).map((item) => item.label);
+  assert.equal(noContact.includes("Current Medications (list a medication with RxNorm, or None Reported)"), false);
+});
+
+test("assessed-absent symptoms count as Other Associated Symptoms", () => {
+  assert.equal(otherSymptomsComplete({}), false);
+  assert.equal(otherSymptomsComplete({ "custom.symptomsNotPresent": ["R07.9"] }), true);
+  const missing = missingRequired({ "custom.symptomsNotPresent": ["R07.9"] }).map((item) => item.label);
+  assert.equal(missing.includes("Other Associated Symptoms"), false);
 });
 
 test("admin-only billing fields do not count as missing when skipped for Lock", () => {
