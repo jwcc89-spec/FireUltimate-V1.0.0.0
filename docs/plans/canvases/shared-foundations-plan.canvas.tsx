@@ -36,16 +36,16 @@ const stages: StageDef[] = [
       { n: "0.2", title: "Answer the Still open questions", status: "Next",
         problem: "Storage provider and mutual-aid responder rules are not chosen yet.",
         why: "Stage 1 cannot start without a storage account. Stage 3 needs the IaR comparison.",
-        fix: "Operator answers the Still open table. Agent records answers on the Decisions tab.",
+        fix: "Operator answers the Still open table. Agent records answers on the Decisions tab. FirstDue foundation answers from December 21, 2026 are already recorded (menu switches, seat qualifications, exposure privacy, voice and SFTP, AI later).",
         who: "Operator.",
         done: "Storage provider chosen and mutual-aid responder visibility rule written down.",
         gate: "None." },
-      { n: "0.3", title: "Add the FirstDue meeting foundations (Stages 4 to 10)", status: "New",
+      { n: "0.3", title: "Add the FirstDue meeting foundations (Stages 4 to 11)", status: "Updated",
         problem: "The FirstDue meeting notes (docs/meetings/2026-12-17-firstdue-demo-notes.md) added features that share the same building blocks: module packages, one person record with qualifications, exposures, field rules, background jobs, an AI service, and live screen updates.",
         why: "The operator asked that work affecting several areas be noted so it is done first. If each plan builds its own copy, the app ends up with two of everything.",
-        fix: "Stages 4 to 10 below, added December 20, 2026. Each names the plans that depend on it. The FirstDue intake canvas (firstdue-intake-plan.canvas.tsx) holds the proposed order. Nothing here is approved for build yet; the operator answers the new Still open rows first.",
-        who: "Agent (planning). Operator answers Still open.",
-        done: "Operator confirms or changes Stages 4 to 10 and their order.",
+        fix: "Stages 4 to 10 added December 20, 2026. Stage 11 (Shift Board) added December 21, 2026 because several plans name the same screen. Each names the plans that depend on it. The FirstDue intake canvas (firstdue-intake-plan.canvas.tsx) holds the proposed order. Operator goal: finish this plan first where possible. If a feature plan reaches a shared screen first, build that screen then and point the other plans at the finished step.",
+        who: "Agent (planning). Operator answers the remaining Still open rows.",
+        done: "Operator confirms or changes Stages 4 to 11 and their order.",
         gate: "None. Planning only." },
     ],
   },
@@ -70,12 +70,12 @@ const stages: StageDef[] = [
     steps: [
       { n: "2.1", title: "Superadmin-only page and server guard", status: "New",
         problem: "The superadmin role exists (src/roleHierarchy.ts), but there is no superadmin screen. Platform routes in server/neris-proxy.mjs (around L1780) need the PLATFORM_ADMIN_KEY header.",
-        why: "Dispatch audio tone setup must live on a screen only Fire Ultimate HQ can open, not inside department Admin Functions.",
-        fix: "1) Add a /platform route and page, hidden from the department menu. 2) Server guard: the session user must have role superadmin on the HQ tenant (operator confirms which tenant is HQ). 3) First panel: tenant list (read only). 4) Later panels are added by other plans (dispatch audio tones first). 5) Every platform write is logged with actor and time. Do not expose PLATFORM_ADMIN_KEY to the browser.",
+        why: "Dispatch audio tone setup and department menu switches must live on a screen only Fire Ultimate HQ can open.",
+        fix: "1) Add a SuperAdmin menu under Admin Functions, visible only when the signed-in user is superadmin. Department admins do not see it and cannot open its pages. 2) Server guard: the session user must have role superadmin (operator confirms which tenant is HQ). 3) First panel: tenant list (read only). 4) Menu-switch list for each department (Stage 4.2). 5) Later panels are added by other plans (dispatch audio tones). 6) Every platform write is logged with actor and time. Do not expose PLATFORM_ADMIN_KEY to the browser.",
         who: "Operator approves the auth change; agent builds.",
-        done: "A superadmin on the HQ tenant opens /platform and sees the tenant list. A department admin gets 403 on the page and its API.",
+        done: "A superadmin sees Admin Functions > SuperAdmin and the tenant list. A department admin does not see that menu, and opening the page or its API returns 403.",
         files: "src/App.tsx (route), new src/pages/platform/PlatformPage.tsx, server/auth/permissions.mjs, server/auth/accessCatalog.mjs, src/roleHierarchy.ts (read only), server/neris-proxy.mjs (platform routes).",
-        checks: `${VERIFY}. Staging click steps: 1) Sign in as the HQ superadmin, open /platform, see tenants. 2) Sign in on https://cifpdil.staging.fireultimate.app as a department admin, open /platform, get access denied.`,
+        checks: `${VERIFY}. Staging click steps: 1) Sign in as the HQ superadmin, open Admin Functions > SuperAdmin, see tenants. 2) Sign in on https://cifpdil.staging.fireultimate.app as a department admin; SuperAdmin is not in Admin Functions, and opening the page is access denied.`,
         gate: "Auth approval. Still open: which tenant counts as HQ." },
     ],
   },
@@ -95,47 +95,47 @@ const stages: StageDef[] = [
     ],
   },
   {
-    id: "4", name: "Stage 4 — Module packages per department",
-    summary: "What each department bought decides which modules it sees. From the FirstDue notes (P1-3): quick pre-plan comes with the basic package (CAD, map view); the full pre-plan is in a Fire Prevention package.",
+    id: "4", name: "Stage 4 — SuperAdmin menu switches per department",
+    summary: "What each department can see is set by Fire Ultimate HQ. Custom packages and pricing wait. For now the SuperAdmin menu lists every main menu and submenu with a checkbox. From the FirstDue notes (P1-3): quick pre-plan belongs with CAD and map view; the full pre-plan is a Fire Prevention submenu.",
     steps: [
-      { n: "4.1", title: "Decide the package list", status: "New",
+      { n: "4.1", title: "Decide how departments are switched on", status: "Done",
         problem: "Every department on a deploy sees the same modules. Access is trimmed only by permissions and the menu isBuilt flag (src/appData.ts). There is no per-department module switch.",
-        why: "Every new plan (Fire Prevention, Command 360, AI, Health and wellness, Analytics, Logistics, payroll) needs to know which package it belongs to before its menu items are built.",
-        fix: "Operator writes the package list. Starting suggestion to react to: Basic (incidents, CAD, map view, quick pre-plan, NERIS, schedule, Groups), EMS (charts, NEMSIS, QM), Fire Prevention (full pre-plans, inspections, organizer, permits later), Operations (Logistics, Maintenance), Personnel and payroll (scheduling revamp, call shifts, time clock, payroll), Analytics (dashboards, report builder, scheduled reports), Command 360, AI assistant, Health and wellness. Record which menu items and permission keys each package owns.",
-        who: "Operator decides; agent records the table on this canvas.",
-        done: "Every current menu group and every planned module is assigned to one package.",
+        why: "Every new plan needs to know it can be hidden per department before its menu items are built.",
+        fix: "Decided December 21, 2026: skip named packages for now. SuperAdmin sees a list of every main menu and submenu from src/appData.ts, plus items that are not named as menus but still gate a department (CAD ingest, Dispatch Parsing Settings, and Quick Pre-plan once it exists). Unchecking a main menu hides that menu and all of its submenus. Checking one submenu shows that submenu and its parent menu, and hides the other unchecked submenus. Example: Personnel off hides Schedule, Certifications, Trades, and Notifications. Personnel > Notifications on shows only that submenu.",
+        who: "Operator decided; agent recorded.",
+        done: "The switch rule is written here. Custom package bundles can be added later on top of the same checkboxes.",
         gate: "None. Planning only." },
-      { n: "4.2", title: "Department module switches, set only by Fire Ultimate HQ", status: "New",
-        problem: "No storage or check exists for which modules a department has.",
-        why: "A department admin must not be able to switch on a module it did not buy, so the switch cannot live in DepartmentDetails.payloadJson, which department admins edit.",
-        fix: "1) Store enabled modules per tenant on the Tenant record or a TenantModule table (schema approval). 2) Set them on the superadmin console (Stage 2). 3) The menu hides items of disabled modules. 4) A server guard returns 403 for API routes of a disabled module, next to the existing permission check. 5) Every existing department starts with the modules it has today, so nothing disappears on release day.",
+      { n: "4.2", title: "Department menu switches, set only by Fire Ultimate HQ", status: "New",
+        problem: "No storage or check exists for which menus a department has.",
+        why: "A department admin must not be able to switch on a menu the department was not given, so the switch cannot live in DepartmentDetails.payloadJson, which department admins edit.",
+        fix: "1) Store enabled menus and submenus per tenant on the Tenant record or a TenantMenu table (schema approval). 2) Set them on Admin Functions > SuperAdmin (Stage 2), superadmin only. 3) The sidebar hides unchecked menus and submenus. 4) A server guard returns 403 for API routes of a hidden menu, next to the existing permission check. Groups permissions still decide which users inside an enabled menu can open a page. 5) Every existing department, including demo and cifpdil, starts with every current menu on, so nothing disappears on release day.",
         who: "Operator approves schema and auth-adjacent guard; agent builds.",
-        done: "Turning off Fire Prevention for a test tenant hides its menu and its API returns 403; cifpdil is unchanged.",
-        files: "prisma/schema.prisma (after approval), server/auth/permissions.mjs, server/auth/accessCatalog.mjs, server/modules/registerModuleRoutes.mjs, src/appData.ts, platform page from Stage 2.",
-        checks: `${VERIFY}. node --test for the module guard with an enabled and a disabled tenant.`,
-        gate: "Schema and auth approval. Depends on 4.1 and Stage 2." },
+        done: "Turning off Personnel for a test tenant hides Schedule, Certifications, Trades, and Notifications, and those APIs return 403. Turning on only Personnel > Notifications shows that page. cifpdil and demo stay fully on.",
+        files: "prisma/schema.prisma (after approval), server/auth/permissions.mjs, server/auth/accessCatalog.mjs, server/modules/registerModuleRoutes.mjs, src/appData.ts, SuperAdmin page from Stage 2.",
+        checks: `${VERIFY}. node --test for the menu guard with an enabled and a disabled tenant.`,
+        gate: "Schema and auth approval. Depends on Stage 2." },
     ],
   },
   {
     id: "5", name: "Stage 5 — One person record and qualifications",
-    summary: "From the FirstDue notes (P2-9, P2-19): everything about one person in one place, and qualifications that the schedule, call shifts, Command 360, and payroll can all read.",
+    summary: "From the FirstDue notes (P2-9, P2-19): everything about one person in one place, and qualifications that the schedule, OT callouts, Command 360, and payroll can all read.",
     steps: [
       { n: "5.1", title: "List every place a person is edited today and pick the master record", status: "New",
         problem: "Person data is split: Personnel Management (users, PersonnelDetails, access), Scheduler Settings > Personnel (schedulerPersonnel in DepartmentDetails.payloadJson, with qualifications), Profile, EMS Settings crew roster, and schedule assignments.",
-        why: "The Personnel Management hub, qualification-based scheduling, call shifts, exposures, score cards, and pay rates all need one answer to 'who is this person and what are they qualified for'.",
+        why: "The Personnel Management hub, qualification-based scheduling, OT callouts, exposures, score cards, and pay rates all need one answer to 'who is this person and what are they qualified for'.",
         fix: "Agent writes a field-by-field table (field, where stored, who edits, who reads) and proposes the master record for each field. No code. The existing screens can stay where they are (operator, P2-19); the hub links to them.",
         who: "Agent; operator reviews.",
         done: "Operator approves the table and the master record for each field.",
         files: "Read only: src/pages/personnel/, src/App.tsx DepartmentDetailsPage, server/modules/personnel.mjs, src/scheduleUtils.ts, server/trades/eligibility.mjs, prisma/schema.prisma PersonnelDetails.",
         gate: "None. Planning only." },
-      { n: "5.2", title: "Qualifications a person holds, with expiry", status: "New",
-        problem: "Qualifications are an ordered list on scheduler personnel. Eligibility works as a hierarchy (server/trades/eligibility.mjs): a higher rank can fill a lower seat.",
-        why: "That fits Kankakee. FirstDue schedules by the exact qualifications a person holds, which fits more departments. Call shifts and the smart move (Personnel and scheduling plan Stage 4) need it.",
-        fix: "1) Department defines its qualification list (Firefighter, Driver/Engineer, Officer, Paramedic, EMT, and so on) with optional expiry tracking. 2) A person holds any number of them, each with optional issued and expiry dates. 3) Eligibility mode per department: Hierarchy (today, default for Kankakee) or Exact qualifications. 4) Migrate today's lists without changing who is eligible in Hierarchy mode.",
+      { n: "5.2", title: "Seat qualifications for every department", status: "Updated",
+        problem: "Qualifications are an ordered list on scheduler personnel. Eligibility works as a hierarchy (server/trades/eligibility.mjs): a higher rank can fill a lower seat. The seat rules that exist today are hard-coded.",
+        why: "The hierarchy does not fit every department. The operator decided December 21, 2026 that every department, including Kankakee, moves to seat qualifications. OT callouts and the smart move (Personnel and scheduling plan Stage 4) need the same lists.",
+        fix: "1) A department admin adds and edits the department qualification list. 2) Qualifications are added to each person, with optional issued and expiry dates. 3) Each apparatus seat lists the qualifications required to fill it. 4) The schedule, trades, overrides, and OT callouts only offer people who hold the seat's required qualifications. 5) Migrate today's hard-coded lists and assignments so current Kankakee seats keep the same people eligible on release day, then the lists are editable.",
         who: "Operator approves schema; agent builds.",
-        done: "Kankakee eligibility is unchanged after migration; a test department in Exact mode only offers a seat to people holding that qualification.",
-        files: "prisma/schema.prisma (after approval), server/trades/eligibility.mjs, src/scheduleUtils.ts, Personnel screens.",
-        checks: `${VERIFY}. Existing trade eligibility tests must pass unchanged; add tests for Exact mode.`,
+        done: "An admin can add a qualification, put it on a person, and require it on a seat. After migration, current Kankakee assignments still match; a person missing a required seat qualification is not offered that seat.",
+        files: "prisma/schema.prisma (after approval), server/trades/eligibility.mjs, src/scheduleUtils.ts, Personnel screens, Scheduler Settings.",
+        checks: `${VERIFY}. Add tests for seat qualification matching. Existing trade tests are updated only where they assert the old hierarchy.`,
         gate: "Schema approval. Depends on 5.1." },
     ],
   },
@@ -146,12 +146,12 @@ const stages: StageDef[] = [
       { n: "6.1", title: "Exposure types and the exposure record", status: "New",
         problem: "Exposures exist only as report fields: NERIS exposures (which in NERIS means nearby property exposed to the fire), NERIS casualties, and EMS work-related exposure (eOther.05 and eOther.06). Logistics plans a PPE exposure event. Nothing ties an exposure to the member.",
         why: "A member's exposure history must be complete for health and wellness and cancer presumption records, no matter where it was entered.",
-        fix: "1) Department exposure type list (smoke and products of combustion, blood or body fluid, hazardous materials, noise, heat, injury, and so on). 2) Exposure record: tenantId, person, type, date and times, source kind and id (incident, EMS chart, inspection, training, Command 360, PPE event), other personnel present, notes. 3) Call it 'Personnel exposure' on screens so it is not confused with NERIS exposures. 4) Read access is limited to the person, their officers, and a health permission (Health and wellness plan decides).",
+        fix: "1) Department exposure type list. Starting examples: back injury, needle stick, OPIM in the mouth, bed bugs. Admins can add more. 2) Exposure record: tenantId, person, type, date and times, source kind and id (incident, EMS chart, inspection, training, Command 360, PPE event), other personnel present, notes. 3) Call it 'Personnel exposure' on screens so it is not confused with NERIS exposures. 4) Read rule from Health and wellness 0.2: the member and admins by default; a company officer or anyone attached to that exposure report can read that report; a health/safety officer can read when an admin grants that permission.",
         who: "Operator approves schema and the privacy rule; agent builds.",
         done: "An exposure saved from an EMS chart and one from an inspection both list on the member's record.",
         files: "prisma/schema.prisma (after approval), new server/modules/exposures.mjs, server/auth/accessCatalog.mjs.",
-        checks: `${VERIFY}. node --test: another tenant and a member without health rights cannot read exposures.`,
-        gate: "Schema approval. Privacy rule from the Health and wellness plan 0.2." },
+        checks: `${VERIFY}. node --test: another tenant cannot read exposures; a member who is not the subject, not an admin, not attached to the report, and not granted health/safety rights cannot read them.`,
+        gate: "Schema approval. Privacy rule recorded on Health and wellness 0.2 (December 21, 2026)." },
     ],
   },
   {
@@ -171,10 +171,10 @@ const stages: StageDef[] = [
   },
   {
     id: "8", name: "Stage 8 — Background jobs and outbound delivery",
-    summary: "One place to run scheduled work and send email, text, voice calls, and SFTP files. Needed by scheduled reports, call shifts, open-seat reminders, due alerts, and storage retention.",
+    summary: "One place to run scheduled work and send email, text, voice calls, and SFTP files. Needed by scheduled reports, OT callouts, open-seat sign-up reminders, due alerts, and storage retention. Reminders and OT callouts stay two separate tools.",
     steps: [
       { n: "8.1", title: "Job runner", status: "New",
-        problem: "Each plan assumes its own 'daily job' (storage retention 1.1, payroll 3.2 open-seat reminders, Logistics due alerts). FirstDue scheduled reports (Analytics 5.1) and call shifts (Personnel and scheduling 4.1) need timed and triggered jobs too.",
+        problem: "Each plan assumes its own 'daily job' (storage retention 1.1, payroll 3.2 open-seat reminders, Logistics due alerts). FirstDue scheduled reports (Analytics 5.1) and OT callouts (Personnel and scheduling 4.1) need timed and triggered jobs too.",
         why: "One runner with a log is easier to watch and safer than many hidden timers.",
         fix: "A job table or Render cron that calls a protected server route. Each job is tenant-scoped, logged with start, end, result, and error, and safe to rerun. Times in the department time zone, 24-hour.",
         who: "Operator approves schema and any Render cron service; agent builds.",
@@ -183,27 +183,27 @@ const stages: StageDef[] = [
         checks: `${VERIFY}. node --test for next-run times and tenant scoping.`,
         gate: "Schema approval; Render plan cost if a cron service is added." },
       { n: "8.2", title: "Delivery channels: email, text, voice call, SFTP", status: "New",
-        problem: "Email (Resend) and text (Twilio) exist for messaging. Voice calls (FirstDue 'robo call' for call shifts) and SFTP file drops (scheduled reports, maybe a CAD feed) do not.",
-        why: "Call shifts need a phone call that reads the open shift and takes a reply. Scheduled reports may need to land in another system's folder.",
-        fix: "Add a voice-call sender (Twilio Voice) with press-1-to-accept, and an SFTP sender. Credentials in Render env or a secret store, never payloadJson or the browser. Every send is logged per tenant. Staging keeps MESSAGING_MODE=log unless deliberately testing live.",
+        problem: "Email (Resend) and text (Twilio) exist for messaging. Voice calls and SFTP file drops do not.",
+        why: "OT callouts need a phone call that reads the open seat and takes a reply. Open-seat reminders stay a separate text/bell notice. Scheduled reports may need to land in another system's folder.",
+        fix: "Operator OK December 21, 2026. Add a voice-call sender (Twilio Voice) with press-1-to-accept, and an SFTP sender. Credentials in Render env or a secret store, never payloadJson or the browser. Every send is logged per tenant. Staging keeps MESSAGING_MODE=log unless deliberately testing live.",
         who: "Operator sets up accounts and approves costs; agent builds.",
         done: "On staging with live mode switched on for a test, a voice call reaches the operator's phone and an SFTP test file lands on a test server.",
         files: "server/notifications/ (existing providers), new voice and SFTP providers.",
         checks: `${VERIFY}. Log mode by default on staging.`,
-        gate: "Accounts, costs, and secret storage approval." },
+        gate: "Accounts, costs, and secret storage approval. Operator already OK'd adding Twilio Voice and SFTP." },
     ],
   },
   {
     id: "9", name: "Stage 9 — AI service",
     summary: "From the FirstDue notes (P1-4, P2-1, P2-13, P2-15): voice narratives that fill report fields, and AI pre-review for QM. Both send report text, which can include patient data, to an outside AI vendor.",
     steps: [
-      { n: "9.1", title: "Pick the AI vendor and sign a BAA", status: "New",
+      { n: "9.1", title: "Pick the AI vendor and sign a BAA", status: "Updated",
         problem: "There is no AI code or vendor. EMS narratives are protected health information.",
-        why: "HIPAA requires a Business Associate Agreement with any vendor that receives patient data (NEMSIS plan Stage 9). The vendor must not train on our data.",
-        fix: "Operator chooses a vendor that signs a BAA and offers zero data retention (for example OpenAI, Anthropic, Google, or Microsoft Azure under their healthcare terms). Record cost per report estimate. Department switch through the AI package (Stage 4).",
-        who: "Operator.",
+        why: "HIPAA requires a Business Associate Agreement with any vendor that receives patient data (NEMSIS plan Stage 9). The vendor must not train on our data. AI is later in the build, not needed up front.",
+        fix: "Operator reviews the comparison on the Decisions tab when AI work starts, then chooses a vendor that signs a BAA and offers zero data retention. Recheck each vendor's current BAA page before signing; coverage changes. Record cost per report estimate. Hide AI per department with the Stage 4 menu switch.",
+        who: "Operator, later.",
         done: "Signed BAA on file and vendor recorded on this canvas.",
-        gate: "Operator contract. Nothing with patient data is sent before this." },
+        gate: "Operator contract. Nothing with patient data is sent before this. Not a blocker for earlier stages." },
       { n: "9.2", title: "Server AI helper with audit log", status: "New",
         problem: "No shared helper exists.",
         why: "Every AI call must stay server-side, be logged, and be limited per department.",
@@ -230,6 +230,21 @@ const stages: StageDef[] = [
         gate: "Render connection limits; operator approval." },
     ],
   },
+  {
+    id: "11", name: "Stage 11 — Shift Board (one command staffing screen)",
+    summary: "Personnel and scheduling 3.1, backlog 0.1 and 3.2, and payroll 1.5 all describe a command view of who is on which seat. One screen lives here. Feature plans point at this step after it is built.",
+    steps: [
+      { n: "11.1", title: "Build the Shift Board once, when the first plan needs it", status: "New",
+        problem: "Three plans named the same command calendar or Shift Board.",
+        why: "Building it in two plans wastes work. The operator decided December 21, 2026 that a piece named in several places is built first and lives on this canvas.",
+        fix: "One command view for a day or shift: every apparatus and seat, who fills it, open seats, below-minimum warnings, time off, trades, available people, and actions (assign, move, start an OT callout). If payroll 1.5, backlog 0.1, or Personnel 3.1 is the first plan to need this screen, build it in that wave, then mark the other plan steps as pointing here. Seat qualifications (Stage 5.2) and minimum staffing (Personnel 2.2) feed the board when they exist.",
+        who: "Agent when the first dependent plan reaches it; operator click-check.",
+        done: "A shift commander fills an open seat from the Shift Board without leaving it. Personnel 3.1, backlog 0.1 and 3.2, and payroll 1.5 point at this step.",
+        files: "src/PersonnelSchedulePage.tsx (reuse), new Shift Board view.",
+        checks: `${VERIFY}. Staging click-check on cifpdil.`,
+        gate: "Depends on Stage 5.2 when seat qualifications are required. No second copy on another plan." },
+    ],
+  },
 ];
 
 const decided = [
@@ -238,30 +253,42 @@ const decided = [
   ["2026-12-17 afternoon", "Superadmin tones", "Dispatch audio tone setup is a platform superadmin screen only Fire Ultimate HQ can open."],
   ["2026-12-17 afternoon", "Mutual-aid audio", "Mutual-aid departments hear all related 30-second clips."],
   ["2026-12-20", "FirstDue foundations", "Stages 4 to 10 added from the FirstDue meeting notes (docs/meetings/2026-12-17-firstdue-demo-notes.md). Operator: work that affects several areas is done first. Quick pre-plan is in the basic package; the full pre-plan is in the Fire Prevention package. Personnel Management hub is a shared objective. Existing personnel screens may stay where they are."],
+  ["2026-12-21", "Menu switches", "Custom packages wait. SuperAdmin menu under Admin Functions, superadmin only, lists every main menu and submenu with a checkbox per department. Unchecking Personnel hides Schedule, Certifications, Trades, and Notifications. Checking only Personnel > Notifications shows that submenu."],
+  ["2026-12-21", "SuperAdmin location", "The SuperAdmin menu lives under Admin Functions and only superadmin can see it. This replaces the earlier note that the HQ screen stays outside department Admin Functions."],
+  ["2026-12-21", "Seat qualifications", "Every department moves to seat qualifications. Admins add qualifications, put them on people, and require them on apparatus seats. Today's logic is hard-coded and will be made editable."],
+  ["2026-12-21", "Exposure privacy", "Member and admins by default. Anyone attached to that exposure report, including a company officer on it, can read that report. Health/safety officer reads when an admin grants permission. Admins can add exposure types."],
+  ["2026-12-21", "Voice and SFTP", "OK to add Twilio Voice and an SFTP sender."],
+  ["2026-12-21", "AI later", "AI vendor choice waits. Comparison table below is for review when that work starts."],
+  ["2026-12-21", "Shift Board home", "One Shift Board on Stage 11. Build it when the first of Personnel 3.1, backlog 0.1/3.2, or payroll 1.5 needs it, then point the other plans here."],
+  ["2026-12-21", "Reminders vs OT callout", "Open-seat sign-up reminders and the OT callout are separate. The OT callout name will change later."],
 ];
 
 const stillOpen = [
   ["Storage provider", "Cloudflare R2 (suggested, low egress cost) or AWS S3? Who creates the account?"],
   ["HQ tenant", "Which tenant is Fire Ultimate HQ for the superadmin guard?"],
   ["Mutual-aid responders", "How should a partner's on-duty and responding units appear in the phone app? Check IaR's setup."],
-  ["Package list (4.1)", "Which packages, and which modules in each? Is CAD plus map view plus quick pre-plan the basic package for every department?"],
-  ["Eligibility mode (5.2)", "Keep Kankakee on the hierarchy and offer exact-qualification matching to other departments, or move everyone to exact qualifications?"],
-  ["Exposure privacy (6.1)", "Who may read a member's exposures: the member, officers, a health officer role, admins?"],
-  ["Voice calls and SFTP (8.2)", "OK to add Twilio Voice for call shifts? Is SFTP needed in version 1 of scheduled reports?"],
-  ["AI vendor (9.1)", "Which vendor, and is a BAA acceptable on cost? Which departments get AI first?"],
+];
+
+const aiVendors = [
+  ["AWS Bedrock", "BAA through AWS Artifact. Bedrock is on the HIPAA-eligible list. Models include Claude.", "Often the simplest BAA path. Recheck the eligible-services list before signing."],
+  ["Azure OpenAI (Microsoft Foundry)", "Microsoft BAA is usually already in the Azure Product Terms for covered entities.", "Confirm the exact model is in Microsoft's current HIPAA scope."],
+  ["OpenAI API", "BAA on eligible API or enterprise healthcare products, with extra retention settings. Consumer ChatGPT and ChatGPT Business do not get a BAA.", "Do not use the public ChatGPT apps for patient data."],
+  ["Anthropic Claude API / Enterprise", "BAA on commercial API and Enterprise. Free, Pro, and Max chat apps are not covered. Some API features are excluded.", "Sign through the organization owner, then confirm which features the BAA covers."],
+  ["Google Gemini on Google Cloud", "BAA on the Google Cloud Gemini product (formerly Vertex AI). A public AI Studio key is not a BAA path.", "Public Gemini apps and AI Studio keys are a poor fit for clinical text."],
 ];
 
 const dependents = [
   ["Stage 1 File storage", "Dispatch audio 1.3 (clips), Logistics journal and inspection photos, phone 5.5 quick add photos, Fire Prevention pre-plan photos and floor plans, Command 360 building tab, later attachments"],
-  ["Stage 2 Superadmin console", "Dispatch audio 1.4 (tone setup), Stage 4.2 module switches"],
+  ["Stage 2 SuperAdmin menu", "Dispatch audio 1.4 (tone setup), Stage 4.2 menu switches. Lives under Admin Functions, superadmin only."],
   ["Stage 3 Mutual-aid links", "Phone plan 5.3 (map sharing) and mutual-aid responders, dispatch audio 2.3 (mutual-aid clips)"],
-  ["Stage 4 Module packages", "Every new module: Fire Prevention, Command 360, AI assistant, Health and wellness, Analytics, Logistics, Personnel and scheduling, payroll"],
-  ["Stage 5 Person record and qualifications", "Personnel and scheduling (all stages), payroll 1.2 rate, Command 360 crews, Health and wellness, Analytics score cards"],
+  ["Stage 4 Menu switches", "Every current menu and every new module: Fire Prevention, Command 360, AI assistant, Health and wellness, Analytics, Logistics, Personnel and scheduling, payroll"],
+  ["Stage 5 Person record and seat qualifications", "Personnel and scheduling (all stages), payroll 1.2 rate, Command 360 crews, Health and wellness, Analytics score cards"],
   ["Stage 6 Exposure record", "Health and wellness, NEMSIS chart, NERIS report, Fire Prevention inspections, Command 360, Logistics 5.1 PPE"],
   ["Stage 7 Field rules", "NEMSIS 15.6 call-type rules, NERIS conditional rules"],
-  ["Stage 8 Jobs and delivery", "Analytics 5.1 and 5.2, Personnel and scheduling 4.1 call shifts, payroll 3.2 reminders, Stage 1 retention, Logistics alerts"],
-  ["Stage 9 AI service", "AI assistant plan (voice narrative, AI QA)"],
+  ["Stage 8 Jobs and delivery", "Analytics 5.1 and 5.2, Personnel and scheduling 4.1 OT callouts, payroll 3.2 open-seat reminders, Stage 1 retention, Logistics alerts"],
+  ["Stage 9 AI service", "AI assistant plan (voice narrative, AI QA). Later in the build."],
   ["Stage 10 Live updates", "Command 360, phone call screens, display board"],
+  ["Stage 11 Shift Board", "Personnel and scheduling 3.1, backlog 0.1 and 3.2, payroll 1.5"],
 ];
 
 function Line({ label, value }: { label: string; value?: string }) {
@@ -294,29 +321,30 @@ function StepCard({ s }: { s: Step }) {
 
 export default function Plan() {
   const theme = useHostTheme();
-  const tabs = ["Start here", "Stage 0", "Stage 1 — Storage", "Stage 2 — Superadmin", "Stage 3 — Mutual aid", "Stage 4 — Packages", "Stage 5 — Person record", "Stage 6 — Exposures", "Stage 7 — Field rules", "Stage 8 — Jobs and delivery", "Stage 9 — AI service", "Stage 10 — Live updates", "Decisions", "Data safety", "Parked & future"] as const;
+  const tabs = ["Start here", "Stage 0", "Stage 1 — Storage", "Stage 2 — Superadmin", "Stage 3 — Mutual aid", "Stage 4 — Menu switches", "Stage 5 — Person record", "Stage 6 — Exposures", "Stage 7 — Field rules", "Stage 8 — Jobs and delivery", "Stage 9 — AI service", "Stage 10 — Live updates", "Stage 11 — Shift Board", "Decisions", "Data safety", "Parked & future"] as const;
   type T = typeof tabs[number];
   const [tab, setTab] = useState<T>("Start here");
   const stageFor: Record<string, string> = {
     "Stage 0": "0", "Stage 1 — Storage": "1", "Stage 2 — Superadmin": "2", "Stage 3 — Mutual aid": "3",
-    "Stage 4 — Packages": "4", "Stage 5 — Person record": "5", "Stage 6 — Exposures": "6", "Stage 7 — Field rules": "7",
+    "Stage 4 — Menu switches": "4", "Stage 5 — Person record": "5", "Stage 6 — Exposures": "6", "Stage 7 — Field rules": "7",
     "Stage 8 — Jobs and delivery": "8", "Stage 9 — AI service": "9", "Stage 10 — Live updates": "10",
+    "Stage 11 — Shift Board": "11",
   };
   const st = stages.find((s) => s.id === stageFor[tab]);
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · FirstDue foundations added as Stages 4 to 10 · Branch features/worktree-3 · Planning only · Next is Stage 0.2 questions</Text>
+        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · FirstDue 1.1 answers recorded · Stage 11 Shift Board added · Branch features/worktree-3 · Planning only · Next is Stage 0.2 questions</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
-      <Callout tone="info" title="Next: Stage 0.2 and the new Still open rows">
-        Pick the storage provider, name the HQ tenant, and check IaR for mutual-aid responders. Then answer the FirstDue foundation questions (packages, eligibility mode, exposure privacy, voice and SFTP, AI vendor). Build each stage only when the first dependent plan reaches it.
+      <Callout tone="info" title="Next: Stage 0.2 remaining questions">
+        Pick the storage provider, name the HQ tenant, and check IaR for mutual-aid responders. FirstDue answers for menu switches, seat qualifications, exposure privacy, and voice/SFTP are recorded. AI vendor review is later. Operator goal: finish this plan first where possible. Build each stage when the first dependent plan reaches it, then point the other plans at the finished step.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
       {tab === "Start here" && (
         <Stack gap={12}>
-          <Text>These pieces are built once and reused. Build a stage just before the first plan that needs it, not all at once. Stages 4 to 10 came from the FirstDue meeting (December 20, 2026); the proposed order is on the FirstDue intake canvas.</Text>
+          <Text>These pieces are built once and reused. Operator goal: finish this plan first where possible, unless something else must be built first. If a feature plan reaches a shared screen, build that screen then and point the other plans here. Stages 4 to 11 came from the FirstDue meeting; the proposed order is on the FirstDue intake canvas.</Text>
           <H3>Who depends on what</H3>
           <Table headers={["Stage", "Needed by"]} rows={dependents} striped />
           <Callout tone="warning" title="Hard rules">
@@ -337,6 +365,9 @@ export default function Plan() {
           <Table headers={["Date", "Topic", "Decision"]} rows={decided} striped />
           <H2>Still open</H2>
           <Table headers={["Topic", "Question"]} rows={stillOpen} striped />
+          <H2>AI vendor comparison (review later)</H2>
+          <Text size="small" tone="secondary">For operator review when AI work starts. Recheck each vendor page before signing a BAA. Consumer chat apps are not for patient data. Source notes checked December 2026.</Text>
+          <Table headers={["Vendor", "BAA path", "What to watch"]} rows={aiVendors} striped />
         </Stack>
       )}
       {tab === "Data safety" && (
@@ -346,7 +377,7 @@ export default function Plan() {
             ["Tenant prefix", "Every stored file key starts with tenantId. Downloads check the session tenant first."],
             ["Secrets", "Storage keys and PLATFORM_ADMIN_KEY stay in Render env. Never in payloadJson or the browser."],
             ["Cross-tenant reads", "Only through canShareWith or a public flag. Default is private."],
-            ["Module switches", "Only Fire Ultimate HQ sets them. Never stored where a department admin can edit."],
+            ["Menu switches", "Only Fire Ultimate HQ sets them, from Admin Functions > SuperAdmin. Never stored where a department admin can edit."],
             ["Patient data to AI", "Nothing with patient data goes to an AI vendor without a signed BAA and zero retention."],
             ["Exposures", "Personal health data. Read rights limited by the rule in 6.1."],
             ["Outbound secrets", "Voice, SFTP, and AI keys in Render env or a secret store only."],
@@ -363,6 +394,8 @@ export default function Plan() {
           rows={[
             ["Enterprise multi-department groups", "Dispatch audio notes a later enterprise setup for tied departments. Mutual-aid links cover version 1."],
             ["Superadmin billing and tenant creation UI", "Not needed until more departments onboard."],
+            ["Custom module packages and pricing", "Operator will design named packages later. Version 1 is per-menu and per-submenu checkboxes."],
+            ["Rename the OT callout", "Operator does not like the name 'call shifts'. Rename when a better name is chosen."],
           ]}
           striped
         />

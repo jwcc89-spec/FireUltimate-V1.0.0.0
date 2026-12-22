@@ -41,11 +41,11 @@ const stages: StageDef[] = [
         who: "Operator.",
         done: "Screens received and summarized on this canvas.",
         gate: "None." },
-      { n: "0.3", title: "Decide which overlapping screens merge", status: "New",
-        problem: "The Shift Board looks like backlog plan 0.1 (command-style month calendar) and 3.2, and payroll plan 1.5 (command month calendar). Payroll 3.2 open-seat reminders look like call shifts (4.1).",
+      { n: "0.3", title: "Decide which overlapping screens merge", status: "Done",
+        problem: "The Shift Board looks like backlog plan 0.1 (command-style month calendar) and 3.2, and payroll plan 1.5 (command month calendar). Payroll 3.2 open-seat reminders were compared with the OT callout (4.1).",
         why: "Building the same screen in two plans wastes work and confuses users.",
-        fix: "Operator picks one home for each pair. Agent updates all three canvases.",
-        who: "Operator decides; agent records.",
+        fix: "Decided December 21, 2026. The Shift Board lives on Shared foundations Stage 11 and is built once, when the first of those plans needs it; this plan's 3.1 then points there. Open-seat reminders and the OT callout stay two separate tools. Reminders ask people to open the calendar and sign up. The OT callout (current name 'call shifts', rename later) runs when minimum manning is not met, using qualifications, the hiring equalization list, and the department overtime rules.",
+        who: "Operator decided; agent recorded.",
         done: "Each overlap has one owning plan and step.",
         gate: "None." },
     ],
@@ -67,20 +67,20 @@ const stages: StageDef[] = [
   },
   {
     id: "2", name: "Stage 2 — Qualifications, staffing, and assignments",
-    summary: "Schedule by qualification for departments that want it, define minimum staffing, and make apparatus assignments and split shifts easier.",
+    summary: "Schedule by seat qualifications for every department, define minimum staffing, and make apparatus assignments and split shifts easier.",
     steps: [
-      { n: "2.1", title: "Schedule eligibility by qualification (P2-19)", status: "New",
-        problem: "Eligibility is a hierarchy (server/trades/eligibility.mjs): a higher rank can fill a lower seat.",
-        why: "FirstDue schedules and allows based on the qualifications a person holds. Kankakee's hierarchy still works for Kankakee.",
-        fix: "Use the department eligibility mode from Shared foundations 5.2. Seats list required qualifications. In Exact mode the schedule, trades, overrides, and call shifts only offer people holding them. Hierarchy mode behaves exactly as today.",
+      { n: "2.1", title: "Schedule eligibility by seat qualification (P2-19)", status: "Updated",
+        problem: "Eligibility is a hierarchy (server/trades/eligibility.mjs): a higher rank can fill a lower seat. Seat rules that exist today are hard-coded.",
+        why: "The operator decided December 21, 2026 that every department moves to seat qualifications.",
+        fix: "Use Shared foundations 5.2. Admins add qualifications, put them on people, and require them on apparatus seats. The schedule, trades, overrides, and OT callouts only offer people who hold the seat's required qualifications. After migration, current Kankakee assignments keep the same people eligible, then the lists are editable.",
         who: "Agent; operator click-check on Kankakee data and a test department.",
-        done: "All existing trade and seat tests pass; a test department in Exact mode blocks an unqualified person.",
+        done: "A person missing a required seat qualification is not offered that seat. Current Kankakee assignments still match after migration.",
         files: "server/trades/eligibility.mjs, src/scheduleUtils.ts, src/PersonnelSchedulePage.tsx.",
         checks: `${VERIFY}.`,
         gate: "Depends on Shared foundations 5.2." },
       { n: "2.2", title: "Minimum staffing rules (P2-22)", status: "New",
         problem: "Eligibility reads a minimumPersonnel value, but departments cannot define staffing minimums by apparatus, station, shift, and qualification.",
-        why: "Open-shift detection, call shifts, and the Shift Board all need to know what 'short' means.",
+        why: "Open-shift detection, OT callouts, and the Shift Board all need to know what 'short' means.",
         fix: "Admin sets minimums: per apparatus (riders and required qualifications), per station, and per shift (for example 2 Paramedics department-wide). The schedule highlights any day below minimum.",
         who: "Agent; operator click-check.",
         done: "Setting Medic 1 to need a Paramedic flags a day where Medic 1 has none.",
@@ -105,12 +105,12 @@ const stages: StageDef[] = [
       { n: "3.1", title: "Shift Board (P2-23)", status: "New",
         problem: "There is no single command screen for today's staffing.",
         why: "FirstDue's Shift Board is where the shift commander spends 90% of the time to add, change, and update the schedule. The operator thinks our current screens work well for Kankakee but the logic must fit all departments.",
-        fix: "One command view for a day or shift: every apparatus and seat, who fills it, open seats, below-minimum warnings, time off, trades, available people, and actions (assign, move, call shift). Overlap with backlog 0.1 and payroll 1.5 is settled in 0.3 first.",
-        who: "Agent after 0.3; operator click-check.",
-        done: "A shift commander fills an open seat from the Shift Board without leaving it.",
-        files: "src/PersonnelSchedulePage.tsx (reuse), new Shift Board view.",
+        fix: "Do not build a second copy. The screen lives on Shared foundations Stage 11. When this plan reaches 3.1, either build Stage 11 then or point here at the finished Shared foundations step. The view: every apparatus and seat, who fills it, open seats, below-minimum warnings, time off, trades, available people, and actions (assign, move, start an OT callout).",
+        who: "Agent after Shared foundations 11.1, or as part of that step; operator click-check.",
+        done: "A shift commander fills an open seat from the Shift Board without leaving it. This step points at Shared foundations 11.1.",
+        files: "src/PersonnelSchedulePage.tsx (reuse), Shift Board view owned by Shared foundations 11.1.",
         checks: `${VERIFY}.`,
-        gate: "Depends on 0.3, 2.1, and 2.2." },
+        gate: "Depends on Shared foundations 11.1, 2.1, and 2.2." },
       { n: "3.2", title: "Scheduling deputy for off-roster and part-time personnel (P2-24)", status: "New",
         problem: "There are no work-hour limits for part-timers.",
         why: "From the notes: the scheduling deputy shows violations of preset work limits, for example a part-timer over 30 hours a week.",
@@ -123,7 +123,7 @@ const stages: StageDef[] = [
       { n: "3.3", title: "Members mark themselves available (P2-25)", status: "New",
         problem: "Nobody can say 'I can work Tuesday'.",
         why: "From the notes: people mark available days; they show on the Shift Board and are called or notified first for an open shift.",
-        fix: "Member marks available days or times (desktop and phone). The Shift Board and call shifts list available people first.",
+        fix: "Member marks available days or times (desktop and phone). The Shift Board and OT callouts list available people first.",
         who: "Agent.",
         done: "A member marks Tuesday available and appears first on Tuesday's open-seat list.",
         files: "Schedule page, new availability store.",
@@ -133,18 +133,18 @@ const stages: StageDef[] = [
   },
   {
     id: "4", name: "Stage 4 — Filling open shifts",
-    summary: "Call shifts by text and robo call, the smart move suggestion, and the Job Board.",
+    summary: "OT callouts by text and voice (current working name: call shifts; rename later), the smart move suggestion, and the Job Board. Open-seat sign-up reminders stay on the payroll plan.",
     steps: [
-      { n: "4.1", title: "Call shifts: automatic texts and calls for open seats (P2-18, P2-21)", status: "New",
-        problem: "Open seats are filled by phone calls made by hand. Payroll 3.2 plans reminders but not callouts.",
-        why: "From the notes: call shifts automatically robo call or text people when there is an open spot, using qualifications from the personnel profile and groups.",
-        fix: "1) From an open seat, 'Call shift' builds the list of eligible people (qualification, rest and hour rules, not already working) ordered by the department rule (available first, then overtime list order or seniority). 2) Sends texts and voice calls in waves with a reply to accept (Shared foundations 8.2). 3) First valid accept fills the seat and stops the callout. 4) Every contact and answer is logged.",
+      { n: "4.1", title: "OT callout: automatic texts and calls when minimum manning is not met (P2-18, P2-21)", status: "Updated",
+        problem: "Open OT seats are filled by phone calls made by hand. Payroll 3.2 reminders are a different tool: they ask people to open the calendar and sign up.",
+        why: "From the notes and the operator on December 21, 2026: when minimum manning is not met, the department hires overtime using the qualification list, the hiring equalization list, and the overtime rules. The working name 'call shifts' will change later.",
+        fix: "1) When minimum manning is not met, the OT callout builds the list of eligible people (seat qualifications, equalization / hiring list, rest and hour rules, not already working). 2) Sends texts and voice calls in waves with a reply to accept (Shared foundations 8.2). 3) First valid accept fills the seat and stops the callout. 4) Every contact and answer is logged. This does not replace payroll 3.2 sign-up reminders.",
         who: "Agent; operator approves voice calls and costs.",
         done: "On staging in log mode, a callout lists eligible people in order; in a live test the operator's phone accepts and the seat fills.",
         files: "New server/schedule/callShifts.mjs, server/notifications/, src/PersonnelSchedulePage.tsx.",
         checks: `${VERIFY}. node --test for the eligible list and stop-on-accept.`,
-        gate: "Depends on 2.1, 2.2, and Shared foundations Stage 8. Overlap with payroll 3.2 settled in 0.3." },
-      { n: "4.2", title: "Smart call shift: suggest moves to widen the list (P2-21)", status: "New",
+        gate: "Depends on 2.1, 2.2, and Shared foundations Stage 8. Separate from payroll 3.2 reminders." },
+      { n: "4.2", title: "Smart OT callout: suggest moves to widen the list (P2-21)", status: "New",
         problem: "A Paramedic seat may have nobody to call while a Paramedic sits in an EMT seat.",
         why: "From the notes: before calling, it analyzes the day to see who can be moved to open a lower-qualified seat so more people are eligible.",
         fix: "Before sending, check the day for moves (for example move a qualified member to the open seat and call for the lower seat they left). Show suggested moves; the shift commander accepts one or skips.",
@@ -171,7 +171,7 @@ const stages: StageDef[] = [
       { n: "5.1", title: "Time-off requests and approvals (P2-17)", status: "New",
         problem: "Members cannot request time off in the app. Vacation and Kelly days exist in the schedule, but there is no request and approval flow.",
         why: "The operator called time off from the phone very important (phone plan 5.7 is the phone screen).",
-        fix: "Request: type (vacation, sick, personal, comp, admin-defined), dates, full shift or hours, note. Approver by department rule (shift commander or admin). Approved time off shows on the schedule and opens the seat (which can start a call shift). Balances later with payroll.",
+        fix: "Request: type (vacation, sick, personal, comp, admin-defined), dates, full shift or hours, note. Approver by department rule (shift commander or admin). Approved time off shows on the schedule and opens the seat (which can start an OT callout if minimum manning is not met). Balances later with payroll.",
         who: "Agent; operator click-check.",
         done: "A request approved on the desktop shows on the schedule and the seat shows open.",
         files: "src/PersonnelSchedulePage.tsx, new time-off routes, notifications.",
@@ -195,23 +195,26 @@ const decided = [
   ["2026-12-20", "Personnel hub", "Combine personnel areas into one Personnel Management section; the existing screens may stay where they are. Shared objective."],
   ["2026-12-20", "Qualifications", "Qualifications set on the person link to the schedule. Revamp the hierarchy-only model."],
   ["2026-12-20", "Time off", "Requesting time off from the phone is very important."],
+  ["2026-12-21", "Seat qualifications", "Every department moves to seat qualifications (Shared foundations 5.2)."],
+  ["2026-12-21", "Shift Board", "Owned by Shared foundations Stage 11. This plan's 3.1 points there."],
+  ["2026-12-21", "Reminders vs OT callout", "Payroll 3.2 reminders and this plan's 4.1 OT callout stay separate. Rename 'call shifts' later."],
 ];
 
 const stillOpen = [
   ["FirstDue screens (before 1.1)", "Screenshots or video of the FirstDue personnel view and Shift Board."],
-  ["Overlaps (before 3.1 and 4.1)", "Shift Board vs backlog 0.1 and payroll 1.5; call shifts vs payroll 3.2. Which plan owns each?"],
-  ["Callout order (before 4.1)", "Available first, then overtime list rotation, seniority, or fewest hours?"],
+  ["Callout order (before 4.1)", "Hiring equalization list order, available first, seniority, or fewest hours?"],
   ["Part-time rules (before 3.2)", "Which hour limits apply to part-timers and off-roster people?"],
   ["Approvers (before 5.1)", "Who approves time off: shift commander, chief, admin? Different by type?"],
   ["Vacation rules (before 5.2)", "Kankakee time limit per turn, maximum off per day, and what counts for seniority."],
 ];
 
 const dependsOn = [
-  ["Shared foundations Stage 5", "Person record and qualification model (5.1, 5.2)"],
-  ["Shared foundations Stage 8", "Texts, voice calls, and timed jobs for call shifts and bidding"],
-  ["Shared foundations Stage 4", "Personnel and scheduling package switch"],
-  ["Backlog plan Stage 0", "Current schedule refinements already planned there (0.1 overlaps 3.1)"],
-  ["Payroll plan", "Pay rate on the person, comp time, open-seat reminders (overlaps)"],
+  ["Shared foundations Stage 5", "Person record and seat qualifications (5.1, 5.2)"],
+  ["Shared foundations Stage 8", "Texts, voice calls, and timed jobs for OT callouts and bidding"],
+  ["Shared foundations Stage 4", "Personnel menu and submenu switches"],
+  ["Shared foundations Stage 11", "Shift Board; this plan's 3.1 points there"],
+  ["Backlog plan Stage 0", "Current schedule refinements; 0.1 points at Shared foundations 11"],
+  ["Payroll plan", "Pay rate on the person, comp time, open-seat sign-up reminders (separate from OT callouts)"],
   ["Phone plan 5.7", "Time-off screen on the phone"],
 ];
 
@@ -251,22 +254,22 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · Created from the FirstDue meeting notes · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 FirstDue screens</Text>
+        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · Overlaps and seat qualifications recorded · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 FirstDue screens</Text>
         <H1>Fire Ultimate — Personnel and scheduling revamp plan</H1>
       </Stack>
-      <Callout tone="info" title="Next: Stage 0.2 and 0.3">
-        Get the FirstDue personnel and Shift Board screens, and decide which overlapping screens merge. Shared foundations Stage 5 (person record and qualifications) comes before any build here.
+      <Callout tone="info" title="Next: Stage 0.2">
+        Get the FirstDue personnel and Shift Board screens. Overlaps are recorded: Shift Board lives on Shared foundations 11; OT callouts and sign-up reminders stay separate. Shared foundations Stage 5 comes before any build here.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
       {tab === "Start here" && (
         <Stack gap={12}>
-          <Text>One person record with qualifications, a Shift Board for the shift commander, part-time rules, availability, call shifts, the Job Board, time off, and vacation bidding.</Text>
+          <Text>One person record with seat qualifications, a Shift Board for the shift commander, part-time rules, availability, OT callouts, the Job Board, time off, and vacation bidding.</Text>
           <Text size="small" tone="secondary">Source: {NOTES} (Part 2 bullets 9 and 17 to 27).</Text>
           <H3>Needs these first</H3>
           <Table headers={["Plan and step", "Why"]} rows={dependsOn} striped />
           <Callout tone="warning" title="Hard rules">
-            Kankakee's schedule must behave exactly as today unless the operator says otherwise. Click tests only on cifpdil staging (and Kankakee demo data where named). Tenant isolation. 24-hour time. No schema, migration, or auth without approval. Staging stays MESSAGING_MODE=log unless deliberately testing live.
+            After the seat-qualification migration, current Kankakee assignments keep the same people eligible, then admins can edit the lists. Click tests only on cifpdil staging (and Kankakee demo data where named). Tenant isolation. 24-hour time. No schema, migration, or auth without approval. Staging stays MESSAGING_MODE=log unless deliberately testing live.
           </Callout>
         </Stack>
       )}
@@ -292,7 +295,7 @@ export default function Plan() {
             ["Tenant isolation", "People, schedules, callouts, bids, and requests belong to one department."],
             ["Personal data", "Phone numbers, pay, exposures, and time-off reasons are visible only to the person and users with rights."],
             ["Outbound", "Texts and calls go through the logged delivery helpers; staging uses log mode."],
-            ["Existing schedule", "Kankakee behavior unchanged; trade and eligibility tests must keep passing."],
+            ["Existing schedule", "After migration, current Kankakee assignments keep the same people eligible. Trade tests are updated only where they assert the old hierarchy."],
             ["Schema", "New tables wait for approval. Neon backup branch first."],
             ["Staging", "Click tests on https://cifpdil.staging.fireultimate.app."],
           ]}

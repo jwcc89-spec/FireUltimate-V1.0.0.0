@@ -50,7 +50,7 @@ const stages: StageDef[] = [
       { n: "1.1", title: "Command 360 page for one incident (P1-1)", status: "New",
         problem: "Command is only an apparatus status (phone plan decision 2026-12-17). There is no board.",
         why: "On FirstDue, tapping Command on scene opens the board on the tablet.",
-        fix: "1) A Command 360 page for one incident, laid out for an iPad in landscape and usable on a desktop. 2) Opens from phone plan 5.4 (Command status) and from the incident on the desktop. 3) The board is saved against the incident: boxes, which unit or crew is in each, and a time-stamped log of every move. 4) Only one person 'has command' on the board at a time; command can be transferred, which is logged. 5) Behind the Command 360 package switch (Shared foundations Stage 4).",
+        fix: "1) A Command 360 page for one incident, laid out for an iPad in landscape and usable on a desktop. 2) Opens from phone plan 5.4 (Command status) and from the incident on the desktop. 3) The board is saved against the incident: boxes, which unit or crew is in each, and a time-stamped log of every move. 4) Only one person 'has command' on the board at a time; command can be transferred, which is logged. 5) Behind the Command 360 menu switch (Shared foundations Stage 4).",
         who: "Operator approves schema; agent builds; operator click-check on an iPad.",
         done: "A test incident on cifpdil staging opens an empty board on an iPad and on a desktop; reloading keeps its state.",
         files: "New src/pages/command360/, new server/modules/command360.mjs, server/modules/registerModuleRoutes.mjs, prisma/schema.prisma (board and log tables, after approval), src/appData.ts, server/auth/accessCatalog.mjs (command360.use).",
@@ -193,7 +193,7 @@ const dependsOn = [
   ["Shared foundations Stage 5", "Person record for crews"],
   ["Shared foundations Stage 1", "Floor plan files"],
   ["Shared foundations Stage 6", "Exposure record"],
-  ["Shared foundations Stage 4", "Command 360 package switch"],
+  ["Shared foundations Stage 4", "Command 360 menu switch"],
   ["Fire Prevention plan Stage 1", "Quick pre-plan data for the Building tab"],
   ["Backlog plan 7.1", "NERIS 1.5 field names before 4.2"],
 ];
@@ -234,7 +234,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · Created from the FirstDue meeting notes · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 board photos</Text>
+        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · Menu switch noted · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 board photos</Text>
         <H1>Fire Ultimate — Command 360 plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.2">
