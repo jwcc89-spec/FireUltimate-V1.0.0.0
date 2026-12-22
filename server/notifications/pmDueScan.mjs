@@ -24,7 +24,7 @@ export async function scanPmDue(prisma, { now = new Date() } = {}) {
     const today = dateKey(now);
     for (const schedule of schedules) {
       const due = dateKey(schedule.nextDueAt);
-      const path = schedule.assetKind === "equipment" ? "/apparatus/equipment-maintenance" : "/apparatus/maintenance-logs";
+      const path = schedule.assetKind === "equipment" ? "/maintenance/equipment" : "/maintenance/logs";
       const linkPath = `${path}?tab=pm&pm=${schedule.id}&due=${due}`;
       const already = await prisma.notification.findFirst({
         where: { tenantId: schedule.tenantId, eventKey: "maintenance.pmDue", linkPath },

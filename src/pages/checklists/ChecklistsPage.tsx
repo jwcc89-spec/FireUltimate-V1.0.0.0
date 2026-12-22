@@ -61,15 +61,18 @@ const EMPTY_ASSIGNMENT: ChecklistAssignmentInput & { id: string | null } = {
 
 const EMPTY_KIT: Omit<Kit, "id"> & { id: string | null } = { id: null, name: "", kitType: "", locationRef: "", notes: "" };
 
-export function ChecklistsPage({ username }: { username: string }) {
+export function ChecklistsPage({ username, kitsOnly = false }: { username: string; kitsOnly?: boolean }) {
   const grants = useMyPermissions();
   const canManage = grants?.["inventory.manage"] === true;
   const canComplete = grants?.["inventory.complete"] === true;
   const lookups = useModuleLookups();
   const myName = fullNameForUsername(lookups, username);
-  const [tab, setTab] = useState<Tab>("checklists");
+  const [tab, setTab] = useState<Tab>(kitsOnly ? "kits" : "checklists");
+  const visibleTabs = kitsOnly
+    ? TABS.filter((entry) => entry.id === "kits")
+    : TABS.filter((entry) => entry.id !== "kits" && (canManage || !entry.manageOnly));
   useTabParam(
-    TABS.filter((entry) => canManage || !entry.manageOnly).map((entry) => entry.id),
+    visibleTabs.map((entry) => entry.id),
     setTab,
   );
   const [view, setView] = useState<View>({ kind: "list" });
@@ -288,8 +291,12 @@ export function ChecklistsPage({ username }: { username: string }) {
     <section className="page-section">
       <header className="page-header">
         <div>
-          <h1>Checklists</h1>
-          <p>Shift, daily, weekly and monthly checks for apparatus, stations and kits. Failed, short or expired items are flagged for an admin.</p>
+          <h1>{kitsOnly ? "Kits" : "Checklists"}</h1>
+          <p>
+            {kitsOnly
+              ? "Drug boxes, jump bags, and other kits that hold contents. Location is a unit or station name."
+              : "Shift, daily, weekly and monthly checks for apparatus, stations and kits. Failed, short or expired items are flagged for an admin."}
+          </p>
         </div>
         <div className="header-actions">
           {tab === "checklists" && canComplete ? (
@@ -339,8 +346,9 @@ export function ChecklistsPage({ username }: { username: string }) {
         </div>
       </header>
 
+      {kitsOnly ? null : (
       <nav className="department-editor-toolbar-actions maintenance-tabs" aria-label="Checklist sections">
-        {TABS.filter((entry) => canManage || !entry.manageOnly).map(({ id, label, Icon }) => (
+        {visibleTabs.map(({ id, label, Icon }) => (
           <button
             key={id}
             type="button"
@@ -351,6 +359,7 @@ export function ChecklistsPage({ username }: { username: string }) {
           </button>
         ))}
       </nav>
+      )}
       {error ? <p className="field-error">{error}</p> : null}
       {loading ? <p className="field-hint">Loading...</p> : null}
 
@@ -462,10 +471,14 @@ export function ChecklistsPage({ username }: { username: string }) {
             rowKey={(row) => row.id}
             emptyText="No kits yet. Add jump bags, RIT packs and other kits that are checked on their own."
             defaultSort={{ id: "name", direction: "asc" }}
-            onRowClick={(row) => {
-              dialog.setError("");
-              setKitDraft({ ...row });
-            }}
+            onRowClick={
+              canManage
+                ? (row) => {
+                    dialog.setError("");
+                    setKitDraft({ ...row });
+                  }
+                : undefined
+            }
           />
         </article>
       ) : null}

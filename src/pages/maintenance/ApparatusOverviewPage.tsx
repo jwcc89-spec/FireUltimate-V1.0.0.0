@@ -24,15 +24,15 @@ import {
   todayKey,
 } from "./maintenanceUtils";
 
-const MAINTENANCE_PATH = "/apparatus/maintenance-logs";
-const INSPECTIONS_PATH = "/apparatus/inspections";
+const MAINTENANCE_PATH = "/maintenance/logs";
+const INSPECTIONS_PATH = "/e-checks/apparatus-inspections";
 const DEFICIENCY = "Deficiency";
 
 function recordLink(params: Record<string, string>): string {
   return `${MAINTENANCE_PATH}?${new URLSearchParams(params).toString()}`;
 }
 
-/** Apparatus menu landing page: fleet status, open work and recent activity from maintenance records. */
+/** Assets > Apparatus: fleet status, open work and recent activity from maintenance records. */
 export function ApparatusOverviewPage() {
   const navigate = useNavigate();
   const grants = useMyPermissions();

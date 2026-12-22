@@ -76,6 +76,7 @@ function sortedAllowed(grants) {
 test("baseline access snapshot matches current role policy with no grants", async () => {
   const expectedByRole = {
     user: [
+      "controlled.sign",
       "ems.write",
       "incidents.view",
       "inventory.complete",
@@ -86,6 +87,7 @@ test("baseline access snapshot matches current role policy with no grants", asyn
       "timesheets.submit",
     ],
     subadmin: [
+      "controlled.sign",
       "ems.write",
       "incidents.view",
       "inventory.complete",
@@ -102,6 +104,8 @@ test("baseline access snapshot matches current role policy with no grants", asyn
       "billing.view",
       "cad.emails.view",
       "cad.rules",
+      "controlled.manage",
+      "controlled.sign",
       "displays.manage",
       "ems.adminFields",
       "ems.manage",
@@ -125,10 +129,12 @@ test("baseline access snapshot matches current role policy with no grants", asyn
       "pay.view",
       "policies.acknowledge",
       "policies.manage",
+      "ppe.manage",
       "prevention.manage",
       "reports.edit",
       "schedule.edit",
       "settings.department",
+      "supplies.manage",
       "timesheets.approve",
       "timesheets.submit",
       "users.manage",

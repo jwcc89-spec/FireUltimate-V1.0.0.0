@@ -271,10 +271,10 @@ function MaintenanceWidget() {
   if (!data) return <Loading error={error} />;
   const { open, scheduled = 0, overdue, outOfService, recent } = data.maintenance;
   const counts = [
-    { label: "Scheduled", value: scheduled, to: "/apparatus/maintenance-logs?filter=scheduled" },
-    { label: "Open", value: open, to: "/apparatus/maintenance-logs?filter=open" },
-    { label: "Overdue", value: overdue, to: "/apparatus/maintenance-logs?filter=overdue" },
-    { label: "Out of Service", value: outOfService, to: "/apparatus/maintenance-logs?filter=outOfService" },
+    { label: "Scheduled", value: scheduled, to: "/maintenance/logs?filter=scheduled" },
+    { label: "Open", value: open, to: "/maintenance/logs?filter=open" },
+    { label: "Overdue", value: overdue, to: "/maintenance/logs?filter=overdue" },
+    { label: "Out of Service", value: outOfService, to: "/maintenance/logs?filter=outOfService" },
   ];
   return (
     <>
@@ -293,7 +293,7 @@ function MaintenanceWidget() {
           {recent.map((record) => (
             <li key={record.id}>
               <Link
-                to={`/apparatus/${record.assetKind === "equipment" ? "equipment-maintenance" : "maintenance-logs"}?record=${encodeURIComponent(record.id)}`}
+                to={`${record.assetKind === "equipment" ? "/maintenance/equipment" : "/maintenance/logs"}?record=${encodeURIComponent(record.id)}`}
               >
                 <span className="dashboard-list-main">
                   <strong>{`${record.recordNumber} ${record.assetRef}`.trim()}</strong>
@@ -323,7 +323,7 @@ function ChecksDueWidget({ canReview }: { canReview: boolean }) {
     <>
       {canReview && data.flagged > 0 ? (
         <p className="dashboard-widget-alert">
-          <Link to="/file-center/checklists">{`${data.flagged} flagged check${data.flagged === 1 ? "" : "s"} need review`}</Link>
+          <Link to="/e-checks/checklists">{`${data.flagged} flagged check${data.flagged === 1 ? "" : "s"} need review`}</Link>
         </p>
       ) : null}
       {data.open.length === 0 ? (
@@ -332,7 +332,7 @@ function ChecksDueWidget({ canReview }: { canReview: boolean }) {
         <ul className="dashboard-list">
           {data.open.map((assignment) => (
             <li key={assignment.id}>
-              <Link to="/file-center/checklists">
+              <Link to="/e-checks/checklists">
                 <span className="dashboard-list-main">
                   <strong>{assignment.templateName}</strong>
                   <small>{[assignment.targetLabel, assignment.assignedTo].filter(Boolean).join(" - ") || "Anyone"}</small>

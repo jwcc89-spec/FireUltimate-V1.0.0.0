@@ -72,24 +72,29 @@ export const MODULE_SETTINGS: ModuleSettings[] = [
   {
     id: "maintenance",
     title: "Apparatus Maintenance",
-    pages: ["/apparatus/maintenance-logs"],
-    links: maintenanceLinks("/apparatus/maintenance-logs"),
+    pages: ["/maintenance/logs"],
+    links: maintenanceLinks("/maintenance/logs"),
   },
   {
     id: "equipmentMaintenance",
     title: "Equipment Maintenance",
-    pages: ["/apparatus/equipment-maintenance"],
-    links: maintenanceLinks("/apparatus/equipment-maintenance"),
+    pages: ["/maintenance/equipment"],
+    links: maintenanceLinks("/maintenance/equipment"),
   },
   {
     id: "checklists",
     title: "Checklists",
-    pages: ["/file-center/checklists"],
+    pages: ["/e-checks/checklists"],
     links: [
-      { label: "Templates", path: "/file-center/checklists?tab=templates", permission: "inventory.manage" },
-      { label: "Assignments", path: "/file-center/checklists?tab=assignments", permission: "inventory.manage" },
-      { label: "Kits", path: "/file-center/checklists?tab=kits", permission: "inventory.manage" },
+      { label: "Templates", path: "/e-checks/checklists?tab=templates", permission: "inventory.manage" },
+      { label: "Assignments", path: "/e-checks/checklists?tab=assignments", permission: "inventory.manage" },
     ],
+  },
+  {
+    id: "kits",
+    title: "Kits",
+    pages: ["/assets/kits"],
+    links: [{ label: "Kits", path: "/assets/kits", permission: "inventory.manage" }],
   },
   {
     id: "prevention",
@@ -136,7 +141,7 @@ export function moduleSettingsForPath(pathname: string): ModuleSettings | undefi
   return best?.entry;
 }
 
-/** Every module with a gear whose pages sit under a sidebar menu (for example /apparatus). */
+/** Every module with a gear whose pages sit under a sidebar menu (for example /assets). */
 export function moduleSettingsForMenu(menuPath: string): ModuleSettings[] {
   return MODULE_SETTINGS.filter((entry) => entry.pages.some((page) => underPage(page, menuPath)));
 }

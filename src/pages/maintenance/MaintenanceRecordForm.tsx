@@ -656,7 +656,7 @@ export function MaintenanceRecordForm({
                     <>
                       {" · "}
                       {opening.source.result === "O" ? "Repair made during " : "From "}
-                      <a className="edit-display-link" href={`/apparatus/inspections?report=${encodeURIComponent(opening.source.submissionId)}`}>
+                      <a className="edit-display-link" href={`/e-checks/apparatus-inspections?report=${encodeURIComponent(opening.source.submissionId)}`}>
                         inspection {opening.source.submissionNumber}
                       </a>
                     </>

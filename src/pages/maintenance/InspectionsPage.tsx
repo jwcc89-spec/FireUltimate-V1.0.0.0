@@ -55,8 +55,8 @@ const READING_KEYS: Array<[keyof InspectionDetails["readings"], string]> = [
   ["generatorHours", "Generator Hours"],
 ];
 
-const MAINTENANCE_PATH = "/apparatus/maintenance-logs";
-const EQUIPMENT_MAINTENANCE_PATH = "/apparatus/equipment-maintenance";
+const MAINTENANCE_PATH = "/maintenance/logs";
+const EQUIPMENT_MAINTENANCE_PATH = "/maintenance/equipment";
 const EQUIPMENT_SECTION_ID = "special";
 
 function recordLink(recordId: string, equipment: boolean): string {

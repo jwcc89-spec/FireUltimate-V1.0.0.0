@@ -64,9 +64,9 @@ export const WIDGET_LINKS: Partial<Record<DashboardWidgetId, string>> = {
   incidents: "/incidents-mapping/incidents",
   map: "/incidents-mapping/map-view",
   onDuty: "/personnel/schedule",
-  apparatus: "/apparatus",
-  maintenance: "/apparatus/maintenance-logs",
-  checksDue: "/file-center/checklists",
+  apparatus: "/assets/apparatus",
+  maintenance: "/maintenance/logs",
+  checksDue: "/e-checks/checklists",
   trades: "/personnel/trades#active-requests",
   messages: "/messaging/view-messages",
 };

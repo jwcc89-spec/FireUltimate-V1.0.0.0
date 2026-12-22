@@ -30,15 +30,23 @@ test("settings links stay admin-only by default, so nobody gains a gear until a 
 });
 
 test("pages and menus find their gear", () => {
-  assert.equal(moduleSettingsForPath("/apparatus/maintenance-logs")?.id, "maintenance");
+  assert.equal(moduleSettingsForPath("/maintenance/logs")?.id, "maintenance");
   assert.equal(moduleSettingsForPath("/reporting/neris/fire-recovery")?.id, "neris");
   assert.equal(moduleSettingsForPath("/reporting/ems/settings")?.id, "ems");
   assert.equal(moduleSettingsForPath("/policies/builder")?.id, "policies");
-  assert.equal(moduleSettingsForPath("/apparatus/units"), undefined);
+  assert.equal(moduleSettingsForPath("/assets/hose"), undefined);
   assert.equal(moduleSettingsForPath("/admin-functions/hydrants"), undefined);
   assert.deepEqual(
-    moduleSettingsForMenu("/apparatus").map((entry) => entry.id),
+    moduleSettingsForMenu("/maintenance").map((entry) => entry.id),
     ["maintenance", "equipmentMaintenance"],
+  );
+  assert.deepEqual(
+    moduleSettingsForMenu("/assets").map((entry) => entry.id),
+    ["kits"],
+  );
+  assert.deepEqual(
+    moduleSettingsForMenu("/e-checks").map((entry) => entry.id),
+    ["checklists"],
   );
   assert.deepEqual(moduleSettingsForMenu("/admin-functions"), []);
 });

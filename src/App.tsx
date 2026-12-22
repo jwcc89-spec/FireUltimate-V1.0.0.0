@@ -158,6 +158,7 @@ import { EquipmentListPage } from "./pages/maintenance/EquipmentListPage";
 import { ApparatusOverviewPage } from "./pages/maintenance/ApparatusOverviewPage";
 import { InspectionsPage } from "./pages/maintenance/InspectionsPage";
 import { ChecklistsPage } from "./pages/checklists/ChecklistsPage";
+import { StationsListPage } from "./pages/assets/StationsListPage";
 import { DashboardPage as ModuleDashboardPage } from "./pages/dashboard/DashboardPage";
 import { PoliciesHomePage } from "./pages/policies/PoliciesHomePage";
 import { PolicyBuilderPage } from "./pages/policies/PolicyBuilderPage";
@@ -1821,6 +1822,28 @@ function normalizePath(pathname: string): string {
     return pathname;
   }
   return pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
+const LEGACY_ASSET_PATHS: Record<string, string> = {
+  "/apparatus": "/assets/apparatus",
+  "/apparatus/units": "/assets/apparatus",
+  "/apparatus/equipment-list": "/assets/equipment",
+  "/apparatus/inspections": "/e-checks/apparatus-inspections",
+  "/apparatus/fuel-logs": "/e-checks/fuel-logs",
+  "/apparatus/mileage-logs": "/e-checks/mileage-logs",
+  "/apparatus/maintenance-logs": "/maintenance/logs",
+  "/apparatus/equipment-maintenance": "/maintenance/equipment",
+  "/file-center/checklists": "/e-checks/checklists",
+  "/file-center/daily-logs": "/e-checks/journal",
+  "/file-center/medical-supplies": "/e-checks/supplies",
+};
+
+function legacyAssetPath(path: string, search: string): string | null {
+  if (path === "/file-center/checklists" && new URLSearchParams(search).get("tab") === "kits") {
+    return "/assets/kits";
+  }
+  const next = LEGACY_ASSET_PATHS[path];
+  return next ? `${next}${search}` : null;
 }
 
 function toToneClass(tone: Tone): string {
@@ -14151,6 +14174,8 @@ function RouteResolver({
     content = <Navigate to="/incidents-mapping/map-view" replace />;
   } else if (path === "/incidents/hydrants") {
     content = <Navigate to="/admin-functions/hydrants" replace />;
+  } else if (legacyAssetPath(path, location.search)) {
+    content = <Navigate to={legacyAssetPath(path, location.search)!} replace />;
   } else if (
     path === "/personnel" &&
     submenuVisibility["/personnel/schedule"] !== false &&
@@ -14381,18 +14406,22 @@ function RouteResolver({
     content = <PersonnelTradesPage />;
   } else if (path === "/personnel/notifications") {
     content = <MyNotificationsPage />;
-  } else if (path === "/apparatus") {
+  } else if (path === "/assets/apparatus") {
     content = <ApparatusOverviewPage />;
-  } else if (path === "/apparatus/maintenance-logs") {
+  } else if (path === "/assets/stations") {
+    content = <StationsListPage />;
+  } else if (path === "/maintenance/logs") {
     content = <MaintenancePage key="maintenance-apparatus" assetKind="apparatus" username={username} />;
-  } else if (path === "/apparatus/equipment-maintenance") {
+  } else if (path === "/maintenance/equipment") {
     content = <MaintenancePage key="maintenance-equipment" assetKind="equipment" username={username} />;
-  } else if (path === "/apparatus/equipment-list") {
+  } else if (path === "/assets/equipment") {
     content = <EquipmentListPage />;
-  } else if (path === "/apparatus/inspections") {
+  } else if (path === "/e-checks/apparatus-inspections") {
     content = <InspectionsPage username={username} />;
-  } else if (path === "/file-center/checklists") {
+  } else if (path === "/e-checks/checklists") {
     content = <ChecklistsPage username={username} />;
+  } else if (path === "/assets/kits") {
+    content = <ChecklistsPage username={username} kitsOnly />;
   } else if (path === "/policies") {
     content = <PoliciesHomePage />;
   } else if (path === "/policies/manual") {

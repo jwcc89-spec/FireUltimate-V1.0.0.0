@@ -31,7 +31,7 @@ export async function notifyInspectionSubmitted(prisma, request, { before = null
       eventKey: "inspection.deficiency",
       title: `Inspection with deficiencies: ${after.subjectRef || after.submissionNumber}`,
       body: `${failed} failed item${failed === 1 ? "" : "s"} on ${after.submissionNumber}. Completed by ${after.completedByName || "unknown"}.`,
-      linkPath: "/apparatus/inspections",
+      linkPath: "/e-checks/apparatus-inspections",
     });
   });
 }
@@ -50,7 +50,7 @@ export async function notifyChecklistSubmitted(prisma, request, { after }) {
       eventKey: "checklist.flagged",
       title: `Flagged checklist: ${name}${target ? ` - ${target}` : ""}`,
       body: `${after.repairCount} item${after.repairCount === 1 ? "" : "s"} flagged by ${after.completedByName || "unknown"}.`,
-      linkPath: "/file-center/checklists",
+      linkPath: "/e-checks/checklists",
     });
   });
 }

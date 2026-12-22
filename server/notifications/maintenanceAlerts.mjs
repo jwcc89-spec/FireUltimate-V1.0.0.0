@@ -40,7 +40,7 @@ export async function notifyMaintenanceSaved(prisma, request, { before = null, a
     const base = {
       tenantId,
       actorUserId,
-      linkPath: after.assetKind === "equipment" ? "/apparatus/equipment-maintenance" : "/apparatus/maintenance-logs",
+      linkPath: after.assetKind === "equipment" ? "/maintenance/equipment" : "/maintenance/logs",
     };
     const summary = `${after.recordNumber}${label ? ` - ${label}` : ""}\n${String(after.description ?? "").slice(0, 300)}`.trim();
 
