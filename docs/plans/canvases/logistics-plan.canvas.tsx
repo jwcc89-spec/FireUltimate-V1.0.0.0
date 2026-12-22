@@ -43,7 +43,7 @@ const stages: StageDef[] = [
         why: "Assets hold the item. E-Checks hold the check on that item. Maintenance holds the repair history. SuperAdmin menu switches can later sell those groups separately.",
         fix: "Replace the Apparatus top-level menu with Assets, E-Checks, and Maintenance. Assets: Apparatus and Stations (read-only lists from Department Details), Equipment (moved Equipment List), Kits (moved from Checklists), plus PPE, Hose, and SCBA placeholders. E-Checks: Supplies and Journal (moved File Center placeholders), Checklists, Daily Rig Checks (new placeholder), Apparatus Inspections (renamed from Inspections), Fuel Logs, Mileage Logs, and Controlled Substances (placeholder). Maintenance: Maintenance Logs and Equipment Maintenance. Old /apparatus and /file-center check paths redirect to the new pages. Drop the unused Units page. Add page View keys for the new pages, plus controlled.sign, controlled.manage, supplies.manage, and ppe.manage. No schema. No login or PIN change.",
         who: "Agent; operator click-checks on cifpdil staging after merge.",
-        done: "The left menu shows Assets, E-Checks, and Maintenance with those items. Moved pages still open. File Center no longer holds Checklists, Daily Logs, or Medical Supplies. Apparatus is gone from the top-level menu. Each new key is mapped in the access catalog. Lint, build, and module tests pass.",
+        done: "Done December 22, 2026. Operator click-check passed on cifpdil staging. The left menu shows Assets, E-Checks, and Maintenance. Moved pages still open. File Center no longer holds Checklists. Apparatus is gone from the top-level menu.",
         files: "First: merge the latest origin/staging/staging-checks into features/worktree-3. Then src/appData.ts, src/App.tsx (routes and old-path redirects), src/pages for Apparatus, Stations, and Kits, moved page paths, server/auth/accessCatalog.mjs, server/auth/permissions.mjs if a new route needs a key, scripts/check-access-keys.mjs, module settings gear paths, dashboard and notification links.",
         checks: `${VERIFY}. Operator on https://cifpdil.staging.fireultimate.app after merge to staging/staging-checks: 1) Sign in as an admin. 2) The left menu shows Assets, E-Checks, and Maintenance, and no Apparatus group. 3) Assets > Equipment, Kits, Apparatus, and Stations open. 4) E-Checks > Checklists and Apparatus Inspections open the same screens as before. 5) File Center no longer lists Checklists. 6) Maintenance > Maintenance Logs opens. 7) An old /apparatus/inspections link still lands on Apparatus Inspections. 8) Admin Functions > Manage Groups shows the new permission keys.`,
         gate: "None. No schema, no auth." },
@@ -433,11 +433,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 22, 2026 (Chicago) · Stage 1.1 menus built · Branch features/worktree-3 · Next is Stage 1.2 (schema approval if needed)</Text>
+        <Text size="small" tone="tertiary">Updated December 22, 2026 (Chicago) · Stage 1.1 click-check passed · Branch features/worktree-3 · Next is Stage 1.2 (schema approval if needed)</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
-      <Callout tone="success" title="Stage 1.1 is done; Stage 1.2 waits for schema approval if a new column is needed">
-        Assets, E-Checks, and Maintenance menus are in. Stage 1.2 links items to an apparatus. Stage 1.3 PIN still needs auth approval.
+      <Callout tone="success" title="Stage 1.1 click-check passed; Stage 1.2 waits for go">
+        Assets, E-Checks, and Maintenance menus passed on staging. Stage 1.2 links items to an apparatus. Stage 1.3 PIN still needs auth approval.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
