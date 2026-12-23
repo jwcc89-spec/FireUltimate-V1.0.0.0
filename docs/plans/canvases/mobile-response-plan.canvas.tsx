@@ -139,7 +139,7 @@ const stages: StageDef[] = [
       { n: "3.1", title: "iPad home like the display board; phone home is the IaR-style Dashboard", status: "Updated",
         problem: "The station board is a TV page. A phone screen is too small to copy that full board.",
         why: "Crews on an iPad want the familiar board. On a phone, members already know the IaR Dashboard (screenshots in docs/meetings/assets/2026-12-22-iar-dashboard/).",
-        fix: "Decided December 22, 2026 from the IaR screenshots. On iPad width, the home screen reuses the display-board layout (src/pages/displays/DisplayBoardPage.tsx). On phone width, the home is a Dashboard of three screens the member swipes left and right between, with page dots at the bottom: 1) Now Responding: people who set a status after a call came in. 2) On Duty: today's schedule. 3) Apparatus: every unit with a colored bar by type and its status (for example In Service). Each screen has a header with the screen name and the department name under it, a menu button on the left, and refresh on the right. Now Responding and On Duty also have a filter button and a My Agency / Mutual Aid toggle at the top; My Agency shows a count. On Duty rows show name, rank, where (Station or Work), role (for example Fire/EMS, Officer, Unavailable), and 'Until' a 24-hour time and date. Mutual Aid lists each partner department as its own group with a count. Now Responding has a bottom bar: Incidents (opens the Incidents page, 3.2) and Respond Now. No round phone button (decided December 23, 2026). Empty lists say 'No responders at this moment' and 'No one on duty at this moment'. The Mutual Aid toggle is hidden until Shared foundations Stage 3 links exist. Phone menu (decided December 23, 2026; screenshots in docs/meetings/assets/2026-12-23-iar-incidents-menu/): the menu button opens a side menu with the department name at the top and these items in order: Dashboard, Incidents, Schedule, Trade Time, E-Checks, Mapping, Markers, Messages. More items come later. An item shows only once its phone screen is built and the member has permission for it.",
+        fix: "Decided December 22, 2026 from the IaR screenshots. On iPad width, the home screen reuses the display-board layout (src/pages/displays/DisplayBoardPage.tsx). On phone width, the home is a Dashboard of three screens the member swipes left and right between, with page dots at the bottom: 1) Now Responding: people who set a status after a call came in. 2) On Duty: today's schedule. 3) Apparatus: every unit with a colored bar by type and its status (for example In Service). Each screen has a header with the screen name and the department name under it, a menu button on the left, and refresh on the right. Now Responding and On Duty also have a filter button and a My Agency / Mutual Aid toggle at the top; My Agency shows a count. On Duty rows show name, rank, where (Station or Work), role (for example Fire/EMS, Officer, Unavailable), and 'Until' a 24-hour time and date. Mutual Aid lists each partner department as its own group with a count. Now Responding has a bottom bar: Incidents (opens the Incidents page, 3.2) and Respond Now. No round phone button (decided December 23, 2026). Empty lists say 'No responders at this moment' and 'No one on duty at this moment'. The Mutual Aid toggle is hidden until Shared foundations Stage 3 links exist. Phone menu (decided December 23, 2026; screenshots in docs/meetings/assets/2026-12-23-iar-incidents-menu/): the menu button opens a side menu with the department name at the top and these items in order: Dashboard, Incidents, Schedule, Trade Time, E-Checks, Mapping, Markers, Messages. More items come later. An item shows only once its phone screen is built and the member has permission for it. Messages is a text-message layout (pick a person or group, new message, sent and received thread, reply) on the existing /api/messages routes.",
         who: "Agent; operator click-check on iPad and phone.",
         done: "An iPad shows the board-like home. A phone opens on the Dashboard and swipes between Now Responding, On Duty, and Apparatus. My Agency shows cifpdil people. After Shared foundations Stage 3, Mutual Aid shows linked departments grouped by name. The side menu lists the built items in the agreed order.",
         files: "src/pages/displays/DisplayBoardPage.tsx (reuse), new src/pages/mobile/ folder (Dashboard, NowResponding, OnDuty, Apparatus, MobileMenu), src/App.tsx (route), schedule data for On Duty (src/scheduleUtils.ts).",
@@ -263,7 +263,7 @@ const decided = [
   ["2026-12-16", "Open a call", "iPad opens a takeover-style screen. Phone opens that call's map, with the route from the user's current location and the map markers."],
   ["2026-12-16", "Marker edits", "Add or edit map markers on the phone only after the response screen works."],
   ["2026-12-16", "Later tracking", "Later phone work includes inspections and Logistics tracking: narcotics, PPE, supplies, and the rest."],
-  ["2026-12-16", "Messaging", "Phone messaging can wait."],
+  ["2026-12-16", "Messaging (replaced)", "Replaced 2026-12-23: Messages is in the phone menu with a text-message layout."],
   ["2026-12-16", "Connection", "Version 1 uses a live connection. Offline is later."],
   ["2026-12-16", "Devices", "iPhone and Android. Department phones and personal phones."],
   ["2026-12-16", "Sign-in", "Same username and password as the website, plus a separate apparatus sign-in."],
@@ -302,6 +302,7 @@ const decided = [
   ["2026-12-23", "Phone menu", "Dashboard, Incidents, Schedule, Trade Time, E-Checks, Mapping, Markers, Messages. More later. Screenshots: docs/meetings/assets/2026-12-23-iar-incidents-menu/."],
   ["2026-12-23", "Incidents tabs", "Two tabs at the top: CAD and Audio. CAD lists incidents; tap to view details, then Map. Audio lists dispatch clips; tap to listen. This is where dispatch audio lives on the phone."],
   ["2026-12-23", "No phone button", "Now Responding has no round phone button. The bottom bar is Incidents and Respond Now."],
+  ["2026-12-23", "Messages", "Looks like a typical phone text-messaging app: pick a person or group, start a new message, see sent and received messages in a thread, and reply. Reuses the existing website messaging routes (server/modules/messages.mjs: recipients, conversations, send, mark read). Replaces the 2026-12-16 'messaging can wait' note."],
 ];
 
 const stillOpen = [
@@ -311,7 +312,6 @@ const stillOpen = [
   ["Dispatched status (before 3.3)", "Is Dispatched set automatically when the CAD email lists the unit, or only by the button?"],
   ["Person status reset (before 3.3)", "When does a member's To Scene / To Station clear: when the call clears, after a set time, or by hand?"],
   ["Times to Payroll (before 3.3)", "Which statuses count toward call pay: person To Scene/To Station until call clear, or apparatus times only?"],
-  ["Messages menu (before Messages is built)", "Messages is in the phone menu. Phone messaging was earlier marked 'can wait'. What should Messages show in version 1?"],
 ];
 
 function Line({ label, value }: { label: string; value?: string }) {
@@ -451,7 +451,6 @@ function Parked() {
         headers={["Item", "Why it waits"]}
         rows={[
           ["Offline maps and calls", "Version 1 needs a live connection."],
-          ["Phone messaging", "Messages is in the phone menu (December 23, 2026), but what it shows is Still open. Groups Stage 10 group chat is still unbuilt."],
           ["Edit map markers on the phone", "After the response screen works (5.1)."],
           ["Phone schedule layout", "Schedule is in the phone menu (December 23, 2026). Its phone layout is still parked in schedule-mobile-plan until the operator asks to start it."],
           ["Add to Home Screen", "Store app is the install path. Home Screen can be a secondary option later."],
@@ -479,7 +478,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Phone menu and Incidents CAD/Audio tabs recorded (3.1, 3.2) · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Phone menu, Incidents CAD/Audio tabs, and Messages recorded (3.1, 3.2) · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
         <H1>Fire Ultimate — phone response app plan</H1>
       </Stack>
       <Callout tone="success" title="Stage 1 is store preapproval">
