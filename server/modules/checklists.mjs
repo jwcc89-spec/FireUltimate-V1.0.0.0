@@ -7,6 +7,7 @@
  * Checklist templates share the ChecklistTemplate tables with apparatus inspections, told apart by
  * subjectKind "checklist".
  */
+import { verifySigningPin } from "../auth/pin.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { notifyChecklistSubmitted } from "../notifications/moduleAlerts.mjs";
 import {
@@ -601,8 +602,9 @@ export function register(app, prisma) {
       const actor = actorOf(request);
       const signatureName = text(body.signatureName, 200);
       if (!signatureName) throw new PublicError("Type your name to sign the checklist.");
-      // Demo rule: the PIN must be entered. It is not stored or compared until PIN storage is built.
       if (!String(body.pin ?? "").trim()) throw new PublicError("Enter your PIN to sign the checklist.");
+      const pinCheck = await verifySigningPin(prisma, { tenantId, userId: request.auth?.userId, pin: body.pin });
+      if (!pinCheck.ok) throw new PublicError(pinCheck.message);
       const completedOn = parseDateOnly(body.completedOn, "Date") ?? utcDate(new Date().toISOString().slice(0, 10));
 
       let assignment = null;

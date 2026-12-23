@@ -15,6 +15,9 @@ const ACTION_LABELS: Record<string, string> = {
   update: "Account changed",
   delete: "Account deleted",
   "reset-password": "Password reset",
+  "set-pin": "Signing PIN set",
+  "reset-pin": "Signing PIN reset",
+  "pin-locked": "Signing PIN locked",
   personnel: "Personnel details",
 };
 

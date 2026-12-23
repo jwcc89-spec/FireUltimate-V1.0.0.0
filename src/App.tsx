@@ -159,6 +159,8 @@ import { ApparatusOverviewPage } from "./pages/maintenance/ApparatusOverviewPage
 import { InspectionsPage } from "./pages/maintenance/InspectionsPage";
 import { ChecklistsPage } from "./pages/checklists/ChecklistsPage";
 import { StationsListPage } from "./pages/assets/StationsListPage";
+import { ResetSigningPinControl } from "./pages/profile/ResetSigningPinControl";
+import { SigningPinPanel } from "./pages/profile/SigningPinPanel";
 import { DashboardPage as ModuleDashboardPage } from "./pages/dashboard/DashboardPage";
 import { PoliciesHomePage } from "./pages/policies/PoliciesHomePage";
 import { PolicyBuilderPage } from "./pages/policies/PolicyBuilderPage";
@@ -10233,6 +10235,7 @@ function DepartmentDetailsPage({
                           </div>
                           {resetPasswordError ? <p className="auth-error">{resetPasswordError}</p> : null}
                           {resetPasswordSuccess ? <p className="save-message">{resetPasswordSuccess}</p> : null}
+                          <ResetSigningPinControl key={resetPasswordTargetIndex} userId={userRecords[resetPasswordTargetIndex]?.id ?? ""} />
                         </div>
                       </div>
                     ) : null}
@@ -13980,6 +13983,7 @@ function ProfileManagementPage({ username }: { username: string }) {
             {passwordMessage ? <p className="save-message">{passwordMessage}</p> : null}
           </form>
         </article>
+        <SigningPinPanel />
       </section>
     </section>
   );

@@ -111,7 +111,7 @@ export interface RunTarget {
   label: string;
 }
 
-/** Fill in a check. The typed name is pre-filled with the signed-in person; the PIN is required but not stored. */
+/** Fill in a check. The typed name is pre-filled with the signed-in person; the server checks the member's signing PIN and never stores it on the check. */
 export function ChecklistRun({
   template,
   assignment,
@@ -254,10 +254,17 @@ export function ChecklistRun({
           </label>
           <label>
             <span>PIN<span className="required-mark"> *</span></span>
-            <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(event) => setPin(event.target.value)} />
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={6}
+              value={pin}
+              onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
+            />
           </label>
         </div>
-        <p className="field-hint">For the demo the PIN only has to be entered. It is not saved.</p>
+        <p className="field-hint">Enter the signing PIN you set in My Profile. Five wrong tries lock it for 15 minutes.</p>
       </article>
 
       {error ? <p className="field-error">{error}</p> : null}

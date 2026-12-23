@@ -1091,6 +1091,12 @@ model User {
   username     String
   passwordHash String
   role         String   @default("user")
+  /// bcrypt hash of the member's 4–6 digit signing PIN. The PIN itself is never stored.
+  pinHash           String?
+  pinSetAt          DateTime?
+  /// Wrong PIN tries since the last correct PIN or reset.
+  pinFailedAttempts Int       @default(0)
+  pinLockedUntil    DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

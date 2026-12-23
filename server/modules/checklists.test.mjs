@@ -2,11 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
 import { permissionForRequest } from "../auth/permissions.mjs";
+import { hashPin } from "../auth/pin.mjs";
 import { assignmentStatus, register } from "./checklists.mjs";
 
 /** In-memory stand-in for the Prisma calls the checklist routes make. */
 function createFakePrisma() {
-  const tables = { checklistTemplate: [], checklistTemplateVersion: [], checklistAssignment: [], checklistSubmission: [], kit: [] };
+  const tables = {
+    checklistTemplate: [],
+    checklistTemplateVersion: [],
+    checklistAssignment: [],
+    checklistSubmission: [],
+    kit: [],
+    user: [],
+    accountAuditLog: [],
+  };
   let nextId = 1;
   const matches = (row, where = {}) =>
     Object.entries(where).every(([key, expected]) => {
@@ -51,8 +60,18 @@ function createFakePrisma() {
   return prisma;
 }
 
+const PIN = "2580";
+
 async function startServer() {
   const prisma = createFakePrisma();
+  prisma.tables.user.push({
+    id: "alice",
+    tenantId: "tenantA",
+    username: "alice",
+    pinHash: await hashPin(PIN),
+    pinFailedAttempts: 0,
+    pinLockedUntil: null,
+  });
   const app = express();
   app.use(express.json());
   app.use((request, _response, next) => {
@@ -161,20 +180,26 @@ test("a completed check flags failed, short, out-of-range and expired items and 
       body: { assignmentId: assignment.id, signatureName: "Alice Adams", completedOn: "2026-11-26", results: answers },
     });
     assert.equal(noPin.status, 400);
+    const wrongPin = await call("POST", "/api/checklists/submissions", {
+      body: { assignmentId: assignment.id, signatureName: "Alice Adams", pin: "1234", completedOn: "2026-11-26", results: answers },
+    });
+    assert.equal(wrongPin.status, 400);
+    assert.match(wrongPin.json.message, /not correct\. 4 tries left/);
     const missing = await call("POST", "/api/checklists/submissions", {
-      body: { assignmentId: assignment.id, signatureName: "Alice Adams", pin: "1234", completedOn: "2026-11-26", results: { i1: { value: "OK" } } },
+      body: { assignmentId: assignment.id, signatureName: "Alice Adams", pin: PIN, completedOn: "2026-11-26", results: { i1: { value: "OK" } } },
     });
     assert.match(missing.json.message, /OPA set, O2 bottle PSI, Epi expiration, Seal color/);
 
     const saved = await call("POST", "/api/checklists/submissions", {
-      body: { assignmentId: assignment.id, signatureName: "Alice Adams", pin: "1234", completedOn: "2026-11-26", results: answers },
+      body: { assignmentId: assignment.id, signatureName: "Alice Adams", pin: PIN, completedOn: "2026-11-26", results: answers },
     });
     assert.equal(saved.status, 201);
+    assert.equal(prisma.tables.user[0].pinFailedAttempts, 0);
     assert.equal(saved.json.data.status, "Flagged");
     assert.deepEqual(saved.json.data.flags.map((flag) => flag.reason), ["Failed", "Short", "Out of range", "Expired"]);
     assert.equal(saved.json.data.targetLabel, "Medic 1 Jump Bag");
     assert.match(saved.json.data.submissionNumber, /^CHK-\d{2}-0001$/);
-    assert.equal(JSON.stringify(prisma.tables.checklistSubmission[0]).includes("1234"), false);
+    assert.equal(JSON.stringify(prisma.tables.checklistSubmission[0]).includes(PIN), false);
 
     const after = (await call("GET", "/api/checklists/assignments?date=2026-11-26")).json.data[0];
     assert.equal(after.status, "Complete");

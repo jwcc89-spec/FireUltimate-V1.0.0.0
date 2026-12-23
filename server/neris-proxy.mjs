@@ -96,6 +96,7 @@ import {
   shiftOccursOnDate,
 } from "./trades/scheduleDefaults.mjs";
 import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
+import { registerPinRoutes } from "./auth/pin.mjs";
 import { scheduleCrew } from "./modules/emsScheduleCrew.mjs";
 import { renamePersonnelEverywhere } from "./personnelRename.mjs";
 import { startOutboxWorker } from "./notifications/outboxWorker.mjs";
@@ -8914,14 +8915,17 @@ app.get("/api/users", async (request, response) => {
     }
     const users = await prisma.user.findMany({
       where: { tenantId },
-      select: { id: true, username: true, role: true },
+      select: { id: true, username: true, role: true, pinHash: true },
       orderBy: { username: "asc" },
     });
     const fullNameMap = await getTenantUserFullNameMap(tenantId);
     const userTypeLabelMap = await getTenantUserTypeLabelMap(tenantId);
     response.json({
       ok: true,
-      users: users.map((user) => toUserResponse(user, fullNameMap, userTypeLabelMap)),
+      users: users.map((user) => ({
+        ...toUserResponse(user, fullNameMap, userTypeLabelMap),
+        pinSet: Boolean(user.pinHash),
+      })),
     });
   } catch (error) {
     response.status(500).json({
@@ -10029,6 +10033,7 @@ app.post("/api/neris/export", async (request, response) => {
   }
 });
 
+registerPinRoutes(app, prisma, { verifyPassword });
 registerModuleRoutes(app, prisma);
 
 const config = getProxyConfig();

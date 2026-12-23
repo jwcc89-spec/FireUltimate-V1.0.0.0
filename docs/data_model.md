@@ -74,11 +74,13 @@ Login account for a tenant. Auth is stored only in this table, not in `Departmen
 - `username` (unique per tenant: `@@unique([tenantId, username])`)
 - `passwordHash`
 - `role`
+- `pinHash`, `pinSetAt`, `pinFailedAttempts`, `pinLockedUntil` (signing PIN, added 2026-12-23)
 - `createdAt`, `updatedAt`
 
 **Notes**
 
 - Passwords must be stored as bcrypt hashes.
+- The signing PIN (4–6 digits) is stored only as a bcrypt hash in `pinHash`. Five wrong tries set `pinLockedUntil` 15 minutes ahead. Members set it in My Profile with their password; admins with `users.manage` can clear it. See `server/auth/pin.mjs`.
 - Roles in use: `user`, `subadmin`, `admin`, `superadmin`. A higher role can do everything a lower role can do.
 
 ---
