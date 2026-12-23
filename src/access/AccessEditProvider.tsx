@@ -11,6 +11,7 @@ import {
   type PersonGrant,
 } from "../api/access";
 import { errorText } from "../pages/maintenance/maintenanceUtils";
+import { isSuperadmin } from "../roleHierarchy";
 import { AccessEditContext } from "./accessEditContext";
 import { AccessGrantDrawer } from "./AccessGrantDrawer";
 
@@ -37,7 +38,7 @@ async function loadDrawerData(permission: string): Promise<DrawerData> {
   };
 }
 
-function EditModeDrawer({ permission, onClose }: { permission: string; onClose: () => void }) {
+function EditModeDrawer({ permission, me, onClose }: { permission: string; me: MyAccess; onClose: () => void }) {
   const [data, setData] = useState<DrawerData | null>(null);
   const [error, setError] = useState("");
 
@@ -93,7 +94,8 @@ function EditModeDrawer({ permission, onClose }: { permission: string; onClose: 
       groups={data.groups}
       people={data.people}
       personGrants={data.personGrants}
-      canGrantGroups
+      canGrantGroups={isSuperadmin(me.role) || me.grants[permission] === true}
+      actorRole={me.role}
       onClose={onClose}
       onChanged={afterChange}
       onSaveRoleMinimum={async (minimumRole) => {
@@ -145,7 +147,7 @@ export function AccessEditProvider({ children }: { children: ReactNode }) {
   return (
     <AccessEditContext.Provider value={value}>
       {children}
-      {editMode && drawerKey ? <EditModeDrawer permission={drawerKey} onClose={() => setDrawerKey("")} /> : null}
+      {editMode && drawerKey && me ? <EditModeDrawer permission={drawerKey} me={me} onClose={() => setDrawerKey("")} /> : null}
     </AccessEditContext.Provider>
   );
 }

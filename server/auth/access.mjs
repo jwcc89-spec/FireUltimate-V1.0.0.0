@@ -155,7 +155,7 @@ export async function resolveAccess(prisma, request) {
     groupIds,
     grants: scoped.grants,
     minimumRoles,
-    canEditAccess: false,
+    canEditAccess: roleLevel(role) >= roleLevel("admin"),
     clinicalQmOnly: scoped.clinicalQmOnly,
     clinicalQmLockdown: scoped.clinicalQmLockdown,
   });

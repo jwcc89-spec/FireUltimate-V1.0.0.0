@@ -37,6 +37,12 @@ export function roleLevel(role) {
   return ROLE_LEVEL[canonicalRole(role)] ?? ROLE_LEVEL.user;
 }
 
+/** Superadmin accounts belong to Fire Ultimate HQ. Only another superadmin sees them in people lists. */
+export function withoutHiddenSuperadmins(rows, viewerRole, roleOf = (row) => row.role) {
+  if (canonicalRole(viewerRole) === "superadmin") return rows;
+  return rows.filter((row) => canonicalRole(roleOf(row)) !== "superadmin");
+}
+
 export function permissionForRequest(method, path, body) {
   const upper = String(method || "").toUpperCase();
   const verb = upper === "HEAD" ? "GET" : upper;

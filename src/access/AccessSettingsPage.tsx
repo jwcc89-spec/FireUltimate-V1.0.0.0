@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Search, Users } from "lucide-react";
 import { NerisFlatSingleOptionSelect } from "../NerisFlatSelects";
-import { getRoleLevel } from "../roleHierarchy";
+import { getRoleLevel, isSuperadmin } from "../roleHierarchy";
 import { notifyPermissionsChanged } from "../useMyPermissions";
 import { getGroups, type GroupPerson, type GroupRecord } from "../api/groups";
 import {
@@ -327,7 +327,8 @@ export function AccessSettingsPage() {
           groups={groups}
           people={people}
           personGrants={personGrants}
-          canGrantGroups={me.canEditAccess || me.grants[drawerRow.key] === true}
+          canGrantGroups={isSuperadmin(me.role) || me.grants[drawerRow.key] === true}
+          actorRole={me.role}
           onClose={() => setDrawerKey("")}
           onChanged={async () => {
             await loadOverrides(me.canEditAccess);

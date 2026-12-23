@@ -10,7 +10,7 @@
  * EMS charts get names and levels only (through /api/ems/settings), never license numbers.
  */
 import { hasPermission } from "../auth/access.mjs";
-import { writeAccountAudit } from "../auth/permissions.mjs";
+import { withoutHiddenSuperadmins, writeAccountAudit } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { checkPhoneCode, sendPhoneCode } from "../notifications/phoneVerify.mjs";
 import { actorOf, formatDateOnly, parseDateOnly, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
@@ -235,7 +235,9 @@ export function register(app, prisma) {
         return;
       }
       const [users, rows, names] = await Promise.all([
-        prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true }, orderBy: { username: "asc" } }),
+        prisma.user
+          .findMany({ where: { tenantId }, select: { id: true, username: true, role: true }, orderBy: { username: "asc" } })
+          .then((rows) => withoutHiddenSuperadmins(rows, request.auth?.role)),
         prisma.personnelDetails.findMany({ where: { tenantId } }),
         fullNameMap(prisma, tenantId),
       ]);

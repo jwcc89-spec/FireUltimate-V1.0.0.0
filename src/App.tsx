@@ -1185,12 +1185,12 @@ const SHIFT_RECURRENCE_PRESET_OPTIONS: ShiftRecurrencePreset[] = [
 ];
 const DEFAULT_USER_TYPE_VALUES = ["Super Admin", "Admin", "Sub Admin", "Secretary", "User"];
 
-/** Super Admin is only visible in staging (so you can assign super admins); hidden in production. */
+/** Super Admin is a Fire Ultimate HQ role: only a superadmin sees it, and only in staging or dev. */
 function getVisibleUserTypeOptions(options: string[]): string[] {
   if (typeof window === "undefined") return options.filter((t) => t !== "Super Admin");
   const isStaging =
     import.meta.env.DEV || window.location.hostname.includes("staging");
-  return isStaging ? options : options.filter((t) => t !== "Super Admin");
+  return isStaging && isSuperadmin(readSession().role) ? options : options.filter((t) => t !== "Super Admin");
 }
 
 const GMT_TIMEZONE_OPTIONS = [

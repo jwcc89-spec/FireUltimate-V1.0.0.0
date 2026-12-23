@@ -4,7 +4,7 @@ import type { MyAccess } from "../api/access";
 export interface AccessEditState {
   /** null until /api/permissions answers. */
   me: MyAccess | null;
-  /** True only for a department superadmin who turned on Edit Access. */
+  /** True only for an admin or superadmin who turned on Edit Access. */
   editMode: boolean;
   setEditMode: (next: boolean) => void;
   openAccessDrawer: (permission: string) => void;

@@ -10,6 +10,7 @@ import {
   type WhoHasAccessRow,
 } from "../api/access";
 import { errorText } from "../pages/maintenance/maintenanceUtils";
+import { getRoleLevel } from "../roleHierarchy";
 import { ROLE_LABELS, accessDescription, asEffect, groupEffectFor, type Effect } from "./accessDescriptions";
 
 const EFFECT_OPTIONS = [
@@ -18,10 +19,12 @@ const EFFECT_OPTIONS = [
   { value: "deny", label: "Deny" },
 ];
 const ADD_EFFECT_OPTIONS = EFFECT_OPTIONS.slice(1);
-const ROLE_MINIMUM_OPTIONS = ["user", "subadmin", "admin", "superadmin"].map((value) => ({
-  value,
-  label: ROLE_LABELS[value] ?? value,
-}));
+function roleMinimumOptions(actorRole: string) {
+  const actorLevel = getRoleLevel(actorRole);
+  return ["user", "subadmin", "admin", "superadmin"]
+    .filter((value) => getRoleLevel(value) <= actorLevel)
+    .map((value) => ({ value, label: ROLE_LABELS[value] ?? value }));
+}
 
 function whoReason(row: WhoHasAccessRow, minimumRole: string): string {
   if (row.reason === "Role") return `${ROLE_LABELS[row.role] ?? row.role} role`;
@@ -35,6 +38,7 @@ export function AccessGrantDrawer({
   people,
   personGrants,
   canGrantGroups,
+  actorRole,
   onClose,
   onChanged,
   onSaveRoleMinimum,
@@ -43,9 +47,11 @@ export function AccessGrantDrawer({
   /** null when this account cannot open Manage Groups. */
   groups: GroupRecord[] | null;
   people: GroupPerson[];
-  /** null when this account is not a department superadmin. */
+  /** null when this account cannot edit access (admin and above can). */
   personGrants: PersonGrant[] | null;
+  /** False when the signed-in person does not hold this permission; group and person overrides are then read only. */
   canGrantGroups: boolean;
+  actorRole: string;
   onClose: () => void;
   onChanged: () => Promise<void>;
   /** When set, the role minimum can be changed from the drawer. */
@@ -156,7 +162,7 @@ export function AccessGrantDrawer({
               <NerisFlatSingleOptionSelect
                 inputId={`access-drawer-role-${row.key}`}
                 value={row.minimumRole}
-                options={ROLE_MINIMUM_OPTIONS}
+                options={roleMinimumOptions(actorRole)}
                 usePortal
                 disabled={savingKey !== ""}
                 onChange={(next) =>
@@ -169,7 +175,6 @@ export function AccessGrantDrawer({
             <p className="field-hint">
               {ROLE_LABELS[row.minimumRole] ?? row.minimumRole} and above, unless a group or person override below
               says otherwise. Person overrides win over group overrides; a group Deny wins over a group Allow.
-              Superadmins always have access.
             </p>
           </section>
 
@@ -211,9 +216,12 @@ export function AccessGrantDrawer({
           <section className="ems-drawer-section">
             <h3>Person overrides</h3>
             {personGrants === null ? (
-              <p className="field-hint">Only a department superadmin can set overrides for a single person.</p>
+              <p className="field-hint">Only an admin can set overrides for a single person.</p>
             ) : (
               <>
+                {!canGrantGroups ? (
+                  <p className="field-hint">You can only set person overrides for permissions you hold yourself.</p>
+                ) : null}
                 {personRows.length === 0 ? <p className="field-hint">No person overrides.</p> : null}
                 <div className="access-grant-list">
                   {personRows.map(({ grant, person }) => (
@@ -228,13 +236,13 @@ export function AccessGrantDrawer({
                           value={grant.effect}
                           options={ADD_EFFECT_OPTIONS}
                           usePortal
-                          disabled={savingKey !== ""}
+                          disabled={!canGrantGroups || savingKey !== ""}
                           onChange={(next) => setPersonEffect(grant.userId, asEffect(next))}
                         />
                         <button
                           type="button"
                           className="secondary-button compact-button"
-                          disabled={savingKey !== ""}
+                          disabled={!canGrantGroups || savingKey !== ""}
                           onClick={() => setPersonEffect(grant.userId, "")}
                         >
                           Remove
@@ -250,7 +258,7 @@ export function AccessGrantDrawer({
                     options={personOptions}
                     placeholder={personOptions.length ? "Select a person" : "Everyone already has an override"}
                     usePortal
-                    disabled={savingKey !== ""}
+                    disabled={!canGrantGroups || savingKey !== ""}
                     onChange={setNewPersonId}
                   />
                   <NerisFlatSingleOptionSelect
@@ -258,13 +266,13 @@ export function AccessGrantDrawer({
                     value={newPersonEffect}
                     options={ADD_EFFECT_OPTIONS}
                     usePortal
-                    disabled={savingKey !== ""}
+                    disabled={!canGrantGroups || savingKey !== ""}
                     onChange={(next) => setNewPersonEffect(asEffect(next) || "allow")}
                   />
                   <button
                     type="button"
                     className="primary-button compact-button"
-                    disabled={!newPersonId || savingKey !== ""}
+                    disabled={!canGrantGroups || !newPersonId || savingKey !== ""}
                     onClick={addPerson}
                   >
                     Add

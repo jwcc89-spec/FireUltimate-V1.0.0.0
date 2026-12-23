@@ -4,6 +4,7 @@
  * publishing and assigning need policies.manage (permissionForRequest). Every query filters on request.tenant.id.
  */
 import { hasPermission } from "../auth/access.mjs";
+import { withoutHiddenSuperadmins } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { notifyPoliciesAssigned } from "../notifications/moduleAlerts.mjs";
 import { actorOf, formatDateOnly, fullNameFor, oneOf, parseDateOnly, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
@@ -236,9 +237,11 @@ async function readPolicy(prisma, tenantId, body) {
   };
 }
 
-async function usersOf(prisma, tenantId) {
+async function usersOf(prisma, tenantId, viewerRole) {
   const [users, details] = await Promise.all([
-    prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true }, orderBy: { username: "asc" } }),
+    prisma.user
+      .findMany({ where: { tenantId }, select: { id: true, username: true, role: true }, orderBy: { username: "asc" } })
+      .then((rows) => withoutHiddenSuperadmins(rows, viewerRole)),
     prisma.departmentDetails.findUnique({ where: { tenantId }, select: { payloadJson: true } }),
   ]);
   const names = details?.payloadJson?.userFullNames;
@@ -430,7 +433,7 @@ export function register(app, prisma) {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      response.json({ ok: true, data: (await usersOf(prisma, tenantId)).map(({ id, name }) => ({ id, name })) });
+      response.json({ ok: true, data: (await usersOf(prisma, tenantId, request.auth?.role)).map(({ id, name }) => ({ id, name })) });
     } catch (error) {
       sendError(response, error, "Could not load people.");
     }
@@ -880,7 +883,7 @@ export function register(app, prisma) {
       const row = await prisma.policy.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
       if (!row) return notFound(response, "policy");
       const [people, assignments, acks] = await Promise.all([
-        usersOf(prisma, tenantId),
+        usersOf(prisma, tenantId, request.auth?.role),
         prisma.policyAssignment.findMany({ where: { tenantId, policyId: row.id, deletedAt: null }, select: { userId: true, dueDate: true } }),
         prisma.policyAcknowledgment.findMany({ where: { tenantId, policyId: row.id }, select: { userId: true, version: true, acknowledgedAt: true } }),
       ]);
