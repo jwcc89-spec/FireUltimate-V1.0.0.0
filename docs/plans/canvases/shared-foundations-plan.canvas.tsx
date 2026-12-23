@@ -366,8 +366,9 @@ const packets: Packet[] = [
     summary: "No new tables. This is an auth change, so it needs written OK. Platform writes are logged in the existing AccountAuditLog with action names that start with platform.",
     tables: [
       { name: "Auth changes (no schema)", headers: ["Where", "Today", "Proposed"], rows: [
-        ["server/auth/access.mjs (canEditAccess)", "Only superadmin can open Edit Access, person overrides, and Who has access now.", "Admin can too. An admin can only grant or deny permissions the admin holds (same rule groups use today)."],
-        ["Users list and role picker", "Admins see superadmin accounts; they already cannot change them.", "Admin and below do not see superadmin accounts or the Superadmin role. The audit log already hides superadmin rows from them."],
+        ["server/auth/access.mjs (canEditAccess)", "Only superadmin can open Edit Access, person overrides, and Who has access now. One flag controls all three.", "Admin can too. Add an 'only permissions you hold' check to the person-override save (PUT /api/access/grants); group saves already have it. Admins cannot set overrides on superadmin accounts."],
+        ["Every people list and picker", "Admins see superadmin accounts in Users, Who has access now, groups, personnel, message recipients, notification and policy pickers, and maintenance and inspection assignees. 'Super Admin' is offered as a user type on staging hosts to anyone. Admins already cannot change a superadmin.", "Hide superadmin accounts and the Super Admin user type and role from admin and below in all of those lists. The audit log already hides superadmin rows from them."],
+        ["New department setup", "POST /api/admin/tenants, scripts/tenant-create.ts, and the seed create only an admin account.", "Also create the HQ superadmin account (username superadmin, random password HQ receives)."],
         ["New /api/platform/* routes", "Do not exist. HQ work uses the X-Platform-Admin-Key header on /api/admin/*.", "New routes require a signed-in superadmin. Every write adds an AccountAuditLog row (action platform.*). PLATFORM_ADMIN_KEY stays server-only and keeps working."],
         ["Admin Functions menu", "No SuperAdmin entry.", "Admin Functions > SuperAdmin, shown only to superadmin. First panel: department list, read only."],
         ["Staging schedule reset", "Superadmin.", "Unchanged."],
@@ -375,9 +376,9 @@ const packets: Packet[] = [
     ],
     migration: [
       "No schema. Before release, the agent lists every account whose role is superadmin on each department (read only) and shows the operator.",
-      "Any department person who is superadmin today is changed to admin only after the operator names them. Each department keeps one HQ account named superadmin (the rule 'keep at least one superadmin' stays).",
-      "If a department has no HQ superadmin account, the agent creates one with a random password that only HQ receives, after operator OK.",
-    ],
+      "Any department person who is superadmin today is changed to admin only after the operator names them. This runs as a script, not through the Users screen, because the 'keep at least one superadmin' rule blocks it there. The script creates the HQ superadmin account first, then changes the role, fixes the stored user type label (Super Admin to Admin), and writes an audit row. No sign-out needed; the role is re-read on each request.",
+      "Anyone moved from superadmin to admin loses NERIS debug tools, Beta pages, NEMSIS file import, and the staging schedule reset. The agent lists this per person before the operator says go.",
+          ],
     releaseDay: [
       "Department admins gain Edit Access; nobody loses a permission they use today.",
       "People who are superadmin today keep it until the operator moves them.",
@@ -397,14 +398,14 @@ const packets: Packet[] = [
   {
     step: "4.2",
     title: "Approval packet — Department menu switches",
-    summary: "Smallest storage that a department admin cannot edit: one new column on the Tenant record. Missing entries mean on, so nothing disappears on release day.",
+    summary: "Smallest storage that a department admin cannot edit: one new column on the Tenant record (no screen lets a department write it). The existing Customization > Submenu Display Settings lives in payloadJson, which admins edit, so it cannot be reused. Missing entries mean on, so nothing disappears on release day.",
     tables: [
       { name: "New column on Tenant", headers: COL, rows: [
         ["disabledMenusJson", "JSON list, default []", "Menu and submenu paths that are switched off, for example [\"/personnel\"] or [\"/personnel/schedule\", \"/personnel/trades\"]. Extra switches use names such as cad.ingest and dispatchParsing.settings."],
       ] },
       { name: "How the server guard decides (no schema)", headers: ["Piece", "Rule"], rows: [
         ["Menu list", "src/appData.ts MAIN_MENUS already gives each submenu a path, accessKey, and editKey."],
-        ["API guard", "Next to today's permission check: if every submenu that uses the request's permission key is switched off for this department, answer 403."],
+        ["API guard", "A new menu-to-API map (for example /personnel/schedule to /api/schedule-assignments, /api/trades, /api/qualification-overrides). Permission keys cannot be reused for this: many reads have no key, and keys like maintenance.manage are shared by several submenus. The check runs in the same server middleware as today's permission check and answers 403 when the request's menu is off. Sign-in, dashboard, table preferences, and department context are never switched off."],
         ["Sidebar", "Hides switched-off menus and submenus before the group permission check runs."],
         ["Who can change it", "Only PUT /api/platform/tenants/:id/menus, superadmin only (Stage 2.1), logged as platform.menus."],
       ] },
