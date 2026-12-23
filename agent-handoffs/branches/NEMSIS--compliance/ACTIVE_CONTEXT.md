@@ -13,7 +13,7 @@ Updated: 2026-12-22 (America/Chicago). Product version **2.1.2**. Next: 14.1 aft
 ## Tip
 - Product version `2.1.2` in `package.json`. NEMSIS EMS/DEM files write Creator `Fire Ultimate HQ`, Name `Fire Ultimate`, Version from `package.json`.
 - Lock fixes stay: billing skip, signature names, Numeric pain, required Current Medications, eSituation.10 PN. Keep staging NERIS card; leftover NERIS labels say ePCR.
-- Staging still needs the operator click-check of the NEMSIS XML identity after Render deploys.
+- Operator click-check of the 2.1.2 identity (EMS and DEM XML) passed on staging 2026-12-22.
 
 ## Plan and Next
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** 14.1 EMS|MC research — wait for operator go. Then 14b.1 Physio. Stages 15–16 planning only.

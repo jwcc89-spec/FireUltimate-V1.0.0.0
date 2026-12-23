@@ -920,7 +920,7 @@ const decided = [
   ["13.10–13.12 (2026-12-21)", "Finished Documentation statuses: Approved and Approved - Do Not Bill. Documentation and Clinical review type names are locked (no rename/remove). Clinical opens automatically when Documentation finishes; server and UI refuse new Clinical before that. Clinical-only reviewers see a locked Type label (Clinical Reviews). User-facing EMS/EHR product labels say ePCR; internal routes and keys unchanged. Resident ZIP list (one or more) in agency settings fills ePayment.08 from patient home ZIP. No schema/migration/auth change."],
   ["Lock click-check (2026-12-22)", "History Medications is required when patient contact is made: list a medication with RxNorm, or None Reported. UTO exports Unable to Complete. Other Associated Symptoms no longer offers Symptom Not Present as a fake symptom code. Assessed-absent symptoms go on Symptoms Assessed, Not Present and export as eSituation.10 with PN plus the ICD-10 code. Operator reported all staging click-checks passed 2026-12-22."],
   ["Product version (2026-12-22)", "Fire Ultimate is version 2.1.2. Version 1 was the March 2026 Crescent production start. Later numbering: patch (2.1.3) for small UI or fixes, minor (2.2.0) for a new module, major (3.0.0) for a large release. A push to main does not bump the version. package.json is the source; NEMSIS dRecord.03 and eRecord.04 read that version."],
-  ["Software identity (2026-12-22)", "NEMSIS EMS and DEM files write Creator Fire Ultimate HQ, Name Fire Ultimate, Version 2.1.2. Matches the vendor account details sent 2026-12-10. Public pages already used these names after the December 14 Twilio/SEO work."]
+  ["Software identity (2026-12-22)", "NEMSIS EMS and DEM files write Creator Fire Ultimate HQ, Name Fire Ultimate, Version 2.1.2. Matches the vendor account details sent 2026-12-10. Public pages already used these names after the December 14 Twilio/SEO work. Operator staging click-check passed 2026-12-22."]
 
 ];
 
@@ -994,7 +994,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 22, 2026 (America/Chicago) — Product version 2.1.2; NEMSIS identity is Fire Ultimate HQ / Fire Ultimate / 2.1.2. 13.10–13.12 and lock click-checks passed. Next: 14.1 EMS|MC research (wait for go). Also planned: 14b.1 Physio cloud. Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 22, 2026 (America/Chicago) — Product version 2.1.2; NEMSIS identity is Fire Ultimate HQ / Fire Ultimate / 2.1.2 (staging click-check passed). 13.10–13.12 and lock click-checks passed. Next: 14.1 EMS|MC research (wait for go). Also planned: 14b.1 Physio cloud. Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
