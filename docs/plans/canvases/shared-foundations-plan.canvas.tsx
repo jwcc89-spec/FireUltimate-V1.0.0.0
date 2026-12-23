@@ -123,8 +123,8 @@ const stages: StageDef[] = [
       { n: "5.1", title: "List every place a person is edited today and pick the master record", status: "Next",
         problem: "Person data is split: Personnel Management (users, PersonnelDetails, access), Scheduler Settings > Personnel (schedulerPersonnel in DepartmentDetails.payloadJson, with qualifications), Profile, EMS Settings crew roster, and schedule assignments.",
         why: "The Personnel Management hub, qualification-based scheduling, OT callouts, exposures, score cards, and pay rates all need one answer to 'who is this person and what are they qualified for'.",
-        fix: "Agent writes a field-by-field table (field, where stored, who edits, who reads) and proposes the master record for each field. No code. The existing screens can stay where they are (operator, P2-19); the hub links to them.",
-        who: "Agent; operator reviews.",
+        fix: "Agent writes a field-by-field table (field, where stored, who edits, who reads) and proposes the master record for each field. No code. The existing screens can stay where they are (operator, P2-19); the hub links to them. Draft written December 23, 2026: see the 'Stage 5.1 person-field table' section on this tab. Main finding: account and contact fields use the account id, but everything on the schedule side (scheduler personnel, Kelly rotation, saved schedule days, trades, overrides, EMS crew, checklists) finds a person by matching the display-name text.",
+        who: "Agent drafted; operator reviews the proposed master records.",
         done: "Operator approves the table and the master record for each field.",
         files: "Read only: src/pages/personnel/, src/App.tsx DepartmentDetailsPage, server/modules/personnel.mjs, src/scheduleUtils.ts, server/trades/eligibility.mjs, prisma/schema.prisma PersonnelDetails.",
         gate: "None. Planning only." },
@@ -269,7 +269,35 @@ const decided = [
 ];
 
 const stillOpen = [
+  ["Stage 5.1 review", "Approve or change the proposed master record for each person field (Stage 5 tab). Also: fix the rename gaps found during 5.1 now (no schema), or wait for 5.2?"],
   ["S3 bucket", "Operator creates the Fire Ultimate HQ AWS account and a private S3 bucket before Stage 1 is built. Auth code for the Superadmin role change still needs written OK."],
+];
+
+const personFields = [
+  ["Account id (who the person is)", "User.id; username is unique per department", "Personnel Management > Users", "Groups, access, notifications, messages, sessions, maintenance assignee", "User account (userId). Every new table and link uses userId, never the name text."],
+  ["Username, password, role", "User.username, User.passwordHash, User.role", "Users form; Profile (password)", "Sign-in, permissions, createdBy columns, trades", "User account (no change)."],
+  ["User type label", "User.role plus payloadJson.userTypeLabels[username]; copied again into schedulerPersonnelRecords[].userType", "Users form; bulk edit on Schedule Settings > Personnel", "Users list, schedule", "User account. Schedule reads it from the account instead of keeping its own copy."],
+  ["Display name", "payloadJson.userFullNames[username] (main copy); PersonnelDetails first and last name; schedulerPersonnelRecords[].name; kellyAssignments[].personnel; every saved schedule day", "Users form; Profile", "Almost every module", "PersonnelDetails first and last name. userFullNames becomes a copy built from them. Schedule records get a userId so the name is only for display."],
+  ["Personnel ID, email, phone, phone verified, text opt-out", "PersonnelDetails", "Users form; Profile (email, phone)", "Notifications, text alerts, EMS state file import", "PersonnelDetails (no change)."],
+  ["EMS level and license", "PersonnelDetails; EMS Settings > Crew 'Other crew (no account)'; EMS state file snapshot; each chart's crew", "Users form and EMS Settings > Crew", "EMS charts (matched by name), schedule crew lookup", "PersonnelDetails for members. 'Other crew (no account)' stays for non-members. Chart and state-file copies stay as report history."],
+  ["Qualifications a person holds", "schedulerPersonnelRecords[].qualifications (names)", "Schedule Settings > Personnel", "Schedule seats, trades, overrides", "New person-qualification table keyed by userId, with issued and expiry dates (Stage 5.2, schema approval)."],
+  ["Department qualification list", "payloadJson.personnelQualifications; list order is the rank (top = highest); colors and override rules in sibling keys", "Schedule Settings > Personnel Qualifications", "Schedule, trades, overrides", "Department qualification table (Stage 5.2). Seat requirements replace 'higher rank can fill a lower seat'."],
+  ["Seat requirements", "schedulerApparatusRecords[].personnelRequirements (qualification names)", "Schedule Settings > Scheduler Apparatus", "Schedule, trades", "Same apparatus records, but pointing at qualification ids (Stage 5.2)."],
+  ["Shift, station, apparatus, seat role, assignment history", "schedulerPersonnelRecords (only place)", "Schedule Settings > Personnel", "Schedule, trades, display boards, dashboard, EMS schedule crew", "Stays on the schedule record, with a userId added so it no longer depends on the name."],
+  ["Kelly rotation slot", "payloadJson.kellyAssignments[].personnel (name)", "Schedule Settings > Kelly Rotation", "Schedule, trades", "Same place, with a userId added."],
+  ["Who is on which seat each day", "ScheduleAssignments.assignmentsJson (names; split shifts joined with ||OT||; slotSegments[].personnelName)", "Personnel Schedule", "Schedule, trades, display boards, dashboard On Duty, EMS crew, phone On Duty", "Same rows, with a userId stored next to each name. Biggest change; plan it with Stage 5.2."],
+  ["Trade and override people", "TradeRequest usernames plus copied names; QualificationOverrideRequest.personName (name only)", "Trades; override requests", "Trades, schedule", "Username already stored for trades. Overrides add the person's username."],
+  ["Assigned-to people in other modules", "ChecklistAssignment.assignedTo (name); maintenance assignedTo (name plus assignedUserId)", "Checklists; Maintenance", "Those modules", "Move assignment fields to userId later, like Maintenance already does."],
+  ["Signed-by and author names", "Checklist, inspection and maintenance 'completed by'; comment, QM and EMS author names", "Those modules", "Reports and history", "Keep as written. A signature records the name at that time."],
+  ["Hourly pay rate, hire date, rank or title", "Not stored anywhere today", "—", "Payroll 1.2, Personnel hub", "Proposed home: PersonnelDetails, as real columns. Needs operator OK before adding any person field."],
+  ["PersonnelDetails.detailsJson", "Column exists, nothing reads or writes it", "—", "—", "Do not use as a catch-all. Add named columns instead."],
+];
+
+const personFindings = [
+  ["Rename misses split shifts", "When a name changes, server/personnelRename.mjs treats slotSegments[unit] as a list of segments. Saved days store slotSegments[unit][seat] as a list per seat, so names inside split shifts are probably not renamed. Names joined with ||OT|| are also skipped. Not fixed; no code was changed in 5.1."],
+  ["Qualification rename is partial", "Renaming a qualification on Schedule Settings moves only its color. People's qualification lists, seat requirements, and override rules keep the old name."],
+  ["Schedule records rely on name match", "Schedule Settings rebuilds its personnel list from accounts by matching names. A record with no matching account is dropped on the next save. Nothing in the data links the two."],
+  ["Username change", "Changing a username updates the name maps only. Trade requests and createdBy columns keep the old username."],
 ];
 
 const aiVendors = [
@@ -337,11 +365,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 22, 2026 (Chicago) · Amazon S3 chosen · Superadmin reserved for Fire Ultimate HQ · Branch feature/demo-modules · Planning only · Mutual-aid responders decided (IaR Dashboard) · Next is Stage 5.1</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Stage 5.1 person-field table drafted · Next is operator review of 5.1</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
-      <Callout tone="info" title="Next: Stage 5.1 person-field table">
-        Amazon S3 is the file store. Superadmin is reserved for Fire Ultimate HQ. Department Admin gets Edit Access, person overrides, and Who has access now. Mutual-aid responders follow the IaR Dashboard (My Agency / Mutual Aid toggle). Stage 5.1, the person-field table, needs no schema. Stage 1 waits until the operator creates the S3 bucket. Auth code waits for written OK. AI vendor review is later.
+      <Callout tone="info" title="Next: operator reviews the Stage 5.1 person-field table">
+        The draft table is on the Stage 5 tab. Main proposal: every person link uses the account id (userId) instead of the display name; name, contact, and EMS fields live in Personnel details; qualifications move to tables in 5.2. Amazon S3 is the file store. Superadmin is reserved for Fire Ultimate HQ. Stage 1 waits until the operator creates the S3 bucket. Auth code waits for written OK. AI vendor review is later.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
@@ -360,6 +388,15 @@ export default function Plan() {
           <H2>{st.name}</H2>
           <Text tone="secondary">{st.summary}</Text>
           {st.steps.map((s) => <StepCard key={s.n} s={s} />)}
+          {st.id === "5" && (
+            <Stack gap={10}>
+              <H3>Stage 5.1 person-field table (draft for operator review)</H3>
+              <Text size="small" tone="secondary">Read-only code review, December 23, 2026. The last column is the proposed master record. Nothing changes until the operator approves it and the schema work in 5.2 is approved.</Text>
+              <Table headers={["Field", "Where stored today", "Edited on", "Read by", "Proposed master record"]} rows={personFields} striped />
+              <H3>Found during 5.1</H3>
+              <Table headers={["Finding", "Detail"]} rows={personFindings} striped />
+            </Stack>
+          )}
         </Stack>
       )}
       {tab === "Decisions" && (

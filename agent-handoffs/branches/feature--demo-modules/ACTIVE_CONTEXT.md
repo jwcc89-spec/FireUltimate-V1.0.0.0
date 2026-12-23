@@ -14,7 +14,7 @@ Updated: 2026-12-22 evening (America/Chicago) — Mutual-aid responders decided 
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: `MESSAGING_MODE=log`. Staging includes NEMSIS version 2.1.2 (`87efb44`).
 
 ## Active plan
-- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx`. Live file: `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx` (the cursor.com weblink is older; local sessions cannot write it). **Next: Stage 5.1 person-field table** (no code). Stage 1 waits until the operator creates a private Amazon S3 bucket. Auth code for the Superadmin role change waits for written OK.
+- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx`. Live file: `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx` (the cursor.com weblink is older; local sessions cannot write it). **Stage 5.1 person-field table drafted 2026-12-23 (Stage 5 tab). Next: operator reviews the proposed master records and decides whether to fix the rename gaps now.** Stage 1 waits until the operator creates a private Amazon S3 bucket. Auth code for the Superadmin role change waits for written OK.
 - Phone app plan 3.1 updated from this branch (IaR Dashboard). Its owner lane is still `features/worktree-3`.
 - FirstDue intake: `docs/plans/canvases/firstdue-intake-plan.canvas.tsx`. **1.2 order and lanes still open.** 1.3 screenshots still open (IaR Dashboard screenshots now saved).
 
@@ -30,7 +30,7 @@ Updated: 2026-12-22 evening (America/Chicago) — Mutual-aid responders decided 
 - FirstDue 1.1 answers, Amazon S3, Superadmin for Fire Ultimate HQ, Admin access tools, and mutual-aid responders (IaR Dashboard) recorded 2026-12-22.
 
 ## Open decisions / Later
-- Phone plan: what Messages shows in version 1. (Menu, Incidents CAD/Audio tabs, and no phone button recorded 2026-12-23; see `sessions/2026-12-23-phone-menu-incidents.md`.)
+- Phone plan menu, Incidents CAD/Audio tabs, no phone button, and Messages layout recorded 2026-12-23. Detail: `sessions/2026-12-23-person-fields-5-1.md`.
 - Operator creates the S3 bucket when Stage 1 starts. Written auth OK before Superadmin role code.
 - FirstDue 1.2 waves/lanes and 1.3 screenshots.
 - Production migration `20261216180000_add_maintenance_assigned_user_id`: needs written OK.
