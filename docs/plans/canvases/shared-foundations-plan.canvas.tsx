@@ -76,7 +76,7 @@ const stages: StageDef[] = [
         done: "The HQ superadmin sees Admin Functions > SuperAdmin and the tenant list. A department admin does not see that menu, and opening the page or its API returns 403. A department admin can use Edit Access, person overrides, and Who has access now.",
         files: "src/App.tsx (route), new src/pages/platform/PlatformPage.tsx, server/auth/permissions.mjs, server/auth/accessCatalog.mjs, src/roleHierarchy.ts (read only), server/neris-proxy.mjs (platform routes), Access/Restrictions person-override and who-has-access checks.",
         checks: `${VERIFY}. Staging click steps: 1) Sign in as the HQ superadmin, open Admin Functions > SuperAdmin, see tenants. 2) Sign in on https://cifpdil.staging.fireultimate.app as a department admin; SuperAdmin is not in Admin Functions, and opening the page is access denied. 3) As that department admin, open Access/Restrictions, set a person override, and open Who has access now.`,
-        gate: "Approval packet written December 23, 2026 (card below this step). Written auth approval before any role or access code changes." },
+        gate: "Approval packet written December 23, 2026 (card below this step). Written auth approval given December 23, 2026. HQ department setup (operator step) before the SuperAdmin page click test." },
     ],
   },
   {
@@ -269,13 +269,15 @@ const decided = [
   ["2026-12-23", "Person master records", "Approved the Stage 5.1 table: every person link uses userId; name, contact, Personnel ID, and EMS level and license live in Personnel details; qualifications move to tables in 5.2; schedule records keep shift, station, apparatus, and seats with a userId added. Pay rate, hire date, and rank go in Personnel details when those fields are added."],
   ["2026-12-23", "Exposure packet (6.1)", "Approved as written: ExposureType, PersonnelExposure, and ExposureAccessLog tables; exposures.healthSafety permission; a member adds their own exposure, officers and admins add for crew. Build follows the agreed order (after 2.1, 4.2, 5.2)."],
   ["2026-12-23", "Server EMS Lock check (7.1)", "The server refuses to lock an EMS chart that breaks department field rules, not just the browser. Turned on after a dry run shows which current drafts it would block."],
+  ["2026-12-23", "Auth approval (2.1)", "Written OK from the operator for the 2.1 auth change: Admin gets Edit Access, person overrides, and Who has access now (only permissions they hold); superadmin accounts and the Super Admin role are hidden from Admin and below; /api/platform/* routes are superadmin only."],
+  ["2026-12-23", "HQ department", "The SuperAdmin department list works only from a dedicated Fire Ultimate HQ department (for example hq.fireultimate.app). Platform routes require a superadmin signed in on that department; its slug is set in Render env (PLATFORM_HQ_TENANT_SLUG)."],
+  ["2026-12-23", "Job runner (8.1)", "Approved: JobRun table; jobs run inside the existing web service, no paid Render cron."],
   ["2026-12-23", "Rename gaps", "Fix the split-shift and qualification rename gaps with Stage 5.2, not as a separate batch now."],
 ];
 
 const stillOpen = [
-  ["Approval packets", "6.1 approved and the 7.1 server Lock question answered (December 23, 2026). Still waiting: 5.2, 2.1 (written auth OK), 4.2, 8.1, 1.1, and the rest of 7.1."],
-  ["HQ department", "Should the SuperAdmin department list work only on a dedicated HQ department (for example hq.fireultimate.app)? Asked in the 2.1 packet."],
-  ["S3 bucket", "Operator creates the Fire Ultimate HQ AWS account and a private S3 bucket before Stage 1 is built. Auth code for the Superadmin role change still needs written OK."],
+  ["Approval packets", "6.1 approved and the 7.1 server Lock question answered (December 23, 2026). Also approved: 2.1 auth (HQ department only) and 8.1. Still waiting: 5.2, 4.2, 1.1, and the rest of 7.1."],
+  ["S3 bucket", "Operator creates the Fire Ultimate HQ AWS account and a private S3 bucket before Stage 1 is built."],
 ];
 
 const personFields = [
@@ -365,6 +367,7 @@ const packets: Packet[] = [
   },
   {
     step: "2.1",
+    approved: "Auth approved December 23, 2026",
     title: "Approval packet — SuperAdmin page and the Admin access tools (auth change)",
     summary: "No new tables. This is an auth change, so it needs written OK. Platform writes are logged in the existing AccountAuditLog with action names that start with platform.",
     tables: [
@@ -589,6 +592,7 @@ const packets: Packet[] = [
   },
   {
     step: "8.1",
+    approved: "Approved December 23, 2026",
     title: "Approval packet — Job runner",
     summary: "No Render cron service (no extra cost; the repo has no render.yaml, and staging and production are separate Render web services). The job runner sits inside the web service, like today's text-outbox worker, which runs every 15 seconds and scans PM due dates hourly. Today the PM scan has no lock, so two server copies could both send the same alert. The unique run slot in JobRun fixes that.",
     tables: [
@@ -749,7 +753,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 6.1 approved · Next is operator yes/no on 5.2, then 2.1 and 4.2</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · Next is building 2.1 (SuperAdmin page and Admin access tools)</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
       <Callout tone="info" title="Next: operator yes/no on the approval packets">
