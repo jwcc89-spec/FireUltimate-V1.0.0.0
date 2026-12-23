@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { ClipboardCheck, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { getKits } from "../../api/checklists";
 import { getInspections, type InspectionSummary } from "../../api/inspections";
 import {
   getApparatusStatus,
+  getEquipment,
   getMaintenanceRecords,
   getPmSchedules,
   type ApparatusStatus,
   type MaintenanceRecordSummary,
   type PmSchedule,
 } from "../../api/maintenance";
+import { itemsByApparatus, type LinkableItem } from "../assets/assetLinks";
 import { useModuleLookups } from "../../moduleLookups";
 import { useMyPermissions } from "../../useMyPermissions";
 import {
@@ -28,6 +31,8 @@ const MAINTENANCE_PATH = "/maintenance/logs";
 const INSPECTIONS_PATH = "/e-checks/apparatus-inspections";
 const DEFICIENCY = "Deficiency";
 
+type LinkedItem = LinkableItem & { kind: "Kit" | "Equipment"; detail: string; path: string };
+
 function recordLink(params: Record<string, string>): string {
   return `${MAINTENANCE_PATH}?${new URLSearchParams(params).toString()}`;
 }
@@ -44,6 +49,40 @@ export function ApparatusOverviewPage() {
   const [inspections, setInspections] = useState<InspectionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [linkedItems, setLinkedItems] = useState<LinkedItem[]>([]);
+  const [linkedError, setLinkedError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([getKits(), getEquipment()])
+      .then(([kits, equipment]) => {
+        if (!active) return;
+        setLinkedItems([
+          ...kits.map((kit) => ({
+            id: `kit-${kit.id}`,
+            name: kit.name,
+            locationRef: kit.locationRef,
+            kind: "Kit" as const,
+            detail: kit.kitType,
+            path: "/assets/kits",
+          })),
+          ...equipment.map((item) => ({
+            id: `equipment-${item.id}`,
+            name: item.name,
+            locationRef: item.locationRef,
+            kind: "Equipment" as const,
+            detail: [item.equipmentType, item.status === "In Service" ? "" : item.status].filter(Boolean).join(" · "),
+            path: "/assets/equipment",
+          })),
+        ]);
+      })
+      .catch((loadError) => {
+        if (active) setLinkedError(errorText(loadError, "Could not load linked kits and equipment."));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -108,6 +147,8 @@ export function ApparatusOverviewPage() {
       row.status?.status === "Out of Service" ? 0 : (row.status?.openDeficiencies ?? 0) > 0 ? 1 : (row.status?.openRecords ?? 0) > 0 ? 2 : 3;
     return rows.sort((a, b) => rank(a) - rank(b) || a.unitId.localeCompare(b.unitId, undefined, { numeric: true }));
   }, [lookups.apparatus, statuses]);
+
+  const linkedByUnit = useMemo(() => itemsByApparatus(linkedItems, lookups), [linkedItems, lookups]);
 
   const cards: { label: string; value: number; to: string }[] = [
     { label: "New Deficiencies (7 days)", value: summary.newDeficiencies, to: recordLink({ filter: "open", category: DEFICIENCY }) },
@@ -288,6 +329,37 @@ export function ApparatusOverviewPage() {
           </ul>
         </article>
       </section>
+
+      <article className="panel">
+        <h3>Linked Items</h3>
+        <p className="field-hint">
+          Kits and equipment whose location is set to an apparatus. Change the link on Assets &gt; Kits, Equipment, Hose, or SCBA.
+        </p>
+        {linkedError ? <p className="field-error">{linkedError}</p> : null}
+        {!linkedError && linkedByUnit.size === 0 ? (
+          <p className="field-hint">No kits or equipment are linked to an apparatus yet.</p>
+        ) : null}
+        <ul className="list-card">
+          {fleet
+            .filter((row) => linkedByUnit.has(row.unitId))
+            .map((row) => (
+              <li key={row.unitId}>
+                <div>
+                  <strong>{row.label}</strong>
+                  {(linkedByUnit.get(row.unitId) ?? []).map((item) => (
+                    <p key={item.id}>
+                      <button type="button" className="link-button" onClick={() => navigate(item.path)}>
+                        {item.name}
+                      </button>
+                      {` · ${item.kind}${item.detail ? ` · ${item.detail}` : ""}`}
+                    </p>
+                  ))}
+                </div>
+                <span className="tone tone-neutral">{linkedByUnit.get(row.unitId)?.length ?? 0} linked</span>
+              </li>
+            ))}
+        </ul>
+      </article>
     </section>
   );
 }

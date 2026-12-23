@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-22 (Chicago). Logistics Stage 1.1 click-check passed. Next is Stage 1.2; wait for go.
+Updated: 2026-12-23 (Chicago). Logistics Stage 1.2 built with no schema and merged to staging. Next is the operator's Stage 1.2 click-check.
 
 ## Branch / tip
 - `features/worktree-3`. Fetch at session start. Merge latest `staging/staging-checks` before code or plan edits.
@@ -11,7 +11,7 @@ Updated: 2026-12-22 (Chicago). Logistics Stage 1.1 click-check passed. Next is S
 - Do not open a pull request from this branch into `main`. Staging stays the test branch.
 
 ## Active plan / Next
-- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next after operator says go:** Stage 1.2 link kits, equipment, hose, and SCBA to an apparatus. Schema approval first if a new column or table is required. Stage 1.3 PIN still waits for auth approval.
+- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** Stage 1.2 click-check on cifpdil staging (steps in the canvas 1.2 card). Weblink still shows the December 22 copy until the operator republishes it; the repo copy and the live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-worktree3/canvases/logistics-plan.canvas.tsx` are current. Agents cannot publish the weblink (the store bundle and checksum are written by Cursor). Stage 1.3 PIN still waits for auth approval.
 
 ## Hard rules
 - Operator click tests only on `https://cifpdil.staging.fireultimate.app`.
@@ -21,6 +21,7 @@ Updated: 2026-12-22 (Chicago). Logistics Stage 1.1 click-check passed. Next is S
 
 ## Do not re-do
 - Logistics Stage 1.1 menus and the passed click-check, unless the operator reports a new bug.
+- Logistics Stage 1.2 (no schema): a link is an apparatus Location; Hose/SCBA are filtered Equipment pages; Apparatus page Linked Items panel. Helper `src/pages/assets/assetLinks.ts`.
 - Stage 5 Labor tab, Repair Made Draft rule, and the passed click-check.
 - NERIS Aid Given/Received, Edit Fields, and the Add Additional Aid trash cancel (unless the operator reports a new bug).
 
@@ -30,4 +31,3 @@ Updated: 2026-12-22 (Chicago). Logistics Stage 1.1 click-check passed. Next is S
 - Pay types stay On Shift / Overtime / Comp Time.
 - NERIS Non FD direction and named private EMS agencies stay local (department fields / draft); not exported yet.
 - Property/content loss stays a department field until Incident Analysis UI exists.
-- Stage 1.2: whether asset-to-apparatus links need a schema change.

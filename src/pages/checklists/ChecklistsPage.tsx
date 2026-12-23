@@ -33,6 +33,7 @@ import { ChecklistReport, ChecklistRun, type RunTarget } from "./ChecklistRun";
 import { ChecklistTemplateBuilder } from "./ChecklistTemplateBuilder";
 import { frequencyLabel, isOpen, statusTone, targetText } from "./checklistUtils";
 import { AccessGate } from "../../access/AccessGate";
+import { APPARATUS_LINK_HINT, linkedApparatusId, locationOptions as buildLocationOptions } from "../assets/assetLinks";
 
 type Tab = "checklists" | "templates" | "assignments" | "kits";
 type View =
@@ -230,10 +231,21 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
       render: (row) => (row.lastCompletedOn ? formatDateKey(row.lastCompletedOn) : "Never"),
     },
   ];
+  const kitApparatusLabel = (locationRef: string) => {
+    const unitId = linkedApparatusId(locationRef, lookups);
+    return unitId ? (lookups.apparatus.find((unit) => unit.unitId === unitId)?.label ?? unitId) : "";
+  };
   const kitColumns: ModuleTableColumn<Kit>[] = [
     { id: "name", label: "Kit", width: 220, value: (row) => row.name, render: (row) => <strong>{row.name}</strong> },
     { id: "type", label: "Type", width: 150, value: (row) => row.kitType, render: (row) => row.kitType || "—" },
     { id: "location", label: "Location", width: 160, value: (row) => row.locationRef, render: (row) => row.locationRef || "—" },
+    {
+      id: "linkedApparatus",
+      label: "Linked Apparatus",
+      width: 170,
+      value: (row) => kitApparatusLabel(row.locationRef),
+      render: (row) => kitApparatusLabel(row.locationRef) || "—",
+    },
   ];
 
   const filterChips = (
@@ -281,11 +293,7 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
     }
   };
 
-  const locationOptions = toOptions(
-    Array.from(new Set([...lookups.apparatus.map((unit) => unit.unitId), ...lookups.stations])).sort((a, b) =>
-      a.localeCompare(b, undefined, { numeric: true }),
-    ),
-  );
+  const locationOptions = buildLocationOptions(lookups, kitDraft?.locationRef ?? "");
 
   return (
     <section className="page-section">
@@ -294,7 +302,7 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
           <h1>{kitsOnly ? "Kits" : "Checklists"}</h1>
           <p>
             {kitsOnly
-              ? "Drug boxes, jump bags, and other kits that hold contents. Location is a unit or station name."
+              ? "Drug boxes, jump bags, and other kits that hold contents. Pick an apparatus as the location to link a kit to it."
               : "Shift, daily, weekly and monthly checks for apparatus, stations and kits. Failed, short or expired items are flagged for an admin."}
           </p>
         </div>
@@ -676,6 +684,7 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
               placeholder="Unit or station"
               onChange={(value) => setKitDraft({ ...kitDraft, locationRef: value })}
             />
+            <small className="field-hint">{APPARATUS_LINK_HINT}</small>
           </label>
           <label>
             Notes

@@ -15,6 +15,13 @@ import { useMyPermissions } from "../../useMyPermissions";
 import { errorText, toOptions } from "./maintenanceUtils";
 import { AccessGate } from "../../access/AccessGate";
 import { CompartmentInventoryPanel } from "./CompartmentInventoryPanel";
+import {
+  APPARATUS_LINK_HINT,
+  linkedApparatusId,
+  locationOptions as buildLocationOptions,
+  matchesTypeFilter,
+  type EquipmentTypeFilter,
+} from "../assets/assetLinks";
 
 type EquipmentTab = "equipment" | "compartments";
 
@@ -39,7 +46,23 @@ function statusClass(status: string): string {
   return "tone tone-neutral";
 }
 
-export function EquipmentListPage() {
+const TYPE_PAGES: Record<EquipmentTypeFilter, { title: string; summary: string; placeholder: string; empty: string }> = {
+  Hose: {
+    title: "Hose",
+    summary: "Equipment List items whose type includes Hose. Pick an apparatus as the location to link a section to it.",
+    placeholder: "For example 1.75 in Attack Line 3",
+    empty: "No hose yet. Add a section here or give an Equipment List item a type that includes Hose.",
+  },
+  SCBA: {
+    title: "SCBA",
+    summary: "Equipment List items whose type includes SCBA, such as packs and cylinders. Pick an apparatus as the location to link one to it.",
+    placeholder: "For example SCBA Pack 12",
+    empty: "No SCBA yet. Add a pack or cylinder here or give an Equipment List item a type that includes SCBA.",
+  },
+};
+
+export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFilter } = {}) {
+  const typePage = typeFilter ? TYPE_PAGES[typeFilter] : null;
   const grants = useMyPermissions();
   const canManage = grants?.["maintenance.manage"] === true;
   const lookups = useModuleLookups();
@@ -49,7 +72,7 @@ export function EquipmentListPage() {
   const [draft, setDraft] = useState<EquipmentDraft | null>(null);
   const [dialogError, setDialogError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<EquipmentTab>(readTab);
+  const [tab, setTab] = useState<EquipmentTab>(() => (typeFilter ? "equipment" : readTab()));
 
   const switchTab = (next: EquipmentTab) => {
     window.history.replaceState(null, "", `${window.location.pathname}${next === "compartments" ? "?tab=compartments" : ""}`);
@@ -69,21 +92,32 @@ export function EquipmentListPage() {
     void load();
   }, [load]);
 
+  const draftLocation = draft?.locationRef ?? "";
   const locationOptions = useMemo(
-    () =>
-      toOptions(
-        Array.from(new Set([...lookups.apparatus.map((unit) => unit.unitId), ...lookups.stations])).sort((a, b) =>
-          a.localeCompare(b, undefined, { numeric: true }),
-        ),
-      ),
-    [lookups.apparatus, lookups.stations],
+    () => buildLocationOptions(lookups, draftLocation),
+    [lookups, draftLocation],
   );
+  const rows = useMemo(
+    () => (typeFilter ? items.filter((item) => matchesTypeFilter(item.equipmentType, typeFilter)) : items),
+    [items, typeFilter],
+  );
+  const apparatusLabel = (locationRef: string) => {
+    const unitId = linkedApparatusId(locationRef, lookups);
+    return unitId ? (lookups.apparatus.find((unit) => unit.unitId === unitId)?.label ?? unitId) : "";
+  };
 
   const columns: ModuleTableColumn<EquipmentItem>[] = [
     { id: "name", label: "Name", width: 200, value: (row) => row.name, render: (row) => <strong>{row.name}</strong> },
     { id: "type", label: "Type", width: 150, value: (row) => row.equipmentType, render: (row) => row.equipmentType || "—" },
     { id: "serial", label: "Serial Number", width: 160, value: (row) => row.serialNumber, render: (row) => row.serialNumber || "—" },
     { id: "location", label: "Location", width: 160, value: (row) => row.locationRef, render: (row) => row.locationRef || "—" },
+    {
+      id: "linkedApparatus",
+      label: "Linked Apparatus",
+      width: 170,
+      value: (row) => apparatusLabel(row.locationRef),
+      render: (row) => apparatusLabel(row.locationRef) || "—",
+    },
     {
       id: "status",
       label: "Status",
@@ -141,11 +175,13 @@ export function EquipmentListPage() {
     <section className="page-section">
       <header className="page-header">
         <div>
-          <h1>Equipment List</h1>
+          <h1>{typePage ? typePage.title : "Equipment List"}</h1>
           <p>
-            {tab === "equipment"
-              ? "SCBA, hose, ladders, extinguishers and other equipment. These items can be picked in Equipment Maintenance."
-              : "What each apparatus carries, by compartment and subheader. Every item is checked on that unit's inspection."}
+            {typePage
+              ? typePage.summary
+              : tab === "equipment"
+                ? "SCBA, hose, ladders, extinguishers and other equipment. These items can be picked in Equipment Maintenance."
+                : "What each apparatus carries, by compartment and subheader. Every item is checked on that unit's inspection."}
           </p>
         </div>
         <AccessGate permission="maintenance.manage" label="Add Equipment">
@@ -155,14 +191,15 @@ export function EquipmentListPage() {
             className="primary-button maintenance-icon-button"
             onClick={() => {
               setDialogError("");
-              setDraft({ ...EMPTY_DRAFT });
+              setDraft({ ...EMPTY_DRAFT, equipmentType: typeFilter ?? "" });
             }}
           >
-            <Plus size={15} aria-hidden="true" /> Add Equipment
+            <Plus size={15} aria-hidden="true" /> {typePage ? `Add ${typePage.title}` : "Add Equipment"}
           </button>
         ) : null}
         </AccessGate>
       </header>
+      {typePage ? null : (
       <div className="department-editor-toolbar-actions" role="tablist">
         {(
           [
@@ -182,6 +219,7 @@ export function EquipmentListPage() {
           </button>
         ))}
       </div>
+      )}
       {tab === "compartments" ? <CompartmentInventoryPanel canManage={canManage} /> : null}
       {error && tab === "equipment" ? <p className="field-error">{error}</p> : null}
       {tab === "equipment" ? (
@@ -190,11 +228,11 @@ export function EquipmentListPage() {
           <p className="field-hint">Loading...</p>
         ) : (
           <ModuleTable
-            tableId="equipment-list"
+            tableId={typeFilter ? `assets-${typeFilter.toLowerCase()}` : "equipment-list"}
             columns={columns}
-            rows={items}
+            rows={rows}
             rowKey={(row) => row.id}
-            emptyText="No equipment added yet."
+            emptyText={typePage ? typePage.empty : "No equipment added yet."}
             defaultSort={{ id: "name", direction: "asc" }}
             onRowClick={(row) => {
               setDialogError("");
@@ -207,10 +245,10 @@ export function EquipmentListPage() {
       {draft ? (
         <div className="schedule-notice-backdrop" role="dialog" aria-modal="true" aria-label="Equipment">
           <div className="schedule-notice maintenance-dialog">
-            <h3>{draft.id ? (canManage ? "Edit Equipment" : "Equipment") : "Add Equipment"}</h3>
+            <h3>{draft.id ? (canManage ? "Edit Equipment" : "Equipment") : typePage ? `Add ${typePage.title}` : "Add Equipment"}</h3>
             <fieldset className="maintenance-fieldset" disabled={!canManage}>
               <div className="department-edit-grid">
-                {textField("name", "Name", "For example SCBA Pack 12")}
+                {textField("name", "Name", typePage?.placeholder ?? "For example SCBA Pack 12")}
                 {textField("equipmentType", "Type", "SCBA, Hose, Ladder...")}
                 {textField("serialNumber", "Serial Number")}
                 <label>
@@ -225,6 +263,7 @@ export function EquipmentListPage() {
                     placeholder="Unit or station"
                     onChange={(value) => setDraft({ ...draft, locationRef: value })}
                   />
+                  <small className="field-hint">{APPARATUS_LINK_HINT}</small>
                 </label>
                 <label>
                   Status

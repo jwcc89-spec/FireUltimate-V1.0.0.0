@@ -14415,7 +14415,11 @@ function RouteResolver({
   } else if (path === "/maintenance/equipment") {
     content = <MaintenancePage key="maintenance-equipment" assetKind="equipment" username={username} />;
   } else if (path === "/assets/equipment") {
-    content = <EquipmentListPage />;
+    content = <EquipmentListPage key="assets-equipment" />;
+  } else if (path === "/assets/hose") {
+    content = <EquipmentListPage key="assets-hose" typeFilter="Hose" />;
+  } else if (path === "/assets/scba") {
+    content = <EquipmentListPage key="assets-scba" typeFilter="SCBA" />;
   } else if (path === "/e-checks/apparatus-inspections") {
     content = <InspectionsPage username={username} />;
   } else if (path === "/e-checks/checklists") {
