@@ -1048,9 +1048,12 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
               const folded = isFolded(group);
               const uto = isUnableToObtain(payload, group);
               const allFields = editMode ? (group.fields ?? []).filter((field) => !adminHidden.has(field.key)) : shownFields(group, hidden, adminHidden);
-              const fields = requiredOnly && !editMode ? requiredOnlyFields(allFields, payload, layout.isAgencyRequired) : allFields;
+              const fields =
+                requiredOnly && !editMode
+                  ? requiredOnlyFields(allFields, payload, layout.isAgencyRequired, (field) => fieldApplies(group, field, payload))
+                  : allFields;
               const nothingRequiredHere =
-                fields.length === 0 && allFields.length > 0 && !group.custom && !group.table && !group.rowGroup && !group.summary;
+                groupApplies && fields.length === 0 && allFields.length > 0 && !group.custom && !group.table && !group.rowGroup && !group.summary;
               const title = (
                 <>
                   <GroupIcon size={16} aria-hidden="true" /> {group.label}

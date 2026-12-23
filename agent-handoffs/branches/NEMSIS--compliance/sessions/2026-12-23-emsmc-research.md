@@ -18,3 +18,6 @@
 - 15.2 built: Required Fields pill in the chart header (`src/ems/requiredOnly.ts`, `EmsReportFormPage.tsx`). Keeps filled fields visible.
 - Lint, build pass. `npm test` 382/384; the 2 failures are local Postgres (ECONNREFUSED 5432).
 - No schema, migration or auth change. Canvas weblink still not republished (no tool).
+
+## Click-check result (afternoon)
+- Operator: all 15.1 / 15.2 checks passed except Required Fields still showed Not Applicable fields. Fixed: the switch now hides N/A fields until a choice makes them apply (`requiredOnlyFields` takes an `applies` check). Staging merge conflict in `package.json` test list was resolved with operator OK (kept all four test files).

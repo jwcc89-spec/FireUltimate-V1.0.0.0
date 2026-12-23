@@ -14,12 +14,16 @@ export function isFieldRequired(
 
 /**
  * Fields left on screen by the Required Fields switch: required ones, plus any field that already has a value so
- * nothing the crew typed disappears. Required-when fields appear as soon as their condition is true.
+ * nothing the crew typed disappears. Not Applicable fields (`applies` false) are hidden until a choice makes them apply.
+ * Required-when fields appear as soon as their condition is true.
  */
 export function requiredOnlyFields(
   fields: EmsFieldDef[],
   payload: EmsPayload,
   isAgencyRequired?: (key: string, payload: EmsPayload) => boolean,
+  applies: (field: EmsFieldDef) => boolean = () => true,
 ): EmsFieldDef[] {
-  return fields.filter((field) => isFieldRequired(field, payload, isAgencyRequired) || hasValue(payload, field.key));
+  return fields.filter(
+    (field) => applies(field) && (isFieldRequired(field, payload, isAgencyRequired) || hasValue(payload, field.key)),
+  );
 }
