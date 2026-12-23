@@ -101,18 +101,21 @@ const stages: StageDef[] = [
     id: "3", name: "Stage 3 — Customizable apparatus inspections and asset checks",
     summary: "Named templates, per-apparatus copies, Daily Rig Checks, and asset content checks. Apparatus Inspections live under E-Checks.",
     steps: [
-      { n: "3.1", title: "Multiple apparatus templates; rename seeded template",
+      { n: "3.1", title: "Multiple apparatus templates; rename seeded template", status: "Updated",
         problem: "Every department has one seeded template named Engine / Truck Apparatus Inspection.",
         why: "An ambulance inspection is not an engine inspection. Old submissions must keep the wording they were filled with.",
         fix: "Allow multiple apparatus templates. Rename the seeded template to Default Engine Inspection for every department, keeping saved versions. Old inspections stay readable through their saved template version.",
         who: "Agent. Schema change only if a new column is required, and only after approval.",
-        done: "Each department still has its saved versions, the default name is Default Engine Inspection, and an old inspection still opens with its original wording." },
-      { n: "3.2", title: "Template editor and per-template header readings",
+        done: "Built December 23, 2026 with no schema change; merged to staging, waiting for click-check. The seeded template is renamed the first time a department opens inspections. Inspections > Templates lists them; managers add, edit, duplicate, turn off, or delete (the default can't be turned off or deleted). New Inspection has a Template picker when more than one is in use. Done when each department still has its saved versions, the default name is Default Engine Inspection, and an old inspection still opens with its original wording.",
+        files: "server/modules/inspectionTemplates.mjs (new: template routes, header, seeding and rename), server/modules/inspectionDefaults.mjs, server/modules/inspections.mjs, server/auth/permissions.mjs (template writes = maintenance.manage), src/api/inspections.ts, src/pages/maintenance/InspectionsPage.tsx (Templates list, picker, Template column), inspections.test.mjs." },
+      { n: "3.2", title: "Template editor and per-template header readings", status: "Updated",
         problem: "The server forces mileage, engine hours, and pump hours on every inspection. Admins cannot pick item types beyond today's checklist types for apparatus.",
         why: "An Ambulance template can drop pump hours. Items need OK/X/O/N/A, a fuel-style level, a pick-from-list, and Equipment or Kit items.",
         fix: "Adapt ChecklistTemplateBuilder: sections, items, and those item types. Each template chooses which header readings it shows and which are required (mileage, engine hours, pump hours, generator hours, aerial hours). The server stops forcing today's three readings on every inspection and enforces the template's own list. Default Engine Inspection keeps today's required readings. Header layout stays as it is today.",
         who: "Agent; operator approves if a schema change is needed.",
-        done: "An Ambulance template can save without pump hours. Default Engine Inspection still requires officer, station, mileage, engine hours, and pump hours." },
+        done: "Built December 23, 2026 with no schema change; merged to staging, waiting for click-check. The editor sets the name, in use, sections (with Start as N/A), items, and each header reading as Required, Optional, or Hidden (Aerial Hours added). The server enforces the template's own required readings and blanks hidden ones. Item types stay OK | X | O | N/A for now; level, pick-from-list, and Kit items move to 3.3 and 3.4. Done when an Ambulance template can save without pump hours and Default Engine Inspection still requires officer, station, mileage, engine hours, and pump hours.",
+        files: "src/pages/maintenance/ApparatusTemplateEditor.tsx (new), InspectionsPage.tsx (readings follow the template; report shows Template and Aerial Hours), server/modules/inspections.mjs (applyHeaderReadings).",
+        checks: `${VERIFY}. See the combined staging click-check in the December 23 session note.` },
       { n: "3.3", title: "Per-apparatus inspection copy, Daily Rig Checks, and New Inspection flow",
         problem: "Every apparatus uses the same inspection. Results only allow OK | X | O | NA. Daily Rig Checks is a separate E-Checks page with no screen yet.",
         why: "Each apparatus gets its own copy of a template, which the admin can then edit. Daily Rig Checks stay separate from Apparatus Inspections. New Inspection must ask for the apparatus first.",
@@ -125,13 +128,13 @@ const stages: StageDef[] = [
         fix: "Kit content checks using the existing checklist item types: quantity and expiration per item. Equipment stays the list of single tools. Both kits and equipment can be picked as inspection items.",
         who: "Agent; operator click-check.",
         done: "An inspection item can be a Kit, and the check records quantity and expiration for its contents." },
-      { n: "3.5", title: "Bulk test entry: hose, SCBA flow tests, and bottle hydro (FirstDue notes P2-28, P2-29)", status: "New",
+      { n: "3.5", title: "Bulk test entry: hose, SCBA flow tests, and bottle hydro (FirstDue notes P2-28, P2-29)", status: "Updated",
         problem: "Annual hose testing, SCBA flow testing, and cylinder hydrostatic tests are entered one item at a time, if at all.",
         why: "When 30 sections of hose are tested on one day, the crew should check all 30 and enter the result once.",
         fix: "1) On Assets > Equipment, Hose, and SCBA, select many items (filter by type: hose, SCBA, cylinder). 2) One form: test type (hose service test, SCBA flow test, hydrostatic test), pass or fail, test date, tested by, vendor, note. Individual items can be switched to fail before saving. 3) Saving writes one maintenance record per item, so each item keeps its own history and next-due date. 4) The existing Maintenance compliance view (grouped by NFPA standard, such as 1962 for hose and 1852 for SCBA) shows the results. 5) Next-due dates feed the Analytics 'expiring soon' report (Analytics plan 4.3).",
         who: "Agent; operator click-check.",
-        done: "Selecting 30 hose sections and entering one passed test creates 30 dated records; failing two of them marks only those two out of service.",
-        files: "Assets equipment, hose, and SCBA pages, server/modules/maintenance.mjs.",
+        done: "Built December 23, 2026 with no schema and no server change; merged to staging, waiting for click-check. Managers tick items (or Select All), click Enter Test Results, fill one form (test, maintenance category with its NFPA standard, date, tested by, vendor, note) and tick Failed on any item. Each item gets its own record: passed = Completed on the test date; failed = Open, High, Out of Service. Next-due dates wait for Analytics 4.3. Done when selecting 30 hose sections and entering one passed test creates 30 dated records, and failing two marks only those two out of service.",
+        files: "src/pages/assets/bulkTest.ts (+ test), src/pages/maintenance/BulkTestDialog.tsx (new), src/pages/maintenance/EquipmentListPage.tsx (select column and Enter Test Results). Uses the existing POST /api/maintenance/records.",
         checks: `${VERIFY}. Staging: bulk-test 3 hose items on cifpdil, then open each item's history.`,
         gate: "No schema if results fit MaintenanceRecord.detailsJson; otherwise approve first." },
     ],
@@ -215,6 +218,7 @@ const decided = [
   ["2026-12-17 evening", "Photos", "Photo uploads use the Shared foundations Stage 1 file store when it exists.", "6.1, 3"],
   ["2026-12-20", "FirstDue notes", "Bulk tests for hose, SCBA flow, and bottle hydro are 3.5. The EMS restock list posting to supplies is 4.2. PPE exposure events (5.1) will use the shared exposure record (Shared foundations Stage 6) so exposures show in one place on the person. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md.", "3.5, 4.2, 5.1"],
   ["2026-12-23", "Signing PIN", "Operator approved four User fields (pinHash, pinSetAt, pinFailedAttempts, pinLockedUntil) and a 15-minute lock after 5 wrong tries. Members set the PIN in My Profile with their password; admins with users.manage reset it.", "1.3"],
+  ["2026-12-23", "Batch 3.1, 3.2, 3.5", "Operator approved building 3.1, 3.2, and 3.5 together with no schema change. Template header readings live in the template version's saved items. Bulk tests write ordinary maintenance records, one per item; failed items go Out of Service. Advanced item types move to 3.3 and 3.4.", "3.1, 3.2, 3.5"],
   ["2026-12-23", "Asset links without schema", "An item is linked to an apparatus when its Location is that apparatus. No new column or table. Hose and SCBA are Equipment List items filtered by type.", "1.2"],
   ["2026-12-22", "Stage 1 rewrite", "Operator confirmed Assets spelling, dropping Logistics and Apparatus groups, Controlled Substances under E-Checks, Daily Rig Checks separate from Apparatus Inspections, and Department Details lists for Apparatus and Stations in 1.1.", "1"],
 ];
@@ -435,11 +439,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Stage 1.3 PIN on staging, waiting for click-check · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 evening (Chicago) · 1.3, 3.1, 3.2, 3.5 on staging, waiting for click-check · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
-      <Callout tone="success" title="Stage 1.3 PIN on staging; waiting for click-check">
-        Stage 1.2 passed. Stage 1.3 signing PIN (hashed, 15-minute lock after 5 tries, admin reset) is migrated and merged to staging.
+      <Callout tone="success" title="1.3, 3.1, 3.2 and 3.5 on staging; waiting for one combined click-check">
+        Stage 1.2 passed. Stage 1.3 signing PIN is migrated and on staging. Stages 3.1 (multiple inspection templates), 3.2 (template editor and header readings), and 3.5 (bulk test entry) are built with no schema change and merged to staging.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

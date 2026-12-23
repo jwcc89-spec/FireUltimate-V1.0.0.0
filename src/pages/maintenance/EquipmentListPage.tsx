@@ -15,6 +15,7 @@ import { useMyPermissions } from "../../useMyPermissions";
 import { errorText, toOptions } from "./maintenanceUtils";
 import { AccessGate } from "../../access/AccessGate";
 import { CompartmentInventoryPanel } from "./CompartmentInventoryPanel";
+import { BulkTestDialog } from "./BulkTestDialog";
 import {
   APPARATUS_LINK_HINT,
   linkedApparatusId,
@@ -73,6 +74,9 @@ export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFi
   const [dialogError, setDialogError] = useState("");
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<EquipmentTab>(() => (typeFilter ? "equipment" : readTab()));
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [testing, setTesting] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const switchTab = (next: EquipmentTab) => {
     window.history.replaceState(null, "", `${window.location.pathname}${next === "compartments" ? "?tab=compartments" : ""}`);
@@ -106,7 +110,28 @@ export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFi
     return unitId ? (lookups.apparatus.find((unit) => unit.unitId === unitId)?.label ?? unitId) : "";
   };
 
+  const selectedRows = rows.filter((row) => selected.has(row.id));
+  const toggleSelected = (id: string) =>
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const selectColumn: ModuleTableColumn<EquipmentItem> = {
+    id: "select",
+    label: "",
+    width: 50,
+    render: (row) => (
+      <span onClick={(event) => event.stopPropagation()}>
+        <input type="checkbox" aria-label={`Select ${row.name}`} checked={selected.has(row.id)} onChange={() => toggleSelected(row.id)} />
+      </span>
+    ),
+  };
+
   const columns: ModuleTableColumn<EquipmentItem>[] = [
+    ...(canManage ? [selectColumn] : []),
     { id: "name", label: "Name", width: 200, value: (row) => row.name, render: (row) => <strong>{row.name}</strong> },
     { id: "type", label: "Type", width: 150, value: (row) => row.equipmentType, render: (row) => row.equipmentType || "—" },
     { id: "serial", label: "Serial Number", width: 160, value: (row) => row.serialNumber, render: (row) => row.serialNumber || "—" },
@@ -222,6 +247,7 @@ export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFi
       )}
       {tab === "compartments" ? <CompartmentInventoryPanel canManage={canManage} /> : null}
       {error && tab === "equipment" ? <p className="field-error">{error}</p> : null}
+      {notice && tab === "equipment" ? <p className="field-hint">{notice}</p> : null}
       {tab === "equipment" ? (
       <article className="panel">
         {loading ? (
@@ -232,6 +258,30 @@ export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFi
             columns={columns}
             rows={rows}
             rowKey={(row) => row.id}
+            toolbarStart={
+              canManage ? (
+                <span className="header-actions">
+                  <button
+                    type="button"
+                    className="secondary-button compact-button"
+                    onClick={() => setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((row) => row.id)))}
+                  >
+                    {selected.size > 0 && selected.size === rows.length ? "Clear Selection" : "Select All"}
+                  </button>
+                  <button
+                    type="button"
+                    className="primary-button compact-button"
+                    disabled={selectedRows.length === 0}
+                    onClick={() => {
+                      setNotice("");
+                      setTesting(true);
+                    }}
+                  >
+                    Enter Test Results{selectedRows.length > 0 ? ` (${selectedRows.length})` : ""}
+                  </button>
+                </span>
+              ) : undefined
+            }
             emptyText={typePage ? typePage.empty : "No equipment added yet."}
             defaultSort={{ id: "name", direction: "asc" }}
             onRowClick={(row) => {
@@ -296,6 +346,19 @@ export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFi
             </div>
           </div>
         </div>
+      ) : null}
+      {testing ? (
+        <BulkTestDialog
+          items={selectedRows.map((row) => ({ id: row.id, name: row.name }))}
+          typeFilter={typeFilter}
+          onClose={(saved) => {
+            setTesting(false);
+            if (!saved) return;
+            setNotice(`Test results saved for ${selectedRows.length} items. Each item's record is in Equipment Maintenance.`);
+            setSelected(new Set());
+            void load();
+          }}
+        />
       ) : null}
     </section>
   );

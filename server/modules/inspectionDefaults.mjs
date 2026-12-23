@@ -2,7 +2,9 @@
  * Default apparatus inspection seeded for each department. Item ids are stable: saved inspections
  * point at them, and an open deficiency on an item is shown on the next inspection of that unit.
  */
-export const DEFAULT_INSPECTION_TEMPLATE_NAME = "Engine / Truck Apparatus Inspection";
+export const DEFAULT_INSPECTION_TEMPLATE_NAME = "Default Engine Inspection";
+/** Name used before Logistics 3.1; the default template is renamed from it on first use. */
+export const LEGACY_INSPECTION_TEMPLATE_NAME = "Engine / Truck Apparatus Inspection";
 
 const section = (id, title, labels, { defaultNa = false } = {}) => ({
   id,
