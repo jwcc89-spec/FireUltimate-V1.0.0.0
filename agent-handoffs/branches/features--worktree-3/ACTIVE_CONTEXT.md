@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-23 (Chicago). Logistics Stage 1.3 signing PIN approved and built on this branch. **Branch code is ahead of staging on purpose:** do not merge this branch into staging until the operator confirms the PIN migration is applied to the staging database (otherwise Prisma login queries fail on missing User columns).
+Updated: 2026-12-23 (Chicago). Logistics Stage 1.3 signing PIN migrated on the staging DB and merged to staging (`df5bd6d`). Waiting for the 1.3 click-check. Staging DB migration history is clean through `20261223140000` (16th marked applied; 18th ApparatusInventory applied).
 
 ## Branch / tip
 - `features/worktree-3`. Fetch at session start. Merge latest `staging/staging-checks` before code or plan edits.
@@ -11,7 +11,7 @@ Updated: 2026-12-23 (Chicago). Logistics Stage 1.3 signing PIN approved and buil
 - Do not open a pull request from this branch into `main`. Staging stays the test branch.
 
 ## Active plan / Next
-- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** operator makes Neon backup `backup-2026-12-23-logistics-pin` and runs `prisma migrate deploy` against staging (migration `20261223140000_add_user_signing_pin`); then merge this branch to staging and give the 1.3 click-check (steps in the canvas 1.3 card). Weblink still shows the December 22 copy until the operator republishes it; the repo copy and the live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-worktree3/canvases/logistics-plan.canvas.tsx` are current. Agents cannot publish the weblink (the store bundle and checksum are written by Cursor). Stage 1.3 PIN still waits for auth approval.
+- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** operator 1.3 click-check (steps in the canvas 1.3 card). Proposed next batch (no schema): Stage 3.1 + 3.2 + 3.5; wait for go. Weblink still shows the December 22 copy until the operator republishes it; the repo copy and the live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-worktree3/canvases/logistics-plan.canvas.tsx` are current. Agents cannot publish the weblink (the store bundle and checksum are written by Cursor). Stage 1.3 PIN still waits for auth approval.
 
 ## Hard rules
 - Operator click tests only on `https://cifpdil.staging.fireultimate.app`.

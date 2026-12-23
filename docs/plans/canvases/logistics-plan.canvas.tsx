@@ -61,7 +61,7 @@ const stages: StageDef[] = [
         why: "Controlled Substances needs two people to sign with a secret each person sets. A typed name is not a signature.",
         fix: "Each member sets a 4 to 6 digit PIN from their own profile. Store only a hash. Lock after repeated wrong tries. Admins can reset a PIN and never see it. Add a server verify-PIN check used only for signing. The PIN never goes into payloadJson or the browser. The same check replaces the checklist PIN box. This is an auth change and needs approval first. Do not put personnel fields on a new table without asking; person fields stay in Personnel Management.",
         who: "Operator approved auth and schema December 23, 2026; agent built; operator applies the migration on staging, then agent merges to staging; operator click-checks.",
-        done: "Built December 23, 2026 on features/worktree-3. Not on staging yet: the staging database needs the migration first, or sign-in breaks. Done when a member can set and use a PIN, an admin can reset it, wrong tries lock, the raw PIN is never stored, and the checklist PIN is actually verified.",
+        done: "Built December 23, 2026. Staging migration applied December 23 (the December 16 assignee migration was marked applied first; the December 18 ApparatusInventory table was also missing and is now applied). Merged to staging; waiting for the operator click-check. Done when a member can set and use a PIN, an admin can reset it, wrong tries lock, the raw PIN is never stored, and the checklist PIN is actually verified.",
         files: "prisma/schema.prisma (User: pinHash, pinSetAt, pinFailedAttempts, pinLockedUntil), prisma/migrations/20261223140000_add_user_signing_pin, server/auth/pin.mjs (+ pin.test.mjs; bcrypt; 5 tries, 15-minute lock), server/auth/permissions.mjs (reset-pin = users.manage), server/neris-proxy.mjs (register routes; users list pinSet), server/modules/checklists.mjs (verify PIN), src/pages/profile/SigningPinPanel.tsx (My Profile), src/pages/profile/ResetSigningPinControl.tsx (Personnel users > Reset Password panel), audit log labels.",
         checks: `${VERIFY}. Order: 1) Neon backup branch backup-2026-12-23-logistics-pin. 2) Operator runs prisma migrate deploy against staging. 3) Agent merges to staging/staging-checks. Then on https://cifpdil.staging.fireultimate.app: sign-in still works; My Profile > Signing PIN sets a PIN with your password; a checklist signs with the right PIN; a wrong PIN shows tries left; five wrong tries lock for 15 minutes; Personnel Management > Users > Reset Password > Reset PIN clears it; Admin audit log shows Signing PIN set / reset / locked. Payroll 2.1 may reuse this PIN for the time clock.`,
         gate: "Approved December 23, 2026 (four User fields; 15-minute lock after 5 tries)." },
@@ -258,8 +258,8 @@ function StepCard({ s }: { s: Step }) {
 function StartHere() {
   return (
     <Stack gap={14}>
-      <Callout tone="info" title="Next: apply the Stage 1.3 PIN migration on staging">
-        Stage 1.3 is built on features/worktree-3. The operator makes a Neon backup and runs the migration on the staging database; then the agent merges to staging for the click-check. Stage 2 Controlled Substances needs the PIN.
+      <Callout tone="info" title="Next: Stage 1.3 PIN click-check on staging">
+        The PIN migration is applied to the staging database and the code is on staging. Click-check steps are in the 1.3 card. Stage 2 Controlled Substances needs the PIN.
       </Callout>
       <Callout tone="warning" title="Hard rules">
         Click tests only on cifpdil staging. Tenant isolation on every read and write. 24-hour time. No secrets in payloadJson. Demo tenant stays. No schema, migration, or auth without approval. Narcotics records are never hard-deleted. Migrations only add tables or columns.
@@ -435,11 +435,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Stage 1.3 PIN built, waiting for the staging migration · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Stage 1.3 PIN on staging, waiting for click-check · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
-      <Callout tone="success" title="Stage 1.3 PIN built; staging migration first">
-        Stage 1.2 passed. Stage 1.3 signing PIN is approved and built (hashed, 15-minute lock after 5 tries, admin reset). It reaches staging only after the operator applies the migration to the staging database.
+      <Callout tone="success" title="Stage 1.3 PIN on staging; waiting for click-check">
+        Stage 1.2 passed. Stage 1.3 signing PIN (hashed, 15-minute lock after 5 tries, admin reset) is migrated and merged to staging.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
