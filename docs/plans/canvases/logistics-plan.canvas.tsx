@@ -47,16 +47,16 @@ const stages: StageDef[] = [
         files: "First: merge the latest origin/staging/staging-checks into features/worktree-3. Then src/appData.ts, src/App.tsx (routes and old-path redirects), src/pages for Apparatus, Stations, and Kits, moved page paths, server/auth/accessCatalog.mjs, server/auth/permissions.mjs if a new route needs a key, scripts/check-access-keys.mjs, module settings gear paths, dashboard and notification links.",
         checks: `${VERIFY}. Operator on https://cifpdil.staging.fireultimate.app after merge to staging/staging-checks: 1) Sign in as an admin. 2) The left menu shows Assets, E-Checks, and Maintenance, and no Apparatus group. 3) Assets > Equipment, Kits, Apparatus, and Stations open. 4) E-Checks > Checklists and Apparatus Inspections open the same screens as before. 5) File Center no longer lists Checklists. 6) Maintenance > Maintenance Logs opens. 7) An old /apparatus/inspections link still lands on Apparatus Inspections. 8) Admin Functions > Manage Groups shows the new permission keys.`,
         gate: "None. No schema, no auth." },
-      { n: "1.2", title: "Link kits, equipment, hose, and SCBA to an apparatus (no schema)", status: "Next",
+      { n: "1.2", title: "Link kits, equipment, hose, and SCBA to an apparatus (no schema)", status: "Done",
         problem: "Equipment and kits already store a unit or station name, but an admin cannot yet say that a later inspection or check should also appear on that apparatus.",
         why: "When a check is completed, it should also show on the linked apparatus when the admin configured that link.",
         fix: "No schema (operator chose this December 23). An item is linked when its Location is an apparatus. The Location list on Kits, Equipment, Hose, and SCBA labels each choice (Apparatus) or (Station), and each list shows a Linked Apparatus column. Assets > Hose and Assets > SCBA are now built: the Equipment List filtered by type, and Add pre-fills the type. Assets > Apparatus shows a Linked Items panel per unit. Apparatus and stations stay Department Details name references. Showing the completed check on the apparatus is built with the E-Check screens that create those checks.",
         who: "Agent built December 23, 2026; operator click-checks on cifpdil staging.",
-        done: "Built December 23, 2026; waiting for the operator click-check. Done when an admin can link a kit or equipment item to an apparatus, the link shows on Assets > Apparatus, and a second department cannot see it.",
+        done: "Done December 23, 2026. Operator click-check passed on cifpdil staging. An admin can link a kit or equipment item to an apparatus, the link shows on Assets > Apparatus, and a second department cannot see it.",
         files: "src/pages/assets/assetLinks.ts (+ test), src/pages/maintenance/EquipmentListPage.tsx (typeFilter for Hose and SCBA), src/pages/checklists/ChecklistsPage.tsx (Kits), src/pages/maintenance/ApparatusOverviewPage.tsx (Linked Items), src/App.tsx (routes), src/appData.ts (Hose and SCBA built). No server or schema change.",
         checks: `${VERIFY}. Operator on https://cifpdil.staging.fireultimate.app after merge to staging/staging-checks: 1) Assets > Kits: edit a kit; Location lists units marked (Apparatus) and stations marked (Station); pick a unit and save; the Linked Apparatus column shows it. 2) Assets > Equipment: same for one item. 3) Assets > Hose: Add Hose pre-fills type Hose; save with a unit as Location; it lists here and on Equipment. 4) Assets > SCBA: same with SCBA. 5) Assets > Apparatus: Linked Items lists those items under the unit; clicking a name opens its list. 6) A kit with a station Location does not show under Linked Items. 7) Another department does not see these items.`,
         gate: "None. No schema, no auth." },
-      { n: "1.3", title: "Member PIN: hashed, lockout, self-set, admin reset (auth approval)", status: "New",
+      { n: "1.3", title: "Member PIN: hashed, lockout, self-set, admin reset (auth approval)", status: "Next",
         problem: "No PIN is stored or checked today. E-Checks > Checklists ask for a PIN, but the server only checks that the box is not empty. Apparatus inspections record only a typed name.",
         why: "Controlled Substances needs two people to sign with a secret each person sets. A typed name is not a signature.",
         fix: "Each member sets a 4 to 6 digit PIN from their own profile. Store only a hash. Lock after repeated wrong tries. Admins can reset a PIN and never see it. Add a server verify-PIN check used only for signing. The PIN never goes into payloadJson or the browser. The same check replaces the checklist PIN box. This is an auth change and needs approval first. Do not put personnel fields on a new table without asking; person fields stay in Personnel Management.",
@@ -257,8 +257,8 @@ function StepCard({ s }: { s: Step }) {
 function StartHere() {
   return (
     <Stack gap={14}>
-      <Callout tone="info" title="Next: Stage 1.2 click-check">
-        Stage 1.2 is built with no schema: picking an apparatus as an item's Location links it. Click-check on cifpdil staging. Stage 1.3 PIN still waits for auth approval.
+      <Callout tone="info" title="Next: Stage 1.3 member PIN (waits for auth and schema approval)">
+        Stage 1.2 click-check passed December 23. Stage 1.3 adds a hashed member PIN and changes auth and the schema, so it waits for the operator's approval. Stage 2 Controlled Substances needs the PIN.
       </Callout>
       <Callout tone="warning" title="Hard rules">
         Click tests only on cifpdil staging. Tenant isolation on every read and write. 24-hour time. No secrets in payloadJson. Demo tenant stays. No schema, migration, or auth without approval. Narcotics records are never hard-deleted. Migrations only add tables or columns.
@@ -434,11 +434,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Stage 1.2 built (no schema), waiting for click-check · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Stage 1.2 click-check passed · Branch features/worktree-3 · Next is Stage 1.3 (auth and schema approval)</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
-      <Callout tone="success" title="Stage 1.2 built; waiting for click-check">
-        Kits, Equipment, Hose, and SCBA link to an apparatus by picking it as the Location (no schema). Assets &gt; Apparatus shows Linked Items. Stage 1.3 PIN still needs auth approval.
+      <Callout tone="success" title="Stage 1.2 click-check passed; Stage 1.3 waits for approval">
+        Kits, Equipment, Hose, and SCBA link to an apparatus by Location, and Assets &gt; Apparatus shows Linked Items. Stage 1.3 member PIN needs auth and schema approval before build.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
