@@ -116,7 +116,9 @@ import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
 import { CrewTable, EmsField, HomeMedsTable, type EmsFieldContext } from "./EmsFields";
 import { EmsDemoBanner, IncidentPicker } from "./EmsReportsPage";
-import { CopySceneAddress, FireIncidentCard, MileageSummary, PatientLookupCard, TimesSummary } from "./EmsSummaries";
+import { CopySceneAddress, FireIncidentCard, MileageSummary, NoDelaysToggle, PatientLookupCard, TimesSummary } from "./EmsSummaries";
+import { DELAY_KEYS } from "../../ems/noDelays";
+import { requiredOnlyFields } from "../../ems/requiredOnly";
 import { AssessmentsPanel } from "./EmsAssessments";
 import { CincinnatiPanel, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
 import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
@@ -282,6 +284,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const [nemsisResult, setNemsisResult] = useState<NemsisCheckResult | null>(null);
   const [definitions, setDefinitions] = useState<CustomFieldDefinition[]>([]);
   const [editMode, setEditMode] = useState(false);
+  const [requiredOnly, setRequiredOnly] = useState(true);
   const [editingField, setEditingField] = useState<EmsFieldDef | null>(null);
   const [addingToGroup, setAddingToGroup] = useState("");
   const [syncChanges, setSyncChanges] = useState<EmsSyncChange[]>([]);
@@ -751,6 +754,21 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                 {report.incidentId ? "Change Incident" : "Link Incident"}
               </button>
             ) : null}
+            {!editMode ? (
+              <button
+                type="button"
+                className={`ems-toggle-pill${requiredOnly ? " on" : ""}`}
+                aria-pressed={requiredOnly}
+                title={
+                  requiredOnly
+                    ? "Showing required fields and fields already filled in. Click to show every field."
+                    : "Showing every field. Click to show only required fields."
+                }
+                onClick={() => setRequiredOnly((on) => !on)}
+              >
+                Required Fields
+              </button>
+            ) : null}
             {canManageFields ? (
               <button
                 type="button"
@@ -1029,7 +1047,10 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
               const groupApplies = !group.applies || group.applies(payload);
               const folded = isFolded(group);
               const uto = isUnableToObtain(payload, group);
-              const fields = editMode ? (group.fields ?? []).filter((field) => !adminHidden.has(field.key)) : shownFields(group, hidden, adminHidden);
+              const allFields = editMode ? (group.fields ?? []).filter((field) => !adminHidden.has(field.key)) : shownFields(group, hidden, adminHidden);
+              const fields = requiredOnly && !editMode ? requiredOnlyFields(allFields, payload, layout.isAgencyRequired) : allFields;
+              const nothingRequiredHere =
+                fields.length === 0 && allFields.length > 0 && !group.custom && !group.table && !group.rowGroup && !group.summary;
               const title = (
                 <>
                   <GroupIcon size={16} aria-hidden="true" /> {group.label}
@@ -1065,11 +1086,20 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                   ) : (
                   <div className="ems-ehr-group-body">
                     {!groupApplies && group.notApplicableMessage ? <p className="ems-ehr-na-message">{group.notApplicableMessage}</p> : null}
+                    {nothingRequiredHere ? (
+                      <p className="field-hint">Nothing required here. Turn off Required Fields at the top to see these fields.</p>
+                    ) : null}
                     {group.summary === "times" ? <TimesSummary payload={payload} /> : null}
                     {group.summary === "mileage" && groupApplies ? <MileageSummary context={context} /> : null}
                     {group.summary === "fireIncident" ? <FireIncidentCard incidentId={report.incidentId} /> : null}
                     {group.summary === "patientLookup" ? <PatientLookupCard context={context} reportId={report.id} /> : null}
                     {group.summary === "copySceneAddress" ? <CopySceneAddress context={context} /> : null}
+                    {group.summary === "noDelays" && !editMode ? (
+                      <NoDelaysToggle
+                        context={context}
+                        keys={fields.filter((field) => DELAY_KEYS.includes(field.key) && fieldApplies(group, field, payload)).map((field) => field.key)}
+                      />
+                    ) : null}
                     {group.custom === "vitals" ? (
                       editMode && settings ? (
                         <VitalsEditFieldsPanel

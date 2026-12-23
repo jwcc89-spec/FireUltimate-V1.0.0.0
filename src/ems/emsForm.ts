@@ -157,7 +157,7 @@ export interface EmsGroup {
   /** The group counts as one required item until this row group has a row. */
   requiredRowsKey?: string;
   /** A summary card above the fields. */
-  summary?: "times" | "mileage" | "fireIncident" | "patientLookup" | "copySceneAddress";
+  summary?: "times" | "mileage" | "fireIncident" | "patientLookup" | "copySceneAddress" | "noDelays";
   /** When this returns false every field in the group is Not Applicable and the message shows. */
   applies?: (payload: EmsPayload) => boolean;
   notApplicableMessage?: string;
@@ -712,6 +712,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         id: "delays",
         label: "Delays",
         icon: "delays",
+        summary: "noDelays",
         fields: [
           { key: "eResponse.08", label: "Dispatch Delays" },
           { key: "eResponse.09", label: "Response Delays" },
