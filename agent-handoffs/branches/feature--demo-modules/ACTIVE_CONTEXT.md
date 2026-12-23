@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-22 evening (America/Chicago) — Mutual-aid responders decided from IaR screenshots; phone home is the IaR-style Dashboard. Tip: see latest commit on this branch. Detail: `sessions/2026-12-22-iar-dashboard-recorded.md`.
+Updated: 2026-12-23 (America/Chicago) — Phone 3.0 real CAD units built; Shared foundations approval packets written. Tip: see latest commit on this branch. Detail: `sessions/2026-12-23-batch-a-b.md`.
 
 ---
 
@@ -11,12 +11,12 @@ Updated: 2026-12-22 evening (America/Chicago) — Mutual-aid responders decided 
 - Stage 12 migration `20261216180000_add_maintenance_assigned_user_id` is applied on staging Neon. **Production Neon not applied** — needs written OK before any main merge.
 
 ## Staging / production tip
-- Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: `MESSAGING_MODE=log`. Staging includes NEMSIS version 2.1.2 (`87efb44`).
+- Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: `MESSAGING_MODE=log`.
 
 ## Active plan
-- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx`. Live file: `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx` (the cursor.com weblink is older; local sessions cannot write it). **Stage 5.1 approved 2026-12-23 (Stage 5 tab). Next: Stage 5.2 — write proposed qualification tables + migration steps (incl. the two rename fixes) for schema approval. No schema until approved.** Staging merge of `02cabc8` hit a README.md conflict (Logistics row from worktree-3); merge aborted, waiting on operator. Stage 1 waits until the operator creates a private Amazon S3 bucket. Auth code for the Superadmin role change waits for written OK.
-- Phone app plan 3.1 updated from this branch (IaR Dashboard). Its owner lane is still `features/worktree-3`.
-- FirstDue intake: `docs/plans/canvases/firstdue-intake-plan.canvas.tsx`. **1.2 order and lanes still open.** 1.3 screenshots still open (IaR Dashboard screenshots now saved).
+- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx` + live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx`. **Approval packets (cards under each step) for 1.1, 2.1, 4.2, 5.2, 6.1, 7.1, 8.1. Next: operator yes/no, starting with 5.2. Build nothing until approved.** Schema and auth need written OK.
+- Phone plan 3.0 (real CAD units from `Incident.assignedUnits` on Apparatus Responding) built in `src/App.tsx`, on staging; waiting on operator click-check. Phone plan lane is still `features/worktree-3`.
+- FirstDue intake: 1.2 order and lanes, 1.3 screenshots still open.
 
 ## Hard rules
 - Plan updates: repo copy + live file. Merge staging first; stop on conflict; do not pick a side.
@@ -27,10 +27,9 @@ Updated: 2026-12-22 evening (America/Chicago) — Mutual-aid responders decided 
 
 ## Do not re-do
 - Groups plan Stages 0–12 and G: Done. Custom roles: dropped for now.
-- FirstDue 1.1 answers, Amazon S3, Superadmin for Fire Ultimate HQ, Admin access tools, and mutual-aid responders (IaR Dashboard) recorded 2026-12-22.
+- FirstDue 1.1 answers, Amazon S3, Superadmin for HQ, Admin access tools, mutual-aid responders, Stage 5.1 table: recorded.
+- Code facts already gathered for the packets: NERIS Edit Fields exists (`payloadJson.nerisFieldLayout`); only superadmin has `canEditAccess` today (`server/auth/access.mjs`); outbox worker runs the hourly PM scan; seat rule is one qualification per seat with rank order.
 
 ## Open decisions / Later
-- Phone plan menu, Incidents CAD/Audio tabs, no phone button, and Messages layout recorded 2026-12-23. Detail: `sessions/2026-12-23-person-fields-5-1.md`.
-- Operator creates the S3 bucket when Stage 1 starts. Written auth OK before Superadmin role code.
-- FirstDue 1.2 waves/lanes and 1.3 screenshots.
-- Production migration `20261216180000_add_maintenance_assigned_user_id`: needs written OK.
+- Packet questions (see each card). HQ-only department for the SuperAdmin list (2.1).
+- Operator AWS steps (1.1 card) before Stage 1. Production migration above needs written OK.
