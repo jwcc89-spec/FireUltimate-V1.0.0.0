@@ -127,10 +127,10 @@ const stages: StageDef[] = [
     id: "3", name: "Stage 3 — First response screens",
     summary: "Live apparatus data first. iPad home looks like the station board. Phone home is an IaR-style Dashboard: three swipe screens (Now Responding, On Duty, Apparatus). Members mark themselves. Units use status buttons.",
     steps: [
-      { n: "3.0", title: "Show real apparatus on Apparatus Responding", status: "New",
-        problem: "The incident page's Apparatus Responding list reads sample data (getIncidentCallDetail in src/appData.ts around L1300) or an empty list (src/App.tsx around L4937 and L5419). The stored Incident.apparatusJson is not shown.",
+      { n: "3.0", title: "Show real apparatus on Apparatus Responding", status: "Updated",
+        problem: "The incident page's Apparatus Responding list read sample data (getIncidentCallDetail in src/appData.ts) or an empty list for every real call. Found December 23, 2026: CAD email ingest saves units only in Incident.assignedUnits (a comma list kept to the department's named apparatus), never in Incident.apparatusJson.",
         why: "Status buttons and the responding lists in 3.1 and 3.3 need real unit rows.",
-        fix: "Map Incident.apparatusJson (returned by incidentRowToApi in server/neris-proxy.mjs around L4496) into the incident detail's apparatus list. Keep sample data only for the demo tenant if it already relies on it. No schema.",
+        fix: "Built December 23, 2026 on feature/demo-modules (no schema): IncidentCallDetailPage in src/App.tsx builds the list from the call's assignedUnits, one row per unit with status 'Assigned'. Empty crew brackets are hidden; a call with no units says so. Sample data stays for the sample calls. Real per-unit status arrives with 3.3. Waiting on the operator click-check.",
         who: "Agent; operator click-check.",
         done: "A CAD incident on cifpdil staging shows its real units under Apparatus Responding.",
         files: "src/App.tsx, src/appData.ts, server/neris-proxy.mjs (read only unless the API lacks the field).",
@@ -362,7 +362,7 @@ function StartHere() {
               <Text size="small">The incident page has a Live Map with nearby hydrants and markers.</Text>
               <Text size="small">CallMap can draw Directions from a station or from this device's location.</Text>
               <Text size="small">A new CAD call already sends an in-app alert (notifyIncidentCreated).</Text>
-              <Text size="small">Incident.apparatusJson stores CAD units.</Text>
+              <Text size="small">Incident.assignedUnits stores CAD units (apparatusJson is only set by the incident API).</Text>
             </Stack>
           </CardBody>
         </Card>
@@ -372,7 +372,7 @@ function StartHere() {
             <Stack gap={6}>
               <Text size="small">No Capacitor or native app project.</Text>
               <Text size="small">No department box on sign-in; sessions end after 60 minutes idle.</Text>
-              <Text size="small">Apparatus Responding shows sample data, not apparatusJson.</Text>
+              <Text size="small">Apparatus Responding shows CAD units but no live unit status yet (3.0 built; status in 3.3).</Text>
               <Text size="small">No apparatus login, status buttons, or push to phones.</Text>
             </Stack>
           </CardBody>
@@ -478,7 +478,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Phone menu, Incidents CAD/Audio tabs, and Messages recorded (3.1, 3.2) · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · 3.0 real CAD units built on feature/demo-modules, waiting on click-check · Phone menu, Incidents CAD/Audio tabs, and Messages recorded (3.1, 3.2) · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
         <H1>Fire Ultimate — phone response app plan</H1>
       </Stack>
       <Callout tone="success" title="Stage 1 is store preapproval">
