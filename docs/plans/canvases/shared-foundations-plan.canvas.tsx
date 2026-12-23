@@ -267,11 +267,13 @@ const decided = [
   ["2026-12-22", "Shared foundations order", "Do not walk Stage 0 through 11 in number order. Planning leftovers first (5.1, remaining mutual-aid question), then Stage 2 SuperAdmin, Stage 4 menu switches, Stage 5.2 seat qualifications, Stage 6 exposures, Stage 8.1 jobs, Stage 1 S3 storage, Stage 8.2 voice and SFTP, Stage 7 field rules, Stage 3 mutual aid, Stage 10 live updates, Stage 11 Shift Board when needed. Stage 9 AI stays later."],
   ["2026-12-22", "Mutual-aid responders", "Like the IaR Dashboard. Now Responding and On Duty have a My Agency / Mutual Aid toggle at the top. Mutual Aid lists each linked partner department as its own group with a count. Uses the same one-way link rule as map sharing. Screenshots: docs/meetings/assets/2026-12-22-iar-dashboard/."],
   ["2026-12-23", "Person master records", "Approved the Stage 5.1 table: every person link uses userId; name, contact, Personnel ID, and EMS level and license live in Personnel details; qualifications move to tables in 5.2; schedule records keep shift, station, apparatus, and seats with a userId added. Pay rate, hire date, and rank go in Personnel details when those fields are added."],
+  ["2026-12-23", "Exposure packet (6.1)", "Approved as written: ExposureType, PersonnelExposure, and ExposureAccessLog tables; exposures.healthSafety permission; a member adds their own exposure, officers and admins add for crew. Build follows the agreed order (after 2.1, 4.2, 5.2)."],
+  ["2026-12-23", "Server EMS Lock check (7.1)", "The server refuses to lock an EMS chart that breaks department field rules, not just the browser. Turned on after a dry run shows which current drafts it would block."],
   ["2026-12-23", "Rename gaps", "Fix the split-shift and qualification rename gaps with Stage 5.2, not as a separate batch now."],
 ];
 
 const stillOpen = [
-  ["Approval packets", "Yes/no on each packet card: 5.2, 2.1, 4.2, 6.1, 8.1, 1.1, 7.1. Each lists its own questions."],
+  ["Approval packets", "6.1 approved and the 7.1 server Lock question answered (December 23, 2026). Still waiting: 5.2, 2.1 (written auth OK), 4.2, 8.1, 1.1, and the rest of 7.1."],
   ["HQ department", "Should the SuperAdmin department list work only on a dedicated HQ department (for example hq.fireultimate.app)? Asked in the 2.1 packet."],
   ["S3 bucket", "Operator creates the Fire Ultimate HQ AWS account and a private S3 bucket before Stage 1 is built. Auth code for the Superadmin role change still needs written OK."],
 ];
@@ -313,6 +315,7 @@ interface Packet {
   releaseDay: string[];
   clicks: string[];
   questions: string[][];
+  approved?: string;
 }
 
 const COL = ["Column", "Type", "Notes"];
@@ -495,6 +498,7 @@ const packets: Packet[] = [
   },
   {
     step: "6.1",
+    approved: "Approved December 23, 2026",
     title: "Approval packet — Personnel exposure record",
     summary: "Two new tables plus one optional view log. Shown on screens as 'Personnel exposure' so it is not confused with NERIS exposures.",
     tables: [
@@ -580,7 +584,7 @@ const packets: Packet[] = [
     questions: [
       ["Approve this rule format?", "Yes"],
       ["Conditions inside one rule are all-must-match (and), with any-of values per condition?", "Yes; two rules cover the 'or' case"],
-      ["Should the server also refuse Lock on an EMS chart that breaks department rules (not just the browser)?", "Yes, after the dry run"],
+      ["Should the server also refuse Lock on an EMS chart that breaks department rules (not just the browser)?", "Operator: yes (December 23, 2026), after the dry run"],
     ],
   },
   {
@@ -700,7 +704,7 @@ function NumberedLines({ items }: { items: string[] }) {
 function PacketCard({ p }: { p: Packet }) {
   return (
     <Card collapsible defaultOpen={false}>
-      <CardHeader trailing={<Pill size="sm">Waiting on yes/no</Pill>}>{p.title}</CardHeader>
+      <CardHeader trailing={<Pill size="sm" active={Boolean(p.approved)}>{p.approved ?? "Waiting on yes/no"}</Pill>}>{p.title}</CardHeader>
       <CardBody>
         <Stack gap={10}>
           <Text size="small" tone="secondary">{p.summary}</Text>
@@ -745,7 +749,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written for 1.1, 2.1, 4.2, 5.2, 6.1, 7.1, 8.1 · Next is operator yes/no on the packets, starting with 5.2</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 6.1 approved · Next is operator yes/no on 5.2, then 2.1 and 4.2</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
       <Callout tone="info" title="Next: operator yes/no on the approval packets">
