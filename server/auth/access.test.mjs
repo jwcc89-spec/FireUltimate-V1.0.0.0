@@ -453,3 +453,10 @@ test("Clinical-only lockdown allows only sign-in, own grants and the QM review r
   ];
   for (const [method, path] of blocked) assert.equal(clinicalQmLockdownAllows(method, path), false, `${method} ${path}`);
 });
+
+test("admin and superadmin can edit access; subadmin and user cannot", async () => {
+  for (const [role, expected] of [["user", false], ["subadmin", false], ["admin", true], ["superadmin", true]]) {
+    const access = await resolveAccess(createPrismaMock(), makeRequest({ role }));
+    assert.equal(access.canEditAccess, expected, role);
+  }
+});

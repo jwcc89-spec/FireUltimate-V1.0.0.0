@@ -7,6 +7,7 @@
  * Picking groups needs messages.send.group; anyone can message people.
  */
 import { hasPermission } from "../auth/access.mjs";
+import { withoutHiddenSuperadmins } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { notifyEvent } from "../notifications/dispatch.mjs";
 import { fullNameFor, fullNameMap } from "./groups.mjs";
@@ -226,7 +227,9 @@ export function register(app, prisma) {
       const canSendGroup = await hasPermission(prisma, request, GROUP_KEY);
       const nameMap = await fullNameMap(prisma, tenantId);
       const [users, groups] = await Promise.all([
-        prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true }, orderBy: { username: "asc" } }),
+        prisma.user
+          .findMany({ where: { tenantId }, select: { id: true, username: true, role: true }, orderBy: { username: "asc" } })
+          .then((rows) => withoutHiddenSuperadmins(rows, request.auth?.role)),
         canSendGroup
           ? prisma.group.findMany({
               where: { tenantId, deletedAt: null },

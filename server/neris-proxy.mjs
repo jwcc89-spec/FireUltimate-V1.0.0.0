@@ -80,8 +80,10 @@ import {
   permissionForRequest,
   policyChangeError,
   roleLevel,
+  withoutHiddenSuperadmins,
   writeAccountAudit,
 } from "./auth/permissions.mjs";
+import { keepHiddenSuperadminEntries } from "./auth/superadminPayload.mjs";
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
 import { hasPermission, resolveAccess, whoHasAccess } from "./auth/access.mjs";
 import { clinicalQmLockdownAllows } from "./auth/clinicalQm.mjs";
@@ -2245,6 +2247,12 @@ app.get("/api/access/catalog", async (request, response) => {
   }
 });
 
+async function hiddenSuperadminIds(tenantId, viewerRole) {
+  if (canonicalRole(viewerRole) === "superadmin") return new Set();
+  const users = await prisma.user.findMany({ where: { tenantId }, select: { id: true, role: true } });
+  return new Set(users.filter((user) => canonicalRole(user.role) === "superadmin").map((user) => user.id));
+}
+
 app.get("/api/access/grants", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;
@@ -2254,17 +2262,20 @@ app.get("/api/access/grants", async (request, response) => {
     }
     const access = await resolveAccess(prisma, request);
     if (!access.canEditAccess) {
-      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can edit access grants." });
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only an admin can edit access grants." });
       return;
     }
-    const grants = await prisma.accessGrant.findMany({
-      where: { tenantId },
-      orderBy: [{ permission: "asc" }, { userId: "asc" }, { groupId: "asc" }],
-      select: { id: true, permission: true, effect: true, userId: true, groupId: true },
-    });
+    const [grants, hiddenUserIds] = await Promise.all([
+      prisma.accessGrant.findMany({
+        where: { tenantId },
+        orderBy: [{ permission: "asc" }, { userId: "asc" }, { groupId: "asc" }],
+        select: { id: true, permission: true, effect: true, userId: true, groupId: true },
+      }),
+      hiddenSuperadminIds(tenantId, request.auth?.role),
+    ]);
     response.json({
       ok: true,
-      data: grants.map((row) => ({
+      data: grants.filter((row) => !row.userId || !hiddenUserIds.has(row.userId)).map((row) => ({
         id: row.id,
         permission: row.permission,
         effect: row.effect,
@@ -2289,7 +2300,7 @@ app.get("/api/access/who", async (request, response) => {
     }
     const access = await resolveAccess(prisma, request);
     if (!access.canEditAccess) {
-      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can see who has access." });
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only an admin can see who has access." });
       return;
     }
     const permission = trimValue(request.query?.permission);
@@ -2303,7 +2314,7 @@ app.get("/api/access/who", async (request, response) => {
     ]);
     response.json({
       ok: true,
-      data: rows
+      data: withoutHiddenSuperadmins(rows, request.auth?.role)
         .map((row) => ({ ...row, fullName: fullNames[row.username.toLowerCase()] || row.username }))
         .sort((left, right) => left.fullName.localeCompare(right.fullName, undefined, { sensitivity: "base" })),
     });
@@ -2324,7 +2335,7 @@ app.put("/api/access/grants", async (request, response) => {
     }
     const access = await resolveAccess(prisma, request);
     if (!access.canEditAccess) {
-      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only a superadmin can edit access grants." });
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only an admin can edit access grants." });
       return;
     }
     const body = request.body && typeof request.body === "object" ? request.body : {};
@@ -2344,10 +2355,18 @@ app.put("/api/access/grants", async (request, response) => {
       response.status(400).json({ ok: false, message: "Choose either a person or a group, not both." });
       return;
     }
+    const actorIsSuperadmin = canonicalRole(request.auth?.role) === "superadmin";
+    if (!actorIsSuperadmin && !access.grants[permission]) {
+      response.status(403).json({ ok: false, code: "FORBIDDEN", message: "You can only set permissions you already hold." });
+      return;
+    }
     let auditTarget = "";
     if (userId) {
-      const user = await prisma.user.findFirst({ where: { id: userId, tenantId }, select: { id: true, username: true } });
-      if (!user) {
+      const user = await prisma.user.findFirst({
+        where: { id: userId, tenantId },
+        select: { id: true, username: true, role: true },
+      });
+      if (!user || (!actorIsSuperadmin && canonicalRole(user.role) === "superadmin")) {
         response.status(404).json({ ok: false, message: "That person was not found in this department." });
         return;
       }
@@ -6707,6 +6726,14 @@ app.post("/api/department-details", async (request, response) => {
         ? existingDetails.payloadJson
         : {};
     const tenantEntityIdFromPayload = readTenantEntityIdFromDepartmentPayload(payloadToStore);
+    if (canonicalRole(request.auth?.role) !== "superadmin") {
+      const tenantUsers = await prisma.user.findMany({ where: { tenantId }, select: { username: true, role: true } });
+      keepHiddenSuperadminEntries(
+        payloadToStore,
+        existingPayload,
+        tenantUsers.filter((user) => canonicalRole(user.role) === "superadmin").map((user) => user.username),
+      );
+    }
     // Keep non-auth user profile metadata when saving department details.
     if (
       existingPayload.userFullNames &&
@@ -8922,7 +8949,7 @@ app.get("/api/users", async (request, response) => {
     const userTypeLabelMap = await getTenantUserTypeLabelMap(tenantId);
     response.json({
       ok: true,
-      users: users.map((user) => ({
+      users: withoutHiddenSuperadmins(users, request.auth?.role).map((user) => ({
         ...toUserResponse(user, fullNameMap, userTypeLabelMap),
         pinSet: Boolean(user.pinHash),
       })),

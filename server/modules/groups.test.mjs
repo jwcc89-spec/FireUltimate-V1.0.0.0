@@ -484,3 +484,23 @@ test("group leaders only see led groups in /api/groups/mine", async () => {
     await close();
   }
 });
+
+test("admins do not see superadmin accounts in the groups people list", async () => {
+  const { call, close } = await startServer({
+    users: [
+      { id: "user_admin", tenantId: "tenantA", username: "adminA", role: "admin" },
+      { id: "user_super", tenantId: "tenantA", username: "superadmin", role: "superadmin" },
+    ],
+    groups: [],
+  });
+  try {
+    const asAdmin = await call("GET", "/api/groups", { tenant: "tenantA", role: "admin", userId: "user_admin" });
+    assert.equal(asAdmin.status, 200);
+    assert.deepEqual(asAdmin.json.data.people.map((person) => person.username), ["adminA"]);
+
+    const asSuper = await call("GET", "/api/groups", { tenant: "tenantA", role: "superadmin", userId: "user_super" });
+    assert.deepEqual(asSuper.json.data.people.map((person) => person.username).sort(), ["adminA", "superadmin"]);
+  } finally {
+    await close();
+  }
+});

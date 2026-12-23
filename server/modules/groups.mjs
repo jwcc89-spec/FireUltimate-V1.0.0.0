@@ -5,7 +5,7 @@
  * granted by that group (excluding that same group's grants to prevent privilege escalation).
  */
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY, ACCESS_KEYS } from "../auth/accessCatalog.mjs";
-import { canonicalRole, parseRole, roleLevel, writeAccountAudit } from "../auth/permissions.mjs";
+import { canonicalRole, parseRole, roleLevel, withoutHiddenSuperadmins, writeAccountAudit } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { actorOf, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
 
@@ -75,13 +75,13 @@ export function fullNameFor(nameMap, username) {
   return nameMap[key] || text(username, 200);
 }
 
-async function usersForTenant(prisma, tenantId, nameMap) {
+async function usersForTenant(prisma, tenantId, nameMap, viewerRole) {
   const users = await prisma.user.findMany({
     where: { tenantId },
     select: { id: true, username: true, role: true },
     orderBy: { username: "asc" },
   });
-  return users.map((user) => ({
+  return withoutHiddenSuperadmins(users, viewerRole).map((user) => ({
     userId: user.id,
     username: user.username,
     fullName: fullNameFor(nameMap, user.username),
@@ -244,10 +244,10 @@ function sortMembers(members) {
   });
 }
 
-async function groupsPayload(prisma, tenantId, viewerUserId, groupWhere) {
+async function groupsPayload(prisma, tenantId, viewerUserId, groupWhere, viewerRole) {
   const nameMap = await fullNameMap(prisma, tenantId);
   const [people, groups] = await Promise.all([
-    usersForTenant(prisma, tenantId, nameMap),
+    usersForTenant(prisma, tenantId, nameMap, viewerRole),
     prisma.group.findMany({
       where: groupWhere,
       select: { id: true, name: true, description: true },
@@ -261,7 +261,7 @@ async function groupsPayload(prisma, tenantId, viewerUserId, groupWhere) {
   const [memberRows, grantRows] = await Promise.all([
     prisma.groupMember.findMany({
       where: { tenantId, groupId: { in: groupIds } },
-      select: { groupId: true, userId: true, isLeader: true, user: { select: { username: true } } },
+      select: { groupId: true, userId: true, isLeader: true, user: { select: { username: true, role: true } } },
     }),
     prisma.accessGrant.findMany({
       where: { tenantId, groupId: { in: groupIds } },
@@ -269,7 +269,7 @@ async function groupsPayload(prisma, tenantId, viewerUserId, groupWhere) {
     }),
   ]);
   const membersByGroup = new Map();
-  for (const row of memberRows) {
+  for (const row of withoutHiddenSuperadmins(memberRows, viewerRole, (member) => member.user?.role)) {
     const bucket = membersByGroup.get(row.groupId) ?? [];
     bucket.push({
       userId: row.userId,
@@ -324,7 +324,7 @@ export function register(app, prisma) {
         return;
       }
       const viewerUserId = String(request.auth?.userId ?? "");
-      const data = await groupsPayload(prisma, tenantId, viewerUserId, { tenantId, deletedAt: null });
+      const data = await groupsPayload(prisma, tenantId, viewerUserId, { tenantId, deletedAt: null }, request.auth?.role);
       response.json({ ok: true, data: { mode: "all", ...data } });
     } catch (error) {
       sendError(response, error, "Could not load groups.");
@@ -341,7 +341,7 @@ export function register(app, prisma) {
         return;
       }
       if (isAdminActor(request)) {
-        const data = await groupsPayload(prisma, tenantId, viewerUserId, { tenantId, deletedAt: null });
+        const data = await groupsPayload(prisma, tenantId, viewerUserId, { tenantId, deletedAt: null }, request.auth?.role);
         response.json({ ok: true, data: { mode: "all", ...data } });
         return;
       }
@@ -356,7 +356,7 @@ export function register(app, prisma) {
       });
       const ledIds = [...new Set(ledRows.map((row) => row.groupId))];
       const where = ledIds.length ? { tenantId, deletedAt: null, id: { in: ledIds } } : { tenantId, deletedAt: null, id: { in: ["__none__"] } };
-      const data = await groupsPayload(prisma, tenantId, viewerUserId, where);
+      const data = await groupsPayload(prisma, tenantId, viewerUserId, where, request.auth?.role);
       response.json({ ok: true, data: { mode: "mine", ...data } });
     } catch (error) {
       sendError(response, error, "Could not load your groups.");

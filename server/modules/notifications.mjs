@@ -3,6 +3,7 @@
  * Every query is tenant-scoped. Rules, quiet hours and the outbox need notifications.manage (see permissionForRequest).
  */
 import { resolveAccess } from "../auth/access.mjs";
+import { withoutHiddenSuperadmins } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { DEFAULT_CHANNELS, NOTIFICATION_EVENTS, NOTIFICATION_EVENT_BY_KEY } from "../notifications/events.mjs";
 import { applicableUserIds } from "../notifications/dispatch.mjs";
@@ -142,7 +143,9 @@ export function register(app, prisma) {
       const [rules, groups, users, settings, messaging, textsUsed, department] = await Promise.all([
         prisma.notificationRule.findMany({ where: { tenantId }, include: { targets: true } }),
         prisma.group.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-        prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true }, orderBy: { username: "asc" } }),
+        prisma.user
+          .findMany({ where: { tenantId }, select: { id: true, username: true, role: true }, orderBy: { username: "asc" } })
+          .then((rows) => withoutHiddenSuperadmins(rows, request.auth?.role)),
         prisma.notificationSettings.findUnique({ where: { tenantId } }),
         prisma.tenantMessagingSettings.findUnique({ where: { tenantId } }),
         textsUsedThisMonth(prisma, tenantId),
