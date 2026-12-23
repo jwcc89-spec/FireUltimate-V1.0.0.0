@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Flame, MapPin, Search, UserCheck } from "lucide-react";
 import { getEmsRouteMiles, searchEmsPatients, type EmsPatientMatch, type EmsPayload } from "../../api/ems";
 import { LOADED_MILES_KEY, TIME_INTERVALS, asText, intervalText, isPatientLookupKey, loadedMiles } from "../../ems/emsForm";
+import { noDelaysChanges, noDelaysChecked } from "../../ems/noDelays";
 import type { EmsFieldContext } from "./EmsFields";
 
 export function TimesSummary({ payload }: { payload: EmsPayload }) {
@@ -143,6 +144,26 @@ export function CopySceneAddress({ context }: { context: EmsFieldContext }) {
       >
         <MapPin size={14} aria-hidden="true" /> Same as Scene
       </button>
+    </div>
+  );
+}
+
+/** One box for "no delays at all": fills None/No Delay in each delay field in `keys` (those shown and applicable). */
+export function NoDelaysToggle({ context, keys }: { context: EmsFieldContext; keys: string[] }) {
+  const { payload, disabled, patch } = context;
+  const checked = noDelaysChecked(payload, keys);
+  return (
+    <div className="ems-summary-card ems-summary-row">
+      <label className="ems-uto-option">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled || keys.length === 0}
+          onChange={() => patch(noDelaysChanges(payload, keys, !checked))}
+        />
+        No delays
+      </label>
+      <p className="field-hint">Sets None/No Delay in every delay below. Picking a real delay turns this off.</p>
     </div>
   );
 }

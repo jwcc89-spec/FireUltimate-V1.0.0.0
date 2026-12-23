@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-23 (America/Chicago). Product version **2.1.2**. Next: 14b.1 after go. Waiting on NEMSIS ticket NEMSD-7883.
+Updated: 2026-12-23 (America/Chicago). Product version **2.1.2**. Next: operator click-check of 15.1 + 15.2, then 15.3 (needs Region VII dose list). Waiting on NEMSIS ticket NEMSD-7883, EMS|MC and Stryker replies.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance`. Staging `staging/staging-checks` (`https://cifpdil.staging.fireultimate.app` or ciems). Confirm `pwd`. Do not `cd` to a Mac path.
@@ -16,9 +16,10 @@ Updated: 2026-12-23 (America/Chicago). Product version **2.1.2**. Next: 14b.1 af
 - Operator click-check of the 2.1.2 identity (EMS and DEM XML) passed on staging 2026-12-22.
 
 ## Plan and Next
-- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** 14b.1 Physio cloud research — wait for operator go. Stages 15–16 planning only.
-- 14.1 done 2026-12-23: `docs/ems/emsmc-billing-research.md`. 14.2 (billing batch / send) waits on the operator's EMS|MC answers.
-- **Live weblink is behind the repo copy** (no canvas publish tool in local sessions on 12-22 and 12-23). Published source lacks the 12-22 "click-check passed" text and all 12-23 Stage 14 changes. An agent with the canvas tool must republish the repo copy to the same weblink.
+- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** operator staging click-check of 15.1 No delays + 15.2 Required Fields (built 2026-12-23). Then 15.3 after the Region VII dose list. 15.4–15.6 and Stage 16 planning only.
+- 14.1 done: `docs/ems/emsmc-billing-research.md`; questions sent via emsmc.com form 2026-12-23. 14.2 waits on reply.
+- 14b.1 done: `docs/ems/physio-lifenet-research.md`. 14b.2 waits on Stryker / LIFENET answers.
+- **Live weblink is behind the repo copy** (no canvas publish tool in local sessions on 12-22 and 12-23). Published source lacks the 12-22 "click-check passed" text and all 12-23 Stage 14/14b/15 changes. An agent with the canvas tool must republish the repo copy to the same weblink.
 - Staging migration applied: `20261214180000_add_custom_fields_and_ems_qm`. Production still needs Neon backup + migrate deploy before Batch C/D.
 
 ## Hard rules

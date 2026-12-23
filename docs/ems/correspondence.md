@@ -2,6 +2,12 @@
 
 Newest first. Facts that change the plan are copied into the canvas (`docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`).
 
+## 2026-12-23 — EMS|MC (billing, plan step 14.1)
+
+**Sent by operator (emsmc.com Contact Us form):** the 8 questions from `docs/ems/emsmc-billing-research.md` ("Questions for the operator to ask EMS|MC"). No direct email address was found. No patient data was sent.
+
+**Waiting:** EMS|MC reply, likely after the holidays. Step 14.2 (billing hand-off) waits on it.
+
 ## 2026-12-22 — NEMSIS TAC ticket NEMSD-7883
 
 **Received.** Bengie Alexandre said a Compliance Testing Application account is required before testing, a Vendor Service Account submits test data, and the Okta user account logs in to view results. He asked us to review the account details and submit the application so they can set up the VSA and Okta accounts. Amanda Pope said email replies to the support desk are disabled; reply on the ticket.

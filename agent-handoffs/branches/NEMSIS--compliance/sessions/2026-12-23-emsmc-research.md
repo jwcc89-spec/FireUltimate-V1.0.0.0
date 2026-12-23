@@ -10,3 +10,11 @@
 
 ## Next
 - 14b.1 Physio cloud research, after operator go. Republish the canvas when a session has the tool.
+
+## Later the same day (operator approved the full batch)
+- Logged the EMS|MC contact-form request in `docs/ems/correspondence.md`.
+- 14b.1 done: `docs/ems/physio-lifenet-research.md` (Stryker LIFENET; 6 questions). New step 14b.2 waits on answers.
+- 15.1 built: "No delays" box in Incident > Delays (`src/ems/noDelays.ts`, `NoDelaysToggle` in `EmsSummaries.tsx`).
+- 15.2 built: Required Fields pill in the chart header (`src/ems/requiredOnly.ts`, `EmsReportFormPage.tsx`). Keeps filled fields visible.
+- Lint, build pass. `npm test` 382/384; the 2 failures are local Postgres (ECONNREFUSED 5432).
+- No schema, migration or auth change. Canvas weblink still not republished (no tool).
