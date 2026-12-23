@@ -220,6 +220,20 @@ export async function whoHasAccess(prisma, tenantId, permission) {
   });
 }
 
+/** Permissions only a superadmin can hold are left out for everyone else, so departments never see that role. */
+export function isHiddenPermission(key, viewerRole, minimumRoles = {}) {
+  if (canonicalRole(viewerRole) === "superadmin") return false;
+  const item = ACCESS_CATALOG_BY_KEY.get(key);
+  if (!item) return true;
+  return canonicalRole(minimumRoles[key] ?? item.minimumRole) === "superadmin";
+}
+
+export function withoutHiddenPermissions(grants, viewerRole, minimumRoles = {}) {
+  return Object.fromEntries(
+    Object.entries(grants).filter(([key]) => !isHiddenPermission(key, viewerRole, minimumRoles)),
+  );
+}
+
 export async function hasPermission(prisma, request, permission) {
   const key = String(permission ?? "").trim();
   if (!ACCESS_CATALOG_BY_KEY.has(key)) return false;

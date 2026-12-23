@@ -4,6 +4,7 @@
  * Group leaders may add/remove members only when they already hold every allowed permission
  * granted by that group (excluding that same group's grants to prevent privilege escalation).
  */
+import { isHiddenPermission } from "../auth/access.mjs";
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY, ACCESS_KEYS } from "../auth/accessCatalog.mjs";
 import { canonicalRole, parseRole, roleLevel, withoutHiddenSuperadmins, writeAccountAudit } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
@@ -281,7 +282,7 @@ async function groupsPayload(prisma, tenantId, viewerUserId, groupWhere, viewerR
   }
   const grantsByGroup = new Map();
   for (const row of grantRows) {
-    if (!ACCESS_CATALOG_BY_KEY.has(row.permission)) continue;
+    if (!ACCESS_CATALOG_BY_KEY.has(row.permission) || isHiddenPermission(row.permission, viewerRole)) continue;
     const bucket = grantsByGroup.get(row.groupId) ?? [];
     bucket.push({ id: row.id, permission: row.permission, effect: normalizeEffect(row.effect) || "allow" });
     grantsByGroup.set(row.groupId, bucket);
@@ -528,7 +529,7 @@ export function register(app, prisma) {
         ok: true,
         data: {
           group,
-          catalog: ACCESS_CATALOG.map((item) => ({
+          catalog: ACCESS_CATALOG.filter((item) => !isHiddenPermission(item.key, request.auth?.role)).map((item) => ({
             key: item.key,
             label: item.label,
             section: item.section,
@@ -553,7 +554,7 @@ export function register(app, prisma) {
       }
       const group = await requireGroup(prisma, tenantId, request.params.groupId);
       const permission = text(request.body?.permission, 120);
-      if (!ACCESS_CATALOG_BY_KEY.has(permission)) {
+      if (!ACCESS_CATALOG_BY_KEY.has(permission) || isHiddenPermission(permission, request.auth?.role)) {
         response.status(400).json({ ok: false, message: "Unknown permission." });
         return;
       }

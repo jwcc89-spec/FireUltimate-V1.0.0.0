@@ -233,6 +233,7 @@ export function isSelfNameOnlyUserPatch(method, path, body, auth) {
 export async function loadPolicy(prisma, tenantId, actorRole) {
   const rows = await prisma.rolePermission.findMany({ where: { tenantId } });
   const overrides = new Map(rows.map((row) => [row.permission, parseRole(row.minimumRole)]));
+  const actorIsSuperadmin = canonicalRole(actorRole) === "superadmin";
   const policy = PERMISSIONS.map((item) => {
     const stored = overrides.get(item.key);
     const minimumRole = stored ?? item.minimumRole;
@@ -242,7 +243,7 @@ export async function loadPolicy(prisma, tenantId, actorRole) {
       minimumRole,
       defaultMinimumRole: item.minimumRole,
     };
-  });
+  }).filter((item) => actorIsSuperadmin || item.minimumRole !== "superadmin");
   const grants = {};
   for (const item of policy) {
     grants[item.permission] = roleLevel(actorRole) >= roleLevel(item.minimumRole);

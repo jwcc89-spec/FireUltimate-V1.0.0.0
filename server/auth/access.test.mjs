@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ACCESS_KEYS } from "./accessCatalog.mjs";
-import { hasPermission, resolveAccess, whoHasAccess } from "./access.mjs";
+import { ACCESS_CATALOG_BY_KEY, ACCESS_KEYS } from "./accessCatalog.mjs";
+import { hasPermission, isHiddenPermission, resolveAccess, whoHasAccess, withoutHiddenPermissions } from "./access.mjs";
 import { clinicalQmLockdownAllows } from "./clinicalQm.mjs";
 
 function createPrismaMock({ rolePermissions = [], groupMembers = [], accessGrants = [] } = {}) {
@@ -166,9 +166,10 @@ test("each menu page has a View key whose default matches its old admin-only fla
       if (submenu.editKey) assert.ok(ACCESS_KEYS.includes(submenu.editKey), `${submenu.path} uses unknown edit key ${submenu.editKey}`);
       used.add(submenu.accessKey);
       const wasAdminOnly = Boolean(menu.adminOnly || submenu.adminOnly);
+      const superadminOnly = ACCESS_CATALOG_BY_KEY.get(submenu.accessKey)?.minimumRole === "superadmin";
       for (const role of ["user", "subadmin", "admin"]) {
         const access = await resolveAccess(createPrismaMock(), makeRequest({ role }));
-        const couldOpenBefore = role === "admin" || !wasAdminOnly;
+        const couldOpenBefore = !superadminOnly && (role === "admin" || !wasAdminOnly);
         assert.equal(access.grants[submenu.accessKey], couldOpenBefore, `${role} on ${submenu.path} changed`);
       }
     }
@@ -459,4 +460,18 @@ test("admin and superadmin can edit access; subadmin and user cannot", async () 
     const access = await resolveAccess(createPrismaMock(), makeRequest({ role }));
     assert.equal(access.canEditAccess, expected, role);
   }
+});
+
+test("superadmin-only permissions are hidden from admin and below", () => {
+  for (const role of ["user", "subadmin", "admin"]) {
+    assert.equal(isHiddenPermission("neris.debug", role), true, role);
+    assert.equal(isHiddenPermission("page.superAdmin.view", role), true, role);
+    assert.equal(isHiddenPermission("incidents.view", role), false, role);
+  }
+  assert.equal(isHiddenPermission("neris.debug", "superadmin"), false);
+  assert.equal(isHiddenPermission("made.up.key", "admin"), true);
+  assert.deepEqual(
+    withoutHiddenPermissions({ "neris.debug": true, "incidents.view": true }, "admin"),
+    { "incidents.view": true },
+  );
 });

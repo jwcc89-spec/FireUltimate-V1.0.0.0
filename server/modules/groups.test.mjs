@@ -423,7 +423,8 @@ test("admins can set only permissions they already hold (superadmin bypasses)", 
       username: "adminA",
       body: { permission: "neris.debug", effect: "allow" },
     });
-    assert.equal(denied.status, 403);
+    // Superadmin-only keys are hidden from admins, so the server treats them as unknown.
+    assert.equal(denied.status, 400);
 
     const allowed = await call("PUT", "/api/groups/group_main/permissions", {
       role: "superadmin",

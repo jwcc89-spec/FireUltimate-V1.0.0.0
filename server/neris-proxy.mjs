@@ -84,8 +84,9 @@ import {
   writeAccountAudit,
 } from "./auth/permissions.mjs";
 import { keepHiddenSuperadminEntries } from "./auth/superadminPayload.mjs";
+import { isPlatformHqRequest, platformTenantRow } from "./auth/platformHq.mjs";
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
-import { hasPermission, resolveAccess, whoHasAccess } from "./auth/access.mjs";
+import { hasPermission, isHiddenPermission, resolveAccess, whoHasAccess, withoutHiddenPermissions } from "./auth/access.mjs";
 import { clinicalQmLockdownAllows } from "./auth/clinicalQm.mjs";
 import { hoursTradeFieldError, tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
 import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
@@ -2178,6 +2179,34 @@ app.post("/api/auth/logout", async (request, response) => {
   response.json({ ok: true });
 });
 
+app.get("/api/platform/context", (request, response) => {
+  response.json({ ok: true, data: { isHq: isPlatformHqRequest(request) } });
+});
+
+app.get("/api/platform/tenants", async (request, response) => {
+  if (!isPlatformHqRequest(request)) {
+    response.status(403).json({ ok: false, message: "You do not have access to this page." });
+    return;
+  }
+  try {
+    const tenants = await prisma.tenant.findMany({
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        status: true,
+        createdAt: true,
+        domains: { select: { hostname: true, isPrimary: true }, orderBy: { hostname: "asc" } },
+        _count: { select: { users: true } },
+      },
+    });
+    response.json({ ok: true, data: { tenants: tenants.map(platformTenantRow) } });
+  } catch (error) {
+    response.status(500).json({ ok: false, message: error instanceof Error ? error.message : "Could not load departments." });
+  }
+});
+
 app.get("/api/permissions", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;
@@ -2189,7 +2218,7 @@ app.get("/api/permissions", async (request, response) => {
     response.json({
       ok: true,
       role: canonicalRole(request.auth.role),
-      grants: access.grants,
+      grants: withoutHiddenPermissions(access.grants, request.auth.role, access.minimumRoles),
       canEditAccess: access.canEditAccess,
       clinicalQmOnly: access.clinicalQmLockdown === true,
     });
@@ -2229,7 +2258,7 @@ app.get("/api/access/catalog", async (request, response) => {
     response.json({
       ok: true,
       canEditAccess: access.canEditAccess,
-      data: ACCESS_CATALOG.map((item) => ({
+      data: ACCESS_CATALOG.filter((item) => !isHiddenPermission(item.key, request.auth?.role, access.minimumRoles)).map((item) => ({
         key: item.key,
         label: item.label,
         section: item.section,
@@ -2275,7 +2304,10 @@ app.get("/api/access/grants", async (request, response) => {
     ]);
     response.json({
       ok: true,
-      data: grants.filter((row) => !row.userId || !hiddenUserIds.has(row.userId)).map((row) => ({
+      data: grants
+        .filter((row) => !row.userId || !hiddenUserIds.has(row.userId))
+        .filter((row) => !isHiddenPermission(row.permission, request.auth?.role, access.minimumRoles))
+        .map((row) => ({
         id: row.id,
         permission: row.permission,
         effect: row.effect,
@@ -2304,7 +2336,7 @@ app.get("/api/access/who", async (request, response) => {
       return;
     }
     const permission = trimValue(request.query?.permission);
-    if (!ACCESS_CATALOG_BY_KEY.has(permission)) {
+    if (!ACCESS_CATALOG_BY_KEY.has(permission) || isHiddenPermission(permission, request.auth?.role, access.minimumRoles)) {
       response.status(400).json({ ok: false, message: "Unknown permission." });
       return;
     }
@@ -2340,7 +2372,7 @@ app.put("/api/access/grants", async (request, response) => {
     }
     const body = request.body && typeof request.body === "object" ? request.body : {};
     const permission = trimValue(body.permission);
-    if (!ACCESS_CATALOG_BY_KEY.has(permission)) {
+    if (!ACCESS_CATALOG_BY_KEY.has(permission) || isHiddenPermission(permission, request.auth?.role, access.minimumRoles)) {
       response.status(400).json({ ok: false, message: "Unknown permission." });
       return;
     }
@@ -2451,6 +2483,10 @@ app.put("/api/permissions/policy", async (request, response) => {
       return;
     }
     const currentMinimum = await minimumRoleFor(prisma, tenantId, permission);
+    if (canonicalRole(request.auth?.role) !== "superadmin" && canonicalRole(currentMinimum) === "superadmin") {
+      response.status(400).json({ ok: false, message: "Unknown permission." });
+      return;
+    }
     const denial = policyChangeError(request.auth.role, currentMinimum, nextMinimum);
     if (denial) {
       response.status(403).json({ ok: false, code: "FORBIDDEN", message: denial });
@@ -8899,7 +8935,7 @@ async function removeTenantUserTypeLabel(tenantId, username) {
 function roleToUserTypeLabel(role) {
   const r = trimValue(role || "").toLowerCase().replace(/[\s-]+/g, "_");
   if (r === "superadmin" || r === "super_admin") return "Super Admin";
-  if (r === "subadmin" || r === "sub_admin") return "Subadmin";
+  if (r === "subadmin" || r === "sub_admin") return "Sub Admin";
   if (r === "admin") return "Admin";
   return "User";
 }
@@ -8947,10 +8983,12 @@ app.get("/api/users", async (request, response) => {
     });
     const fullNameMap = await getTenantUserFullNameMap(tenantId);
     const userTypeLabelMap = await getTenantUserTypeLabelMap(tenantId);
+    // Department custom user types are superadmin-only; everyone else sees the standard type for the role.
+    const viewerIsSuperadmin = canonicalRole(request.auth?.role) === "superadmin";
     response.json({
       ok: true,
       users: withoutHiddenSuperadmins(users, request.auth?.role).map((user) => ({
-        ...toUserResponse(user, fullNameMap, userTypeLabelMap),
+        ...toUserResponse(user, fullNameMap, viewerIsSuperadmin ? userTypeLabelMap : {}),
         pinSet: Boolean(user.pinHash),
       })),
     });

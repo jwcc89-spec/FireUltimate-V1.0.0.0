@@ -15,7 +15,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { isAdminOrHigher } from "./roleHierarchy";
+import { isAdminOrHigher, isSuperadmin } from "./roleHierarchy";
 
 export type UserRole = "superadmin" | "admin" | "subadmin" | "user";
 
@@ -75,6 +75,8 @@ export interface NavSubmenu {
   summary: string;
   isBuilt: boolean;
   adminOnly?: boolean;
+  /** Fire Ultimate HQ pages; never shown to Admin and below, whatever the grants say. */
+  superadminOnly?: boolean;
   /** Page View key from server/auth/accessCatalog.mjs: who sees this page in the menu and can open it. */
   accessKey?: string;
   /** The module key that allows saving on this page; shown next to View in Edit Access mode. */
@@ -193,6 +195,8 @@ export const DEFAULT_INCIDENT_CALL_FIELD_ORDER: IncidentCallFieldId[] = [
   "status",
   "lastUpdated",
 ];
+
+export const PLATFORM_ADMIN_PATH = "/admin-functions/superadmin";
 
 export const MAIN_MENUS: MainMenu[] = [
   {
@@ -767,6 +771,15 @@ export const MAIN_MENUS: MainMenu[] = [
         isBuilt: true,
         adminOnly: true,
       },
+      {
+        label: "SuperAdmin",
+        path: PLATFORM_ADMIN_PATH,
+        accessKey: "page.superAdmin.view",
+        summary: "Fire Ultimate HQ tools: every department on the platform.",
+        isBuilt: true,
+        adminOnly: true,
+        superadminOnly: true,
+      },
     ],
   },
   {
@@ -1291,6 +1304,7 @@ export function canOpenSubmenu(
   role: UserRole,
   grants?: AccessGrants,
 ): boolean {
+  if (submenu.superadminOnly && !isSuperadmin(role)) return false;
   if (grants && submenu.accessKey && submenu.accessKey in grants) {
     return grants[submenu.accessKey] === true;
   }

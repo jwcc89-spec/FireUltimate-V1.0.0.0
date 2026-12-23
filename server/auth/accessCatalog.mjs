@@ -104,6 +104,7 @@ export const ACCESS_CATALOG = [
   { key: "page.adminReports.view", label: "Open Admin Functions > Reports", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
   { key: "page.auditLogs.view", label: "Open Admin Functions > Audit Logs", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
   { key: "page.displaysAdmin.view", label: "Open Admin Functions > Displays", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
+  { key: "page.superAdmin.view", label: "Open Admin Functions > SuperAdmin", section: "Admin Functions", kind: "page-view", minimumRole: "superadmin" },
   { key: "page.viewMessages.view", label: "Open Messaging > View Messages", section: "Messaging", kind: "page-view", minimumRole: "user" },
   { key: "page.createMessage.view", label: "Open Messaging > Create Message", section: "Messaging", kind: "page-view", minimumRole: "user" },
 ];

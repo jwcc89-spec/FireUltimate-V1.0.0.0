@@ -96,8 +96,11 @@ import {
   type MainMenuId,
   type Tone,
   type UserRole,
+  PLATFORM_ADMIN_PATH,
 } from "./appData";
-import { isAdminOrHigher, isSuperadmin } from "./roleHierarchy";
+import { getPlatformContext } from "./api/platform";
+import { PlatformPage } from "./pages/platform/PlatformPage";
+import { hasAtLeastRole, isAdminOrHigher, isSuperadmin } from "./roleHierarchy";
 import { SubmenuPlaceholderPage } from "./SubmenuPlaceholderPage";
 import { HydrantsAdminPage } from "./HydrantsAdminPage";
 import { DispatchParsingAdminPage } from "./pages/DispatchParsingSettingsPage";
@@ -1192,6 +1195,19 @@ function getVisibleUserTypeOptions(options: string[]): string[] {
   const isStaging =
     import.meta.env.DEV || window.location.hostname.includes("staging");
   return isStaging && isSuperadmin(readSession().role) ? options : options.filter((t) => t !== "Super Admin");
+}
+
+const STANDARD_USER_TYPES: Array<[label: string, role: string]> = [
+  ["User", "user"],
+  ["Sub Admin", "subadmin"],
+  ["Admin", "admin"],
+];
+
+/** Superadmin picks from the department's user types; everyone else picks a standard type at or below their own role. */
+function getUserTypeChoices(customTypes: string[]): string[] {
+  const role = readSession().role;
+  if (isSuperadmin(role)) return getVisibleUserTypeOptions(customTypes);
+  return STANDARD_USER_TYPES.filter(([, typeRole]) => hasAtLeastRole(role, typeRole)).map(([label]) => label);
 }
 
 const GMT_TIMEZONE_OPTIONS = [
@@ -3511,6 +3527,21 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const pageModuleSettings = moduleSettingsForPath(normalizePath(location.pathname));
   useEmsIdleSignOut(/^\/reporting\/(ems|qm)(\/|$)/.test(normalizePath(location.pathname)), onLogout);
   const [leadsAnyGroup, setLeadsAnyGroup] = useState(false);
+  const [isPlatformHq, setIsPlatformHq] = useState(false);
+  useEffect(() => {
+    if (!isSuperadmin(session.role)) return;
+    let active = true;
+    getPlatformContext()
+      .then((payload) => {
+        if (active) setIsPlatformHq(payload.isHq === true);
+      })
+      .catch(() => {
+        if (active) setIsPlatformHq(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [session.role, session.username]);
   useEffect(() => {
     if (isAdminOrHigher(session.role)) return;
     let active = true;
@@ -3533,6 +3564,13 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
       menus = menus.map((menu) =>
         menu.id === "adminFunctions"
           ? { ...menu, submenus: menu.submenus.filter((submenu) => submenu.path !== MANAGE_GROUPS_PATH) }
+          : menu,
+      );
+    }
+    if (!isPlatformHq || !isSuperadmin(session.role)) {
+      menus = menus.map((menu) =>
+        menu.id === "adminFunctions"
+          ? { ...menu, submenus: menu.submenus.filter((submenu) => submenu.path !== PLATFORM_ADMIN_PATH) }
           : menu,
       );
     }
@@ -3564,7 +3602,7 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
       }
     }
     return menus;
-  }, [clinicalQmOnly, leadsAnyGroup, permissionGrants, session.role]);
+  }, [clinicalQmOnly, isPlatformHq, leadsAnyGroup, permissionGrants, session.role]);
   const activeMenu = useMemo(
     () => getMainMenuByPath(location.pathname),
     [location.pathname],
@@ -4054,6 +4092,7 @@ function MenuDisplayCards({
         (submenu) =>
           canOpenSubmenu(submenu, menu, role, permissionGrants) &&
           submenuVisibility[submenu.path] !== false &&
+          submenu.path !== PLATFORM_ADMIN_PATH &&
           !(!isAdminOrHigher(role) && !schedulerEnabled && submenu.path === "/personnel/schedule"),
       ),
     [menu, permissionGrants, role, schedulerEnabled, submenuVisibility],
@@ -4067,6 +4106,7 @@ function MenuDisplayCards({
       getDisplayCardOptions(role, permissionGrants).filter(
         (option) =>
           submenuVisibility[option.path] !== false &&
+          option.path !== PLATFORM_ADMIN_PATH &&
           !(!isAdminOrHigher(role) && !schedulerEnabled && option.path === "/personnel/schedule"),
       ),
     [permissionGrants, role, schedulerEnabled, submenuVisibility],
@@ -6878,7 +6918,6 @@ function DepartmentDetailsPage({
   const initialDepartmentDraft = normalizeDepartmentDraft(readDepartmentDetailsDraft());
   const sessionUserName = readSession().username.trim().toLocaleLowerCase();
   // User Type is not used yet; only Super Admin sees it, in red.
-  const showUserType = isSuperadmin(readSession().role);
   const personnelGrants = useMyPermissions();
   const canOpenGroups = personnelGrants ? personnelGrants["page.manageGroups.view"] !== false : false;
   const uiPreferenceUserKey = sessionUserName || USER_UI_PREFERENCES_FALLBACK_KEY;
@@ -7012,6 +7051,9 @@ function DepartmentDetailsPage({
       ? (initialDepartmentDraft.userTypeValues as string[])
       : [...DEFAULT_USER_TYPE_VALUES],
   );
+  const showUserTypeEditor = isSuperadmin(readSession().role);
+  const userTypeChoices = useMemo(() => getUserTypeChoices(userTypeValues), [userTypeValues]);
+  const showUserType = userTypeChoices.length > 0;
   const [mutualAidOptions, setMutualAidOptions] = useState<DepartmentNerisEntityOption[]>(DEPARTMENT_ENTITY_FALLBACK_OPTIONS);
   const [mutualAidDepartmentSelections, setMutualAidDepartmentSelections] = useState<
     MutualAidDepartmentSelection[]
@@ -7595,7 +7637,7 @@ function DepartmentDetailsPage({
   const resourceCards = DEPARTMENT_COLLECTION_DEFINITIONS.filter(
     (definition) => definition.key === "mutualAidDepartments",
   );
-  const personnelManagementCardOrder: DepartmentCollectionKey[] = showUserType ? ["personnel", "userType"] : ["personnel"];
+  const personnelManagementCardOrder: DepartmentCollectionKey[] = showUserTypeEditor ? ["personnel", "userType"] : ["personnel"];
   const personnelManagementCards = personnelManagementCardOrder
     .map((key) =>
       DEPARTMENT_COLLECTION_DEFINITIONS.find((definition) => definition.key === key),
@@ -7786,9 +7828,9 @@ function DepartmentDetailsPage({
     if (multiAddDefaultUserType.trim()) {
       return;
     }
-    const fallback = userTypeValues.find((value) => value.trim().length > 0) ?? "User";
+    const fallback = userTypeChoices.find((value) => value === "User") ?? userTypeChoices[0] ?? "User";
     setMultiAddDefaultUserType(fallback);
-  }, [multiAddDefaultUserType, userTypeValues]);
+  }, [multiAddDefaultUserType, userTypeChoices]);
   const multiAddPreview = useMemo(() => {
     const existingUsernames = new Set(
       userRecords.map((record) => record.username.trim().toLowerCase()).filter(Boolean),
@@ -9881,7 +9923,7 @@ function DepartmentDetailsPage({
               <h2>Personnel Management</h2>
               <p>
                 Users: {userRecords.length}
-                {showUserType ? <span className="superadmin-only-text" title="Visible to Super Admin only"> · User Types: {userTypeValues.length}</span> : null}
+                {showUserTypeEditor ? <span className="superadmin-only-text" title="Visible to Super Admin only"> · User Types: {userTypeValues.length}</span> : null}
               </p>
             </div>
             <nav className="neris-section-nav" aria-label="Personnel management navigation">
@@ -10113,12 +10155,12 @@ function DepartmentDetailsPage({
                           </label>
                           {showUserType ? (
                           <label>
-                            <span className="superadmin-only-text" title="Visible to Super Admin only">Default User Type</span>
+                            Default User Type
                             <select
                               value={multiAddDefaultUserType}
                               onChange={(event) => setMultiAddDefaultUserType(event.target.value)}
                             >
-                              {getVisibleUserTypeOptions(userTypeValues).map((option) => (
+                              {userTypeChoices.map((option) => (
                                 <option key={`multi-add-type-${option}`} value={option}>
                                   {option}
                                 </option>
@@ -10137,7 +10179,7 @@ function DepartmentDetailsPage({
                                 <tr>
                                   <th>First Name</th>
                                   <th>Last Name</th>
-                                  {showUserType ? <th className="superadmin-only-text" title="Visible to Super Admin only">User Type</th> : null}
+                                  {showUserType ? <th>User Type</th> : null}
                                   <th>Actions</th>
                                 </tr>
                               </thead>
@@ -10171,7 +10213,7 @@ function DepartmentDetailsPage({
                                         }
                                       >
                                         <option value="">Use default</option>
-                                        {getVisibleUserTypeOptions(userTypeValues).map((option) => (
+                                        {userTypeChoices.map((option) => (
                                           <option key={`multi-add-row-type-${rowIndex}-${option}`} value={option}>
                                             {option}
                                           </option>
@@ -10214,7 +10256,7 @@ function DepartmentDetailsPage({
                                   <th>Full Name</th>
                                   <th>Generated Username</th>
                                   <th>Generated Password</th>
-                                  {showUserType ? <th className="superadmin-only-text" title="Visible to Super Admin only">User Type</th> : null}
+                                  {showUserType ? <th>User Type</th> : null}
                                   <th>Status</th>
                                 </tr>
                               </thead>
@@ -10397,7 +10439,7 @@ function DepartmentDetailsPage({
                                   onClick={() => handleUserSort("userType")}
                                   aria-label="Sort by user type"
                                 >
-                                  <span className="superadmin-only-text" title="Visible to Super Admin only">User Type</span>
+                                  User Type
                                   {userSortColumn === "userType" ? (
                                     <span
                                       className={`table-sort-glyph table-sort-glyph-${userSortDirection}`}
@@ -12763,7 +12805,7 @@ function DepartmentDetailsPage({
                 </label>
                 {showUserType ? (
                 <label>
-                  <span className="superadmin-only-text" title="Visible to Super Admin only">User Type</span>
+                  User Type
                   <select
                     value={userDraft.userType}
                     onChange={(event) =>
@@ -12771,7 +12813,7 @@ function DepartmentDetailsPage({
                     }
                   >
                     <option value="">Select user type</option>
-                    {getVisibleUserTypeOptions(userTypeValues).map((option) => (
+                    {userTypeChoices.map((option) => (
                       <option key={`user-user-type-${option}`} value={option}>
                         {option}
                       </option>
@@ -13664,7 +13706,7 @@ function CustomizationPage({
               <div key={`submenu-settings-${menu.id}`} className="submenu-settings-group">
                 <h3>{menu.title}</h3>
                 <ul className="settings-list">
-                  {menu.submenus.map((submenu) => (
+                  {menu.submenus.filter((submenu) => submenu.path !== PLATFORM_ADMIN_PATH).map((submenu) => (
                     <li key={`${menu.id}-${submenu.path}`}>
                       <label>
                         <input
@@ -14520,6 +14562,8 @@ function RouteResolver({
     content = <HydrantsAdminPage />;
   } else if (path === "/admin-functions/displays") {
     content = <DisplaysAdminPage />;
+  } else if (path === PLATFORM_ADMIN_PATH) {
+    content = <PlatformPage />;
   } else if (path === "/admin-functions/customization") {
     content = (
       <CustomizationPage
