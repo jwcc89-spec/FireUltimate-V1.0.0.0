@@ -18,6 +18,8 @@ import { CompartmentInventoryPanel } from "./CompartmentInventoryPanel";
 import { BulkTestDialog } from "./BulkTestDialog";
 import {
   APPARATUS_LINK_HINT,
+  MANAGE_KEY_BY_GROUP,
+  equipmentGroup,
   linkedApparatusId,
   locationOptions as buildLocationOptions,
   matchesTypeFilter,
@@ -65,7 +67,9 @@ const TYPE_PAGES: Record<EquipmentTypeFilter, { title: string; summary: string; 
 export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFilter } = {}) {
   const typePage = typeFilter ? TYPE_PAGES[typeFilter] : null;
   const grants = useMyPermissions();
-  const canManage = grants?.["maintenance.manage"] === true;
+  const manageKey = MANAGE_KEY_BY_GROUP[typeFilter ?? "Equipment"];
+  const canManage = grants?.[manageKey] === true;
+  const canManageInventory = grants?.["maintenance.manage"] === true;
   const lookups = useModuleLookups();
   const [items, setItems] = useState<EquipmentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,7 +106,10 @@ export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFi
     [lookups, draftLocation],
   );
   const rows = useMemo(
-    () => (typeFilter ? items.filter((item) => matchesTypeFilter(item.equipmentType, typeFilter)) : items),
+    () =>
+      typeFilter
+        ? items.filter((item) => matchesTypeFilter(item.equipmentType, typeFilter))
+        : items.filter((item) => equipmentGroup(item.equipmentType) === "Equipment"),
     [items, typeFilter],
   );
   const apparatusLabel = (locationRef: string) => {
@@ -209,7 +216,7 @@ export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFi
                 : "What each apparatus carries, by compartment and subheader. Every item is checked on that unit's inspection."}
           </p>
         </div>
-        <AccessGate permission="maintenance.manage" label="Add Equipment">
+        <AccessGate permission={manageKey} label={typePage ? `Add ${typePage.title}` : "Add Equipment"}>
         {canManage && tab === "equipment" ? (
           <button
             type="button"
@@ -245,7 +252,7 @@ export function EquipmentListPage({ typeFilter }: { typeFilter?: EquipmentTypeFi
         ))}
       </div>
       )}
-      {tab === "compartments" ? <CompartmentInventoryPanel canManage={canManage} /> : null}
+      {tab === "compartments" ? <CompartmentInventoryPanel canManage={canManageInventory} /> : null}
       {error && tab === "equipment" ? <p className="field-error">{error}</p> : null}
       {notice && tab === "equipment" ? <p className="field-hint">{notice}</p> : null}
       {tab === "equipment" ? (

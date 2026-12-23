@@ -90,6 +90,7 @@ interface MaintenancePageProps {
 export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
   const grants = useMyPermissions();
   const canManage = grants?.["maintenance.manage"] === true;
+  const canManageAnyEquipment = grants ? ["equipment.manage", "hose.manage", "scba.manage"].some((key) => grants[key] === true) : false;
   const canSubmit = grants ? grants["maintenance.submit"] !== false : false;
   const lookups = useModuleLookups();
   const myName = fullNameForUsername(lookups, username);
@@ -310,7 +311,13 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
         onPartCreated={(part) => setParts((previous) => [...previous, part])}
         assetKind={assetKind}
         username={username}
-        canManage={canManage}
+        canManage={
+          assetKind === "equipment"
+            ? editing.id
+              ? records.find((row) => row.id === editing.id)?.canManage === true
+              : canManageAnyEquipment
+            : canManage
+        }
         types={types}
         vendors={vendors}
         assetOptions={assetOptions}

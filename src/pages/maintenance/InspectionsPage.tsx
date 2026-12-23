@@ -224,7 +224,6 @@ export function InspectionsPage({ username }: { username: string }) {
   const canSubmit = grants ? grants["maintenance.submit"] !== false : false;
   const canManage = grants ? grants["maintenance.manage"] !== false : false;
   const [inspections, setInspections] = useState<InspectionSummary[]>([]);
-  const [templateNames, setTemplateNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -247,9 +246,6 @@ export function InspectionsPage({ username }: { username: string }) {
 
   useEffect(() => {
     void load();
-    getInspectionTemplates()
-      .then((rows) => setTemplateNames(new Map(rows.map((row) => [row.templateId, row.name]))))
-      .catch(() => undefined);
   }, [load]);
 
   const go = (next: View) => {
@@ -273,7 +269,6 @@ export function InspectionsPage({ username }: { username: string }) {
         canManage={canManage}
         onBack={() => go({ kind: "list" })}
         onOpen={(template, copyOf) => go({ kind: "template", template, copyOf })}
-        onNames={setTemplateNames}
       />
     );
   }
@@ -316,13 +311,6 @@ export function InspectionsPage({ username }: { username: string }) {
       render: (row) => <span className="call-number-text">{row.submissionNumber}</span>,
     },
     { id: "apparatus", label: "Apparatus", width: 120, value: (row) => unitLabel(row.subjectRef), render: (row) => <strong>{unitLabel(row.subjectRef)}</strong> },
-    {
-      id: "template",
-      label: "Template",
-      width: 180,
-      value: (row) => templateNames.get(row.templateId) ?? "",
-      render: (row) => templateNames.get(row.templateId) || "—",
-    },
     { id: "date", label: "Date", width: 100, value: (row) => row.completedOn, render: (row) => formatDateKey(row.completedOn) },
     { id: "by", label: "Firefighter / Driver", width: 160, value: (row) => row.completedByName, render: (row) => row.completedByName || "—" },
     {
@@ -854,7 +842,7 @@ function InspectionForm({
 }) {
   const lookups = useModuleLookups();
   const [template, setTemplate] = useState<InspectionTemplate | null>(null);
-  const [templates, setTemplates] = useState<InspectionTemplate[]>([]);
+  const [draftOrigin, setDraftOrigin] = useState<{ subjectRef: string; templateId: string } | null>(null);
   const [types, setTypes] = useState<MaintenanceType[]>([]);
   const [schedules, setSchedules] = useState<PmSchedule[]>([]);
   const [readingsByUnit, setReadingsByUnit] = useState<Map<string, MaintenanceReadings & { generatorHours?: number | null }>>(new Map());
@@ -905,20 +893,16 @@ function InspectionForm({
   useEffect(() => {
     let active = true;
     Promise.all([
-      getInspectionTemplates(),
+      draftId ? getInspection(draftId) : Promise.resolve(null),
       getMaintenanceTypes(),
       getPmSchedules(),
       getApparatusStatus(),
       getMaintenanceRecords("apparatus"),
-      draftId ? getInspection(draftId) : Promise.resolve(null),
     ])
-      .then(async ([nextTemplates, nextTypes, nextSchedules, statuses, nextRecords, draft]) => {
-        const wanted = draft?.templateId || "";
-        const nextTemplate =
-          nextTemplates.find((entry) => (wanted ? entry.templateId === wanted : entry.isSystem)) ??
-          (await getInspectionTemplate(wanted || undefined));
+      .then(async ([draft, nextTypes, nextSchedules, statuses, nextRecords]) => {
+        const nextTemplate = await getInspectionTemplate(draft?.templateId ? { templateId: draft.templateId } : {});
         if (!active) return;
-        setTemplates(nextTemplates);
+        if (draft) setDraftOrigin({ subjectRef: draft.subjectRef, templateId: nextTemplate.templateId });
         setTemplate(nextTemplate);
         setTypes(nextTypes);
         setSchedules(nextSchedules);
@@ -985,13 +969,16 @@ function InspectionForm({
   const latest: ReadingNumbers | undefined = subjectRef ? readingsByUnit.get(subjectRef) : undefined;
   const header = template?.header ?? DEFAULT_INSPECTION_HEADER;
   const shownReadings = INSPECTION_READING_KEYS.filter(([key]) => header.readings[key] !== "hidden");
-  const pickableTemplates = templates.filter((entry) => entry.enabled || entry.templateId === template?.templateId);
 
-  const chooseTemplate = (templateId: string) => {
-    const next = templates.find((entry) => entry.templateId === templateId);
-    if (!next || next.templateId === template?.templateId) return;
-    setTemplate(next);
-    setResults((current) => ({ ...defaultResults(next.sections), ...current }));
+  /** The apparatus decides the checklist: its linked template, else the default. A draft keeps its own for its unit. */
+  const loadTemplateFor = (ref: string) => {
+    const keep = draftOrigin && draftOrigin.subjectRef === ref;
+    getInspectionTemplate(keep ? { templateId: draftOrigin.templateId } : { subjectRef: ref })
+      .then((next) => {
+        setTemplate(next);
+        setResults((current) => ({ ...defaultResults(next.sections), ...current }));
+      })
+      .catch((loadError) => setError(errorText(loadError, "Could not load the inspection for that apparatus.")));
   };
   const linkedDeficiencyIds = new Set(Object.values(openByItem).map((entry) => entry.recordId));
   const looseDeficiencies = openDeficiencies.filter((entry) => !linkedDeficiencyIds.has(entry.recordId));
@@ -1056,6 +1043,7 @@ function InspectionForm({
 
   const selectApparatus = (ref: string) => {
     setSubjectRef(ref);
+    if (ref) loadTemplateFor(ref);
     const unit = lookups.apparatus.find((entry) => entry.unitId === ref);
     const oil = ref ? lastOilService(ref, records, schedules, types) : { mileage: null, engineHours: null, source: "" };
     setLastServiceSource(oil.source);
@@ -1084,7 +1072,7 @@ function InspectionForm({
   const payload = (draft: boolean) => {
     const shownIds = new Set(allItems.map((item) => item.id));
     const shownResults = Object.fromEntries(Object.entries(results).filter(([itemId]) => shownIds.has(itemId)));
-    return { templateId: template?.templateId, subjectRef, completedOn, completedByName, results: shownResults, details, draft };
+    return { subjectRef, completedOn, completedByName, results: shownResults, details, draft };
   };
 
   const saveDraft = async () => {
@@ -1171,7 +1159,7 @@ function InspectionForm({
       </div>
       <header className="page-header">
         <div>
-          <h1 className="page-title-keep">{template.name}</h1>
+          <h1 className="page-title-keep">Apparatus Inspection</h1>
           <InspectionLegend />
           <p className="field-hint">Save keeps a draft for finishing later. Submit when every required field and item is done.</p>
         </div>
@@ -1192,19 +1180,6 @@ function InspectionForm({
       <article className="panel">
         <h3>Inspection Information</h3>
         <div className="department-edit-grid inspection-info-grid">
-          {pickableTemplates.length > 1 ? (
-            <label>
-              <span>Template</span>
-              <NerisFlatSingleOptionSelect
-                inputId="inspection-template"
-                usePortal
-                value={template.templateId}
-                options={pickableTemplates.map((entry) => ({ value: entry.templateId, label: entry.name }))}
-                placeholder="Select template..."
-                onChange={chooseTemplate}
-              />
-            </label>
-          ) : null}
           <label>
             <span>Apparatus<span className="required-mark"> *</span></span>
             <NerisFlatSingleOptionSelect
@@ -1456,7 +1431,6 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
   const reportHeader = inspection.header ?? DEFAULT_INSPECTION_HEADER;
   const readings: ReadingNumbers = details.readings;
   const info: [string, string][] = [
-    ["Template", inspection.templateName ?? ""],
     ["Apparatus", unitLabel(inspection.subjectRef)],
     ["Inspection Date", formatDateKey(inspection.completedOn)],
     ["Firefighter / Driver", inspection.completedByName],
@@ -1566,15 +1540,15 @@ function InspectionTemplatesList({
   canManage,
   onBack,
   onOpen,
-  onNames,
 }: {
   canManage: boolean;
   onBack: () => void;
   onOpen: (template: InspectionTemplate | null, copyOf: InspectionTemplate | null) => void;
-  onNames: (names: Map<string, string>) => void;
 }) {
   const [templates, setTemplates] = useState<InspectionTemplate[] | null>(null);
   const [error, setError] = useState("");
+  const lookups = useModuleLookups();
+  const unitLabel = (unitId: string) => lookups.apparatus.find((unit) => unit.unitId === unitId)?.label ?? unitId;
 
   useEffect(() => {
     let active = true;
@@ -1582,7 +1556,6 @@ function InspectionTemplatesList({
       .then((rows) => {
         if (!active) return;
         setTemplates(rows);
-        onNames(new Map(rows.map((row) => [row.templateId, row.name])));
       })
       .catch((loadError) => {
         if (active) setError(errorText(loadError, "Could not load inspection templates."));
@@ -1590,7 +1563,7 @@ function InspectionTemplatesList({
     return () => {
       active = false;
     };
-  }, [onNames]);
+  }, []);
 
   const readingSummary = (template: InspectionTemplate) =>
     INSPECTION_READING_KEYS.filter(([key]) => template.header.readings[key] !== "hidden")
@@ -1609,8 +1582,8 @@ function InspectionTemplatesList({
         <div>
           <h1 className="page-title-keep">Inspection Templates</h1>
           <p>
-            Each template is the checklist and header readings the crew fills in. Default Engine Inspection is always in use. Editing makes a
-            new version; inspections already done keep the wording they were done with.
+            Link each template to its apparatus. New Inspection loads the template linked to the apparatus picked; an apparatus with no
+            template uses Default Engine Inspection. Editing makes a new version; inspections already done keep their wording.
           </p>
         </div>
         <AccessGate permission="maintenance.manage" label="New Template">
@@ -1629,6 +1602,7 @@ function InspectionTemplatesList({
             <thead>
               <tr>
                 <th>Template</th>
+                <th>Apparatus</th>
                 <th>Version</th>
                 <th>Items</th>
                 <th>Readings (* required)</th>
@@ -1642,6 +1616,13 @@ function InspectionTemplatesList({
                   <td>
                     <strong>{template.name}</strong>
                     {template.isSystem ? <span className="field-hint"> (default)</span> : null}
+                  </td>
+                  <td>
+                    {template.apparatus.length > 0
+                      ? template.apparatus.map(unitLabel).join(", ")
+                      : template.isSystem
+                        ? "Every apparatus without its own template"
+                        : "None yet"}
                   </td>
                   <td>{template.version}</td>
                   <td>{template.sections.reduce((total, section) => total + section.items.length, 0)}</td>

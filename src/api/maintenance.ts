@@ -124,6 +124,8 @@ export interface MaintenanceRecordSummary {
   updatedAt: string;
   createdBy: string;
   updatedBy: string;
+  /** The signed-in member may close, reopen or delete this record (equipment records follow their Equipment, Hose or SCBA group). */
+  canManage?: boolean;
 }
 
 export interface MaintenanceRecordSource {
@@ -266,6 +268,8 @@ export interface EquipmentItem {
   serialNumber: string;
   locationRef: string;
   status: string;
+  /** The signed-in member may change this item (manage right for its Equipment, Hose or SCBA group). */
+  canManage?: boolean;
 }
 
 export async function apiJson<T>(url: string, options?: RequestInit): Promise<T> {

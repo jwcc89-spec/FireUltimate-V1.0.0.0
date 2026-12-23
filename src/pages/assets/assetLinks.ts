@@ -58,5 +58,16 @@ export type EquipmentTypeFilter = "Hose" | "SCBA";
 
 /** Hose and SCBA pages show Equipment List rows whose type mentions that word. */
 export function matchesTypeFilter(equipmentType: string, filter: EquipmentTypeFilter): boolean {
-  return equipmentType.toLowerCase().includes(filter.toLowerCase());
+  return equipmentGroup(equipmentType) === filter;
 }
+
+/** Same rule as the server: a type with SCBA is SCBA, else a type with Hose is Hose, else general equipment. */
+export function equipmentGroup(equipmentType: string): EquipmentTypeFilter | "Equipment" {
+  const type = equipmentType.toLowerCase();
+  if (type.includes("scba")) return "SCBA";
+  if (type.includes("hose")) return "Hose";
+  return "Equipment";
+}
+
+/** Manage key for each Assets page. */
+export const MANAGE_KEY_BY_GROUP = { Equipment: "equipment.manage", Hose: "hose.manage", SCBA: "scba.manage" } as const;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { itemsByApparatus, linkedApparatusId, locationOptions, matchesTypeFilter } from "./assetLinks";
+import { equipmentGroup, itemsByApparatus, linkedApparatusId, locationOptions, matchesTypeFilter } from "./assetLinks";
 
 const lookups = {
   apparatus: [
@@ -42,4 +42,7 @@ test("type filter matches hose and SCBA ignoring case", () => {
   assert.equal(matchesTypeFilter("Supply Hose", "Hose"), true);
   assert.equal(matchesTypeFilter("scba cylinder", "SCBA"), true);
   assert.equal(matchesTypeFilter("Ladder", "Hose"), false);
+  assert.equal(matchesTypeFilter("SCBA Hose", "Hose"), false);
+  assert.equal(matchesTypeFilter("SCBA Hose", "SCBA"), true);
+  assert.equal(equipmentGroup("Roof Ladder"), "Equipment");
 });

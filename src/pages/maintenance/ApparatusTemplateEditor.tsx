@@ -1,16 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
   DEFAULT_INSPECTION_HEADER,
   INSPECTION_READING_KEYS,
   createInspectionTemplate,
   deleteInspectionTemplate,
+  getInspectionTemplates,
   updateInspectionTemplate,
   type InspectionHeader,
   type InspectionReadingMode,
   type InspectionSection,
   type InspectionTemplate,
 } from "../../api/inspections";
+import { useModuleLookups } from "../../moduleLookups";
 import { newId } from "../checklists/checklistUtils";
 import { errorText } from "./maintenanceUtils";
 
@@ -54,8 +56,32 @@ export function ApparatusTemplateEditor({
   const [sections, setSections] = useState<InspectionSection[]>(() =>
     source ? source.sections.map((section) => ({ id: section.id, title: section.title, defaultNa: section.defaultNa, items: section.items.map((item) => ({ id: item.id, label: item.label })) })) : [emptySection()],
   );
+  const [apparatus, setApparatus] = useState<string[]>(() => template?.apparatus ?? []);
+  const [linkedElsewhere, setLinkedElsewhere] = useState<Map<string, string>>(new Map());
+  const lookups = useModuleLookups();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getInspectionTemplates()
+      .then((rows) => {
+        if (!active) return;
+        const elsewhere = new Map<string, string>();
+        for (const row of rows) {
+          if (row.templateId === template?.templateId) continue;
+          for (const unitId of row.apparatus) elsewhere.set(unitId, row.name);
+        }
+        setLinkedElsewhere(elsewhere);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [template?.templateId]);
+
+  const toggleApparatus = (unitId: string) =>
+    setApparatus((previous) => (previous.includes(unitId) ? previous.filter((entry) => entry !== unitId) : [...previous, unitId]));
 
   const updateSection = (index: number, section: InspectionSection) =>
     setSections((previous) => previous.map((entry, at) => (at === index ? section : entry)));
@@ -64,7 +90,7 @@ export function ApparatusTemplateEditor({
     setSaving(true);
     setError("");
     try {
-      const input = { name, enabled, header, sections };
+      const input = { name, enabled, apparatus, header, sections };
       if (template) await updateInspectionTemplate(template.templateId, input);
       else await createInspectionTemplate(input);
       onClose(true);
@@ -134,6 +160,28 @@ export function ApparatusTemplateEditor({
             />
             {template?.isSystem ? "In use (the default template is always in use)" : "In use (turned-off templates can't be started)"}
           </label>
+        </div>
+      </article>
+
+      <article className="panel">
+        <h3>Apparatus</h3>
+        <p className="field-hint">
+          New Inspection loads this template when one of these apparatus is picked. Each apparatus has one template; an apparatus with none
+          uses Default Engine Inspection.
+        </p>
+        {lookups.apparatus.length === 0 ? <p className="field-hint">No apparatus in Department Details yet.</p> : null}
+        <div className="department-edit-grid">
+          {lookups.apparatus.map((unit) => {
+            const other = linkedElsewhere.get(unit.unitId);
+            const checked = apparatus.includes(unit.unitId);
+            return (
+              <label key={unit.unitId} className="checklist-builder-check">
+                <input type="checkbox" checked={checked} onChange={() => toggleApparatus(unit.unitId)} />
+                {unit.label}
+                {other ? <span className="field-hint"> {checked ? `(moves here from ${other})` : `(on ${other})`}</span> : null}
+              </label>
+            );
+          })}
         </div>
       </article>
 

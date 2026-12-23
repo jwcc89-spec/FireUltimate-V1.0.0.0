@@ -60,6 +60,8 @@ export interface InspectionTemplate {
   enabled: boolean;
   /** The department's Default Engine Inspection: always in use and can't be deleted. */
   isSystem: boolean;
+  /** Unit ids of the apparatus that use this template. An apparatus with none uses the default. */
+  apparatus: string[];
   sections: InspectionSection[];
   header: InspectionHeader;
 }
@@ -67,6 +69,7 @@ export interface InspectionTemplate {
 export interface InspectionTemplateInput {
   name: string;
   enabled: boolean;
+  apparatus: string[];
   sections: InspectionSection[];
   header: InspectionHeader;
 }
@@ -135,9 +138,8 @@ export interface InspectionDetail extends InspectionSummary {
   warning?: string;
 }
 
+/** The server picks the template from the apparatus. */
 export interface InspectionInput {
-  /** Omitted = the department's Default Engine Inspection. */
-  templateId?: string;
   subjectRef: string;
   completedOn: string;
   completedByName: string;
@@ -154,8 +156,11 @@ export interface OpenDeficiency {
   assetKind: "apparatus" | "equipment";
 }
 
-export const getInspectionTemplate = (templateId?: string) =>
-  apiJson<InspectionTemplate>(`/api/inspections/template${templateId ? `?templateId=${encodeURIComponent(templateId)}` : ""}`);
+/** A template by id, the template linked to an apparatus, or (with neither) the default. */
+export const getInspectionTemplate = ({ templateId, subjectRef }: { templateId?: string; subjectRef?: string } = {}) => {
+  const query = templateId ? `?templateId=${encodeURIComponent(templateId)}` : subjectRef ? `?subjectRef=${encodeURIComponent(subjectRef)}` : "";
+  return apiJson<InspectionTemplate>(`/api/inspections/template${query}`);
+};
 export const getInspectionTemplates = () => apiJson<InspectionTemplate[]>("/api/inspections/templates");
 export const createInspectionTemplate = (input: InspectionTemplateInput) =>
   apiJson<InspectionTemplate>("/api/inspections/templates", send("POST", input));
