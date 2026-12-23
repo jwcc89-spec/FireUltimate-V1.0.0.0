@@ -4966,7 +4966,13 @@ function IncidentCallDetailPage({
       return {
         ...summary,
         mapReference: "Pending GIS sync",
-        apparatus: [] as { unit: string; unitType: string; status: string; crew: string; eta: string }[],
+        apparatus: dedupeAndCleanStrings(String(summary.assignedUnits ?? "").split(",")).map((unit) => ({
+          unit,
+          unitType: "",
+          status: "Assigned",
+          crew: "",
+          eta: "",
+        })),
       };
     })();
   const [callInfoExpanded, setCallInfoExpanded] = useState(false);
@@ -5450,13 +5456,21 @@ function IncidentCallDetailPage({
           <div className="panel-header">
             <h2>Apparatus Responding</h2>
           </div>
+          {detail.apparatus.length === 0 ? (
+            <p className="panel-description">No units are assigned to this call yet.</p>
+          ) : null}
           <ul className="unit-status-list">
             {detail.apparatus.map((item) => (
               <li key={`${detail.callNumber}-${item.unit}`}>
                 <div>
                   <strong>
-                    {item.unit}{" "}
-                    <span className="apparatus-personnel">({item.crew})</span>
+                    {item.unit}
+                    {item.crew ? (
+                      <>
+                        {" "}
+                        <span className="apparatus-personnel">({item.crew})</span>
+                      </>
+                    ) : null}
                   </strong>
                 </div>
                 <span className={toToneClass(toneFromState(item.status))}>
