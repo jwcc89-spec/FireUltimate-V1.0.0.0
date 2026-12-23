@@ -37,3 +37,23 @@ export function formatDose(dose: MedDose): string {
   if (amount && range) return `${amount} (${range})`;
   return amount || (range ? `No default (${range})` : "—");
 }
+
+/** On a medication row: "pending" after the chart filled the default dose, "yes" once the crew confirmed it. */
+export const DOSE_CONFIRM_KEY = "custom.doseConfirm";
+
+/** Values a new medication row starts with when the department fills default doses. */
+export function defaultDoseValues(item: Pick<EmsListItem, "details"> | null | undefined): Record<string, string> {
+  if (!item) return {};
+  const dose = doseOf(item);
+  if (dose.amount && dose.unit) return { "eMedications.05": dose.amount, "eMedications.06": dose.unit, [DOSE_CONFIRM_KEY]: "pending" };
+  return dose.unit ? { "eMedications.06": dose.unit } : {};
+}
+
+/** True when the charted dose is outside the item's range (same unit only; a different unit is not compared). */
+export function doseOutOfRange(amount: string, unit: string, dose: MedDose): boolean {
+  const value = Number(amount);
+  if (!amount.trim() || !Number.isFinite(value)) return false;
+  if (dose.unit && unit && unit !== dose.unit) return false;
+  if (dose.min && value < Number(dose.min)) return true;
+  return Boolean(dose.max && value > Number(dose.max));
+}

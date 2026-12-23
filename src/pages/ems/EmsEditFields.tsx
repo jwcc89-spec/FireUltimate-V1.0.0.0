@@ -49,7 +49,7 @@ function linesToOptions(textValue: string): Option[] {
 }
 
 /** Checkbox list with a filter box, for long NEMSIS code lists. */
-function OptionPicker({ options, chosen, max, onChange }: { options: Option[]; chosen: string[]; max?: number; onChange: (next: string[]) => void }) {
+export function OptionPicker({ options, chosen, max, onChange }: { options: Option[]; chosen: string[]; max?: number; onChange: (next: string[]) => void }) {
   const [filter, setFilter] = useState("");
   const shown = options.filter((option) => option.label.toLowerCase().includes(filter.trim().toLowerCase())).slice(0, 80);
   return (
@@ -77,12 +77,13 @@ function OptionPicker({ options, chosen, max, onChange }: { options: Option[]; c
   );
 }
 
-function RequiredWhenEditor({
+export function RequiredWhenEditor({
   section,
   sections,
   self,
   value,
   onChange,
+  label = "Required only when",
 }: {
   section?: EmsSection;
   /** When set, the trigger can be any pick-list on the chart (used for Vitals). */
@@ -90,12 +91,13 @@ function RequiredWhenEditor({
   self: string;
   value: { key: string; values: string[] };
   onChange: (next: { key: string; values: string[] }) => void;
+  label?: string;
 }) {
   const pool = useMemo(() => sections ?? (section ? [section] : []), [section, sections]);
   const triggers = useMemo(() => triggerFields(pool, self), [pool, self]);
   return (
     <div className="property-form-wide">
-      <span className="ems-edit-label">Required only when</span>
+      <span className="ems-edit-label">{label}</span>
       <NerisFlatSingleOptionSelect
         inputId={`ems-required-when-${self}`}
         value={value.key}

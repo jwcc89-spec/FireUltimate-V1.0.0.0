@@ -118,6 +118,10 @@ export interface EmsAgencySettings {
   requiredWhen?: Record<string, { key: string; values: string[] }>;
   /** Pick-list layout per field: a dropdown, or up to 4 answers as buttons with Other behind them. */
   fieldButtons?: Record<string, { mode: "dropdown" | "buttons"; codes: string[] }>;
+  /** New medication rows start with the pick list's default dose and an unchecked Confirm dose box. Off only when false. */
+  defaultDoses?: boolean;
+  /** Call-type workflows (ePCR Settings > Workflows). */
+  workflows?: EmsWorkflow[];
   /** QM pick lists (edited on the Quality Management settings tab). */
   qm?: { feedbackCategories: string[]; ratings: string[] };
 }
@@ -300,6 +304,19 @@ export interface EmsComment {
 }
 export const getEmsComments = (id: string) => apiJson<EmsComment[]>(`${reportUrl(id)}/comments`);
 export const addEmsComment = (id: string, body: string) => apiJson<EmsComment>(`${reportUrl(id)}/comments`, send("POST", { body }));
+/** Texts the restock list to the chart's crew. `sent` is how many crew members were notified. */
+export const sendEmsRestock = (id: string) => apiJson<{ sent: number; items: number }>(`${reportUrl(id)}/restock/send`, send("POST", {}));
+
+/** Call-type workflow (15.6): when `when.key` has one of `when.values`, these become required. */
+export interface EmsWorkflow {
+  id: string;
+  name: string;
+  when: { key: string; values: string[] };
+  fields: string[];
+  /** Pick-list labels that must be charted at least once. */
+  procedures: string[];
+  medications: string[];
+}
 
 export function patientName(report: Pick<EmsReportSummary, "patientFirstName" | "patientLastName">): string {
   const last = report.patientLastName.trim();

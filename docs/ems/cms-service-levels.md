@@ -25,15 +25,24 @@ Updated: 2026-12-23 (America/Chicago). Shown in ePCR Settings > Billing. Code: `
 
 **ALS intervention** (for ALS1): a procedure that state and local law require ALS personnel to do. In Fire Ultimate, an item whose "Levels allowed" on the Pick Lists excludes EMR and BLS.
 
-## How the chart would suggest a level (proposed)
+## How the chart suggests a level (built 2026-12-23, `suggestCmsLevel` in `src/ems/cmsServiceLevels.ts`)
 
 1. No transport by this unit → no suggestion (Medicare has no treat-and-release ground level).
 2. Any ALS2 procedure charted (Region VII list: Defibrillation when manual, Synchronized Cardioversion, Endotracheal Intubation, Transcutaneous Pacing, Needle Decompression, Needle Cricothyrotomy, IO Access) → ALS2.
 3. Three or more medication administrations by IV/IO (push, bolus or infusion), not normal saline or dextrose → ALS2. The same medication given three times counts as three.
-4. Any ALS-only procedure or medication, or an ALS assessment on an ALS dispatch → ALS1. Emergency when the response mode was emergent to a 911 call.
+4. Any ALS-only procedure or medication, or an ALS crew member on the chart (ALS assessment: AEMT, EMT-Intermediate, Paramedic or Critical Care Paramedic) → ALS1. Emergency when Response Mode to Scene (eResponse.23) was Emergent, Emergent Downgraded, or Non-Emergent Upgraded.
 5. Otherwise BLS, Emergency or not by response mode.
 
-## Questions for the operator / biller
+Defibrillation never suggests ALS2 by itself (AED and manual shocks share one item); the card adds a note to check for a manual shock. Treatments given before this unit's care or by another unit are not counted. Billing staff see the card in Billing > Payment and can apply the level or pick another.
+
+## Operator answers (2026-12-23)
+
+1. Yes: an ALS assessment alone counts as ALS1.
+2. Response mode decides emergency.
+3. Not sure. For now Defibrillation only adds a note.
+4. Not sure; the suggestion shows on every chart and will be tested later.
+
+## Questions for the operator / biller (asked 2026-12-23)
 
 1. Does the department bill an ALS assessment alone as ALS1 (needs the dispatch to call for ALS)? Which dispatch information shows that?
 2. How should "emergency response" be decided: eResponse.23 Response Mode to Scene = Emergent, or the 911 call type?

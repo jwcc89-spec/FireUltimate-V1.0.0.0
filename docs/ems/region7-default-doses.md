@@ -40,7 +40,11 @@ Updated: 2026-12-23 (America/Chicago). Source: Region VII Standing Medical Order
 | 0.9% Sodium Chloride (Normal Saline) | 200 mL | 5–1000 mL | Boluses of 200 mL up to 1000 mL. Flushes 5-20 mL. Peds 20 mL/kg. |
 | Oxygen | — | 0.5–15 L/min | 2-6 L/min; 15 L by NRB if severe. Set by flow, so no fixed default. |
 
-## Questions for the operator
+## Status
+
+Operator approved the drafts as-is on 2026-12-23 (adult defaults on all charts). Admins edit them in ePCR Settings > Pick Lists > Medications.
+
+## Questions for the operator (asked 2026-12-23)
 
 1. Are adult defaults right for your crews, or should a different default be used (for example 2 mg vs 5 mg morphine increments)?
 2. Oral glucose: the SMOs say "small amounts". Is 15 g (one tube) the right default? **Confirm**

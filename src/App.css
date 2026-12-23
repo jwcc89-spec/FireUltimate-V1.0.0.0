@@ -14910,6 +14910,80 @@ body.neris-ehr-open .page-content {
   gap: 0.25rem;
 }
 
+.ems-dose-out {
+  color: #b42318;
+  font-weight: 700;
+}
+
+.ems-dose-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.ems-dose-check {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ems-cms-card {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ems-cms-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.ems-cms-note {
+  color: #b54708;
+}
+
+.ems-cms-actions,
+.ems-restock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ems-restock-list {
+  margin: 0 0 0.6rem;
+  padding-left: 1.2rem;
+  columns: 2;
+}
+
+.ems-restock-editor {
+  display: grid;
+  gap: 0.4rem;
+  border: 1px solid #d5dce6;
+  border-radius: 6px;
+  padding: 0.5rem 0.8rem;
+}
+
+.ems-restock-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.ems-workflow-card {
+  border: 1px solid #d5dce6;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ems-workflow-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
 .ems-hidden-section {
   border: 1px solid #d5dce6;
   border-radius: 8px;
