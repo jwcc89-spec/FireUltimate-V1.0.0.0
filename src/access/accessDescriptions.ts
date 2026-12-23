@@ -22,7 +22,12 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "schedule.edit": "Change shift assignments on the personnel schedule.",
   "maintenance.submit": "Report a problem or submit a maintenance request for apparatus or equipment, and use parts on your own tickets.",
   "maintenance.manage":
-    "Close and edit any Maintenance Logs or Equipment Maintenance record; manage types, vendors, and the Parts Log (add parts, edit, receive stock); set up preventive maintenance tasks and log them (Log Oil Change, PM Work Order, PM tasks on a ticket).",
+    "Close and edit any apparatus Maintenance Logs record; manage types, vendors, and the Parts Log (add parts, edit, receive stock); set up preventive maintenance tasks and log them (Log Oil Change, PM Work Order, PM tasks on a ticket); edit apparatus inspection templates and link them to apparatus.",
+  "equipment.manage":
+    "Add, edit and delete Equipment List items (not Hose or SCBA), enter bulk test results, and close or delete their Equipment Maintenance records.",
+  "hose.manage": "Add, edit and delete Hose, enter hose test results, and close or delete Hose maintenance records. Give this to the Hose committee.",
+  "scba.manage":
+    "Add, edit and delete SCBA packs and cylinders, enter flow and hydrostatic test results, and close or delete SCBA maintenance records. Give this to the SCBA committee.",
   "maps.manage": "Add and edit map markers and geofences.",
   "displays.manage": "Manage station TV display boards, announcements, and call takeover settings.",
   "inventory.complete": "Fill out and submit assigned checklists.",

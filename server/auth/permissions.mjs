@@ -139,11 +139,12 @@ export function permissionForRequest(method, path, body) {
   if (verb === "POST" && route === "/api/maintenance/records") return "maintenance.submit";
   if (verb === "PATCH" && /^\/api\/maintenance\/records\/[^/]+$/.test(route)) return "maintenance.submit";
   if (verb === "POST" && /^\/api\/maintenance\/records\/[^/]+\/comments$/.test(route)) return "maintenance.submit";
-  if (verb === "DELETE" && /^\/api\/maintenance\/records\/[^/]+$/.test(route)) return "maintenance.manage";
-  if (
-    verb !== "GET" &&
-    /^\/api\/(maintenance\/(types|vendors|schedules)|equipment)(\/[^/]+)?$/.test(route)
-  ) {
+  // Equipment items and equipment records: the handler checks equipment.manage, hose.manage or
+  // scba.manage by the item's type; apparatus records still need maintenance.manage there.
+  if (verb === "DELETE" && /^\/api\/maintenance\/records\/[^/]+$/.test(route)) return "maintenance.submit";
+  if (verb !== "GET" && route === "/api/equipment/inventory") return "maintenance.manage";
+  if (verb !== "GET" && /^\/api\/equipment(\/[^/]+)?$/.test(route)) return "maintenance.submit";
+  if (verb !== "GET" && /^\/api\/maintenance\/(types|vendors|schedules)(\/[^/]+)?$/.test(route)) {
     return "maintenance.manage";
   }
   if (verb === "POST" && route === "/api/maintenance/parts") return "maintenance.manage";

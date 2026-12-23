@@ -5,6 +5,7 @@
  */
 import { notifyMaintenanceSaved } from "../notifications/maintenanceAlerts.mjs";
 import { PublicError } from "../http/publicError.mjs";
+import { equipmentAccess, equipmentCategories, equipmentCategory } from "../auth/equipmentAccess.mjs";
 import { DEFAULT_MAINTENANCE_TYPES } from "./maintenanceDefaults.mjs";
 import {
   actorOf,
@@ -691,6 +692,36 @@ export async function noteRepairOnOpenRecord(prisma, request, { recordId, submis
   });
 }
 
+function recordRefs(row) {
+  const assets = detailsOf(row).assets;
+  return [row.assetRef, ...(Array.isArray(assets) ? assets.map((asset) => asset?.ref) : [])].filter(Boolean);
+}
+
+/**
+ * Who can see and manage a record. Apparatus records: everyone sees them; maintenance.manage manages.
+ * Equipment records follow the items' groups: seen with any item's view key, managed only with every item's manage key.
+ */
+async function recordRights(prisma, request, tenantId, assetKind, refs, cache = {}) {
+  if (assetKind !== "equipment") {
+    cache.maintenance ??= await canManage(prisma, request);
+    return { view: true, manage: cache.maintenance };
+  }
+  cache.equipment ??= await equipmentAccess(prisma, request);
+  const categoryById = cache.categories ?? (await equipmentCategories(prisma, tenantId, refs));
+  const categories = refs.length > 0 ? refs.map((ref) => categoryById.get(ref) ?? "equipment") : ["equipment"];
+  return {
+    view: categories.some((category) => cache.equipment.canView(category)),
+    manage: categories.every((category) => cache.equipment.canManage(category)),
+  };
+}
+
+function forbid(response, message) {
+  response.status(403).json({ ok: false, code: "FORBIDDEN", message });
+}
+
+const EQUIPMENT_RECORD_FORBIDDEN =
+  "Only the people who manage that equipment group (Equipment, Hose or SCBA) can close, reopen or delete its records, or change someone else's.";
+
 function registerRecordRoutes(app, prisma) {
   app.get("/api/maintenance/records", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
@@ -702,8 +733,15 @@ function registerRecordRoutes(app, prisma) {
         include: RECORD_INCLUDE,
         orderBy: { createdAt: "desc" },
       });
+      const equipmentRefs = rows.filter((row) => row.assetKind === "equipment").flatMap(recordRefs);
+      const cache = { categories: await equipmentCategories(prisma, tenantId, equipmentRefs) };
+      const visible = [];
+      for (const row of rows) {
+        const rights = await recordRights(prisma, request, tenantId, row.assetKind, recordRefs(row), cache);
+        if (rights.view) visible.push({ row, canManage: rights.manage });
+      }
       const nameByUserId = await assigneeNameMap(prisma, tenantId);
-      response.json({ ok: true, data: rows.map((row) => serializeRecord(row, { nameByUserId })) });
+      response.json({ ok: true, data: visible.map(({ row, canManage: manage }) => ({ ...serializeRecord(row, { nameByUserId }), canManage: manage })) });
     } catch (error) {
       sendError(response, error, "Could not load maintenance records.");
     }
@@ -735,10 +773,15 @@ function registerRecordRoutes(app, prisma) {
         response.status(404).json({ ok: false, message: "Maintenance record not found." });
         return;
       }
+      const rights = await recordRights(prisma, request, tenantId, row.assetKind, recordRefs(row));
+      if (!rights.view) return forbid(response, "You don't have access to that equipment group's records.");
       const comments = await loadCommentsFor(prisma, tenantId, row.id);
       const parts = await loadRecordParts(prisma, tenantId, row.id);
       const nameByUserId = await assigneeNameMap(prisma, tenantId);
-      response.json({ ok: true, data: { ...serializeRecord(row, { includeDetail: true, nameByUserId }), comments, parts } });
+      response.json({
+        ok: true,
+        data: { ...serializeRecord(row, { includeDetail: true, nameByUserId }), canManage: rights.manage, comments, parts },
+      });
     } catch (error) {
       sendError(response, error, "Could not load the maintenance record.");
     }
@@ -752,13 +795,13 @@ function registerRecordRoutes(app, prisma) {
       const actor = actorOf(request);
       const assetKind = oneOf(body.assetKind, ASSET_KINDS, "apparatus");
       const status = oneOf(body.status, RECORD_STATUSES, "Open");
-      if (CLOSED_STATUSES.includes(status) && !(await canManage(prisma, request))) {
-        response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Only people who manage maintenance can close a record." });
-        return;
+      const rights = await recordRights(prisma, request, tenantId, assetKind, cleanAssets(body.assets, assetKind).map((asset) => asset.ref));
+      if (!rights.view) return forbid(response, "You don't have access to that equipment group.");
+      if (CLOSED_STATUSES.includes(status) && !rights.manage) {
+        return forbid(response, assetKind === "equipment" ? EQUIPMENT_RECORD_FORBIDDEN : "Only people who manage maintenance can close a record.");
       }
-      if (cleanPmPerformed(body.pmPerformed).length > 0 && !(await canManage(prisma, request))) {
-        response.status(403).json({ ok: false, code: "FORBIDDEN", message: PM_FORBIDDEN_MESSAGE });
-        return;
+      if (cleanPmPerformed(body.pmPerformed).length > 0 && !rights.manage) {
+        return forbid(response, PM_FORBIDDEN_MESSAGE);
       }
       const typeId = text(body.typeId, 60) || null;
       const vendorId = text(body.vendorId, 60) || null;
@@ -891,16 +934,19 @@ function registerRecordRoutes(app, prisma) {
       const closing = CLOSED_STATUSES.includes(status) && status !== existing.status;
       const completingNow = status === "Completed" && existing.status !== "Completed";
       const ownRecord = existing.createdBy === actor;
-      if ((wasClosed || closing || !ownRecord) && !(await canManage(prisma, request))) {
-        response.status(403).json({
-          ok: false,
-          code: "FORBIDDEN",
-          message: "Only people who manage maintenance can close or reopen a record, or change someone else's record. You can still add a comment.",
-        });
-        return;
+      const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+      const refs = [...recordRefs(existing), ...(has("assets") ? cleanAssets(body.assets, existing.assetKind).map((asset) => asset.ref) : [])];
+      const rights = await recordRights(prisma, request, tenantId, existing.assetKind, refs);
+      if (!rights.view) return forbid(response, "You don't have access to that equipment group's records.");
+      if ((wasClosed || closing || !ownRecord) && !rights.manage) {
+        return forbid(
+          response,
+          existing.assetKind === "equipment"
+            ? `${EQUIPMENT_RECORD_FORBIDDEN} You can still add a comment.`
+            : "Only people who manage maintenance can close or reopen a record, or change someone else's record. You can still add a comment.",
+        );
       }
 
-      const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
       const previousDetails = detailsOf(existing);
       const data = { status, updatedBy: actor };
       if (has("typeId")) {
@@ -933,10 +979,7 @@ function registerRecordRoutes(app, prisma) {
       if (has("pmPerformed")) {
         const nextPm = cleanPmPerformed(body.pmPerformed);
         const pmChanged = JSON.stringify(nextPm) !== JSON.stringify(cleanPmPerformed(previousDetails.pmPerformed));
-        if (pmChanged && !(await canManage(prisma, request))) {
-          response.status(403).json({ ok: false, code: "FORBIDDEN", message: PM_FORBIDDEN_MESSAGE });
-          return;
-        }
+        if (pmChanged && !rights.manage) return forbid(response, PM_FORBIDDEN_MESSAGE);
         nextDetails.pmPerformed = nextPm;
       }
       if (has("oilChange")) nextDetails.oilChange = cleanOilChange(body.oilChange);
@@ -1054,14 +1097,19 @@ function registerRecordRoutes(app, prisma) {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      const result = await prisma.maintenanceRecord.updateMany({
-        where: { id: request.params.id, tenantId, deletedAt: null },
-        data: { deletedAt: new Date(), updatedBy: actorOf(request) },
-      });
-      if (result.count === 0) {
+      const existing = await prisma.maintenanceRecord.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
+      if (!existing) {
         response.status(404).json({ ok: false, message: "Maintenance record not found." });
         return;
       }
+      const rights = await recordRights(prisma, request, tenantId, existing.assetKind, recordRefs(existing));
+      if (!rights.manage) {
+        return forbid(response, existing.assetKind === "equipment" ? EQUIPMENT_RECORD_FORBIDDEN : "Only people who manage maintenance can delete a record.");
+      }
+      await prisma.maintenanceRecord.updateMany({
+        where: { id: existing.id, tenantId, deletedAt: null },
+        data: { deletedAt: new Date(), updatedBy: actorOf(request) },
+      });
       response.json({ ok: true });
     } catch (error) {
       sendError(response, error, "Could not delete the maintenance record.");
@@ -1076,12 +1124,14 @@ function registerRecordRoutes(app, prisma) {
       if (!body) throw new PublicError("Type a comment first.");
       const record = await prisma.maintenanceRecord.findFirst({
         where: { id: request.params.id, tenantId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, assetKind: true, assetRef: true, detailsJson: true },
       });
       if (!record) {
         response.status(404).json({ ok: false, message: "Maintenance record not found." });
         return;
       }
+      const rights = await recordRights(prisma, request, tenantId, record.assetKind, recordRefs(record));
+      if (!rights.view) return forbid(response, "You don't have access to that equipment group's records.");
       const username = actorOf(request);
       const row = await prisma.comment.create({
         data: {
@@ -1406,25 +1456,111 @@ export function register(app, prisma) {
     }),
   });
 
-  registerSimpleList(app, prisma, {
-    path: "/api/equipment",
-    model: "equipment",
-    label: "equipment item",
-    orderBy: { name: "asc" },
-    fields: [
-      { key: "name", max: 200 },
-      { key: "equipmentType", max: 120 },
-      { key: "serialNumber", max: 120 },
-      { key: "locationRef", max: 200 },
-      { key: "status", kind: "enum", values: EQUIPMENT_STATUSES, fallback: "In Service" },
-    ],
-    serialize: (row) => ({
-      id: row.id,
-      name: row.name,
-      equipmentType: row.equipmentType,
-      serialNumber: row.serialNumber,
-      locationRef: row.locationRef,
-      status: row.status,
-    }),
+  registerEquipmentRoutes(app, prisma);
+}
+
+const EQUIPMENT_FORBIDDEN = {
+  equipment: "Only people with Manage Equipment can change that item.",
+  hose: "Only people with Manage Hose (the Hose committee) can change that item.",
+  scba: "Only people with Manage SCBA (the SCBA committee) can change that item.",
+};
+
+/** Equipment List items. Each item is seen and changed by the rights for its group: Equipment, Hose or SCBA. */
+function registerEquipmentRoutes(app, prisma) {
+  const serialize = (row, access) => ({
+    id: row.id,
+    name: row.name,
+    equipmentType: row.equipmentType,
+    serialNumber: row.serialNumber,
+    locationRef: row.locationRef,
+    status: row.status,
+    canManage: access.canManage(equipmentCategory(row.equipmentType)),
+  });
+  const readFields = (body, { partial }) => {
+    const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+    const data = {};
+    for (const key of ["name", "equipmentType", "serialNumber", "locationRef"]) {
+      if (!partial || has(key)) data[key] = text(body[key], key === "name" || key === "locationRef" ? 200 : 120);
+    }
+    if (!partial || has("status")) data.status = oneOf(body.status, EQUIPMENT_STATUSES, "In Service");
+    return data;
+  };
+  const requireManage = (access, equipmentType) => {
+    const category = equipmentCategory(equipmentType);
+    if (!access.canManage(category)) throw Object.assign(new PublicError(EQUIPMENT_FORBIDDEN[category]), { status: 403 });
+  };
+  const forbidden = (response, error) => {
+    if (error?.status !== 403) return false;
+    response.status(403).json({ ok: false, code: "FORBIDDEN", message: error.message });
+    return true;
+  };
+
+  app.get("/api/equipment", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const access = await equipmentAccess(prisma, request);
+      const rows = await prisma.equipment.findMany({ where: { tenantId, deletedAt: null }, orderBy: { name: "asc" } });
+      const visible = rows.filter((row) => access.canView(equipmentCategory(row.equipmentType)));
+      response.json({ ok: true, data: visible.map((row) => serialize(row, access)) });
+    } catch (error) {
+      sendError(response, error, "Could not load equipment items.");
+    }
+  });
+
+  app.post("/api/equipment", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const access = await equipmentAccess(prisma, request);
+      const actor = actorOf(request);
+      const data = readFields(request.body ?? {}, { partial: false });
+      if (!data.name) throw new PublicError("Enter a name for the equipment item.");
+      requireManage(access, data.equipmentType);
+      const row = await prisma.equipment.create({ data: { ...data, tenantId, createdBy: actor, updatedBy: actor } });
+      response.status(201).json({ ok: true, data: serialize(row, access) });
+    } catch (error) {
+      if (!forbidden(response, error)) sendError(response, error, "Could not save the equipment item.");
+    }
+  });
+
+  app.patch("/api/equipment/:id", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const access = await equipmentAccess(prisma, request);
+      const existing = await prisma.equipment.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
+      if (!existing) {
+        response.status(404).json({ ok: false, message: "That equipment item was not found." });
+        return;
+      }
+      const data = readFields(request.body ?? {}, { partial: true });
+      if (data.name === "") throw new PublicError("Enter a name for the equipment item.");
+      requireManage(access, existing.equipmentType);
+      if (data.equipmentType !== undefined) requireManage(access, data.equipmentType);
+      await prisma.equipment.updateMany({ where: { id: existing.id, tenantId }, data: { ...data, updatedBy: actorOf(request) } });
+      const row = await prisma.equipment.findFirst({ where: { id: existing.id, tenantId } });
+      response.json({ ok: true, data: serialize(row, access) });
+    } catch (error) {
+      if (!forbidden(response, error)) sendError(response, error, "Could not save the equipment item.");
+    }
+  });
+
+  app.delete("/api/equipment/:id", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const access = await equipmentAccess(prisma, request);
+      const existing = await prisma.equipment.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
+      if (!existing) {
+        response.status(404).json({ ok: false, message: "That equipment item was not found." });
+        return;
+      }
+      requireManage(access, existing.equipmentType);
+      await prisma.equipment.updateMany({ where: { id: existing.id, tenantId }, data: { deletedAt: new Date(), updatedBy: actorOf(request) } });
+      response.json({ ok: true });
+    } catch (error) {
+      if (!forbidden(response, error)) sendError(response, error, "Could not delete the equipment item.");
+    }
   });
 }

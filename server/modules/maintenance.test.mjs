@@ -467,12 +467,14 @@ test("maintenance routes map to the right permissions", () => {
   assert.equal(permissionForRequest("POST", "/api/maintenance/records"), "maintenance.submit");
   assert.equal(permissionForRequest("PATCH", "/api/maintenance/records/abc"), "maintenance.submit");
   assert.equal(permissionForRequest("POST", "/api/maintenance/records/abc/comments"), "maintenance.submit");
-  assert.equal(permissionForRequest("DELETE", "/api/maintenance/records/abc"), "maintenance.manage");
+  assert.equal(permissionForRequest("DELETE", "/api/maintenance/records/abc"), "maintenance.submit");
   assert.equal(permissionForRequest("GET", "/api/maintenance/types"), null);
   assert.equal(permissionForRequest("POST", "/api/maintenance/types"), "maintenance.manage");
   assert.equal(permissionForRequest("PATCH", "/api/maintenance/vendors/abc"), "maintenance.manage");
   assert.equal(permissionForRequest("DELETE", "/api/maintenance/schedules/abc"), "maintenance.manage");
-  assert.equal(permissionForRequest("POST", "/api/equipment"), "maintenance.manage");
+  assert.equal(permissionForRequest("POST", "/api/equipment"), "maintenance.submit");
+  assert.equal(permissionForRequest("DELETE", "/api/equipment/abc"), "maintenance.submit");
+  assert.equal(permissionForRequest("PUT", "/api/equipment/inventory"), "maintenance.manage");
   assert.equal(permissionForRequest("GET", "/api/equipment"), null);
 });
 
@@ -546,6 +548,69 @@ test("assignment stores this department's user id and rejects another department
     const renamed = await call("GET", `/api/maintenance/records/${created.json.data.id}`);
     assert.equal(renamed.json.data.assignedUserId, "user-bob");
     assert.equal(renamed.json.data.assignedTo, "Bob Brown");
+  } finally {
+    await close();
+  }
+});
+
+test("Hose and SCBA committees manage only their own items and records; maintenance.manage no longer covers equipment", async () => {
+  const { prisma, call, close } = await startServer();
+  const grants = [
+    { tenantId: "tenantA", userId: "hoseguy", permission: "hose.manage", effect: "allow", groupId: null },
+    { tenantId: "tenantA", userId: "hoseguy", permission: "page.scba.view", effect: "deny", groupId: null },
+    { tenantId: "tenantA", userId: "maint", permission: "maintenance.manage", effect: "allow", groupId: null },
+  ];
+  prisma.accessGrant = {
+    findMany: async ({ where }) =>
+      grants.filter((row) => row.tenantId === where.tenantId && where.OR.some((filter) => filter.userId && filter.userId === row.userId)),
+  };
+  try {
+    const add = async (name, equipmentType) =>
+      (await call("POST", "/api/equipment", { role: "admin", body: { name, equipmentType } })).json.data;
+    const hose = await add("Attack Line 1", "Hose");
+    const scba = await add("Pack 12", "SCBA Pack");
+    const ladder = await add("Roof Ladder", "Ladder");
+
+    const adminList = (await call("GET", "/api/equipment", { role: "admin" })).json.data;
+    assert.equal(adminList.length, 3);
+    assert.ok(adminList.every((row) => row.canManage));
+
+    const hoseList = (await call("GET", "/api/equipment", { user: "hoseguy" })).json.data;
+    assert.deepEqual(hoseList.map((row) => row.name).sort(), ["Attack Line 1", "Roof Ladder"]);
+    assert.deepEqual(hoseList.filter((row) => row.canManage).map((row) => row.id), [hose.id]);
+
+    assert.equal((await call("POST", "/api/equipment", { user: "hoseguy", body: { name: "Pack 13", equipmentType: "SCBA" } })).status, 403);
+    assert.equal((await call("POST", "/api/equipment", { user: "hoseguy", body: { name: "Supply 1", equipmentType: "Hose 5 in" } })).status, 201);
+    assert.equal((await call("PATCH", `/api/equipment/${ladder.id}`, { user: "hoseguy", body: { status: "Retired" } })).status, 403);
+    assert.equal((await call("PATCH", `/api/equipment/${hose.id}`, { user: "hoseguy", body: { equipmentType: "SCBA" } })).status, 403);
+    assert.equal((await call("DELETE", `/api/equipment/${scba.id}`, { user: "hoseguy" })).status, 403);
+
+    const record = (ref, label, status, user, role = "user") =>
+      call("POST", "/api/maintenance/records", {
+        user,
+        role,
+        body: { assetKind: "equipment", assets: [{ ref, label }], description: "Annual test", status, performedByName: "Hose Guy", completedDate: "2026-12-23" },
+      });
+    assert.equal((await record(hose.id, hose.name, "Completed", "hoseguy")).status, 201);
+    assert.equal((await record(ladder.id, ladder.name, "Completed", "hoseguy")).status, 403);
+    const request = await record(ladder.id, ladder.name, "Open", "hoseguy");
+    assert.equal(request.status, 201);
+    const scbaRecord = await record(scba.id, scba.name, "Open", "admin", "admin");
+    assert.equal((await record(scba.id, scba.name, "Open", "hoseguy")).status, 403);
+
+    const seen = (await call("GET", "/api/maintenance/records?assetKind=equipment", { user: "hoseguy" })).json.data;
+    assert.equal(seen.some((row) => row.id === scbaRecord.json.data.id), false);
+    assert.equal(seen.find((row) => row.assetRef === hose.id).canManage, true);
+    assert.equal((await call("GET", `/api/maintenance/records/${scbaRecord.json.data.id}`, { user: "hoseguy" })).status, 403);
+    assert.equal((await call("DELETE", `/api/maintenance/records/${request.json.data.id}`, { user: "hoseguy" })).status, 403);
+
+    assert.equal((await record(hose.id, hose.name, "Completed", "maint")).status, 403);
+    const apparatus = await call("POST", "/api/maintenance/records", {
+      user: "maint",
+      body: { assetKind: "apparatus", assets: [{ ref: "E1", label: "Engine 1" }], description: "Lights", status: "Open" },
+    });
+    assert.equal((await call("DELETE", `/api/maintenance/records/${apparatus.json.data.id}`, { user: "maint" })).status, 200);
+    assert.equal((await call("DELETE", `/api/maintenance/records/${request.json.data.id}`, { role: "admin" })).status, 200);
   } finally {
     await close();
   }
