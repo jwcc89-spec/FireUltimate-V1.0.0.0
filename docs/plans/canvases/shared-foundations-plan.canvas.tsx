@@ -33,12 +33,12 @@ const stages: StageDef[] = [
         who: "Agent.",
         done: "Plan exists. Dependent plans link to these stage numbers.",
         gate: "None. Planning only." },
-      { n: "0.2", title: "Answer the Still open questions", status: "Updated",
-        problem: "Mutual-aid responder rules are not chosen yet. Storage is decided: Amazon S3 (December 22, 2026).",
-        why: "Stage 1 cannot start until the operator creates the S3 bucket. Stage 3 needs the IaR comparison.",
-        fix: "Operator answers the remaining Still open table. Agent records answers on the Decisions tab. December 22, 2026: Amazon S3 chosen; Superadmin reserved for Fire Ultimate HQ; department Admin gets Edit Access, person overrides, and Who has access now; staging schedule reset stays Superadmin.",
-        who: "Operator.",
-        done: "Mutual-aid responder visibility rule written down. Storage provider is already Amazon S3.",
+      { n: "0.2", title: "Answer the Still open questions", status: "Done",
+        problem: "Storage and mutual-aid responder rules were not chosen.",
+        why: "Stage 1 needed a storage provider. Stage 3 needed the IaR comparison.",
+        fix: "December 22, 2026: Amazon S3 chosen; Superadmin reserved for Fire Ultimate HQ; department Admin gets Edit Access, person overrides, and Who has access now; staging schedule reset stays Superadmin. Mutual-aid responders follow the IaR Dashboard: a My Agency / Mutual Aid toggle on Now Responding and On Duty, partner people grouped by department (screenshots in docs/meetings/assets/2026-12-22-iar-dashboard/).",
+        who: "Operator answered; agent recorded.",
+        done: "Storage provider and mutual-aid responder layout written down.",
         gate: "None." },
       { n: "0.3", title: "Add the FirstDue meeting foundations (Stages 4 to 11)", status: "Updated",
         problem: "The FirstDue meeting notes (docs/meetings/2026-12-17-firstdue-demo-notes.md) added features that share the same building blocks: module packages, one person record with qualifications, exposures, field rules, background jobs, an AI service, and live screen updates.",
@@ -86,12 +86,12 @@ const stages: StageDef[] = [
       { n: "3.1", title: "Mutual-aid link table and admin screen", status: "New",
         problem: "No table records which departments are mutual-aid partners. Three plans need it.",
         why: "Without one source, cross-department reads risk leaking data to a department that was never linked.",
-        fix: "1) Link table: tenantId (owner), partnerTenantId, createdBy, createdAt. One-way: the owner chooses whom it shares with; the other department does not have to accept (decided for maps 2026-12-17). 2) Admin Functions screen to add or remove partners, picking from Fire Ultimate departments by name. 3) A server helper canShareWith(ownerTenantId, viewerTenantId) used by every cross-tenant read. 4) No cross-tenant read anywhere without that helper returning true, or the item being marked public.",
+        fix: "1) Link table: tenantId (owner), partnerTenantId, createdBy, createdAt. One-way: the owner chooses whom it shares with; the other department does not have to accept (decided for maps 2026-12-17). 2) Admin Functions screen to add or remove partners, picking from Fire Ultimate departments by name. 3) A server helper canShareWith(ownerTenantId, viewerTenantId) used by every cross-tenant read. 4) No cross-tenant read anywhere without that helper returning true, or the item being marked public. 5) Phone Dashboard Mutual Aid toggle (phone plan 3.1): Now Responding and On Duty list the people of each department that shares with the viewer, grouped by department with a count. Only name, rank, where (Station or Work), role, status, and 'Until' time cross over; no other personnel details.",
         who: "Operator approves the schema; agent builds.",
         done: "cifpdil can add a partner; the partner can read only items cifpdil marked mutual-aid or public; an unlinked department reads nothing.",
         files: "prisma/schema.prisma (after approval), new server/mutualAid/links.mjs, src/appData.ts (Admin Functions item), server/auth/accessCatalog.mjs.",
         checks: `${VERIFY}. Add node --test for canShareWith. Staging: migration after a Neon backup branch; click steps on cifpdil: Admin Functions > Mutual Aid, add a partner, remove it.`,
-        gate: "Schema approval. Depends on answer for responder visibility (Still open)." },
+        gate: "Schema approval. Responder layout decided December 22, 2026 (IaR Dashboard)." },
     ],
   },
   {
@@ -265,10 +265,10 @@ const decided = [
   ["2026-12-22", "Superadmin role", "Superadmin is reserved for Fire Ultimate HQ company staff. Each department gets a superadmin account, default username superadmin, used only by Fire Ultimate HQ. Department users are Admin and below and cannot see the Superadmin role, menu, or account. More HQ usernames later if needed."],
   ["2026-12-22", "Admin access tools", "Department Admin gets Edit Access, person overrides, and Who has access now on Admin Functions > Personnel Management > Access/Restrictions. The staging schedule reset stays Superadmin."],
   ["2026-12-22", "Shared foundations order", "Do not walk Stage 0 through 11 in number order. Planning leftovers first (5.1, remaining mutual-aid question), then Stage 2 SuperAdmin, Stage 4 menu switches, Stage 5.2 seat qualifications, Stage 6 exposures, Stage 8.1 jobs, Stage 1 S3 storage, Stage 8.2 voice and SFTP, Stage 7 field rules, Stage 3 mutual aid, Stage 10 live updates, Stage 11 Shift Board when needed. Stage 9 AI stays later."],
+  ["2026-12-22", "Mutual-aid responders", "Like the IaR Dashboard. Now Responding and On Duty have a My Agency / Mutual Aid toggle at the top. Mutual Aid lists each linked partner department as its own group with a count. Uses the same one-way link rule as map sharing. Screenshots: docs/meetings/assets/2026-12-22-iar-dashboard/."],
 ];
 
 const stillOpen = [
-  ["Mutual-aid responders", "How should a partner's on-duty and responding units appear in the phone app? Check IaR's setup."],
   ["S3 bucket", "Operator creates the Fire Ultimate HQ AWS account and a private S3 bucket before Stage 1 is built. Auth code for the Superadmin role change still needs written OK."],
 ];
 
@@ -337,11 +337,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 22, 2026 (Chicago) · Amazon S3 chosen · Superadmin reserved for Fire Ultimate HQ · Branch feature/demo-modules · Planning only · Next is the mutual-aid question, then Stage 5.1</Text>
+        <Text size="small" tone="tertiary">Updated December 22, 2026 (Chicago) · Amazon S3 chosen · Superadmin reserved for Fire Ultimate HQ · Branch feature/demo-modules · Planning only · Mutual-aid responders decided (IaR Dashboard) · Next is Stage 5.1</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
-      <Callout tone="info" title="Next: mutual-aid question, then Stage 5.1">
-        Amazon S3 is the file store. Superadmin is reserved for Fire Ultimate HQ. Department Admin gets Edit Access, person overrides, and Who has access now. The remaining planning question is how mutual-aid responders appear in the phone app. Stage 5.1, the person-field table, needs no schema. Stage 1 waits until the operator creates the S3 bucket. Auth code waits for written OK. AI vendor review is later.
+      <Callout tone="info" title="Next: Stage 5.1 person-field table">
+        Amazon S3 is the file store. Superadmin is reserved for Fire Ultimate HQ. Department Admin gets Edit Access, person overrides, and Who has access now. Mutual-aid responders follow the IaR Dashboard (My Agency / Mutual Aid toggle). Stage 5.1, the person-field table, needs no schema. Stage 1 waits until the operator creates the S3 bucket. Auth code waits for written OK. AI vendor review is later.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

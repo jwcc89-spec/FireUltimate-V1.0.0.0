@@ -125,7 +125,7 @@ const stages: StageDef[] = [
   },
   {
     id: "3", name: "Stage 3 — First response screens",
-    summary: "Live apparatus data first. iPad home looks like the station board. Phone home is CAD dispatches with swipe panes. Members mark themselves. Units use status buttons.",
+    summary: "Live apparatus data first. iPad home looks like the station board. Phone home is an IaR-style Dashboard: three swipe screens (Now Responding, On Duty, Apparatus). Members mark themselves. Units use status buttons.",
     steps: [
       { n: "3.0", title: "Show real apparatus on Apparatus Responding", status: "New",
         problem: "The incident page's Apparatus Responding list reads sample data (getIncidentCallDetail in src/appData.ts around L1300) or an empty list (src/App.tsx around L4937 and L5419). The stored Incident.apparatusJson is not shown.",
@@ -136,15 +136,15 @@ const stages: StageDef[] = [
         files: "src/App.tsx, src/appData.ts, server/neris-proxy.mjs (read only unless the API lacks the field).",
         checks: `${VERIFY}. Operator: open a recent CAD incident on https://cifpdil.staging.fireultimate.app; units match the CAD email.`,
         gate: "None." },
-      { n: "3.1", title: "iPad home like the display board; phone home is CAD with swipes", status: "New",
+      { n: "3.1", title: "iPad home like the display board; phone home is the IaR-style Dashboard", status: "Updated",
         problem: "The station board is a TV page. A phone screen is too small to copy that full board.",
-        why: "Crews on an iPad want the familiar board. A phone wants CAD first, then audio, apparatus, and personnel.",
-        fix: "On iPad width, the home screen reuses the display-board layout (src/pages/displays/DisplayBoardPage.tsx). On phone width, the first screen is CAD dispatches. Swipe left: audio dispatches, then apparatus responding, then personnel responding. The audio pane shows a 'Dispatch audio coming later' note until the dispatch audio plan Stage 2.1 exists. Mutual aid on duty and responding waits for Shared foundations Stage 3.",
+        why: "Crews on an iPad want the familiar board. On a phone, members already know the IaR Dashboard (screenshots in docs/meetings/assets/2026-12-22-iar-dashboard/).",
+        fix: "Decided December 22, 2026 from the IaR screenshots. On iPad width, the home screen reuses the display-board layout (src/pages/displays/DisplayBoardPage.tsx). On phone width, the home is a Dashboard of three screens the member swipes left and right between, with page dots at the bottom: 1) Now Responding: people who set a status after a call came in. 2) On Duty: today's schedule. 3) Apparatus: every unit with a colored bar by type and its status (for example In Service). Each screen has a header with the screen name and the department name under it, a menu button on the left, and refresh on the right. Now Responding and On Duty also have a filter button and a My Agency / Mutual Aid toggle at the top; My Agency shows a count. On Duty rows show name, rank, where (Station or Work), role (for example Fire/EMS, Officer, Unavailable), and 'Until' a 24-hour time and date. Mutual Aid lists each partner department as its own group with a count. Now Responding has a bottom bar: Incidents (opens the CAD dispatch list), a phone button, and Respond Now. Empty lists say 'No responders at this moment' and 'No one on duty at this moment'. The Mutual Aid toggle is hidden until Shared foundations Stage 3 links exist.",
         who: "Agent; operator click-check on iPad and phone.",
-        done: "An iPad shows the board-like home. A phone opens on CAD and can swipe to audio (placeholder note), apparatus, and personnel.",
-        files: "src/pages/displays/DisplayBoardPage.tsx (reuse), new src/pages/mobile/ folder for phone panes, src/App.tsx (route).",
-        checks: `${VERIFY}. Operator: open the app on an iPad and a phone signed in to cifpdil staging; check each pane.`,
-        gate: "Depends on 2.1 and 3.0." },
+        done: "An iPad shows the board-like home. A phone opens on the Dashboard and swipes between Now Responding, On Duty, and Apparatus. My Agency shows cifpdil people. After Shared foundations Stage 3, Mutual Aid shows linked departments grouped by name.",
+        files: "src/pages/displays/DisplayBoardPage.tsx (reuse), new src/pages/mobile/ folder (Dashboard, NowResponding, OnDuty, Apparatus), src/App.tsx (route), schedule data for On Duty (src/scheduleUtils.ts).",
+        checks: `${VERIFY}. Operator: open the app on an iPad and a phone signed in to cifpdil staging; swipe all three screens; tap My Agency and Mutual Aid.`,
+        gate: "Depends on 2.1 and 3.0. Mutual Aid tab depends on Shared foundations Stage 3. Still open: where audio dispatches go, and what the phone button does." },
       { n: "3.2", title: "iPad call screen like the takeover; phone call screen is a route map", status: "New",
         problem: "The display-board takeover is view-only. The incident detail page is a desktop editor.",
         why: "Tapping a call must open the call: details, map, markers, and who is responding.",
@@ -288,7 +288,7 @@ const decided = [
   ["2026-12-17", "Map sharing", "View only. Admins pick the mutual-aid departments. Sharing shows a whole layer. The other town does not have to accept. Each marker, hydrant, or pre-plan can be private, mutual-aid only, or public. The creating town keeps ownership."],
   ["2026-12-17", "Command", "Command is an apparatus status only."],
   ["2026-12-17", "In Quarters", "In Quarters is a tracking status. A full-time apparatus that leaves the station sets Available."],
-  ["2026-12-17", "Phone home", "Phone main screen shows CAD dispatches. Swipe left: audio dispatches, then apparatus responding, then personnel responding. Mutual aid on duty and responding is wanted later."],
+  ["2026-12-17", "Phone home (replaced)", "Replaced 2026-12-22 by the IaR-style Dashboard. Was: CAD dispatches first, then audio, apparatus responding, personnel responding."],
   ["2026-12-17 afternoon", "Stage 1", "Apple and Google store preapproval is Stage 1 and can start now. Fire Ultimate HQ owns the developer accounts. Departments only download and sign in."],
   ["2026-12-17 afternoon", "CAD alerts", "Per department. Crescent: every CAD call alerts all members unless they turn alerts off. Kankakee: each member picks district and call type filters."],
   ["2026-12-17 afternoon", "Public map", "Public means every Fire Ultimate department can see the shared layer."],
@@ -297,6 +297,8 @@ const decided = [
   ["2026-12-17 evening", "Silent override", "CAD alerts can override silent and Do Not Disturb. Each member turns it on or off in app settings, like IaR. Request Apple Critical Alerts in Stage 1.6; Android uses an alarm-style channel."],
   ["2026-12-17 evening", "Shared pieces", "Mutual-aid links, file storage, and the superadmin console live on the Shared foundations canvas. Map sharing (5.3) depends on its Stage 3."],
   ["2026-12-20", "FirstDue notes", "Four FirstDue meeting items land here as Stage 5.4 to 5.7: Command 360 entry, quick add pre-plan tickets with photos, apparatus narrative and actions, and time-off requests. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md. The full Command 360 board has its own canvas."],
+  ["2026-12-22", "Phone Dashboard", "Laid out like the IaR Dashboard. Swipe left and right between three screens: Now Responding (people who updated their status after a call came in), On Duty (today's schedule), and Apparatus. Now Responding and On Duty have a My Agency / Mutual Aid toggle at the top. Screenshots: docs/meetings/assets/2026-12-22-iar-dashboard/."],
+  ["2026-12-22", "Mutual aid responders", "Partner people show under the Mutual Aid toggle on Now Responding and On Duty, grouped by partner department with a count. Uses the Shared foundations Stage 3 links."],
 ];
 
 const stillOpen = [
@@ -306,7 +308,8 @@ const stillOpen = [
   ["Dispatched status (before 3.3)", "Is Dispatched set automatically when the CAD email lists the unit, or only by the button?"],
   ["Person status reset (before 3.3)", "When does a member's To Scene / To Station clear: when the call clears, after a set time, or by hand?"],
   ["Times to Payroll (before 3.3)", "Which statuses count toward call pay: person To Scene/To Station until call clear, or apparatus times only?"],
-  ["Mutual aid responders", "How partner on-duty and responding units show in the app. Tracked on Shared foundations Stage 3; check IaR."],
+  ["Audio dispatches (before 3.1)", "The old plan had an audio pane. The IaR Dashboard has three screens. Should audio be a fourth swipe screen, or open from a button?"],
+  ["Phone button (before 3.1)", "What should the round phone button on Now Responding do (for example call the station, or dial in to respond)?"],
 ];
 
 function Line({ label, value }: { label: string; value?: string }) {
@@ -380,7 +383,7 @@ function StartHere() {
           ["0 — Questions", "Record answers; remaining questions finish while Stage 1 runs", "None."],
           ["1 — Store preapproval", "Apple, Google, listing, push keys, TestFlight path, Critical Alerts", "No app code. Operator accounts."],
           ["2 — Shell and sign-in", "Capacitor shell, department field, mobile session, apparatus login", "Auth approval. Schema for session source and apparatus devices."],
-          ["3 — Response screens", "Live apparatus list, iPad board, phone swipes, route map, statuses", "Schema approval for status history."],
+          ["3 — Response screens", "Live apparatus list, iPad board, phone Dashboard (Now Responding, On Duty, Apparatus), route map, statuses", "Schema approval for status history."],
           ["4 — Times and Sync", "Stamp times, fill reports or Sync", "Approve first if a new column is required."],
           ["5 — Later phone work", "Logistics screens, alerts and silent override, map sharing, release", "Schema for device tokens and sharing level."],
         ]}
@@ -394,7 +397,7 @@ function StartHere() {
           ["Apparatus status buttons", "Call screen and unit times", "Only the one logged-in apparatus for that unit can tap them."],
           ["Available or In Quarters", "Clear time", "Clears that apparatus. Last Available clears the call."],
           ["Status stamp", "Incident, NERIS, EMS", "Fill all three unless a person already saved that report. Then Sync."],
-          ["Mutual-aid links", "Map sharing", "Shared foundations Stage 3 decides who can see mutual-aid items."],
+          ["Mutual-aid links", "Map sharing and the Mutual Aid toggle", "Shared foundations Stage 3 decides who can see mutual-aid items and partner people."],
         ]}
         striped
       />
@@ -447,7 +450,6 @@ function Parked() {
         rows={[
           ["Offline maps and calls", "Version 1 needs a live connection."],
           ["Phone messaging", "Groups Stage 10 group chat is still unbuilt, and messaging can wait."],
-          ["Mutual aid on duty and responding", "Needs Shared foundations Stage 3 and the IaR check."],
           ["Edit map markers on the phone", "After the response screen works (5.1)."],
           ["Phone schedule layout", "Parked in schedule-mobile-plan until the operator asks to fold it into Stage 5."],
           ["Add to Home Screen", "Store app is the install path. Home Screen can be a secondary option later."],
@@ -475,7 +477,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · FirstDue notes added as Stage 5.4 to 5.7 · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
+        <Text size="small" tone="tertiary">Updated December 22, 2026 (Chicago) · Phone home is the IaR-style Dashboard (3.1) · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
         <H1>Fire Ultimate — phone response app plan</H1>
       </Stack>
       <Callout tone="success" title="Stage 1 is store preapproval">
