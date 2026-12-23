@@ -30,7 +30,7 @@ Updated: 2026-12-22 evening (America/Chicago) — Mutual-aid responders decided 
 - FirstDue 1.1 answers, Amazon S3, Superadmin for Fire Ultimate HQ, Admin access tools, and mutual-aid responders (IaR Dashboard) recorded 2026-12-22.
 
 ## Open decisions / Later
-- Phone plan: where audio dispatches go on the Dashboard; what the phone button on Now Responding does.
+- Phone plan: what Messages shows in version 1. (Menu, Incidents CAD/Audio tabs, and no phone button recorded 2026-12-23; see `sessions/2026-12-23-phone-menu-incidents.md`.)
 - Operator creates the S3 bucket when Stage 1 starts. Written auth OK before Superadmin role code.
 - FirstDue 1.2 waves/lanes and 1.3 screenshots.
 - Production migration `20261216180000_add_maintenance_assigned_user_id`: needs written OK.
