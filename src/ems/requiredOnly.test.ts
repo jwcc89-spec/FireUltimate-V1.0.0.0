@@ -28,6 +28,12 @@ describe("requiredOnlyFields", () => {
     assert.equal(requiredOnlyFields([{ key: OPTIONAL }], { flag: "yes" }, whenFlag).length, 1);
   });
 
+  it("hides Not Applicable fields, required or filled, until they apply", () => {
+    const notApplicable = () => false;
+    assert.equal(requiredOnlyFields([{ key: REQUIRED }, { key: OPTIONAL }], { [OPTIONAL]: "12345" }, undefined, notApplicable).length, 0);
+    assert.equal(requiredOnlyFields([{ key: REQUIRED }], {}, undefined, () => true).length, 1);
+  });
+
   it("hides a state-required field whose own rule says it is not required", () => {
     const field = { key: REQUIRED, notRequiredWhen: () => true };
     assert.equal(requiredOnlyFields([field], {}).length, 0);

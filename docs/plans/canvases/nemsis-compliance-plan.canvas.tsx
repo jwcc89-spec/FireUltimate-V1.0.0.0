@@ -824,7 +824,7 @@ const stages: StageDef[] = [
         why: "Most calls have no delays; one click should cover them.",
         fix: "Add a 'No delays' check box at the top of the Delays section. Checked: every active (shown) delay field gets None/No Delay, and fields hidden by Edit Fields or by 'applies' rules (Transport Delays when not transported) are left alone. Unchecking clears only the values the box set. Choosing a real delay in any field unchecks the box.",
         who: "Agent; operator click-check",
-        done: "Built 2026-12-23 (awaiting operator click-check): 'No delays' box at the top of Delays (src/ems/noDelays.ts). Its tick is worked out from the five fields, so nothing extra is stored. It fills only shown, applicable delay fields; unchecking clears only None/No Delay values; a real delay unticks it. Goal: one click fills No Delay in every visible delay field; Transport Delays stays empty on a non-transport chart; the export validates.",
+        done: "Built 2026-12-23; operator staging click-check passed 2026-12-23. 'No delays' box at the top of Delays (src/ems/noDelays.ts). Its tick is worked out from the five fields, so nothing extra is stored. It fills only shown, applicable delay fields; unchecking clears only None/No Delay values; a real delay unticks it. Goal: one click fills No Delay in every visible delay field; Transport Delays stays empty on a non-transport chart; the export validates.",
       },
       {
         n: "15.2",
@@ -834,7 +834,7 @@ const stages: StageDef[] = [
         why: "Crews should see only what they must fill first.",
         fix: "Add a Required Fields switch to the EMS chart header, on when the chart opens. On: fields that are not required (by NEMSIS, Illinois, or Edit Fields rules, including required-when) are hidden. Off: those fields show again, but fields an admin hid in Edit Fields stay hidden. Required-when fields appear as soon as their condition becomes true.",
         who: "Agent; operator click-check",
-        done: "Built 2026-12-23 (awaiting operator click-check): Required Fields pill in the chart header, on each time a chart opens, hidden while Edit Fields is open (src/ems/requiredOnly.ts). On: shows Illinois/NEMSIS-required fields, department-required fields (required-when evaluated live), and any field that already has a value, so typed answers never vanish. Vitals, medications, procedures and card groups are not filtered. A section with nothing required says so. Goal: a new chart opens with only required fields; turning the switch off shows the rest except admin-hidden fields.",
+        done: "Built 2026-12-23; operator click-check passed 2026-12-23 after one fix: with the switch on, Not Applicable fields are hidden too and appear when a choice makes them apply. Required Fields pill in the chart header, on each time a chart opens, hidden while Edit Fields is open (src/ems/requiredOnly.ts). On: shows Illinois/NEMSIS-required fields, department-required fields (required-when evaluated live), and any field that already has a value, so typed answers never vanish. Vitals, medications, procedures and card groups are not filtered. A section with nothing required says so. Goal: a new chart opens with only required fields; turning the switch off shows the rest except admin-hidden fields.",
       },
       {
         n: "15.3",
@@ -1014,7 +1014,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 23, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 No delays and 15.2 Required Fields built; Next: operator staging click-check of 15.1 and 15.2. Then 15.3 needs the Region VII dose list. Rest of Stage 15 and Stage 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 23, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 No delays and 15.2 Required Fields passed staging click-check (N/A fields now hidden by the switch). Next: 15.3 default doses (needs the Region VII dose list) and 15.4 CMS level research. Rest of Stage 15 and Stage 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
