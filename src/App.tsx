@@ -747,6 +747,7 @@ const MANAGE_GROUPS_PATH = "/admin-functions/manage-groups";
 const NOTIFICATION_RULES_PATH = "/admin-functions/notifications";
 const PERSONNEL_MANAGEMENT_PATH = "/admin-functions/personnel-management";
 const PERSONNEL_ACCESS_PATH = `${PERSONNEL_MANAGEMENT_PATH}/access-restrictions`;
+const PERSONNEL_GROUPS_PATH = `${PERSONNEL_MANAGEMENT_PATH}/groups`;
 const DISPLAY_CARD_STORAGE_KEY = "fire-ultimate-display-cards";
 const WORKFLOW_STATE_STORAGE_KEY = "fire-ultimate-workflow-states";
 const INCIDENT_DISPLAY_STORAGE_KEY = "fire-ultimate-incident-display";
@@ -3527,12 +3528,20 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const visibleMenus = useMemo(() => {
     let menus = getVisibleMenus(session.role, permissionGrants);
     if (clinicalQmOnly) return menus.filter((menu) => menu.id === "reporting");
+    if (isAdminOrHigher(session.role)) {
+      // Admins reach Groups from Personnel Management; the Admin Functions entry is for group leaders only.
+      menus = menus.map((menu) =>
+        menu.id === "adminFunctions"
+          ? { ...menu, submenus: menu.submenus.filter((submenu) => submenu.path !== MANAGE_GROUPS_PATH) }
+          : menu,
+      );
+    }
     if (permissionGrants && permissionGrants["incidents.view"] === false) {
       menus = menus.filter((menu) => menu.id !== "incidentsMapping");
     }
     if (leadsAnyGroup && !isAdminOrHigher(session.role)) {
-      // Group leaders who are not admins get Admin Functions with only Manage Groups.
-      // The menu header points at Manage Groups because /admin-functions itself is admin-only.
+      // Group leaders who are not admins get Admin Functions with only Groups.
+      // The menu header points at Groups because /admin-functions itself is admin-only.
       const adminMenu = getMainMenuById("adminFunctions");
       const groupsSubmenu = adminMenu?.submenus.find((submenu) => submenu.path === MANAGE_GROUPS_PATH);
       const shownAdminMenu = menus.find((menu) => menu.id === "adminFunctions");
@@ -6822,6 +6831,8 @@ interface DepartmentDetailsPageProps {
   adminModuleId?: DepartmentDetailsAdminModuleId;
   /** Personnel Management only: show Access/Restrictions instead of the Users / User Type editors. */
   showAccessPanel?: boolean;
+  /** Personnel Management only: show Groups instead of the Users / User Type editors. */
+  showGroupsPanel?: boolean;
   nerisExportSettings?: NerisExportSettings;
   onSaveNerisExportSettings?: (nextSettings: NerisExportSettings) => void;
 }
@@ -6859,12 +6870,17 @@ function DepartmentDetailsPage({
   mode = "departmentDetails",
   adminModuleId = "department-profile",
   showAccessPanel = false,
+  showGroupsPanel = false,
   nerisExportSettings,
   onSaveNerisExportSettings,
 }: DepartmentDetailsPageProps) {
   const navigate = useNavigate();
   const initialDepartmentDraft = normalizeDepartmentDraft(readDepartmentDetailsDraft());
   const sessionUserName = readSession().username.trim().toLocaleLowerCase();
+  // User Type is not used yet; only Super Admin sees it, in red.
+  const showUserType = isSuperadmin(readSession().role);
+  const personnelGrants = useMyPermissions();
+  const canOpenGroups = personnelGrants ? personnelGrants["page.manageGroups.view"] !== false : false;
   const uiPreferenceUserKey = sessionUserName || USER_UI_PREFERENCES_FALLBACK_KEY;
   const initialUiPreferencesByUser =
     initialDepartmentDraft.uiPreferencesByUser &&
@@ -7579,7 +7595,7 @@ function DepartmentDetailsPage({
   const resourceCards = DEPARTMENT_COLLECTION_DEFINITIONS.filter(
     (definition) => definition.key === "mutualAidDepartments",
   );
-  const personnelManagementCardOrder: DepartmentCollectionKey[] = ["personnel", "userType"];
+  const personnelManagementCardOrder: DepartmentCollectionKey[] = showUserType ? ["personnel", "userType"] : ["personnel"];
   const personnelManagementCards = personnelManagementCardOrder
     .map((key) =>
       DEPARTMENT_COLLECTION_DEFINITIONS.find((definition) => definition.key === key),
@@ -7605,12 +7621,14 @@ function DepartmentDetailsPage({
     return {
       name: userTableColumnWidths.name ?? fitUserTableColumnWidth(userRecords.map((user) => user.name), "Name", 44),
       username: userTableColumnWidths.username ?? fitUserTableColumnWidth(userRecords.map((user) => user.username), "Username", 44),
-      userType: userTableColumnWidths.userType ?? fitUserTableColumnWidth(userRecords.map((user) => user.userType), "User Type", 44),
+      userType: showUserType
+        ? (userTableColumnWidths.userType ?? fitUserTableColumnWidth(userRecords.map((user) => user.userType), "User Type", 44))
+        : 0,
       email: fitUserTableColumnWidth(emails, "Email"),
       phone: fitUserTableColumnWidth(phones, "Mobile Phone"),
       actions: 214,
     };
-  }, [personnelDetailsByUserId, userRecords, userTableColumnWidths]);
+  }, [personnelDetailsByUserId, showUserType, userRecords, userTableColumnWidths]);
   const userTableTotalWidth = Object.values(userTableDisplayWidths).reduce((sum, width) => sum + width, 0);
   const sortedFilteredUserRows = useMemo(() => {
     const rows = [...filteredUserRows];
@@ -8119,11 +8137,13 @@ function DepartmentDetailsPage({
 
   // Schedule Settings and Personnel Management show their editors inline next to a side bar.
   const showPersonnelAccess = showPersonnelManagementSection && showAccessPanel;
+  const showPersonnelGroups = showPersonnelManagementSection && showGroupsPanel && !showAccessPanel;
+  const showPersonnelSidePanel = showPersonnelAccess || showPersonnelGroups;
   const inlineEditorCards = showSchedulerSettingsSection
     ? schedulerEnabled
       ? schedulerSettingsCards
       : []
-    : showPersonnelManagementSection && !showPersonnelAccess
+    : showPersonnelManagementSection && !showPersonnelSidePanel
       ? personnelManagementCards
       : [];
   const firstInlineEditorKey = inlineEditorCards[0]?.key ?? null;
@@ -9859,16 +9879,23 @@ function DepartmentDetailsPage({
           <aside className="panel neris-sidebar reporting-admin-sidebar">
             <div className="neris-sidebar-header">
               <h2>Personnel Management</h2>
-              <p>Users: {userRecords.length} · User Types: {userTypeValues.length}</p>
+              <p>
+                Users: {userRecords.length}
+                {showUserType ? <span className="superadmin-only-text" title="Visible to Super Admin only"> · User Types: {userTypeValues.length}</span> : null}
+              </p>
             </div>
             <nav className="neris-section-nav" aria-label="Personnel management navigation">
               {personnelManagementCards.map((definition) => (
                 <button
                   key={definition.key}
                   type="button"
-                  className={!showPersonnelAccess && definition.key === activeCollectionEditor ? "active" : ""}
+                  className={[
+                    !showPersonnelSidePanel && definition.key === activeCollectionEditor ? "active" : "",
+                    definition.key === "userType" ? "superadmin-only-text" : "",
+                  ].join(" ").trim()}
+                  title={definition.key === "userType" ? "Visible to Super Admin only" : undefined}
                   onClick={() => {
-                    if (showPersonnelAccess) navigate(PERSONNEL_MANAGEMENT_PATH);
+                    if (showPersonnelSidePanel) navigate(PERSONNEL_MANAGEMENT_PATH);
                     openCollectionEditor(definition.key);
                   }}
                 >
@@ -9885,6 +9912,18 @@ function DepartmentDetailsPage({
               >
                 Access/Restrictions
               </button>
+              {canOpenGroups ? (
+                <button
+                  type="button"
+                  className={showPersonnelGroups ? "active" : ""}
+                  onClick={() => {
+                    closeCollectionEditor();
+                    navigate(PERSONNEL_GROUPS_PATH);
+                  }}
+                >
+                  Groups
+                </button>
+              ) : null}
             </nav>
           </aside>
           <article className="panel neris-form-panel reporting-admin-content">
@@ -9895,6 +9934,8 @@ function DepartmentDetailsPage({
                 </div>
                 <RolePermissionsPanel />
               </>
+            ) : showPersonnelGroups ? (
+              <GroupsPage role={readSession().role} embedded />
             ) : (
               <div ref={setSchedulerEditorHost} />
             )}
@@ -10070,8 +10111,9 @@ function DepartmentDetailsPage({
                               placeholder="${Last}12345!"
                             />
                           </label>
+                          {showUserType ? (
                           <label>
-                            Default User Type
+                            <span className="superadmin-only-text" title="Visible to Super Admin only">Default User Type</span>
                             <select
                               value={multiAddDefaultUserType}
                               onChange={(event) => setMultiAddDefaultUserType(event.target.value)}
@@ -10083,6 +10125,7 @@ function DepartmentDetailsPage({
                               ))}
                             </select>
                           </label>
+                          ) : null}
                           <p className="field-hint">
                             Tokens: {"${first}"}, {"${last}"}, {"${first:1}"}, {"${last:3}"},{" "}
                             {"${First}"}, {"${Last}"}. Quick shortcuts: <code>LLLF</code> and{" "}
@@ -10094,7 +10137,7 @@ function DepartmentDetailsPage({
                                 <tr>
                                   <th>First Name</th>
                                   <th>Last Name</th>
-                                  <th>User Type</th>
+                                  {showUserType ? <th className="superadmin-only-text" title="Visible to Super Admin only">User Type</th> : null}
                                   <th>Actions</th>
                                 </tr>
                               </thead>
@@ -10119,6 +10162,7 @@ function DepartmentDetailsPage({
                                         }
                                       />
                                     </td>
+                                    {showUserType ? (
                                     <td>
                                       <select
                                         value={row.userType}
@@ -10134,6 +10178,7 @@ function DepartmentDetailsPage({
                                         ))}
                                       </select>
                                     </td>
+                                    ) : null}
                                     <td>
                                       <button
                                         type="button"
@@ -10169,7 +10214,7 @@ function DepartmentDetailsPage({
                                   <th>Full Name</th>
                                   <th>Generated Username</th>
                                   <th>Generated Password</th>
-                                  <th>User Type</th>
+                                  {showUserType ? <th className="superadmin-only-text" title="Visible to Super Admin only">User Type</th> : null}
                                   <th>Status</th>
                                 </tr>
                               </thead>
@@ -10179,7 +10224,7 @@ function DepartmentDetailsPage({
                                     <td>{row.fullName || "—"}</td>
                                     <td>{row.username || "—"}</td>
                                     <td>{row.password || "—"}</td>
-                                    <td>{row.userType || "—"}</td>
+                                    {showUserType ? <td>{row.userType || "—"}</td> : null}
                                     <td>{row.error || "Ready"}</td>
                                   </tr>
                                 ))}
@@ -10259,7 +10304,7 @@ function DepartmentDetailsPage({
                         className="fu-search-input"
                         value={userSearchQuery}
                         onChange={(event) => setUserSearchQuery(event.target.value)}
-                        placeholder="Search users by name, username, or user type..."
+                        placeholder={showUserType ? "Search users by name, username, or user type..." : "Search users by name or username..."}
                         aria-label="Search users"
                       />
                     </div>
@@ -10268,7 +10313,7 @@ function DepartmentDetailsPage({
                         <colgroup>
                           <col style={{ width: `${userTableDisplayWidths.name}px` }} />
                           <col style={{ width: `${userTableDisplayWidths.username}px` }} />
-                          <col style={{ width: `${userTableDisplayWidths.userType}px` }} />
+                          {showUserType ? <col style={{ width: `${userTableDisplayWidths.userType}px` }} /> : null}
                           <col style={{ width: `${userTableDisplayWidths.email}px` }} />
                           <col style={{ width: `${userTableDisplayWidths.phone}px` }} />
                           <col style={{ width: `${userTableDisplayWidths.actions}px` }} />
@@ -10343,6 +10388,7 @@ function DepartmentDetailsPage({
                                 </span>
                               </div>
                             </th>
+                            {showUserType ? (
                             <th>
                               <div className="user-table-header-control">
                                 <button
@@ -10351,7 +10397,7 @@ function DepartmentDetailsPage({
                                   onClick={() => handleUserSort("userType")}
                                   aria-label="Sort by user type"
                                 >
-                                  <span>User Type</span>
+                                  <span className="superadmin-only-text" title="Visible to Super Admin only">User Type</span>
                                   {userSortColumn === "userType" ? (
                                     <span
                                       className={`table-sort-glyph table-sort-glyph-${userSortDirection}`}
@@ -10377,6 +10423,7 @@ function DepartmentDetailsPage({
                                 </span>
                               </div>
                             </th>
+                            ) : null}
                             <th>Email</th>
                             <th>Mobile Phone</th>
                             <th>Actions</th>
@@ -10385,7 +10432,7 @@ function DepartmentDetailsPage({
                         <tbody>
                           {sortedFilteredUserRows.length === 0 ? (
                             <tr>
-                              <td colSpan={6} className="department-apparatus-empty">
+                              <td colSpan={showUserType ? 6 : 5} className="department-apparatus-empty">
                                 {userRecords.length === 0
                                   ? "No users. Click Add to create one."
                                   : "No users match the search."}
@@ -10412,9 +10459,11 @@ function DepartmentDetailsPage({
                                 <td>
                                   <span className="department-apparatus-field">{user.username || "—"}</span>
                                 </td>
+                                {showUserType ? (
                                 <td>
                                   <span className="department-apparatus-field">{user.userType || "—"}</span>
                                 </td>
+                                ) : null}
                                 <td>
                                   <span className="department-apparatus-field">
                                     {(user.id && personnelDetailsByUserId[user.id]?.email) || "—"}
@@ -12712,8 +12761,9 @@ function DepartmentDetailsPage({
                     Password policy: 8+ chars, uppercase, lowercase, number, and special character.
                   </small>
                 </label>
+                {showUserType ? (
                 <label>
-                  User Type
+                  <span className="superadmin-only-text" title="Visible to Super Admin only">User Type</span>
                   <select
                     value={userDraft.userType}
                     onChange={(event) =>
@@ -12728,6 +12778,7 @@ function DepartmentDetailsPage({
                     ))}
                   </select>
                 </label>
+                ) : null}
                 <PersonnelDetailsFields
                   part="details"
                   draft={userDetailsDraft}
@@ -14404,10 +14455,17 @@ function RouteResolver({
     );
   } else if (path === "/admin-functions/scheduler-settings") {
     content = <DepartmentDetailsPage mode="schedulerSettings" />;
-  } else if (path === PERSONNEL_MANAGEMENT_PATH || path === PERSONNEL_ACCESS_PATH) {
-    content = <DepartmentDetailsPage mode="personnelManagement" showAccessPanel={path === PERSONNEL_ACCESS_PATH} />;
+  } else if (path === PERSONNEL_MANAGEMENT_PATH || path === PERSONNEL_ACCESS_PATH || path === PERSONNEL_GROUPS_PATH) {
+    content = (
+      <DepartmentDetailsPage
+        mode="personnelManagement"
+        showAccessPanel={path === PERSONNEL_ACCESS_PATH}
+        showGroupsPanel={path === PERSONNEL_GROUPS_PATH}
+      />
+    );
   } else if (path === MANAGE_GROUPS_PATH) {
-    content = <GroupsPage role={role} />;
+    // Admins manage groups in Personnel Management > Groups; group leaders keep this page.
+    content = isAdminOrHigher(role) ? <Navigate to={PERSONNEL_GROUPS_PATH} replace /> : <GroupsPage role={role} />;
   } else if (path === NOTIFICATION_RULES_PATH) {
     content = <NotificationRulesPage />;
   } else if (path === VIEW_MESSAGES_PATH) {

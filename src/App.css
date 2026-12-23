@@ -468,6 +468,13 @@ body.resizing-shell-sidebar {
   background-color: rgba(37, 99, 235, 0.38);
 }
 
+/* Shown only to Super Admin, in red, so it is clear other roles do not see it. */
+.superadmin-only-text,
+.neris-section-nav button.superadmin-only-text,
+.neris-section-nav button.superadmin-only-text.active {
+  color: #dc2626;
+}
+
 .submenu-link-beta {
   display: block;
   padding: 0.4rem 0.6rem;

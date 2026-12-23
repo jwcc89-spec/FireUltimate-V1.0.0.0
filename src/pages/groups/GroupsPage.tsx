@@ -50,7 +50,8 @@ function sectionedPermissions(rows: GroupPermissionsCatalogRow[]): Array<[string
   ]);
 }
 
-export function GroupsPage({ role }: { role: UserRole }) {
+/** Groups. Admins open it in Personnel Management (embedded); group leaders on its own page. */
+export function GroupsPage({ role, embedded = false }: { role: UserRole; embedded?: boolean }) {
   const admin = isAdminOrHigher(role);
   const dialog = useDialogSave();
   const [loading, setLoading] = useState(true);
@@ -214,7 +215,7 @@ export function GroupsPage({ role }: { role: UserRole }) {
     <section className="page-section">
       <header className="page-header">
         <div>
-          <h1>Manage Groups</h1>
+          {embedded ? <h2>Groups</h2> : <h1>Groups</h1>}
           <p>
             {mode === "mine"
               ? "My groups only. Group leaders can add or remove members for allowed groups."

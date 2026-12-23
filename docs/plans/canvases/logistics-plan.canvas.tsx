@@ -116,12 +116,12 @@ const stages: StageDef[] = [
         done: "Built and click-checked December 23, 2026 (no schema). The editor sets the name, in use, sections (with Start as N/A), items, and each header reading as Required, Optional, or Hidden (Aerial Hours added). The server enforces the template's own required readings and blanks hidden ones. Item types stay OK | X | O | N/A for now; level, pick-from-list, and Kit items move to 3.3 and 3.4. Done when an Ambulance template can save without pump hours and Default Engine Inspection still requires officer, station, mileage, engine hours, and pump hours.",
         files: "src/pages/maintenance/ApparatusTemplateEditor.tsx (new), InspectionsPage.tsx (readings follow the template; report shows Template and Aerial Hours), server/modules/inspections.mjs (applyHeaderReadings).",
         checks: `${VERIFY}. See the combined staging click-check in the December 23 session note.` },
-      { n: "3.3", title: "Per-apparatus inspection copy, Daily Rig Checks, and New Inspection flow", status: "Updated",
+      { n: "3.3", title: "Per-apparatus inspection copy, Daily Rig Checks, and New Inspection flow", status: "Next",
         problem: "Every apparatus uses the same inspection. Results only allow OK | X | O | NA. Daily Rig Checks is a separate E-Checks page with no screen yet.",
         why: "Each apparatus gets its own copy of a template, which the admin can then edit. Daily Rig Checks stay separate from Apparatus Inspections. New Inspection must ask for the apparatus first.",
         fix: "Start an apparatus inspection from a template, then edit that copy. New Inspection asks for the apparatus and loads its inspection. Build Daily Rig Checks as its own E-Checks page. Expand the results format to hold level and select values. A Fail or X still creates a maintenance record. When an item is linked to an apparatus and the admin configured it, the completed check also appears on that apparatus.",
         who: "Agent; operator click-check.",
-        done: "Part built December 23, 2026 (no schema), on staging, waiting for click-check: the template editor has an Apparatus list; each apparatus has one template and one template can cover several. New Inspection loads the template linked to the picked apparatus (no picker for the crew); an apparatus with none uses Default Engine Inspection; a draft keeps its template while its unit is unchanged. Links are ChecklistAssignment rows (targetKind apparatus) that E-Checks Checklists ignores. Still to do: Daily Rig Checks page and level / select answers. Done when picking an apparatus loads that apparatus's inspection, Daily Rig Checks opens from E-Checks, level and select answers save, and a Fail or X still creates maintenance.",
+        done: "Part built and click-checked December 23, 2026 (no schema): the template editor has an Apparatus list; each apparatus has one template and one template can cover several. New Inspection loads the template linked to the picked apparatus (no picker for the crew); an apparatus with none uses Default Engine Inspection; a draft keeps its template while its unit is unchanged. Links are ChecklistAssignment rows (targetKind apparatus) that E-Checks Checklists ignores. Next: Daily Rig Checks page and level / select answers. Done when picking an apparatus loads that apparatus's inspection, Daily Rig Checks opens from E-Checks, level and select answers save, and a Fail or X still creates maintenance.",
         files: "server/modules/inspectionTemplates.mjs (links, templateForUnit), server/modules/inspections.mjs (template from the unit), server/modules/checklists.mjs (skip inspection links), ApparatusTemplateEditor.tsx (Apparatus list), InspectionsPage.tsx (no picker, no Template row or column; Apparatus column on Templates)." },
       { n: "3.4", title: "Asset content checks",
         problem: "An inspection can point at Equipment List items, but it cannot check a kit's contents (quantity and expiration).",
@@ -138,12 +138,12 @@ const stages: StageDef[] = [
         files: "src/pages/assets/bulkTest.ts (+ test), src/pages/maintenance/BulkTestDialog.tsx (new), src/pages/maintenance/EquipmentListPage.tsx (select column and Enter Test Results). Uses the existing POST /api/maintenance/records.",
         checks: `${VERIFY}. Staging: bulk-test 3 hose items on cifpdil, then open each item's history.`,
         gate: "No schema if results fit MaintenanceRecord.detailsJson; otherwise approve first." },
-      { n: "3.6", title: "Equipment, Hose and SCBA permissions; Hose and SCBA off the Equipment page (auth approval)", status: "New",
+      { n: "3.6", title: "Equipment, Hose and SCBA permissions; Hose and SCBA off the Equipment page (auth approval)", status: "Done",
         problem: "Maintenance managers (maintenance.manage) controlled every Equipment List item and record. Hose and SCBA also showed on Assets > Equipment.",
         why: "The maintenance committee should not run equipment by default. Only the SCBA committee runs SCBA items, and only the Hose committee runs hose.",
         fix: "New permissions equipment.manage, hose.manage and scba.manage (default admin; give them to groups in Access Settings). Seeing items uses the existing Open Assets > Equipment / Hose / SCBA keys. The server checks the item's group (type with SCBA = SCBA, else with Hose = Hose, else Equipment) on every equipment add, edit and delete, and on equipment maintenance records: seeing a record needs the group's view key; closing, reopening, deleting or editing someone else's record needs its manage key. maintenance.manage now covers apparatus records, types, vendors, parts, PM, compartment inventory and inspection templates. Assets > Equipment no longer lists Hose or SCBA.",
         who: "Operator approved the permissions December 23, 2026; agent built; operator click-checks.",
-        done: "Built December 23, 2026 (no schema), on staging, waiting for click-check. Done when a Hose committee member can manage hose items and records only, SCBA can be hidden from a group, and a maintenance manager cannot close an equipment record without the equipment right.",
+        done: "Built and click-checked December 23, 2026 (no schema). Known gap: Hose or SCBA committee members without Manage maintenance still see Add Vendor / Add Part inside a record, and the server refuses that save. Done when a Hose committee member can manage hose items and records only, SCBA can be hidden from a group, and a maintenance manager cannot close an equipment record without the equipment right.",
         files: "server/auth/equipmentAccess.mjs (new), server/auth/accessCatalog.mjs, server/auth/permissions.mjs, server/modules/maintenance.mjs (equipment routes, record rights), src/access/accessDescriptions.ts, src/appData.ts (edit keys), src/pages/assets/assetLinks.ts, EquipmentListPage.tsx, MaintenancePage.tsx, maintenance.test.mjs and access.test.mjs.",
         gate: "Approved December 23, 2026 (auth change, no schema)." },
     ],
@@ -202,6 +202,7 @@ const stages: StageDef[] = [
 ];
 
 const decided = [
+  ["2026-12-23", "Groups and User Type", "After 3.3 links and 3.6 passed: Groups moved from Admin Functions into Personnel Management as its own side menu entry \"Groups\" under Access/Restrictions (group leaders who are not admins keep their own Groups page). User Type is unused for now, so only Super Admin sees it, shown in red.", "—"],
   ["Before 2026-12-16", "Menu", "Superseded 2026-12-22. Old plan: one Logistics group; Apparatus > Inspections stayed put.", "1.1"],
   ["2026-12-22", "Menu", "Three top-level menus. Assets: Apparatus, Stations, Equipment, Kits, PPE, Hose, SCBA. E-Checks: Supplies, Journal, Checklists, Daily Rig Checks, Apparatus Inspections, Fuel Logs, Mileage Logs, Controlled Substances. Maintenance: Maintenance Logs, Equipment Maintenance. Drop the old Logistics group and the Apparatus group. Menu name is Assets.", "1.1"],
   ["2026-12-22", "Split", "Assets hold the item. E-Checks hold the check on that item. Maintenance holds repair history. Drug boxes stay Kits under Assets. Controlled Substances counts and events go under E-Checks. Daily Rig Checks is separate from Apparatus Inspections.", "1.1, 2, 3"],
@@ -450,11 +451,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 afternoon (Chicago) · 1.3, 3.1, 3.2, 3.5 passed · 3.3 apparatus links and 3.6 permissions on staging, waiting for click-check · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 evening (Chicago) · 1.3, 3.1, 3.2, 3.5, 3.6 and 3.3 apparatus links passed · Next: rest of 3.3 (Daily Rig Checks, level / select answers) · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
-      <Callout tone="success" title="3.3 apparatus links and 3.6 committee permissions on staging; waiting for click-check">
-        Stages 1.2, 1.3, 3.1, 3.2 and 3.5 passed. Templates now link to apparatus (no picker on the form), and Equipment, Hose and SCBA each have their own manage permission. No schema change.
+      <Callout tone="success" title="3.3 apparatus links and 3.6 committee permissions passed; next is the rest of 3.3">
+        Stages 1.2, 1.3, 3.1, 3.2, 3.5 and 3.6 passed, plus the 3.3 apparatus links. Groups now live in Personnel Management, and User Type shows only to Super Admin (in red). Next: Daily Rig Checks page and level / select answers (3.3). No schema change.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

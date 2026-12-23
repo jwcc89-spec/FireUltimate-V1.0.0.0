@@ -40,7 +40,7 @@ export function AccessGrantDrawer({
   onSaveRoleMinimum,
 }: {
   row: AccessCatalogRow;
-  /** null when this account cannot open Manage Groups. */
+  /** null when this account cannot open Groups. */
   groups: GroupRecord[] | null;
   people: GroupPerson[];
   /** null when this account is not a department superadmin. */
@@ -176,9 +176,9 @@ export function AccessGrantDrawer({
           <section className="ems-drawer-section">
             <h3>Group overrides</h3>
             {groups === null ? (
-              <p className="field-hint">You do not have access to Manage Groups.</p>
+              <p className="field-hint">You do not have access to Groups.</p>
             ) : groups.length === 0 ? (
-              <p className="field-hint">No groups yet. Create groups in Admin Functions &gt; Manage Groups.</p>
+              <p className="field-hint">No groups yet. Create groups in Personnel Management &gt; Groups.</p>
             ) : (
               <>
                 {!canGrantGroups ? (

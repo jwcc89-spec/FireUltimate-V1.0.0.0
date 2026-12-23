@@ -99,7 +99,7 @@ export function NotificationRuleDrawer({
               <section className="ems-drawer-section">
                 <h3>Group settings</h3>
                 {groups.length === 0 ? (
-                  <p className="field-hint">No groups yet. Create groups in Admin Functions &gt; Manage Groups.</p>
+                  <p className="field-hint">No groups yet. Create groups in Personnel Management &gt; Groups.</p>
                 ) : (
                   <div className="access-grant-list">
                     {groups.map((group) => (

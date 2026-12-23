@@ -717,7 +717,7 @@ export const MAIN_MENUS: MainMenu[] = [
         adminOnly: true,
       },
       {
-        label: "Manage Groups",
+        label: "Groups",
         path: "/admin-functions/manage-groups",
         accessKey: "page.manageGroups.view",
         editKey: "groups.manage",

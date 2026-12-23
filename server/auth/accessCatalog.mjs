@@ -98,7 +98,7 @@ export const ACCESS_CATALOG = [
   { key: "page.dispatchParsing.view", label: "Open Admin Functions > Dispatch Parsing Settings", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
   { key: "page.overtimeHiring.view", label: "Open Admin Functions > Overtime Hiring", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
   { key: "page.pointTracker.view", label: "Open Admin Functions > Point Tracker", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
-  { key: "page.manageGroups.view", label: "Open Admin Functions > Manage Groups", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
+  { key: "page.manageGroups.view", label: "Open Personnel Management > Groups", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
   { key: "page.notificationRules.view", label: "Open Admin Functions > Notifications", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
   { key: "page.expirationTracker.view", label: "Open Admin Functions > Expiration Tracker", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },
   { key: "page.adminReports.view", label: "Open Admin Functions > Reports", section: "Admin Functions", kind: "page-view", minimumRole: "admin" },

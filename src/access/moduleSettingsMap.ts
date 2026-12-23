@@ -120,7 +120,7 @@ export const MODULE_SETTINGS: ModuleSettings[] = [
     title: "Messaging",
     pages: ["/messaging"],
     links: [
-      { label: "Manage Groups", path: "/admin-functions/manage-groups", permission: "groups.manage" },
+      { label: "Groups", path: "/admin-functions/manage-groups", permission: "groups.manage" },
       { label: "Notifications", path: "/admin-functions/notifications", permission: "notifications.manage" },
     ],
   },
