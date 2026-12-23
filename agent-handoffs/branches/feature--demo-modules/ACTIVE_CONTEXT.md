@@ -14,7 +14,7 @@ Updated: 2026-12-23 (America/Chicago) — Phone 3.0 real CAD units built; Shared
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: `MESSAGING_MODE=log`.
 
 ## Active plan
-- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx` + live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx`. **Approval packets (cards under each step) for 1.1, 2.1, 4.2, 5.2, 6.1, 7.1, 8.1. Next: operator yes/no, starting with 5.2. Build nothing until approved.** Schema and auth need written OK.
+- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx` + live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx`. **Approval packets (cards under each step). Approved 2026-12-23: 2.1 auth (written OK; SuperAdmin list only from a dedicated HQ department via `PLATFORM_HQ_TENANT_SLUG`), 6.1 exposures, 8.1 job runner, and server EMS Lock check for 7.1. Next: build 2.1 (2.1a Admin access tools + hide superadmin; 2.1b HQ department + SuperAdmin page). Still waiting: 5.2, 4.2, 1.1, rest of 7.1.**
 - Phone plan 3.0 (real CAD units from `Incident.assignedUnits` on Apparatus Responding) built in `src/App.tsx`, on staging; waiting on operator click-check. Phone plan lane is still `features/worktree-3`.
 - FirstDue intake: 1.2 order and lanes, 1.3 screenshots still open.
 
