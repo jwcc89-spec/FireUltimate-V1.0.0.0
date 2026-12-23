@@ -525,7 +525,7 @@ const packets: Packet[] = [
     migration: [
       "Neon backup branch backup-YYYY-MM-DD-exposures, then one additive migration.",
       "Seed the four starting exposure types per department the first time the list is opened.",
-      "No old data to move; exposures are not tied to members anywhere today.",
+      "No old data to move; exposures are not tied to members anywhere today. EMS crew exposure (eOther.05 and eOther.06) is one row per crew member, picked by name; inspections also name inspectors as text. When those screens add exposures later, the name is matched to an account (same name-to-userId match as 5.2) and the exposure is saved with the userId.",
     ],
     releaseDay: [
       "NERIS exposures, NERIS casualties, and EMS work-related exposure fields keep working as they do.",
@@ -546,7 +546,7 @@ const packets: Packet[] = [
   {
     step: "7.1",
     title: "Approval packet — One field-rule format (no schema)",
-    summary: "Finding December 23, 2026: NERIS already has Edit Fields (payloadJson.nerisFieldLayout) with the same shape as EMS (hiddenFields, requiredFields, requiredWhen). Both allow only one condition per field. The proposal extends that shape instead of replacing it.",
+    summary: "Findings December 23, 2026: NERIS already has Edit Fields (payloadJson.nerisFieldLayout) with the same shape as EMS (hiddenFields, requiredFields, requiredWhen). Both allow only one condition per field, and triggers are limited to pick-list fields (EMS: same tab only; never fields inside procedure, medication, or crew rows). Department EMS rules are checked only in the browser: the server Lock check ignores them. On NERIS, a field NERIS requires only conditionally can be hidden, then still flagged as missing. The proposal extends the existing shape instead of replacing it.",
     tables: [
       { name: "Proposed rule (stored as fieldRules next to the existing lists)", headers: ["Part", "Format", "Example"], rows: [
         ["id, name, enabled", "text, text, true/false", "chest-pain-12-lead, 'Chest Pain needs 12-lead', true"],
@@ -563,7 +563,9 @@ const packets: Packet[] = [
     ],
     migration: [
       "No database change. Existing requiredWhen entries are read as one-condition rules; nothing is rewritten until an admin saves Edit Fields.",
-      "One shared rule checker (a small pure file) is used by the EMS form, the NERIS form, and the server-side save check, so all three agree.",
+      "One shared rule checker (a small pure file) is used by the EMS form, the NERIS form, and the server EMS Lock check, which today ignores department rules. Server Lock enforcement ships only after a dry run shows no current draft would be newly blocked.",
+      "Fix the NERIS gap in the same batch: a field NERIS can require by condition cannot be hidden, or it shows again when its condition fires.",
+      "The older NERIS always-required list (payloadJson.nerisRequiredFieldOverrides) is read as require rules; it is not deleted.",
       "hiddenFields, requiredFields, and requiredVitalsWhen keep working unchanged.",
     ],
     releaseDay: [
@@ -578,12 +580,13 @@ const packets: Packet[] = [
     questions: [
       ["Approve this rule format?", "Yes"],
       ["Conditions inside one rule are all-must-match (and), with any-of values per condition?", "Yes; two rules cover the 'or' case"],
+      ["Should the server also refuse Lock on an EMS chart that breaks department rules (not just the browser)?", "Yes, after the dry run"],
     ],
   },
   {
     step: "8.1",
     title: "Approval packet — Job runner",
-    summary: "No Render cron service (no extra cost). The job runner sits inside the web service, like today's text-outbox worker, which already runs every 15 seconds and scans PM due dates hourly. Postgres locks stop two copies running the same job.",
+    summary: "No Render cron service (no extra cost; the repo has no render.yaml, and staging and production are separate Render web services). The job runner sits inside the web service, like today's text-outbox worker, which runs every 15 seconds and scans PM due dates hourly. Today the PM scan has no lock, so two server copies could both send the same alert. The unique run slot in JobRun fixes that.",
     tables: [
       { name: "New table JobRun", headers: COL, rows: [
         ["id", "text (cuid)", ""],
