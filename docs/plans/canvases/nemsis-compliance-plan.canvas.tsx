@@ -790,13 +790,23 @@ const stages: StageDef[] = [
     steps: [
       {
         n: "14b.1",
-        status: "Next",
+        status: "Done",
         title: "Find what Physio cloud can send from a LifePak 15",
         problem: "Crews retype monitor information that the LifePak 15 already recorded. FireUltimate has no Physio cloud connection.",
         why: "Vitals, 12-leads and events are faster and more accurate if they come from the monitor.",
         fix: "Research only until the operator approves a vendor conversation. Collect: whether Physio cloud (or LIFENET) offers an API or file export for a department's LifePak 15 cases; which fields map to NEMSIS vitals, ECG and events; credentials; timing (during the call or after); BAA; and whether the department already has a Physio account. Secrets stay on the server. No call to Physio and no import of a real patient case until the operator approves.",
         who: "Agent research; operator contacts the Physio / LifePak account holder",
-        done: "A short written list of what Physio cloud provides, what would map onto the ePCR, and what would need to be built, with no live connection.",
+        done: "Done 2026-12-23: docs/ems/physio-lifenet-research.md (public sources only; no Stryker contact). Physio is now Stryker; the cloud is LIFENET. Other ePCRs (emsCharts, AngelTrack, CloudPCR, Mobile Medic, ImageTrend) pull LIFEPAK 15 vitals, 12-leads, events and the PDF case report through the LIFENET API, matched by monitor serial number and case time. The department needs a LIFENET account ID and registered monitors; Stryker has a standard BAA. Imports need snapshot rules (a vitals row per 12-lead, shock, NIBP or annotation) so the chart is not flooded. The note lists 6 questions for Stryker or the department's LIFENET account holder.",
+      },
+      {
+        n: "14b.2",
+        status: "New",
+        title: "Import from monitor (waits on Stryker answers)",
+        problem: "Nothing pulls LIFEPAK 15 cases into the chart.",
+        why: "Crews retype vitals and attach 12-leads by hand.",
+        fix: "After Stryker answers the questions in docs/ems/physio-lifenet-research.md and the operator approves: monitor list (serial numbers) and LIFENET account ID in EMS settings JSON; a server LIFENET client scoped to the tenant; an 'Import from monitor' button that turns a case into vitals and ECG rows with snapshot rules for the crew to review. Vendor credentials in the server environment only. Large attachments may need file storage (same decision as the QM Files tab). Made-up cases only until BAAs are signed.",
+        who: "Operator gets Stryker answers and approves; then agent builds",
+        done: "A crew picks a LIFEPAK case on the chart and gets a few full vitals rows and the 12-lead, which they can edit.",
       },
     ],
   },
@@ -804,31 +814,31 @@ const stages: StageDef[] = [
     id: "15",
     name: "Stage 15 — Chart speed-ups from the FirstDue meeting (2026-12-20)",
     summary:
-      "Ideas from the FirstDue demo (docs/meetings/2026-12-17-firstdue-demo-notes.md) that make the EMS chart faster and safer. 15.1 to 15.3 need no schema and can start after 13.9 and 14.1. Exposures on the chart are planned on the Health and wellness canvas (Shared foundations Stage 6). The AI narrative is on the AI assistant canvas.",
+      "Ideas from the FirstDue demo (docs/meetings/2026-12-17-firstdue-demo-notes.md) that make the EMS chart faster and safer. 15.1 and 15.2 built 2026-12-23 (operator approved the batch). 15.3 waits on the Region VII dose list. Exposures on the chart are planned on the Health and wellness canvas (Shared foundations Stage 6). The AI narrative is on the AI assistant canvas.",
     steps: [
       {
         n: "15.1",
-        status: "New",
+        status: "Done",
         title: "One 'No Delay' for the whole Delays section (P2-5)",
         problem: "Incident tab > Delays has five fields (Dispatch, Response, Scene, Transport, Turn-Around: eResponse.08 to .12). Crews pick None/No Delay in each one.",
         why: "Most calls have no delays; one click should cover them.",
         fix: "Add a 'No delays' check box at the top of the Delays section. Checked: every active (shown) delay field gets None/No Delay, and fields hidden by Edit Fields or by 'applies' rules (Transport Delays when not transported) are left alone. Unchecking clears only the values the box set. Choosing a real delay in any field unchecks the box.",
         who: "Agent; operator click-check",
-        done: "One click fills No Delay in every visible delay field; Transport Delays stays empty on a non-transport chart; the export validates.",
+        done: "Built 2026-12-23 (awaiting operator click-check): 'No delays' box at the top of Delays (src/ems/noDelays.ts). Its tick is worked out from the five fields, so nothing extra is stored. It fills only shown, applicable delay fields; unchecking clears only None/No Delay values; a real delay unticks it. Goal: one click fills No Delay in every visible delay field; Transport Delays stays empty on a non-transport chart; the export validates.",
       },
       {
         n: "15.2",
-        status: "New",
+        status: "Done",
         title: "Required Fields button on the EMS chart, on by default (P2-4)",
         problem: "The NERIS report has a 'show required fields only' switch (showRequiredOnly in src/pages/NerisReportFormPage.tsx). The EMS chart has none.",
         why: "Crews should see only what they must fill first.",
         fix: "Add a Required Fields switch to the EMS chart header, on when the chart opens. On: fields that are not required (by NEMSIS, Illinois, or Edit Fields rules, including required-when) are hidden. Off: those fields show again, but fields an admin hid in Edit Fields stay hidden. Required-when fields appear as soon as their condition becomes true.",
         who: "Agent; operator click-check",
-        done: "A new chart opens with only required fields; turning the switch off shows the rest except admin-hidden fields.",
+        done: "Built 2026-12-23 (awaiting operator click-check): Required Fields pill in the chart header, on each time a chart opens, hidden while Edit Fields is open (src/ems/requiredOnly.ts). On: shows Illinois/NEMSIS-required fields, department-required fields (required-when evaluated live), and any field that already has a value, so typed answers never vanish. Vitals, medications, procedures and card groups are not filtered. A section with nothing required says so. Goal: a new chart opens with only required fields; turning the switch off shows the rest except admin-hidden fields.",
       },
       {
         n: "15.3",
-        status: "New",
+        status: "Next",
         title: "Default medication doses with admin ranges and a confirm box (P2-2)",
         problem: "Adding a medication fills time, name, code, crew, and authorization, not the dose (addTreatments in src/pages/ems/EmsFlowchart.tsx). Medication list items are seeded from Region VII (server/modules/emsDefaults.mjs) with routes only.",
         why: "Example: albuterol defaults to 2.5 mg. A typed 25 instead of 2.5 should be caught.",
@@ -909,7 +919,7 @@ const timeline = [
   ["Stages 11 and 12", "Operator review fixes (2026-12-13) and the admin field editor", "Order set by the operator"],
   ["Stage 13", "QM and print view redesign (needs a migration)", "After the Lock button (11.8)"],
   ["Stage 14", "EMS|MC billing research (14.1 done 2026-12-23), then an export if they accept NEMSIS 3.5.1 (14.2)", "14.2 waits on EMS|MC answers; no live send until a BAA"],
-  ["Stage 14b", "Physio cloud / LifePak 15 research", "After the operator orders it; no live connection until a BAA"],
+  ["Stage 14b", "Physio cloud / LifePak 15 research (14b.1 done 2026-12-23), then Import from monitor (14b.2)", "14b.2 waits on Stryker answers; no live connection until a BAA"],
   ["Stages 15 and 16", "FirstDue meeting ideas: chart speed-ups and QM extras", "Proposed after 13.9 and 14.1; operator sets the order (FirstDue intake canvas)"],
 ];
 
@@ -945,8 +955,8 @@ const stillOpen = [
   ["Clinical after Documentation (2026-12-21)", "Built: finished Documentation statuses are Approved and Approved - Do Not Bill; Documentation and Clinical names locked; Clinical auto-creates and cannot start early. Operator reported staging click-check passed 2026-12-22."],
   ["ePCR name (2026-12-21)", "Built: user-facing chart labels say ePCR; internal routes and permission keys unchanged. Operator reported staging click-check passed 2026-12-22."],
   ["Resident ZIP (2026-12-21)", "Built: multi-ZIP list in agency settings fills ePayment.08 from patient home ZIP. Operator reported staging click-check passed 2026-12-22."],
-  ["Physio cloud (2026-12-21)", "Research how LifePak 15 data reaches the chart. No vendor call until the operator approves."],
-  ["EMS|MC contact (2026-12-16, updated 2026-12-23)", "14.1 research is in docs/ems/emsmc-billing-research.md. The operator (or a department already sending EMS|MC charts) asks the 8 questions there: NEMSIS 3.5.1 XML from a new vendor, SFTP vs NEMSIS web service, PDF/signature needs, DEM, billable-only, resends, Import Confirmation Report format, and whether Fire Ultimate needs its own BAA. 14.2 waits on the answers."],
+  ["Physio cloud (2026-12-21, updated 2026-12-23)", "14b.1 research is in docs/ems/physio-lifenet-research.md. Operator or the department's LIFENET account holder asks the 6 questions there (does Crescent-Iroquois have LIFENET; vendor API access, spec and cost; vendor BAA; PDF/12-lead/raw file; how long cases stay). 14b.2 waits on the answers."],
+  ["EMS|MC contact (2026-12-16, updated 2026-12-23)", "Questions sent by the operator through the emsmc.com Contact Us form on 2026-12-23 (no direct email found); reply likely after the holidays. 14.1 research is in docs/ems/emsmc-billing-research.md. The operator (or a department already sending EMS|MC charts) asks the 8 questions there: NEMSIS 3.5.1 XML from a new vendor, SFTP vs NEMSIS web service, PDF/signature needs, DEM, billable-only, resends, Import Confirmation Report format, and whether Fire Ultimate needs its own BAA. 14.2 waits on the answers."],
   ["QM Files tab (2026-12-14)", "Not built: EMS charts have no file attachments yet (ECG strips, face sheets). Decide whether to add chart attachments (likely a storage decision, possibly a migration) before building the Files tab."],
   ["Production migration", "The Stage 12/13 migration is applied on staging only. Apply on production (Neon backup first) before Batch C reaches production."],
   ["Region VII doses (before 15.3)", "Operator: confirm the default dose and allowed range list (or send the Region VII SMO dose table)."],
@@ -1004,7 +1014,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 23, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC research done (docs/ems/emsmc-billing-research.md); 14.2 billing hand-off waits on EMS|MC answers. Next: 14b.1 Physio cloud research (wait for go). Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 23, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 No delays and 15.2 Required Fields built; Next: operator staging click-check of 15.1 and 15.2. Then 15.3 needs the Region VII dose list. Rest of Stage 15 and Stage 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
