@@ -65,6 +65,9 @@ function createFakePrisma() {
       withIncludes(name, sortRows(tables[name].filter((row) => matches(row, where)), orderBy)[0] ?? null, include),
     count: async ({ where } = {}) => tables[name].filter((row) => matches(row, where)).length,
     create: async ({ data, include }) => {
+      if (name === "checklistTemplate" && tables[name].some((row) => row.tenantId === data.tenantId && row.name === data.name)) {
+        throw Object.assign(new Error("unique"), { code: "P2002" });
+      }
       const { costs, ...rest } = data;
       const row = insert(name, rest);
       for (const cost of costs?.create ?? []) insert("maintenanceCost", { ...cost, recordId: row.id });
@@ -274,6 +277,92 @@ test("inspection and parts routes map to the right permissions", () => {
   assert.equal(permissionForRequest("GET", "/api/inspections"), null);
   assert.equal(permissionForRequest("POST", "/api/inspections"), "maintenance.submit");
   assert.equal(permissionForRequest("DELETE", "/api/inspections/abc"), "maintenance.manage");
+  assert.equal(permissionForRequest("GET", "/api/inspections/templates"), null);
+  assert.equal(permissionForRequest("POST", "/api/inspections/templates"), "maintenance.manage");
+  assert.equal(permissionForRequest("PATCH", "/api/inspections/templates/abc"), "maintenance.manage");
+  assert.equal(permissionForRequest("DELETE", "/api/inspections/templates/abc"), "maintenance.manage");
+});
+
+test("the seeded template is renamed Default Engine Inspection and keeps its versions", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    prisma.tables.checklistTemplate.push({
+      id: "legacy",
+      tenantId: "tenantA",
+      name: "Engine / Truck Apparatus Inspection",
+      subjectKind: "apparatus",
+      isSystem: true,
+      enabled: true,
+      deletedAt: null,
+    });
+    prisma.tables.checklistTemplateVersion.push({ id: "v1", tenantId: "tenantA", templateId: "legacy", version: 1, itemsJson: DEFAULT_INSPECTION_SECTIONS });
+    const list = await call("GET", "/api/inspections/templates");
+    assert.equal(list.json.data.length, 1);
+    assert.equal(list.json.data[0].name, "Default Engine Inspection");
+    assert.equal(list.json.data[0].version, 1);
+    assert.equal(list.json.data[0].header.readings.pumpHours, "required");
+    assert.equal(prisma.tables.checklistTemplateVersion.length, 1);
+  } finally {
+    await close();
+  }
+});
+
+test("an Ambulance template can drop pump hours; old inspections keep their wording; templates stay in the department", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    const sections = [{ id: "s-cab", title: "Cab", items: [{ id: "i-seat", label: "Seat belts" }] }];
+    const header = { readings: { mileage: "required", engineHours: "optional", pumpHours: "hidden", generatorHours: "hidden", aerialHours: "hidden" } };
+    assert.equal((await call("POST", "/api/inspections/templates", { body: { name: "", sections } })).status, 400);
+    assert.match(
+      (await call("POST", "/api/inspections/templates", { body: { name: "X", sections: [{ ...sections[0], items: [{ id: "inv-1", label: "a" }] }] } })).json.message,
+      /id the server cannot use/,
+    );
+    const created = await call("POST", "/api/inspections/templates", { body: { name: "Ambulance Inspection", sections, header } });
+    assert.equal(created.status, 201);
+    const ambulance = created.json.data;
+    assert.equal(ambulance.header.readings.pumpHours, "hidden");
+    assert.equal((await call("POST", "/api/inspections/templates", { body: { name: "Ambulance Inspection", sections } })).status, 400);
+
+    const base = { subjectRef: "M1", completedOn: "2026-12-23", completedByName: "Alice Adams", results: { "i-seat": { result: "OK" } } };
+    const noMileage = await call("POST", "/api/inspections", {
+      body: { ...base, templateId: ambulance.templateId, details: { officer: "Lt", station: "Station 1", readings: {} } },
+    });
+    assert.match(noMileage.json.message, /required fields: Mileage\.$/);
+    const saved = await call("POST", "/api/inspections", {
+      body: { ...base, templateId: ambulance.templateId, details: { officer: "Lt", station: "Station 1", readings: { mileage: 100, pumpHours: 5 } } },
+    });
+    assert.equal(saved.status, 201);
+    assert.equal(saved.json.data.templateId, ambulance.templateId);
+    assert.equal(saved.json.data.details.readings.pumpHours, null);
+
+    const same = await call("PATCH", `/api/inspections/templates/${ambulance.templateId}`, { body: { name: "Ambulance Inspection", sections, header } });
+    assert.equal(same.json.data.version, 1);
+    const edited = await call("PATCH", `/api/inspections/templates/${ambulance.templateId}`, {
+      body: { name: "Ambulance Inspection", sections: [{ ...sections[0], items: [{ id: "i-seat", label: "Seat belts and harness" }] }], header },
+    });
+    assert.equal(edited.json.data.version, 2);
+    const report = await call("GET", `/api/inspections/${saved.json.data.id}`);
+    assert.equal(report.json.data.sections[0].items[0].label, "Seat belts");
+    assert.equal(report.json.data.templateName, "Ambulance Inspection");
+    assert.equal(report.json.data.header.readings.pumpHours, "hidden");
+
+    await call("PATCH", `/api/inspections/templates/${ambulance.templateId}`, { body: { name: "Ambulance Inspection", enabled: false, sections, header } });
+    const off = await call("POST", "/api/inspections", { body: { ...base, templateId: ambulance.templateId, draft: true } });
+    assert.match(off.json.message, /turned off/);
+
+    const defaults = (await call("GET", "/api/inspections/templates")).json.data;
+    const defaultTemplate = defaults.find((row) => row.isSystem);
+    assert.equal(defaultTemplate.name, "Default Engine Inspection");
+    assert.equal((await call("DELETE", `/api/inspections/templates/${defaultTemplate.templateId}`)).status, 400);
+
+    assert.equal((await call("GET", `/api/inspections/template?templateId=${ambulance.templateId}`, { tenant: "tenantB" })).status, 400);
+    assert.equal((await call("DELETE", `/api/inspections/templates/${ambulance.templateId}`, { tenant: "tenantB" })).status, 400);
+    assert.equal((await call("GET", "/api/inspections/templates", { tenant: "tenantB" })).json.data.length, 1);
+    assert.equal((await call("DELETE", `/api/inspections/templates/${ambulance.templateId}`)).status, 200);
+    assert.equal(prisma.tables.checklistTemplate.find((row) => row.id === ambulance.templateId).deletedAt instanceof Date, true);
+  } finally {
+    await close();
+  }
 });
 
 test("equipment on the inspected unit joins Special Equipment and keeps its own repair records", async () => {

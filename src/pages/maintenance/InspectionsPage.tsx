@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ClipboardCheck, Plus, Trash2 } from "lucide-react";
 import {
+  DEFAULT_INSPECTION_HEADER,
   INSPECTION_ISSUE_RESULTS,
+  INSPECTION_READING_KEYS,
   INSPECTION_RESULTS,
   createInspection,
   getInspection,
   getInspectionTemplate,
+  getInspectionTemplates,
   getInspections,
   getOpenDeficiencies,
   getUnitEquipment,
@@ -15,6 +18,7 @@ import {
   type InspectionDetails,
   type InspectionItem,
   type InspectionItemResult,
+  type InspectionReadingKey,
   type InspectionResult,
   type InspectionSection,
   type InspectionSummary,
@@ -47,13 +51,9 @@ import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { useMyPermissions } from "../../useMyPermissions";
 import { errorText, formatDateKey, formatMoney, formatReading, isOilChangeType, partLabel, readFileAsDataUrl, toOptions, todayKey } from "./maintenanceUtils";
 import { AccessGate } from "../../access/AccessGate";
+import { ApparatusTemplateEditor } from "./ApparatusTemplateEditor";
 
-const READING_KEYS: Array<[keyof InspectionDetails["readings"], string]> = [
-  ["mileage", "Mileage"],
-  ["engineHours", "Engine Hours"],
-  ["pumpHours", "Pump Hours"],
-  ["generatorHours", "Generator Hours"],
-];
+type ReadingNumbers = Partial<Record<InspectionReadingKey, number | null>>;
 
 const MAINTENANCE_PATH = "/maintenance/logs";
 const EQUIPMENT_MAINTENANCE_PATH = "/maintenance/equipment";
@@ -74,10 +74,17 @@ function withEquipment(sections: InspectionSection[], equipment: InspectionItem[
   );
 }
 
-type View = { kind: "list" } | { kind: "new" } | { kind: "edit"; id: string } | { kind: "report"; id: string };
+type View =
+  | { kind: "list" }
+  | { kind: "new" }
+  | { kind: "edit"; id: string }
+  | { kind: "report"; id: string }
+  | { kind: "templates" }
+  | { kind: "template"; template: InspectionTemplate | null; copyOf: InspectionTemplate | null };
 
 function readView(): View {
   const params = new URLSearchParams(window.location.search);
+  if (params.get("templates") === "1") return { kind: "templates" };
   const report = params.get("report");
   if (report) return { kind: "report", id: report };
   const edit = params.get("edit");
@@ -91,7 +98,7 @@ function emptyDetails(): InspectionDetails {
     officer: "",
     station: "",
     vehicleMake: "",
-    readings: { mileage: null, engineHours: null, pumpHours: null, generatorHours: null },
+    readings: { mileage: null, engineHours: null, pumpHours: null, generatorHours: null, aerialHours: null },
     lastServiceMileage: null,
     lastServiceEngineHours: null,
     comments: "",
@@ -215,7 +222,9 @@ export function InspectionsPage({ username }: { username: string }) {
   const lookups = useModuleLookups();
   const grants = useMyPermissions();
   const canSubmit = grants ? grants["maintenance.submit"] !== false : false;
+  const canManage = grants ? grants["maintenance.manage"] !== false : false;
   const [inspections, setInspections] = useState<InspectionSummary[]>([]);
+  const [templateNames, setTemplateNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -238,6 +247,9 @@ export function InspectionsPage({ username }: { username: string }) {
 
   useEffect(() => {
     void load();
+    getInspectionTemplates()
+      .then((rows) => setTemplateNames(new Map(rows.map((row) => [row.templateId, row.name]))))
+      .catch(() => undefined);
   }, [load]);
 
   const go = (next: View) => {
@@ -248,10 +260,33 @@ export function InspectionsPage({ username }: { username: string }) {
           ? `?edit=${encodeURIComponent(next.id)}`
           : next.kind === "report"
             ? `?report=${encodeURIComponent(next.id)}`
-            : "";
+            : next.kind === "templates" || next.kind === "template"
+              ? "?templates=1"
+              : "";
     window.history.replaceState(null, "", `${window.location.pathname}${params}`);
     setView(next);
   };
+
+  if (view.kind === "templates") {
+    return (
+      <InspectionTemplatesList
+        canManage={canManage}
+        onBack={() => go({ kind: "list" })}
+        onOpen={(template, copyOf) => go({ kind: "template", template, copyOf })}
+        onNames={setTemplateNames}
+      />
+    );
+  }
+  if (view.kind === "template") {
+    return (
+      <ApparatusTemplateEditor
+        key={view.template?.templateId ?? `copy-${view.copyOf?.templateId ?? "new"}`}
+        template={view.template}
+        copyOf={view.copyOf}
+        onClose={() => go({ kind: "templates" })}
+      />
+    );
+  }
 
   if (view.kind === "new" || view.kind === "edit") {
     return (
@@ -281,6 +316,13 @@ export function InspectionsPage({ username }: { username: string }) {
       render: (row) => <span className="call-number-text">{row.submissionNumber}</span>,
     },
     { id: "apparatus", label: "Apparatus", width: 120, value: (row) => unitLabel(row.subjectRef), render: (row) => <strong>{unitLabel(row.subjectRef)}</strong> },
+    {
+      id: "template",
+      label: "Template",
+      width: 180,
+      value: (row) => templateNames.get(row.templateId) ?? "",
+      render: (row) => templateNames.get(row.templateId) || "—",
+    },
     { id: "date", label: "Date", width: 100, value: (row) => row.completedOn, render: (row) => formatDateKey(row.completedOn) },
     { id: "by", label: "Firefighter / Driver", width: 160, value: (row) => row.completedByName, render: (row) => row.completedByName || "—" },
     {
@@ -334,13 +376,18 @@ export function InspectionsPage({ username }: { username: string }) {
             results file a work order for the unit when the inspection is submitted.
           </p>
         </div>
-        <AccessGate permission="maintenance.submit" label="New Inspection">
-        {canSubmit ? (
-          <button type="button" className="primary-button maintenance-icon-button" onClick={() => go({ kind: "new" })}>
-            <Plus size={15} aria-hidden="true" /> New Inspection
+        <div className="header-actions">
+          <button type="button" className="secondary-button compact-button" onClick={() => go({ kind: "templates" })}>
+            Templates
           </button>
-        ) : null}
-        </AccessGate>
+          <AccessGate permission="maintenance.submit" label="New Inspection">
+          {canSubmit ? (
+            <button type="button" className="primary-button maintenance-icon-button" onClick={() => go({ kind: "new" })}>
+              <Plus size={15} aria-hidden="true" /> New Inspection
+            </button>
+          ) : null}
+          </AccessGate>
+        </div>
       </header>
       {error ? <p className="field-error">{error}</p> : null}
       {loading ? <p className="field-hint">Loading...</p> : null}
@@ -807,6 +854,7 @@ function InspectionForm({
 }) {
   const lookups = useModuleLookups();
   const [template, setTemplate] = useState<InspectionTemplate | null>(null);
+  const [templates, setTemplates] = useState<InspectionTemplate[]>([]);
   const [types, setTypes] = useState<MaintenanceType[]>([]);
   const [schedules, setSchedules] = useState<PmSchedule[]>([]);
   const [readingsByUnit, setReadingsByUnit] = useState<Map<string, MaintenanceReadings & { generatorHours?: number | null }>>(new Map());
@@ -857,15 +905,20 @@ function InspectionForm({
   useEffect(() => {
     let active = true;
     Promise.all([
-      getInspectionTemplate(),
+      getInspectionTemplates(),
       getMaintenanceTypes(),
       getPmSchedules(),
       getApparatusStatus(),
       getMaintenanceRecords("apparatus"),
       draftId ? getInspection(draftId) : Promise.resolve(null),
     ])
-      .then(([nextTemplate, nextTypes, nextSchedules, statuses, nextRecords, draft]) => {
+      .then(async ([nextTemplates, nextTypes, nextSchedules, statuses, nextRecords, draft]) => {
+        const wanted = draft?.templateId || "";
+        const nextTemplate =
+          nextTemplates.find((entry) => (wanted ? entry.templateId === wanted : entry.isSystem)) ??
+          (await getInspectionTemplate(wanted || undefined));
         if (!active) return;
+        setTemplates(nextTemplates);
         setTemplate(nextTemplate);
         setTypes(nextTypes);
         setSchedules(nextSchedules);
@@ -929,7 +982,17 @@ function InspectionForm({
   const shownSections = template ? [...withEquipment(template.sections, unitItems), ...compartmentSections] : [];
   const allItems = shownSections.flatMap((section) => section.items);
   const unanswered = allItems.filter((item) => !results[item.id]).length;
-  const latest = subjectRef ? readingsByUnit.get(subjectRef) : undefined;
+  const latest: ReadingNumbers | undefined = subjectRef ? readingsByUnit.get(subjectRef) : undefined;
+  const header = template?.header ?? DEFAULT_INSPECTION_HEADER;
+  const shownReadings = INSPECTION_READING_KEYS.filter(([key]) => header.readings[key] !== "hidden");
+  const pickableTemplates = templates.filter((entry) => entry.enabled || entry.templateId === template?.templateId);
+
+  const chooseTemplate = (templateId: string) => {
+    const next = templates.find((entry) => entry.templateId === templateId);
+    if (!next || next.templateId === template?.templateId) return;
+    setTemplate(next);
+    setResults((current) => ({ ...defaultResults(next.sections), ...current }));
+  };
   const linkedDeficiencyIds = new Set(Object.values(openByItem).map((entry) => entry.recordId));
   const looseDeficiencies = openDeficiencies.filter((entry) => !linkedDeficiencyIds.has(entry.recordId));
   const itemPath = (item: InspectionItem) => {
@@ -1015,13 +1078,13 @@ function InspectionForm({
       return next;
     });
 
-  const setReading = (key: keyof InspectionDetails["readings"], raw: string) =>
+  const setReading = (key: InspectionReadingKey, raw: string) =>
     setDetails((previous) => ({ ...previous, readings: { ...previous.readings, [key]: numberOrNull(raw) } }));
 
   const payload = (draft: boolean) => {
     const shownIds = new Set(allItems.map((item) => item.id));
     const shownResults = Object.fromEntries(Object.entries(results).filter(([itemId]) => shownIds.has(itemId)));
-    return { subjectRef, completedOn, completedByName, results: shownResults, details, draft };
+    return { templateId: template?.templateId, subjectRef, completedOn, completedByName, results: shownResults, details, draft };
   };
 
   const saveDraft = async () => {
@@ -1048,12 +1111,10 @@ function InspectionForm({
       !completedByName.trim() && "Firefighter / Driver",
       !details.officer && "Officer / OOR",
       !details.station && "Station",
-      details.readings.mileage === null && "Mileage",
-      details.readings.engineHours === null && "Engine Hours",
-      details.readings.pumpHours === null && "Pump Hours",
+      ...shownReadings.filter(([key]) => header.readings[key] === "required" && details.readings[key] == null).map(([, label]) => label),
     ].filter(Boolean);
     if (missing.length > 0) return setError(`Fill in the required fields: ${missing.join(", ")}.`);
-    const lower = READING_KEYS.filter(
+    const lower = shownReadings.filter(
       ([key]) => details.readings[key] != null && latest?.[key] != null && (details.readings[key] ?? 0) < (latest[key] ?? 0),
     ).map(([key, label]) => `${label} (last ${formatReading(latest?.[key] ?? null)})`);
     if (lower.length > 0) return setError(`These readings are lower than the last recorded: ${lower.join(", ")}.`);
@@ -1083,7 +1144,7 @@ function InspectionForm({
     return error ? <p className="field-error">{error}</p> : <p className="field-hint">Loading checklist...</p>;
   }
 
-  const readingField = (key: keyof InspectionDetails["readings"], label: string, required: boolean) => (
+  const readingField = (key: InspectionReadingKey, label: string, required: boolean) => (
     <label key={key}>
       <span>
         {label}
@@ -1131,6 +1192,19 @@ function InspectionForm({
       <article className="panel">
         <h3>Inspection Information</h3>
         <div className="department-edit-grid inspection-info-grid">
+          {pickableTemplates.length > 1 ? (
+            <label>
+              <span>Template</span>
+              <NerisFlatSingleOptionSelect
+                inputId="inspection-template"
+                usePortal
+                value={template.templateId}
+                options={pickableTemplates.map((entry) => ({ value: entry.templateId, label: entry.name }))}
+                placeholder="Select template..."
+                onChange={chooseTemplate}
+              />
+            </label>
+          ) : null}
           <label>
             <span>Apparatus<span className="required-mark"> *</span></span>
             <NerisFlatSingleOptionSelect
@@ -1187,10 +1261,7 @@ function InspectionForm({
               type="text"
               placeholder={subjectRef ? "Not set in Admin Functions > Apparatus" : ""} value={details.vehicleMake} onChange={(event) => setDetails({ ...details, vehicleMake: event.target.value })} />
           </label>
-          {readingField("mileage", "Mileage", true)}
-          {readingField("engineHours", "Engine Hours", true)}
-          {readingField("pumpHours", "Pump Hours", true)}
-          {readingField("generatorHours", "Generator Hours", false)}
+          {shownReadings.map(([key, label]) => readingField(key, label, header.readings[key] === "required"))}
           <label>
             Last Service Mileage
             <input
@@ -1382,17 +1453,19 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
   if (!inspection) return <p className="field-hint">Loading inspection...</p>;
 
   const { details } = inspection;
+  const reportHeader = inspection.header ?? DEFAULT_INSPECTION_HEADER;
+  const readings: ReadingNumbers = details.readings;
   const info: [string, string][] = [
+    ["Template", inspection.templateName ?? ""],
     ["Apparatus", unitLabel(inspection.subjectRef)],
     ["Inspection Date", formatDateKey(inspection.completedOn)],
     ["Firefighter / Driver", inspection.completedByName],
     ["Officer / OOR", details.officer],
     ["Station", details.station],
     ["Vehicle", details.vehicleMake],
-    ["Mileage", formatReading(details.readings.mileage)],
-    ["Engine Hours", formatReading(details.readings.engineHours)],
-    ["Pump Hours", formatReading(details.readings.pumpHours)],
-    ["Generator Hours", formatReading(details.readings.generatorHours)],
+    ...INSPECTION_READING_KEYS.filter(([key]) => reportHeader.readings[key] !== "hidden" || readings[key] != null).map(
+      ([key, label]): [string, string] => [label, formatReading(readings[key] ?? null)],
+    ),
     ["Last Service Mileage", formatReading(details.lastServiceMileage)],
     ["Last Service Engine Hours", formatReading(details.lastServiceEngineHours)],
   ];
@@ -1485,6 +1558,113 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
         <h3>Additional Comments</h3>
         <p>{details.comments || "None"}</p>
       </article>
+    </section>
+  );
+}
+
+function InspectionTemplatesList({
+  canManage,
+  onBack,
+  onOpen,
+  onNames,
+}: {
+  canManage: boolean;
+  onBack: () => void;
+  onOpen: (template: InspectionTemplate | null, copyOf: InspectionTemplate | null) => void;
+  onNames: (names: Map<string, string>) => void;
+}) {
+  const [templates, setTemplates] = useState<InspectionTemplate[] | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getInspectionTemplates()
+      .then((rows) => {
+        if (!active) return;
+        setTemplates(rows);
+        onNames(new Map(rows.map((row) => [row.templateId, row.name])));
+      })
+      .catch((loadError) => {
+        if (active) setError(errorText(loadError, "Could not load inspection templates."));
+      });
+    return () => {
+      active = false;
+    };
+  }, [onNames]);
+
+  const readingSummary = (template: InspectionTemplate) =>
+    INSPECTION_READING_KEYS.filter(([key]) => template.header.readings[key] !== "hidden")
+      .map(([key, label]) => (template.header.readings[key] === "required" ? `${label} *` : label))
+      .join(", ");
+
+  return (
+    <section className="page-section">
+      <div className="maintenance-breadcrumb">
+        <button type="button" className="edit-display-link" onClick={onBack}>
+          Inspections
+        </button>
+        <span>&gt; Templates</span>
+      </div>
+      <header className="page-header">
+        <div>
+          <h1 className="page-title-keep">Inspection Templates</h1>
+          <p>
+            Each template is the checklist and header readings the crew fills in. Default Engine Inspection is always in use. Editing makes a
+            new version; inspections already done keep the wording they were done with.
+          </p>
+        </div>
+        <AccessGate permission="maintenance.manage" label="New Template">
+          {canManage ? (
+            <button type="button" className="primary-button maintenance-icon-button" onClick={() => onOpen(null, null)}>
+              <Plus size={15} aria-hidden="true" /> New Template
+            </button>
+          ) : null}
+        </AccessGate>
+      </header>
+      {error ? <p className="field-error">{error}</p> : null}
+      {!templates && !error ? <p className="field-hint">Loading...</p> : null}
+      {templates ? (
+        <article className="panel">
+          <table className="ems-settings-table">
+            <thead>
+              <tr>
+                <th>Template</th>
+                <th>Version</th>
+                <th>Items</th>
+                <th>Readings (* required)</th>
+                <th>Status</th>
+                {canManage ? <th /> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {templates.map((template) => (
+                <tr key={template.templateId} className={template.enabled ? "" : "off"}>
+                  <td>
+                    <strong>{template.name}</strong>
+                    {template.isSystem ? <span className="field-hint"> (default)</span> : null}
+                  </td>
+                  <td>{template.version}</td>
+                  <td>{template.sections.reduce((total, section) => total + section.items.length, 0)}</td>
+                  <td>{readingSummary(template)}</td>
+                  <td>{template.enabled ? "In use" : "Off"}</td>
+                  {canManage ? (
+                    <td>
+                      <span className="header-actions">
+                        <button type="button" className="secondary-button compact-button" onClick={() => onOpen(template, null)}>
+                          Edit
+                        </button>
+                        <button type="button" className="secondary-button compact-button" onClick={() => onOpen(null, template)}>
+                          Duplicate
+                        </button>
+                      </span>
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </article>
+      ) : null}
     </section>
   );
 }

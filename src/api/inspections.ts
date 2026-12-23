@@ -32,12 +32,43 @@ export interface InspectionItem {
   group?: string;
 }
 
+export type InspectionReadingKey = "mileage" | "engineHours" | "pumpHours" | "generatorHours" | "aerialHours";
+export type InspectionReadingMode = "required" | "optional" | "hidden";
+
+export const INSPECTION_READING_KEYS: Array<[InspectionReadingKey, string]> = [
+  ["mileage", "Mileage"],
+  ["engineHours", "Engine Hours"],
+  ["pumpHours", "Pump Hours"],
+  ["generatorHours", "Generator Hours"],
+  ["aerialHours", "Aerial Hours"],
+];
+
+/** Which header readings a template shows and which are required. */
+export interface InspectionHeader {
+  readings: Record<InspectionReadingKey, InspectionReadingMode>;
+}
+
+export const DEFAULT_INSPECTION_HEADER: InspectionHeader = {
+  readings: { mileage: "required", engineHours: "required", pumpHours: "required", generatorHours: "optional", aerialHours: "hidden" },
+};
+
 export interface InspectionTemplate {
   templateId: string;
   versionId: string;
   version: number;
   name: string;
+  enabled: boolean;
+  /** The department's Default Engine Inspection: always in use and can't be deleted. */
+  isSystem: boolean;
   sections: InspectionSection[];
+  header: InspectionHeader;
+}
+
+export interface InspectionTemplateInput {
+  name: string;
+  enabled: boolean;
+  sections: InspectionSection[];
+  header: InspectionHeader;
 }
 
 /** Short work order filled in on the inspection; it becomes a maintenance record when the inspection is submitted. */
@@ -68,7 +99,7 @@ export interface InspectionItemResult {
   workOrder?: RepairNeededOrder | RepairMadeOrder;
 }
 
-export type InspectionReadings = MaintenanceReadings & { generatorHours: number | null };
+export type InspectionReadings = MaintenanceReadings & { generatorHours: number | null; aerialHours?: number | null };
 
 export interface InspectionDetails {
   officer: string;
@@ -88,6 +119,7 @@ export interface InspectionSummary {
   completedByName: string;
   repairCount: number;
   status: string;
+  templateId: string;
   readings: InspectionReadings;
   createdAt: string;
   createdBy: string;
@@ -97,11 +129,15 @@ export interface InspectionDetail extends InspectionSummary {
   details: InspectionDetails;
   results: Record<string, InspectionItemResult>;
   sections?: InspectionSection[];
+  templateName?: string;
+  header?: InspectionHeader;
   /** Set when submitting kept the inspection as a draft because a work order could not be saved. */
   warning?: string;
 }
 
 export interface InspectionInput {
+  /** Omitted = the department's Default Engine Inspection. */
+  templateId?: string;
   subjectRef: string;
   completedOn: string;
   completedByName: string;
@@ -118,7 +154,15 @@ export interface OpenDeficiency {
   assetKind: "apparatus" | "equipment";
 }
 
-export const getInspectionTemplate = () => apiJson<InspectionTemplate>("/api/inspections/template");
+export const getInspectionTemplate = (templateId?: string) =>
+  apiJson<InspectionTemplate>(`/api/inspections/template${templateId ? `?templateId=${encodeURIComponent(templateId)}` : ""}`);
+export const getInspectionTemplates = () => apiJson<InspectionTemplate[]>("/api/inspections/templates");
+export const createInspectionTemplate = (input: InspectionTemplateInput) =>
+  apiJson<InspectionTemplate>("/api/inspections/templates", send("POST", input));
+export const updateInspectionTemplate = (id: string, input: InspectionTemplateInput) =>
+  apiJson<InspectionTemplate>(`/api/inspections/templates/${encodeURIComponent(id)}`, send("PATCH", input));
+export const deleteInspectionTemplate = (id: string) =>
+  apiJson<void>(`/api/inspections/templates/${encodeURIComponent(id)}`, send("DELETE"));
 export const getInspections = (unit?: string) =>
   apiJson<InspectionSummary[]>(`/api/inspections${unit ? `?unit=${encodeURIComponent(unit)}` : ""}`);
 export const getInspection = (id: string) => apiJson<InspectionDetail>(`/api/inspections/${encodeURIComponent(id)}`);

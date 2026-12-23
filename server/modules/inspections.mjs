@@ -4,7 +4,7 @@
  * maintenance.manage (both mapped in permissionForRequest).
  */
 import { PublicError } from "../http/publicError.mjs";
-import { DEFAULT_INSPECTION_SECTIONS, DEFAULT_INSPECTION_TEMPLATE_NAME } from "./inspectionDefaults.mjs";
+import { READING_KEYS, loadTemplate, registerTemplateRoutes, versionContent } from "./inspectionTemplates.mjs";
 import { notifyInspectionSubmitted } from "../notifications/moduleAlerts.mjs";
 import { registerInventoryRoutes, unitInventorySections } from "./apparatusInventory.mjs";
 import {
@@ -114,42 +114,8 @@ async function openRecordsByItem(prisma, tenantId, unit) {
   return byItem;
 }
 
-/** Seeds the default template (version 1) for the department the first time inspections are used. */
-async function ensureDefaultTemplate(prisma, tenantId) {
-  const find = () =>
-    prisma.checklistTemplate.findFirst({
-      where: { tenantId, name: DEFAULT_INSPECTION_TEMPLATE_NAME, deletedAt: null },
-    });
-  let template = await find();
-  if (!template) {
-    try {
-      template = await prisma.$transaction(async (tx) => {
-        const created = await tx.checklistTemplate.create({
-          data: { tenantId, name: DEFAULT_INSPECTION_TEMPLATE_NAME, subjectKind: "apparatus", isSystem: true, createdBy: "system" },
-        });
-        await tx.checklistTemplateVersion.create({
-          data: { tenantId, templateId: created.id, version: 1, itemsJson: DEFAULT_INSPECTION_SECTIONS, createdBy: "system" },
-        });
-        return created;
-      });
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      template = await find();
-    }
-  }
-  const version = await prisma.checklistTemplateVersion.findFirst({
-    where: { tenantId, templateId: template.id },
-    orderBy: { version: "desc" },
-  });
-  return { template, version };
-}
-
 function sectionsOf(version) {
-  return Array.isArray(version?.itemsJson) ? version.itemsJson : [];
-}
-
-function serializeTemplate({ template, version }) {
-  return { templateId: template.id, versionId: version.id, version: version.version, name: template.name, sections: sectionsOf(version) };
+  return versionContent(version).sections;
 }
 
 /**
@@ -214,6 +180,7 @@ function cleanDetails(raw) {
       engineHours: parseDecimal(readings.engineHours, "Engine Hours"),
       pumpHours: parseDecimal(readings.pumpHours, "Pump Hours"),
       generatorHours: parseDecimal(readings.generatorHours, "Generator Hours"),
+      aerialHours: parseDecimal(readings.aerialHours, "Aerial Hours"),
     },
     lastServiceMileage: parseDecimal(source.lastServiceMileage, "Last Service Mileage"),
     lastServiceEngineHours: parseDecimal(source.lastServiceEngineHours, "Last Service Engine Hours"),
@@ -221,12 +188,18 @@ function cleanDetails(raw) {
   };
 }
 
-const READING_LABELS = [
-  ["mileage", "Mileage"],
-  ["engineHours", "Engine Hours"],
-  ["pumpHours", "Pump Hours"],
-  ["generatorHours", "Generator Hours"],
-];
+const READING_LABELS = READING_KEYS;
+
+/** Readings the template hides are dropped; required ones that are blank are returned as labels. */
+export function applyHeaderReadings(details, header) {
+  const missing = [];
+  for (const [key, label] of READING_KEYS) {
+    const mode = header?.readings?.[key];
+    if (mode === "hidden") details.readings[key] = null;
+    else if (mode === "required" && details.readings[key] === null) missing.push(label);
+  }
+  return missing;
+}
 
 /** Odometers and hour meters only go up. Returns "Mileage (last 12,000)" style labels for each reading below the last one. */
 export function readingsBelowLast(readings, last) {
@@ -246,7 +219,12 @@ function serializeSubmission(row, { includeDetail = false } = {}) {
     completedByName: row.completedByName,
     repairCount: row.repairCount,
     status: row.status,
-    readings: { ...readingsOf(details), generatorHours: details.readings?.generatorHours ?? null },
+    templateId: row.templateId ?? "",
+    readings: {
+      ...readingsOf(details),
+      generatorHours: details.readings?.generatorHours ?? null,
+      aerialHours: details.readings?.aerialHours ?? null,
+    },
     createdAt: row.createdAt.toISOString(),
     createdBy: row.createdBy,
   };
@@ -267,16 +245,7 @@ async function nextSubmissionNumber(prisma, tenantId) {
 
 export function register(app, prisma) {
   registerInventoryRoutes(app, prisma);
-
-  app.get("/api/inspections/template", async (request, response) => {
-    const tenantId = tenantIdOf(request, response);
-    if (!tenantId) return;
-    try {
-      response.json({ ok: true, data: serializeTemplate(await ensureDefaultTemplate(prisma, tenantId)) });
-    } catch (error) {
-      sendError(response, error, "Could not load the inspection checklist.");
-    }
-  });
+  registerTemplateRoutes(app, prisma);
 
   app.get("/api/inspections", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
@@ -389,10 +358,15 @@ export function register(app, prisma) {
       const version = await prisma.checklistTemplateVersion.findFirst({
         where: { id: row.templateVersionId, tenantId },
       });
+      const template = row.templateId
+        ? await prisma.checklistTemplate.findFirst({ where: { id: row.templateId, tenantId }, select: { name: true } })
+        : null;
       response.json({
         ok: true,
         data: {
           ...serializeSubmission(row, { includeDetail: true }),
+          templateName: template?.name ?? "",
+          header: versionContent(version).header,
           sections: [...withEquipment(sectionsOf(version), savedEquipmentItems(row)), ...savedInventorySections(row)],
         },
       });
@@ -401,7 +375,7 @@ export function register(app, prisma) {
     }
   });
 
-  async function buildInspectionPayload(prisma, tenantId, body, { draft }) {
+  async function buildInspectionPayload(prisma, tenantId, body, { draft, templateId = "", isNew = false }) {
     const subjectRef = text(body.subjectRef, 200);
     if (!subjectRef) throw new PublicError("Pick the apparatus that was inspected.");
     const completedOn = parseDateOnly(body.completedOn, "Inspection Date");
@@ -409,7 +383,8 @@ export function register(app, prisma) {
     const completedByName = text(body.completedByName, 200);
     if (!draft && !completedByName) throw new PublicError("Enter the firefighter / driver who did the inspection.");
 
-    const { template, version } = await ensureDefaultTemplate(prisma, tenantId);
+    const { template, version } = await loadTemplate(prisma, tenantId, templateId, { requireEnabled: isNew });
+    const { header } = versionContent(version);
     const onUnit = await unitEquipment(prisma, tenantId, subjectRef);
     const inventorySections = await unitInventorySections(prisma, tenantId, subjectRef);
     const shownSections = [...withEquipment(sectionsOf(version), onUnit), ...inventorySections];
@@ -434,14 +409,9 @@ export function register(app, prisma) {
       }
     }
     const details = cleanDetails(body.details);
+    const missingReadings = applyHeaderReadings(details, header);
     if (!draft) {
-      const missing = [
-        !details.officer && "Officer / OOR",
-        !details.station && "Station",
-        details.readings.mileage === null && "Mileage",
-        details.readings.engineHours === null && "Engine Hours",
-        details.readings.pumpHours === null && "Pump Hours",
-      ].filter(Boolean);
+      const missing = [!details.officer && "Officer / OOR", !details.station && "Station", ...missingReadings].filter(Boolean);
       if (missing.length > 0) throw new PublicError(`Fill in the required fields: ${missing.join(", ")}.`);
       const unit = (await apparatusStatusFor(prisma, tenantId)).find((entry) => entry.unitId === subjectRef);
       const lower = readingsBelowLast(details.readings, unit?.readings);
@@ -535,7 +505,7 @@ export function register(app, prisma) {
       const body = request.body ?? {};
       const actor = actorOf(request);
       const draft = body.draft === true;
-      const payload = await buildInspectionPayload(prisma, tenantId, body, { draft });
+      const payload = await buildInspectionPayload(prisma, tenantId, body, { draft, templateId: body.templateId, isNew: true });
 
       let created = null;
       for (let attempt = 0; attempt < 3 && !created; attempt += 1) {
@@ -585,10 +555,15 @@ export function register(app, prisma) {
       const body = request.body ?? {};
       const draft = body.draft !== false;
       const actor = actorOf(request);
-      const payload = await buildInspectionPayload(prisma, tenantId, body, { draft });
+      const payload = await buildInspectionPayload(prisma, tenantId, body, {
+        draft,
+        templateId: body.templateId || existing.templateId,
+      });
       await prisma.checklistSubmission.updateMany({
         where: { id: existing.id, tenantId },
         data: {
+          templateId: payload.template.id,
+          templateVersionId: payload.version.id,
           subjectRef: payload.subjectRef,
           completedOn: payload.completedOn,
           completedByName: payload.completedByName,
