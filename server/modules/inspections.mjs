@@ -4,7 +4,7 @@
  * maintenance.manage (both mapped in permissionForRequest).
  */
 import { PublicError } from "../http/publicError.mjs";
-import { READING_KEYS, loadTemplate, registerTemplateRoutes, versionContent } from "./inspectionTemplates.mjs";
+import { READING_KEYS, loadTemplate, registerTemplateRoutes, templateForUnit, versionContent } from "./inspectionTemplates.mjs";
 import { notifyInspectionSubmitted } from "../notifications/moduleAlerts.mjs";
 import { registerInventoryRoutes, unitInventorySections } from "./apparatusInventory.mjs";
 import {
@@ -375,7 +375,8 @@ export function register(app, prisma) {
     }
   });
 
-  async function buildInspectionPayload(prisma, tenantId, body, { draft, templateId = "", isNew = false }) {
+  /** The template comes from the apparatus (its linked template, else the default); a draft keeps its own while the unit is unchanged. */
+  async function buildInspectionPayload(prisma, tenantId, body, { draft, existing = null }) {
     const subjectRef = text(body.subjectRef, 200);
     if (!subjectRef) throw new PublicError("Pick the apparatus that was inspected.");
     const completedOn = parseDateOnly(body.completedOn, "Inspection Date");
@@ -383,7 +384,10 @@ export function register(app, prisma) {
     const completedByName = text(body.completedByName, 200);
     if (!draft && !completedByName) throw new PublicError("Enter the firefighter / driver who did the inspection.");
 
-    const { template, version } = await loadTemplate(prisma, tenantId, templateId, { requireEnabled: isNew });
+    const keepTemplate = existing?.templateId && existing.subjectRef === subjectRef;
+    const { template, version } = keepTemplate
+      ? await loadTemplate(prisma, tenantId, existing.templateId)
+      : await templateForUnit(prisma, tenantId, subjectRef);
     const { header } = versionContent(version);
     const onUnit = await unitEquipment(prisma, tenantId, subjectRef);
     const inventorySections = await unitInventorySections(prisma, tenantId, subjectRef);
@@ -505,7 +509,7 @@ export function register(app, prisma) {
       const body = request.body ?? {};
       const actor = actorOf(request);
       const draft = body.draft === true;
-      const payload = await buildInspectionPayload(prisma, tenantId, body, { draft, templateId: body.templateId, isNew: true });
+      const payload = await buildInspectionPayload(prisma, tenantId, body, { draft });
 
       let created = null;
       for (let attempt = 0; attempt < 3 && !created; attempt += 1) {
@@ -555,10 +559,7 @@ export function register(app, prisma) {
       const body = request.body ?? {};
       const draft = body.draft !== false;
       const actor = actorOf(request);
-      const payload = await buildInspectionPayload(prisma, tenantId, body, {
-        draft,
-        templateId: body.templateId || existing.templateId,
-      });
+      const payload = await buildInspectionPayload(prisma, tenantId, body, { draft, existing });
       await prisma.checklistSubmission.updateMany({
         where: { id: existing.id, tenantId },
         data: {

@@ -127,6 +127,70 @@ export async function ensureDefaultTemplate(prisma, tenantId) {
   return { template, version: await latestVersion(prisma, tenantId, template.id) };
 }
 
+const LINK_KIND = "apparatus";
+const MAX_LINKS = 200;
+
+/** Apparatus linked to each apparatus template, as unit ids. Links are ChecklistAssignment rows (targetKind apparatus). */
+async function linkedUnits(prisma, tenantId) {
+  const templates = await prisma.checklistTemplate.findMany({
+    where: { tenantId, subjectKind: SUBJECT_KIND, deletedAt: null },
+    select: { id: true },
+  });
+  const ids = templates.map((row) => row.id);
+  if (ids.length === 0) return new Map();
+  const links = await prisma.checklistAssignment.findMany({
+    where: { tenantId, deletedAt: null, targetKind: LINK_KIND, templateId: { in: ids } },
+  });
+  const byTemplate = new Map();
+  for (const link of links) byTemplate.set(link.templateId, [...(byTemplate.get(link.templateId) ?? []), link.targetRef]);
+  return byTemplate;
+}
+
+function cleanUnitIds(raw) {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.map((value) => text(value, 60)).filter(Boolean))].slice(0, MAX_LINKS);
+}
+
+/** Links the template to exactly these apparatus. Each apparatus has one template, so other templates lose them. */
+async function saveLinks(tx, { tenantId, templateId, unitIds, actor }) {
+  const removed = { deletedAt: new Date(), updatedBy: actor };
+  await tx.checklistAssignment.updateMany({ where: { tenantId, deletedAt: null, targetKind: LINK_KIND, templateId }, data: removed });
+  if (unitIds.length === 0) return;
+  const others = await tx.checklistTemplate.findMany({
+    where: { tenantId, subjectKind: SUBJECT_KIND, id: { not: templateId } },
+    select: { id: true },
+  });
+  if (others.length > 0) {
+    await tx.checklistAssignment.updateMany({
+      where: { tenantId, deletedAt: null, targetKind: LINK_KIND, targetRef: { in: unitIds }, templateId: { in: others.map((row) => row.id) } },
+      data: removed,
+    });
+  }
+  const startsOn = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+  for (const unitId of unitIds) {
+    await tx.checklistAssignment.create({
+      data: { tenantId, templateId, targetKind: LINK_KIND, targetRef: unitId, frequency: "once", startsOn, createdBy: actor, updatedBy: actor },
+    });
+  }
+}
+
+/** The template for an apparatus: the in-use template linked to it, otherwise Default Engine Inspection. */
+export async function templateForUnit(prisma, tenantId, unitId) {
+  const ref = text(unitId, 60);
+  if (ref) {
+    const links = await prisma.checklistAssignment.findMany({ where: { tenantId, deletedAt: null, targetKind: LINK_KIND, targetRef: ref } });
+    for (const link of links) {
+      const template = await prisma.checklistTemplate.findFirst({
+        where: { id: link.templateId, tenantId, subjectKind: SUBJECT_KIND, deletedAt: null },
+      });
+      if (!template || template.enabled === false) continue;
+      const version = await latestVersion(prisma, tenantId, template.id);
+      if (version) return { template, version };
+    }
+  }
+  return ensureDefaultTemplate(prisma, tenantId);
+}
+
 /** The template an inspection uses: the one asked for, or the default. */
 export async function loadTemplate(prisma, tenantId, templateId, { requireEnabled = false } = {}) {
   const id = text(templateId, 60);
@@ -141,7 +205,7 @@ export async function loadTemplate(prisma, tenantId, templateId, { requireEnable
   return { template, version };
 }
 
-export function serializeTemplate({ template, version }) {
+export function serializeTemplate({ template, version }, apparatus = []) {
   const { sections, header } = versionContent(version);
   return {
     templateId: template.id,
@@ -150,6 +214,7 @@ export function serializeTemplate({ template, version }) {
     name: template.name,
     enabled: template.enabled !== false,
     isSystem: template.isSystem === true,
+    apparatus,
     sections,
     header,
   };
@@ -161,6 +226,7 @@ function readTemplateBody(body) {
   return {
     name,
     enabled: body?.enabled !== false,
+    apparatus: cleanUnitIds(body?.apparatus),
     content: { sections: cleanApparatusSections(body?.sections), header: cleanHeader(body?.header) },
   };
 }
@@ -174,7 +240,10 @@ export function registerTemplateRoutes(app, prisma) {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
-      response.json({ ok: true, data: serializeTemplate(await loadTemplate(prisma, tenantId, request.query.templateId)) });
+      const loaded = request.query.templateId
+        ? await loadTemplate(prisma, tenantId, request.query.templateId)
+        : await templateForUnit(prisma, tenantId, request.query.subjectRef);
+      response.json({ ok: true, data: serializeTemplate(loaded) });
     } catch (error) {
       sendError(response, error, "Could not load the inspection checklist.");
     }
@@ -189,10 +258,11 @@ export function registerTemplateRoutes(app, prisma) {
         where: { tenantId, subjectKind: SUBJECT_KIND, deletedAt: null },
         orderBy: { name: "asc" },
       });
+      const links = await linkedUnits(prisma, tenantId);
       const rows = [];
       for (const template of templates) {
         const version = await latestVersion(prisma, tenantId, template.id);
-        if (version) rows.push(serializeTemplate({ template, version }));
+        if (version) rows.push(serializeTemplate({ template, version }, links.get(template.id) ?? []));
       }
       rows.sort((a, b) => Number(b.isSystem) - Number(a.isSystem) || a.name.localeCompare(b.name));
       response.json({ ok: true, data: rows });
@@ -215,12 +285,13 @@ export function registerTemplateRoutes(app, prisma) {
           const version = await tx.checklistTemplateVersion.create({
             data: { tenantId, templateId: template.id, version: 1, itemsJson: input.content, createdBy: actor },
           });
+          await saveLinks(tx, { tenantId, templateId: template.id, unitIds: input.apparatus, actor });
           return { template, version };
         })
         .catch((error) => {
           throw nameTaken(error);
         });
-      response.status(201).json({ ok: true, data: serializeTemplate(created) });
+      response.status(201).json({ ok: true, data: serializeTemplate(created, input.apparatus) });
     } catch (error) {
       sendError(response, error, "Could not save the template.");
     }
@@ -252,12 +323,13 @@ export function registerTemplateRoutes(app, prisma) {
                 },
               })
             : current.version;
+          await saveLinks(tx, { tenantId, templateId: current.template.id, unitIds: input.apparatus, actor });
           return { template: { ...current.template, name: input.name, enabled: input.enabled }, version };
         })
         .catch((error) => {
           throw nameTaken(error);
         });
-      response.json({ ok: true, data: serializeTemplate(saved) });
+      response.json({ ok: true, data: serializeTemplate(saved, input.apparatus) });
     } catch (error) {
       sendError(response, error, "Could not save the template.");
     }
@@ -269,9 +341,10 @@ export function registerTemplateRoutes(app, prisma) {
     try {
       const { template } = await loadTemplate(prisma, tenantId, request.params.id);
       if (template.isSystem) throw new PublicError("The default template cannot be deleted.");
-      await prisma.checklistTemplate.updateMany({
-        where: { id: template.id, tenantId },
-        data: { deletedAt: new Date(), updatedBy: actorOf(request) },
+      const removed = { deletedAt: new Date(), updatedBy: actorOf(request) };
+      await prisma.$transaction(async (tx) => {
+        await tx.checklistTemplate.updateMany({ where: { id: template.id, tenantId }, data: removed });
+        await tx.checklistAssignment.updateMany({ where: { tenantId, deletedAt: null, targetKind: LINK_KIND, templateId: template.id }, data: removed });
       });
       response.json({ ok: true });
     } catch (error) {

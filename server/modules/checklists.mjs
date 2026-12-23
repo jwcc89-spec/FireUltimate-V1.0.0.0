@@ -501,7 +501,8 @@ export function register(app, prisma) {
       templateMap(prisma, tenantId),
       kitMap(prisma, tenantId),
     ]);
-    return rows.map((row) => serializeAssignment(row, templatesById, kitsById, todayKey));
+    // Apparatus inspection templates link to apparatus through this table too; those are not checklists.
+    return rows.filter((row) => templatesById.has(row.templateId)).map((row) => serializeAssignment(row, templatesById, kitsById, todayKey));
   };
 
   app.get("/api/checklists/assignments", async (request, response) => {

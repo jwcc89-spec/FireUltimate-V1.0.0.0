@@ -21,6 +21,7 @@ function createFakePrisma() {
     checklistTemplate: [],
     checklistTemplateVersion: [],
     checklistSubmission: [],
+    checklistAssignment: [],
     part: [],
     partTransaction: [],
     user: [],
@@ -317,38 +318,48 @@ test("an Ambulance template can drop pump hours; old inspections keep their word
       (await call("POST", "/api/inspections/templates", { body: { name: "X", sections: [{ ...sections[0], items: [{ id: "inv-1", label: "a" }] }] } })).json.message,
       /id the server cannot use/,
     );
-    const created = await call("POST", "/api/inspections/templates", { body: { name: "Ambulance Inspection", sections, header } });
+    const apparatus = ["M1", "M2"];
+    const created = await call("POST", "/api/inspections/templates", { body: { name: "Ambulance Inspection", apparatus, sections, header } });
     assert.equal(created.status, 201);
     const ambulance = created.json.data;
     assert.equal(ambulance.header.readings.pumpHours, "hidden");
+    assert.deepEqual(ambulance.apparatus, apparatus);
     assert.equal((await call("POST", "/api/inspections/templates", { body: { name: "Ambulance Inspection", sections } })).status, 400);
+
+    assert.equal((await call("GET", "/api/inspections/template?subjectRef=M1")).json.data.name, "Ambulance Inspection");
+    assert.equal((await call("GET", "/api/inspections/template?subjectRef=E1")).json.data.name, "Default Engine Inspection");
 
     const base = { subjectRef: "M1", completedOn: "2026-12-23", completedByName: "Alice Adams", results: { "i-seat": { result: "OK" } } };
     const noMileage = await call("POST", "/api/inspections", {
-      body: { ...base, templateId: ambulance.templateId, details: { officer: "Lt", station: "Station 1", readings: {} } },
+      body: { ...base, details: { officer: "Lt", station: "Station 1", readings: {} } },
     });
     assert.match(noMileage.json.message, /required fields: Mileage\.$/);
     const saved = await call("POST", "/api/inspections", {
-      body: { ...base, templateId: ambulance.templateId, details: { officer: "Lt", station: "Station 1", readings: { mileage: 100, pumpHours: 5 } } },
+      body: { ...base, templateId: "ignored", details: { officer: "Lt", station: "Station 1", readings: { mileage: 100, pumpHours: 5 } } },
     });
     assert.equal(saved.status, 201);
     assert.equal(saved.json.data.templateId, ambulance.templateId);
     assert.equal(saved.json.data.details.readings.pumpHours, null);
 
-    const same = await call("PATCH", `/api/inspections/templates/${ambulance.templateId}`, { body: { name: "Ambulance Inspection", sections, header } });
+    const same = await call("PATCH", `/api/inspections/templates/${ambulance.templateId}`, { body: { name: "Ambulance Inspection", apparatus, sections, header } });
     assert.equal(same.json.data.version, 1);
     const edited = await call("PATCH", `/api/inspections/templates/${ambulance.templateId}`, {
-      body: { name: "Ambulance Inspection", sections: [{ ...sections[0], items: [{ id: "i-seat", label: "Seat belts and harness" }] }], header },
+      body: { name: "Ambulance Inspection", apparatus, sections: [{ ...sections[0], items: [{ id: "i-seat", label: "Seat belts and harness" }] }], header },
     });
     assert.equal(edited.json.data.version, 2);
     const report = await call("GET", `/api/inspections/${saved.json.data.id}`);
     assert.equal(report.json.data.sections[0].items[0].label, "Seat belts");
-    assert.equal(report.json.data.templateName, "Ambulance Inspection");
     assert.equal(report.json.data.header.readings.pumpHours, "hidden");
 
-    await call("PATCH", `/api/inspections/templates/${ambulance.templateId}`, { body: { name: "Ambulance Inspection", enabled: false, sections, header } });
-    const off = await call("POST", "/api/inspections", { body: { ...base, templateId: ambulance.templateId, draft: true } });
-    assert.match(off.json.message, /turned off/);
+    const rescue = await call("POST", "/api/inspections/templates", { body: { name: "Rescue Inspection", apparatus: ["M2"], sections, header } });
+    const listed = (await call("GET", "/api/inspections/templates")).json.data;
+    assert.deepEqual(listed.find((row) => row.name === "Ambulance Inspection").apparatus, ["M1"]);
+    assert.deepEqual(listed.find((row) => row.name === "Rescue Inspection").apparatus, ["M2"]);
+    await call("PATCH", `/api/inspections/templates/${ambulance.templateId}`, { body: { name: "Ambulance Inspection", enabled: false, apparatus: ["M1"], sections, header } });
+    assert.equal((await call("GET", "/api/inspections/template?subjectRef=M1")).json.data.name, "Default Engine Inspection");
+    assert.equal((await call("DELETE", `/api/inspections/templates/${rescue.json.data.templateId}`)).status, 200);
+    assert.equal((await call("GET", "/api/inspections/template?subjectRef=M2")).json.data.name, "Default Engine Inspection");
+    assert.equal((await call("GET", "/api/inspections/template?subjectRef=M1", { tenant: "tenantB" })).json.data.name, "Default Engine Inspection");
 
     const defaults = (await call("GET", "/api/inspections/templates")).json.data;
     const defaultTemplate = defaults.find((row) => row.isSystem);

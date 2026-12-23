@@ -218,6 +218,21 @@ test("a completed check flags failed, short, out-of-range and expired items and 
     assert.equal((await call("GET", `/api/checklists/submissions/${saved.json.data.id}`, { tenant: "tenantB" })).status, 404);
     assert.deepEqual((await call("GET", "/api/checklists/templates", { tenant: "tenantB" })).json.data, []);
     assert.deepEqual((await call("GET", "/api/checklists/assignments", { tenant: "tenantB" })).json.data, []);
+    prisma.tables.checklistTemplate.push({ id: "insp", tenantId: "tenantA", name: "Engine Insp", subjectKind: "apparatus", enabled: true, deletedAt: null });
+    prisma.tables.checklistAssignment.push({
+      id: "apparatus-link",
+      tenantId: "tenantA",
+      templateId: "insp",
+      targetKind: "apparatus",
+      targetRef: "E1",
+      frequency: "once",
+      startsOn: new Date("2026-12-23T00:00:00.000Z"),
+      active: true,
+      deletedAt: null,
+    });
+    const assignmentIds = (await call("GET", "/api/checklists/assignments")).json.data.map((row) => row.id);
+    assert.equal(assignmentIds.includes("apparatus-link"), false);
+    prisma.tables.checklistAssignment.pop();
     assert.equal((await call("DELETE", `/api/checklists/kits/${kit.id}`, { tenant: "tenantB" })).status, 404);
     assert.equal(
       (await call("POST", "/api/checklists/submissions", { tenant: "tenantB", body: { templateId: template.id, signatureName: "x", pin: "1" } })).status,
