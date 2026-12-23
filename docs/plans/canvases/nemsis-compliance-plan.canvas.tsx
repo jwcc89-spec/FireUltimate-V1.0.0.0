@@ -762,13 +762,23 @@ const stages: StageDef[] = [
     steps: [
       {
         n: "14.1",
-        status: "Next",
+        status: "Done",
         title: "Find what EMS|MC needs from an ePCR",
         problem: "FireUltimate has no EMS|MC connection. Public notes show EMS|MC importing PCRs from charting systems (ImageTrend NEMSIS 2/3, First Due and others) over a secure server, then billing specialists code from the imported record, including the narrative.",
         why: "If most departments already use EMS|MC, billing hand-off is part of making the chart usable after QM.",
         fix: "Research only until the operator approves a vendor conversation. Collect: whether EMS|MC accepts NEMSIS 3.5.1 EMSDataSet XML; file drop vs API vs NEMSIS web services; how often files go; credentials; whether they need DEM; import confirmation reports; BAA; and whether they want only charts QM marked billable. FireUltimate already builds NEMSIS XML for IDPH; a billing export can reuse that file if EMS|MC accepts it. Secrets stay on the server. No live send, and no call to EMS|MC, until the operator approves.",
         who: "Agent research; operator contacts EMS|MC or a department that already sends them charts",
-        done: "A short written list of what EMS|MC requires, what FireUltimate already has, and what would need to be built, with no live connection yet.",
+        done: "Done 2026-12-23: docs/ems/emsmc-billing-research.md (public bid documents only; no EMS|MC contact). EMS|MC imports PCRs daily from ePCR partners over a secure server (SFTP or the NEMSIS v3 web service), has handled NEMSIS 3 data, sends a daily Import Confirmation Report, reviews narrative, signatures and attachments, and starts onboarding only after a BAA. We already have per-chart NEMSIS 3.5.1 XML, the DEM file, and the QM 'Approved - Do Not Bill' status. Missing: an export setting, a send queue with history (likely schema), an SFTP or web service sender, and maybe a server-made PDF. The note lists 8 questions for the operator to ask EMS|MC.",
+      },
+      {
+        n: "14.2",
+        status: "New",
+        title: "Billing hand-off build (waits on EMS|MC answers)",
+        problem: "There is no way to hand a group of locked, billable charts to a billing company. Each XML file downloads one at a time.",
+        why: "Departments that bill through EMS|MC need their charts to reach the biller every day without retyping.",
+        fix: "After EMS|MC answers the questions in docs/ems/emsmc-billing-research.md, and the operator approves: (a) no-schema first step: an admin 'download billing batch' of the XML for locked, QM-approved charts in a date range, skipping 'Approved - Do Not Bill'; (b) later: an agency billing export setting, a send queue with history (schema approval), and an SFTP or NEMSIS web service sender on a daily schedule. Credentials stay in the server environment, never in payloadJson. Made-up patients only until a BAA is signed.",
+        who: "Operator gets EMS|MC answers and approves; then agent builds",
+        done: "A department can hand EMS|MC a batch of locked, billable charts, and every send is logged.",
       },
     ],
   },
@@ -780,7 +790,7 @@ const stages: StageDef[] = [
     steps: [
       {
         n: "14b.1",
-        status: "New",
+        status: "Next",
         title: "Find what Physio cloud can send from a LifePak 15",
         problem: "Crews retype monitor information that the LifePak 15 already recorded. FireUltimate has no Physio cloud connection.",
         why: "Vitals, 12-leads and events are faster and more accurate if they come from the monitor.",
@@ -898,7 +908,7 @@ const timeline = [
   ["Stage 10", "After IDPH approval and HIPAA sign-off", "After approvals"],
   ["Stages 11 and 12", "Operator review fixes (2026-12-13) and the admin field editor", "Order set by the operator"],
   ["Stage 13", "QM and print view redesign (needs a migration)", "After the Lock button (11.8)"],
-  ["Stage 14", "EMS|MC billing research, then an export if they accept NEMSIS 3.5.1", "After QM list follow-ups; no live send until a BAA"],
+  ["Stage 14", "EMS|MC billing research (14.1 done 2026-12-23), then an export if they accept NEMSIS 3.5.1 (14.2)", "14.2 waits on EMS|MC answers; no live send until a BAA"],
   ["Stage 14b", "Physio cloud / LifePak 15 research", "After the operator orders it; no live connection until a BAA"],
   ["Stages 15 and 16", "FirstDue meeting ideas: chart speed-ups and QM extras", "Proposed after 13.9 and 14.1; operator sets the order (FirstDue intake canvas)"],
 ];
@@ -936,7 +946,7 @@ const stillOpen = [
   ["ePCR name (2026-12-21)", "Built: user-facing chart labels say ePCR; internal routes and permission keys unchanged. Operator reported staging click-check passed 2026-12-22."],
   ["Resident ZIP (2026-12-21)", "Built: multi-ZIP list in agency settings fills ePayment.08 from patient home ZIP. Operator reported staging click-check passed 2026-12-22."],
   ["Physio cloud (2026-12-21)", "Research how LifePak 15 data reaches the chart. No vendor call until the operator approves."],
-  ["EMS|MC contact (2026-12-16)", "Need a department or EMS|MC contact who can say what file they accept (NEMSIS 3.5.1 XML or another format) and whether a BAA is already in place."],
+  ["EMS|MC contact (2026-12-16, updated 2026-12-23)", "14.1 research is in docs/ems/emsmc-billing-research.md. The operator (or a department already sending EMS|MC charts) asks the 8 questions there: NEMSIS 3.5.1 XML from a new vendor, SFTP vs NEMSIS web service, PDF/signature needs, DEM, billable-only, resends, Import Confirmation Report format, and whether Fire Ultimate needs its own BAA. 14.2 waits on the answers."],
   ["QM Files tab (2026-12-14)", "Not built: EMS charts have no file attachments yet (ECG strips, face sheets). Decide whether to add chart attachments (likely a storage decision, possibly a migration) before building the Files tab."],
   ["Production migration", "The Stage 12/13 migration is applied on staging only. Apply on production (Neon backup first) before Batch C reaches production."],
   ["Region VII doses (before 15.3)", "Operator: confirm the default dose and allowed range list (or send the Region VII SMO dose table)."],
@@ -994,7 +1004,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 22, 2026 (America/Chicago) — Product version 2.1.2; NEMSIS identity is Fire Ultimate HQ / Fire Ultimate / 2.1.2 (staging click-check passed). 13.10–13.12 and lock click-checks passed. Next: 14.1 EMS|MC research (wait for go). Also planned: 14b.1 Physio cloud. Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 23, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC research done (docs/ems/emsmc-billing-research.md); 14.2 billing hand-off waits on EMS|MC answers. Next: 14b.1 Physio cloud research (wait for go). Stages 15 and 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
