@@ -11,7 +11,7 @@ Updated: 2026-12-23 evening (Chicago). Logistics 1.3, 3.1, 3.2, 3.5, 3.6 and the
 - Do not open a pull request from this branch into `main`. Staging stays the test branch.
 
 ## Active plan / Next
-- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** operator click-check for Groups move + User Type (session note above), then the rest of 3.3 (Daily Rig Checks page, level/select answers) once the operator says go. Weblink still shows the December 22 copy until the operator republishes it; the repo copy and the live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-worktree3/canvases/logistics-plan.canvas.tsx` are current. Agents cannot publish the weblink (the store bundle and checksum are written by Cursor).
+- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** operator click-check for Groups move + User Type (session note above), then the rest of 3.3 (Daily Rig Checks page, level/select answers) once the operator says go. Weblink republished 2026-12-23 evening (same link, source sha256 matches repo copy). Local sessions have no canvas publish tool and the Publish button needs a Teams/Enterprise plan; to republish, start a **cloud** agent (Task, environment cloud) told to WriteCanvas the repo copy to canvas id `cfae4239-7169-4719-999c-6851c6faab5c` and stop if it would create a new link. Do not hand-edit the store files.
 
 ## Hard rules
 - Operator click tests only on `https://cifpdil.staging.fireultimate.app`.
