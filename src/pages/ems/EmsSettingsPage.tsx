@@ -16,6 +16,8 @@ import {
 import { getPersonnel, savePersonnelEms, type PersonnelDetails } from "../../api/personnel";
 import { capabilityForUnitType, DEFAULT_ADMIN_ONLY_FIELDS, EMS_SECTIONS, fieldLabel, fieldOptions, isStateRequired } from "../../ems/emsForm";
 import { normalizeZip5 } from "../../ems/residentServiceArea";
+import { DOSE_UNIT_KEY, doseOf, formatDose, type MedDose } from "../../ems/medDose";
+import { BillingSettingsPanel } from "./EmsBillingSettings";
 import { useModuleLookups } from "../../moduleLookups";
 import { getNerisValueOptions } from "../../nerisMetadata";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
@@ -61,7 +63,7 @@ function ResidentZipAdd({ existing, onAdd }: { existing: string[]; onAdd: (zip: 
   );
 }
 
-type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "qm";
+type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "qm" | "billing";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "agency", label: "Agency" },
@@ -72,6 +74,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "lists", label: "Pick Lists" },
   { id: "fields", label: "Fields" },
   { id: "qm", label: "Quality Management" },
+  { id: "billing", label: "Billing" },
 ];
 
 const LIST_NAMES: { key: string; label: string }[] = [
@@ -102,6 +105,8 @@ function ListItemDialog({
   const [group, setGroup] = useState(String(item?.details.group ?? (listKey === "procedures" ? "Other" : "")));
   const [routes, setRoutes] = useState<Record<string, string>>((item?.details.routes as Record<string, string> | undefined) ?? {});
   const [sortOrder, setSortOrder] = useState(String(item?.sortOrder ?? 500));
+  const [dose, setDose] = useState<MedDose>(() => (item ? doseOf(item) : {}));
+  const setDosePart = (key: keyof MedDose, value: string) => setDose((current) => ({ ...current, [key]: value }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -112,7 +117,7 @@ function ListItemDialog({
       label,
       code,
       levels,
-      details: { ...(group ? { group } : {}), ...(listKey === "medications" ? { routes } : {}) },
+      details: { ...(group ? { group } : {}), ...(listKey === "medications" ? { routes, dose } : {}) },
       sortOrder: Number(sortOrder) || 0,
     };
     try {
@@ -180,6 +185,42 @@ function ListItemDialog({
             </label>
           ))
         : null}
+      {listKey === "medications" ? (
+        <fieldset className="property-form-wide ems-dose-fields">
+          <legend>Default dose (adult)</legend>
+          <p className="field-hint">
+            Filled in when a crew adds this medication. A dose outside the low/high range shows in red. Leave the amount blank for weight-based or
+            flow-based medications.
+          </p>
+          <label>
+            Amount
+            <input type="number" min={0} step="any" value={dose.amount ?? ""} onChange={(event) => setDosePart("amount", event.target.value)} />
+          </label>
+          <label>
+            Unit
+            <select value={dose.unit ?? ""} onChange={(event) => setDosePart("unit", event.target.value)}>
+              <option value="">—</option>
+              {fieldOptions({ key: DOSE_UNIT_KEY }).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Low (single dose)
+            <input type="number" min={0} step="any" value={dose.min ?? ""} onChange={(event) => setDosePart("min", event.target.value)} />
+          </label>
+          <label>
+            High (single dose)
+            <input type="number" min={0} step="any" value={dose.max ?? ""} onChange={(event) => setDosePart("max", event.target.value)} />
+          </label>
+          <label className="property-form-wide">
+            Protocol note
+            <input type="text" maxLength={300} value={dose.note ?? ""} onChange={(event) => setDosePart("note", event.target.value)} />
+          </label>
+        </fieldset>
+      ) : null}
     </EditDialog>
   );
 }
@@ -233,6 +274,7 @@ function PickLists() {
             <th>Code</th>
             {listKey !== "destinations" ? <th>Levels</th> : null}
             {listKey === "procedures" ? <th>Group</th> : null}
+            {listKey === "medications" ? <th>Default Dose</th> : null}
             <th>Shown</th>
             <th />
           </tr>
@@ -247,6 +289,7 @@ function PickLists() {
               <td>{item.code || "—"}</td>
               {listKey !== "destinations" ? <td>{item.levels.join(", ") || "—"}</td> : null}
               {listKey === "procedures" ? <td>{String(item.details.group ?? "Other")}</td> : null}
+              {listKey === "medications" ? <td title={doseOf(item).note}>{formatDose(doseOf(item))}</td> : null}
               <td>
                 <input type="checkbox" aria-label={`Show ${item.label}`} checked={item.enabled} onChange={(event) => void run(() => updateEmsListItem(item.id, { enabled: event.target.checked }))} />
               </td>
@@ -479,7 +522,7 @@ export function EmsSettingsPage() {
         </div>
         <div className="header-actions">
           {message ? <span className="field-hint">{message}</span> : null}
-          {tab !== "lists" && tab !== "qm" ? (
+          {tab !== "lists" && tab !== "qm" && tab !== "billing" ? (
             <button type="button" className="primary-button compact-button" disabled={!settings || saving || !dirty} onClick={() => void save()}>
               {saving ? "Saving…" : "Save Settings"}
             </button>
@@ -832,6 +875,7 @@ export function EmsSettingsPage() {
           {tab === "lists" ? <PickLists /> : null}
           {tab === "fields" ? <HiddenFields settings={settings} set={set} /> : null}
           {tab === "qm" ? <QmSettingsPanel /> : null}
+          {tab === "billing" ? <BillingSettingsPanel /> : null}
         </article>
       )}
     </section>

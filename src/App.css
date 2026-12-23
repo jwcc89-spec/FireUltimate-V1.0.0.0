@@ -14884,6 +14884,25 @@ body.neris-ehr-open .page-content {
   gap: 0.3rem;
 }
 
+.ems-dose-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 0.8rem;
+  border: 1px solid #d5dce6;
+  border-radius: 6px;
+  padding: 0.5rem 0.8rem;
+}
+
+.ems-dose-fields > p,
+.ems-dose-fields > .property-form-wide {
+  grid-column: 1 / -1;
+}
+
+.ems-dose-fields label {
+  display: grid;
+  gap: 0.25rem;
+}
+
 .ems-hidden-section {
   border: 1px solid #d5dce6;
   border-radius: 8px;

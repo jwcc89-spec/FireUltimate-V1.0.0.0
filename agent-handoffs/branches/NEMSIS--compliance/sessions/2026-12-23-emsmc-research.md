@@ -21,3 +21,8 @@
 
 ## Click-check result (afternoon)
 - Operator: all 15.1 / 15.2 checks passed except Required Fields still showed Not Applicable fields. Fixed: the switch now hides N/A fields until a choice makes them apply (`requiredOnlyFields` takes an `applies` check). Staging merge conflict in `package.json` test list was resolved with operator OK (kept all four test files).
+
+## 15.3 part 1 and 15.4 part 1 (late afternoon)
+- Draft Region VII doses (29 meds) in `server/modules/emsDefaults.mjs` → `details.dose`; `cleanDose` keeps admin edits; existing departments backfilled once in `ensureDefaultLists`. Pick Lists dialog has Default dose fields; table has Default Dose column. Review doc `docs/ems/region7-default-doses.md`.
+- CMS rules `src/ems/cmsServiceLevels.ts`, doc `docs/ems/cms-service-levels.md`, new ePCR Settings > Billing tab (`EmsBillingSettings.tsx`), read-only.
+- Known existing issue (not changed): editing a Destination pick-list item saves details without address fields (server `cleanListItem` keeps only group/routes/dose).

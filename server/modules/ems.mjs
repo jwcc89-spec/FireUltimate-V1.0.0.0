@@ -15,7 +15,7 @@ import { canonicalRole } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { cleanDem } from "./emsDem.mjs";
 import { buildDemXml } from "./emsDemXml.mjs";
-import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS } from "./emsDefaults.mjs";
+import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS, cleanDose } from "./emsDefaults.mjs";
 import { addressLine, censusAddressDetails, censusAddressMatch, drivingMiles, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
 import { illinoisProblems } from "./emsIllinois.mjs";
 import { applyDestinationCodes, buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
@@ -290,6 +290,21 @@ async function ensureDefaultLists(prisma, tenantId, actor) {
         updatedBy: actor,
       })),
     });
+  }
+  // Region VII medications created before default doses existed get the draft dose once. A dose an admin cleared is
+  // saved as {} and is not filled again.
+  const doseDrafts = new Map(
+    DEFAULT_EMS_LIST_ITEMS.filter((item) => item.listKey === "medications").map((item) => [item.label.toLowerCase(), item.details.dose]),
+  );
+  const undosed = await prisma.emsListItem.findMany({
+    where: { tenantId, listKey: "medications", isSystem: true, deletedAt: null },
+    select: { id: true, label: true, detailsJson: true },
+  });
+  for (const row of undosed) {
+    const details = detailsOf(row);
+    const draft = doseDrafts.get(row.label.toLowerCase());
+    if (!draft || details.dose !== undefined) continue;
+    await prisma.emsListItem.update({ where: { id: row.id }, data: { detailsJson: { ...details, dose: draft }, updatedBy: actor } });
   }
   // Older departments still have these hospitals with a blank IDPH code — fill them so Illinois Validate can pass.
   for (const [label, code] of DESTINATION_CODE_BACKFILL) {
@@ -596,6 +611,7 @@ export function cleanListItem(raw, partial = false) {
       ...(Object.keys(routes).length
         ? { routes: Object.fromEntries(LIST_LEVELS.filter((level) => text(routes[level], 200)).map((level) => [level, text(routes[level], 200)])) }
         : {}),
+      ...(details.dose !== undefined ? { dose: cleanDose(details.dose) } : {}),
     };
   }
   if (raw.enabled !== undefined) item.enabled = raw.enabled !== false;
