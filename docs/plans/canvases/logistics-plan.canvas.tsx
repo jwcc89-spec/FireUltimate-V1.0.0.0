@@ -56,15 +56,15 @@ const stages: StageDef[] = [
         files: "src/pages/assets/assetLinks.ts (+ test), src/pages/maintenance/EquipmentListPage.tsx (typeFilter for Hose and SCBA), src/pages/checklists/ChecklistsPage.tsx (Kits), src/pages/maintenance/ApparatusOverviewPage.tsx (Linked Items), src/App.tsx (routes), src/appData.ts (Hose and SCBA built). No server or schema change.",
         checks: `${VERIFY}. Operator on https://cifpdil.staging.fireultimate.app after merge to staging/staging-checks: 1) Assets > Kits: edit a kit; Location lists units marked (Apparatus) and stations marked (Station); pick a unit and save; the Linked Apparatus column shows it. 2) Assets > Equipment: same for one item. 3) Assets > Hose: Add Hose pre-fills type Hose; save with a unit as Location; it lists here and on Equipment. 4) Assets > SCBA: same with SCBA. 5) Assets > Apparatus: Linked Items lists those items under the unit; clicking a name opens its list. 6) A kit with a station Location does not show under Linked Items. 7) Another department does not see these items.`,
         gate: "None. No schema, no auth." },
-      { n: "1.3", title: "Member PIN: hashed, lockout, self-set, admin reset (auth approval)", status: "Next",
+      { n: "1.3", title: "Member PIN: hashed, lockout, self-set, admin reset (auth approval)", status: "Updated",
         problem: "No PIN is stored or checked today. E-Checks > Checklists ask for a PIN, but the server only checks that the box is not empty. Apparatus inspections record only a typed name.",
         why: "Controlled Substances needs two people to sign with a secret each person sets. A typed name is not a signature.",
         fix: "Each member sets a 4 to 6 digit PIN from their own profile. Store only a hash. Lock after repeated wrong tries. Admins can reset a PIN and never see it. Add a server verify-PIN check used only for signing. The PIN never goes into payloadJson or the browser. The same check replaces the checklist PIN box. This is an auth change and needs approval first. Do not put personnel fields on a new table without asking; person fields stay in Personnel Management.",
-        who: "Operator approves the auth change; agent builds.",
-        done: "A member can set and use a PIN, an admin can reset it, wrong tries lock, the raw PIN is never stored, and the checklist PIN is actually verified.",
-        files: "prisma/schema.prisma (PIN hash and lockout fields, after approval), new server/auth/pin.mjs (hash with a slow hash such as scrypt or bcrypt), checklist submit route, profile page.",
-        checks: `${VERIFY}. Add node --test: wrong PIN x5 locks; correct PIN verifies; hash never equals the PIN. Payroll 2.1 may reuse this PIN for the time clock.`,
-        gate: "Auth approval and schema approval." },
+        who: "Operator approved auth and schema December 23, 2026; agent built; operator applies the migration on staging, then agent merges to staging; operator click-checks.",
+        done: "Built December 23, 2026 on features/worktree-3. Not on staging yet: the staging database needs the migration first, or sign-in breaks. Done when a member can set and use a PIN, an admin can reset it, wrong tries lock, the raw PIN is never stored, and the checklist PIN is actually verified.",
+        files: "prisma/schema.prisma (User: pinHash, pinSetAt, pinFailedAttempts, pinLockedUntil), prisma/migrations/20261223140000_add_user_signing_pin, server/auth/pin.mjs (+ pin.test.mjs; bcrypt; 5 tries, 15-minute lock), server/auth/permissions.mjs (reset-pin = users.manage), server/neris-proxy.mjs (register routes; users list pinSet), server/modules/checklists.mjs (verify PIN), src/pages/profile/SigningPinPanel.tsx (My Profile), src/pages/profile/ResetSigningPinControl.tsx (Personnel users > Reset Password panel), audit log labels.",
+        checks: `${VERIFY}. Order: 1) Neon backup branch backup-2026-12-23-logistics-pin. 2) Operator runs prisma migrate deploy against staging. 3) Agent merges to staging/staging-checks. Then on https://cifpdil.staging.fireultimate.app: sign-in still works; My Profile > Signing PIN sets a PIN with your password; a checklist signs with the right PIN; a wrong PIN shows tries left; five wrong tries lock for 15 minutes; Personnel Management > Users > Reset Password > Reset PIN clears it; Admin audit log shows Signing PIN set / reset / locked. Payroll 2.1 may reuse this PIN for the time clock.`,
+        gate: "Approved December 23, 2026 (four User fields; 15-minute lock after 5 tries)." },
     ],
   },
   {
@@ -214,6 +214,7 @@ const decided = [
   ["2026-12-17 evening", "Hold released", "Planning review closed. Stage 1.1 is Next (no schema, no auth). Merge latest staging/staging-checks into this branch first.", "1.1"],
   ["2026-12-17 evening", "Photos", "Photo uploads use the Shared foundations Stage 1 file store when it exists.", "6.1, 3"],
   ["2026-12-20", "FirstDue notes", "Bulk tests for hose, SCBA flow, and bottle hydro are 3.5. The EMS restock list posting to supplies is 4.2. PPE exposure events (5.1) will use the shared exposure record (Shared foundations Stage 6) so exposures show in one place on the person. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md.", "3.5, 4.2, 5.1"],
+  ["2026-12-23", "Signing PIN", "Operator approved four User fields (pinHash, pinSetAt, pinFailedAttempts, pinLockedUntil) and a 15-minute lock after 5 wrong tries. Members set the PIN in My Profile with their password; admins with users.manage reset it.", "1.3"],
   ["2026-12-23", "Asset links without schema", "An item is linked to an apparatus when its Location is that apparatus. No new column or table. Hose and SCBA are Equipment List items filtered by type.", "1.2"],
   ["2026-12-22", "Stage 1 rewrite", "Operator confirmed Assets spelling, dropping Logistics and Apparatus groups, Controlled Substances under E-Checks, Daily Rig Checks separate from Apparatus Inspections, and Department Details lists for Apparatus and Stations in 1.1.", "1"],
 ];
@@ -222,7 +223,7 @@ const stillOpen = [
   ["Narcotics count", "How often is the count required (each shift or daily, per box)? What is the starting drug list (Fentanyl, Ketamine, Morphine, Versed)? What are the tag color choices?"],
   ["PPE intervals", "What are the default PPE inspection and cleaning intervals?"],
   ["Photos", "Photo uploads for journal and inspections wait for Shared foundations Stage 1 (file storage)."],
-  ["Schema / auth", "Stage 1.3 PIN, Stage 2.1 narcotics models, and later new tables each need explicit approval before build."],
+  ["Schema / auth", "Stage 2.1 narcotics models, and later new tables each need explicit approval before build."],
   ["Units page", "The unused Apparatus > Units placeholder was dropped with the Apparatus menu. Add it later only if asked."],
 ];
 
@@ -257,8 +258,8 @@ function StepCard({ s }: { s: Step }) {
 function StartHere() {
   return (
     <Stack gap={14}>
-      <Callout tone="info" title="Next: Stage 1.3 member PIN (waits for auth and schema approval)">
-        Stage 1.2 click-check passed December 23. Stage 1.3 adds a hashed member PIN and changes auth and the schema, so it waits for the operator's approval. Stage 2 Controlled Substances needs the PIN.
+      <Callout tone="info" title="Next: apply the Stage 1.3 PIN migration on staging">
+        Stage 1.3 is built on features/worktree-3. The operator makes a Neon backup and runs the migration on the staging database; then the agent merges to staging for the click-check. Stage 2 Controlled Substances needs the PIN.
       </Callout>
       <Callout tone="warning" title="Hard rules">
         Click tests only on cifpdil staging. Tenant isolation on every read and write. 24-hour time. No secrets in payloadJson. Demo tenant stays. No schema, migration, or auth without approval. Narcotics records are never hard-deleted. Migrations only add tables or columns.
@@ -434,11 +435,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Stage 1.2 click-check passed · Branch features/worktree-3 · Next is Stage 1.3 (auth and schema approval)</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · Stage 1.3 PIN built, waiting for the staging migration · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
-      <Callout tone="success" title="Stage 1.2 click-check passed; Stage 1.3 waits for approval">
-        Kits, Equipment, Hose, and SCBA link to an apparatus by Location, and Assets &gt; Apparatus shows Linked Items. Stage 1.3 member PIN needs auth and schema approval before build.
+      <Callout tone="success" title="Stage 1.3 PIN built; staging migration first">
+        Stage 1.2 passed. Stage 1.3 signing PIN is approved and built (hashed, 15-minute lock after 5 tries, admin reset). It reaches staging only after the operator applies the migration to the staging database.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
