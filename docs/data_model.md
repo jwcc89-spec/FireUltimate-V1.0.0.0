@@ -309,3 +309,18 @@ Add-only tables under tenant isolation. Migrations through `20261211180000_add_c
 | `Conversation` / `ConversationParticipant` / `ConversationGroup` / `Message` | Threads to groups **or** named people (not both); group threads use live membership |
 
 `message.new` preferences default to bell + email + text on. No auth secrets in `payloadJson`.
+
+## 15. Controlled substances (Logistics Stage 2)
+
+Add-only tables under tenant isolation, migration `20261223180000_add_controlled_substances` (approved 2026-12-23). Routes in `server/modules/controlled.mjs`.
+
+| Table | Purpose |
+|-------|---------|
+| `ControlledDrug` | Department drug list (name, concentration, unit, DEA schedule). Seeded with Fentanyl, Ketamine, Morphine, Versed; turned off, never deleted |
+| `ControlledLot` | Lot number and expiration per drug |
+| `ControlledEvent` | Append-only ledger: count, receive, restock, transfer, administer, waste, dispose, correction. Seal tag, flagged, `reversesEventId`; `detailsJson` holds notes, reason, incident number and signer explanations (no patient details) |
+| `ControlledEventLine` | Signed change to one lot in one box (`kitId`); count lines keep `expected` and `counted` with quantity 0 |
+| `ControlledSignature` | Two per event: user, name, EMS level copied at signing, method `pin`. The PIN is never stored |
+| `ControlledSettings` | One row per department: count frequency, tag number required/off, allowed signer EMS levels, expiration warning days |
+
+Drug boxes are `Kit` rows with `detailsJson.drugBox = true`. On hand is always summed from `ControlledEventLine`. There are no update or delete routes for the ledger; corrections reverse an event once.

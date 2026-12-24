@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-23 evening (Chicago). Logistics 1.3, 3.1, 3.2, 3.5, 3.6 and the 3.3 apparatus links passed click-check. Groups moved into Personnel Management (side entry "Groups" under Access/Restrictions; `/admin-functions/manage-groups` redirects admins, group leaders keep it) and User Type is Super Admin only, in red. Both on staging, waiting for click-check (steps in `sessions/2026-12-23-groups-into-personnel-user-type-superadmin.md`). Staging DB migration history is clean through `20261223140000`.
+Updated: 2026-12-23 night (Chicago). Built and on staging, waiting for click-check: Groups move + User Type (steps in `sessions/2026-12-23-groups-into-personnel-user-type-superadmin.md`), the rest of Logistics 3.3 (Daily Rig Checks, level / pick-from-list answers), 3.4 (kit content checks) and Stage 2 Controlled Substances (steps in `sessions/2026-12-23-logistics-3-3-3-4-stage-2-controlled.md`). Stage 2 adds migration `20261223180000_add_controlled_substances` (approved); the operator must run it on staging before the click-check. Staging DB migration history was clean through `20261223140000`.
 
 ## Branch / tip
 - `features/worktree-3`. Fetch at session start. Merge latest `staging/staging-checks` before code or plan edits.
@@ -11,7 +11,7 @@ Updated: 2026-12-23 evening (Chicago). Logistics 1.3, 3.1, 3.2, 3.5, 3.6 and the
 - Do not open a pull request from this branch into `main`. Staging stays the test branch.
 
 ## Active plan / Next
-- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** operator click-check for Groups move + User Type (session note above), then the rest of 3.3 (Daily Rig Checks page, level/select answers) once the operator says go. Weblink republished 2026-12-23 evening (same link, source sha256 matches repo copy). Local sessions have no canvas publish tool and the Publish button needs a Teams/Enterprise plan; to republish, start a **cloud** agent (Task, environment cloud) told to WriteCanvas the repo copy to canvas id `cfae4239-7169-4719-999c-6851c6faab5c` and stop if it would create a new link. Do not hand-edit the store files.
+- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** operator runs the Stage 2 migration on staging, then click-checks Groups/User Type, 3.3 rest, 3.4 and Stage 2. After that: Stage 4 (Supplies) planning only when the operator says go. Weblink republished 2026-12-23 evening (same link, source sha256 matches repo copy). Local sessions have no canvas publish tool and the Publish button needs a Teams/Enterprise plan; to republish, start a **cloud** agent (Task, environment cloud) told to WriteCanvas the repo copy to canvas id `cfae4239-7169-4719-999c-6851c6faab5c` and stop if it would create a new link. Do not hand-edit the store files.
 
 ## Hard rules
 - Operator click tests only on `https://cifpdil.staging.fireultimate.app`.
@@ -26,6 +26,8 @@ Updated: 2026-12-23 evening (Chicago). Logistics 1.3, 3.1, 3.2, 3.5, 3.6 and the
 - Logistics 3.1/3.2 (templates in `server/modules/inspectionTemplates.mjs`, header readings in the version's itemsJson `{ sections, header }`, editor `ApparatusTemplateEditor.tsx`) and 3.5 (bulk tests: `src/pages/assets/bulkTest.ts`, `BulkTestDialog.tsx`; one maintenance record per item).
 - Logistics 3.3 links (ChecklistAssignment targetKind apparatus; `templateForUnit`) and 3.6 permissions (approved 2026-12-23: `server/auth/equipmentAccess.mjs`; view = existing page.equipmentList/hose/scba.view keys; manage = equipment/hose/scba.manage; maintenance.manage no longer covers equipment).
 - Groups in Personnel Management (`PERSONNEL_GROUPS_PATH`, `GroupsPage embedded`) and User Type gated by `showUserType` (`isSuperadmin`, class `superadmin-only-text`) in `DepartmentDetailsPage`.
+- Logistics 3.3 rest + 3.4 (no schema): rig checks reuse the inspection engine with subjectKind `rigcheck` (`CHECK_KINDS` in `inspectionTemplates.mjs`); kit contents in `Kit.detailsJson.contents`; kit sections `kit-<kitId>` added by `unitKitSections`.
+- Logistics Stage 2 (schema approved 2026-12-23): `server/modules/controlled.mjs`, `src/pages/controlled/ControlledSubstancesPage.tsx`; append-only ledger, two PIN signers, alert key `controlled.discrepancy`; drug boxes = `Kit.detailsJson.drugBox`.
 - Stage 5 Labor tab, Repair Made Draft rule, and the passed click-check.
 - NERIS Aid Given/Received, Edit Fields, and the Add Additional Aid trash cancel (unless the operator reports a new bug).
 
