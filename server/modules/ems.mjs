@@ -24,6 +24,7 @@ import { illinoisProblems } from "./emsIllinois.mjs";
 import { applyDestinationCodes, buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
 import { importNemsisEmsXml } from "./emsNemsisImport.mjs";
 import { validateNemsisXml } from "./emsNemsisValidate.mjs";
+import { cleanSubmission, queueLockedChart, registerSubmissionRoutes, startSubmissionWorker } from "./emsSubmit.mjs";
 import { memberLevels } from "./personnel.mjs";
 import { scheduleCrew } from "./emsScheduleCrew.mjs";
 import { chartSyncChanges, chartValuesFromShared, pushChartValues } from "./customFields.mjs";
@@ -566,6 +567,8 @@ function cleanSettings(raw) {
     /** New medication rows start with the pick list's default dose (15.3). On unless the department turns it off. */
     defaultDoses: raw.defaultDoses !== false,
     workflows: cleanWorkflows(raw.workflows),
+    /** Send to IDPH (8.3): off until an admin turns it on with a start date; the server login and mode are separate. */
+    submission: cleanSubmission(raw.submission),
   };
   // Hidden fields cannot also be required (Edit Fields).
   const hiddenKeys = new Set(cleaned.hiddenFields);
@@ -698,6 +701,32 @@ export function cleanListItem(raw, partial = false) {
   if (raw.enabled !== undefined) item.enabled = raw.enabled !== false;
   if (raw.sortOrder !== undefined) item.sortOrder = Math.max(0, Math.min(9999, Math.trunc(Number(raw.sortOrder) || 0)));
   return item;
+}
+
+/** The file the state gets, built when it is sent: the chart as locked now, or the department's DEM. */
+export async function buildSubmissionFile(prisma, row) {
+  const settings = await agencySettingsFor(prisma, row.tenantId);
+  if (row.dataset === "DEM") return { xml: buildDemXml(settings).xml };
+  const report = row.reportId ? await findReport(prisma, row.tenantId, row.reportId) : null;
+  if (!report || report.status !== "Locked") return { skip: "The chart was unlocked or deleted before it was sent. It is queued again when it is locked." };
+  const destinations = await destinationsFor(prisma, row.tenantId);
+  return { xml: buildNemsisXml(report, applyDestinationCodes(payloadOf(report), destinations), { ...settings, destinations }) };
+}
+
+async function submissionSettingsFor(prisma) {
+  const rows = await prisma.emsAgencySettings.findMany();
+  return rows.map((row) => ({ tenantId: row.tenantId, submission: cleanSubmission(detailsOf(row).submission) }));
+}
+
+const submissionOptions = {
+  buildFile: buildSubmissionFile,
+  submissionSettingsFor,
+  submissionSettingFor: async (prisma, tenantId) => (await agencySettingsFor(prisma, tenantId)).submission,
+};
+
+/** Background sender for IDPH (does nothing unless IDPH_NEMSIS_MODE=live and a login is set). */
+export function startEmsSubmitWorker(prisma) {
+  return startSubmissionWorker(prisma, submissionOptions);
 }
 
 export function register(
@@ -1132,7 +1161,14 @@ export function register(
       const wasInfoNeeded = row.status === INFO_NEEDED_REPORT_STATUS;
       const updated = await prisma.emsReport.update({ where: { id: row.id }, data });
       await logChange(prisma, tenantId, row.id, request, actor, changed);
-      if (action.to === "Locked") await onChartLocked(prisma, { tenantId, report: updated, actor, wasInfoNeeded });
+      if (action.to === "Locked") {
+        await onChartLocked(prisma, { tenantId, report: updated, actor, wasInfoNeeded });
+        try {
+          await queueLockedChart(prisma, { tenantId, report: updated, submission: (await agencySettingsFor(prisma, tenantId)).submission, actor });
+        } catch (error) {
+          console.error("[ems submit] could not queue the chart:", error instanceof Error ? error.message : error);
+        }
+      }
       const note = text(request.body?.note, 2000);
       if (note) {
         await prisma.comment.create({
@@ -1574,6 +1610,8 @@ export function register(
       sendError(response, error, "Could not check the NEMSIS file.");
     }
   });
+
+  registerSubmissionRoutes(app, prisma, submissionOptions);
 
   /** Agency demographics as a NEMSIS DEMDataSet file (EMS managers only). */
   app.get("/api/ems/dem.xml", async (request, response) => {

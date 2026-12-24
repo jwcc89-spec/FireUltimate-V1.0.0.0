@@ -19,6 +19,7 @@ import { normalizeZip5 } from "../../ems/residentServiceArea";
 import { DOSE_UNIT_KEY, doseOf, formatDose, type MedDose } from "../../ems/medDose";
 import { BillingSettingsPanel } from "./EmsBillingSettings";
 import { WorkflowSettingsPanel } from "./EmsWorkflowSettings";
+import { SubmissionSettingsPanel } from "./EmsSubmissionSettings";
 import { restockOf, type RestockEntry } from "../../ems/restock";
 import { useModuleLookups } from "../../moduleLookups";
 import { getNerisValueOptions } from "../../nerisMetadata";
@@ -65,7 +66,7 @@ function ResidentZipAdd({ existing, onAdd }: { existing: string[]; onAdd: (zip: 
   );
 }
 
-type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "workflows" | "qm" | "billing";
+type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "workflows" | "qm" | "billing" | "submission";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "agency", label: "Agency" },
@@ -78,6 +79,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "workflows", label: "Workflows" },
   { id: "qm", label: "Quality Management" },
   { id: "billing", label: "Billing" },
+  { id: "submission", label: "State Submission" },
 ];
 
 const LIST_NAMES: { key: string; label: string }[] = [
@@ -614,7 +616,7 @@ export function EmsSettingsPage() {
         </div>
         <div className="header-actions">
           {message ? <span className="field-hint">{message}</span> : null}
-          {tab !== "lists" && tab !== "qm" && tab !== "billing" && tab !== "workflows" ? (
+          {tab !== "lists" && tab !== "qm" && tab !== "billing" && tab !== "workflows" && tab !== "submission" ? (
             <button type="button" className="primary-button compact-button" disabled={!settings || saving || !dirty} onClick={() => void save()}>
               {saving ? "Saving…" : "Save Settings"}
             </button>
@@ -969,6 +971,7 @@ export function EmsSettingsPage() {
           {tab === "fields" ? <HiddenFields settings={settings} set={set} /> : null}
           {tab === "qm" ? <QmSettingsPanel /> : null}
           {tab === "billing" ? <BillingSettingsPanel /> : null}
+          {tab === "submission" ? <SubmissionSettingsPanel setting={settings.submission} onSave={(submission) => saveNow({ submission }, true)} /> : null}
         </article>
       )}
     </section>

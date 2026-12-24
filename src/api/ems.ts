@@ -124,6 +124,8 @@ export interface EmsAgencySettings {
   defaultDoses?: boolean;
   /** Call-type workflows (ePCR Settings > Workflows). */
   workflows?: EmsWorkflow[];
+  /** Send to IDPH (8.3). Only charts locked on or after startDate are sent. */
+  submission?: EmsSubmissionSetting;
   /** QM pick lists (edited on the Quality Management settings tab). */
   qm?: { feedbackCategories: string[]; ratings: string[] };
 }
@@ -261,6 +263,41 @@ export const checkDemNemsis = () => apiJson<NemsisCheckResult>("/api/ems/dem/val
 
 export const getEmsSettings = () => apiJson<EmsAgencySettings>("/api/ems/settings");
 /** QM lists are left out: they save from the QM tab, and the server keeps the stored ones. */
+export interface EmsSubmissionSetting {
+  enabled: boolean;
+  startDate: string;
+}
+
+export interface EmsSubmissionConfig extends EmsSubmissionSetting {
+  mode: "off" | "check" | "live";
+  endpointHost: string;
+  hasLogin: boolean;
+  username: string;
+  organization: string;
+}
+
+export interface EmsSubmissionRow {
+  id: string;
+  dataset: "EMS" | "DEM";
+  reportId: string;
+  reportNumber: string;
+  status: string;
+  attempts: number;
+  lastAttemptAt: string;
+  nextAttemptAt: string;
+  requestHandle: string;
+  responseCode: string;
+  responseSummary: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export const getEmsSubmissions = () => apiJson<{ config: EmsSubmissionConfig; rows: EmsSubmissionRow[] }>("/api/ems/submissions");
+export const checkEmsStateLogin = () =>
+  apiJson<{ loginWorks: boolean; statusCode: number | null; limitKb: number | null; message: string; checkedAt: string }>("/api/ems/submissions/check", send("POST", {}));
+export const sendEmsDem = () => apiJson<EmsSubmissionRow>("/api/ems/submissions/dem", send("POST", {}));
+export const retryEmsSubmission = (id: string) => apiJson<EmsSubmissionRow>(`/api/ems/submissions/${encodeURIComponent(id)}/retry`, send("POST", {}));
+
 export const saveEmsSettings = (settings: EmsAgencySettings) =>
   apiJson<EmsAgencySettings>("/api/ems/settings", send("PUT", { ...settings, qm: undefined }));
 

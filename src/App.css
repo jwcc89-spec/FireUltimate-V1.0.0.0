@@ -18700,3 +18700,26 @@ body.neris-ehr-open .page-content {
     display: none;
   }
 }
+
+.ems-submission-config {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.ems-submission-config dt {
+  font-weight: 700;
+}
+
+.ems-submission-config dd {
+  margin: 0;
+}
+
+.ems-submission-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
