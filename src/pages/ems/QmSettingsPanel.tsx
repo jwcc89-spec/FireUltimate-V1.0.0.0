@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, ClipboardCheck, LayoutList, ListChecks, MessageCircle, Plus, Star, Trash2, Users, X } from "lucide-react";
+import { ArrowRight, ClipboardCheck, LayoutList, ListChecks, MessageCircle, PencilLine, Plus, Star, Trash2, Users, X } from "lucide-react";
 import {
   clinicalSummaryFieldsOf,
+  editRuleForType,
   getQmSettings,
   qmStatusTone,
   QM_SUMMARY_FIELD_KEYS,
   QM_SUMMARY_FIELD_LABELS,
   saveQmSettings,
   summaryFieldsForType,
+  type QmEditRule,
   type QmReviewType,
   type QmSettings,
   type QmSummaryFieldKey,
@@ -17,10 +19,16 @@ import { NerisFlatMultiOptionSelect } from "../../NerisFlatSelects";
 import { errorText } from "../maintenance/maintenanceUtils";
 
 /** A review type plus the Summary page fields chosen for it (saved in the QM lists by type name). */
-type EditableType = QmReviewType & { summaryFields: string[] };
+type EditableType = QmReviewType & { summaryFields: string[]; editRule: QmEditRule };
 
 const BUILT_IN = new Set<string>(QM_SUMMARY_FIELD_KEYS);
 const CHART_FIELD_OPTIONS = QM_CHART_FIELDS.map((entry) => ({ value: entry.key, label: `${entry.section} › ${entry.label}` }));
+/** "ePayment.*" picks every field in that NEMSIS section, including fields added later. */
+const EDIT_SECTION_OPTIONS = [...new Set(QM_CHART_FIELDS.map((entry) => entry.key.split(".")[0]).filter((prefix) => /^e[A-Z]/.test(prefix)))]
+  .sort()
+  .map((prefix) => ({ value: `${prefix}.*`, label: `All ${prefix} fields (${prefix}.*)` }));
+const EDIT_FIELD_OPTIONS = [...EDIT_SECTION_OPTIONS, ...CHART_FIELD_OPTIONS];
+const EDIT_MODE_LABELS: Record<QmEditRule["mode"], string> = { all: "Every field", list: "Only these fields", none: "Nothing (send it back to the crew)" };
 const ACCENTS = ["#6366f1", "#0ea5e9", "#22c55e", "#f59e0b", "#ec4899", "#14b8a6"];
 /** Documentation and Clinical names stay fixed (Stage 13.10). */
 function isLockedReviewTypeName(name: string): boolean {
@@ -38,6 +46,7 @@ function newType(sortOrder: number): EditableType {
     sortOrder,
     enabled: true,
     summaryFields: [...QM_SUMMARY_FIELD_KEYS],
+    editRule: { mode: "none", fields: [] },
   };
 }
 
@@ -105,7 +114,8 @@ export function QmSettingsPanel() {
   const [error, setError] = useState("");
 
   const take = (next: QmSettings) => {
-    setSettings({ ...next, reviewTypes: next.reviewTypes.map((type) => ({ ...type, summaryFields: summaryFieldsForType(next, type.name) })) });
+    setSettings({ ...next, reviewTypes: next.reviewTypes.map((type) => ({ ...type, summaryFields: summaryFieldsForType(next, type.name), editRule: editRuleForType(next, type.name) })),
+    });
     setCategories(next.feedbackCategories);
     setRatings(next.ratings);
     setDirty(false);
@@ -156,6 +166,9 @@ export function QmSettingsPanel() {
         clinicalSummaryFields: clinicalSummaryFieldsOf(settings),
         summaryFieldsByType: Object.fromEntries(
           settings.reviewTypes.filter((type) => type.name.trim()).map((type) => [type.name.trim().toLowerCase(), type.summaryFields]),
+        ),
+        editFieldsByType: Object.fromEntries(
+          settings.reviewTypes.filter((type) => type.name.trim()).map((type) => [type.name.trim().toLowerCase(), type.editRule]),
         ),
       });
       take({ ...next, groups });
@@ -334,6 +347,40 @@ export function QmSettingsPanel() {
               searchPlaceholder="Search chart fields..."
               usePortal
             />
+          </section>
+
+          <section className="qm-set-section">
+            <h4>
+              <PencilLine size={16} aria-hidden="true" /> Reviewer can fix on a locked chart
+            </h4>
+            <p className="field-hint">
+              While a chart has this review, its reviewers can change these fields without unlocking it. Every change is saved in the chart&apos;s Change history with
+              the old and new value.
+            </p>
+            <div className="qm-chips">
+              {(Object.keys(EDIT_MODE_LABELS) as QmEditRule["mode"][]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={type.editRule.mode === mode ? "active" : ""}
+                  aria-pressed={type.editRule.mode === mode}
+                  onClick={() => setType(index, { editRule: { mode, fields: mode === "list" ? type.editRule.fields : [] } })}
+                >
+                  {EDIT_MODE_LABELS[mode]}
+                </button>
+              ))}
+            </div>
+            {type.editRule.mode === "list" ? (
+              <NerisFlatMultiOptionSelect
+                inputId={`qm-edit-fields-${index}`}
+                value={type.editRule.fields.join(",")}
+                options={EDIT_FIELD_OPTIONS}
+                onChange={(joined) => setType(index, { editRule: { mode: "list", fields: joined.split(",").map((entry) => entry.trim()).filter(Boolean) } })}
+                placeholder="Pick fields or whole sections"
+                searchPlaceholder="Search chart fields..."
+                usePortal
+              />
+            ) : null}
           </section>
         </article>
       ))}

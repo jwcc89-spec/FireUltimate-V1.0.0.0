@@ -15,6 +15,7 @@ import {
   type QmPerson,
   getQmReview,
   getQmReviews,
+  isScoredReviewType,
   qmStatusTone,
   QM_SUMMARY_FIELD_LABELS,
   type QmReviewDetail,
@@ -28,6 +29,7 @@ import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { useClinicalQmOnly } from "../../useMyPermissions";
 import { errorText, formatDateKey, formatTimestamp24 } from "../maintenance/maintenanceUtils";
 import { EmsPrintView } from "./EmsPrintView";
+import { QmStars } from "./QmStars";
 import { QmFeedbackList, QmMessageThread } from "./EmsQmPanels";
 
 const START_STATUS = "In Progress";
@@ -738,6 +740,14 @@ export function QmReviewPage({ reviewId }: { reviewId: string }) {
                       />
                     </div>
                   </div>
+                  {isScoredReviewType(review.reviewTypeName) ? (
+                    <div className="qm-sum-item">
+                      <span className="qm-sum-label">Score</span>
+                      <div className="qm-sum-control">
+                        <QmStars score={review.score} disabled={busy} onChange={(next) => void run(() => updateQmReview(review.id, { score: next }))} />
+                      </div>
+                    </div>
+                  ) : null}
                 </SummarySection>
                 {incidentKeys.some(show) || showPatient ? (
                   <SummarySection title="Incident">

@@ -886,23 +886,23 @@ const stages: StageDef[] = [
     steps: [
       {
         n: "16.1",
-        status: "Next",
+        status: "Done",
         title: "Fields each review type may edit (P2-14)",
         problem: "Admin-only fields (ems.adminFields) can be edited on a locked chart, but there is no per-review-type list.",
         why: "A billing reviewer should fix billing fields only; a documentation reviewer may fix other fields; clinical may fix none.",
         fix: "EMS Settings > Quality Management: for each review type (Documentation, Billing, Clinical, and admin-added types), pick which chart fields the reviewer may edit while that review is open. Every edit is logged with reviewer, time, old and new value. Stored with the QM settings in EmsAgencySettings.detailsJson. Touches who can edit, so it needs operator OK.",
         who: "Agent after operator OK (access rule change); operator click-check",
-        done: "A billing reviewer can change ePayment fields on a locked chart and nothing else; the change log shows the edit.",
+        done: "A billing reviewer can change ePayment fields on a locked chart and nothing else; the change log shows the edit. Built 2026-12-24 (defaults: Documentation all fields, Billing ePayment only, Clinical none; History shows old → new and the review type); waiting on operator staging click-check.",
       },
       {
         n: "16.2",
-        status: "New",
+        status: "Done",
         title: "Reviewer scores and a personal score card (P2-15, P2-16)",
         problem: "QM has a rating list but no score per chart that rolls up per member.",
         why: "Members should see how they are doing. Scores can feed Analytics and maybe year-end awards.",
         fix: "Documentation and Clinical reviewers give a score (admin-set scale or checklist). The AI pre-review score (AI assistant plan 2.3) shows beside it when that exists. Each member's dashboard shows their own score card (average by month, recent feedback). Analytics plan 6.1 reports on it. Members see only their own scores.",
         who: "Agent; operator picks the scale",
-        done: "A reviewer scores a chart; the crew member sees it on their score card; another member cannot.",
+        done: "A reviewer scores a chart; the crew member sees it on their score card; another member cannot. Built 2026-12-24: 1 to 5 stars beside Rating (new EmsQmReview.score column, migration 20261224190000_add_ems_qm_review_score), My ePCR Scores dashboard widget and ePCR list panel with reviewer names; waiting on migration + operator staging click-check.",
       },
     ],
   },
@@ -924,6 +924,7 @@ const timeline = [
 ];
 
 const decided = [
+  ["Stage 16 batch (2026-12-24)", "Review edit rules per type, saved with QM settings; defaults Documentation = all fields, Billing = ePayment only, Clinical = none. Any review on the chart counts (reviews are never closed). Edits log old → new and the review type. Scores: keep the Rating list and add a separate 1 to 5 star score (Documentation and Clinical only; schema change approved). Members see reviewer names and only their own scores."],
   ["Stage 15 batch (2026-12-23)", "Draft Region VII doses approved as-is (adult defaults on all charts). ALS assessment alone = ALS1. Emergency from Response Mode to Scene. Restock is a crew reminder on Review with Send to crew (text), never billing; restock items edited in Pick Lists. Workflows can require fields, procedures and medications, and missing items block Lock."],
   ["Scope", "Full path: valid XML, validation, NEMSIS TAC, IDPH validation, live monthly submission, and HIPAA (2026-12-09). TAC is optional for Illinois since 2026-12-10 (see IDPH testing)."],
   ["Validation", "Inside FireUltimate on the server, with plain-language errors on the chart (2026-12-09)."],
@@ -962,7 +963,8 @@ const stillOpen = [
   ["Production migration", "The Stage 12/13 migration is applied on staging only. Apply on production (Neon backup first) before Batch C reaches production."],
   ["Manual defibrillation (15.4)", "Operator unsure: add a separate Manual Defibrillation pick-list item so a manual shock suggests ALS2 (today Defibrillation only adds a note). Billable-only suggestion: test later."],
   ["Workflow rule format (15.6)", "Workflows use the Edit Fields condition shape in EMS settings JSON. Convert when Shared foundations Stage 7 picks a shared rule format."],
-  ["Score scale (before 16.2)", "Score out of 100, 1 to 5, or a checklist? Do members see reviewer names on their score card?"]
+  ["Production migration (16.2)", "Migration 20261224190000_add_ems_qm_review_score (EmsQmReview.score) must be applied on staging before click-checks and on production (Neon backup first) before Stage 16 reaches production."],
+  ["QM reviewer chart access (16.1)", "A QM reviewer edits fields from the chart itself, so they must also be able to open locked charts (ePCR reviewer or admin-only-field access). Opening rules were not widened. Because locking auto-opens a Documentation review, anyone with QM access can fix any field on a locked chart (logged in History)."]
 
 ];
 
@@ -1014,7 +1016,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). Next: Stage 16 QM extras, which need operator OK first (16.1 changes who can edit a locked chart; 16.2 needs a score scale). Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). 16.1 and 16.2 built 2026-12-24; apply migration 20261224190000 on staging, then operator click-check. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

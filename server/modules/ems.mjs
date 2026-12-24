@@ -27,7 +27,16 @@ import { validateNemsisXml } from "./emsNemsisValidate.mjs";
 import { memberLevels } from "./personnel.mjs";
 import { scheduleCrew } from "./emsScheduleCrew.mjs";
 import { chartSyncChanges, chartValuesFromShared, pushChartValues } from "./customFields.mjs";
-import { INFO_NEEDED_REPORT_STATUS, addQmMessage, cleanQmLists, crewQmView, onChartLocked } from "./emsQm.mjs";
+import {
+  INFO_NEEDED_REPORT_STATUS,
+  NO_REVIEW_EDIT,
+  addQmMessage,
+  cleanQmLists,
+  crewQmView,
+  onChartLocked,
+  reviewEditAllows,
+  reviewerEditAccess,
+} from "./emsQm.mjs";
 import { applyResidentServiceArea, cleanResidentZipCodes } from "./residentServiceArea.mjs";
 import {
   actorOf,
@@ -142,6 +151,18 @@ function changedKeys(before, after) {
 
 function payloadOf(row) {
   return isPlainObject(row?.payload) ? row.payload : {};
+}
+
+const shortValue = (value) => {
+  if (value === undefined || value === null || value === "") return "(blank)";
+  if (Array.isArray(value)) return value.every((entry) => typeof entry !== "object") ? `"${value.join(", ").slice(0, 80)}"` : `${value.length} row(s)`;
+  if (typeof value === "object") return "(changed)";
+  return `"${String(value).slice(0, 80)}"`;
+};
+
+/** "ePayment.01 = "2601005" → "2601003" (Billing review)" — the chart's history shows the field label in front. */
+export function lockedChangeEntry(key, from, to, note = "") {
+  return `${key} = ${shortValue(from)} → ${shortValue(to)}${note}`;
 }
 
 function str(value) {
@@ -840,7 +861,8 @@ export function register(
       const found = await openableReport(prisma, request, response, tenantId);
       if (!found) return;
       await logAccess(prisma, tenantId, request, "view", found.row);
-      response.json({ ok: true, data: serializeDetail(found.row, found.viewer) });
+      const reviewEdit = found.row.status === "Locked" ? await reviewerEditAccess(prisma, request, tenantId, found.row.id) : NO_REVIEW_EDIT;
+      response.json({ ok: true, data: { ...serializeDetail(found.row, found.viewer), viewerReviewEdit: reviewEdit } });
     } catch (error) {
       sendError(response, error, "Could not load the ePCR.");
     }
@@ -894,9 +916,12 @@ export function register(
         return;
       }
       const adminOnly = new Set((await agencySettingsFor(prisma, tenantId)).adminOnlyFields);
-      // Locked charts are read-only for everyone (including admins) except admin-only fields for billing/reviewers.
+      // Locked charts are read-only for everyone (including admins) except admin-only fields for billing/reviewers, and
+      // the fields a QM review type on this chart lets its reviewer fix (16.1).
       const adminFieldsOnly = row.status === "Locked";
-      if (adminFieldsOnly && (!viewer.adminFields || adminOnly.size === 0)) {
+      const reviewEdit = adminFieldsOnly ? await reviewerEditAccess(prisma, request, tenantId, row.id) : NO_REVIEW_EDIT;
+      const canReviewEdit = reviewEdit.all || reviewEdit.fields.length > 0;
+      if (adminFieldsOnly && (!viewer.adminFields || adminOnly.size === 0) && !canReviewEdit) {
         throw new PublicError("This report is locked. Unlock it to edit, or use billing permission for admin-only fields.");
       }
       if (adminFieldsOnly && (request.body?.reportNumber !== undefined || request.body?.incidentId !== undefined)) {
@@ -932,12 +957,19 @@ export function register(
       if (request.body?.payload !== undefined || data.reportNumber) {
         const source = request.body?.payload !== undefined ? cleanPayload(request.body.payload) : before;
         const payload = adminFieldsOnly ? { ...before } : { ...source };
-        // Locked: take only the admin-only fields from the request. Crews without the permission never change them.
-        const takeAdminFields = adminFieldsOnly || viewer.adminFields;
-        for (const key of adminOnly) {
-          const from = takeAdminFields ? source : before;
+        const take = (key, from) => {
           if (from[key] === undefined) delete payload[key];
           else payload[key] = from[key];
+        };
+        if (adminFieldsOnly && canReviewEdit) {
+          for (const key of new Set([...Object.keys(source), ...Object.keys(before)])) {
+            if (!adminOnly.has(key) && reviewEditAllows(reviewEdit, key)) take(key, source);
+          }
+        }
+        // Locked: take only the admin-only fields from the request. Crews without the permission never change them.
+        for (const key of adminOnly) {
+          const allowed = viewer.adminFields || (adminFieldsOnly && reviewEditAllows(reviewEdit, key));
+          take(key, allowed ? source : before);
         }
         // Stage 13.12: when the patient home ZIP changes, fill ePayment.08 from the resident ZIP list.
         const zipChanged = String(payload["ePatient.09"] ?? "") !== String(before["ePatient.09"] ?? "");
@@ -946,7 +978,10 @@ export function register(
           Object.assign(payload, applyResidentServiceArea(payload, agency.residentZipCodes));
         }
         payload["eRecord.01"] = reportNumber;
-        fieldNames = [...fieldNames, ...changedKeys(before, payload).filter((key) => key !== "eRecord.01")];
+        const changed = changedKeys(before, payload).filter((key) => key !== "eRecord.01");
+        // A locked chart's change log keeps the old and new value, and the review that allowed it (16.1).
+        const reviewNote = canReviewEdit ? ` (${reviewEdit.typeNames.join(", ")} review)` : "";
+        fieldNames = [...fieldNames, ...(adminFieldsOnly ? changed.map((key) => lockedChangeEntry(key, before[key], payload[key], reviewNote)) : changed)];
         data.payload = payload;
         Object.assign(data, summaryColumns(payload, request.body?.summary, row.serviceDate ?? row.createdAt));
       }
@@ -1142,6 +1177,74 @@ export function register(
       response.json({ ok: true, data: rows.filter((row) => isCrewOrAuthor(row, viewer)).map(serializeSummary) });
     } catch (error) {
       sendError(response, error, "Could not load charts that need fixing.");
+    }
+  });
+
+  /** My QM score card (16.2): star scores on charts I was on (or locked), by month, and recent feedback sent to me. Only mine. */
+  app.get("/api/ems/my-scores", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const viewer = await viewerFor(prisma, request, tenantId);
+      const scored = (await prisma.emsQmReview.findMany({ where: { tenantId } })).filter((review) => Number.isInteger(review.score));
+      const reportIds = [...new Set(scored.map((review) => review.reportId))];
+      const reports = reportIds.length ? await prisma.emsReport.findMany({ where: { tenantId, id: { in: reportIds }, deletedAt: null } }) : [];
+      const mine = new Map(reports.filter((row) => isCrewOrAuthor(row, viewer)).map((row) => [row.id, row]));
+      const types = new Map((await prisma.emsQmReviewType.findMany({ where: { tenantId } })).map((type) => [type.id, type.name]));
+      const reviews = scored
+        .filter((review) => mine.has(review.reportId))
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .map((review) => {
+          const report = mine.get(review.reportId);
+          return {
+            id: review.id,
+            reportId: review.reportId,
+            reportNumber: report.reportNumber,
+            serviceDate: formatDateOnly(report.serviceDate),
+            reviewTypeName: types.get(review.reviewTypeId) ?? "",
+            score: review.score,
+            reviewerName: review.reviewerName || review.updatedBy,
+            scoredAt: review.updatedAt.toISOString(),
+          };
+        });
+      const byMonth = new Map();
+      for (const review of reviews) {
+        const month = review.scoredAt.slice(0, 7);
+        const entry = byMonth.get(month) ?? { month, total: 0, count: 0 };
+        entry.total += review.score;
+        entry.count += 1;
+        byMonth.set(month, entry);
+      }
+      const average = (total, count) => (count ? Math.round((total / count) * 10) / 10 : null);
+      const reviewIds = reviews.map((review) => review.id);
+      const feedback = reviewIds.length
+        ? (await prisma.emsQmFeedback.findMany({ where: { tenantId, reviewId: { in: reviewIds } } }))
+            .filter((row) => row.sentToCrewAt)
+            .sort((a, b) => b.createdAt - a.createdAt)
+            .slice(0, 5)
+            .map((row) => ({
+              id: row.id,
+              reportNumber: reviews.find((review) => review.id === row.reviewId)?.reportNumber ?? "",
+              category: row.category,
+              text: row.text,
+              createdAt: row.createdAt.toISOString(),
+            }))
+        : [];
+      response.json({
+        ok: true,
+        data: {
+          average: average(reviews.reduce((sum, review) => sum + review.score, 0), reviews.length),
+          count: reviews.length,
+          months: [...byMonth.values()]
+            .sort((a, b) => b.month.localeCompare(a.month))
+            .slice(0, 12)
+            .map((entry) => ({ month: entry.month, average: average(entry.total, entry.count), count: entry.count })),
+          recent: reviews.slice(0, 10),
+          feedback,
+        },
+      });
+    } catch (error) {
+      sendError(response, error, "Could not load your QM scores.");
     }
   });
 
