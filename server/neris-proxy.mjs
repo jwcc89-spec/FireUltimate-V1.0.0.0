@@ -85,6 +85,13 @@ import {
 } from "./auth/permissions.mjs";
 import { keepHiddenSuperadminEntries } from "./auth/superadminPayload.mjs";
 import { isPlatformHqRequest, platformTenantRow } from "./auth/platformHq.mjs";
+import {
+  applyMenuSwitchesToGrants,
+  disabledListFromChecks,
+  isRequestBlockedByMenuSwitch,
+  menuSwitchView,
+  normalizeDisabledMenus,
+} from "./auth/menuSwitches.mjs";
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
 import { hasPermission, isHiddenPermission, resolveAccess, superadminOnlyKeys, whoHasAccess, withoutHiddenPermissions } from "./auth/access.mjs";
 import { clinicalQmLockdownAllows } from "./auth/clinicalQm.mjs";
@@ -1985,6 +1992,7 @@ app.use(async (request, response, next) => {
         name: demoTenant.name,
         host,
         nerisEntityId: trimValue(demoTenant.nerisEntityId),
+        disabledMenus: normalizeDisabledMenus(demoTenant.disabledMenusJson),
       };
       next();
       return;
@@ -2009,6 +2017,7 @@ app.use(async (request, response, next) => {
       name: domain.tenant.name,
       host,
       nerisEntityId: trimValue(domain.tenant.nerisEntityId),
+      disabledMenus: normalizeDisabledMenus(domain.tenant.disabledMenusJson),
     };
     next();
   } catch (error) {
@@ -2079,6 +2088,19 @@ app.use(async (request, response, next) => {
       message: publicErrorMessage(error, "Sign-in check failed."),
     });
   }
+});
+
+// Menus Fire Ultimate HQ switched off for this department (Shared foundations 4.2): their API routes answer 403.
+app.use((request, response, next) => {
+  if (request.auth && isRequestBlockedByMenuSwitch(request.tenant?.disabledMenus, request.path)) {
+    response.status(403).json({
+      ok: false,
+      code: "MENU_OFF",
+      message: "This part of Fire Ultimate is not turned on for your department.",
+    });
+    return;
+  }
+  next();
 });
 
 app.use(async (request, response, next) => {
@@ -2184,6 +2206,64 @@ app.get("/api/platform/context", (request, response) => {
   response.json({ ok: true, data: { isHq: isPlatformHqRequest(request) } });
 });
 
+app.get("/api/platform/tenants/:tenantId/menus", async (request, response) => {
+  if (!isPlatformHqRequest(request)) {
+    response.status(403).json({ ok: false, message: "You do not have access to this page." });
+    return;
+  }
+  try {
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: String(request.params.tenantId ?? "") },
+      select: { id: true, slug: true, name: true, disabledMenusJson: true },
+    });
+    if (!tenant) {
+      response.status(404).json({ ok: false, message: "Department not found." });
+      return;
+    }
+    response.json({
+      ok: true,
+      data: { tenant: { id: tenant.id, slug: tenant.slug, name: tenant.name }, menus: menuSwitchView(tenant.disabledMenusJson) },
+    });
+  } catch (error) {
+    response.status(500).json({ ok: false, message: publicErrorMessage(error, "Could not load menus.") });
+  }
+});
+
+app.put("/api/platform/tenants/:tenantId/menus", async (request, response) => {
+  if (!isPlatformHqRequest(request)) {
+    response.status(403).json({ ok: false, message: "You do not have access to this page." });
+    return;
+  }
+  try {
+    const checks = request.body && typeof request.body === "object" ? request.body.checks : null;
+    if (!checks || typeof checks !== "object" || Array.isArray(checks)) {
+      response.status(400).json({ ok: false, message: "Send the on/off choices for each menu and page." });
+      return;
+    }
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: String(request.params.tenantId ?? "") },
+      select: { id: true, slug: true, disabledMenusJson: true },
+    });
+    if (!tenant) {
+      response.status(404).json({ ok: false, message: "Department not found." });
+      return;
+    }
+    const before = normalizeDisabledMenus(tenant.disabledMenusJson);
+    const disabled = disabledListFromChecks(checks);
+    await prisma.tenant.update({ where: { id: tenant.id }, data: { disabledMenusJson: disabled } });
+    await auditAccountChange(
+      request.tenant.id,
+      request.auth,
+      "platform.menus",
+      tenant.slug,
+      `Switched off before: ${before.join(", ") || "none"}. Now: ${disabled.join(", ") || "none"}.`,
+    );
+    response.json({ ok: true, data: { menus: menuSwitchView(disabled) } });
+  } catch (error) {
+    response.status(500).json({ ok: false, message: publicErrorMessage(error, "Could not save menus.") });
+  }
+});
+
 app.get("/api/platform/tenants", async (request, response) => {
   if (!isPlatformHqRequest(request)) {
     response.status(403).json({ ok: false, message: "You do not have access to this page." });
@@ -2198,6 +2278,7 @@ app.get("/api/platform/tenants", async (request, response) => {
         name: true,
         status: true,
         createdAt: true,
+        disabledMenusJson: true,
         domains: { select: { hostname: true, isPrimary: true }, orderBy: { hostname: "asc" } },
         _count: { select: { users: true } },
       },
@@ -2219,7 +2300,11 @@ app.get("/api/permissions", async (request, response) => {
     response.json({
       ok: true,
       role: canonicalRole(request.auth.role),
-      grants: withoutHiddenPermissions(access.grants, request.auth.role, access.minimumRoles),
+      grants: withoutHiddenPermissions(
+        applyMenuSwitchesToGrants(access.grants, request.tenant?.disabledMenus),
+        request.auth.role,
+        access.minimumRoles,
+      ),
       superadminOnlyKeys: superadminOnlyKeys(request.auth.role, access.minimumRoles),
       canEditAccess: access.canEditAccess,
       clinicalQmOnly: access.clinicalQmLockdown === true,

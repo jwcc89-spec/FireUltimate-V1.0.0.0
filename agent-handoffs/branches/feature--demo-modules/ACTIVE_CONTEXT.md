@@ -2,13 +2,13 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-24 (America/Chicago) — 2.1 Done. 8.1 Job runner built (`server/jobs/runner.mjs`, migration `20261224150000_add_job_run`), waiting on operator to apply the migration on staging Neon; then agent checks JobRun rows after 2 hours. Build order after 8.1: 4.2, then 5.2. Both packets approved 2026-12-24 (4.2: new modules start OFF for every department; 5.2: per-seat 'any one of' lists, OOR via overrides, Paramedic/EMT-B expiry from Personnel details EMS license, 30-day warning; already-scheduled shifts after expiry stay, seat flagged red, admins notified; no 'all of' seats). Detail: `sessions/2026-12-24-job-runner-8-1.md`.
+Updated: 2026-12-24 (America/Chicago) — 8.1 JobRun applied on staging by operator ~4:10 p.m. and working (one more check after two hourly runs). 4.2 menu switches built on `feature/demo-modules` ONLY: **do not merge to staging until the operator applies migration `20261224200000_add_tenant_disabled_menus` on staging Neon** (the new Tenant column breaks every query without it). Next after 4.2: 5.2. Detail: `sessions/2026-12-24-menu-switches-4-2.md`.
 
 ---
 
 ## Current branch
 - `feature/demo-modules` only. Session start: fetch, pull this branch, then merge `origin/staging/staging-checks`. After changes: commit + push → pull/merge/push `staging/staging-checks` → switch back. If Git reports a conflict, stop and name the files; do not edit those files or pick a side. **No PR unless asked. Never force-push. Never create/switch branches unless operator says so.** Production: merge staging → `main` only with written OK.
-- Stage 12 migration `20261216180000_add_maintenance_assigned_user_id` is applied on staging Neon. **Production Neon not applied** — needs written OK before any main merge. Same for `20261224150000_add_job_run` (code runs the PM scan without a lock until the table exists).
+- Stage 12 migration `20261216180000_add_maintenance_assigned_user_id` is applied on staging Neon. **Production Neon not applied** — needs written OK before any main merge. Same for `20261224150000_add_job_run` and `20261224200000_add_tenant_disabled_menus` (production not applied).
 
 ## Staging / production tip
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: `MESSAGING_MODE=log`.

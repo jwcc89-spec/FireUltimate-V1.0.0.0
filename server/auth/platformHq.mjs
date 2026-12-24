@@ -25,6 +25,7 @@ export function platformTenantRow(tenant) {
     hostname: primary?.hostname ?? "",
     otherHostnames: domains.filter((domain) => domain !== primary).map((domain) => domain.hostname),
     userCount: Number(tenant._count?.users ?? 0),
+    menusOff: Array.isArray(tenant.disabledMenusJson) ? tenant.disabledMenusJson.filter((entry) => !String(entry).startsWith("+")).length : 0,
     createdAt: tenant.createdAt instanceof Date ? tenant.createdAt.toISOString() : String(tenant.createdAt ?? ""),
   };
 }
