@@ -228,10 +228,17 @@ export function isHiddenPermission(key, viewerRole, minimumRoles = {}) {
   return canonicalRole(minimumRoles[key] ?? item.minimumRole) === "superadmin";
 }
 
+/** Hidden keys stay in the map as false: a missing key would fall back to the old role rules in the browser and show the page. */
 export function withoutHiddenPermissions(grants, viewerRole, minimumRoles = {}) {
   return Object.fromEntries(
-    Object.entries(grants).filter(([key]) => !isHiddenPermission(key, viewerRole, minimumRoles)),
+    Object.entries(grants).map(([key, value]) => [key, isHiddenPermission(key, viewerRole, minimumRoles) ? false : value]),
   );
+}
+
+/** Keys only a superadmin can use in this department (catalog default or a department override); empty for everyone else. */
+export function superadminOnlyKeys(viewerRole, minimumRoles = {}) {
+  if (canonicalRole(viewerRole) !== "superadmin") return [];
+  return ACCESS_KEYS.filter((key) => canonicalRole(minimumRoles[key] ?? ACCESS_CATALOG_BY_KEY.get(key)?.minimumRole) === "superadmin");
 }
 
 export async function hasPermission(prisma, request, permission) {

@@ -475,6 +475,13 @@ body.resizing-shell-sidebar {
   color: #dc2626;
 }
 
+/* Sidebar page a superadmin made superadmin-only in this department (dark sidebar, so a lighter red). */
+.submenu-link.submenu-link-superadmin-only,
+.submenu-link.submenu-link-superadmin-only:hover,
+.submenu-link.submenu-link-superadmin-only.active {
+  color: #f87171;
+}
+
 .submenu-link-beta {
   display: block;
   padding: 0.4rem 0.6rem;

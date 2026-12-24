@@ -232,7 +232,7 @@ import { AccessGate, AccessPageBar, EditAccessToggle } from "./access/AccessGate
 import { ModuleSettingsGear } from "./access/ModuleSettingsGear";
 import { moduleSettingsForMenu, moduleSettingsForPath } from "./access/moduleSettingsMap";
 import { AdminSideLayout } from "./components/AdminSideLayout";
-import { useClinicalQmOnly, useMyPermissions } from "./useMyPermissions";
+import { useClinicalQmOnly, useMyPermissions, useSuperadminOnlyKeys } from "./useMyPermissions";
 
 interface SessionState {
   isAuthenticated: boolean;
@@ -3524,6 +3524,8 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
   const navigate = useNavigate();
   const permissionGrants = useMyPermissions();
   const clinicalQmOnly = useClinicalQmOnly();
+  const superadminOnlyKeys = useSuperadminOnlyKeys();
+  const superadminOnlyKeySet = useMemo(() => new Set(superadminOnlyKeys), [superadminOnlyKeys]);
   const pageModuleSettings = moduleSettingsForPath(normalizePath(location.pathname));
   useEmsIdleSignOut(/^\/reporting\/(ems|qm)(\/|$)/.test(normalizePath(location.pathname)), onLogout);
   const [leadsAnyGroup, setLeadsAnyGroup] = useState(false);
@@ -3879,7 +3881,14 @@ function ShellLayout({ session, onLogout }: ShellLayoutProps) {
                           key={submenu.path}
                           to={submenu.path}
                           className={({ isActive }) =>
-                            `submenu-link ${isActive ? "active" : ""}`
+                            `submenu-link ${isActive ? "active" : ""} ${
+                              submenu.accessKey && superadminOnlyKeySet.has(submenu.accessKey) ? "submenu-link-superadmin-only" : ""
+                            }`
+                          }
+                          title={
+                            submenu.accessKey && superadminOnlyKeySet.has(submenu.accessKey)
+                              ? "Super Admin only in this department; other users do not see this page."
+                              : undefined
                           }
                           onClick={() => {
                             setExpandedMenuId(menu.id);
@@ -12778,6 +12787,8 @@ function DepartmentDetailsPage({
                   Username
                   <input
                     type="text"
+                    name="new-user-username"
+                    autoComplete="off"
                     value={userDraft.username}
                     onChange={(event) =>
                       setUserDraft((previous) => ({
@@ -12791,6 +12802,8 @@ function DepartmentDetailsPage({
                   Password
                   <input
                     type="password"
+                    name="new-user-password"
+                    autoComplete="new-password"
                     value={userDraft.password}
                     onChange={(event) =>
                       setUserDraft((previous) => ({

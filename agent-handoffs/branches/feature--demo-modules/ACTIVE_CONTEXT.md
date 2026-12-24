@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-23 (America/Chicago) — 2.1a click-check passed; hidden superadmin permissions, standard user types for admins, and 2.1b SuperAdmin page built. Tip: see latest commit on this branch. Detail: `sessions/2026-12-23-batch-a-b.md`, `sessions/2026-12-23-2-1b-superadmin-page.md`.
+Updated: 2026-12-24 (America/Chicago) — 2.1a/2.1b click-checks passed (HQ department `hq` set up by operator). Built 2026-12-24: superadmin-only page fix (hidden keys sent as false), red superadmin-only side-menu items, User Entry autofill off; waiting on click-check. Detail: `sessions/2026-12-24-access-fix-red-menu.md`.
 
 ---
 
@@ -14,7 +14,7 @@ Updated: 2026-12-23 (America/Chicago) — 2.1a click-check passed; hidden supera
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: `MESSAGING_MODE=log`.
 
 ## Active plan
-- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx` + live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx`. **Approval packets (cards under each step). Approved 2026-12-23: 2.1 auth (written OK; SuperAdmin list only from a dedicated HQ department via `PLATFORM_HQ_TENANT_SLUG`), 6.1 exposures, 8.1 job runner, and server EMS Lock check for 7.1. 2.1a click-check passed 2026-12-23. Built 2026-12-23: superadmin-only permission keys hidden from admin and below (`isHiddenPermission` in `server/auth/access.mjs`); admins pick User / Sub Admin / Admin (`getUserTypeChoices` in `src/App.tsx`); 2.1b SuperAdmin page (`server/auth/platformHq.mjs`, `/api/platform/context`, `/api/platform/tenants`, `src/pages/platform/PlatformPage.tsx`). Next: operator HQ setup (Render env `PLATFORM_HQ_TENANT_SLUG=hq`, HQ department + HQ superadmin, only with operator OK) then click-check. Staging superadmins today: ciems `superadmin`, cifpdil `admincifpdil`, kankakee `superadmin`, watsekademo `demo` — ask before moving any to admin. Still waiting: 5.2, 4.2, 1.1, rest of 7.1.**
+- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx` + live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx`. **Approval packets (cards under each step). Approved 2026-12-23: 2.1 auth (written OK; SuperAdmin list only from a dedicated HQ department via `PLATFORM_HQ_TENANT_SLUG`), 6.1 exposures, 8.1 job runner, and server EMS Lock check for 7.1. 2.1a click-check passed 2026-12-23. Built 2026-12-23: superadmin-only permission keys hidden from admin and below (`isHiddenPermission` in `server/auth/access.mjs`); admins pick User / Sub Admin / Admin (`getUserTypeChoices` in `src/App.tsx`); 2.1b SuperAdmin page (`server/auth/platformHq.mjs`, `/api/platform/context`, `/api/platform/tenants`, `src/pages/platform/PlatformPage.tsx`). HQ setup done and 2.1b click-check passed 2026-12-24. Staging superadmins (ciems, cifpdil `admincifpdil`, kankakee, watsekademo `demo`) stay for now; operator removes them later. Still waiting: 5.2, 4.2, 1.1, rest of 7.1.**
 - Phone plan 3.0 (real CAD units from `Incident.assignedUnits` on Apparatus Responding) built in `src/App.tsx`, on staging; waiting on operator click-check. Phone plan lane is still `features/worktree-3`.
 - FirstDue intake: 1.2 order and lanes, 1.3 screenshots still open.
 
@@ -31,5 +31,5 @@ Updated: 2026-12-23 (America/Chicago) — 2.1a click-check passed; hidden supera
 - Code facts already gathered for the packets: NERIS Edit Fields exists (`payloadJson.nerisFieldLayout`); admin and superadmin have `canEditAccess` (`server/auth/access.mjs`); outbox worker runs the hourly PM scan; seat rule is one qualification per seat with rank order.
 
 ## Open decisions / Later
-- Packet questions (see each card). HQ department not created yet (no tenant on staging); hostname plan `hq.staging.fireultimate.app` needs a Render custom domain check.
+- Packet questions (see each card). Parked: revisit Admin Functions > Customization (moving away from submenu cards).
 - Operator AWS steps (1.1 card) before Stage 1. Production migration above needs written OK.

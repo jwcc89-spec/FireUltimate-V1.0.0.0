@@ -12,6 +12,8 @@ interface PermissionsPayload {
   grants: PermissionGrants;
   /** True for an account locked to Clinical Quality Management reviews (Stage 13.9). */
   clinicalQmOnly: boolean;
+  /** Keys only a superadmin can use in this department; the server sends them to superadmins only. */
+  superadminOnlyKeys: string[];
 }
 
 /** null until /api/permissions answers. */
@@ -23,13 +25,23 @@ function useMyPermissionsPayload(): PermissionsPayload | null {
       fetch("/api/permissions")
         .then(async (response) => {
           if (!response.ok) return null;
-          return (await response.json()) as { grants?: PermissionGrants; clinicalQmOnly?: boolean };
+          return (await response.json()) as {
+            grants?: PermissionGrants;
+            clinicalQmOnly?: boolean;
+            superadminOnlyKeys?: string[];
+          };
         })
         .then((next) => {
-          if (active) setPayload({ grants: next?.grants ?? {}, clinicalQmOnly: next?.clinicalQmOnly === true });
+          if (active) {
+            setPayload({
+              grants: next?.grants ?? {},
+              clinicalQmOnly: next?.clinicalQmOnly === true,
+              superadminOnlyKeys: Array.isArray(next?.superadminOnlyKeys) ? next.superadminOnlyKeys : [],
+            });
+          }
         })
         .catch(() => {
-          if (active) setPayload({ grants: {}, clinicalQmOnly: false });
+          if (active) setPayload({ grants: {}, clinicalQmOnly: false, superadminOnlyKeys: [] });
         });
     };
     load();
@@ -50,3 +62,10 @@ export function useMyPermissions(): PermissionGrants | null {
 export function useClinicalQmOnly(): boolean {
   return useMyPermissionsPayload()?.clinicalQmOnly === true;
 }
+
+/** Permission keys only a superadmin can use in this department; empty for everyone else. */
+export function useSuperadminOnlyKeys(): string[] {
+  return useMyPermissionsPayload()?.superadminOnlyKeys ?? EMPTY_KEYS;
+}
+
+const EMPTY_KEYS: string[] = [];

@@ -86,7 +86,7 @@ import {
 import { keepHiddenSuperadminEntries } from "./auth/superadminPayload.mjs";
 import { isPlatformHqRequest, platformTenantRow } from "./auth/platformHq.mjs";
 import { ACCESS_CATALOG, ACCESS_CATALOG_BY_KEY } from "./auth/accessCatalog.mjs";
-import { hasPermission, isHiddenPermission, resolveAccess, whoHasAccess, withoutHiddenPermissions } from "./auth/access.mjs";
+import { hasPermission, isHiddenPermission, resolveAccess, superadminOnlyKeys, whoHasAccess, withoutHiddenPermissions } from "./auth/access.mjs";
 import { clinicalQmLockdownAllows } from "./auth/clinicalQm.mjs";
 import { hoursTradeFieldError, tradeRequestBlockReasonFromStored } from "./trades/eligibility.mjs";
 import { applyAcceptedTrade, applyKellyTrade, rowsFromScheduleChange } from "./trades/applySchedule.mjs";
@@ -2219,6 +2219,7 @@ app.get("/api/permissions", async (request, response) => {
       ok: true,
       role: canonicalRole(request.auth.role),
       grants: withoutHiddenPermissions(access.grants, request.auth.role, access.minimumRoles),
+      superadminOnlyKeys: superadminOnlyKeys(request.auth.role, access.minimumRoles),
       canEditAccess: access.canEditAccess,
       clinicalQmOnly: access.clinicalQmLockdown === true,
     });

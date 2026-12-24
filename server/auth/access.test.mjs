@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ACCESS_CATALOG_BY_KEY, ACCESS_KEYS } from "./accessCatalog.mjs";
-import { hasPermission, isHiddenPermission, resolveAccess, whoHasAccess, withoutHiddenPermissions } from "./access.mjs";
+import { hasPermission, isHiddenPermission, resolveAccess, superadminOnlyKeys, whoHasAccess, withoutHiddenPermissions } from "./access.mjs";
 import { clinicalQmLockdownAllows } from "./clinicalQm.mjs";
 
 function createPrismaMock({ rolePermissions = [], groupMembers = [], accessGrants = [] } = {}) {
@@ -472,6 +472,23 @@ test("superadmin-only permissions are hidden from admin and below", () => {
   assert.equal(isHiddenPermission("made.up.key", "admin"), true);
   assert.deepEqual(
     withoutHiddenPermissions({ "neris.debug": true, "incidents.view": true }, "admin"),
-    { "incidents.view": true },
+    { "neris.debug": false, "incidents.view": true },
   );
+});
+
+test("a page a superadmin raised to superadmin-only is denied to admins, not dropped", async () => {
+  const prisma = createPrismaMock({
+    rolePermissions: [{ tenantId: "tenant-a", permission: "page.dispatchParsing.view", minimumRole: "superadmin" }],
+  });
+  const admin = await resolveAccess(prisma, makeRequest({ role: "admin" }));
+  const shown = withoutHiddenPermissions(admin.grants, "admin", admin.minimumRoles);
+  assert.equal(shown["page.dispatchParsing.view"], false);
+  assert.equal(isHiddenPermission("page.dispatchParsing.view", "admin", admin.minimumRoles), true);
+
+  const superadmin = await resolveAccess(prisma, makeRequest({ role: "superadmin" }));
+  const keys = superadminOnlyKeys("superadmin", superadmin.minimumRoles);
+  assert.ok(keys.includes("page.dispatchParsing.view"));
+  assert.ok(keys.includes("neris.debug"));
+  assert.ok(!keys.includes("incidents.view"));
+  assert.deepEqual(superadminOnlyKeys("admin", superadmin.minimumRoles), []);
 });
