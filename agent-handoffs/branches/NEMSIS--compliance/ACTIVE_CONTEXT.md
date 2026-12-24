@@ -19,7 +19,7 @@ Updated: 2026-12-24 (America/Chicago). Product version **2.1.2**. 15.1–15.6 pa
 - Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** click-check the Destination address fix and Patient Lookup (now `POST /api/ems/patients/search`); operator decides SSN handling (A encrypt + mask, B keep; see `docs/ems/data-handling-review.md`). Not vendor-blocked after that: 9.1 BAA research refresh. Waiting: 7.1/8.2 (NEMSIS + IDPH logins), 14.2 (EMS|MC), 14b.2 (Stryker). Open: Manual Defibrillation item; workflow rule format when Shared foundations Stage 7 decides; Destination pick-list address bug fixed 2026-12-24.
 - 14.1 done: `docs/ems/emsmc-billing-research.md`; questions sent via emsmc.com form 2026-12-23. 14.2 waits on reply.
 - 14b.1 done: `docs/ems/physio-lifenet-research.md`. 14b.2 waits on Stryker / LIFENET answers.
-- **Live weblink is behind the repo copy** (no canvas publish tool in local sessions on 12-22 and 12-23). Published source lacks the 12-22 "click-check passed" text and all 12-23 Stage 14/14b/15 changes. An agent with the canvas tool must republish the repo copy to the same weblink.
+- Weblink republished 2026-12-24 by a cloud agent (same link, sha256 matches the repo copy). Local sessions have no canvas publish tool: to republish, start a **cloud** agent (Task, environment cloud) told to WriteCanvas the repo copy to canvas id `77b8c064-648c-40e1-bfac-4b9b9482dee7` and stop if it would create a new link.
 - Staging migration applied: `20261214180000_add_custom_fields_and_ems_qm`. `20261224190000_add_ems_qm_review_score` applied on staging 2026-12-24. Production needs Neon backup + migrate deploy for both.
 
 ## Hard rules
