@@ -272,12 +272,16 @@ const decided = [
   ["2026-12-23", "Auth approval (2.1)", "Written OK from the operator for the 2.1 auth change: Admin gets Edit Access, person overrides, and Who has access now (only permissions they hold); superadmin accounts and the Super Admin role are hidden from Admin and below; /api/platform/* routes are superadmin only."],
   ["2026-12-23", "HQ department", "The SuperAdmin department list works only from a dedicated Fire Ultimate HQ department (for example hq.fireultimate.app). Platform routes require a superadmin signed in on that department; its slug is set in Render env (PLATFORM_HQ_TENANT_SLUG)."],
   ["2026-12-23", "Job runner (8.1)", "Approved: JobRun table; jobs run inside the existing web service, no paid Render cron."],
+  ["2026-12-24", "Menu switches (4.2)", "Approved: Tenant.disabledMenusJson column. A brand-new module starts OFF for every existing department until Fire Ultimate HQ turns it on (operator chose off for all, not only paid modules)."],
+  ["2026-12-24", "Seat qualifications (5.2)", "Approved: Qualification and PersonQualification tables and the QualificationOverrideRequest.personUserId column. Seat rule and expiry handling still being confirmed (see Still open)."],
   ["2026-12-24", "Build order", "Operator: 8.1 job runner first, then 4.2 department menu switches, then 5.2 seat qualifications. 4.2 and 5.2 packet questions still need answers."],
   ["2026-12-23", "Rename gaps", "Fix the split-shift and qualification rename gaps with Stage 5.2, not as a separate batch now."],
 ];
 
 const stillOpen = [
-  ["Approval packets", "6.1 approved and the 7.1 server Lock question answered (December 23, 2026). Also approved: 2.1 auth (HQ department only) and 8.1. Still waiting: 5.2, 4.2, 1.1, and the rest of 7.1."],
+  ["Approval packets", "6.1 approved and the 7.1 server Lock question answered (December 23, 2026). Also approved: 2.1 auth (HQ department only), 8.1, 4.2 (December 24, 2026), and the 5.2 tables (December 24, 2026). Still waiting: 1.1 and the rest of 7.1."],
+  ["5.2 seat rule", "Operator examples (December 24, 2026): Kankakee seats take one of the listed qualifications; Engine 4 seat 1 is an officer, or an OOR firefighter placed through an override so OOR pay can be tracked; Engine 4 seat 2 needs the E4 driver qualification; an ambulance needs at least 1 Paramedic and 1 EMT-B. Agent proposes per-seat 'any one of' lists set by each department; waiting on operator confirmation."],
+  ["5.2 expiry", "Operator asked where licenses are tracked. EMS level, license number, and license expiry already live on Personnel details (shared with EMS Settings > Crew). Waiting on operator choice for how qualification expiry works."],
   ["S3 bucket", "Operator creates the Fire Ultimate HQ AWS account and a private S3 bucket before Stage 1 is built."],
 ];
 
@@ -404,6 +408,7 @@ const packets: Packet[] = [
   },
   {
     step: "4.2",
+    approved: "Approved December 24, 2026",
     title: "Approval packet — Department menu switches",
     summary: "Smallest storage that a department admin cannot edit: one new column on the Tenant record (no screen lets a department write it). The existing Customization > Submenu Display Settings lives in payloadJson, which admins edit, so it cannot be reused. Missing entries mean on, so nothing disappears on release day.",
     tables: [
