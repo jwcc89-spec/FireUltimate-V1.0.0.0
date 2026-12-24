@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-24 (America/Chicago) — 8.1 JobRun applied on staging by operator ~4:10 p.m. and working (one more check after two hourly runs). 4.2 menu switches built on `feature/demo-modules` ONLY: **do not merge to staging until the operator applies migration `20261224200000_add_tenant_disabled_menus` on staging Neon** (the new Tenant column breaks every query without it). Next after 4.2: 5.2. Detail: `sessions/2026-12-24-menu-switches-4-2.md`.
+Updated: 2026-12-24 (America/Chicago) — 4.2 menu switches Done (staging column applied, click-checks passed, top Save button added). 8.1 JobRun live on staging (final check after two hourly runs). Next: 5.2 seat qualifications. Detail: `sessions/2026-12-24-menu-switches-4-2.md`.
 
 ---
 

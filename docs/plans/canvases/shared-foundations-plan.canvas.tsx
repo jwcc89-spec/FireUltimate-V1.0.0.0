@@ -105,7 +105,7 @@ const stages: StageDef[] = [
         who: "Operator decided; agent recorded.",
         done: "The switch rule is written here. Custom package bundles can be added later on top of the same checkboxes.",
         gate: "None. Planning only." },
-      { n: "4.2", title: "Department menu switches, set only by Fire Ultimate HQ", status: "Next",
+      { n: "4.2", title: "Department menu switches, set only by Fire Ultimate HQ", status: "Done",
         problem: "No storage or check exists for which menus a department has.",
         why: "A department admin must not be able to switch on a menu the department was not given, so the switch cannot live in DepartmentDetails.payloadJson, which department admins edit.",
         fix: "1) Store enabled menus and submenus per tenant on the Tenant record or a TenantMenu table (schema approval). 2) Set them on Admin Functions > SuperAdmin (Stage 2), superadmin only. 3) The sidebar hides unchecked menus and submenus. 4) A server guard returns 403 for API routes of a hidden menu, next to the existing permission check. Groups permissions still decide which users inside an enabled menu can open a page. 5) Every existing department, including demo and cifpdil, starts with every current menu on, so nothing disappears on release day.",
@@ -113,7 +113,7 @@ const stages: StageDef[] = [
         done: "Turning off Personnel for a test tenant hides Schedule, Certifications, Trades, and Notifications, and those APIs return 403. Turning on only Personnel > Notifications shows that page. cifpdil and demo stay fully on.",
         files: "prisma/schema.prisma (after approval), server/auth/permissions.mjs, server/auth/accessCatalog.mjs, server/modules/registerModuleRoutes.mjs, src/appData.ts, SuperAdmin page from Stage 2.",
         checks: `${VERIFY}. node --test for the menu guard with an enabled and a disabled tenant.`,
-        gate: "Approved December 24, 2026. Built December 24, 2026 (waiting on the staging migration, then click-check): Tenant.disabledMenusJson (migration 20261224200000_add_tenant_disabled_menus); server/auth/menuSwitches.mjs lists every switchable menu and page with the API routes each owns (the server answers 403 MENU_OFF for a switched-off one); /api/permissions turns switched-off page View keys to no, so the sidebar, cards, and direct addresses drop them; HQ screen Admin Functions > SuperAdmin > Menus per department; each save is logged as platform.menus in the HQ department's audit log. Not switchable: Dashboard, Admin Functions, Training, sign-in, notifications bell. Brand-new modules start OFF for every department until HQ turns them on (list entry '+path'; no module uses it yet). Extra switches for CAD ingest and Dispatch Parsing Settings, and a Staging-only menu list for the platform key, are not built yet." },
+        gate: "Approved December 24, 2026. Done December 24, 2026: operator applied the staging column and all click-checks passed; a second Save menus button was added at the top of the HQ list. Built: Tenant.disabledMenusJson (migration 20261224200000_add_tenant_disabled_menus); server/auth/menuSwitches.mjs lists every switchable menu and page with the API routes each owns (the server answers 403 MENU_OFF for a switched-off one); /api/permissions turns switched-off page View keys to no, so the sidebar, cards, and direct addresses drop them; HQ screen Admin Functions > SuperAdmin > Menus per department; each save is logged as platform.menus in the HQ department's audit log. Not switchable: Dashboard, Admin Functions, Training, sign-in, notifications bell. Brand-new modules start OFF for every department until HQ turns them on (list entry '+path'; no module uses it yet). Extra switches for CAD ingest and Dispatch Parsing Settings, and a Staging-only menu list for the platform key, are not built yet." },
     ],
   },
   {
@@ -128,7 +128,7 @@ const stages: StageDef[] = [
         done: "Operator approves the table and the master record for each field.",
         files: "Read only: src/pages/personnel/, src/App.tsx DepartmentDetailsPage, server/modules/personnel.mjs, src/scheduleUtils.ts, server/trades/eligibility.mjs, prisma/schema.prisma PersonnelDetails.",
         gate: "None. Planning only." },
-      { n: "5.2", title: "Seat qualifications for every department", status: "Updated",
+      { n: "5.2", title: "Seat qualifications for every department", status: "Next",
         problem: "Qualifications are an ordered list on scheduler personnel. Eligibility works as a hierarchy (server/trades/eligibility.mjs): a higher rank can fill a lower seat. The seat rules that exist today are hard-coded.",
         why: "The hierarchy does not fit every department. The operator decided December 21, 2026 that every department, including Kankakee, moves to seat qualifications. OT callouts and the smart move (Personnel and scheduling plan Stage 4) need the same lists.",
         fix: "1) A department admin adds and edits the department qualification list. 2) Qualifications are added to each person, with optional issued and expiry dates. 3) Each apparatus seat lists the qualifications required to fill it. 4) The schedule, trades, overrides, and OT callouts only offer people who hold the seat's required qualifications. 5) Migrate today's hard-coded lists and assignments so current Kankakee seats keep the same people eligible on release day, then the lists are editable. 6) Follow the approved 5.1 master records: link people by userId and store the userId next to each name on scheduler personnel, Kelly slots, and saved schedule days. 7) Fix the two rename gaps found in 5.1 in the same batch (operator, December 23, 2026): names inside split shifts and ||OT|| pairs, and qualification renames that leave old names on people, seats, and override rules. Before any code, the agent writes the proposed tables and the migration steps for operator schema approval.",
@@ -759,7 +759,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1 Done · 8.1 Job runner live on staging, one more check · 4.2 Menu switches built, waiting on the staging migration · Then 5.2</Text>
+        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1 and 4.2 Done · 8.1 Job runner live on staging, one more check · Next is 5.2 Seat qualifications</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
       <Callout tone="info" title="Next: operator yes/no on the approval packets">

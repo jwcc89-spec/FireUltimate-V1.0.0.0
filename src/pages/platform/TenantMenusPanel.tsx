@@ -87,6 +87,11 @@ export function TenantMenusPanel({ tenant, onClose, onSaved }: Props) {
       {menus === null && !error ? <p className="panel-description">Loading menus…</p> : null}
       {menus ? (
         <div className="settings-form">
+          <div className="button-row">
+            <button type="button" className="primary-button" onClick={() => void save()} disabled={saving}>
+              {saving ? "Saving…" : "Save menus"}
+            </button>
+          </div>
           {menus.map((menu) => (
             <div key={menu.path} className="submenu-settings-group">
               <label>
