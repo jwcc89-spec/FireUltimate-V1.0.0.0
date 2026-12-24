@@ -163,12 +163,8 @@ export interface EmsPatientMatch {
   demographics: EmsPayload;
 }
 
-export const searchEmsPatients = (input: { lastName: string; firstName?: string; dob: string; exclude?: string }) => {
-  const query = new URLSearchParams({ lastName: input.lastName, dob: input.dob });
-  if (input.firstName) query.set("firstName", input.firstName);
-  if (input.exclude) query.set("exclude", input.exclude);
-  return apiJson<EmsPatientMatch[]>(`/api/ems/patients?${query.toString()}`);
-};
+export const searchEmsPatients = (input: { lastName: string; firstName?: string; dob: string; exclude?: string }) =>
+  apiJson<EmsPatientMatch[]>("/api/ems/patients/search", send("POST", input));
 export interface EmsScheduleCrew {
   found: boolean;
   unitId: string;

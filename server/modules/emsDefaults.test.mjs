@@ -110,3 +110,14 @@ describe("workflows (15.6)", () => {
     assert.deepEqual(cleanWorkflows("nope"), []);
   });
 });
+
+describe("destination pick list", () => {
+  it("keeps address details when edited", () => {
+    const item = cleanListItem(
+      { details: { address: "350 N Wall St", city: "Kankakee", state: "17", zip: "60901", county: "17091", type: "4221003", junk: "x" } },
+      true,
+    );
+    assert.deepEqual(item.detailsJson, { address: "350 N Wall St", city: "Kankakee", state: "17", zip: "60901", county: "17091", type: "4221003" });
+    assert.deepEqual(cleanListItem({ details: { state: "Illinois", zip: "6090", county: "Kankakee" } }, true).detailsJson, {});
+  });
+});

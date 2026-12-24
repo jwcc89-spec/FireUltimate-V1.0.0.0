@@ -652,6 +652,20 @@ function cleanFieldButtons(raw) {
 const LIST_LEVELS = ["EMR", "BLS", "ILS", "ALS"];
 
 /** A pick-list item from the settings page. `partial` keeps fields the request leaves out. */
+const DESTINATION_PLACE = [
+  ["address", (value) => text(value, 200)],
+  ["city", (value) => text(value, 100)],
+  ["state", (value) => (/^\d{2}$/.test(text(value, 2)) ? text(value, 2) : "")],
+  ["county", (value) => (/^\d{5}$/.test(text(value, 5)) ? text(value, 5) : "")],
+  ["zip", (value) => (/^\d{5}(-\d{4})?$/.test(text(value, 10)) ? text(value, 10) : "")],
+  ["type", (value) => (/^\d{4,9}$/.test(text(value, 9)) ? text(value, 9) : "")],
+];
+
+/** A destination's address (eDisposition.03 to .07, .21) fills the chart when the hospital is picked. */
+function cleanDestinationPlace(details) {
+  return Object.fromEntries(DESTINATION_PLACE.map(([key, clean]) => [key, clean(details[key])]).filter(([, value]) => value));
+}
+
 export function cleanListItem(raw, partial = false) {
   if (!isPlainObject(raw)) throw new PublicError("The list item is not valid.");
   const item = {};
@@ -678,6 +692,7 @@ export function cleanListItem(raw, partial = false) {
         : {}),
       ...(details.dose !== undefined ? { dose: cleanDose(details.dose) } : {}),
       ...(details.restock !== undefined ? { restock: cleanRestock(details.restock) } : {}),
+      ...cleanDestinationPlace(details),
     };
   }
   if (raw.enabled !== undefined) item.enabled = raw.enabled !== false;
@@ -1379,13 +1394,15 @@ export function register(
     }
   });
 
-  app.get("/api/ems/patients", async (request, response) => {
+  // POST so names and birth dates stay out of web addresses, which hosting request logs record (9.3).
+  app.post("/api/ems/patients/search", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
-    const lastName = str(request.query.lastName).toLowerCase();
-    const firstName = str(request.query.firstName).toLowerCase();
-    const birthDate = str(request.query.dob);
-    const excludeId = str(request.query.exclude);
+    const body = request.body ?? {};
+    const lastName = str(body.lastName).toLowerCase();
+    const firstName = str(body.firstName).toLowerCase();
+    const birthDate = str(body.dob);
+    const excludeId = str(body.exclude);
     if (lastName.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
       response.status(400).json({ ok: false, message: "Enter the last name and date of birth to search." });
       return;
