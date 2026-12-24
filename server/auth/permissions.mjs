@@ -179,6 +179,9 @@ export function permissionForRequest(method, path, body) {
     return "inventory.manage";
   }
 
+  // Sealed kits: a reseal needs inventory.complete; the route also checks controlled.sign for each drug-box signer.
+  if (verb === "POST" && /^\/api\/kit-seals\/[^/]+\/reseal$/.test(route)) return "inventory.complete";
+  if (/^\/api\/kit-seals(\/.*)?$/.test(route)) return verb === "GET" ? "page.kits.view" : "inventory.manage";
   // Controlled substances: counts and events need two PIN signers, each checked for controlled.sign in the route.
   if (/^\/api\/controlled\/reports(\/.*)?$/.test(route)) return "controlled.manage";
   if (verb !== "GET" && /^\/api\/controlled\/(drugs|lots|drug-boxes|settings)(\/[^/]+)?$/.test(route)) return "controlled.manage";

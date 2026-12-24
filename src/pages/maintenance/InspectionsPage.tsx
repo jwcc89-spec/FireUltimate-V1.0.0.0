@@ -53,7 +53,8 @@ import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTabl
 import { fullNameForUsername, useModuleLookups } from "../../moduleLookups";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { useMyPermissions } from "../../useMyPermissions";
-import { errorText, formatDateKey, formatMoney, formatReading, isOilChangeType, partLabel, readFileAsDataUrl, toOptions, todayKey } from "./maintenanceUtils";
+import { errorText, formatDateKey, formatMoney, formatReading, formatTimestamp24, isOilChangeType, partLabel, readFileAsDataUrl, toOptions, todayKey } from "./maintenanceUtils";
+import { TAG_COLORS } from "../../api/controlled";
 import { AccessGate } from "../../access/AccessGate";
 import { ApparatusTemplateEditor } from "./ApparatusTemplateEditor";
 
@@ -142,6 +143,14 @@ function emptyDetails(): InspectionDetails {
  */
 function scoreEntry(item: InspectionItem, entry: Partial<InspectionItemResult>, completedOn: string): InspectionItemResult | null {
   const base = { note: entry.note ?? "", recordId: entry.recordId ?? "", ...(entry.workOrder ? { workOrder: entry.workOrder } : {}) };
+  if (item.type === "kitSeal") {
+    const seal = { note: entry.note ?? "", recordId: "", noWorkOrder: true };
+    if (entry.sealMissing) return { result: "X", sealMissing: true, sealColor: "", sealNumber: "", flags: ["Seal missing or broken"], ...seal };
+    const sealColor = entry.sealColor ?? "";
+    const sealNumber = item.numberMode === "off" ? "" : (entry.sealNumber ?? "").trim();
+    if (!sealColor || (item.numberMode !== "off" && !sealNumber)) return null;
+    return { result: "OK", sealMissing: false, sealColor, sealNumber, flags: [], ...seal };
+  }
   if (entry.result === "NA") return { result: "NA", ...base };
   if (item.type === "level" || item.type === "select") {
     const value = entry.value && (item.options ?? []).includes(entry.value) ? entry.value : "";
@@ -577,6 +586,76 @@ function KitControl({
   );
 }
 
+/**
+ * Sealed kit row: the crew types the seal they see without opening the kit. The app compares it with the last
+ * seal applied when the check is submitted, so the expected seal is never shown here.
+ */
+function KitSealControl({
+  item,
+  entry,
+  onChange,
+}: {
+  item: InspectionItem;
+  entry: InspectionItemResult | undefined;
+  onChange: (entry: Partial<InspectionItemResult> | null) => void;
+}) {
+  const [typed, setTyped] = useState({ color: entry?.sealColor ?? "", number: entry?.sealNumber ?? "" });
+  const missing = entry?.sealMissing === true;
+  const update = (next: { color: string; number: string }) => {
+    setTyped(next);
+    onChange({ sealColor: next.color, sealNumber: next.number });
+  };
+  return (
+    <span className="inspection-result-control inspection-seal-control">
+      <span className="inspection-seal-colors" role="radiogroup" aria-label={`${item.kitName ?? item.label} seal color`}>
+        {TAG_COLORS.map((color) => (
+          <button
+            key={color}
+            type="button"
+            role="radio"
+            aria-checked={!missing && typed.color === color}
+            disabled={missing}
+            className={`controlled-tag-color controlled-tag-${color} ${!missing && typed.color === color ? "is-selected" : ""}`}
+            onClick={() => update({ ...typed, color })}
+          >
+            {color[0].toUpperCase() + color.slice(1)}
+          </button>
+        ))}
+      </span>
+      {item.numberMode === "off" ? null : (
+        <label>
+          <span className="field-hint">Seal number</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-label={`${item.kitName ?? item.label} seal number`}
+            disabled={missing}
+            value={typed.number}
+            onChange={(event) => update({ ...typed, number: event.target.value })}
+          />
+        </label>
+      )}
+      <label className="checklist-builder-check">
+        <input
+          type="checkbox"
+          checked={missing}
+          onChange={(event) => (event.target.checked ? onChange({ sealMissing: true }) : onChange({ sealColor: typed.color, sealNumber: typed.number }))}
+        />
+        Seal missing or broken
+      </label>
+      <span className="field-hint">
+        {item.sealedAt ? `Last sealed ${formatTimestamp24(item.sealedAt)}` : "No seal on record yet"}
+      </span>
+      {item.expiring && item.expiring.length > 0 ? (
+        <span className="tone tone-warning inspection-seal-expiring">
+          {item.expiring.map((row) => `${row.label} ${row.status === "expired" ? "expired" : "expires"} ${formatDateKey(row.expiresOn)}`).join(" · ")}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function InspectionLegend() {
   return (
     <span className="field-hint inspection-legend">
@@ -613,7 +692,7 @@ function isRepairMadeOrder(order: InspectionItemResult["workOrder"]): order is R
 
 /** Scored items (choices and kit counts) get their work order filled in by the server. */
 function workOrderComplete(entry: InspectionItemResult | undefined, item?: InspectionItem): boolean {
-  if (!entry || entry.recordId) return true;
+  if (!entry || entry.recordId || entry.noWorkOrder) return true;
   if (item && isScoredItem(item) && entry.result === "X") return true;
   const order = entry.workOrder;
   if (entry.result === "X") return Boolean(order && !isRepairMadeOrder(order) && order.description.trim());
@@ -1283,7 +1362,7 @@ function InspectionForm({
     ).map(([key, label]) => `${label} (last ${formatReading(latest?.[key] ?? null)})`);
     if (lower.length > 0) return setError(`These readings are lower than the last recorded: ${lower.join(", ")}.`);
     if (unanswered > 0) {
-      return setError(`${unanswered} items have no result yet. Mark Unchecked as OK fills OK items; levels, choices and kit counts need an answer.`);
+      return setError(`${unanswered} items have no result yet. Mark Unchecked as OK fills OK items; levels, choices, kit counts and kit seals need an answer.`);
     }
     const noExpiration = allItems
       .filter((item) => item.type === "kitContent" && item.expires && results[item.id] && results[item.id].result !== "NA" && !results[item.id].expiration)
@@ -1490,14 +1569,16 @@ function InspectionForm({
                   const entry = results[item.id];
                   const open = openByItem[item.id];
                   const scored = isScoredItem(item);
-                  const pendingOrder = entry && (entry.result === "X" || entry.result === "O") && !entry.recordId;
+                  const pendingOrder = entry && (entry.result === "X" || entry.result === "O") && !entry.recordId && !entry.noWorkOrder;
                   return (
                     <div key={item.id} className={`inspection-item ${entry?.result === "X" ? "inspection-item-repair" : ""}`}>
                       <span className="inspection-item-label">
                         {item.label}
                         {item.equipmentId ? <span className="tone tone-neutral inspection-equipment-tag">Equipment List</span> : null}
                       </span>
-                      {item.type === "kitContent" ? (
+                      {item.type === "kitSeal" ? (
+                        <KitSealControl item={item} entry={entry} onChange={(change) => setScored(item, change)} />
+                      ) : item.type === "kitContent" ? (
                         <KitControl item={item} entry={entry} onChange={(change) => setScored(item, change)} />
                       ) : scored ? (
                         <ChoiceControl item={item} entry={entry} onChange={(change) => setScored(item, change)} />
@@ -1714,6 +1795,13 @@ function InspectionReport({
                         ) : (
                           "—"
                         )}
+                        {item.type === "kitSeal" && entry ? (
+                          <span className="field-hint">
+                            {" "}
+                            Found {entry.sealMissing ? "missing or broken" : [entry.sealColor ? entry.sealColor[0].toUpperCase() + entry.sealColor.slice(1) : "", entry.sealNumber].filter(Boolean).join(" ")}
+                            {entry.expectedSeal ? ` · last applied ${entry.expectedSeal}` : ""}
+                          </span>
+                        ) : null}
                         {item.type === "kitContent" && entry && entry.result !== "NA" ? (
                           <span className="field-hint">
                             {" "}

@@ -71,7 +71,7 @@ function serializeLot(row) {
 }
 
 function serializeBox(row) {
-  return { id: row.id, name: row.name, kitType: row.kitType, locationRef: row.locationRef };
+  return { id: row.id, name: row.name, kitType: row.kitType, locationRef: row.locationRef, sealed: detailsOf(row).seal === "tag" };
 }
 
 function settingsOf(row) {
@@ -85,7 +85,7 @@ function settingsOf(row) {
   };
 }
 
-function serializeEvent(row, { boxesById, drugsById, lotsById }) {
+export function serializeEvent(row, { boxesById, drugsById, lotsById }) {
   const details = detailsOf(row);
   return {
     id: row.id,
@@ -107,6 +107,21 @@ function serializeEvent(row, { boxesById, drugsById, lotsById }) {
     notes: text(details.notes, 2000),
     reason: text(details.reason, 1000),
     incidentNumber: text(details.incidentNumber, 60),
+    openReason: text(details.openReason, 60),
+    foundTag: details.foundTag && typeof details.foundTag === "object"
+      ? { color: text(details.foundTag.color, 20), number: text(details.foundTag.number, 40), missing: details.foundTag.missing === true }
+      : null,
+    contents: Array.isArray(details.contents)
+      ? details.contents.map((entry) => ({
+          id: text(entry?.id, 60),
+          label: text(entry?.label, 200),
+          par: Number.isInteger(entry?.par) ? entry.par : 0,
+          used: Number.isInteger(entry?.used) ? entry.used : 0,
+          counted: Number.isInteger(entry?.counted) ? entry.counted : null,
+          expiresOn: text(entry?.expiresOn, 10),
+          flags: Array.isArray(entry?.flags) ? entry.flags.map((flag) => text(flag, 200)) : [],
+        }))
+      : [],
     problems: Array.isArray(details.problems) ? details.problems.map((entry) => text(entry, 300)) : [],
     explanations: Array.isArray(details.explanations)
       ? details.explanations.map((entry) => ({ userId: text(entry?.userId, 60), signerName: text(entry?.signerName, 200), text: text(entry?.text, 2000) }))
@@ -133,14 +148,14 @@ function serializeEvent(row, { boxesById, drugsById, lotsById }) {
   };
 }
 
-function drugLabel(drug) {
+export function drugLabel(drug) {
   if (!drug) return "";
   return drug.concentration ? `${drug.name} ${drug.concentration}` : drug.name;
 }
 
 // ----- Reading helpers -----
 
-async function loadSettings(prisma, tenantId) {
+export async function loadSettings(prisma, tenantId) {
   return settingsOf(await prisma.controlledSettings.findFirst({ where: { tenantId } }));
 }
 
@@ -180,7 +195,7 @@ async function loadBox(prisma, tenantId, kitId, label = "Drug box") {
 }
 
 /** On-hand by box, drug and lot, added up from the ledger. Keys are `${kitId}|${lotId}`. */
-function onHandFrom(lines) {
+export function onHandFrom(lines) {
   const byLot = new Map();
   for (const line of lines) {
     if (!line.lotId || !line.quantity) continue;
@@ -202,7 +217,7 @@ function drugTotalsForBox(byLot, kitId) {
 }
 
 /** The seal tag last written on a box: by a count, a box-opening event, or a transfer into it. */
-function currentTag(events, kitId) {
+export function currentTag(events, kitId) {
   let latest = null;
   for (const event of events) {
     let tag = null;
@@ -214,9 +229,10 @@ function currentTag(events, kitId) {
   return latest;
 }
 
+/** A reseal of a drug box counts every drug, so it is a count too. */
 function lastCountFor(events, kitId) {
   return events
-    .filter((event) => event.eventType === "count" && event.kitId === kitId)
+    .filter((event) => (event.eventType === "count" || event.eventType === "reseal") && event.kitId === kitId)
     .sort((a, b) => b.occurredAt - a.occurredAt)[0] ?? null;
 }
 
@@ -226,7 +242,7 @@ function countStatus(lastCount, settings, now) {
   return now.getTime() - lastCount.occurredAt.getTime() > hours * 60 * 60 * 1000 ? "overdue" : "ok";
 }
 
-async function lookups(prisma, tenantId) {
+export async function lookups(prisma, tenantId) {
   const [kits, drugs, lots] = await Promise.all([
     prisma.kit.findMany({ where: { tenantId } }),
     prisma.controlledDrug.findMany({ where: { tenantId } }),
@@ -239,7 +255,7 @@ async function lookups(prisma, tenantId) {
   };
 }
 
-async function loadEventsWithParts(prisma, tenantId, where = {}) {
+export async function loadEventsWithParts(prisma, tenantId, where = {}) {
   const events = await prisma.controlledEvent.findMany({ where: { tenantId, ...where }, orderBy: { occurredAt: "desc" } });
   if (events.length === 0) return [];
   const ids = events.map((event) => event.id);
@@ -266,26 +282,26 @@ async function signerName(prisma, tenantId, user) {
  * Checks both signers and returns their signature rows. The signed-in member signs first; the second
  * member is picked from the signer list and types their own PIN on the same device.
  */
-async function checkSigners(prisma, request, tenantId, settings, raw) {
+export async function checkSigners(prisma, request, tenantId, settings, raw, { count = 2, permission = "controlled.sign", checkLevels = true } = {}) {
   const firstId = text(request.auth?.userId, 60);
   const secondId = text(raw?.witnessUserId, 60);
   if (!firstId) throw new PublicError("Sign in again before signing.");
-  if (!secondId) throw new PublicError("Pick the second signer.");
-  if (secondId === firstId) throw new PublicError("The second signer must be a different person.");
-  const entries = [
-    { userId: firstId, pin: raw?.pin, label: "Your" },
-    { userId: secondId, pin: raw?.witnessPin, label: "The second signer's" },
-  ];
+  if (count === 2 && !secondId) throw new PublicError("Pick the second signer.");
+  if (count === 2 && secondId === firstId) throw new PublicError("The second signer must be a different person.");
+  const entries = [{ userId: firstId, pin: raw?.pin, label: "Your" }];
+  if (count === 2) entries.push({ userId: secondId, pin: raw?.witnessPin, label: "The second signer's" });
   const signatures = [];
   for (const entry of entries) {
     const user = await prisma.user.findFirst({ where: { id: entry.userId, tenantId }, select: { id: true, username: true, role: true } });
     if (!user) throw new PublicError(`${entry.label === "Your" ? "Your account" : "The second signer"} was not found in this department.`);
     const who = { tenant: { id: tenantId }, auth: { userId: user.id, username: user.username, role: user.role } };
     const person = await signerName(prisma, tenantId, user);
-    if (!(await hasPermission(prisma, who, "controlled.sign"))) {
-      throw new PublicError(`${person.name} cannot sign controlled-substance records.`);
+    if (!(await hasPermission(prisma, who, permission))) {
+      throw new PublicError(
+        permission === "controlled.sign" ? `${person.name} cannot sign controlled-substance records.` : `${person.name} cannot sign kit checks.`,
+      );
     }
-    if (settings.signerLevels.length > 0 && !settings.signerLevels.includes(person.emsLevel)) {
+    if (checkLevels && settings.signerLevels.length > 0 && !settings.signerLevels.includes(person.emsLevel)) {
       throw new PublicError(`${person.name}'s EMS level on their personnel record is not allowed to sign.`);
     }
     if (!String(entry.pin ?? "").trim()) throw new PublicError(`${entry.label} PIN is required.`);
@@ -301,7 +317,7 @@ async function checkSigners(prisma, request, tenantId, settings, raw) {
 
 // ----- Writing -----
 
-function readTag(raw, settings, label) {
+export function readTag(raw, settings, label) {
   const color = oneOf(String(raw?.color ?? "").toLowerCase(), TAG_COLORS, "");
   if (!color) throw new PublicError(`Pick the ${label} color.`);
   const number = settings.tagNumberMode === "off" ? "" : text(raw?.number, 40);
@@ -326,18 +342,18 @@ function readQuantity(raw, label) {
   return quantity;
 }
 
-async function nextEventNumber(prisma, tenantId, now) {
-  const prefix = `CS-${String(now.getUTCFullYear()).slice(2)}-`;
+async function nextEventNumber(prisma, tenantId, now, kind = "CS") {
+  const prefix = `${kind}-${String(now.getUTCFullYear()).slice(2)}-`;
   const count = await prisma.controlledEvent.count({ where: { tenantId, eventNumber: { startsWith: prefix } } });
   return `${prefix}${String(count + 1).padStart(4, "0")}`;
 }
 
 /** Writes one event with its lines and signatures. Retries once if two events take the same number. */
-async function writeEvent(prisma, tenantId, actor, now, event, lines, signatures) {
+export async function writeEvent(prisma, tenantId, actor, now, event, lines, signatures, numberKind = "CS") {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       return await prisma.$transaction(async (tx) => {
-        const eventNumber = await nextEventNumber(tx, tenantId, now);
+        const eventNumber = await nextEventNumber(tx, tenantId, now, numberKind);
         const row = await tx.controlledEvent.create({ data: { tenantId, eventNumber, createdBy: actor, ...event } });
         if (lines.length > 0) {
           await tx.controlledEventLine.createMany({ data: lines.map((line) => ({ tenantId, eventId: row.id, ...line })) });
@@ -435,7 +451,7 @@ async function readMoveLines(prisma, tenantId, eventType, body) {
 }
 
 /** Stops any event that would take a lot below zero in a box. */
-async function assertEnoughOnHand(prisma, tenantId, changes) {
+export async function assertEnoughOnHand(prisma, tenantId, changes) {
   const kitIds = [...new Set(changes.map((line) => line.kitId))];
   const lines = await prisma.controlledEventLine.findMany({ where: { tenantId, kitId: { in: kitIds } } });
   const byLot = onHandFrom(lines);
@@ -679,8 +695,8 @@ export function register(app, prisma) {
         const originalId = text(body.reversesEventId, 60);
         const original = originalId ? await prisma.controlledEvent.findFirst({ where: { id: originalId, tenantId } }) : null;
         if (!original) throw new PublicError("The event to correct was not found.");
-        if (original.eventType === "count" || original.eventType === "correction") {
-          throw new PublicError("Counts and corrections cannot be reversed. Record a new count or event instead.");
+        if (["count", "correction", "reseal"].includes(original.eventType)) {
+          throw new PublicError("Counts, reseals and corrections cannot be reversed. Record a new count or event instead.");
         }
         const already = await prisma.controlledEvent.findFirst({ where: { tenantId, reversesEventId: original.id } });
         if (already) throw new PublicError(`${original.eventNumber} was already corrected by ${already.eventNumber}.`);
@@ -789,7 +805,7 @@ export function register(app, prisma) {
       const eventType = text(request.query.eventType, 20);
       const where = {};
       if (eventType) where.eventType = eventType;
-      let rows = await loadEventsWithParts(prisma, tenantId, where);
+      let rows = (await loadEventsWithParts(prisma, tenantId, where)).filter((row) => !row.eventNumber.startsWith("KIT-"));
       if (from) rows = rows.filter((row) => row.occurredAt >= from);
       if (to) rows = rows.filter((row) => row.occurredAt < new Date(to.getTime() + 24 * 60 * 60 * 1000));
       if (kitId) rows = rows.filter((row) => row.kitId === kitId || row.toKitId === kitId);

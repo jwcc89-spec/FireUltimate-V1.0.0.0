@@ -12,6 +12,7 @@ import { register as registerEms } from "./ems.mjs";
 import { register as registerEmsQm } from "./emsQm.mjs";
 import { register as registerGroups } from "./groups.mjs";
 import { register as registerInspections } from "./inspections.mjs";
+import { register as registerKitSeals } from "./kitSeals.mjs";
 import { register as registerMaintenance } from "./maintenance.mjs";
 import { register as registerMaps } from "./maps.mjs";
 import { register as registerMessages } from "./messages.mjs";
@@ -42,6 +43,7 @@ export function registerModuleRoutes(app, prisma) {
   registerDisplays(app, prisma);
   registerChecklists(app, prisma);
   registerControlled(app, prisma);
+  registerKitSeals(app, prisma);
   registerDashboard(app, prisma);
   registerPolicies(app, prisma);
   registerPreventionImport(app, prisma);

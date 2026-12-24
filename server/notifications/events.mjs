@@ -60,6 +60,8 @@ const STAGE_9_LIVE = new Set([
   "ems.qmInfoNeeded",
   "ems.restock",
   "controlled.discrepancy",
+  "kit.sealProblem",
+  "kit.expiring",
 ]);
 const DIRECT_ONLY_ON = new Set(["trade.requested", "trade.decided", "policy.assigned", "message.new", "ems.qmInfoNeeded", "ems.restock"]);
 
@@ -75,6 +77,8 @@ const LATER = [
   ["ems.qmInfoNeeded", "ePCR", "ePCR chart needs my fix (QM)", "Quality review sent a chart you locked back with feedback. Only the report number is sent, never patient details.", "ems.write", false],
   ["ems.restock", "ePCR", "Restock list from a chart", "A crew member sends the restock list from a chart you are on. Only supply names and counts are sent, never patient details.", "ems.write", false],
   ["controlled.discrepancy", "Controlled Substances", "Controlled-substance discrepancy", "A drug box count does not match what is on hand, or its seal tag changed with no logged event.", "controlled.manage", false],
+  ["kit.sealProblem", "Kits", "Kit seal problem", "A rig check or reseal finds a kit's seal missing, broken, or not the seal last applied.", "page.kits.view", false],
+  ["kit.expiring", "Kits", "Kit item expiring", "Something in a kit or drug box expires within the department's warning days, or has expired.", "page.kits.view", false],
   ["message.new", "Messaging", "New message", "A new message arrives in one of your conversations (group or person-to-person).", "page.viewMessages.view", false],
 ].map(([key, section, label, description, permission, urgent]) => ({
   key,

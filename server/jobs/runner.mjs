@@ -4,6 +4,7 @@
  * even when two server copies are up. Jobs must be safe to run twice. Result text is a short summary only:
  * no report text or personal data.
  */
+import { scanKitExpirations } from "../notifications/kitExpirationScan.mjs";
 import { scanPmDue } from "../notifications/pmDueScan.mjs";
 
 const MINUTE_MS = 60_000;
@@ -18,6 +19,15 @@ export const JOBS = [
     perTenant: false,
     async run(prisma, { now }) {
       const { sent } = await scanPmDue(prisma, { now });
+      return `alerts sent: ${sent}`;
+    },
+  },
+  {
+    key: "kitExpirationScan",
+    everyMinutes: 60,
+    perTenant: false,
+    async run(prisma, { now }) {
+      const { sent } = await scanKitExpirations(prisma, { now });
       return `alerts sent: ${sent}`;
     },
   },

@@ -235,8 +235,19 @@ export function kitContents(row) {
     }));
 }
 
+/**
+ * How a kit is sealed and who signs when it is opened (Logistics 2.5). A drug box (holds controlled
+ * substances) always needs two signers. Kept in detailsJson; no schema.
+ */
+export function kitSealSettings(row) {
+  const details = detailsOf(row);
+  const drugBox = details.drugBox === true;
+  return { seal: details.seal === "tag" ? "tag" : "none", signers: drugBox || details.signers === 2 ? 2 : 1, drugBox };
+}
+
 function serializeKit(row) {
   return {
+    ...kitSealSettings(row),
     id: row.id,
     name: row.name,
     kitType: row.kitType,
@@ -458,7 +469,12 @@ export function register(app, prisma) {
       name,
       kitType: text(body?.kitType, 120),
       locationRef: text(body?.locationRef, 200),
-      detailsJson: { notes: text(body?.notes, 2000), contents: cleanKitContents(body?.contents) },
+      detailsJson: {
+        notes: text(body?.notes, 2000),
+        contents: cleanKitContents(body?.contents),
+        seal: body?.seal === "tag" ? "tag" : "none",
+        signers: Number(body?.signers) === 2 ? 2 : 1,
+      },
     };
   };
 

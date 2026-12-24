@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ClipboardCheck, Download, FileText, History, PackagePlus, Pill, Printer, Settings } from "lucide-react";
+import { ClipboardCheck, Download, FileText, History, PackageOpen, PackagePlus, Pill, Printer, Settings } from "lucide-react";
 import {
   COUNT_FREQUENCIES,
   DEA_SCHEDULES,
   EMS_LEVELS,
   EVENT_TYPE_LABELS,
   MOVE_TYPES,
-  TAG_COLORS,
   createDrug,
   drugLabel,
   emsLevelLabel,
@@ -18,7 +17,6 @@ import {
   getOnHandReport,
   getOverview,
   getSettings,
-  getSigners,
   previewCount,
   saveSettings,
   setDrugBox,
@@ -38,7 +36,6 @@ import {
   type Overview,
   type SealTag,
   type SignInput,
-  type Signer,
 } from "../../api/controlled";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { useTabParam } from "../../useTabParam";
@@ -46,12 +43,16 @@ import { useMyPermissions } from "../../useMyPermissions";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText, formatDateKey, formatTimestamp24, isoToLocalParts, normalizeTime24, todayKey } from "../maintenance/maintenanceUtils";
 import { useDialogSave } from "../maintenance/useDialogSave";
+import { SealTagFields, SignFields, TagSwatch } from "./controlledFields";
+import { EMPTY_SIGN, downloadCsv, tagText } from "./controlledUtils";
+import { KitResealScreen } from "../kits/KitResealScreen";
 
 type Tab = "boxes" | "log" | "reports" | "setup";
 type View =
   | { kind: "list" }
   | { kind: "count"; boxId: string }
   | { kind: "event"; boxId: string }
+  | { kind: "reseal"; boxId: string }
   | { kind: "correct"; event: ControlledEvent };
 
 const TABS: { id: Tab; label: string; Icon: typeof Pill; permission: string }[] = [
@@ -61,140 +62,11 @@ const TABS: { id: Tab; label: string; Icon: typeof Pill; permission: string }[] 
   { id: "setup", label: "Setup", Icon: Settings, permission: "controlled.manage" },
 ];
 
-const EMPTY_SIGN: SignInput = { pin: "", witnessUserId: "", witnessPin: "" };
 const STATUS_TEXT: Record<BoxSummary["status"], { label: string; tone: string }> = {
   ok: { label: "Counted", tone: "tone tone-positive" },
   overdue: { label: "Count overdue", tone: "tone tone-critical" },
   never: { label: "Never counted", tone: "tone tone-warning" },
 };
-
-function tagText(tag: { color: string; number: string } | null | undefined) {
-  if (!tag || (!tag.color && !tag.number)) return "None";
-  return [tag.color ? tag.color[0].toUpperCase() + tag.color.slice(1) : "", tag.number].filter(Boolean).join(" ");
-}
-
-function TagSwatch({ color }: { color: string }) {
-  return color ? <span className={`controlled-tag-swatch controlled-tag-${color}`} aria-hidden="true" /> : null;
-}
-
-function csvCell(value: unknown) {
-  const raw = String(value ?? "");
-  return /[",\n]/.test(raw) ? `"${raw.replace(/"/g, '""')}"` : raw;
-}
-
-function downloadCsv(filename: string, header: string[], rows: unknown[][]) {
-  const body = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([`${body}\n`], { type: "text/csv" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-/** Seal tag color buttons and, unless the department turned it off, the tag number. */
-function SealTagFields({
-  label,
-  value,
-  onChange,
-  numberMode,
-}: {
-  label: string;
-  value: SealTag;
-  onChange: (tag: SealTag) => void;
-  numberMode: ControlledSettings["tagNumberMode"];
-}) {
-  return (
-    <fieldset className="controlled-tag-fields">
-      <legend>
-        {label}
-        <span className="required-mark"> *</span>
-      </legend>
-      <div className="controlled-tag-colors" role="radiogroup" aria-label={`${label} color`}>
-        {TAG_COLORS.map((color) => (
-          <button
-            key={color}
-            type="button"
-            role="radio"
-            aria-checked={value.color === color}
-            className={`controlled-tag-color controlled-tag-${color} ${value.color === color ? "is-selected" : ""}`}
-            onClick={() => onChange({ ...value, color })}
-          >
-            {color[0].toUpperCase() + color.slice(1)}
-          </button>
-        ))}
-      </div>
-      {numberMode === "off" ? null : (
-        <label>
-          <span>
-            Tag Number<span className="required-mark"> *</span>
-          </span>
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            value={value.number}
-            onChange={(event) => onChange({ ...value, number: event.target.value })}
-          />
-        </label>
-      )}
-    </fieldset>
-  );
-}
-
-/** The signed-in member's PIN, then the second signer picked from the list and their PIN, on the same device. */
-function SignFields({ value, onChange }: { value: SignInput; onChange: (next: SignInput) => void }) {
-  const [signers, setSigners] = useState<Signer[]>([]);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    getSigners()
-      .then(setSigners)
-      .catch((loadError) => setError(errorText(loadError, "Could not load signers.")));
-  }, []);
-  const pinInput = (field: "pin" | "witnessPin", label: string) => (
-    <label>
-      <span>
-        {label}
-        <span className="required-mark"> *</span>
-      </span>
-      <input
-        type="password"
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={6}
-        value={value[field]}
-        onChange={(event) => onChange({ ...value, [field]: event.target.value.replace(/\D/g, "") })}
-      />
-    </label>
-  );
-  return (
-    <article className="panel controlled-sign-panel">
-      <h3>Two-Person Sign-Off</h3>
-      <div className="department-edit-grid">
-        {pinInput("pin", "Your PIN")}
-        <label>
-          <span>
-            Second Signer<span className="required-mark"> *</span>
-          </span>
-          <select value={value.witnessUserId} onChange={(event) => onChange({ ...value, witnessUserId: event.target.value })}>
-            <option value="">Pick a person</option>
-            {signers.map((signer) => (
-              <option key={signer.userId} value={signer.userId}>
-                {signer.name}
-                {signer.emsLevel ? ` (${emsLevelLabel(signer.emsLevel) || signer.emsLevel})` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        {pinInput("witnessPin", "Second Signer's PIN")}
-      </div>
-      {error ? <p className="field-error">{error}</p> : null}
-      <p className="field-hint">
-        Each person enters the signing PIN they set in My Profile. Five wrong tries lock a PIN for 15 minutes. PINs are never saved on the record.
-      </p>
-    </article>
-  );
-}
 
 function CountScreen({
   boxId,
@@ -714,6 +586,12 @@ function EventDetail({ event }: { event: ControlledEvent }) {
         {event.tagColor || event.tagNumber ? ` · Seal ${tagText({ color: event.tagColor, number: event.tagNumber })}` : ""}
         {event.toTagColor || event.toTagNumber ? ` · To-box seal ${tagText({ color: event.toTagColor, number: event.toTagNumber })}` : ""}
       </p>
+      {event.eventType === "reseal" ? (
+        <p>
+          Opened for: {event.openReason || "—"} · Seal found:{" "}
+          {event.foundTag ? (event.foundTag.missing ? "missing or broken" : tagText(event.foundTag)) : "—"}
+        </p>
+      ) : null}
       {event.reversesEventNumber ? <p>Reverses {event.reversesEventNumber}.</p> : null}
       {event.reversedByEventNumber ? <p className="tone tone-warning">Reversed by {event.reversedByEventNumber}.</p> : null}
       <table className="controlled-detail-table">
@@ -722,8 +600,9 @@ function EventDetail({ event }: { event: ControlledEvent }) {
             <th>Box</th>
             <th>Drug</th>
             <th>Lot</th>
-            {event.eventType === "count" ? (
+            {event.eventType === "count" || event.eventType === "reseal" ? (
               <>
+                {event.eventType === "reseal" ? <th>Change</th> : null}
                 <th>Expected</th>
                 <th>Counted</th>
               </>
@@ -738,10 +617,11 @@ function EventDetail({ event }: { event: ControlledEvent }) {
               <td>{line.kitName}</td>
               <td>{line.drugName}</td>
               <td>{line.lotNumber || "—"}</td>
-              {event.eventType === "count" ? (
+              {event.eventType === "count" || event.eventType === "reseal" ? (
                 <>
-                  <td>{line.expected}</td>
-                  <td className={line.counted !== line.expected ? "tone-critical" : ""}>{line.counted}</td>
+                  {event.eventType === "reseal" ? <td>{line.quantity === 0 ? "—" : line.quantity > 0 ? `+${line.quantity}` : line.quantity}</td> : null}
+                  <td>{line.expected ?? "—"}</td>
+                  <td className={line.counted !== line.expected ? "tone-critical" : ""}>{line.counted ?? "—"}</td>
                 </>
               ) : (
                 <td>{line.quantity > 0 ? `+${line.quantity}` : line.quantity}</td>
@@ -750,6 +630,30 @@ function EventDetail({ event }: { event: ControlledEvent }) {
           ))}
         </tbody>
       </table>
+      {event.contents.length > 0 ? (
+        <table className="controlled-detail-table">
+          <thead>
+            <tr>
+              <th>Kit Item</th>
+              <th>Used</th>
+              <th>Counted</th>
+              <th>Expires</th>
+            </tr>
+          </thead>
+          <tbody>
+            {event.contents.map((item) => (
+              <tr key={item.id}>
+                <td>{item.label}</td>
+                <td>{item.used}</td>
+                <td className={item.counted < item.par ? "tone-warning" : ""}>
+                  {item.counted} of {item.par}
+                </td>
+                <td>{item.expiresOn ? formatDateKey(item.expiresOn) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
       {event.problems.length > 0 ? (
         <ul className="controlled-problem-list">
           {event.problems.map((problem) => (
@@ -885,7 +789,7 @@ function EventLog({ boxes, canSign, onCorrect }: { boxes: BoxSummary[]; canSign:
           <div className="schedule-notice maintenance-dialog controlled-dialog">
             <EventDetail event={selected} />
             <div className="header-actions">
-              {canSign && selected.eventType !== "count" && selected.eventType !== "correction" && !selected.reversedByEventNumber ? (
+              {canSign && !["count", "correction", "reseal"].includes(selected.eventType) && !selected.reversedByEventNumber ? (
                 <button
                   type="button"
                   className="primary-button compact-button"
@@ -1106,7 +1010,7 @@ function Setup({ onChanged }: { onChanged: () => void }) {
               </select>
             </label>
             <label>
-              <span>Warn About Expirations (days ahead)</span>
+              <span>Warn About Expirations (days ahead, all kits and drug boxes)</span>
               <input
                 type="number"
                 min={0}
@@ -1296,6 +1200,7 @@ export function ControlledSubstancesPage() {
   if (overview && view.kind === "count") return <CountScreen boxId={view.boxId} settings={overview.settings} onClose={closeView} />;
   if (overview && view.kind === "event") return <EventScreen boxId={view.boxId} overview={overview} onClose={closeView} />;
   if (view.kind === "correct") return <CorrectionScreen event={view.event} onClose={closeView} />;
+  if (view.kind === "reseal") return <KitResealScreen kitId={view.boxId} onClose={closeView} />;
 
   const drugsById = new Map((overview?.drugs ?? []).map((drug) => [drug.id, drug]));
 
@@ -1357,7 +1262,12 @@ export function ControlledSubstancesPage() {
                 ) : null}
                 {canSign ? (
                   <div className="header-actions">
-                    <button type="button" className="primary-button maintenance-icon-button" onClick={() => setView({ kind: "count", boxId: box.id })}>
+                    {box.sealed ? (
+                      <button type="button" className="primary-button maintenance-icon-button" onClick={() => setView({ kind: "reseal", boxId: box.id })}>
+                        <PackageOpen size={15} aria-hidden="true" /> Open and Reseal
+                      </button>
+                    ) : null}
+                    <button type="button" className={`${box.sealed ? "secondary-button" : "primary-button"} maintenance-icon-button`} onClick={() => setView({ kind: "count", boxId: box.id })}>
                       <ClipboardCheck size={15} aria-hidden="true" /> Count
                     </button>
                     <button type="button" className="secondary-button maintenance-icon-button" onClick={() => setView({ kind: "event", boxId: box.id })}>

@@ -11,7 +11,7 @@ export const COUNT_FREQUENCIES: { value: CountFrequency; label: string }[] = [
   { value: "monthly", label: "Monthly" },
 ];
 export type MoveType = "receive" | "restock" | "transfer" | "administer" | "waste" | "dispose";
-export type EventType = MoveType | "count" | "correction";
+export type EventType = MoveType | "count" | "correction" | "reseal";
 export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   count: "Count",
   receive: "Receive (new lot)",
@@ -21,6 +21,7 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   waste: "Waste",
   dispose: "Dispose",
   correction: "Correction",
+  reseal: "Open and Reseal",
 };
 export const MOVE_TYPES: MoveType[] = ["receive", "restock", "transfer", "administer", "waste", "dispose"];
 export const DEA_SCHEDULES = ["II", "III", "IV", "V"];
@@ -79,6 +80,8 @@ export interface BoxSummary {
   name: string;
   kitType: string;
   locationRef: string;
+  /** Set to Tag seal on the Kits page: opened through Open and Reseal. */
+  sealed: boolean;
   onHand: Record<string, number>;
   lastCount: { eventNumber: string; occurredAt: string; flagged: boolean } | null;
   tag: SealTag | null;
@@ -133,6 +136,10 @@ export interface ControlledEvent {
   incidentNumber: string;
   problems: string[];
   explanations: { userId: string; signerName: string; text: string }[];
+  /** Open and Reseal only: why it was opened, the seal found on it, and each kit item's count. */
+  openReason: string;
+  foundTag: { color: string; number: string; missing: boolean } | null;
+  contents: { id: string; label: string; par: number; used: number; counted: number; expiresOn: string; flags: string[] }[];
   lines: {
     kitId: string;
     kitName: string;

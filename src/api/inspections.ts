@@ -20,8 +20,11 @@ export type InspectionKind = "inspection" | "rigCheck";
 /** Choices for a "level" item, fullest first. */
 export const LEVEL_OPTIONS = ["Full", "3/4", "1/2", "1/4", "Empty"];
 
-/** status = OK / X / O / N/A; level and select = pick a choice; kitContent = a kit item's count and expiration. */
-export type InspectionItemType = "status" | "level" | "select" | "kitContent";
+/**
+ * status = OK / X / O / N/A; level and select = pick a choice; kitContent = a kit item's count and expiration;
+ * kitSeal = the seal seen on a sealed kit, compared with the last seal applied when the check is submitted.
+ */
+export type InspectionItemType = "status" | "level" | "select" | "kitContent" | "kitSeal";
 
 export interface InspectionSection {
   id: string;
@@ -51,11 +54,16 @@ export interface InspectionItem {
   kitId?: string;
   par?: number;
   expires?: boolean;
+  /** Kit seal rows: whether a tag number is asked for, when it was last sealed, and what expires soon. */
+  kitName?: string;
+  numberMode?: "required" | "off";
+  sealedAt?: string;
+  expiring?: { label: string; expiresOn: string; status: "expired" | "soon" }[];
 }
 
 /** Items whose result comes from the answer: a choice or a kit count. */
 export function isScoredItem(item: InspectionItem): boolean {
-  return item.type === "level" || item.type === "select" || item.type === "kitContent";
+  return item.type === "level" || item.type === "select" || item.type === "kitContent" || item.type === "kitSeal";
 }
 
 export type InspectionReadingKey = "mileage" | "engineHours" | "pumpHours" | "generatorHours" | "aerialHours";
@@ -150,6 +158,13 @@ export interface InspectionItemResult {
   expiration?: string;
   /** Why the server scored it Repair Needed, for example "Short 1 of 2". */
   flags?: string[];
+  /** Kit seal rows: the seal the crew saw, and (after submit) the seal last applied. */
+  sealMissing?: boolean;
+  sealColor?: string;
+  sealNumber?: string;
+  expectedSeal?: string;
+  /** Seal problems alert instead of filing a work order. */
+  noWorkOrder?: boolean;
 }
 
 export type InspectionReadings = MaintenanceReadings & { generatorHours: number | null; aerialHours?: number | null };

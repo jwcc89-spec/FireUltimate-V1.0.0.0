@@ -75,9 +75,14 @@ export interface Kit {
   locationRef: string;
   notes: string;
   contents: KitContent[];
+  /** "tag": the kit is sealed and only the seal is checked daily (Logistics 2.5). */
+  seal: "tag" | "none";
+  /** People who sign an Open and Reseal. Always 2 for a drug box. */
+  signers: 1 | 2;
+  drugBox: boolean;
 }
 
-export type KitInput = Omit<Kit, "id">;
+export type KitInput = Omit<Kit, "id" | "drugBox">;
 
 export type AssignmentStatus = "Due" | "Overdue" | "Complete" | "Scheduled" | "Paused";
 

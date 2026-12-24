@@ -17,6 +17,7 @@ import {
   versionContent,
 } from "./inspectionTemplates.mjs";
 import { kitContents } from "./checklists.mjs";
+import { compareSealAnswers, notifySealProblems, scoreSealAnswer, sealedKitSections } from "./kitSeals.mjs";
 import { notifyInspectionSubmitted } from "../notifications/moduleAlerts.mjs";
 import { registerInventoryRoutes, unitInventorySections } from "./apparatusInventory.mjs";
 import {
@@ -77,13 +78,17 @@ function withEquipment(sections, equipmentItems) {
   );
 }
 
-/** Kits kept on a unit that list their contents, one section per kit with a row per content item (Logistics 3.4). */
+/**
+ * Kits kept on a unit: one section per kit (Logistics 3.4). A sealed kit (2.5) gets only a Seal row, since
+ * the crew does not open it; other kits get a row per content item.
+ */
 async function unitKitSections(prisma, tenantId, unit) {
   const kits = await prisma.kit.findMany({ where: { tenantId, deletedAt: null, locationRef: unit }, orderBy: { name: "asc" } });
+  const sealed = await sealedKitSections(prisma, tenantId, kits);
   return kits
     .map((kit) => ({ kit, contents: kitContents(kit) }))
-    .filter(({ contents }) => contents.length > 0)
-    .map(({ kit, contents }) => ({
+    .filter(({ kit, contents }) => sealed.has(kit.id) || contents.length > 0)
+    .map(({ kit, contents }) => sealed.get(kit.id) ?? ({
       id: `${KIT_PREFIX}${kit.id}`,
       title: `Kit: ${kit.name}`,
       defaultNa: false,
@@ -97,6 +102,10 @@ async function unitKitSections(prisma, tenantId, unit) {
         expires: entry.expires,
       })),
     }));
+}
+
+function kitCheckLink(row) {
+  return row.subjectKind === "rigcheck" ? "/e-checks/daily-rig-checks" : "/e-checks/apparatus-inspections";
 }
 
 function savedKitSections(row) {
@@ -188,7 +197,7 @@ function cleanWorkOrder(result, raw) {
 }
 
 export function workOrderMissing(entry) {
-  if (entry.recordId) return false;
+  if (entry.recordId || entry.noWorkOrder) return false;
   const order = entry.workOrder;
   if (entry.result === "X") return !order?.description;
   if (entry.result === "O") return !order?.problem || !order?.repair || !order?.performedBy || !(order?.laborHours > 0);
@@ -197,7 +206,7 @@ export function workOrderMissing(entry) {
 
 /** Items answered by a choice or a kit count: their result comes from the answer, not from the crew. */
 export function isScoredItem(item) {
-  return item?.type === "level" || item?.type === "select" || item?.type === "kitContent";
+  return item?.type === "level" || item?.type === "select" || item?.type === "kitContent" || item?.type === "kitSeal";
 }
 
 function wholeOrNull(value) {
@@ -211,6 +220,7 @@ function wholeOrNull(value) {
  * check date is Repair Needed (X); otherwise OK. Returns null when nothing was answered yet.
  */
 export function scoreAnswer(item, entry, completedOn) {
+  if (item.type === "kitSeal") return scoreSealAnswer(item, entry);
   if (entry?.result === "NA") return { result: "NA" };
   if (item.type === "level" || item.type === "select") {
     const value = oneOf(text(entry?.value, 100), item.options ?? [], "");
@@ -237,7 +247,7 @@ function cleanResults(raw, itemsById, completedOn) {
     if (isScoredItem(item)) {
       const scored = scoreAnswer(item, entry, completedOn);
       if (!scored) continue;
-      const workOrder = scored.result === "X" ? cleanWorkOrder("X", entry?.workOrder) : null;
+      const workOrder = scored.result === "X" && !scored.noWorkOrder ? cleanWorkOrder("X", entry?.workOrder) : null;
       results[itemId] = { ...scored, ...base, ...(workOrder ? { workOrder } : {}) };
       continue;
     }
@@ -253,7 +263,7 @@ function cleanResults(raw, itemsById, completedOn) {
 function fillScoredWorkOrders(results, itemsById) {
   for (const [itemId, entry] of Object.entries(results)) {
     const item = itemsById.get(itemId);
-    if (!isScoredItem(item) || entry.result !== "X" || entry.recordId || entry.workOrder?.description) continue;
+    if (!isScoredItem(item) || entry.result !== "X" || entry.noWorkOrder || entry.recordId || entry.workOrder?.description) continue;
     entry.workOrder = {
       description: `${item.label}: ${(entry.flags ?? []).join(", ")}`,
       priority: entry.workOrder?.priority ?? "Medium",
@@ -529,6 +539,7 @@ export function register(app, prisma) {
         entry.recordId = stillOpen[itemId];
       }
     }
+    const sealProblems = draft ? [] : await compareSealAnswers(prisma, tenantId, results, [...itemsById.values()]);
     fillScoredWorkOrders(results, itemsById);
     const details = cleanDetails(body.details);
     const missingReadings = applyHeaderReadings(details, header);
@@ -548,6 +559,11 @@ export function register(app, prisma) {
         .filter((item) => item.expires && results[item.id] && results[item.id].result !== "NA" && !results[item.id].expiration)
         .map((item) => item.label);
       if (noExpiration.length > 0) throw new PublicError(`Enter the expiration date for: ${noExpiration.join(", ")}.`);
+      const noSeal = kitSections
+        .flatMap((section) => section.items)
+        .filter((item) => item.type === "kitSeal" && !results[item.id])
+        .map((item) => item.kitName);
+      if (noSeal.length > 0) throw new PublicError(`Enter the seal you see on: ${noSeal.join(", ")}.`);
     }
     return {
       kind,
@@ -557,7 +573,8 @@ export function register(app, prisma) {
       shownSections,
       completedOn: completedOn ?? new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`),
       completedByName,
-      repairCount: Object.values(results).filter((entry) => entry.result === "X").length,
+      repairCount: Object.values(results).filter((entry) => entry.result === "X" && !entry.noWorkOrder).length,
+      sealProblems,
       resultsJson: results,
       detailsJson: { ...details, equipmentItems, inventorySections, kitSections },
       status: draft ? "Draft" : "Submitted",
@@ -573,7 +590,7 @@ export function register(app, prisma) {
     if (submission.status !== "Submitted") return { row: submission, warning: "" };
     const tenantId = submission.tenantId;
     const results = { ...(submission.resultsJson ?? {}) };
-    const pending = Object.entries(results).filter(([, entry]) => (entry.result === "X" || entry.result === "O") && !entry.recordId);
+    const pending = Object.entries(results).filter(([, entry]) => (entry.result === "X" || entry.result === "O") && !entry.recordId && !entry.noWorkOrder);
     if (pending.length === 0) return { row: submission, warning: "" };
     const labels = itemLabels(payload.shownSections);
     const deficiency = await prisma.maintenanceType.findFirst({
@@ -662,6 +679,9 @@ export function register(app, prisma) {
       }
       const filed = await fileWorkOrders(request, created, payload);
       await notifyInspectionSubmitted(prisma, request, { before: null, after: filed.row });
+      if (filed.row.status === "Submitted") {
+        await notifySealProblems(prisma, request, { problems: payload.sealProblems, reference: filed.row.submissionNumber, linkPath: kitCheckLink(filed.row) });
+      }
       response.status(201).json({ ok: true, data: { ...serializeSubmission(filed.row, { includeDetail: true }), warning: filed.warning } });
     } catch (error) {
       sendError(response, error, "Could not save the inspection.");
@@ -702,6 +722,9 @@ export function register(app, prisma) {
       const row = await prisma.checklistSubmission.findFirst({ where: { id: existing.id, tenantId } });
       const filed = await fileWorkOrders(request, row, payload);
       await notifyInspectionSubmitted(prisma, request, { before: existing, after: filed.row });
+      if (filed.row.status === "Submitted") {
+        await notifySealProblems(prisma, request, { problems: payload.sealProblems, reference: filed.row.submissionNumber, linkPath: kitCheckLink(filed.row) });
+      }
       response.json({ ok: true, data: { ...serializeSubmission(filed.row, { includeDetail: true }), warning: filed.warning } });
     } catch (error) {
       sendError(response, error, "Could not save the inspection.");

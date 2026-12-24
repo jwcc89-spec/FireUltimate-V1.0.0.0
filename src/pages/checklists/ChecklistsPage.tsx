@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Boxes, CalendarClock, ClipboardList, LayoutTemplate, Play, Plus, Trash2 } from "lucide-react";
+import { Boxes, CalendarClock, CalendarX, ClipboardList, LayoutTemplate, Lock, Play, Plus, Trash2 } from "lucide-react";
 import {
   FREQUENCIES,
   TARGET_KINDS,
@@ -34,9 +34,10 @@ import { ChecklistReport, ChecklistRun, type RunTarget } from "./ChecklistRun";
 import { ChecklistTemplateBuilder } from "./ChecklistTemplateBuilder";
 import { frequencyLabel, isOpen, newId, statusTone, targetText } from "./checklistUtils";
 import { AccessGate } from "../../access/AccessGate";
+import { KitExpirationsTab, KitSealsTab } from "../kits/KitSealTabs";
 import { APPARATUS_LINK_HINT, linkedApparatusId, locationOptions as buildLocationOptions } from "../assets/assetLinks";
 
-type Tab = "checklists" | "templates" | "assignments" | "kits";
+type Tab = "checklists" | "templates" | "assignments" | "kits" | "seals" | "expirations";
 type View =
   | { kind: "list" }
   | { kind: "run"; template: ChecklistTemplate; assignment: ChecklistAssignment | null; target: RunTarget }
@@ -48,7 +49,10 @@ const TABS: { id: Tab; label: string; Icon: typeof ClipboardList; manageOnly: bo
   { id: "templates", label: "Templates", Icon: LayoutTemplate, manageOnly: true },
   { id: "assignments", label: "Assignments", Icon: CalendarClock, manageOnly: true },
   { id: "kits", label: "Kits", Icon: Boxes, manageOnly: true },
+  { id: "seals", label: "Seals", Icon: Lock, manageOnly: false },
+  { id: "expirations", label: "Expirations", Icon: CalendarX, manageOnly: false },
 ];
+const KIT_TABS: Tab[] = ["kits", "seals", "expirations"];
 
 const EMPTY_ASSIGNMENT: ChecklistAssignmentInput & { id: string | null } = {
   id: null,
@@ -61,7 +65,17 @@ const EMPTY_ASSIGNMENT: ChecklistAssignmentInput & { id: string | null } = {
   active: true,
 };
 
-const EMPTY_KIT: Omit<Kit, "id"> & { id: string | null } = { id: null, name: "", kitType: "", locationRef: "", notes: "", contents: [] };
+const EMPTY_KIT: Omit<Kit, "id"> & { id: string | null } = {
+  id: null,
+  name: "",
+  kitType: "",
+  locationRef: "",
+  notes: "",
+  contents: [],
+  seal: "none",
+  signers: 1,
+  drugBox: false,
+};
 
 /**
  * What a kit should hold. A daily rig check or inspection whose template adds kit contents asks for the count
@@ -126,8 +140,8 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
   const myName = fullNameForUsername(lookups, username);
   const [tab, setTab] = useState<Tab>(kitsOnly ? "kits" : "checklists");
   const visibleTabs = kitsOnly
-    ? TABS.filter((entry) => entry.id === "kits")
-    : TABS.filter((entry) => entry.id !== "kits" && (canManage || !entry.manageOnly));
+    ? TABS.filter((entry) => KIT_TABS.includes(entry.id))
+    : TABS.filter((entry) => !KIT_TABS.includes(entry.id) && (canManage || !entry.manageOnly));
   useTabParam(
     visibleTabs.map((entry) => entry.id),
     setTab,
@@ -303,6 +317,13 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
       render: (row) => kitApparatusLabel(row.locationRef) || "—",
     },
     { id: "contents", label: "Contents", width: 110, value: (row) => row.contents.length, render: (row) => row.contents.length || "—" },
+    {
+      id: "seal",
+      label: "Seal",
+      width: 150,
+      value: (row) => row.seal,
+      render: (row) => (row.seal === "tag" ? `Tag seal · ${row.signers} signer${row.signers === 2 ? "s" : ""}` : "None"),
+    },
   ];
 
   const filterChips = (
@@ -411,8 +432,7 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
         </div>
       </header>
 
-      {kitsOnly ? null : (
-      <nav className="department-editor-toolbar-actions maintenance-tabs" aria-label="Checklist sections">
+      <nav className="department-editor-toolbar-actions maintenance-tabs" aria-label={kitsOnly ? "Kit sections" : "Checklist sections"}>
         {visibleTabs.map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -424,7 +444,6 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
           </button>
         ))}
       </nav>
-      )}
       {error ? <p className="field-error">{error}</p> : null}
       {loading ? <p className="field-hint">Loading...</p> : null}
 
@@ -547,6 +566,9 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
           />
         </article>
       ) : null}
+
+      {!loading && tab === "seals" ? <KitSealsTab canReseal={canComplete} /> : null}
+      {!loading && tab === "expirations" ? <KitExpirationsTab /> : null}
 
       {startDraft ? (
         <EditDialog
@@ -747,6 +769,32 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
             Notes
             <textarea rows={3} value={kitDraft.notes} onChange={(event) => setKitDraft({ ...kitDraft, notes: event.target.value })} />
           </label>
+          <div className="department-edit-grid">
+            <label>
+              Seal
+              <select value={kitDraft.seal} onChange={(event) => setKitDraft({ ...kitDraft, seal: event.target.value === "tag" ? "tag" : "none" })}>
+                <option value="none">None (open and check contents on rig checks)</option>
+                <option value="tag">Tag seal (check only the seal on rig checks)</option>
+              </select>
+            </label>
+            <label>
+              Signers When Opened
+              <select
+                value={kitDraft.drugBox ? 2 : kitDraft.signers}
+                disabled={kitDraft.drugBox}
+                onChange={(event) => setKitDraft({ ...kitDraft, signers: event.target.value === "2" ? 2 : 1 })}
+              >
+                <option value={1}>1 person</option>
+                <option value={2}>2 people</option>
+              </select>
+              {kitDraft.drugBox ? <small className="field-hint">A drug box always needs two signers.</small> : null}
+            </label>
+          </div>
+          {kitDraft.seal === "tag" ? (
+            <p className="field-hint">
+              The daily rig check shows one Seal row for this kit instead of its contents. Opening it means an Open and Reseal on the Seals tab.
+            </p>
+          ) : null}
           <KitContentsEditor contents={kitDraft.contents} onChange={(contents) => setKitDraft({ ...kitDraft, contents })} />
         </EditDialog>
       ) : null}
