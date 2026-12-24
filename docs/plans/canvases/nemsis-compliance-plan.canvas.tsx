@@ -387,11 +387,12 @@ const stages: StageDef[] = [
       },
       {
         n: "9.3",
+        status: "Updated",
         title: "Data handling review",
         problem: "Charts can hold SSN (ePatient.12), signatures, and other sensitive data.",
         why: "Minimum necessary, encryption, and no patient data in texts, emails, or logs.",
         fix:
-          "Check logs and alerts for patient data; field encryption for SSN if needed; written policies and risk assessment (operator).",
+          "Check logs and alerts for patient data; field encryption for SSN if needed; written policies and risk assessment (operator). Agent part done 2026-12-24 (docs/ems/data-handling-review.md): logs, alerts, browser storage and trackers are clean; Patient Lookup moved its name and birth date out of the web address (POST /api/ems/patients/search). Waiting: operator SSN decision and the operator checklist in that file.",
         who: "Agent + operator",
         done: "Checklist signed off; demo banner removed only for the live agency.",
       },
@@ -548,7 +549,7 @@ const stages: StageDef[] = [
       },
       {
         n: "11.12",
-        status: "Updated",
+        status: "Done",
         title: "QM (quality management) queue",
         problem: "Locked reports have nowhere to go for review.",
         why: "Agencies review charts after they are done.",
@@ -964,6 +965,7 @@ const stillOpen = [
   ["Manual defibrillation (15.4)", "Operator unsure: add a separate Manual Defibrillation pick-list item so a manual shock suggests ALS2 (today Defibrillation only adds a note). Billable-only suggestion: test later."],
   ["Workflow rule format (15.6)", "Workflows use the Edit Fields condition shape in EMS settings JSON. Convert when Shared foundations Stage 7 picks a shared rule format."],
   ["Production migration (16.2)", "Migration 20261224190000_add_ems_qm_review_score (EmsQmReview.score) is applied on staging (2026-12-24). Apply on production (Neon backup first) before Stage 16 reaches production."],
+  ["SSN handling (9.3, 2026-12-24)", "Social Security number is plain text in the chart JSON (Neon encrypts the database on disk). Option A: encrypt it on the server with a key in the Render environment and show only the last 4 until a reviewer clicks Show (needs operator OK and a new server secret). Option B: keep as is. Details in docs/ems/data-handling-review.md."],
   ["QM reviewer chart access (16.1)", "A QM reviewer edits fields from the chart itself, so they must also be able to open locked charts (ePCR reviewer or admin-only-field access). Opening rules were not widened. Because locking auto-opens a Documentation review, anyone with QM access can fix any field on a locked chart (logged in History)."]
 
 ];
@@ -1016,7 +1018,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). 16.1 and 16.2 passed staging click-check 2026-12-24 (migration 20261224190000 applied on staging). Next: operator picks the next batch (9.3 data handling review is the main step not waiting on a vendor). Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). 16.1 and 16.2 passed staging click-check 2026-12-24 (migration 20261224190000 applied on staging). 9.3 agent review done and Destination pick-list address fix built 2026-12-24 (waiting on click-check); next the operator SSN decision and 9.3 checklist. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
