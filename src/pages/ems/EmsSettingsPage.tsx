@@ -18,6 +18,8 @@ import { capabilityForUnitType, DEFAULT_ADMIN_ONLY_FIELDS, EMS_SECTIONS, fieldLa
 import { normalizeZip5 } from "../../ems/residentServiceArea";
 import { DOSE_UNIT_KEY, doseOf, formatDose, type MedDose } from "../../ems/medDose";
 import { BillingSettingsPanel } from "./EmsBillingSettings";
+import { WorkflowSettingsPanel } from "./EmsWorkflowSettings";
+import { restockOf, type RestockEntry } from "../../ems/restock";
 import { useModuleLookups } from "../../moduleLookups";
 import { getNerisValueOptions } from "../../nerisMetadata";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
@@ -63,7 +65,7 @@ function ResidentZipAdd({ existing, onAdd }: { existing: string[]; onAdd: (zip: 
   );
 }
 
-type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "qm" | "billing";
+type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "workflows" | "qm" | "billing";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "agency", label: "Agency" },
@@ -73,6 +75,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "crew", label: "Crew Roster" },
   { id: "lists", label: "Pick Lists" },
   { id: "fields", label: "Fields" },
+  { id: "workflows", label: "Workflows" },
   { id: "qm", label: "Quality Management" },
   { id: "billing", label: "Billing" },
 ];
@@ -106,6 +109,7 @@ function ListItemDialog({
   const [routes, setRoutes] = useState<Record<string, string>>((item?.details.routes as Record<string, string> | undefined) ?? {});
   const [sortOrder, setSortOrder] = useState(String(item?.sortOrder ?? 500));
   const [dose, setDose] = useState<MedDose>(() => (item ? doseOf(item) : {}));
+  const [restock, setRestock] = useState<{ name: string; qty: string }[]>(() => restockOf(item ?? undefined).map((entry) => ({ name: entry.name, qty: String(entry.qty) })));
   const setDosePart = (key: keyof MedDose, value: string) => setDose((current) => ({ ...current, [key]: value }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -117,7 +121,11 @@ function ListItemDialog({
       label,
       code,
       levels,
-      details: { ...(group ? { group } : {}), ...(listKey === "medications" ? { routes, dose } : {}) },
+      details: {
+        ...(group ? { group } : {}),
+        ...(listKey === "medications" ? { routes, dose } : {}),
+        ...(listKey !== "destinations" ? { restock: restock.map((entry) => ({ name: entry.name.trim(), qty: Number(entry.qty) || 1 })).filter((entry) => entry.name) } : {}),
+      },
       sortOrder: Number(sortOrder) || 0,
     };
     try {
@@ -221,11 +229,50 @@ function ListItemDialog({
           </label>
         </fieldset>
       ) : null}
+      {listKey !== "destinations" ? (
+        <fieldset className="property-form-wide ems-restock-editor">
+          <legend>Restock items</legend>
+          <p className="field-hint">Each time a crew charts this, these supplies are added to the chart&apos;s Review &gt; Restock list. Nothing goes to billing.</p>
+          {restock.map((entry, index) => (
+            <div key={index} className="ems-restock-row">
+              <input
+                type="text"
+                maxLength={80}
+                aria-label="Supply name"
+                placeholder="Supply name"
+                value={entry.name}
+                onChange={(event) => setRestock((current) => current.map((row, at) => (at === index ? { ...row, name: event.target.value } : row)))}
+              />
+              <input
+                type="number"
+                min={1}
+                max={99}
+                aria-label="Quantity"
+                value={entry.qty}
+                onChange={(event) => setRestock((current) => current.map((row, at) => (at === index ? { ...row, qty: event.target.value } : row)))}
+              />
+              <button type="button" className="ems-icon-button" aria-label={`Remove ${entry.name || "supply"}`} onClick={() => setRestock((current) => current.filter((_, at) => at !== index))}>
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="secondary-button compact-button maintenance-icon-button"
+            disabled={restock.length >= 20}
+            onClick={() => setRestock((current) => [...current, { name: "", qty: "1" }])}
+          >
+            <Plus size={14} aria-hidden="true" /> Add supply
+          </button>
+        </fieldset>
+      ) : null}
     </EditDialog>
   );
 }
 
-function PickLists() {
+const restockText = (entries: RestockEntry[]) => entries.map((entry) => `${entry.qty} ${entry.name}`).join(", ");
+
+function PickLists({ defaultDoses, onDefaultDoses }: { defaultDoses: boolean; onDefaultDoses: (on: boolean) => void }) {
   const [lists, setLists] = useState<EmsLists>({});
   const [listKey, setListKey] = useState("medications");
   const [editing, setEditing] = useState<EmsListItem | "new" | null>(null);
@@ -267,6 +314,12 @@ function PickLists() {
       </div>
       {error ? <p className="field-error">{error}</p> : null}
       <p className="field-hint">Turned-off items stay on old charts but no longer show as tiles. Removing a Region VII item keeps it off this department's list.</p>
+      {listKey === "medications" ? (
+        <label className="ems-dose-confirm">
+          <input type="checkbox" checked={defaultDoses} onChange={(event) => onDefaultDoses(event.target.checked)} />
+          Fill the default dose on the chart (the crew must tick Confirm dose before Lock)
+        </label>
+      ) : null}
       <table className="ems-settings-table">
         <thead>
           <tr>
@@ -275,6 +328,7 @@ function PickLists() {
             {listKey !== "destinations" ? <th>Levels</th> : null}
             {listKey === "procedures" ? <th>Group</th> : null}
             {listKey === "medications" ? <th>Default Dose</th> : null}
+            {listKey !== "destinations" ? <th>Restock</th> : null}
             <th>Shown</th>
             <th />
           </tr>
@@ -290,6 +344,7 @@ function PickLists() {
               {listKey !== "destinations" ? <td>{item.levels.join(", ") || "—"}</td> : null}
               {listKey === "procedures" ? <td>{String(item.details.group ?? "Other")}</td> : null}
               {listKey === "medications" ? <td title={doseOf(item).note}>{formatDose(doseOf(item))}</td> : null}
+              {listKey !== "destinations" ? <td>{restockText(restockOf(item)) || "—"}</td> : null}
               <td>
                 <input type="checkbox" aria-label={`Show ${item.label}`} checked={item.enabled} onChange={(event) => void run(() => updateEmsListItem(item.id, { enabled: event.target.checked }))} />
               </td>
@@ -502,6 +557,20 @@ export function EmsSettingsPage() {
     }
   };
 
+  /** Pick Lists and Workflows save right away (along with any unsaved changes on the other tabs). */
+  const saveNow = async (changes: Partial<EmsAgencySettings>, rethrow = false) => {
+    if (!settings) return;
+    setError("");
+    try {
+      setSettings(await saveEmsSettings({ ...settings, ...changes }));
+      if (changedMemberIds.size === 0) setDirty(false);
+      setMessage("Saved.");
+    } catch (saveError) {
+      if (rethrow) throw saveError;
+      setError(errorText(saveError, "Could not save ePCR settings."));
+    }
+  };
+
   if (grants && grants["ems.manage"] !== true) {
     return (
       <section className="page-section">
@@ -522,7 +591,7 @@ export function EmsSettingsPage() {
         </div>
         <div className="header-actions">
           {message ? <span className="field-hint">{message}</span> : null}
-          {tab !== "lists" && tab !== "qm" && tab !== "billing" ? (
+          {tab !== "lists" && tab !== "qm" && tab !== "billing" && tab !== "workflows" ? (
             <button type="button" className="primary-button compact-button" disabled={!settings || saving || !dirty} onClick={() => void save()}>
               {saving ? "Saving…" : "Save Settings"}
             </button>
@@ -872,7 +941,8 @@ export function EmsSettingsPage() {
               onChange={(dem) => set({ dem })}
             />
           ) : null}
-          {tab === "lists" ? <PickLists /> : null}
+          {tab === "lists" ? <PickLists defaultDoses={settings.defaultDoses !== false} onDefaultDoses={(on) => void saveNow({ defaultDoses: on })} /> : null}
+          {tab === "workflows" ? <WorkflowSettingsPanel workflows={settings.workflows ?? []} onSave={(workflows) => saveNow({ workflows }, true)} /> : null}
           {tab === "fields" ? <HiddenFields settings={settings} set={set} /> : null}
           {tab === "qm" ? <QmSettingsPanel /> : null}
           {tab === "billing" ? <BillingSettingsPanel /> : null}

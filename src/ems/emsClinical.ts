@@ -1,6 +1,8 @@
 /** Clinical helpers for the EHR tabs: GCS, vital flags, timeline, stroke scales, narrative draft, missing fields. */
-import type { EmsPayload, EmsRow, EmsValue } from "../api/ems";
+import type { EmsPayload, EmsRow, EmsValue, EmsWorkflow } from "../api/ems";
 import { requiredWhenMet } from "../api/customFields";
+import { DOSE_CONFIRM_KEY } from "./medDose";
+import { missingWorkflowTreatments } from "./workflows";
 import { assessmentSummary, assessmentsOf } from "./emsExam";
 import {
   ASSESSMENT_GROUP,
@@ -514,6 +516,8 @@ export function missingRequired(
     sections?: EmsSection[];
     /** Fields the department made required, on top of Illinois. */
     isAgencyRequired?: (key: string, payload: EmsPayload) => boolean;
+    /** Call-type workflows: their procedures and medications must be charted (15.6). */
+    workflows?: EmsWorkflow[];
   } = {},
 ): MissingItem[] {
   const missing: MissingItem[] = [];
@@ -557,6 +561,15 @@ export function missingRequired(
       }
       if (group.id === "signatureList") {
         for (const label of missingSignatures(payload)) missing.push({ ...SIGNATURE_PLACE, label });
+      }
+      if (group.custom === "medications") {
+        for (const row of rowsOf(payload, MEDICATIONS_GROUP).sort(byTime("eMedications.01"))) {
+          if (asText(row[DOSE_CONFIRM_KEY]) !== "pending") continue;
+          missing.push({ ...base, label: `Confirm dose: ${asText(row["custom.medicationName"]) || "Medication"} ${clockOf(row["eMedications.01"]) || ""}`.trim() });
+        }
+      }
+      if (group.custom === "medications" || group.custom === "procedures") {
+        missing.push(...missingWorkflowTreatments(options.workflows, payload).filter((item) => item.groupId === group.id));
       }
     }
   }

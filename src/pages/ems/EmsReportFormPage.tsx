@@ -123,6 +123,7 @@ import { AssessmentsPanel } from "./EmsAssessments";
 import { CincinnatiPanel, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } from "./EmsPanels";
 import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
 import { SepsisPanel, SuppliesPanel } from "./EmsForms";
+import { CmsLevelCard, RestockPanel } from "./EmsBillingPanels";
 import { RowGroupEditor } from "./EmsRowGroups";
 import { CommentsPanel, MissingPanel, NemsisCheckPanel, StatusPanel } from "./EmsReview";
 import { EmsPrintView } from "./EmsPrintView";
@@ -484,6 +485,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         skip: new Set([...adminOnly, ...LOCK_FILLED_KEYS]),
         sections,
         isAgencyRequired: layout.isAgencyRequired,
+        workflows: settings?.workflows,
       }),
     [payload, settings, adminOnly, sections, layout],
   );
@@ -1097,6 +1099,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.summary === "fireIncident" ? <FireIncidentCard incidentId={report.incidentId} /> : null}
                     {group.summary === "patientLookup" ? <PatientLookupCard context={context} reportId={report.id} /> : null}
                     {group.summary === "copySceneAddress" ? <CopySceneAddress context={context} /> : null}
+                    {group.summary === "cmsLevel" && !editMode && canSeeAdminFields ? <CmsLevelCard context={adminContext} canApply={canEditAdminFields} /> : null}
                     {group.summary === "noDelays" && !editMode ? (
                       <NoDelaysToggle
                         context={context}
@@ -1154,6 +1157,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.custom === "comments" ? <CommentsPanel reportId={report.id} refreshKey={commentsKey} /> : null}
                     {group.custom === "sepsis" ? <SepsisPanel context={context} /> : null}
                     {group.custom === "supplies" ? <SuppliesPanel context={context} /> : null}
+                    {group.custom === "restock" ? <RestockPanel context={context} reportId={report.id} saveFirst={saveFirst} /> : null}
                     {group.table === "crew" ? <CrewTable context={context} /> : null}
                     {group.table === "homeMeds" && groupApplies ? <HomeMedsTable context={context} required /> : null}
                     {group.rowGroup ? <RowGroupEditor def={group.rowGroup} context={context} /> : null}

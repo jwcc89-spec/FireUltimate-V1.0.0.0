@@ -15,6 +15,7 @@ import {
   type EmsFieldDef,
 } from "../../ems/emsForm";
 import { byTime, clockOf, timelineOf } from "../../ems/emsClinical";
+import { DOSE_CONFIRM_KEY, defaultDoseValues, doseOf, doseOutOfRange, formatDose, unitShort } from "../../ems/medDose";
 import { EmsField, type EmsFieldContext } from "./EmsFields";
 import { EmsDrawer } from "./EmsPanels";
 import { VitalsEditor } from "./EmsVitalsEditor";
@@ -91,6 +92,7 @@ function addTreatments(context: EmsFieldContext, kind: TreatmentKind, items: (Em
       ? { [isMed ? "eMedications.10" : "eProcedures.10"]: caregiverLevelFor(context, by, isMed ? "eMedications.10" : "eProcedures.10") }
       : {}),
     [isMed ? "eMedications.11" : "eProcedures.11"]: "9918005",
+    ...(isMed && context.settings?.defaultDoses !== false ? defaultDoseValues(item) : {}),
   }) as EmsRow);
   context.patch({ [groupKeyOf(kind)]: [...rowsOf(context.payload, groupKeyOf(kind)), ...rows] });
   return rows.map((row) => row.id);
@@ -116,6 +118,7 @@ export function TreatmentEditor({ context, kind, rowId, onClose }: { context: Em
         onClose();
       }}
     >
+      {kind === "medications" && item ? <DoseCheck row={row} item={item} context={rowCtx} /> : null}
       <section className="ems-drawer-section">
         <div className="ems-ehr-fields">
           {fields.map((field) => (
@@ -124,6 +127,38 @@ export function TreatmentEditor({ context, kind, rowId, onClose }: { context: Em
         </div>
       </section>
     </EmsDrawer>
+  );
+}
+
+/** Range check and the Confirm dose box for a medication that started with the pick list's default dose (15.3). */
+function DoseCheck({ row, item, context }: { row: EmsRow; item: EmsListItem; context: EmsFieldContext }) {
+  const dose = doseOf(item);
+  const amount = asText(row["eMedications.05"]);
+  const unit = asText(row["eMedications.06"]);
+  const confirm = asText(row[DOSE_CONFIRM_KEY]);
+  const outOfRange = doseOutOfRange(amount, unit, dose);
+  if (!dose.min && !dose.max && !confirm && !dose.note) return null;
+  return (
+    <section className="ems-drawer-section ems-dose-check">
+      {dose.min || dose.max ? <p className="field-hint">Department range: {formatDose({ ...dose, amount: undefined }).replace(/^No default \((.*)\)$/, "$1")}</p> : null}
+      {dose.note ? <p className="field-hint">Protocol: {dose.note}</p> : null}
+      {outOfRange ? (
+        <p className="ems-dose-out" role="alert">
+          {amount} {unitShort(unit)} is outside the range for {item.label}. Check the dose.
+        </p>
+      ) : null}
+      {confirm ? (
+        <label className="ems-dose-confirm">
+          <input
+            type="checkbox"
+            checked={confirm === "yes"}
+            disabled={context.disabled}
+            onChange={(event) => context.patch({ [DOSE_CONFIRM_KEY]: event.target.checked ? "yes" : "pending" })}
+          />
+          Confirm dose (filled from the department default; the chart cannot be locked until this is checked)
+        </label>
+      ) : null}
+    </section>
   );
 }
 
@@ -342,6 +377,10 @@ function FlowchartPanel({ context, kind }: { context: EmsFieldContext; kind: Tre
   const counts = new Map<string, number>();
   for (const row of rows) counts.set(asText(row[nameKey]), (counts.get(asText(row[nameKey])) ?? 0) + 1);
   const shown = items.filter((item) => item.label.toLowerCase().includes(filter.trim().toLowerCase()));
+  const medOutOfRange = (row: EmsRow) => {
+    const item = items.find((entry) => entry.label === asText(row[nameKey]));
+    return item ? doseOutOfRange(asText(row["eMedications.05"]), asText(row["eMedications.06"]), doseOf(item)) : false;
+  };
   const groups = isMed
     ? [["", shown] as const]
     : [...new Set(shown.map((item) => String(item.details.group ?? "Other")))].map((name) => [name, shown.filter((item) => String(item.details.group ?? "Other") === name)] as const);
@@ -377,9 +416,15 @@ function FlowchartPanel({ context, kind }: { context: EmsFieldContext; kind: Tre
               <button type="button" onClick={() => setOpenId(row.id)}>
                 <strong>{clockOf(row[timeKey]) || "--:--"}</strong>
                 <span>{asText(row[nameKey]) || "Unnamed"}</span>
-                <small>
+                <small className={isMed && medOutOfRange(row) ? "ems-dose-out" : undefined}>
                   {isMed
-                    ? [asText(row["eMedications.05"]), asText(row["eMedications.09"])].filter(Boolean).join(" · ")
+                    ? [
+                        `${asText(row["eMedications.05"])} ${unitShort(asText(row["eMedications.06"]))}`.trim(),
+                        asText(row[DOSE_CONFIRM_KEY]) === "pending" ? "confirm dose" : "",
+                        asText(row["eMedications.09"]),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
                     : [asText(row["eProcedures.06"]) === "9923003" ? "Successful" : asText(row["eProcedures.06"]) === "9923001" ? "Unsuccessful" : "", asText(row["eProcedures.09"])]
                         .filter(Boolean)
                         .join(" · ")}

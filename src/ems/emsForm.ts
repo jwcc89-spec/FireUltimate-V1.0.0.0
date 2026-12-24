@@ -142,7 +142,8 @@ export type EmsCustomPanel =
   | "missing"
   | "nemsis"
   | "status"
-  | "comments";
+  | "comments"
+  | "restock";
 
 export interface EmsGroup {
   id: string;
@@ -157,7 +158,7 @@ export interface EmsGroup {
   /** The group counts as one required item until this row group has a row. */
   requiredRowsKey?: string;
   /** A summary card above the fields. */
-  summary?: "times" | "mileage" | "fireIncident" | "patientLookup" | "copySceneAddress" | "noDelays";
+  summary?: "times" | "mileage" | "fireIncident" | "patientLookup" | "copySceneAddress" | "noDelays" | "cmsLevel";
   /** When this returns false every field in the group is Not Applicable and the message shows. */
   applies?: (payload: EmsPayload) => boolean;
   notApplicableMessage?: string;
@@ -1297,6 +1298,7 @@ export const EMS_SECTIONS: EmsSection[] = [
         label: "Payment",
         icon: "payment",
         collapsed: true,
+        summary: "cmsLevel",
         fields: [
           { key: "ePayment.01", label: "Primary Method of Payment", quick: ["2601005", "2601003", "2601001", "2601011"], quickLabels: { "2601005": "Medicare", "2601003": "Medicaid", "2601001": "Insurance", "2601011": "Self Pay" } },
           { key: "ePayment.50", label: "CMS Service Level" },
@@ -1418,6 +1420,7 @@ export const EMS_SECTIONS: EmsSection[] = [
       { id: "nemsis", label: "NEMSIS File Check", icon: "checklist", custom: "nemsis" },
       { id: "status", label: "Status", icon: "status", custom: "status" },
       { id: "comments", label: "Reviewer Comments", icon: "comments", custom: "comments" },
+      { id: "restock", label: "Restock", icon: "supplies", custom: "restock" },
       {
         id: "reportDetails",
         label: "Report Details",

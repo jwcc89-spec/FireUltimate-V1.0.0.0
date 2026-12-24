@@ -15,7 +15,10 @@ import { canonicalRole } from "../auth/permissions.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { cleanDem } from "./emsDem.mjs";
 import { buildDemXml } from "./emsDemXml.mjs";
-import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS, cleanDose } from "./emsDefaults.mjs";
+import { DEFAULT_EMS_LIST_ITEMS, EMS_LIST_KEYS, cleanDose, cleanRestock } from "./emsDefaults.mjs";
+import { restockLines, restockList } from "./emsRestock.mjs";
+import { notifyEvent } from "../notifications/dispatch.mjs";
+import { userIdsForNames } from "../notifications/maintenanceAlerts.mjs";
 import { addressLine, censusAddressDetails, censusAddressMatch, drivingMiles, sceneFieldsFromAddress, sceneFieldsWithLookup } from "./emsAddress.mjs";
 import { illinoisProblems } from "./emsIllinois.mjs";
 import { applyDestinationCodes, buildNemsisXml, cityProblems } from "./emsNemsisXml.mjs";
@@ -291,20 +294,22 @@ async function ensureDefaultLists(prisma, tenantId, actor) {
       })),
     });
   }
-  // Region VII medications created before default doses existed get the draft dose once. A dose an admin cleared is
-  // saved as {} and is not filled again.
-  const doseDrafts = new Map(
-    DEFAULT_EMS_LIST_ITEMS.filter((item) => item.listKey === "medications").map((item) => [item.label.toLowerCase(), item.details.dose]),
+  // Region VII items created before default doses (15.3) or restock items (15.5) existed get the draft once. A dose or
+  // restock list an admin cleared is saved empty and is not filled again.
+  const drafts = new Map(
+    DEFAULT_EMS_LIST_ITEMS.filter((item) => item.listKey !== "destinations").map((item) => [`${item.listKey}|${item.label.toLowerCase()}`, item.details]),
   );
-  const undosed = await prisma.emsListItem.findMany({
-    where: { tenantId, listKey: "medications", isSystem: true, deletedAt: null },
-    select: { id: true, label: true, detailsJson: true },
+  const systemItems = await prisma.emsListItem.findMany({
+    where: { tenantId, listKey: { in: ["medications", "procedures"] }, isSystem: true, deletedAt: null },
+    select: { id: true, listKey: true, label: true, detailsJson: true },
   });
-  for (const row of undosed) {
+  for (const row of systemItems) {
     const details = detailsOf(row);
-    const draft = doseDrafts.get(row.label.toLowerCase());
-    if (!draft || details.dose !== undefined) continue;
-    await prisma.emsListItem.update({ where: { id: row.id }, data: { detailsJson: { ...details, dose: draft }, updatedBy: actor } });
+    const draft = drafts.get(`${row.listKey}|${row.label.toLowerCase()}`);
+    if (!draft) continue;
+    const fill = Object.fromEntries(["dose", "restock"].filter((key) => draft[key] !== undefined && details[key] === undefined).map((key) => [key, draft[key]]));
+    if (Object.keys(fill).length === 0) continue;
+    await prisma.emsListItem.update({ where: { id: row.id }, data: { detailsJson: { ...details, ...fill }, updatedBy: actor } });
   }
   // Older departments still have these hospitals with a blank IDPH code — fill them so Illinois Validate can pass.
   for (const [label, code] of DESTINATION_CODE_BACKFILL) {
@@ -537,6 +542,9 @@ function cleanSettings(raw) {
     fieldButtons: cleanFieldButtons(raw.fieldButtons),
     qm: cleanQmLists(raw.qm),
     dem: cleanDem(raw.dem),
+    /** New medication rows start with the pick list's default dose (15.3). On unless the department turns it off. */
+    defaultDoses: raw.defaultDoses !== false,
+    workflows: cleanWorkflows(raw.workflows),
   };
   // Hidden fields cannot also be required (Edit Fields).
   const hiddenKeys = new Set(cleaned.hiddenFields);
@@ -544,7 +552,43 @@ function cleanSettings(raw) {
   for (const key of Object.keys(cleaned.requiredWhen)) {
     if (hiddenKeys.has(key)) delete cleaned.requiredWhen[key];
   }
+  for (const workflow of cleaned.workflows) workflow.fields = workflow.fields.filter((key) => !hiddenKeys.has(key));
   return cleaned;
+}
+
+const WORKFLOW_ID = /^[A-Za-z0-9_-]{1,40}$/;
+const labelList = (raw, max) =>
+  Array.isArray(raw) ? [...new Set(raw.slice(0, max * 2).map((entry) => text(entry, 200)).filter(Boolean))].slice(0, max) : [];
+
+/**
+ * Call-type workflows (15.6): when one chart field has one of these answers, a set of fields, procedures and
+ * medications becomes required (charted at least once). Adds to Edit Fields' one-field rules.
+ */
+export function cleanWorkflows(raw) {
+  if (!Array.isArray(raw)) return [];
+  const workflows = [];
+  const ids = new Set();
+  for (const entry of raw.slice(0, 100)) {
+    if (!isPlainObject(entry) || !isPlainObject(entry.when)) continue;
+    const name = text(entry.name, 120);
+    const key = text(entry.when.key, 80);
+    const values = labelList(entry.when.values, 50).map((value) => value.slice(0, 120));
+    if (!name || !isAllowedKey(key) || values.length === 0) continue;
+    let id = text(entry.id, 40);
+    if (!WORKFLOW_ID.test(id) || ids.has(id)) id = `wf-${workflows.length + 1}-${Date.now().toString(36)}`;
+    ids.add(id);
+    workflows.push({
+      id,
+      name,
+      when: { key, values },
+      fields: Array.isArray(entry.fields)
+        ? [...new Set(entry.fields.slice(0, 400).filter((field) => typeof field === "string" && isAllowedKey(field) && field !== key))].slice(0, 200)
+        : [],
+      procedures: labelList(entry.procedures, 50),
+      medications: labelList(entry.medications, 50),
+    });
+  }
+  return workflows;
 }
 
 /** Vital boxes required only when another chart field has certain answers (12.4). */
@@ -612,6 +656,7 @@ export function cleanListItem(raw, partial = false) {
         ? { routes: Object.fromEntries(LIST_LEVELS.filter((level) => text(routes[level], 200)).map((level) => [level, text(routes[level], 200)])) }
         : {}),
       ...(details.dose !== undefined ? { dose: cleanDose(details.dose) } : {}),
+      ...(details.restock !== undefined ? { restock: cleanRestock(details.restock) } : {}),
     };
   }
   if (raw.enabled !== undefined) item.enabled = raw.enabled !== false;
@@ -1172,6 +1217,36 @@ export function register(
       response.status(201).json({ ok: true, data: serializeComment(comment) });
     } catch (error) {
       sendError(response, error, "Could not add the comment.");
+    }
+  });
+
+  /** Send to crew (15.5): texts the restock list to everyone on the chart's crew who has a sign-in account. */
+  app.post("/api/ems/reports/:id/restock/send", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const found = await openableReport(prisma, request, response, tenantId);
+      if (!found) return;
+      const { row } = found;
+      const items = await prisma.emsListItem.findMany({
+        where: { tenantId, listKey: { in: ["medications", "procedures"] }, deletedAt: null },
+        select: { listKey: true, label: true, detailsJson: true },
+      });
+      const list = restockList(payloadOf(row), items.map((item) => ({ ...item, details: detailsOf(item) })));
+      if (list.length === 0) throw new PublicError("Nothing to restock on this chart yet.");
+      const crewIds = await userIdsForNames(prisma, tenantId, crewNamesOf(row));
+      if (crewIds.length === 0) throw new PublicError("No one on this chart's crew has a sign-in account to text.");
+      const { notified } = await notifyEvent(prisma, {
+        tenantId,
+        eventKey: "ems.restock",
+        title: `Restock: ePCR ${row.reportNumber}`,
+        body: restockLines(list),
+        linkPath: `/reporting/ems/${row.id}`,
+        directUserIds: crewIds,
+      });
+      response.json({ ok: true, data: { sent: notified, items: list.length } });
+    } catch (error) {
+      sendError(response, error, "Could not send the restock list.");
     }
   });
 

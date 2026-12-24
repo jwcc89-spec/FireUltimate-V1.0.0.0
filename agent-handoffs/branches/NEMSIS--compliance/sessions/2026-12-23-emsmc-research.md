@@ -26,3 +26,10 @@
 - Draft Region VII doses (29 meds) in `server/modules/emsDefaults.mjs` → `details.dose`; `cleanDose` keeps admin edits; existing departments backfilled once in `ensureDefaultLists`. Pick Lists dialog has Default dose fields; table has Default Dose column. Review doc `docs/ems/region7-default-doses.md`.
 - CMS rules `src/ems/cmsServiceLevels.ts`, doc `docs/ems/cms-service-levels.md`, new ePCR Settings > Billing tab (`EmsBillingSettings.tsx`), read-only.
 - Known existing issue (not changed): editing a Destination pick-list item saves details without address fields (server `cleanListItem` keeps only group/routes/dose).
+
+## 15.3–15.6 batch (evening)
+- Operator answers: doses as-is; ALS assessment = ALS1; emergency from eResponse.23; manual defib + billable-only unsure; restock = crew reminder on Review with Send to crew text, no billing; workflows require fields + procedures + meds and block Lock.
+- 15.3: `defaultDoseValues`/`doseOutOfRange` (`src/ems/medDose.ts`), fill in `addTreatments`, `DoseCheck` in `EmsFlowchart.tsx`, `custom.doseConfirm` pending → missing item; settings `defaultDoses` (Pick Lists > Medications switch).
+- 15.4: `suggestCmsLevel` + `CmsLevelCard` (Billing > Payment, admin-field viewers).
+- 15.5: `details.restock` (`cleanRestock`, drafts in `emsDefaults.mjs`, backfilled once), `src/ems/restock.ts` + `server/modules/emsRestock.mjs`, Review > Restock (`EmsBillingPanels.tsx`), `POST /api/ems/reports/:id/restock/send` → `notifyEvent` `ems.restock` (direct-only, default on).
+- 15.6: settings `workflows` (`cleanWorkflows`), `src/ems/workflows.ts` into `isAgencyRequired` and `missingRequired`; `EmsWorkflowSettings.tsx` tab.

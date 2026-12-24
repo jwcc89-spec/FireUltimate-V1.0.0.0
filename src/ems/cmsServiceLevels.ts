@@ -85,6 +85,90 @@ export const ALS2_EXCLUDED_MED_CODES = new Set(["4850", "9863"]);
 
 const IV_ROUTE = /\b(IV|IO|IVPB)\b/;
 
+/** Defibrillation is one pick-list item for AED and manual shocks, so it never suggests ALS2 by itself (operator, 2026-12-23). */
+export const DEFIBRILLATION_CODE = "426220008";
+/** eResponse.23 answers that started as an emergency response (operator, 2026-12-23: decided by response mode). */
+export const EMERGENT_RESPONSE_CODES = new Set(["2223001", "2223003", "2223007"]);
+/** eCrew.02 levels that are ALS personnel: AEMT, EMT-Intermediate, Paramedic, Critical Care Paramedic. */
+export const ALS_CREW_LEVELS = new Set(["9925001", "9925002", "9925007", "9925033"]);
+/** eMedications.04 routes that are IV push, bolus or infusion: IO, IV, Portacath, IV Pump. */
+export const ALS2_MED_ROUTES = new Set(["9927021", "9927023", "9927061", "9927069"]);
+const TRANSPORTED = new Set(["4230001", "4230003"]);
+const YES = "9923003";
+
+export interface CmsSuggestion {
+  /** ePayment.50 code, or "" when there is no transport. */
+  code: string;
+  level?: CmsLevel;
+  reasons: string[];
+  /** Things to check by hand (manual defibrillation). */
+  notes: string[];
+}
+
+type Lists = Partial<Record<string, EmsListItem[]>>;
+type ChartRow = Record<string, unknown>;
+
+const textOf = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+const rowsOf = (payload: Record<string, unknown>, key: string): ChartRow[] =>
+  Array.isArray(payload[key]) ? (payload[key] as unknown[]).filter((row): row is ChartRow => Boolean(row) && typeof row === "object") : [];
+const byCrew = (row: ChartRow, priorKey: string, otherKey: string) => textOf(row[priorKey]) !== YES && textOf(row[otherKey]) !== YES;
+
+/**
+ * Suggested CMS service level for ePayment.50 (plan 15.4). Billing staff can still pick another level.
+ * ALS2: an ALS2 procedure, or 3+ IV/IO medication administrations (not dextrose or saline). ALS1: an ALS-only
+ * procedure or medication, or an ALS crew member on the call (ALS assessment). Emergency comes from Response Mode.
+ */
+export function suggestCmsLevel(payload: Record<string, unknown>, lists: Lists): CmsSuggestion {
+  if (!TRANSPORTED.has(textOf(payload["eDisposition.30"]))) {
+    return { code: "", reasons: ["No patient transport on this chart, so there is no ground ambulance level to bill."], notes: [] };
+  }
+  const label = (listKey: string, name: string) => (lists[listKey] ?? []).find((item) => item.label.trim().toLowerCase() === name.trim().toLowerCase());
+  const procedures = rowsOf(payload, "eProcedures.ProcedureGroup").filter((row) => byCrew(row, "eProcedures.02", "eProcedures.15"));
+  const medications = rowsOf(payload, "eMedications.MedicationGroup").filter((row) => byCrew(row, "eMedications.02", "eMedications.13"));
+  const procName = (row: ChartRow) => textOf(row["custom.procedureName"]) || "Procedure";
+  const medName = (row: ChartRow) => textOf(row["custom.medicationName"]) || "Medication";
+  const emergency = EMERGENT_RESPONSE_CODES.has(textOf(payload["eResponse.23"]));
+  const notes: string[] = [];
+  if (procedures.some((row) => textOf(row["eProcedures.03"]) === DEFIBRILLATION_CODE)) {
+    notes.push("Defibrillation is charted. If it was a manual shock (not an AED), this is ALS2: pick ALS, Level 2 by hand.");
+  }
+
+  const als2Procedures = procedures.filter((row) => {
+    const code = textOf(row["eProcedures.03"]);
+    return code !== DEFIBRILLATION_CODE && ALS2_PROCEDURE_CODES.has(code);
+  });
+  const ivMeds = medications.filter(
+    (row) => ALS2_MED_ROUTES.has(textOf(row["eMedications.04"])) && !ALS2_EXCLUDED_MED_CODES.has(textOf(row["eMedications.03"])),
+  );
+  const reasons: string[] = [];
+  if (als2Procedures.length) reasons.push(`ALS2 procedure: ${[...new Set(als2Procedures.map(procName))].join(", ")}.`);
+  if (ivMeds.length >= 3) reasons.push(`${ivMeds.length} IV/IO medication administrations: ${ivMeds.map(medName).join(", ")}.`);
+  let code = "";
+  if (reasons.length) code = "2650005";
+  else {
+    const alsItems = [
+      ...procedures.filter((row) => {
+        const item = label("procedures", procName(row));
+        return item ? isAlsOnly(item) : false;
+      }).map(procName),
+      ...medications.filter((row) => {
+        const item = label("medications", medName(row));
+        return item ? isAlsOnly(item) : false;
+      }).map(medName),
+    ];
+    if (alsItems.length) reasons.push(`ALS intervention: ${[...new Set(alsItems)].join(", ")}.`);
+    const alsCrew = rowsOf(payload, "eCrew.CrewGroup").filter((row) => ALS_CREW_LEVELS.has(textOf(row["eCrew.02"])));
+    if (!alsItems.length && alsCrew.length) reasons.push(`ALS assessment: ${textOf(alsCrew[0]["eCrew.01"]) || "an ALS crew member"} is on the crew.`);
+    if (reasons.length) code = emergency ? "2650003" : "2650001";
+    else {
+      code = emergency ? "2650009" : "2650007";
+      reasons.push("BLS care only: no ALS intervention and no ALS crew member on the chart.");
+    }
+  }
+  if (code !== "2650005") reasons.push(emergency ? "Emergency response (Response Mode to Scene was emergent)." : "Not an emergency response (Response Mode to Scene was not emergent or is blank).");
+  return { code, level: CMS_LEVELS.find((level) => level.code === code), reasons, notes };
+}
+
 /** Not allowed at EMR or BLS, so charting it is an ALS intervention (ALS1 at least). */
 export function isAlsOnly(item: Pick<EmsListItem, "levels">): boolean {
   return item.levels.length > 0 && !item.levels.includes("BLS") && !item.levels.includes("EMR");

@@ -53,6 +53,27 @@ export function cleanDose(raw) {
   };
 }
 
+export const MAX_RESTOCK_ITEMS = 20;
+
+/**
+ * Supplies to restock after charting a medication or procedure once (`details.restock`, plan 15.5): [{ name, qty }].
+ * An empty list means "nothing to restock" and is kept, so a cleared list is not filled again from the draft.
+ */
+export function cleanRestock(raw) {
+  if (!Array.isArray(raw)) return [];
+  const merged = new Map();
+  for (const entry of raw.slice(0, MAX_RESTOCK_ITEMS * 2)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const name = String(entry.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const qty = Math.trunc(Number(entry.qty));
+    if (!name || !Number.isFinite(qty) || qty < 1) continue;
+    const key = name.toLowerCase();
+    const before = merged.get(key);
+    merged.set(key, { name: before?.name ?? name, qty: Math.min(99, (before?.qty ?? 0) + qty) });
+  }
+  return [...merged.values()].slice(0, MAX_RESTOCK_ITEMS);
+}
+
 const dose = (amount, unit, min, max, note) => ({ amount, unit: DOSE_UNITS[unit], min, max, note });
 
 const med = (label, code, routes, defaultDose) => ({
@@ -60,10 +81,47 @@ const med = (label, code, routes, defaultDose) => ({
   label,
   code,
   levels: Object.keys(routes).join(","),
-  details: { routes, dose: defaultDose ? cleanDose(defaultDose) : {} },
+  details: { routes, dose: defaultDose ? cleanDose(defaultDose) : {}, restock: [{ name: label, qty: 1 }] },
 });
 
-const proc = (label, code, levels, group) => ({ listKey: "procedures", label, code, levels, details: { group } });
+/** Draft restock items per procedure (operator-approved examples, 2026-12-23). Admins edit them in Pick Lists. */
+const PROCEDURE_RESTOCK = {
+  "12 Lead ECG": [["ECG Electrodes", 10]],
+  CPR: [["Defib Pads", 1], ["Bag-Valve Mask", 1], ["OPA", 1]],
+  Defibrillation: [["Defib Pads", 1]],
+  "Synchronized Cardioversion": [["Defib Pads", 1]],
+  "Transcutaneous Pacing": [["Defib Pads", 1]],
+  Oxygen: [["Non-Rebreather Mask", 1]],
+  "Capnography (EtCO2)": [["EtCO2 Cannula / Adapter", 1]],
+  Suction: [["Suction Catheter", 1], ["Suction Canister Liner", 1]],
+  OPA: [["OPA", 1]],
+  NPA: [["NPA", 1]],
+  "BVM Ventilation": [["Bag-Valve Mask", 1]],
+  "Supraglottic Airway (i-gel / King)": [["Supraglottic Airway (i-gel / King)", 1], ["Tube Holder", 1], ["EtCO2 Adapter", 1]],
+  "Endotracheal Intubation": [["Endotracheal Tube", 1], ["Stylet", 1], ["Tube Holder", 1], ["EtCO2 Adapter", 1]],
+  CPAP: [["CPAP Circuit / Mask", 1]],
+  "Nebulizer Treatment": [["Nebulizer Kit", 1]],
+  "Needle Cricothyrotomy": [["Cricothyrotomy Kit", 1]],
+  "Needle Decompression": [["Decompression Needle", 1]],
+  "IV Access": [["IV Catheter", 1], ["IV Start Kit", 1], ["Saline Lock / Extension Set", 1], ["Saline Flush", 1]],
+  "IO Access": [["IO Needle", 1], ["IO Stabilizer", 1], ["Extension Set", 1], ["Saline Flush", 1]],
+  "Blood Glucose Check": [["Glucose Test Strip", 1], ["Lancet", 1]],
+  "Cervical Collar": [["Cervical Collar", 1]],
+  Splint: [["Splint", 1]],
+  "Traction Splint": [["Traction Splint", 1]],
+  Tourniquet: [["Tourniquet", 1]],
+  "Wound Packing": [["Hemostatic Gauze", 1]],
+  "Wound Care / Bandaging": [["Gauze / Dressings", 1]],
+  "Childbirth / Delivery": [["OB Kit", 1]],
+};
+
+const proc = (label, code, levels, group) => ({
+  listKey: "procedures",
+  label,
+  code,
+  levels,
+  details: { group, restock: (PROCEDURE_RESTOCK[label] ?? []).map(([name, qty]) => ({ name, qty })) },
+});
 const ALL = "BLS,ILS,ALS";
 
 const PROCEDURES = [
