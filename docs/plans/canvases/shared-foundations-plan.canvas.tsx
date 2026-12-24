@@ -105,7 +105,7 @@ const stages: StageDef[] = [
         who: "Operator decided; agent recorded.",
         done: "The switch rule is written here. Custom package bundles can be added later on top of the same checkboxes.",
         gate: "None. Planning only." },
-      { n: "4.2", title: "Department menu switches, set only by Fire Ultimate HQ", status: "Updated",
+      { n: "4.2", title: "Department menu switches, set only by Fire Ultimate HQ", status: "Next",
         problem: "No storage or check exists for which menus a department has.",
         why: "A department admin must not be able to switch on a menu the department was not given, so the switch cannot live in DepartmentDetails.payloadJson, which department admins edit.",
         fix: "1) Store enabled menus and submenus per tenant on the Tenant record or a TenantMenu table (schema approval). 2) Set them on Admin Functions > SuperAdmin (Stage 2), superadmin only. 3) The sidebar hides unchecked menus and submenus. 4) A server guard returns 403 for API routes of a hidden menu, next to the existing permission check. Groups permissions still decide which users inside an enabled menu can open a page. 5) Every existing department, including demo and cifpdil, starts with every current menu on, so nothing disappears on release day.",
@@ -113,7 +113,7 @@ const stages: StageDef[] = [
         done: "Turning off Personnel for a test tenant hides Schedule, Certifications, Trades, and Notifications, and those APIs return 403. Turning on only Personnel > Notifications shows that page. cifpdil and demo stay fully on.",
         files: "prisma/schema.prisma (after approval), server/auth/permissions.mjs, server/auth/accessCatalog.mjs, server/modules/registerModuleRoutes.mjs, src/appData.ts, SuperAdmin page from Stage 2.",
         checks: `${VERIFY}. node --test for the menu guard with an enabled and a disabled tenant.`,
-        gate: "Approval packet written December 23, 2026 (card below this step). Schema and auth approval. Depends on Stage 2." },
+        gate: "Approved December 24, 2026. Built December 24, 2026 (waiting on the staging migration, then click-check): Tenant.disabledMenusJson (migration 20261224200000_add_tenant_disabled_menus); server/auth/menuSwitches.mjs lists every switchable menu and page with the API routes each owns (the server answers 403 MENU_OFF for a switched-off one); /api/permissions turns switched-off page View keys to no, so the sidebar, cards, and direct addresses drop them; HQ screen Admin Functions > SuperAdmin > Menus per department; each save is logged as platform.menus in the HQ department's audit log. Not switchable: Dashboard, Admin Functions, Training, sign-in, notifications bell. Brand-new modules start OFF for every department until HQ turns them on (list entry '+path'; no module uses it yet). Extra switches for CAD ingest and Dispatch Parsing Settings, and a Staging-only menu list for the platform key, are not built yet." },
     ],
   },
   {
@@ -173,10 +173,10 @@ const stages: StageDef[] = [
     id: "8", name: "Stage 8 — Background jobs and outbound delivery",
     summary: "One place to run scheduled work and send email, text, voice calls, and SFTP files. Needed by scheduled reports, OT callouts, open-seat sign-up reminders, due alerts, and storage retention. Reminders and OT callouts stay two separate tools.",
     steps: [
-      { n: "8.1", title: "Job runner", status: "Next",
+      { n: "8.1", title: "Job runner", status: "Updated",
         problem: "Each plan assumes its own 'daily job' (storage retention 1.1, payroll 3.2 open-seat reminders, Logistics due alerts). FirstDue scheduled reports (Analytics 5.1) and OT callouts (Personnel and scheduling 4.1) need timed and triggered jobs too.",
         why: "One runner with a log is easier to watch and safer than many hidden timers.",
-        fix: "A job table or Render cron that calls a protected server route. Each job is tenant-scoped, logged with start, end, result, and error, and safe to rerun. Times in the department time zone, 24-hour. Built December 24, 2026 (waiting on the staging migration and the 2-hour JobRun check): server/jobs/runner.mjs ticks every minute inside the web service; each run claims a unique JobRun slot (jobKey, tenantId, scheduledFor) so it runs once even with two server copies. Jobs: pmDueScan (hourly, moved out of the text-outbox worker unchanged), heartbeat (hourly, one row per department with a staging web address), jobRunCleanup (daily, keeps 90 days). Whole-platform jobs store tenantId as an empty value, because Postgres treats empty (null) values as different and the unique slot would not hold. Until the JobRun table exists, the PM scan keeps running hourly without a lock (today's behavior) and the other jobs wait. Later: daily-at-HH:MM schedules in the department time zone arrive with the first job that needs them; SuperAdmin > Jobs list.",
+        fix: "A job table or Render cron that calls a protected server route. Each job is tenant-scoped, logged with start, end, result, and error, and safe to rerun. Times in the department time zone, 24-hour. Built December 24, 2026. Operator applied the JobRun table on staging at about 4:10 p.m. (Chicago); first check found the runner working (7 heartbeat rows, a pmDueScan row, a cleanup row). One more check after two hourly runs, then Done. server/jobs/runner.mjs ticks every minute inside the web service; each run claims a unique JobRun slot (jobKey, tenantId, scheduledFor) so it runs once even with two server copies. Jobs: pmDueScan (hourly, moved out of the text-outbox worker unchanged), heartbeat (hourly, one row per department with a staging web address), jobRunCleanup (daily, keeps 90 days). Whole-platform jobs store tenantId as an empty value, because Postgres treats empty (null) values as different and the unique slot would not hold. Until the JobRun table exists, the PM scan keeps running hourly without a lock (today's behavior) and the other jobs wait. Later: daily-at-HH:MM schedules in the department time zone arrive with the first job that needs them; SuperAdmin > Jobs list.",
         who: "Operator approves schema and any Render cron service; agent builds.",
         done: "A test job runs on schedule on staging and its log shows one row per run per tenant.",
         files: "New server/jobs/, render.yaml or Render dashboard, prisma/schema.prisma (after approval).",
@@ -759,7 +759,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1 Done · 8.1 Job runner built, waiting on the staging migration · Then 4.2, then 5.2</Text>
+        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1 Done · 8.1 Job runner live on staging, one more check · 4.2 Menu switches built, waiting on the staging migration · Then 5.2</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
       <Callout tone="info" title="Next: operator yes/no on the approval packets">

@@ -19,6 +19,8 @@ model Tenant {
   /// Optional per-tenant Fire Recovery API login (JWT). If both username and password are set, server uses them instead of FIRE_RECOVERY_API_* env.
   fireRecoveryApiUsername       String?
   fireRecoveryApiPassword       String?
+  /// Menus and pages Fire Ultimate HQ switched off for this department (server/auth/menuSwitches.mjs). No department screen writes it.
+  disabledMenusJson  Json                 @default("[]")
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
   domains            TenantDomain[]
