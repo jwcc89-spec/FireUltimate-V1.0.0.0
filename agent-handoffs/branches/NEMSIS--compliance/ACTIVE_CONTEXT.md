@@ -16,7 +16,7 @@ Updated: 2026-12-24 (America/Chicago). Product version **2.1.2**. 15.1–15.6 pa
 - Operator click-check of the 2.1.2 identity (EMS and DEM XML) passed on staging 2026-12-22.
 
 ## Plan and Next
-- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** operator decides SSN handling (A encrypt + mask, B keep; see `docs/ems/data-handling-review.md`). Not vendor-blocked after that: 9.1 BAA research refresh. Waiting: 7.1/8.2 (NEMSIS + IDPH logins), 14.2 (EMS|MC), 14b.2 (Stryker). Open: Manual Defibrillation item; workflow rule format when Shared foundations Stage 7 decides; Destination pick-list address bug fixed 2026-12-24.
+- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** operator picks from the remaining-work list. SSN decided 2026-12-24: keep as is (Option B). Not vendor-blocked after that: 9.1 BAA research refresh. Waiting: 7.1/8.2 (NEMSIS + IDPH logins), 14.2 (EMS|MC), 14b.2 (Stryker). Open: Manual Defibrillation item; workflow rule format when Shared foundations Stage 7 decides; Destination pick-list address bug fixed 2026-12-24.
 - 14.1 done: `docs/ems/emsmc-billing-research.md`; questions sent via emsmc.com form 2026-12-23. 14.2 waits on reply.
 - 14b.1 done: `docs/ems/physio-lifenet-research.md`. 14b.2 waits on Stryker / LIFENET answers.
 - Weblink republished 2026-12-24 by a cloud agent (same link, sha256 matches the repo copy). Local sessions have no canvas publish tool: to republish, start a **cloud** agent (Task, environment cloud) told to WriteCanvas the repo copy to canvas id `77b8c064-648c-40e1-bfac-4b9b9482dee7` and stop if it would create a new link.

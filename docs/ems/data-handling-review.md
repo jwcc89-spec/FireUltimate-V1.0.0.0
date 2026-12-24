@@ -21,6 +21,8 @@ Not part of ePCR, noted only: CAD dispatch emails can contain short patient desc
 
 ## Decisions for the operator
 
+**Decided 2026-12-24: Option B (keep as is).** Revisit if the agency or a BAA review asks for field encryption.
+
 1. **SSN field encryption.** Option A: encrypt `ePatient.12` on the server with a key kept only in the server environment (Render), and show it masked (last 4) unless an ePCR reviewer clicks Show. Option B: keep as is (whole-database encryption at Neon). Option A needs a new server secret and touches how charts are saved, so it needs operator OK first. SSN is optional in national NEMSIS 3.5.1; confirm whether the Illinois state data set requires it before deciding to drop it.
 2. **Keep SSN out of History.** If Option A is chosen, History would record "changed" instead of the numbers.
 
