@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-24 (America/Chicago) — 2.1a/2.1b click-checks passed (HQ department `hq` set up by operator). Built 2026-12-24: superadmin-only page fix (hidden keys sent as false), red superadmin-only side-menu items, User Entry autofill off; waiting on click-check. Detail: `sessions/2026-12-24-access-fix-red-menu.md`.
+Updated: 2026-12-24 (America/Chicago) — 2.1 Done (all click-checks passed, including access fix, red superadmin-only menu items, User Entry autofill). Next batch: operator choosing 8.1 / 6.1 / 4.2 / 5.2. Detail: `sessions/2026-12-24-access-fix-red-menu.md`.
 
 ---
 
