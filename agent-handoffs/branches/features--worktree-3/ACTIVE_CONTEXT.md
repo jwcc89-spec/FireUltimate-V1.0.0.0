@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-24 afternoon (Chicago). Stage 2 Controlled Substances (migration `20261223180000` applied on staging), the rest of 3.3, 3.4 and Groups/User Type all passed click-check. Operator raised how drug boxes, controlled substances and rig checks fit together; captured as canvas step 2.5 (design, decisions pending).
+Updated: 2026-12-24 evening (Chicago). Stage 2, 3.3 and 3.4 passed click-check. 2.5 sealed kits built as one batch (no schema, no migration) and pushed to staging; waiting for the operator click-check.
 
 ## Branch / tip
 - `features/worktree-3`. Fetch at session start. Merge latest `staging/staging-checks` before code or plan edits.
@@ -11,7 +11,7 @@ Updated: 2026-12-24 afternoon (Chicago). Stage 2 Controlled Substances (migratio
 - Do not open a pull request from this branch into `main`. Staging stays the test branch.
 
 ## Active plan / Next
-- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** 2.5a (kit settings + seal row on daily rig checks), after the operator says go. 2.5 design decided 2026-12-24 (see canvas 2.5 and Decided); confirm no schema before building. Weblink republished 2026-12-23 evening (same link, source sha256 matches repo copy). Local sessions have no canvas publish tool and the Publish button needs a Teams/Enterprise plan; to republish, start a **cloud** agent (Task, environment cloud) told to WriteCanvas the repo copy to canvas id `cfae4239-7169-4719-999c-6851c6faab5c` and stop if it would create a new link. Do not hand-edit the store files.
+- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** operator click-check of 2.5 on staging (steps in `sessions/2026-12-24-logistics-2-5-sealed-kits.md`); fix anything reported. Expiration warning is one department number (per-kit override parked). Local sessions have no canvas publish tool and the Publish button needs a Teams/Enterprise plan; to republish, start a **cloud** agent (Task, environment cloud) told to WriteCanvas the repo copy to canvas id `cfae4239-7169-4719-999c-6851c6faab5c` and stop if it would create a new link. Do not hand-edit the store files.
 
 ## Hard rules
 - Operator click tests only on `https://cifpdil.staging.fireultimate.app`.
@@ -28,6 +28,7 @@ Updated: 2026-12-24 afternoon (Chicago). Stage 2 Controlled Substances (migratio
 - Groups in Personnel Management (`PERSONNEL_GROUPS_PATH`, `GroupsPage embedded`) and User Type gated by `showUserType` (`isSuperadmin`, class `superadmin-only-text`) in `DepartmentDetailsPage`.
 - Logistics 3.3 rest + 3.4 (no schema): rig checks reuse the inspection engine with subjectKind `rigcheck` (`CHECK_KINDS` in `inspectionTemplates.mjs`); kit contents in `Kit.detailsJson.contents`; kit sections `kit-<kitId>` added by `unitKitSections`.
 - Logistics Stage 2 (schema approved 2026-12-23): `server/modules/controlled.mjs`, `src/pages/controlled/ControlledSubstancesPage.tsx`; append-only ledger, two PIN signers, alert key `controlled.discrepancy`; drug boxes = `Kit.detailsJson.drugBox`.
+- Logistics 2.5 sealed kits (no schema): `server/modules/kitSeals.mjs` (routes `/api/kit-seals/*`), `server/notifications/kitExpirationScan.mjs` (job `kitExpirationScan`), kit `seal`/`signers` in `Kit.detailsJson`, reseals = ControlledEvent `reseal` (CS- drug box, KIT- other kits), seal row item type `kitSeal` compared on submit only, alert keys `kit.sealProblem` and `kit.expiring`. UI: `src/pages/kits/`, shared fields in `src/pages/controlled/controlledFields.tsx`. Test fake shared in `server/modules/controlledTestKit.mjs`.
 - Stage 5 Labor tab, Repair Made Draft rule, and the passed click-check.
 - NERIS Aid Given/Received, Edit Fields, and the Add Additional Aid trash cancel (unless the operator reports a new bug).
 

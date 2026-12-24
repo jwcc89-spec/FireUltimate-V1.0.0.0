@@ -101,13 +101,13 @@ const stages: StageDef[] = [
         fix: "Build those reports and a print/export. Times in 24-hour format.",
         who: "Agent; operator click-check.",
         done: "Built December 23, 2026; migration applied and click-check passed December 24, 2026. Reports tab (Manage controlled substances): on hand by box and lot with expiration status, an Expiring or Expired Only filter, CSV export and Print. Event Log tab: filter by dates, box and event type, CSV export with every line and both signers. Done when each report is tenant-scoped and prints or exports the filtered rows." },
-      { n: "2.5", title: "Sealed kits: one seal shared by rig checks, kit checks and controlled substances (design)", status: "Next",
+      { n: "2.5", title: "Sealed kits: one seal shared by rig checks, kit checks and controlled substances", status: "Updated",
         problem: "A drug box is treated three separate ways. The daily rig check asks the crew to count every medication in Amb1 Drug Box, which means opening a sealed box. The rig check does not show its controlled substances. The seal tag lives only in Controlled Substances. Administering from a box that holds narcotics only logs that drug, not a full check of the box.",
         why: "Kankakee keeps narcotics inside each ambulance's sealed drug box: the daily check only confirms the seal, any opening needs two EMS signers, a full contents check and a new tag, and expirations are checked monthly. Other departments keep narcotics in a separate box with its own seal, or in a keypad cabinet with no seal that is counted each shift. One setup has to fit all three.",
         fix: "Decided December 24, 2026. 1) Kit settings: Seal (tag seal, or none for a locked keypad cabinet), Holds controlled substances, and Signers when opened (admin sets one or two per kit). 2) Daily rig check: a sealed kit shows only a Seal row with the last seal applied (color, number, when, who); the crew types the number they see and the app compares it. A mismatch or missing seal is flagged and alerts. Unsealed kits keep today's contents count. 3) Open and Reseal: any time the seal is broken (administer a controlled or non-controlled medication, restock, expiring item, broken seal) the crew records what was used, checks every item's count and expiration against what the kit should hold, applies a new tag, and signs. Controlled drugs used or counted also go on the controlled ledger. The new tag is the expected seal for the next rig check and controlled count. 4) Expirations come from each reseal (lot-level for controlled drugs); the app lists what expires and warns ahead by the admin's days (for example 30 or 90), so the first-Friday monthly opening is no longer needed. 5) A separate narcotics box or keypad cabinet keeps today's Controlled Substances count. Build in three batches: a) kit settings and the seal row on rig checks; b) Open and Reseal; c) expiration list and warnings.",
         who: "Operator settles the open questions; agent builds in small batches after approval.",
-        done: "Not started. Done when a sealed Amb1 Drug Box shows only its seal on the daily rig check, any opening forces a full signed reseal check with a new tag, controlled drugs in it stay on the ledger, expirations are visible without opening the box, and a department with a separate narcotics box or keypad cabinet still works as it does today.",
-        gate: "Design decided December 24, 2026. Likely no schema (kit settings in Kit.detailsJson, reseals as saved checks plus controlled ledger rows); confirm before batch a." },
+        done: "Built December 24, 2026 as one batch (operator asked for a, b and c together); waiting for the staging click-check. No schema or migration. Kit dialog has Seal (None or Tag seal) and Signers When Opened (locked at 2 for a drug box). Assets > Kits has Seals and Expirations tabs. A sealed kit shows only a Seal row on the rig check; the app compares it on submit and alerts on a mismatch (no work order). Open and Reseal is on the Seals tab and on drug box cards. Reseals are saved in the controlled event history: CS- for drug boxes, KIT- for other kits (KIT- stays out of the controlled Event Log). Expirations come from the latest reseal or rig check plus controlled lots, with an hourly alert scan. Done when a sealed Amb1 Drug Box shows only its seal on the daily rig check, any opening forces a full signed reseal check with a new tag, controlled drugs in it stay on the ledger, expirations are visible without opening the box, and a department with a separate narcotics box or keypad cabinet still works as it does today.",
+        gate: "No schema: kit settings in Kit.detailsJson; reseals are ControlledEvent rows of type reseal. Next: operator click-check on cifpdil staging (steps in agent-handoffs/branches/features--worktree-3/sessions/2026-12-24-logistics-2-5-sealed-kits.md)." },
     ],
   },
   {
@@ -246,6 +246,8 @@ const decided = [
   ["2026-12-23", "Committee permissions", "Operator approved equipment.manage, hose.manage and scba.manage (group-assignable; default admin). Viewing uses the existing Open Assets > Equipment / Hose / SCBA keys. Maintenance managers no longer manage equipment by default. Hose and SCBA show only on their own pages.", "3.6"],
   ["2026-12-23", "Batch 3.1, 3.2, 3.5", "Operator approved building 3.1, 3.2, and 3.5 together with no schema change. Template header readings live in the template version's saved items. Bulk tests write ordinary maintenance records, one per item; failed items go Out of Service. Advanced item types move to 3.3 and 3.4.", "3.1, 3.2, 3.5"],
   ["2026-12-23", "Asset links without schema", "An item is linked to an apparatus when its Location is that apparatus. No new column or table. Hose and SCBA are Equipment List items filtered by type.", "1.2"],
+  ["2026-12-24", "Expiration warning", "One department-wide warning number (Controlled Substances > Setup) covers every kit and drug box. A per-kit override waits until it is needed.", "2.5"],
+  ["2026-12-24", "Sealed kits build", "Built a, b and c as one batch. Seal answers are compared only on submit, so a draft never shows the expected seal. A seal mismatch alerts (drug box: controlled discrepancy alert; other kits: new Kit seal problem alert) and never files a work order. Items short or expiring at a reseal are listed for restock and do not block saving. New Kit item expiring alert, scanned hourly, one alert per kit per earliest date.", "2.5"],
   ["2026-12-24", "Sealed kits", "Rig check: crew types the seal number they see and the app compares. Expirations are tracked from each reseal and warned ahead by admin-set days (for example 30 or 90), replacing the first-Friday monthly opening. Any broken seal, including using a non-controlled medication, means a full Open and Reseal check: what was used, every item's count and expiration, a new tag. Signers per kit are set by the admin (one or two).", "2.5"],
   ["2026-12-24", "Stage 2 passed", "Operator applied the Stage 2 migration on staging; Stage 2, the rest of 3.3 and 3.4 passed click-check. Operator raised how drug boxes, controlled substances and rig checks fit together (Kankakee: narcotics inside each ambulance's sealed drug box; other departments: separate narcotics box or keypad cabinet). Captured as 2.5.", "2.5"],
   ["2026-12-23", "Narcotics count", "Operator: the count frequency is set by each department's admin (every 12 or 24 hours, weekly or monthly). The drug list is fully admin-editable and starts with Fentanyl, Ketamine, Morphine and Versed. Seal tag colors are red, green, blue, purple, yellow and orange. A tag number can be recorded, and the admin makes it required or not recorded.", "2.2"],
@@ -254,7 +256,6 @@ const decided = [
 ];
 
 const stillOpen = [
-  ["Sealed kits (2.5)", "Is the expiration warning one number for the department, or can each kit have its own? (Proposed: department default, kit can override.)"],
   ["PPE intervals", "What are the default PPE inspection and cleaning intervals?"],
   ["Photos", "Photo uploads for journal and inspections wait for Shared foundations Stage 1 (file storage)."],
   ["Schema / auth", "Later new tables (Supplies, PPE) each need explicit approval before build. Stage 2.1 tables were approved December 23, 2026."],
@@ -292,8 +293,8 @@ function StepCard({ s }: { s: Step }) {
 function StartHere() {
   return (
     <Stack gap={14}>
-      <Callout tone="info" title="Next: Stage 1.3 PIN click-check on staging">
-        The PIN migration is applied to the staging database and the code is on staging. Click-check steps are in the 1.3 card. Stage 2 Controlled Substances needs the PIN.
+      <Callout tone="info" title="Next: 2.5 sealed kits click-check on staging">
+        Kit seal settings, Open and Reseal, the seal row on daily rig checks, and kit expirations are built and on staging. No migration. Click-check steps are in the 2.5 session note.
       </Callout>
       <Callout tone="warning" title="Hard rules">
         Click tests only on cifpdil staging. Tenant isolation on every read and write. 24-hour time. No secrets in payloadJson. Demo tenant stays. No schema, migration, or auth without approval. Narcotics records are never hard-deleted. Migrations only add tables or columns.
@@ -444,6 +445,7 @@ function Parked() {
           ["Phone app", "Owned by the phone response plan (Capacitor store app). Logistics crew screens still must work in a narrow browser. Later phone tracking is Stage 5.1 of that plan."],
           ["Past apparatus inspections on Maintenance", "Add later, after the current Maintenance Logs and Equipment Maintenance pages have moved."],
           ["Apparatus > Units", "Unused placeholder. Dropped with the Apparatus menu unless asked later."],
+          ["Per-kit expiration warning days", "Operator chose one department number for now (December 24, 2026). Add a kit override only if it is needed."],
         ]}
         striped
       />
@@ -469,11 +471,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 24, 2026 afternoon (Chicago) · Stage 2, 3.3 and 3.4 passed click-check · Next: 2.5a kit settings and the seal row on daily rig checks (design decided) · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated December 24, 2026 evening (Chicago) · 2.5 sealed kits built (no schema) · Next: 2.5 click-check on staging · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
-      <Callout tone="success" title="3.3 apparatus links and 3.6 committee permissions passed; next is the rest of 3.3">
-        Stages 1.2, 1.3, 3.1, 3.2, 3.5 and 3.6 passed, plus the 3.3 apparatus links. Groups now live in Personnel Management, and User Type shows only to Super Admin (in red). Next: Daily Rig Checks page and level / select answers (3.3). No schema change.
+      <Callout tone="success" title="Stage 2, 3.3 and 3.4 passed; 2.5 sealed kits built">
+        Stages 1, 2, 3.1 to 3.6 passed click-check. 2.5 sealed kits (seal settings, Open and Reseal, seal row on rig checks, expirations) is built with no schema change. Next: the 2.5 click-check on staging.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
