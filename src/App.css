@@ -8259,6 +8259,17 @@ button.personnel-schedule-open-token-claim {
 .maintenance-dialog {
   width: min(40rem, 94vw);
   justify-items: stretch;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.maintenance-dialog > .header-actions {
+  position: sticky;
+  bottom: -1rem;
+  margin: 0 -1.15rem -1rem;
+  padding: 0.6rem 1.15rem 1rem;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
 }
 
 .maintenance-dialog h3 {
