@@ -318,6 +318,7 @@ export function MaintenancePage({ assetKind, username }: MaintenancePageProps) {
               : canManageAnyEquipment
             : canManage
         }
+        canManageSetup={canManage}
         types={types}
         vendors={vendors}
         assetOptions={assetOptions}

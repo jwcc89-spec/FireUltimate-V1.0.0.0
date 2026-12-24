@@ -93,3 +93,29 @@ export const DEFAULT_INSPECTION_SECTIONS = [
     "Road test complete",
   ]),
 ];
+
+/** Choices for a "level" item, fullest first. */
+export const LEVEL_OPTIONS = ["Full", "3/4", "1/2", "1/4", "Empty"];
+
+/** Default daily rig check seeded for each department (Logistics 3.3). Kept short; departments edit it. */
+export const DEFAULT_RIG_CHECK_TEMPLATE_NAME = "Default Daily Rig Check";
+
+const level = (id, label, failOptions) => ({ id, label, type: "level", options: LEVEL_OPTIONS, failOptions });
+
+export const DEFAULT_RIG_CHECK_SECTIONS = [
+  {
+    id: "rig-fluids",
+    title: "Fuel and Fluids",
+    defaultNa: false,
+    items: [
+      level("rig-fuel", "Fuel level", ["1/4", "Empty"]),
+      level("rig-def", "DEF level", ["1/4", "Empty"]),
+      level("rig-tank", "Water tank level", ["1/2", "1/4", "Empty"]),
+      { id: "rig-oil", label: "Engine oil level" },
+      { id: "rig-coolant", label: "Coolant level" },
+    ],
+  },
+  section("rig-lights", "Lights and Warning Devices", ["Headlights and marker lights", "Emergency lights", "Siren and air horn", "Backup alarm"]),
+  section("rig-cab", "Cab and Radios", ["Portable radios charged", "Mobile radio", "Seat belts", "Mirrors and windows"]),
+  section("rig-exterior", "Tires and Exterior", ["Tires and wheels", "Compartment doors latched", "Body damage"]),
+];

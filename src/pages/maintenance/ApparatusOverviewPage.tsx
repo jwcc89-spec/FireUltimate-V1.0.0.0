@@ -29,6 +29,7 @@ import {
 
 const MAINTENANCE_PATH = "/maintenance/logs";
 const INSPECTIONS_PATH = "/e-checks/apparatus-inspections";
+const RIG_CHECKS_PATH = "/e-checks/daily-rig-checks";
 const DEFICIENCY = "Deficiency";
 
 type LinkedItem = LinkableItem & { kind: "Kit" | "Equipment"; detail: string; path: string };
@@ -86,13 +87,23 @@ export function ApparatusOverviewPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getMaintenanceRecords("apparatus"), getApparatusStatus(), getPmSchedules(), getInspections()])
-      .then(([nextRecords, nextStatuses, nextSchedules, nextInspections]) => {
+    Promise.all([
+      getMaintenanceRecords("apparatus"),
+      getApparatusStatus(),
+      getPmSchedules(),
+      getInspections("inspection"),
+      getInspections("rigCheck"),
+    ])
+      .then(([nextRecords, nextStatuses, nextSchedules, nextInspections, nextRigChecks]) => {
         if (!active) return;
         setRecords(nextRecords);
         setStatuses(nextStatuses);
         setSchedules(nextSchedules);
-        setInspections(nextInspections);
+        setInspections(
+          [...nextInspections, ...nextRigChecks]
+            .filter((row) => row.status !== "Draft")
+            .sort((a, b) => b.completedOn.localeCompare(a.completedOn) || b.createdAt.localeCompare(a.createdAt)),
+        );
       })
       .catch((loadError) => {
         if (active) setError(errorText(loadError, "Could not load apparatus data."));
@@ -135,7 +146,8 @@ export function ApparatusOverviewPage() {
 
   const recentInspections = inspections.slice(0, 10);
   const unitLabel = (ref: string) => lookups.apparatus.find((unit) => unit.unitId === ref)?.label ?? ref;
-  const openReport = (id: string) => navigate(`${INSPECTIONS_PATH}?report=${encodeURIComponent(id)}`);
+  const openReport = (row: InspectionSummary) =>
+    navigate(`${row.kind === "rigCheck" ? RIG_CHECKS_PATH : INSPECTIONS_PATH}?report=${encodeURIComponent(row.id)}`);
 
   const fleet = useMemo(() => {
     const byUnit = new Map(statuses.map((unit) => [unit.unitId, unit]));
@@ -252,19 +264,20 @@ export function ApparatusOverviewPage() {
       <section className="panel-grid two-column">
         <article className="panel">
           <div className="panel-header">
-            <h3>Inspections</h3>
+            <h3>Inspections and Rig Checks</h3>
             <button type="button" className="secondary-button compact-button" onClick={() => navigate(INSPECTIONS_PATH)}>
               All Inspections
             </button>
           </div>
           {recentInspections.length === 0 ? (
-            <p className="field-hint">No inspections yet. Click New Inspection to start one.</p>
+            <p className="field-hint">No inspections or rig checks yet.</p>
           ) : (
             <div className="table-wrapper">
               <table className="module-table-grid">
                 <thead>
                   <tr>
                     <th>Apparatus</th>
+                    <th>Check</th>
                     <th>Date</th>
                     <th># Repair Issues</th>
                     <th aria-label="Report" />
@@ -276,6 +289,7 @@ export function ApparatusOverviewPage() {
                       <td>
                         <strong>{unitLabel(inspection.subjectRef)}</strong>
                       </td>
+                      <td>{inspection.kind === "rigCheck" ? "Rig Check" : "Inspection"}</td>
                       <td>{formatDateKey(inspection.completedOn)}</td>
                       <td>
                         <span className={`tone tone-${inspection.repairCount > 0 ? "critical" : "positive"}`}>
@@ -283,7 +297,7 @@ export function ApparatusOverviewPage() {
                         </span>
                       </td>
                       <td>
-                        <button type="button" className="secondary-button compact-button" onClick={() => openReport(inspection.id)}>
+                        <button type="button" className="secondary-button compact-button" onClick={() => openReport(inspection)}>
                           Open Report
                         </button>
                       </td>

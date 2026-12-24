@@ -198,6 +198,43 @@ function serializeTemplate(template, version) {
   };
 }
 
+const MAX_KIT_CONTENTS = 100;
+
+/**
+ * What a kit should hold (Logistics 3.4): [{ id, label, par, expires }]. par is the count it should have;
+ * expires asks the check for the earliest expiration date. Throws a PublicError when unusable.
+ */
+export function cleanKitContents(raw) {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new PublicError("Kit contents must be a list.");
+  if (raw.length > MAX_KIT_CONTENTS) throw new PublicError(`A kit can list up to ${MAX_KIT_CONTENTS} items.`);
+  const seen = new Set();
+  return raw.map((entry) => {
+    const label = text(entry?.label, 200);
+    if (!label) throw new PublicError("Every kit item needs a name.");
+    const id = String(entry?.id ?? "").trim();
+    if (!ID_PATTERN.test(id) || seen.has(id)) throw new PublicError(`Kit item "${label}" has a missing or repeated id.`);
+    seen.add(id);
+    const par = Number(entry?.par);
+    if (!Number.isInteger(par) || par < 0 || par > 10000) throw new PublicError(`Set a whole-number count for "${label}".`);
+    return { id, label, par, expires: entry?.expires === true };
+  });
+}
+
+/** A saved kit's contents, skipping anything that no longer reads cleanly. */
+export function kitContents(row) {
+  const saved = detailsOf(row).contents;
+  if (!Array.isArray(saved)) return [];
+  return saved
+    .filter((entry) => entry && typeof entry === "object" && ID_PATTERN.test(String(entry.id ?? "")) && text(entry.label, 200))
+    .map((entry) => ({
+      id: String(entry.id),
+      label: text(entry.label, 200),
+      par: Number.isInteger(Number(entry.par)) ? Math.max(0, Number(entry.par)) : 0,
+      expires: entry.expires === true,
+    }));
+}
+
 function serializeKit(row) {
   return {
     id: row.id,
@@ -205,6 +242,7 @@ function serializeKit(row) {
     kitType: row.kitType,
     locationRef: row.locationRef,
     notes: text(detailsOf(row).notes, 2000),
+    contents: kitContents(row),
   };
 }
 
@@ -420,7 +458,7 @@ export function register(app, prisma) {
       name,
       kitType: text(body?.kitType, 120),
       locationRef: text(body?.locationRef, 200),
-      detailsJson: { notes: text(body?.notes, 2000) },
+      detailsJson: { notes: text(body?.notes, 2000), contents: cleanKitContents(body?.contents) },
     };
   };
 

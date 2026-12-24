@@ -22,6 +22,7 @@ function createFakePrisma() {
     checklistTemplateVersion: [],
     checklistSubmission: [],
     checklistAssignment: [],
+    kit: [],
     part: [],
     partTransaction: [],
     user: [],
@@ -748,6 +749,109 @@ test("labor lines keep the person, date worked, hours, pay type and note", async
     ]);
     const someoneElse = await call("PATCH", `/api/maintenance/records/${id}`, { user: "bob", body: { laborHours: [] } });
     assert.equal(someoneElse.status, 403);
+  } finally {
+    await close();
+  }
+});
+
+test("daily rig checks keep their own templates and numbers; level answers and kit counts file work orders on their own", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    const rigTemplate = await call("GET", "/api/inspections/template?kind=rigCheck");
+    assert.equal(rigTemplate.json.data.kind, "rigCheck");
+    assert.equal(rigTemplate.json.data.name, "Default Daily Rig Check");
+    assert.equal(rigTemplate.json.data.header.extras.kits, true);
+    const inspectionTemplate = await call("GET", "/api/inspections/template");
+    assert.equal(inspectionTemplate.json.data.kind, "inspection");
+    assert.equal(inspectionTemplate.json.data.header.extras.equipment, true);
+    assert.deepEqual(
+      (await call("GET", "/api/inspections/templates?kind=rigCheck")).json.data.map((row) => row.name),
+      ["Default Daily Rig Check"],
+    );
+
+    prisma.tables.kit.push(
+      {
+        id: "kitA",
+        tenantId: "tenantA",
+        name: "Jump Bag",
+        locationRef: "E1",
+        deletedAt: null,
+        detailsJson: { contents: [{ id: "epi", label: "Epinephrine", par: 2, expires: true }, { id: "gauze", label: "Gauze", par: 10, expires: false }] },
+      },
+      { id: "kitB", tenantId: "tenantB", name: "Other Dept Bag", locationRef: "E1", deletedAt: null, detailsJson: { contents: [{ id: "x", label: "X", par: 1 }] } },
+    );
+    const kits = await call("GET", "/api/inspections/unit-kits?unit=E1");
+    assert.deepEqual(kits.json.data.map((section) => section.title), ["Kit: Jump Bag"]);
+
+    const body = {
+      kind: "rigCheck",
+      subjectRef: "E1",
+      completedOn: "2026-12-24",
+      completedByName: "Alice Adams",
+      details: { officer: "Lt. Brown", station: "Station 1", readings: {} },
+      results: {
+        "rig-fuel": { value: "1/4" },
+        "rig-def": { value: "Full" },
+        "rig-tank": { value: "Half" },
+        "kit-kitA-epi": { quantity: 1, expiration: "2026-12-01" },
+        "kit-kitA-gauze": { quantity: 10 },
+      },
+    };
+    const saved = await call("POST", "/api/inspections", { body });
+    assert.equal(saved.status, 201, JSON.stringify(saved.json));
+    assert.match(saved.json.data.submissionNumber, /^RIG-\d{2}-0001$/);
+    assert.equal(saved.json.data.kind, "rigCheck");
+    const results = saved.json.data.results;
+    assert.equal(results["rig-fuel"].result, "X");
+    assert.equal(results["rig-def"].result, "OK");
+    assert.equal(results["rig-tank"], undefined);
+    assert.equal(results["kit-kitA-epi"].result, "X");
+    assert.deepEqual(results["kit-kitA-epi"].flags, ["Short 1 of 2", "Expired 2026-12-01"]);
+    assert.equal(results["kit-kitA-gauze"].result, "OK");
+    assert.equal(saved.json.data.repairCount, 2);
+    const fuelRecord = prisma.tables.maintenanceRecord.find((row) => row.id === results["rig-fuel"].recordId);
+    assert.match(fuelRecord.description, /Fuel level: 1\/4/);
+    assert.ok(results["kit-kitA-epi"].recordId);
+
+    const noExpiration = await call("POST", "/api/inspections", {
+      body: { ...body, results: { "kit-kitA-epi": { quantity: 2 } } },
+    });
+    assert.equal(noExpiration.status, 400);
+    assert.match(noExpiration.json.message, /expiration date for: Epinephrine/);
+
+    assert.equal((await call("GET", "/api/inspections?kind=rigCheck")).json.data.length, 1);
+    assert.equal((await call("GET", "/api/inspections")).json.data.length, 0);
+    const report = await call("GET", `/api/inspections/${saved.json.data.id}`);
+    assert.ok(report.json.data.sections.some((section) => section.title === "Kit: Jump Bag"));
+
+    const levelTemplate = await call("POST", "/api/inspections/templates", {
+      role: "admin",
+      body: {
+        kind: "rigCheck",
+        name: "Ambulance Rig Check",
+        apparatus: ["M1"],
+        header: {},
+        sections: [
+          {
+            id: "s1",
+            title: "Oxygen",
+            items: [
+              { id: "o2", label: "Main O2", type: "level", failOptions: ["Empty", "Nope"] },
+              { id: "monitor", label: "Monitor", type: "select", options: ["Charged", "Charging", "Dead"], failOptions: ["Dead"] },
+            ],
+          },
+        ],
+      },
+    });
+    assert.equal(levelTemplate.status, 201, JSON.stringify(levelTemplate.json));
+    assert.deepEqual(levelTemplate.json.data.sections[0].items[0].failOptions, ["Empty"]);
+    assert.equal((await call("GET", "/api/inspections/template?kind=rigCheck&subjectRef=M1")).json.data.name, "Ambulance Rig Check");
+    assert.equal((await call("GET", "/api/inspections/template?subjectRef=M1")).json.data.name, "Default Engine Inspection");
+    const badChoice = await call("POST", "/api/inspections/templates", {
+      role: "admin",
+      body: { kind: "rigCheck", name: "Bad", sections: [{ id: "s1", title: "A", items: [{ id: "a", label: "Only one", type: "select", options: ["One"] }] }] },
+    });
+    assert.equal(badChoice.status, 400);
   } finally {
     await close();
   }

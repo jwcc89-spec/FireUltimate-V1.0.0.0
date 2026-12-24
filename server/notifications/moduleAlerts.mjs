@@ -25,13 +25,14 @@ export async function notifyInspectionSubmitted(prisma, request, { before = null
     if (!tenantId || !after || after.status !== "Submitted" || !(after.repairCount > 0)) return;
     if (before?.status === "Submitted") return;
     const failed = after.repairCount;
+    const rigCheck = after.subjectKind === "rigcheck";
     await notifyEvent(prisma, {
       tenantId,
       actorUserId,
       eventKey: "inspection.deficiency",
-      title: `Inspection with deficiencies: ${after.subjectRef || after.submissionNumber}`,
+      title: `${rigCheck ? "Rig check" : "Inspection"} with deficiencies: ${after.subjectRef || after.submissionNumber}`,
       body: `${failed} failed item${failed === 1 ? "" : "s"} on ${after.submissionNumber}. Completed by ${after.completedByName || "unknown"}.`,
-      linkPath: "/e-checks/apparatus-inspections",
+      linkPath: rigCheck ? "/e-checks/daily-rig-checks" : "/e-checks/apparatus-inspections",
     });
   });
 }

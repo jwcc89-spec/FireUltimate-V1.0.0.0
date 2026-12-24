@@ -14540,6 +14540,8 @@ function RouteResolver({
     content = <EquipmentListPage key="assets-scba" typeFilter="SCBA" />;
   } else if (path === "/e-checks/apparatus-inspections") {
     content = <InspectionsPage username={username} />;
+  } else if (path === "/e-checks/daily-rig-checks") {
+    content = <InspectionsPage username={username} kind="rigCheck" />;
   } else if (path === "/e-checks/checklists") {
     content = <ChecklistsPage username={username} />;
   } else if (path === "/assets/kits") {

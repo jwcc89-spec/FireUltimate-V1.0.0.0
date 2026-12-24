@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type React
 import { ChevronDown, ChevronRight, ClipboardCheck, Plus, Trash2 } from "lucide-react";
 import {
   DEFAULT_INSPECTION_HEADER,
+  DEFAULT_RIG_CHECK_HEADER,
   INSPECTION_ISSUE_RESULTS,
   INSPECTION_READING_KEYS,
   INSPECTION_RESULTS,
@@ -13,11 +14,14 @@ import {
   getOpenDeficiencies,
   getUnitEquipment,
   getUnitInventory,
+  getUnitKits,
+  isScoredItem,
   updateInspection,
   type InspectionDetail,
   type InspectionDetails,
   type InspectionItem,
   type InspectionItemResult,
+  type InspectionKind,
   type InspectionReadingKey,
   type InspectionResult,
   type InspectionSection,
@@ -54,6 +58,33 @@ import { AccessGate } from "../../access/AccessGate";
 import { ApparatusTemplateEditor } from "./ApparatusTemplateEditor";
 
 type ReadingNumbers = Partial<Record<InspectionReadingKey, number | null>>;
+
+/** Words that change between Apparatus Inspections and Daily Rig Checks. */
+const KIND_TEXT: Record<
+  InspectionKind,
+  { page: string; noun: string; plural: string; date: string; number: string; tableId: string; intro: string }
+> = {
+  inspection: {
+    page: "Apparatus Inspections",
+    noun: "Inspection",
+    plural: "Inspections",
+    date: "Inspection Date",
+    number: "Inspection #",
+    tableId: "apparatus-inspections",
+    intro:
+      "Completed inspections, newest first. Use Save on the bay iPad to finish later on a computer. Repair Needed and Repair Made results file a work order for the unit when the inspection is submitted.",
+  },
+  rigCheck: {
+    page: "Daily Rig Checks",
+    noun: "Rig Check",
+    plural: "Rig Checks",
+    date: "Check Date",
+    number: "Check #",
+    tableId: "daily-rig-checks",
+    intro:
+      "Daily rig checks, newest first, separate from apparatus inspections. A failing level or choice, a short kit count, or an expired kit item files a work order for the unit when the check is submitted.",
+  },
+};
 
 const MAINTENANCE_PATH = "/maintenance/logs";
 const EQUIPMENT_MAINTENANCE_PATH = "/maintenance/equipment";
@@ -103,6 +134,28 @@ function emptyDetails(): InspectionDetails {
     lastServiceEngineHours: null,
     comments: "",
   };
+}
+
+/**
+ * The result for a choice or kit item, as the server scores it: a failing choice, a count under par, or an
+ * expiration before the check date is Repair Needed (X). Returns null when nothing is answered yet.
+ */
+function scoreEntry(item: InspectionItem, entry: Partial<InspectionItemResult>, completedOn: string): InspectionItemResult | null {
+  const base = { note: entry.note ?? "", recordId: entry.recordId ?? "", ...(entry.workOrder ? { workOrder: entry.workOrder } : {}) };
+  if (entry.result === "NA") return { result: "NA", ...base };
+  if (item.type === "level" || item.type === "select") {
+    const value = entry.value && (item.options ?? []).includes(entry.value) ? entry.value : "";
+    if (!value) return null;
+    const failed = (item.failOptions ?? []).includes(value);
+    return { result: failed ? "X" : "OK", value, flags: failed ? [value] : [], ...base };
+  }
+  const quantity = entry.quantity ?? null;
+  const expiration = item.expires ? (entry.expiration ?? "") : "";
+  if (quantity === null && !expiration) return null;
+  const flags: string[] = [];
+  if (quantity !== null && typeof item.par === "number" && quantity < item.par) flags.push(`Short ${quantity} of ${item.par}`);
+  if (expiration && completedOn && expiration < completedOn) flags.push(`Expired ${expiration}`);
+  return { result: flags.length > 0 ? "X" : "OK", quantity, expiration, flags, ...base };
 }
 
 function defaultResults(sections: InspectionSection[]): Record<string, InspectionItemResult> {
@@ -216,8 +269,9 @@ function useCollapsedSections() {
   return { collapsed, toggle, setAll };
 }
 
-/** Apparatus > Inspections: completed inspections, newest first, plus the inspection form and report. */
-export function InspectionsPage({ username }: { username: string }) {
+/** E-Checks > Apparatus Inspections or Daily Rig Checks: completed checks, newest first, plus the form and report. */
+export function InspectionsPage({ username, kind = "inspection" }: { username: string; kind?: InspectionKind }) {
+  const words = KIND_TEXT[kind];
   const [view, setView] = useState<View>(readView);
   const lookups = useModuleLookups();
   const grants = useMyPermissions();
@@ -234,14 +288,14 @@ export function InspectionsPage({ username }: { username: string }) {
 
   const load = useCallback(
     () =>
-      getInspections()
+      getInspections(kind)
         .then((rows) => {
           setInspections(rows);
           setError("");
         })
-        .catch((loadError) => setError(errorText(loadError, "Could not load inspections.")))
+        .catch((loadError) => setError(errorText(loadError, `Could not load ${words.plural.toLowerCase()}.`)))
         .finally(() => setLoading(false)),
-    [],
+    [kind, words.plural],
   );
 
   useEffect(() => {
@@ -266,6 +320,7 @@ export function InspectionsPage({ username }: { username: string }) {
   if (view.kind === "templates") {
     return (
       <InspectionTemplatesList
+        kind={kind}
         canManage={canManage}
         onBack={() => go({ kind: "list" })}
         onOpen={(template, copyOf) => go({ kind: "template", template, copyOf })}
@@ -276,6 +331,7 @@ export function InspectionsPage({ username }: { username: string }) {
     return (
       <ApparatusTemplateEditor
         key={view.template?.templateId ?? `copy-${view.copyOf?.templateId ?? "new"}`}
+        kind={kind}
         template={view.template}
         copyOf={view.copyOf}
         onClose={() => go({ kind: "templates" })}
@@ -286,6 +342,7 @@ export function InspectionsPage({ username }: { username: string }) {
   if (view.kind === "new" || view.kind === "edit") {
     return (
       <InspectionForm
+        kind={kind}
         username={username}
         unitLabel={unitLabel}
         draftId={view.kind === "edit" ? view.id : null}
@@ -299,13 +356,13 @@ export function InspectionsPage({ username }: { username: string }) {
     );
   }
   if (view.kind === "report") {
-    return <InspectionReport id={view.id} unitLabel={unitLabel} onBack={() => go({ kind: "list" })} />;
+    return <InspectionReport kind={kind} id={view.id} unitLabel={unitLabel} onBack={() => go({ kind: "list" })} />;
   }
 
   const columns: ModuleTableColumn<InspectionSummary>[] = [
     {
       id: "number",
-      label: "Inspection #",
+      label: words.number,
       width: 110,
       value: (row) => row.createdAt,
       render: (row) => <span className="call-number-text">{row.submissionNumber}</span>,
@@ -358,20 +415,17 @@ export function InspectionsPage({ username }: { username: string }) {
     <section className="page-section">
       <header className="page-header">
         <div>
-          <h1>Apparatus Inspections</h1>
-          <p>
-            Completed inspections, newest first. Use Save on the bay iPad to finish later on a computer. Repair Needed and Repair Made
-            results file a work order for the unit when the inspection is submitted.
-          </p>
+          <h1>{words.page}</h1>
+          <p>{words.intro}</p>
         </div>
         <div className="header-actions">
           <button type="button" className="secondary-button compact-button" onClick={() => go({ kind: "templates" })}>
             Templates
           </button>
-          <AccessGate permission="maintenance.submit" label="New Inspection">
+          <AccessGate permission="maintenance.submit" label={`New ${words.noun}`}>
           {canSubmit ? (
             <button type="button" className="primary-button maintenance-icon-button" onClick={() => go({ kind: "new" })}>
-              <Plus size={15} aria-hidden="true" /> New Inspection
+              <Plus size={15} aria-hidden="true" /> New {words.noun}
             </button>
           ) : null}
           </AccessGate>
@@ -381,12 +435,12 @@ export function InspectionsPage({ username }: { username: string }) {
       {loading ? <p className="field-hint">Loading...</p> : null}
       <article className="panel">
         <ModuleTable
-          tableId="apparatus-inspections"
+          tableId={words.tableId}
           columns={columns}
           rows={inspections}
           rowKey={(row) => row.id}
           onRowClick={(row) => go(row.status === "Draft" ? { kind: "edit", id: row.id } : { kind: "report", id: row.id })}
-          emptyText="No inspections yet. Click New Inspection to start one."
+          emptyText={`No ${words.plural.toLowerCase()} yet. Click New ${words.noun} to start one.`}
           defaultSort={{ id: "date", direction: "desc" }}
         />
       </article>
@@ -436,6 +490,93 @@ function ResultControl({
   );
 }
 
+/** Level and pick-from-list items: pick a choice or N/A. Choices set to fail show as Repair Needed. */
+function ChoiceControl({
+  item,
+  entry,
+  onChange,
+}: {
+  item: InspectionItem;
+  entry: InspectionItemResult | undefined;
+  onChange: (entry: Partial<InspectionItemResult> | null) => void;
+}) {
+  const value = entry?.result === "NA" ? "__na" : (entry?.value ?? "");
+  return (
+    <span className="inspection-result-control">
+      <select
+        aria-label={item.label}
+        className={`inspection-issue-select ${entry?.result === "X" ? "tone-critical" : entry?.result === "OK" ? "tone-positive" : ""}`}
+        value={value}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (!next) onChange(null);
+          else if (next === "__na") onChange({ result: "NA" });
+          else onChange({ value: next });
+        }}
+      >
+        <option value="">—</option>
+        {(item.options ?? []).map((option) => (
+          <option key={option} value={option}>
+            {option}
+            {(item.failOptions ?? []).includes(option) ? " (Repair Needed)" : ""}
+          </option>
+        ))}
+        <option value="__na">N/A</option>
+      </select>
+    </span>
+  );
+}
+
+/** Kit content rows: the count found (against what the kit should hold) and, when asked, the earliest expiration. */
+function KitControl({
+  item,
+  entry,
+  onChange,
+}: {
+  item: InspectionItem;
+  entry: InspectionItemResult | undefined;
+  onChange: (entry: Partial<InspectionItemResult> | null) => void;
+}) {
+  const na = entry?.result === "NA";
+  return (
+    <span className="inspection-result-control inspection-kit-control">
+      <label>
+        <span className="field-hint">Count</span>
+        <input
+          type="number"
+          min={0}
+          step={1}
+          aria-label={`${item.label} count`}
+          disabled={na}
+          value={entry?.quantity ?? ""}
+          onChange={(event) => {
+            const raw = event.target.value;
+            const quantity = raw === "" ? null : Math.max(0, Math.round(Number(raw) || 0));
+            onChange({ quantity, expiration: entry?.expiration ?? "" });
+          }}
+        />
+        <span className="field-hint">of {item.par ?? 0}</span>
+      </label>
+      {item.expires ? (
+        <label>
+          <span className="field-hint">Expires</span>
+          <input
+            type="date"
+            aria-label={`${item.label} expiration`}
+            disabled={na}
+            value={entry?.expiration ?? ""}
+            onChange={(event) => onChange({ quantity: entry?.quantity ?? null, expiration: event.target.value })}
+          />
+        </label>
+      ) : null}
+      <label className="checklist-builder-check">
+        <input type="checkbox" checked={na} onChange={(event) => onChange(event.target.checked ? { result: "NA" } : null)} />
+        N/A
+      </label>
+    </span>
+  );
+}
+
 function InspectionLegend() {
   return (
     <span className="field-hint inspection-legend">
@@ -470,8 +611,10 @@ function isRepairMadeOrder(order: InspectionItemResult["workOrder"]): order is R
   return Boolean(order && "repair" in order);
 }
 
-function workOrderComplete(entry: InspectionItemResult | undefined): boolean {
+/** Scored items (choices and kit counts) get their work order filled in by the server. */
+function workOrderComplete(entry: InspectionItemResult | undefined, item?: InspectionItem): boolean {
   if (!entry || entry.recordId) return true;
+  if (item && isScoredItem(item) && entry.result === "X") return true;
   const order = entry.workOrder;
   if (entry.result === "X") return Boolean(order && !isRepairMadeOrder(order) && order.description.trim());
   if (entry.result === "O") {
@@ -830,11 +973,13 @@ function InspectionWorkOrderDialog({
 }
 
 function InspectionForm({
+  kind,
   username,
   unitLabel,
   draftId,
   onClose,
 }: {
+  kind: InspectionKind;
   username: string;
   unitLabel: (ref: string) => string;
   draftId: string | null;
@@ -868,6 +1013,9 @@ function InspectionForm({
   const unitItems = equipmentForUnit && equipmentForUnit.unit === subjectRef ? equipmentForUnit.items : [];
   const [inventoryForUnit, setInventoryForUnit] = useState<{ unit: string; sections: InspectionSection[] } | null>(null);
   const compartmentSections = inventoryForUnit && inventoryForUnit.unit === subjectRef ? inventoryForUnit.sections : [];
+  const [kitsForUnit, setKitsForUnit] = useState<{ unit: string; sections: InspectionSection[] } | null>(null);
+  const kitSections = kitsForUnit && kitsForUnit.unit === subjectRef ? kitsForUnit.sections : [];
+  const words = KIND_TEXT[kind];
   const [workOrderFor, setWorkOrderFor] = useState<WorkOrderPrompt | null>(null);
   const [parts, setParts] = useState<Part[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
@@ -900,7 +1048,7 @@ function InspectionForm({
       getMaintenanceRecords("apparatus"),
     ])
       .then(async ([draft, nextTypes, nextSchedules, statuses, nextRecords]) => {
-        const nextTemplate = await getInspectionTemplate(draft?.templateId ? { templateId: draft.templateId } : {});
+        const nextTemplate = await getInspectionTemplate(kind, draft?.templateId ? { templateId: draft.templateId } : {});
         if (!active) return;
         if (draft) setDraftOrigin({ subjectRef: draft.subjectRef, templateId: nextTemplate.templateId });
         setTemplate(nextTemplate);
@@ -910,7 +1058,7 @@ function InspectionForm({
         setRecords(nextRecords);
         if (draft) {
           if (draft.status !== "Draft") {
-            setError("That inspection was already submitted.");
+            setError(`That ${words.noun.toLowerCase()} was already submitted.`);
             setDraftReady(false);
             return;
           }
@@ -927,17 +1075,17 @@ function InspectionForm({
         }
       })
       .catch((loadError) => {
-        if (active) setError(errorText(loadError, "Could not load the inspection checklist."));
+        if (active) setError(errorText(loadError, "Could not load the checklist."));
       });
     return () => {
       active = false;
     };
-  }, [draftId]);
+  }, [draftId, kind, words.noun]);
 
   useEffect(() => {
     if (!subjectRef) return;
     let active = true;
-    getOpenDeficiencies(subjectRef)
+    getOpenDeficiencies(kind, subjectRef)
       .then((data) => {
         if (active) setOpenForUnit({ unit: subjectRef, ...data });
       })
@@ -952,10 +1100,15 @@ function InspectionForm({
         if (active) setInventoryForUnit({ unit: subjectRef, sections: nextSections });
       })
       .catch(() => undefined);
+    getUnitKits(subjectRef)
+      .then((nextSections) => {
+        if (active) setKitsForUnit({ unit: subjectRef, sections: nextSections });
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [subjectRef]);
+  }, [kind, subjectRef]);
 
   const apparatusOptions = useMemo(
     () => lookups.apparatus.map((unit) => ({ value: unit.unitId, label: unit.label })),
@@ -963,22 +1116,29 @@ function InspectionForm({
   );
   const personnelOptions = useMemo(() => toOptions(lookups.personnel), [lookups.personnel]);
   const stationOptions = useMemo(() => toOptions(lookups.stations), [lookups.stations]);
-  const shownSections = template ? [...withEquipment(template.sections, unitItems), ...compartmentSections] : [];
+  const header = template?.header ?? (kind === "rigCheck" ? DEFAULT_RIG_CHECK_HEADER : DEFAULT_INSPECTION_HEADER);
+  const extras = header.extras ?? DEFAULT_INSPECTION_HEADER.extras;
+  const shownSections = template
+    ? [
+        ...withEquipment(template.sections, extras.equipment ? unitItems : []),
+        ...(extras.inventory ? compartmentSections : []),
+        ...(extras.kits ? kitSections : []),
+      ]
+    : [];
   const allItems = shownSections.flatMap((section) => section.items);
   const unanswered = allItems.filter((item) => !results[item.id]).length;
   const latest: ReadingNumbers | undefined = subjectRef ? readingsByUnit.get(subjectRef) : undefined;
-  const header = template?.header ?? DEFAULT_INSPECTION_HEADER;
   const shownReadings = INSPECTION_READING_KEYS.filter(([key]) => header.readings[key] !== "hidden");
 
   /** The apparatus decides the checklist: its linked template, else the default. A draft keeps its own for its unit. */
   const loadTemplateFor = (ref: string) => {
     const keep = draftOrigin && draftOrigin.subjectRef === ref;
-    getInspectionTemplate(keep ? { templateId: draftOrigin.templateId } : { subjectRef: ref })
+    getInspectionTemplate(kind, keep ? { templateId: draftOrigin.templateId } : { subjectRef: ref })
       .then((next) => {
         setTemplate(next);
         setResults((current) => ({ ...defaultResults(next.sections), ...current }));
       })
-      .catch((loadError) => setError(errorText(loadError, "Could not load the inspection for that apparatus.")));
+      .catch((loadError) => setError(errorText(loadError, `Could not load the ${words.noun.toLowerCase()} for that apparatus.`)));
   };
   const linkedDeficiencyIds = new Set(Object.values(openByItem).map((entry) => entry.recordId));
   const looseDeficiencies = openDeficiencies.filter((entry) => !linkedDeficiencyIds.has(entry.recordId));
@@ -1017,12 +1177,27 @@ function InspectionForm({
     }
   };
 
+  /** Choice and kit answers: the result follows the answer. A failing answer links to the item's still-open work order. */
+  const setScored = (item: InspectionItem, change: Partial<InspectionItemResult> | null) => {
+    setResults((current) => {
+      const next = { ...current };
+      const scored = change ? scoreEntry(item, { ...change, note: current[item.id]?.note ?? "" }, completedOn) : null;
+      if (!scored) {
+        delete next[item.id];
+        return next;
+      }
+      const open = openByItem[item.id];
+      next[item.id] = { ...scored, recordId: scored.result === "X" && open ? open.recordId : "" };
+      return next;
+    });
+  };
+
   const saveWorkOrder = (order: RepairNeededOrder | RepairMadeOrder) => {
     if (!workOrderFor) return;
     const { itemId, result } = workOrderFor;
     setResults((current) => ({
       ...current,
-      [itemId]: { result, note: current[itemId]?.note ?? "", recordId: "", workOrder: order },
+      [itemId]: { ...current[itemId], result, note: current[itemId]?.note ?? "", recordId: "", workOrder: order },
     }));
     setWorkOrderFor(null);
   };
@@ -1030,7 +1205,8 @@ function InspectionForm({
   const cancelWorkOrder = () => {
     if (!workOrderFor) return;
     const { itemId, previous } = workOrderFor;
-    if (!workOrderComplete(results[itemId])) {
+    const cancelledItem = allItems.find((item) => item.id === itemId);
+    if (!workOrderComplete(results[itemId], cancelledItem)) {
       setResults((current) => {
         const next = { ...current };
         if (previous && workOrderComplete(previous)) next[itemId] = previous;
@@ -1062,7 +1238,7 @@ function InspectionForm({
   const markUncheckedOk = () =>
     setResults((previous) => {
       const next = { ...previous };
-      for (const item of allItems) if (!next[item.id]) next[item.id] = { result: "OK", note: "", recordId: "" };
+      for (const item of allItems) if (!next[item.id] && !isScoredItem(item)) next[item.id] = { result: "OK", note: "", recordId: "" };
       return next;
     });
 
@@ -1072,7 +1248,7 @@ function InspectionForm({
   const payload = (draft: boolean) => {
     const shownIds = new Set(allItems.map((item) => item.id));
     const shownResults = Object.fromEntries(Object.entries(results).filter(([itemId]) => shownIds.has(itemId)));
-    return { subjectRef, completedOn, completedByName, results: shownResults, details, draft };
+    return { kind, subjectRef, completedOn, completedByName, results: shownResults, details, draft };
   };
 
   const saveDraft = async () => {
@@ -1095,7 +1271,7 @@ function InspectionForm({
     setError("");
     const missing = [
       !subjectRef && "Apparatus",
-      !completedOn && "Inspection Date",
+      !completedOn && words.date,
       !completedByName.trim() && "Firefighter / Driver",
       !details.officer && "Officer / OOR",
       !details.station && "Station",
@@ -1106,8 +1282,14 @@ function InspectionForm({
       ([key]) => details.readings[key] != null && latest?.[key] != null && (details.readings[key] ?? 0) < (latest[key] ?? 0),
     ).map(([key, label]) => `${label} (last ${formatReading(latest?.[key] ?? null)})`);
     if (lower.length > 0) return setError(`These readings are lower than the last recorded: ${lower.join(", ")}.`);
-    if (unanswered > 0) return setError(`${unanswered} items have no result yet. Use Mark Unchecked as OK if they are all OK.`);
-    const unfinished = allItems.filter((item) => !workOrderComplete(results[item.id])).map((item) => item.label);
+    if (unanswered > 0) {
+      return setError(`${unanswered} items have no result yet. Mark Unchecked as OK fills OK items; levels, choices and kit counts need an answer.`);
+    }
+    const noExpiration = allItems
+      .filter((item) => item.type === "kitContent" && item.expires && results[item.id] && results[item.id].result !== "NA" && !results[item.id].expiration)
+      .map((item) => item.label);
+    if (noExpiration.length > 0) return setError(`Enter the expiration date for: ${noExpiration.join(", ")}.`);
+    const unfinished = allItems.filter((item) => !workOrderComplete(results[item.id], item)).map((item) => item.label);
     if (unfinished.length > 0) return setError(`Finish the work order for: ${unfinished.join(", ")}.`);
     setSaving(true);
     try {
@@ -1117,13 +1299,13 @@ function InspectionForm({
       if (saved.status === "Draft") {
         setSavedDraftId(saved.id);
         setResults((current) => ({ ...current, ...saved.results }));
-        setError(saved.warning || "The inspection was kept as a draft. Submit again to finish.");
+        setError(saved.warning || `The ${words.noun.toLowerCase()} was kept as a draft. Submit again to finish.`);
         setSaving(false);
         return;
       }
       onClose({ kind: "submitted", id: saved.id });
     } catch (saveError) {
-      setError(errorText(saveError, "Could not save the inspection."));
+      setError(errorText(saveError, `Could not save the ${words.noun.toLowerCase()}.`));
       setSaving(false);
     }
   };
@@ -1153,13 +1335,13 @@ function InspectionForm({
     <section className="page-section">
       <div className="maintenance-breadcrumb">
         <button type="button" className="edit-display-link" onClick={() => onClose(null)}>
-          Inspections
+          {words.plural}
         </button>
         <span>&gt; {savedDraftId ? "Continue Draft" : "New"}</span>
       </div>
       <header className="page-header">
         <div>
-          <h1 className="page-title-keep">Apparatus Inspection</h1>
+          <h1 className="page-title-keep">{kind === "rigCheck" ? "Daily Rig Check" : "Apparatus Inspection"}</h1>
           <InspectionLegend />
           <p className="field-hint">Save keeps a draft for finishing later. Submit when every required field and item is done.</p>
         </div>
@@ -1168,7 +1350,7 @@ function InspectionForm({
             {saving ? "Saving..." : "Save"}
           </button>
           <button type="button" className="primary-button compact-button" disabled={saving} onClick={() => void submit()}>
-            {saving ? "Saving..." : "Submit Inspection"}
+            {saving ? "Saving..." : `Submit ${words.noun}`}
           </button>
           <button type="button" className="secondary-button compact-button" onClick={() => onClose(null)}>
             Cancel
@@ -1178,7 +1360,7 @@ function InspectionForm({
       {error ? <p className="field-error">{error}</p> : null}
 
       <article className="panel">
-        <h3>Inspection Information</h3>
+        <h3>{words.noun} Information</h3>
         <div className="department-edit-grid inspection-info-grid">
           <label>
             <span>Apparatus<span className="required-mark"> *</span></span>
@@ -1192,7 +1374,7 @@ function InspectionForm({
             />
           </label>
           <label>
-            <span>Inspection Date<span className="required-mark"> *</span></span>
+            <span>{words.date}<span className="required-mark"> *</span></span>
             <input type="date" value={completedOn} onChange={(event) => setCompletedOn(event.target.value)} />
           </label>
           <label>
@@ -1307,6 +1489,7 @@ function InspectionForm({
                 {items.map((item) => {
                   const entry = results[item.id];
                   const open = openByItem[item.id];
+                  const scored = isScoredItem(item);
                   const pendingOrder = entry && (entry.result === "X" || entry.result === "O") && !entry.recordId;
                   return (
                     <div key={item.id} className={`inspection-item ${entry?.result === "X" ? "inspection-item-repair" : ""}`}>
@@ -1314,12 +1497,18 @@ function InspectionForm({
                         {item.label}
                         {item.equipmentId ? <span className="tone tone-neutral inspection-equipment-tag">Equipment List</span> : null}
                       </span>
-                      <ResultControl
-                        itemId={item.id}
-                        label={item.label}
-                        value={entry?.result ?? ""}
-                        onChange={(result) => setResult(item, result)}
-                      />
+                      {item.type === "kitContent" ? (
+                        <KitControl item={item} entry={entry} onChange={(change) => setScored(item, change)} />
+                      ) : scored ? (
+                        <ChoiceControl item={item} entry={entry} onChange={(change) => setScored(item, change)} />
+                      ) : (
+                        <ResultControl
+                          itemId={item.id}
+                          label={item.label}
+                          value={entry?.result ?? ""}
+                          onChange={(result) => setResult(item, result)}
+                        />
+                      )}
                       <span className="inspection-item-note">
                         {open ? (
                           <span className="tone tone-critical inspection-open-note" title={open.description}>
@@ -1329,15 +1518,18 @@ function InspectionForm({
                         {entry?.result === "X" && entry.recordId ? (
                           <span className="field-hint">Linked to the open work order</span>
                         ) : null}
+                        {scored && entry?.flags?.length ? <span className="tone tone-critical">{entry.flags.join(" · ")}</span> : null}
                         {pendingOrder ? (
                           <button
                             type="button"
-                            className={`edit-display-link ${workOrderComplete(entry) ? "" : "inspection-order-missing"}`}
+                            className={`edit-display-link ${workOrderComplete(entry, item) ? "" : "inspection-order-missing"}`}
                             onClick={() => openWorkOrder(item, entry.result as "X" | "O", entry)}
                           >
-                            {workOrderComplete(entry)
-                              ? `${entry.result === "O" ? "Repair documented" : "Work order ready"} · Edit`
-                              : "Fill in work order"}
+                            {scored && !entry.workOrder
+                              ? "Work order filed on submit · Add details"
+                              : workOrderComplete(entry, item)
+                                ? `${entry.result === "O" ? "Repair documented" : "Work order ready"} · Edit`
+                                : "Fill in work order"}
                           </button>
                         ) : null}
                         {entry ? (
@@ -1371,7 +1563,7 @@ function InspectionForm({
           {saving ? "Saving..." : "Save"}
         </button>
         <button type="button" className="primary-button compact-button" disabled={saving} onClick={() => void submit()}>
-          {saving ? "Saving..." : "Submit Inspection"}
+          {saving ? "Saving..." : `Submit ${words.noun}`}
         </button>
         <button type="button" className="secondary-button compact-button" onClick={() => onClose(null)}>
           Cancel
@@ -1396,7 +1588,18 @@ function InspectionForm({
   );
 }
 
-function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (ref: string) => string; onBack: () => void }) {
+function InspectionReport({
+  kind,
+  id,
+  unitLabel,
+  onBack,
+}: {
+  kind: InspectionKind;
+  id: string;
+  unitLabel: (ref: string) => string;
+  onBack: () => void;
+}) {
+  const words = KIND_TEXT[kind];
   const [inspection, setInspection] = useState<InspectionDetail | null>(null);
   const [error, setError] = useState("");
   const sections = useCollapsedSections();
@@ -1408,31 +1611,31 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
         if (active) setInspection(data);
       })
       .catch((loadError) => {
-        if (active) setError(errorText(loadError, "Could not load the inspection."));
+        if (active) setError(errorText(loadError, `Could not load the ${words.noun.toLowerCase()}.`));
       });
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, words.noun]);
 
   if (error) {
     return (
       <section className="page-section">
         <p className="field-error">{error}</p>
         <button type="button" className="secondary-button compact-button" onClick={onBack}>
-          Back to Inspections
+          Back to {words.plural}
         </button>
       </section>
     );
   }
-  if (!inspection) return <p className="field-hint">Loading inspection...</p>;
+  if (!inspection) return <p className="field-hint">Loading {words.noun.toLowerCase()}...</p>;
 
   const { details } = inspection;
   const reportHeader = inspection.header ?? DEFAULT_INSPECTION_HEADER;
   const readings: ReadingNumbers = details.readings;
   const info: [string, string][] = [
     ["Apparatus", unitLabel(inspection.subjectRef)],
-    ["Inspection Date", formatDateKey(inspection.completedOn)],
+    [words.date, formatDateKey(inspection.completedOn)],
     ["Firefighter / Driver", inspection.completedByName],
     ["Officer / OOR", details.officer],
     ["Station", details.station],
@@ -1448,7 +1651,7 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
     <section className="page-section">
       <div className="maintenance-breadcrumb">
         <button type="button" className="edit-display-link" onClick={onBack}>
-          Inspections
+          {words.plural}
         </button>
         <span>&gt; {inspection.submissionNumber}</span>
       </div>
@@ -1472,7 +1675,7 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
         </div>
       </header>
       <article className="panel">
-        <h3>Inspection Information</h3>
+        <h3>{words.noun} Information</h3>
         <dl className="inspection-info-list">
           {info.map(([label, value]) => (
             <div key={label}>
@@ -1506,11 +1709,18 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
                       <span>
                         {option ? (
                           <span className={`tone tone-${RESULT_TONE[option.value]}`} title={option.title}>
-                            {option.value === "OK" || option.value === "NA" ? option.label : option.title}
+                            {entry?.value ?? (option.value === "OK" || option.value === "NA" ? option.label : option.title)}
                           </span>
                         ) : (
                           "—"
                         )}
+                        {item.type === "kitContent" && entry && entry.result !== "NA" ? (
+                          <span className="field-hint">
+                            {" "}
+                            {entry.quantity ?? "—"} of {item.par ?? 0}
+                            {entry.expiration ? ` · expires ${formatDateKey(entry.expiration)}` : ""}
+                          </span>
+                        ) : null}
                       </span>
                       <span className="inspection-item-note">
                         {entry?.recordId ? (
@@ -1518,6 +1728,7 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
                             View work order
                           </a>
                         ) : null}
+                        {entry?.flags?.length ? <span className="tone tone-critical">{entry.flags.join(" · ")}</span> : null}
                         {entry?.note ? <span className="field-hint">{entry.note}</span> : null}
                       </span>
                     </div>
@@ -1537,10 +1748,12 @@ function InspectionReport({ id, unitLabel, onBack }: { id: string; unitLabel: (r
 }
 
 function InspectionTemplatesList({
+  kind,
   canManage,
   onBack,
   onOpen,
 }: {
+  kind: InspectionKind;
   canManage: boolean;
   onBack: () => void;
   onOpen: (template: InspectionTemplate | null, copyOf: InspectionTemplate | null) => void;
@@ -1549,21 +1762,22 @@ function InspectionTemplatesList({
   const [error, setError] = useState("");
   const lookups = useModuleLookups();
   const unitLabel = (unitId: string) => lookups.apparatus.find((unit) => unit.unitId === unitId)?.label ?? unitId;
+  const words = KIND_TEXT[kind];
 
   useEffect(() => {
     let active = true;
-    getInspectionTemplates()
+    getInspectionTemplates(kind)
       .then((rows) => {
         if (!active) return;
         setTemplates(rows);
       })
       .catch((loadError) => {
-        if (active) setError(errorText(loadError, "Could not load inspection templates."));
+        if (active) setError(errorText(loadError, "Could not load the templates."));
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [kind]);
 
   const readingSummary = (template: InspectionTemplate) =>
     INSPECTION_READING_KEYS.filter(([key]) => template.header.readings[key] !== "hidden")
@@ -1574,16 +1788,17 @@ function InspectionTemplatesList({
     <section className="page-section">
       <div className="maintenance-breadcrumb">
         <button type="button" className="edit-display-link" onClick={onBack}>
-          Inspections
+          {words.plural}
         </button>
         <span>&gt; Templates</span>
       </div>
       <header className="page-header">
         <div>
-          <h1 className="page-title-keep">Inspection Templates</h1>
+          <h1 className="page-title-keep">{words.noun} Templates</h1>
           <p>
-            Link each template to its apparatus. New Inspection loads the template linked to the apparatus picked; an apparatus with no
-            template uses Default Engine Inspection. Editing makes a new version; inspections already done keep their wording.
+            Link each template to its apparatus. New {words.noun} loads the template linked to the apparatus picked; an apparatus with no
+            template uses {kind === "rigCheck" ? "Default Daily Rig Check" : "Default Engine Inspection"}. Editing makes a new version;
+            checks already done keep their wording.
           </p>
         </div>
         <AccessGate permission="maintenance.manage" label="New Template">

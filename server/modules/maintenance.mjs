@@ -526,7 +526,7 @@ export async function apparatusStatusFor(prisma, tenantId) {
     }
   }
   const inspections = await prisma.checklistSubmission.findMany({
-    where: { tenantId, deletedAt: null, subjectKind: "apparatus", status: { not: "Draft" } },
+    where: { tenantId, deletedAt: null, subjectKind: { in: ["apparatus", "rigcheck"] }, status: { not: "Draft" } },
     select: { subjectRef: true, detailsJson: true, createdAt: true },
   });
   for (const inspection of inspections) {

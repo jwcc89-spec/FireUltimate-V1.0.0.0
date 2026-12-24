@@ -1,10 +1,22 @@
 /**
- * Apparatus inspections, stored as checklist submissions against a versioned checklist template.
+ * Apparatus inspections and daily rig checks (Logistics 3.3), stored as checklist submissions against a
+ * versioned checklist template. Inspections use subjectKind "apparatus" and daily rig checks "rigcheck";
+ * list and template routes take ?kind=rigCheck, and routes with an id work out the kind from the row.
  * Reads are open to any signed-in member; submitting needs maintenance.submit and deleting needs
  * maintenance.manage (both mapped in permissionForRequest).
  */
 import { PublicError } from "../http/publicError.mjs";
-import { READING_KEYS, loadTemplate, registerTemplateRoutes, templateForUnit, versionContent } from "./inspectionTemplates.mjs";
+import {
+  CHECK_SUBJECT_KINDS,
+  READING_KEYS,
+  checkKind,
+  kindOfSubject,
+  loadTemplate,
+  registerTemplateRoutes,
+  templateForUnit,
+  versionContent,
+} from "./inspectionTemplates.mjs";
+import { kitContents } from "./checklists.mjs";
 import { notifyInspectionSubmitted } from "../notifications/moduleAlerts.mjs";
 import { registerInventoryRoutes, unitInventorySections } from "./apparatusInventory.mjs";
 import {
@@ -37,6 +49,7 @@ const OPEN_RECORD_STATUSES = ["Draft", "Open", "Assigned", "In Progress", "Parts
 /** Equipment List items kept on the inspected unit are added as rows to this section. */
 const EQUIPMENT_SECTION_ID = "special";
 const EQUIPMENT_ITEM_PREFIX = "equipment-";
+const KIT_PREFIX = "kit-";
 
 /** Equipment List items on a unit, as inspection rows. Retired items are left out. */
 async function unitEquipment(prisma, tenantId, unit) {
@@ -62,6 +75,33 @@ function withEquipment(sections, equipmentItems) {
   return sections.map((section) =>
     section.id === EQUIPMENT_SECTION_ID ? { ...section, items: [...(section.items ?? []), ...equipmentItems] } : section,
   );
+}
+
+/** Kits kept on a unit that list their contents, one section per kit with a row per content item (Logistics 3.4). */
+async function unitKitSections(prisma, tenantId, unit) {
+  const kits = await prisma.kit.findMany({ where: { tenantId, deletedAt: null, locationRef: unit }, orderBy: { name: "asc" } });
+  return kits
+    .map((kit) => ({ kit, contents: kitContents(kit) }))
+    .filter(({ contents }) => contents.length > 0)
+    .map(({ kit, contents }) => ({
+      id: `${KIT_PREFIX}${kit.id}`,
+      title: `Kit: ${kit.name}`,
+      defaultNa: false,
+      kit: true,
+      items: contents.map((entry) => ({
+        id: `${KIT_PREFIX}${kit.id}-${entry.id}`,
+        label: entry.label,
+        type: "kitContent",
+        kitId: kit.id,
+        par: entry.par,
+        expires: entry.expires,
+      })),
+    }));
+}
+
+function savedKitSections(row) {
+  const saved = detailsOf(row).kitSections;
+  return Array.isArray(saved) ? saved.filter((section) => section && typeof section === "object" && Array.isArray(section.items)) : [];
 }
 
 function savedInventorySections(row) {
@@ -92,7 +132,7 @@ function itemLabels(sections) {
 }
 
 /** { [itemId]: recordId } for items on this unit whose Repair Needed record from an earlier inspection is still open. */
-async function openRecordsByItem(prisma, tenantId, unit) {
+async function openRecordsByItem(prisma, tenantId, unit, subjectKind) {
   const open = await prisma.maintenanceRecord.findMany({
     where: { tenantId, deletedAt: null, status: { in: OPEN_RECORD_STATUSES } },
     select: { id: true },
@@ -100,7 +140,7 @@ async function openRecordsByItem(prisma, tenantId, unit) {
   const openIds = new Set(open.map((record) => record.id));
   if (openIds.size === 0) return {};
   const submissions = await prisma.checklistSubmission.findMany({
-    where: { tenantId, deletedAt: null, subjectKind: "apparatus", subjectRef: unit },
+    where: { tenantId, deletedAt: null, subjectKind, subjectRef: unit },
     orderBy: { createdAt: "asc" },
     select: { resultsJson: true },
   });
@@ -114,8 +154,8 @@ async function openRecordsByItem(prisma, tenantId, unit) {
   return byItem;
 }
 
-function sectionsOf(version) {
-  return versionContent(version).sections;
+function sectionsOf(version, kind) {
+  return versionContent(version, kind).sections;
 }
 
 /**
@@ -155,17 +195,71 @@ export function workOrderMissing(entry) {
   return false;
 }
 
-function cleanResults(raw, itemIds) {
+/** Items answered by a choice or a kit count: their result comes from the answer, not from the crew. */
+export function isScoredItem(item) {
+  return item?.type === "level" || item?.type === "select" || item?.type === "kitContent";
+}
+
+function wholeOrNull(value) {
+  if (value === null || value === undefined || String(value).trim() === "") return null;
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 0 && number <= 100000 ? number : null;
+}
+
+/**
+ * The result for a choice or kit item. A failing choice, a count under par, or an expiration before the
+ * check date is Repair Needed (X); otherwise OK. Returns null when nothing was answered yet.
+ */
+export function scoreAnswer(item, entry, completedOn) {
+  if (entry?.result === "NA") return { result: "NA" };
+  if (item.type === "level" || item.type === "select") {
+    const value = oneOf(text(entry?.value, 100), item.options ?? [], "");
+    if (!value) return null;
+    const failed = (item.failOptions ?? []).includes(value);
+    return { result: failed ? "X" : "OK", value, flags: failed ? [`${value}`] : [] };
+  }
+  const quantity = wholeOrNull(entry?.quantity);
+  const expiration = item.expires && entry?.expiration ? formatDateOnly(parseDateOnly(entry.expiration, `"${item.label}" expiration`)) : "";
+  if (quantity === null && !expiration) return null;
+  const flags = [];
+  if (quantity !== null && typeof item.par === "number" && quantity < item.par) flags.push(`Short ${quantity} of ${item.par}`);
+  if (expiration && completedOn && expiration < formatDateOnly(completedOn)) flags.push(`Expired ${expiration}`);
+  return { result: flags.length > 0 ? "X" : "OK", quantity, expiration, flags };
+}
+
+function cleanResults(raw, itemsById, completedOn) {
   const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const results = {};
   for (const [itemId, entry] of Object.entries(source)) {
-    if (!itemIds.has(itemId)) continue;
+    const item = itemsById.get(itemId);
+    if (!item) continue;
+    const base = { note: text(entry?.note, 500), recordId: text(entry?.recordId, 60) };
+    if (isScoredItem(item)) {
+      const scored = scoreAnswer(item, entry, completedOn);
+      if (!scored) continue;
+      const workOrder = scored.result === "X" ? cleanWorkOrder("X", entry?.workOrder) : null;
+      results[itemId] = { ...scored, ...base, ...(workOrder ? { workOrder } : {}) };
+      continue;
+    }
     const result = oneOf(entry?.result, RESULTS, "");
     if (!result) continue;
     const workOrder = cleanWorkOrder(result, entry?.workOrder);
-    results[itemId] = { result, note: text(entry?.note, 500), recordId: text(entry?.recordId, 60), ...(workOrder ? { workOrder } : {}) };
+    results[itemId] = { result, ...base, ...(workOrder ? { workOrder } : {}) };
   }
   return results;
+}
+
+/** A failing choice or kit count files its work order without the crew typing one: "Fuel level: 1/4". */
+function fillScoredWorkOrders(results, itemsById) {
+  for (const [itemId, entry] of Object.entries(results)) {
+    const item = itemsById.get(itemId);
+    if (!isScoredItem(item) || entry.result !== "X" || entry.recordId || entry.workOrder?.description) continue;
+    entry.workOrder = {
+      description: `${item.label}: ${(entry.flags ?? []).join(", ")}`,
+      priority: entry.workOrder?.priority ?? "Medium",
+      outOfService: entry.workOrder?.outOfService === true,
+    };
+  }
 }
 
 function cleanDetails(raw) {
@@ -213,6 +307,7 @@ function serializeSubmission(row, { includeDetail = false } = {}) {
   const details = detailsOf(row);
   const base = {
     id: row.id,
+    kind: kindOfSubject(row.subjectKind).key,
     submissionNumber: row.submissionNumber,
     subjectRef: row.subjectRef,
     completedOn: formatDateOnly(row.completedOn),
@@ -232,8 +327,8 @@ function serializeSubmission(row, { includeDetail = false } = {}) {
   return { ...base, details: cleanDetails(details), results: row.resultsJson ?? {} };
 }
 
-async function nextSubmissionNumber(prisma, tenantId) {
-  const prefix = `INS-${String(new Date().getUTCFullYear()).slice(-2)}-`;
+async function nextSubmissionNumber(prisma, tenantId, numberPrefix = "INS") {
+  const prefix = `${numberPrefix}-${String(new Date().getUTCFullYear()).slice(-2)}-`;
   const last = await prisma.checklistSubmission.findFirst({
     where: { tenantId, submissionNumber: { startsWith: prefix } },
     orderBy: { submissionNumber: "desc" },
@@ -252,8 +347,9 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       const unit = text(request.query.unit, 200);
+      const kind = checkKind(request.query.kind);
       const rows = await prisma.checklistSubmission.findMany({
-        where: { tenantId, deletedAt: null, subjectKind: "apparatus", ...(unit ? { subjectRef: unit } : {}) },
+        where: { tenantId, deletedAt: null, subjectKind: kind.subjectKind, ...(unit ? { subjectRef: unit } : {}) },
         orderBy: [{ completedOn: "desc" }, { createdAt: "desc" }],
       });
       response.json({ ok: true, data: rows.map((row) => serializeSubmission(row)) });
@@ -287,7 +383,7 @@ export function register(app, prisma) {
       });
       const openById = new Map(openRecords.map((record) => [record.id, record]));
       const submissions = await prisma.checklistSubmission.findMany({
-        where: { tenantId, deletedAt: null, subjectKind: "apparatus", subjectRef: unit },
+        where: { tenantId, deletedAt: null, subjectKind: checkKind(request.query.kind).subjectKind, subjectRef: unit },
         orderBy: { createdAt: "asc" },
         select: { resultsJson: true },
       });
@@ -344,12 +440,24 @@ export function register(app, prisma) {
     }
   });
 
+  app.get("/api/inspections/unit-kits", async (request, response) => {
+    const tenantId = tenantIdOf(request, response);
+    if (!tenantId) return;
+    try {
+      const unit = text(request.query.unit, 200);
+      if (!unit) throw new PublicError("Pick an apparatus.");
+      response.json({ ok: true, data: await unitKitSections(prisma, tenantId, unit) });
+    } catch (error) {
+      sendError(response, error, "Could not load the kits on this unit.");
+    }
+  });
+
   app.get("/api/inspections/:id", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
     try {
       const row = await prisma.checklistSubmission.findFirst({
-        where: { id: request.params.id, tenantId, deletedAt: null },
+        where: { id: request.params.id, tenantId, subjectKind: { in: CHECK_SUBJECT_KINDS }, deletedAt: null },
       });
       if (!row) {
         response.status(404).json({ ok: false, message: "That inspection was not found." });
@@ -366,8 +474,12 @@ export function register(app, prisma) {
         data: {
           ...serializeSubmission(row, { includeDetail: true }),
           templateName: template?.name ?? "",
-          header: versionContent(version).header,
-          sections: [...withEquipment(sectionsOf(version), savedEquipmentItems(row)), ...savedInventorySections(row)],
+          header: versionContent(version, kindOfSubject(row.subjectKind)).header,
+          sections: [
+            ...withEquipment(sectionsOf(version, kindOfSubject(row.subjectKind)), savedEquipmentItems(row)),
+            ...savedInventorySections(row),
+            ...savedKitSections(row),
+          ],
         },
       });
     } catch (error) {
@@ -375,8 +487,12 @@ export function register(app, prisma) {
     }
   });
 
-  /** The template comes from the apparatus (its linked template, else the default); a draft keeps its own while the unit is unchanged. */
+  /**
+   * The template comes from the apparatus (its linked template of the kind, else the kind's default); a draft
+   * keeps its own while the unit is unchanged. The template's header says which apparatus rows are added.
+   */
   async function buildInspectionPayload(prisma, tenantId, body, { draft, existing = null }) {
+    const kind = existing ? kindOfSubject(existing.subjectKind) : checkKind(body.kind);
     const subjectRef = text(body.subjectRef, 200);
     if (!subjectRef) throw new PublicError("Pick the apparatus that was inspected.");
     const completedOn = parseDateOnly(body.completedOn, "Inspection Date");
@@ -386,14 +502,15 @@ export function register(app, prisma) {
 
     const keepTemplate = existing?.templateId && existing.subjectRef === subjectRef;
     const { template, version } = keepTemplate
-      ? await loadTemplate(prisma, tenantId, existing.templateId)
-      : await templateForUnit(prisma, tenantId, subjectRef);
-    const { header } = versionContent(version);
-    const onUnit = await unitEquipment(prisma, tenantId, subjectRef);
-    const inventorySections = await unitInventorySections(prisma, tenantId, subjectRef);
-    const shownSections = [...withEquipment(sectionsOf(version), onUnit), ...inventorySections];
-    const itemIds = new Set(shownSections.flatMap((section) => (section.items ?? []).map((item) => item.id)));
-    const results = cleanResults(body.results, itemIds);
+      ? await loadTemplate(prisma, tenantId, existing.templateId, { kind })
+      : await templateForUnit(prisma, tenantId, subjectRef, kind);
+    const { header } = versionContent(version, kind);
+    const onUnit = header.extras.equipment ? await unitEquipment(prisma, tenantId, subjectRef) : [];
+    const inventorySections = header.extras.inventory ? await unitInventorySections(prisma, tenantId, subjectRef) : [];
+    const kitSections = header.extras.kits ? await unitKitSections(prisma, tenantId, subjectRef) : [];
+    const shownSections = [...withEquipment(sectionsOf(version, kind), onUnit), ...inventorySections, ...kitSections];
+    const itemsById = new Map(shownSections.flatMap((section) => (section.items ?? []).map((item) => [item.id, item])));
+    const results = cleanResults(body.results, itemsById, completedOn ?? new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`));
     const equipmentItems = onUnit.filter((item) => results[item.id]);
     const recordIds = [...new Set(Object.values(results).map((entry) => entry.recordId).filter(Boolean))];
     if (recordIds.length > 0) {
@@ -406,12 +523,13 @@ export function register(app, prisma) {
         if (entry.recordId && !foundIds.has(entry.recordId)) entry.recordId = "";
       }
     }
-    const stillOpen = await openRecordsByItem(prisma, tenantId, subjectRef);
+    const stillOpen = await openRecordsByItem(prisma, tenantId, subjectRef, kind.subjectKind);
     for (const [itemId, entry] of Object.entries(results)) {
       if (entry.result === "X" && !entry.recordId && !entry.workOrder?.description && stillOpen[itemId]) {
         entry.recordId = stillOpen[itemId];
       }
     }
+    fillScoredWorkOrders(results, itemsById);
     const details = cleanDetails(body.details);
     const missingReadings = applyHeaderReadings(details, header);
     if (!draft) {
@@ -425,8 +543,14 @@ export function register(app, prisma) {
         .filter(([, entry]) => workOrderMissing(entry))
         .map(([itemId]) => labels.get(itemId)?.label ?? itemId);
       if (unfinished.length > 0) throw new PublicError(`Finish the work order for: ${unfinished.join(", ")}.`);
+      const noExpiration = kitSections
+        .flatMap((section) => section.items)
+        .filter((item) => item.expires && results[item.id] && results[item.id].result !== "NA" && !results[item.id].expiration)
+        .map((item) => item.label);
+      if (noExpiration.length > 0) throw new PublicError(`Enter the expiration date for: ${noExpiration.join(", ")}.`);
     }
     return {
+      kind,
       template,
       version,
       subjectRef,
@@ -435,7 +559,7 @@ export function register(app, prisma) {
       completedByName,
       repairCount: Object.values(results).filter((entry) => entry.result === "X").length,
       resultsJson: results,
-      detailsJson: { ...details, equipmentItems, inventorySections },
+      detailsJson: { ...details, equipmentItems, inventorySections, kitSections },
       status: draft ? "Draft" : "Submitted",
     };
   }
@@ -456,7 +580,7 @@ export function register(app, prisma) {
       where: { tenantId, name: "Deficiency", deletedAt: null },
       select: { id: true },
     });
-    const openByItem = await openRecordsByItem(prisma, tenantId, submission.subjectRef);
+    const openByItem = await openRecordsByItem(prisma, tenantId, submission.subjectRef, submission.subjectKind);
     const readings = detailsOf(submission).readings ?? {};
     try {
       for (const [itemId, entry] of pending) {
@@ -517,10 +641,10 @@ export function register(app, prisma) {
           created = await prisma.checklistSubmission.create({
             data: {
               tenantId,
-              submissionNumber: await nextSubmissionNumber(prisma, tenantId),
+              submissionNumber: await nextSubmissionNumber(prisma, tenantId, payload.kind.numberPrefix),
               templateId: payload.template.id,
               templateVersionId: payload.version.id,
-              subjectKind: "apparatus",
+              subjectKind: payload.kind.subjectKind,
               subjectRef: payload.subjectRef,
               completedOn: payload.completedOn,
               completedByName: payload.completedByName,
@@ -549,13 +673,13 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       const existing = await prisma.checklistSubmission.findFirst({
-        where: { id: request.params.id, tenantId, subjectKind: "apparatus", deletedAt: null },
+        where: { id: request.params.id, tenantId, subjectKind: { in: CHECK_SUBJECT_KINDS }, deletedAt: null },
       });
       if (!existing) {
         response.status(404).json({ ok: false, message: "That inspection was not found." });
         return;
       }
-      if (existing.status !== "Draft") throw new PublicError("Only a saved draft can be updated. Submitted inspections stay as they are.");
+      if (existing.status !== "Draft") throw new PublicError("Only a saved draft can be updated. Submitted checks stay as they are.");
       const body = request.body ?? {};
       const draft = body.draft !== false;
       const actor = actorOf(request);
@@ -589,7 +713,7 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       const result = await prisma.checklistSubmission.updateMany({
-        where: { id: request.params.id, tenantId, deletedAt: null },
+        where: { id: request.params.id, tenantId, subjectKind: { in: CHECK_SUBJECT_KINDS }, deletedAt: null },
         data: { deletedAt: new Date(), updatedBy: actorOf(request) },
       });
       if (result.count === 0) {

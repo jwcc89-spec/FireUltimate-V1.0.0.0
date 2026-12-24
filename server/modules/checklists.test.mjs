@@ -156,6 +156,20 @@ test("a completed check flags failed, short, out-of-range and expired items and 
 
     const kit = (await call("POST", "/api/checklists/kits", { body: { name: "Medic 1 Jump Bag", kitType: "EMS", locationRef: "M1" } })).json.data;
     const otherKit = (await call("POST", "/api/checklists/kits", { tenant: "tenantB", body: { name: "Theirs" } })).json.data;
+    assert.deepEqual(kit.contents, []);
+    const stocked = await call("PATCH", `/api/checklists/kits/${kit.id}`, {
+      body: {
+        name: "Medic 1 Jump Bag",
+        kitType: "EMS",
+        locationRef: "M1",
+        contents: [{ id: "i-epi", label: "Epinephrine", par: 2, expires: true }],
+      },
+    });
+    assert.deepEqual(stocked.json.data.contents, [{ id: "i-epi", label: "Epinephrine", par: 2, expires: true }]);
+    const badContents = await call("PATCH", `/api/checklists/kits/${kit.id}`, {
+      body: { name: "Medic 1 Jump Bag", contents: [{ id: "i-epi", label: "Epinephrine", par: -1 }] },
+    });
+    assert.equal(badContents.status, 400);
     const crossTenant = await call("POST", "/api/checklists/assignments", {
       body: { templateId: template.id, targetKind: "kit", targetRef: otherKit.id, startsOn: "2026-11-26" },
     });

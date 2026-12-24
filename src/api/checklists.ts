@@ -60,12 +60,21 @@ export interface ChecklistTemplate {
 
 export type ChecklistTemplateInput = Pick<ChecklistTemplate, "name" | "enabled" | "sections">;
 
+/** One thing a kit should hold. par is the count it should have; expires asks the check for an expiration date. */
+export interface KitContent {
+  id: string;
+  label: string;
+  par: number;
+  expires: boolean;
+}
+
 export interface Kit {
   id: string;
   name: string;
   kitType: string;
   locationRef: string;
   notes: string;
+  contents: KitContent[];
 }
 
 export type KitInput = Omit<Kit, "id">;

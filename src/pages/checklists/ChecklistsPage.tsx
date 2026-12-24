@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Boxes, CalendarClock, ClipboardList, LayoutTemplate, Play, Plus } from "lucide-react";
+import { Boxes, CalendarClock, ClipboardList, LayoutTemplate, Play, Plus, Trash2 } from "lucide-react";
 import {
   FREQUENCIES,
   TARGET_KINDS,
@@ -20,6 +20,7 @@ import {
   type ChecklistTargetKind,
   type ChecklistTemplate,
   type Kit,
+  type KitContent,
 } from "../../api/checklists";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { useTabParam } from "../../useTabParam";
@@ -31,7 +32,7 @@ import { errorText, formatDateKey, toOptions, todayKey } from "../maintenance/ma
 import { useDialogSave } from "../maintenance/useDialogSave";
 import { ChecklistReport, ChecklistRun, type RunTarget } from "./ChecklistRun";
 import { ChecklistTemplateBuilder } from "./ChecklistTemplateBuilder";
-import { frequencyLabel, isOpen, statusTone, targetText } from "./checklistUtils";
+import { frequencyLabel, isOpen, newId, statusTone, targetText } from "./checklistUtils";
 import { AccessGate } from "../../access/AccessGate";
 import { APPARATUS_LINK_HINT, linkedApparatusId, locationOptions as buildLocationOptions } from "../assets/assetLinks";
 
@@ -60,7 +61,62 @@ const EMPTY_ASSIGNMENT: ChecklistAssignmentInput & { id: string | null } = {
   active: true,
 };
 
-const EMPTY_KIT: Omit<Kit, "id"> & { id: string | null } = { id: null, name: "", kitType: "", locationRef: "", notes: "" };
+const EMPTY_KIT: Omit<Kit, "id"> & { id: string | null } = { id: null, name: "", kitType: "", locationRef: "", notes: "", contents: [] };
+
+/**
+ * What a kit should hold. A daily rig check or inspection whose template adds kit contents asks for the count
+ * of each item (short of this number files a work order) and, when ticked, the earliest expiration.
+ */
+function KitContentsEditor({ contents, onChange }: { contents: KitContent[]; onChange: (contents: KitContent[]) => void }) {
+  const update = (index: number, change: Partial<KitContent>) =>
+    onChange(contents.map((entry, at) => (at === index ? { ...entry, ...change } : entry)));
+  return (
+    <div className="kit-contents-editor">
+      <span>Contents</span>
+      <small className="field-hint">Checked on rig checks and inspections whose template adds kit contents.</small>
+      {contents.map((entry, index) => (
+        <div key={entry.id} className="kit-contents-row">
+          <input
+            type="text"
+            aria-label="Kit item"
+            placeholder="Item, for example Epinephrine 1 mg"
+            value={entry.label}
+            onChange={(event) => update(index, { label: event.target.value })}
+          />
+          <label>
+            Count
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={Number.isFinite(entry.par) ? entry.par : ""}
+              onChange={(event) => update(index, { par: Math.max(0, Math.round(Number(event.target.value) || 0)) })}
+            />
+          </label>
+          <label className="checklist-builder-check">
+            <input type="checkbox" checked={entry.expires} onChange={(event) => update(index, { expires: event.target.checked })} />
+            Expires
+          </label>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Remove kit item"
+            onClick={() => onChange(contents.filter((_, at) => at !== index))}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="secondary-button compact-button maintenance-icon-button"
+        onClick={() => onChange([...contents, { id: newId("i"), label: "", par: 1, expires: false }])}
+      >
+        <Plus size={14} aria-hidden="true" /> Add Item
+      </button>
+    </div>
+  );
+}
 
 export function ChecklistsPage({ username, kitsOnly = false }: { username: string; kitsOnly?: boolean }) {
   const grants = useMyPermissions();
@@ -246,6 +302,7 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
       value: (row) => kitApparatusLabel(row.locationRef),
       render: (row) => kitApparatusLabel(row.locationRef) || "—",
     },
+    { id: "contents", label: "Contents", width: 110, value: (row) => row.contents.length, render: (row) => row.contents.length || "—" },
   ];
 
   const filterChips = (
@@ -690,6 +747,7 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
             Notes
             <textarea rows={3} value={kitDraft.notes} onChange={(event) => setKitDraft({ ...kitDraft, notes: event.target.value })} />
           </label>
+          <KitContentsEditor contents={kitDraft.contents} onChange={(contents) => setKitDraft({ ...kitDraft, contents })} />
         </EditDialog>
       ) : null}
     </section>

@@ -58,6 +58,8 @@ interface MaintenanceRecordFormProps {
   assetKind: MaintenanceAssetKind;
   username: string;
   canManage: boolean;
+  /** Manage maintenance: may add vendors and parts from the record. Defaults to canManage. */
+  canManageSetup?: boolean;
   types: MaintenanceType[];
   vendors: Vendor[];
   /** Signed-in member's full name; fills Performed By when the work is done by personnel. */
@@ -247,6 +249,7 @@ export function MaintenanceRecordForm({
   assetKind,
   username,
   canManage,
+  canManageSetup,
   types,
   vendors,
   assetOptions,
@@ -362,6 +365,7 @@ export function MaintenanceRecordForm({
 
   const isNew = !currentId;
   const canEdit = canManage || isNew || (createdBy === username && isOpenStatus(savedStatus));
+  const canAddSetup = canManageSetup ?? canManage;
 
   const typeOptions = useMemo(
     () =>
@@ -924,7 +928,7 @@ export function MaintenanceRecordForm({
                         allowClear
                         disabled={!canEdit}
                         createOption={
-                          canManage
+                          canAddSetup
                             ? { label: "Add Vendor", onCreate: (name) => setVendorPrompt({ costIndex: -1, name }) }
                             : undefined
                         }
@@ -1104,7 +1108,7 @@ export function MaintenanceRecordForm({
                   allowClear
                   disabled={!canEdit}
                   createOption={
-                    canManage
+                    canAddSetup
                       ? { label: "Add Vendor", onCreate: (name) => setVendorPrompt({ costIndex: index, name }) }
                       : undefined
                   }
@@ -1179,7 +1183,7 @@ export function MaintenanceRecordForm({
                     placeholder="Search part number or description..."
                     searchPlaceholder="Search parts..."
                     disabled={!canEdit}
-                    createOption={canManage ? { label: "Add Part", onCreate: (text) => setPartPrompt({ lineIndex: index, text }) } : undefined}
+                    createOption={canAddSetup ? { label: "Add Part", onCreate: (text) => setPartPrompt({ lineIndex: index, text }) } : undefined}
                     onChange={(value) => {
                       const picked = parts.find((entry) => entry.id === value);
                       setPartLine(index, {

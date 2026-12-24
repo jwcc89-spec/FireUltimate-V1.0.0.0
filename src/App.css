@@ -18263,3 +18263,66 @@ body.neris-ehr-open .page-content {
 .qm-save-bar .field-error {
   margin: 0;
 }
+
+.inspection-choice-settings {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: center;
+  font-size: 0.88rem;
+}
+
+.inspection-choice-settings input[type="text"] {
+  min-width: 260px;
+}
+
+.inspection-choice-fails {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  align-items: center;
+}
+
+.inspection-kit-control {
+  flex-wrap: wrap;
+}
+
+.inspection-kit-control label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inspection-kit-control input[type="number"] {
+  width: 72px;
+}
+
+.kit-contents-editor {
+  display: grid;
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+}
+
+.kit-contents-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto auto auto;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+.kit-contents-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.kit-contents-row input[type="number"] {
+  width: 72px;
+}
+
+@media (max-width: 760px) {
+  .kit-contents-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

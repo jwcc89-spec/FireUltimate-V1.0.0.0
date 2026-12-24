@@ -412,8 +412,9 @@ export const MAIN_MENUS: MainMenu[] = [
         label: "Daily Rig Checks",
         path: "/e-checks/daily-rig-checks",
         accessKey: "page.dailyRigChecks.view",
+        editKey: "maintenance.submit",
         summary: "Daily apparatus rig checks, separate from apparatus inspections.",
-        isBuilt: false,
+        isBuilt: true,
       },
       {
         label: "Apparatus Inspections",
