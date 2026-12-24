@@ -103,6 +103,7 @@ import { registerPinRoutes } from "./auth/pin.mjs";
 import { scheduleCrew } from "./modules/emsScheduleCrew.mjs";
 import { renamePersonnelEverywhere } from "./personnelRename.mjs";
 import { startOutboxWorker } from "./notifications/outboxWorker.mjs";
+import { startJobRunner } from "./jobs/runner.mjs";
 import { notifyIncidentCreated, tradeAlertMiddleware } from "./notifications/moduleAlerts.mjs";
 
 let databaseUrl = trimValue(process.env.DATABASE_URL);
@@ -10150,6 +10151,7 @@ app.use((error, request, response, next) => {
 
 if (invokedDirectly) {
   startOutboxWorker(prisma);
+  startJobRunner(prisma);
   app.listen(config.proxyPort, () => {
     console.log(`NERIS proxy listening on http://localhost:${config.proxyPort}`);
     console.log(`NERIS base URL: ${config.baseUrl}`);

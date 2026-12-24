@@ -2,13 +2,13 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-24 (America/Chicago) — 2.1 Done (all click-checks passed, including access fix, red superadmin-only menu items, User Entry autofill). Next batch: operator choosing 8.1 / 6.1 / 4.2 / 5.2. Detail: `sessions/2026-12-24-access-fix-red-menu.md`.
+Updated: 2026-12-24 (America/Chicago) — 2.1 Done. 8.1 Job runner built (`server/jobs/runner.mjs`, migration `20261224150000_add_job_run`), waiting on operator to apply the migration on staging Neon; then agent checks JobRun rows after 2 hours. Build order after 8.1: 4.2, then 5.2 (packet answers needed). Detail: `sessions/2026-12-24-job-runner-8-1.md`.
 
 ---
 
 ## Current branch
 - `feature/demo-modules` only. Session start: fetch, pull this branch, then merge `origin/staging/staging-checks`. After changes: commit + push → pull/merge/push `staging/staging-checks` → switch back. If Git reports a conflict, stop and name the files; do not edit those files or pick a side. **No PR unless asked. Never force-push. Never create/switch branches unless operator says so.** Production: merge staging → `main` only with written OK.
-- Stage 12 migration `20261216180000_add_maintenance_assigned_user_id` is applied on staging Neon. **Production Neon not applied** — needs written OK before any main merge.
+- Stage 12 migration `20261216180000_add_maintenance_assigned_user_id` is applied on staging Neon. **Production Neon not applied** — needs written OK before any main merge. Same for `20261224150000_add_job_run` (code runs the PM scan without a lock until the table exists).
 
 ## Staging / production tip
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: `MESSAGING_MODE=log`.

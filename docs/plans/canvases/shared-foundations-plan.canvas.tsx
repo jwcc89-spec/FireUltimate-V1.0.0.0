@@ -128,7 +128,7 @@ const stages: StageDef[] = [
         done: "Operator approves the table and the master record for each field.",
         files: "Read only: src/pages/personnel/, src/App.tsx DepartmentDetailsPage, server/modules/personnel.mjs, src/scheduleUtils.ts, server/trades/eligibility.mjs, prisma/schema.prisma PersonnelDetails.",
         gate: "None. Planning only." },
-      { n: "5.2", title: "Seat qualifications for every department", status: "Next",
+      { n: "5.2", title: "Seat qualifications for every department", status: "Updated",
         problem: "Qualifications are an ordered list on scheduler personnel. Eligibility works as a hierarchy (server/trades/eligibility.mjs): a higher rank can fill a lower seat. The seat rules that exist today are hard-coded.",
         why: "The hierarchy does not fit every department. The operator decided December 21, 2026 that every department, including Kankakee, moves to seat qualifications. OT callouts and the smart move (Personnel and scheduling plan Stage 4) need the same lists.",
         fix: "1) A department admin adds and edits the department qualification list. 2) Qualifications are added to each person, with optional issued and expiry dates. 3) Each apparatus seat lists the qualifications required to fill it. 4) The schedule, trades, overrides, and OT callouts only offer people who hold the seat's required qualifications. 5) Migrate today's hard-coded lists and assignments so current Kankakee seats keep the same people eligible on release day, then the lists are editable. 6) Follow the approved 5.1 master records: link people by userId and store the userId next to each name on scheduler personnel, Kelly slots, and saved schedule days. 7) Fix the two rename gaps found in 5.1 in the same batch (operator, December 23, 2026): names inside split shifts and ||OT|| pairs, and qualification renames that leave old names on people, seats, and override rules. Before any code, the agent writes the proposed tables and the migration steps for operator schema approval.",
@@ -173,10 +173,10 @@ const stages: StageDef[] = [
     id: "8", name: "Stage 8 — Background jobs and outbound delivery",
     summary: "One place to run scheduled work and send email, text, voice calls, and SFTP files. Needed by scheduled reports, OT callouts, open-seat sign-up reminders, due alerts, and storage retention. Reminders and OT callouts stay two separate tools.",
     steps: [
-      { n: "8.1", title: "Job runner", status: "Updated",
+      { n: "8.1", title: "Job runner", status: "Next",
         problem: "Each plan assumes its own 'daily job' (storage retention 1.1, payroll 3.2 open-seat reminders, Logistics due alerts). FirstDue scheduled reports (Analytics 5.1) and OT callouts (Personnel and scheduling 4.1) need timed and triggered jobs too.",
         why: "One runner with a log is easier to watch and safer than many hidden timers.",
-        fix: "A job table or Render cron that calls a protected server route. Each job is tenant-scoped, logged with start, end, result, and error, and safe to rerun. Times in the department time zone, 24-hour.",
+        fix: "A job table or Render cron that calls a protected server route. Each job is tenant-scoped, logged with start, end, result, and error, and safe to rerun. Times in the department time zone, 24-hour. Built December 24, 2026 (waiting on the staging migration and the 2-hour JobRun check): server/jobs/runner.mjs ticks every minute inside the web service; each run claims a unique JobRun slot (jobKey, tenantId, scheduledFor) so it runs once even with two server copies. Jobs: pmDueScan (hourly, moved out of the text-outbox worker unchanged), heartbeat (hourly, one row per department with a staging web address), jobRunCleanup (daily, keeps 90 days). Whole-platform jobs store tenantId as an empty value, because Postgres treats empty (null) values as different and the unique slot would not hold. Until the JobRun table exists, the PM scan keeps running hourly without a lock (today's behavior) and the other jobs wait. Later: daily-at-HH:MM schedules in the department time zone arrive with the first job that needs them; SuperAdmin > Jobs list.",
         who: "Operator approves schema and any Render cron service; agent builds.",
         done: "A test job runs on schedule on staging and its log shows one row per run per tenant.",
         files: "New server/jobs/, render.yaml or Render dashboard, prisma/schema.prisma (after approval).",
@@ -272,6 +272,7 @@ const decided = [
   ["2026-12-23", "Auth approval (2.1)", "Written OK from the operator for the 2.1 auth change: Admin gets Edit Access, person overrides, and Who has access now (only permissions they hold); superadmin accounts and the Super Admin role are hidden from Admin and below; /api/platform/* routes are superadmin only."],
   ["2026-12-23", "HQ department", "The SuperAdmin department list works only from a dedicated Fire Ultimate HQ department (for example hq.fireultimate.app). Platform routes require a superadmin signed in on that department; its slug is set in Render env (PLATFORM_HQ_TENANT_SLUG)."],
   ["2026-12-23", "Job runner (8.1)", "Approved: JobRun table; jobs run inside the existing web service, no paid Render cron."],
+  ["2026-12-24", "Build order", "Operator: 8.1 job runner first, then 4.2 department menu switches, then 5.2 seat qualifications. 4.2 and 5.2 packet questions still need answers."],
   ["2026-12-23", "Rename gaps", "Fix the split-shift and qualification rename gaps with Stage 5.2, not as a separate batch now."],
 ];
 
@@ -753,7 +754,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1 Done (all click-checks passed December 24, 2026) · Next batch: operator picks between 8.1, 6.1, 4.2, and 5.2</Text>
+        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1 Done · 8.1 Job runner built, waiting on the staging migration · Then 4.2, then 5.2</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
       <Callout tone="info" title="Next: operator yes/no on the approval packets">
