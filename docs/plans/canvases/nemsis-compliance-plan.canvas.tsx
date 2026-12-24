@@ -111,13 +111,13 @@ const stages: StageDef[] = [
       {
         n: "1.2",
         title: "Validate button on the chart and in EMS Settings",
-        status: "Updated",
+        status: "Done",
         problem: "Crews and reviewers need to see problems before a report is locked or sent.",
         why: "Plain-language errors with links are faster than reading XML.",
         fix:
           "POST /api/ems/reports/:id/validate (ems.write, same tenant only). Review tab lists errors and warnings with jump links, like the existing missing-field list.",
         who: "Agent",
-        done: "On staging, a made-up chart shows its NEMSIS errors on the Review tab.",
+        done: "On staging, a made-up chart shows its NEMSIS errors on the Review tab. Operator confirmed working 2026-12-24.",
       },
     ],
   },
@@ -290,11 +290,11 @@ const stages: StageDef[] = [
       {
         n: "6b.2",
         title: "Production department ciems.fireultimate.app",
-        status: "New",
+        status: "Next",
         problem: "Go-live needs a production host, but production must not hold real patient data before HIPAA sign-off.",
         why: "Stage 10 go-live.",
         fix:
-          "Create the production department and host only when Stage 8 (IDPH approval) and Stage 9 (HIPAA) are close to done; copy agency settings, not test charts.",
+          "Create the production department and host only when Stage 8 (IDPH approval) and Stage 9 (HIPAA) are close to done; copy agency settings, not test charts. Operator wants it set up next so the IDPH login check can run (2026-12-24). Follow docs/ems/production-rollout-checklist.md; real charts still wait for HIPAA sign-off and the contract.",
         who: "Operator + agent",
         done: "ciems.fireultimate.app ready with agency 6773 settings and live IDPH credentials configured server-side.",
       },
@@ -343,7 +343,7 @@ const stages: StageDef[] = [
           "Endpoint, method, and credential format come from IDPH. Kelly issues credentials when go-live is about two weeks away (2026-12-10).",
         why: "Decided: automatic submission.",
         fix:
-          "Client for the NEMSIS V3 web service (SubmitData, then status checks) once IDPH confirms. Credentials only in server environment variables or an encrypted store you approve, never in payloadJson or the browser.",
+          "Client for the NEMSIS V3 web service (SubmitData, then status checks) once IDPH confirms. Credentials only in server environment variables or an encrypted store you approve, never in payloadJson or the browser. Built 2026-12-24 (server/modules/emsSubmit.mjs): SubmitData, RetrieveStatus and QueryLimit per the public NEMSIS WSDL; login per department from IDPH_NEMSIS_ACCOUNTS, mode from IDPH_NEMSIS_MODE (off, check, live). History keeps codes and counts only, never chart values.",
         who: "Agent; operator gets credentials (received 2026-12-24: user IL-6773-a, system 0746, biospatial web service https://data.biospatial.io/NemsisWsService/?wsdl; password kept out of the repo). No test endpoint, so nothing made-up may be sent; build waits on operator OK for the first call.",
         done: "Test submissions to the IDPH test service succeed for Crescent-Iroquois EMS (agency 6773).",
       },
@@ -353,7 +353,8 @@ const stages: StageDef[] = [
         problem: "Reports must not be missed.",
         why: "Rule 77 Ill. Adm. Code 515.350.",
         fix:
-          "Send when a report is locked; a monthly job sends anything unsent or failed; EMS Settings shows the submission history (like NerisExportHistory).",
+          "Send when a report is locked; a monthly job sends anything unsent or failed; EMS Settings shows the submission history (like NerisExportHistory). Built 2026-12-24: lock queues the chart, a background job sends, retries with backoff, checks processing files and runs an hourly catch-up; EMS Settings > State Submission has the switch (with a first lock date), login check, DEM send and history. Off unless IDPH_NEMSIS_MODE=live and the department switch is on.",
+        status: "Updated",
         who: "Agent",
         done: "First submissions accepted by IDPH with the credentials Kelly issues (no separate IDPH test step).",
       },
@@ -926,6 +927,7 @@ const timeline = [
 ];
 
 const decided = [
+  ["IDPH login (2026-12-24)", "Password lives only in the production Render environment (IDPH_NEMSIS_ACCOUNTS), added at production setup; staging never holds it. Operator approved one QueryLimit login check (sends no chart) when the operator says so. Modes: off, check, live; live only at go-live. Only charts locked on or after the department's first lock date are sent (Illinois has no test service)."],
   ["SSN handling (9.3, 2026-12-24)", "Option B: the Social Security number stays as is in the chart JSON (Neon encrypts the database on disk; the print view masks it). No field encryption for now."],
   ["Stage 16 batch (2026-12-24)", "Review edit rules per type, saved with QM settings; defaults Documentation = all fields, Billing = ePayment only, Clinical = none. Any review on the chart counts (reviews are never closed). Edits log old → new and the review type. Scores: keep the Rating list and add a separate 1 to 5 star score (Documentation and Clinical only; schema change approved). Members see reviewer names and only their own scores."],
   ["Stage 15 batch (2026-12-23)", "Draft Region VII doses approved as-is (adult defaults on all charts). ALS assessment alone = ALS1. Emergency from Response Mode to Scene. Restock is a crew reminder on Review with Send to crew (text), never billing; restock items edited in Pick Lists. Workflows can require fields, procedures and medications, and missing items block Lock."],
@@ -950,7 +952,7 @@ const decided = [
 ];
 
 const stillOpen = [
-  ["IDPH credentials (2026-12-24)", "Kelly sent the Crescent-Iroquois submission login and the biospatial web service address (logged in docs/ems/correspondence.md without the password). Open: where the password lives (production server only, or staging too), whether the first live call may be a QueryLimit credential check (sends no chart), and when to send real charts (after go-live and HIPAA sign-off)."],
+  ["IDPH rollout blockers (2026-12-24)", "See docs/ems/production-rollout-checklist.md. Open: what goes to main (staging carries other worktrees' work); which migrations production already has (operator runs prisma migrate status, read-only); the IDPH organization value (ask Kelly); whether IDPH wants to watch a first file; HIPAA (9.1 BAAs, 9.3 checklist) and the contract before real charts."],
   ["IDPH details", "Draft reply to Kelly in docs/ems/correspondence.md (operator sends): go-live likely January, not signed yet; confirm TAC not required; 3.5.1 .sch file; Illinois StateDataSet XML; web service + test endpoint; System Number 0746 and eResponse.13 format."],
   ["NEMSIS login", "Account details sent to NEMSIS 2026-12-10. Operator posted a follow-up on NEMSD-7883 on 2026-12-22 after email replies were disabled. Waiting for VSA + Okta accounts. VSA credentials go in server environment only."],
   ["Crescent-Iroquois commitment", "Not signed yet (2026-12-10). Go-live date drives when to contact Kelly."],
@@ -1020,7 +1022,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). 16.1 and 16.2 passed staging click-check 2026-12-24 (migration 20261224190000 applied on staging). 9.3 agent review, Patient Lookup and Destination address fix passed staging click-check 2026-12-24. SSN decided (keep as is). Next: operator picks from the remaining work; 9.3 operator checklist open; vendor-blocked steps wait on NEMSIS, IDPH, EMS|MC and Stryker. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). 16.1 and 16.2 passed staging click-check 2026-12-24 (migration 20261224190000 applied on staging). 9.3 agent review, Patient Lookup and Destination address fix passed staging click-check 2026-12-24. 8.2 and 8.3 built 2026-12-24 (off until production live mode). Next: production rollout checklist and 6b.2 production ciems, then the IDPH login check; 9.3 operator checklist open; vendor-blocked steps wait on NEMSIS, IDPH, EMS|MC and Stryker. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>

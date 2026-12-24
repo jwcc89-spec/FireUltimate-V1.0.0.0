@@ -110,6 +110,7 @@ import { registerPinRoutes } from "./auth/pin.mjs";
 import { scheduleCrew } from "./modules/emsScheduleCrew.mjs";
 import { renamePersonnelEverywhere } from "./personnelRename.mjs";
 import { startOutboxWorker } from "./notifications/outboxWorker.mjs";
+import { startEmsSubmitWorker } from "./modules/ems.mjs";
 import { startJobRunner } from "./jobs/runner.mjs";
 import { notifyIncidentCreated, tradeAlertMiddleware } from "./notifications/moduleAlerts.mjs";
 
@@ -10236,6 +10237,7 @@ app.use((error, request, response, next) => {
 
 if (invokedDirectly) {
   startOutboxWorker(prisma);
+  startEmsSubmitWorker(prisma);
   startJobRunner(prisma);
   app.listen(config.proxyPort, () => {
     console.log(`NERIS proxy listening on http://localhost:${config.proxyPort}`);
