@@ -4,6 +4,7 @@
  * Every query must filter on request.tenant.id, and each route needs a line in permissionForRequest.
  */
 import { register as registerChecklists } from "./checklists.mjs";
+import { register as registerControlled } from "./controlled.mjs";
 import { register as registerCustomFields } from "./customFields.mjs";
 import { register as registerDashboard } from "./dashboard.mjs";
 import { register as registerDisplays } from "./displays.mjs";
@@ -40,6 +41,7 @@ export function registerModuleRoutes(app, prisma) {
   registerMaps(app, prisma);
   registerDisplays(app, prisma);
   registerChecklists(app, prisma);
+  registerControlled(app, prisma);
   registerDashboard(app, prisma);
   registerPolicies(app, prisma);
   registerPreventionImport(app, prisma);

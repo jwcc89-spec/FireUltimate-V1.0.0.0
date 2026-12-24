@@ -179,6 +179,14 @@ export function permissionForRequest(method, path, body) {
     return "inventory.manage";
   }
 
+  // Controlled substances: counts and events need two PIN signers, each checked for controlled.sign in the route.
+  if (/^\/api\/controlled\/reports(\/.*)?$/.test(route)) return "controlled.manage";
+  if (verb !== "GET" && /^\/api\/controlled\/(drugs|lots|drug-boxes|settings)(\/[^/]+)?$/.test(route)) return "controlled.manage";
+  if (verb === "GET" && route === "/api/controlled/drug-boxes") return "controlled.manage";
+  if (verb === "POST" && /^\/api\/controlled\/(counts|counts\/preview|events)$/.test(route)) return "controlled.sign";
+  if (verb === "GET" && route === "/api/controlled/events") return "controlled.sign";
+  if (/^\/api\/controlled(\/.*)?$/.test(route)) return verb === "GET" ? "page.controlledSubstances.view" : "controlled.manage";
+
   // Each member saves or resets only their own dashboard layout; the department default is admin-only.
   if (verb !== "GET" && route === "/api/dashboard/layout/default") return "displays.manage";
 

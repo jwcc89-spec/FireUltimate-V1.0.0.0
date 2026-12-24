@@ -444,7 +444,7 @@ export const MAIN_MENUS: MainMenu[] = [
         accessKey: "page.controlledSubstances.view",
         editKey: "controlled.manage",
         summary: "Drug-box counts, events, and two-person sign-off.",
-        isBuilt: false,
+        isBuilt: true,
       },
     ],
   },

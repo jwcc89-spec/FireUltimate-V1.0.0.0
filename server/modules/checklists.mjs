@@ -490,6 +490,9 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       const data = readKit(request.body);
+      const existing = await prisma.kit.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
+      if (!existing) return notFound(response, "kit");
+      data.detailsJson = { ...detailsOf(existing), ...data.detailsJson };
       const result = await prisma.kit.updateMany({
         where: { id: request.params.id, tenantId, deletedAt: null },
         data: { ...data, updatedBy: actorOf(request) },
