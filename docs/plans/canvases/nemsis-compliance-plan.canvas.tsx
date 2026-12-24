@@ -337,13 +337,14 @@ const stages: StageDef[] = [
       },
       {
         n: "8.2",
+        status: "Updated",
         title: "IDPH web service client",
         problem:
           "Endpoint, method, and credential format come from IDPH. Kelly issues credentials when go-live is about two weeks away (2026-12-10).",
         why: "Decided: automatic submission.",
         fix:
           "Client for the NEMSIS V3 web service (SubmitData, then status checks) once IDPH confirms. Credentials only in server environment variables or an encrypted store you approve, never in payloadJson or the browser.",
-        who: "Agent; operator gets credentials",
+        who: "Agent; operator gets credentials (received 2026-12-24: user IL-6773-a, system 0746, biospatial web service https://data.biospatial.io/NemsisWsService/?wsdl; password kept out of the repo). No test endpoint, so nothing made-up may be sent; build waits on operator OK for the first call.",
         done: "Test submissions to the IDPH test service succeed for Crescent-Iroquois EMS (agency 6773).",
       },
       {
@@ -949,6 +950,7 @@ const decided = [
 ];
 
 const stillOpen = [
+  ["IDPH credentials (2026-12-24)", "Kelly sent the Crescent-Iroquois submission login and the biospatial web service address (logged in docs/ems/correspondence.md without the password). Open: where the password lives (production server only, or staging too), whether the first live call may be a QueryLimit credential check (sends no chart), and when to send real charts (after go-live and HIPAA sign-off)."],
   ["IDPH details", "Draft reply to Kelly in docs/ems/correspondence.md (operator sends): go-live likely January, not signed yet; confirm TAC not required; 3.5.1 .sch file; Illinois StateDataSet XML; web service + test endpoint; System Number 0746 and eResponse.13 format."],
   ["NEMSIS login", "Account details sent to NEMSIS 2026-12-10. Operator posted a follow-up on NEMSD-7883 on 2026-12-22 after email replies were disabled. Waiting for VSA + Okta accounts. VSA credentials go in server environment only."],
   ["Crescent-Iroquois commitment", "Not signed yet (2026-12-10). Go-live date drives when to contact Kelly."],
