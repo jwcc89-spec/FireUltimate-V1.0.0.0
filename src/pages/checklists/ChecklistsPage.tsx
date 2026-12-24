@@ -22,6 +22,7 @@ import {
   type Kit,
   type KitContent,
 } from "../../api/checklists";
+import { setDrugBox } from "../../api/controlled";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { useTabParam } from "../../useTabParam";
 import { fullNameForUsername, useModuleLookups } from "../../moduleLookups";
@@ -136,6 +137,7 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
   const grants = useMyPermissions();
   const canManage = grants?.["inventory.manage"] === true;
   const canComplete = grants?.["inventory.complete"] === true;
+  const canManageControlled = grants?.["controlled.manage"] === true;
   const lookups = useModuleLookups();
   const myName = fullNameForUsername(lookups, username);
   const [tab, setTab] = useState<Tab>(kitsOnly ? "kits" : "checklists");
@@ -361,9 +363,10 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
   const saveKit = async () => {
     if (!kitDraft) return;
     const { id, ...input } = kitDraft;
+    const wasDrugBox = kits.find((kit) => kit.id === id)?.drugBox === true;
     const ok = await dialog.run(async () => {
-      if (id) await updateKit(id, input);
-      else await createKit(input);
+      const saved = id ? await updateKit(id, input) : await createKit(input);
+      if (canManageControlled && input.drugBox !== wasDrugBox) await setDrugBox(saved.id, input.drugBox);
     }, "Could not save the kit.");
     if (ok) {
       setKitDraft(null);
@@ -769,6 +772,18 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
             Notes
             <textarea rows={3} value={kitDraft.notes} onChange={(event) => setKitDraft({ ...kitDraft, notes: event.target.value })} />
           </label>
+          {canManageControlled ? (
+            <label className="checklist-builder-check">
+              <input
+                type="checkbox"
+                checked={kitDraft.drugBox}
+                onChange={(event) => setKitDraft({ ...kitDraft, drugBox: event.target.checked, signers: event.target.checked ? 2 : kitDraft.signers })}
+              />
+              Drug box (holds controlled substances; counted and signed in Controlled Substances)
+            </label>
+          ) : kitDraft.drugBox ? (
+            <p className="field-hint">Drug box: holds controlled substances.</p>
+          ) : null}
           <div className="department-edit-grid">
             <label>
               Seal

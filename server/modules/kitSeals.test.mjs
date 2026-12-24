@@ -89,6 +89,11 @@ test("sealed kit: settings, Open and Reseal with one signer, seal row on rig che
     assert.equal(problems.length, 1);
     assert.equal((await compareSealAnswers(prisma, "tenantB", { wrong: { ...results.wrong } }, [{ ...item, id: "wrong" }]))[0], undefined, "another tenant's seal history is not used");
 
+    // Picking "Seal found broken or missing" needs no found seal; it is treated as missing and must be explained.
+    const broken = await reseal({ openReason: "Seal found broken or missing", foundTag: undefined, newTag: { color: "red", number: "250" } });
+    assert.equal(broken.json.code, "EXPLAIN");
+    assert.match(broken.json.problems[0], /missing or broken/);
+
     // A mismatched seal on the next reseal needs an explanation, then saves flagged.
     const mismatch = await reseal({ foundTag: { color: "blue", number: "999" }, newTag: { color: "red", number: "300" } });
     assert.equal(mismatch.status, 400);

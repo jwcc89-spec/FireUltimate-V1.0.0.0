@@ -107,7 +107,7 @@ const stages: StageDef[] = [
         fix: "Decided December 24, 2026. 1) Kit settings: Seal (tag seal, or none for a locked keypad cabinet), Holds controlled substances, and Signers when opened (admin sets one or two per kit). 2) Daily rig check: a sealed kit shows only a Seal row with the last seal applied (color, number, when, who); the crew types the number they see and the app compares it. A mismatch or missing seal is flagged and alerts. Unsealed kits keep today's contents count. 3) Open and Reseal: any time the seal is broken (administer a controlled or non-controlled medication, restock, expiring item, broken seal) the crew records what was used, checks every item's count and expiration against what the kit should hold, applies a new tag, and signs. Controlled drugs used or counted also go on the controlled ledger. The new tag is the expected seal for the next rig check and controlled count. 4) Expirations come from each reseal (lot-level for controlled drugs); the app lists what expires and warns ahead by the admin's days (for example 30 or 90), so the first-Friday monthly opening is no longer needed. 5) A separate narcotics box or keypad cabinet keeps today's Controlled Substances count. Build in three batches: a) kit settings and the seal row on rig checks; b) Open and Reseal; c) expiration list and warnings.",
         who: "Operator settles the open questions; agent builds in small batches after approval.",
         done: "Built December 24, 2026 as one batch (operator asked for a, b and c together); waiting for the staging click-check. No schema or migration. Kit dialog has Seal (None or Tag seal) and Signers When Opened (locked at 2 for a drug box). Assets > Kits has Seals and Expirations tabs. A sealed kit shows only a Seal row on the rig check; the app compares it on submit and alerts on a mismatch (no work order). Open and Reseal is on the Seals tab and on drug box cards. Reseals are saved in the controlled event history: CS- for drug boxes, KIT- for other kits (KIT- stays out of the controlled Event Log). Expirations come from the latest reseal or rig check plus controlled lots, with an hourly alert scan. Done when a sealed Amb1 Drug Box shows only its seal on the daily rig check, any opening forces a full signed reseal check with a new tag, controlled drugs in it stay on the ledger, expirations are visible without opening the box, and a department with a separate narcotics box or keypad cabinet still works as it does today.",
-        gate: "No schema: kit settings in Kit.detailsJson; reseals are ControlledEvent rows of type reseal. Next: operator click-check on cifpdil staging (steps in agent-handoffs/branches/features--worktree-3/sessions/2026-12-24-logistics-2-5-sealed-kits.md)." },
+        gate: "No schema: kit settings in Kit.detailsJson; reseals are ControlledEvent rows of type reseal. Follow-up December 24 evening: the reason Seal found broken or missing now marks the seal missing (no color or number asked), and the kit dialog has a Drug box checkbox for Manage controlled substances. Next: operator tries the flow against how departments really work, lists changes, then final click-check on cifpdil staging (steps in agent-handoffs/branches/features--worktree-3/sessions/2026-12-24-logistics-2-5-sealed-kits.md)." },
     ],
   },
   {
@@ -256,6 +256,7 @@ const decided = [
 ];
 
 const stillOpen = [
+  ["Sealed kit flow (2.5)", "Operator is trying the Open and Reseal and seal-row flow against how most departments work (December 24). Collect the changes, build them, then do the final click-check."],
   ["PPE intervals", "What are the default PPE inspection and cleaning intervals?"],
   ["Photos", "Photo uploads for journal and inspections wait for Shared foundations Stage 1 (file storage)."],
   ["Schema / auth", "Later new tables (Supplies, PPE) each need explicit approval before build. Stage 2.1 tables were approved December 23, 2026."],
@@ -471,7 +472,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 24, 2026 evening (Chicago) · 2.5 sealed kits built (no schema) · Next: 2.5 click-check on staging · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated December 24, 2026 evening (Chicago) · 2.5 sealed kits built (no schema) · Next: operator reviews the 2.5 flow, then changes and final click-check · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
       <Callout tone="success" title="Stage 2, 3.3 and 3.4 passed; 2.5 sealed kits built">

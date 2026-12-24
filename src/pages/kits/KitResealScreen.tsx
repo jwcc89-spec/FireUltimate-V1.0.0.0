@@ -10,6 +10,7 @@ type ContentDraft = Record<string, { used: string; counted: string; expiresOn: s
 type MoveDraft = ResealMove & { key: string };
 
 const newMove = (): MoveDraft => ({ key: Math.random().toString(36).slice(2), lotId: "", quantity: "1" });
+const SEAL_BROKEN_REASON = "Seal found broken or missing";
 const digits = (value: string) => value.replace(/[^0-9]/g, "");
 
 /** Lot and quantity lines for one kind of controlled-drug change (given, wasted or added). */
@@ -108,6 +109,7 @@ export function KitResealScreen({ kitId, onClose }: { kitId: string; onClose: (m
   const lotLabel = (lot: ResealLot) => `${drugName(lot.drugId)} · lot ${lot.lotNumber}${lot.expiresOn ? ` · exp ${formatDateKey(lot.expiresOn)}` : ""}`;
   const moves = (lines: MoveDraft[]) => lines.map(({ lotId, quantity }) => ({ lotId, quantity }));
   const twoSigners = form?.kit.signers === 2;
+  const sealGone = sealMissing || openReason === SEAL_BROKEN_REASON;
 
   const submit = async () => {
     if (!form) return;
@@ -116,7 +118,7 @@ export function KitResealScreen({ kitId, onClose }: { kitId: string; onClose: (m
     try {
       const result = await submitResealOrExplain(kitId, {
         openReason,
-        sealMissing,
+        sealMissing: sealGone,
         foundTag,
         contents,
         controlled: form.controlled ? { given: moves(given), wasted: moves(wasted), added: moves(added), wasteReason, counts } : undefined,
@@ -189,7 +191,8 @@ export function KitResealScreen({ kitId, onClose }: { kitId: string; onClose: (m
             <label className="kit-seal-missing">
               <input
                 type="checkbox"
-                checked={sealMissing}
+                checked={sealGone}
+                disabled={openReason === SEAL_BROKEN_REASON}
                 onChange={(event) => {
                   changed();
                   setSealMissing(event.target.checked);
@@ -197,7 +200,7 @@ export function KitResealScreen({ kitId, onClose }: { kitId: string; onClose: (m
               />
               The seal was missing or already broken
             </label>
-            {sealMissing ? null : (
+            {sealGone ? null : (
               <SealTagFields
                 label="Seal Found on the Kit"
                 value={foundTag}

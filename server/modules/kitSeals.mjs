@@ -31,11 +31,12 @@ import {
 } from "./controlled.mjs";
 import { actorOf, detailsOf, formatDateOnly, oneOf, parseDateOnly, sendError, tenantIdOf, text } from "./moduleHelpers.mjs";
 
+export const SEAL_BROKEN_REASON = "Seal found broken or missing";
 export const OPEN_REASONS = [
   "Used a medication or item",
   "Restock",
   "Expiring item",
-  "Seal found broken or missing",
+  SEAL_BROKEN_REASON,
   "Scheduled check",
   "Other",
 ];
@@ -254,7 +255,8 @@ async function buildReseal(prisma, request, tenantId, kit, body, now) {
   const expected = currentTag(events, kit.id);
   const problems = [];
 
-  const foundTag = body?.sealMissing === true ? { missing: true, color: "", number: "" } : { ...readTag(body?.foundTag, settings, "seal found on the kit"), missing: false };
+  const sealMissing = body?.sealMissing === true || openReason === SEAL_BROKEN_REASON;
+  const foundTag = sealMissing ? { missing: true, color: "", number: "" } : { ...readTag(body?.foundTag, settings, "seal found on the kit"), missing: false };
   if (foundTag.missing) problems.push("Seal was missing or broken when the kit was opened");
   else if (expected && !sameTag(foundTag, expected, settings.tagNumberMode)) {
     problems.push(`Seal found ${tagLabel(foundTag)} does not match the last seal applied, ${tagLabel(expected)}`);

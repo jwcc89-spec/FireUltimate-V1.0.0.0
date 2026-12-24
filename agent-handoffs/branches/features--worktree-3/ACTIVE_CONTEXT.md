@@ -11,7 +11,7 @@ Updated: 2026-12-24 evening (Chicago). Stage 2, 3.3 and 3.4 passed click-check. 
 - Do not open a pull request from this branch into `main`. Staging stays the test branch.
 
 ## Active plan / Next
-- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** operator click-check of 2.5 on staging (steps in `sessions/2026-12-24-logistics-2-5-sealed-kits.md`); fix anything reported. Expiration warning is one department number (per-kit override parked). Local sessions have no canvas publish tool and the Publish button needs a Teams/Enterprise plan; to republish, start a **cloud** agent (Task, environment cloud) told to WriteCanvas the repo copy to canvas id `cfae4239-7169-4719-999c-6851c6faab5c` and stop if it would create a new link. Do not hand-edit the store files.
+- Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c`. **Next:** operator is trying the 2.5 flow and will list changes; build them, then final click-check of 2.5 on staging (steps in `sessions/2026-12-24-logistics-2-5-sealed-kits.md`); fix anything reported. Expiration warning is one department number (per-kit override parked). Local sessions have no canvas publish tool and the Publish button needs a Teams/Enterprise plan; to republish, start a **cloud** agent (Task, environment cloud) told to WriteCanvas the repo copy to canvas id `cfae4239-7169-4719-999c-6851c6faab5c` and stop if it would create a new link. Do not hand-edit the store files.
 
 ## Hard rules
 - Operator click tests only on `https://cifpdil.staging.fireultimate.app`.
