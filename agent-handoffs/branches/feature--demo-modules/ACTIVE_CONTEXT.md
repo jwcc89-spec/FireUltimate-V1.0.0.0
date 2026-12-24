@@ -20,6 +20,7 @@ Updated: 2026-12-24 (America/Chicago) — 2.1 Done. 8.1 Job runner built (`serve
 
 ## Hard rules
 - Plan updates: repo copy + live file. Merge staging first; stop on conflict; do not pick a side.
+- Standing OK (operator, 2026-12-24): when the ONLY conflict is the `package.json` test file list, keep both lists (union) and rerun lint, build, tests. Any other conflict: stop and ask.
 - 24h time. Tenant isolation. No secrets in `payloadJson`. Demo tenant persistent.
 - No Prisma schema / migration / auth without explicit OK.
 - Stay on operator-named branch. Staging click tests on `*.staging.fireultimate.app`.
