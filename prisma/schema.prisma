@@ -68,6 +68,12 @@ model Tenant {
   checklistSubmissions        ChecklistSubmission[]
   checklistAssignments        ChecklistAssignment[]
   kits                        Kit[]
+  controlledDrugs             ControlledDrug[]
+  controlledLots              ControlledLot[]
+  controlledEvents            ControlledEvent[]
+  controlledEventLines        ControlledEventLine[]
+  controlledSignatures        ControlledSignature[]
+  controlledSettings          ControlledSettings?
   dashboardLayouts            DashboardLayout[]
   policyCategories            PolicyCategory[]
   policies                    Policy[]
@@ -429,6 +435,146 @@ model Kit {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+}
+
+/// Controlled-substance drug list (Logistics Stage 2). Fully editable by controlled.manage; a drug
+/// in use is turned off, never deleted, so the ledger keeps pointing at it.
+model ControlledDrug {
+  id            String   @id @default(cuid())
+  tenantId      String
+  name          String
+  /// For example "50 mcg/mL".
+  concentration String   @default("")
+  /// What is counted, for example vial, ampule or syringe.
+  unit          String   @default("vial")
+  /// DEA schedule: II, III, IV or V.
+  deaSchedule   String   @default("II")
+  active        Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  createdBy     String   @default("")
+  updatedBy     String   @default("")
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lots   ControlledLot[]
+
+  @@unique([tenantId, name, concentration])
+  @@index([tenantId])
+}
+
+/// One manufacturer lot of a controlled drug. How many are in each drug box comes from the event ledger.
+model ControlledLot {
+  id        String   @id @default(cuid())
+  tenantId  String
+  drugId    String
+  lotNumber String
+  expiresOn DateTime @db.Date
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String   @default("")
+  updatedBy String   @default("")
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  drug   ControlledDrug @relation(fields: [drugId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, drugId, lotNumber])
+  @@index([tenantId])
+}
+
+/// One controlled-substance action: count, receive, restock, transfer, administer, waste, dispose or
+/// correction. Append-only: there are no edit or delete routes; a mistake gets a correction that
+/// reverses it. Every event carries two PIN signatures. No patient details are stored here.
+model ControlledEvent {
+  id              String   @id @default(cuid())
+  tenantId        String
+  /// CS-26-0001, per department per year.
+  eventNumber     String
+  eventType       String
+  /// Drug box (Kit.id). For a transfer, the box the drugs leave.
+  kitId           String
+  /// Transfer only: the box the drugs go to.
+  toKitId         String   @default("")
+  occurredAt      DateTime
+  /// Count only: the seal tag found on the box.
+  tagNumber       String   @default("")
+  /// red, green, blue, purple, yellow or orange.
+  tagColor        String   @default("")
+  /// A count that did not match, or a tag that changed with no logged event.
+  flagged         Boolean  @default(false)
+  /// Correction only: the event it reverses.
+  reversesEventId String?
+  /// Notes, the reason for waste or a correction, the incident number, and both signers' explanations.
+  detailsJson     Json     @default("{}")
+  createdAt       DateTime @default(now())
+  createdBy       String   @default("")
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lines      ControlledEventLine[]
+  signatures ControlledSignature[]
+
+  @@unique([tenantId, eventNumber])
+  @@index([tenantId, kitId])
+  @@index([tenantId, occurredAt])
+}
+
+/// One drug or lot on an event. quantity is the change to that box's on-hand (out is negative); a
+/// transfer writes one line per box. Count lines change nothing and keep expected and counted.
+model ControlledEventLine {
+  id        String   @id @default(cuid())
+  tenantId  String
+  eventId   String
+  kitId     String
+  drugId    String
+  lotId     String?
+  quantity  Int      @default(0)
+  expected  Int?
+  counted   Int?
+  createdAt DateTime @default(now())
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  event  ControlledEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, kitId])
+  @@index([eventId])
+}
+
+/// A PIN signature on an event. The PIN itself is never stored; the EMS level is copied at signing.
+model ControlledSignature {
+  id         String   @id @default(cuid())
+  tenantId   String
+  eventId    String
+  userId     String
+  signerName String   @default("")
+  /// "pin" today.
+  method     String   @default("pin")
+  /// NEMSIS eCrew.02 code from the signer's personnel record.
+  emsLevel   String   @default("")
+  signedAt   DateTime @default(now())
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  event  ControlledEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, userId])
+  @@index([tenantId])
+}
+
+/// Department controlled-substance settings, set by controlled.manage. No secrets.
+model ControlledSettings {
+  id                    String   @id @default(cuid())
+  tenantId              String   @unique
+  /// How often each drug box must be counted: 12h, 24h, weekly or monthly.
+  countFrequency        String   @default("24h")
+  /// required or off.
+  tagNumberMode         String   @default("required")
+  /// eCrew.02 codes allowed to sign. Empty means any member with controlled.sign.
+  signerLevelsJson      Json     @default("[]")
+  expirationWarningDays Int      @default(30)
+  updatedAt             DateTime @updatedAt
+  updatedBy             String   @default("")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
 
 /// One member's saved view of one list table: column order, widths, hidden columns and filters.

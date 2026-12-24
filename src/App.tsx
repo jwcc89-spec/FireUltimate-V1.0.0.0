@@ -161,6 +161,7 @@ import { EquipmentListPage } from "./pages/maintenance/EquipmentListPage";
 import { ApparatusOverviewPage } from "./pages/maintenance/ApparatusOverviewPage";
 import { InspectionsPage } from "./pages/maintenance/InspectionsPage";
 import { ChecklistsPage } from "./pages/checklists/ChecklistsPage";
+import { ControlledSubstancesPage } from "./pages/controlled/ControlledSubstancesPage";
 import { StationsListPage } from "./pages/assets/StationsListPage";
 import { ResetSigningPinControl } from "./pages/profile/ResetSigningPinControl";
 import { SigningPinPanel } from "./pages/profile/SigningPinPanel";
@@ -14555,6 +14556,8 @@ function RouteResolver({
     content = <InspectionsPage username={username} />;
   } else if (path === "/e-checks/daily-rig-checks") {
     content = <InspectionsPage username={username} kind="rigCheck" />;
+  } else if (path === "/e-checks/controlled-substances") {
+    content = <ControlledSubstancesPage />;
   } else if (path === "/e-checks/checklists") {
     content = <ChecklistsPage username={username} />;
   } else if (path === "/assets/kits") {

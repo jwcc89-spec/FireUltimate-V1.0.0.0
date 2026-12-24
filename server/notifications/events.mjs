@@ -59,6 +59,7 @@ const STAGE_9_LIVE = new Set([
   "message.new",
   "ems.qmInfoNeeded",
   "ems.restock",
+  "controlled.discrepancy",
 ]);
 const DIRECT_ONLY_ON = new Set(["trade.requested", "trade.decided", "policy.assigned", "message.new", "ems.qmInfoNeeded", "ems.restock"]);
 
@@ -73,6 +74,7 @@ const LATER = [
   ["policy.assigned", "Policies", "Policy or DTB assigned to me", "A policy or DTB is assigned to you.", "policies.acknowledge", false],
   ["ems.qmInfoNeeded", "ePCR", "ePCR chart needs my fix (QM)", "Quality review sent a chart you locked back with feedback. Only the report number is sent, never patient details.", "ems.write", false],
   ["ems.restock", "ePCR", "Restock list from a chart", "A crew member sends the restock list from a chart you are on. Only supply names and counts are sent, never patient details.", "ems.write", false],
+  ["controlled.discrepancy", "Controlled Substances", "Controlled-substance discrepancy", "A drug box count does not match what is on hand, or its seal tag changed with no logged event.", "controlled.manage", false],
   ["message.new", "Messaging", "New message", "A new message arrives in one of your conversations (group or person-to-person).", "page.viewMessages.view", false],
 ].map(([key, section, label, description, permission, urgent]) => ({
   key,

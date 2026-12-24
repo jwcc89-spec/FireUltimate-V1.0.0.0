@@ -71,30 +71,36 @@ const stages: StageDef[] = [
     id: "2", name: "Stage 2 — Controlled Substances (top priority)",
     summary: "Count checks, two-person PIN sign-off, append-only events, and DEA-style reports. Drugs live only in drug-box kits. Count screens live under E-Checks.",
     steps: [
-      { n: "2.1", title: "Drug list, lots, append-only events, signatures (schema approval)", status: "New",
+      { n: "2.1", title: "Drug list, lots, append-only events, signatures (schema approval)", status: "Next",
         problem: "There is no controlled-drug list, lot, event ledger, or signature record.",
         why: "Narcotics records must be tenant-scoped, never hard-deleted, and must survive a later recount. Expirations are tracked per lot.",
         fix: "Add a drug list (name, concentration, unit, DEA schedule); ControlledLot (drug, lot #, expiration, drug-box kit); ControlledEvent as append-only ledger rows (mistakes get a reversing entry, never an edit or delete); ControlledSignature (event, user, time, method). The PIN itself is never stored here. Needs schema approval.",
         who: "Operator approves schema; agent builds.",
-        done: "Tables exist, every read and write is tenant-scoped, and a test proves an event cannot be updated or deleted." },
+        done: "Built December 23, 2026 after the operator approved the tables. Six new tables: ControlledDrug, ControlledLot, ControlledEvent, ControlledEventLine, ControlledSignature, ControlledSettings (migration 20261223180000_add_controlled_substances; the operator runs it on staging before the click-check). Drug boxes are kits ticked as drug boxes in Setup (Kit.detailsJson.drugBox). The drug list starts with Fentanyl, Ketamine, Morphine and Versed (Midazolam) and is fully editable. No edit or delete routes exist for the ledger; a test proves it. Next: operator runs the migration, then click-checks Stage 2 with 3.3 and 3.4. Done when tables exist, every read and write is tenant-scoped, and a test proves an event cannot be updated or deleted.",
+        files: "prisma/schema.prisma, prisma/migrations/20261223180000_add_controlled_substances, server/modules/controlled.mjs (new), server/modules/registerModuleRoutes.mjs, server/auth/permissions.mjs, server/modules/checklists.mjs (kit edits keep the drug-box flag), server/modules/controlled.test.mjs (new).",
+        gate: "Schema approved December 23, 2026." },
       { n: "2.2", title: "Phone-friendly count check with tag, two-PIN sign-off, discrepancy flow",
         problem: "There is no count check that compares vial counts and the seal tag with the last check, and no two-person sign-off.",
         why: "A missing vial or a changed tag must be caught on the apparatus, on a phone, by two licensed signers.",
+        status: "Updated",
         fix: "Open E-Checks > Controlled Substances. Pick the drug-box kit. Enter vial counts per drug and the current tag number and color, with the last check's tag shown. Two signers enter PINs. The server checks each signer's EMS license level and controlled.sign permission. On a mismatch: both signers write an explanation, the record is flagged, and an alert goes out through existing Notifications. Crew screen must work on a phone. Settle count frequency, starting drug list, and tag colors before this step is built.",
         who: "Agent; operator click-checks on cifpdil staging, including a phone-width window.",
-        done: "A matching count saves with two signatures. A mismatch requires two explanations, flags the record, and sends the alert. The PIN is never stored on the signature." },
+        done: "Built December 23, 2026; waiting for the migration and click-check. Drug Boxes tab shows each box's status (Counted, Count overdue, Never counted by the admin's count frequency), seal tag, on hand and expiring lots. Count: enter each drug, the seal tag color (red, green, blue, purple, yellow, orange) and the tag number (required or not recorded, admin's choice); Check Count compares with the ledger and the last tag; then your PIN plus a second signer and their PIN. A mismatch or a tag changed with no logged event needs both explanations, saves flagged, and sends the new Controlled-substance discrepancy alert (admin picks who gets it in Notifications). Each signer needs Sign controlled-substance counts and, if the admin ticked EMS levels, one of those levels on their personnel record. Done when a matching count saves with two signatures, a mismatch requires two explanations, flags the record, and sends the alert, and the PIN is never stored on the signature.",
+        files: "src/pages/controlled/ControlledSubstancesPage.tsx (new), src/api/controlled.ts (new), src/App.tsx, src/appData.ts, src/App.css, server/notifications/events.mjs (controlled.discrepancy)." },
       { n: "2.3", title: "Receive, restock, transfer, administer, waste, dispose events",
         problem: "Counts alone do not explain how a vial left or entered a box.",
         why: "Chain of custody needs receive, restock, transfer between boxes, administer, waste, and expire/dispose, each with two signatures.",
+        status: "Updated",
         fix: "Each event type appends ledger rows and updates on-hand by lot. Two signatures required. Administer stays unlinked to EMS charts in version 1 (parked).",
         who: "Agent; operator click-check.",
-        done: "Each event type writes an append-only row, on-hand matches the ledger, and a correction is a reversing entry." },
+        done: "Built December 23, 2026; waiting for the migration and click-check. Log Event: receive (new lot number and expiration), restock (existing lot), transfer (writes both boxes and both new seal tags), administer (optional incident or report number, no patient details), waste and dispose (reason required). Date plus 24-hour time, up to 7 days back. Nothing can leave a box below zero. Event Log > Correct This Event reverses every line once; counts and corrections cannot be reversed. Done when each event type writes an append-only row, on-hand matches the ledger, and a correction is a reversing entry." },
       { n: "2.4", title: "Audit reports and print/export",
         problem: "There is no on-hand, expiration, or event report for a DEA-style audit.",
         why: "An auditor needs on-hand by box and lot, upcoming expirations, and an event log by date, box, and user.",
+        status: "Updated",
         fix: "Build those reports and a print/export. Times in 24-hour format.",
         who: "Agent; operator click-check.",
-        done: "Each report is tenant-scoped and prints or exports the filtered rows." },
+        done: "Built December 23, 2026; waiting for the migration and click-check. Reports tab (Manage controlled substances): on hand by box and lot with expiration status, an Expiring or Expired Only filter, CSV export and Print. Event Log tab: filter by dates, box and event type, CSV export with every line and both signers. Done when each report is tenant-scoped and prints or exports the filtered rows." },
     ],
   },
   {
@@ -116,19 +122,20 @@ const stages: StageDef[] = [
         done: "Built and click-checked December 23, 2026 (no schema). The editor sets the name, in use, sections (with Start as N/A), items, and each header reading as Required, Optional, or Hidden (Aerial Hours added). The server enforces the template's own required readings and blanks hidden ones. Item types stay OK | X | O | N/A for now; level, pick-from-list, and Kit items move to 3.3 and 3.4. Done when an Ambulance template can save without pump hours and Default Engine Inspection still requires officer, station, mileage, engine hours, and pump hours.",
         files: "src/pages/maintenance/ApparatusTemplateEditor.tsx (new), InspectionsPage.tsx (readings follow the template; report shows Template and Aerial Hours), server/modules/inspections.mjs (applyHeaderReadings).",
         checks: `${VERIFY}. See the combined staging click-check in the December 23 session note.` },
-      { n: "3.3", title: "Per-apparatus inspection copy, Daily Rig Checks, and New Inspection flow", status: "Next",
+      { n: "3.3", title: "Per-apparatus inspection copy, Daily Rig Checks, and New Inspection flow", status: "Updated",
         problem: "Every apparatus uses the same inspection. Results only allow OK | X | O | NA. Daily Rig Checks is a separate E-Checks page with no screen yet.",
         why: "Each apparatus gets its own copy of a template, which the admin can then edit. Daily Rig Checks stay separate from Apparatus Inspections. New Inspection must ask for the apparatus first.",
         fix: "Start an apparatus inspection from a template, then edit that copy. New Inspection asks for the apparatus and loads its inspection. Build Daily Rig Checks as its own E-Checks page. Expand the results format to hold level and select values. A Fail or X still creates a maintenance record. When an item is linked to an apparatus and the admin configured it, the completed check also appears on that apparatus.",
         who: "Agent; operator click-check.",
-        done: "Part built and click-checked December 23, 2026 (no schema): the template editor has an Apparatus list; each apparatus has one template and one template can cover several. New Inspection loads the template linked to the picked apparatus (no picker for the crew); an apparatus with none uses Default Engine Inspection; a draft keeps its template while its unit is unchanged. Links are ChecklistAssignment rows (targetKind apparatus) that E-Checks Checklists ignores. Next: Daily Rig Checks page and level / select answers. Done when picking an apparatus loads that apparatus's inspection, Daily Rig Checks opens from E-Checks, level and select answers save, and a Fail or X still creates maintenance.",
+        done: "Part built and click-checked December 23, 2026 (no schema): the template editor has an Apparatus list; each apparatus has one template and one template can cover several. New Inspection loads the template linked to the picked apparatus (no picker for the crew); an apparatus with none uses Default Engine Inspection; a draft keeps its template while its unit is unchanged. Links are ChecklistAssignment rows (targetKind apparatus) that E-Checks Checklists ignores. The rest was built later on December 23 (no schema) and waits for the click-check: E-Checks > Daily Rig Checks is its own page with its own templates (Default Daily Rig Check, subjectKind rigcheck, numbers RIG-), its own apparatus links, and readings mileage and engine hours optional. Items can be OK / X / O / N/A, a level (Full to Empty), or pick-from-list, and the admin ticks which choices mean Repair Needed; those file a work order automatically. Done when picking an apparatus loads that apparatus's inspection, Daily Rig Checks opens from E-Checks, level and select answers save, and a Fail or X still creates maintenance.",
         files: "server/modules/inspectionTemplates.mjs (links, templateForUnit), server/modules/inspections.mjs (template from the unit), server/modules/checklists.mjs (skip inspection links), ApparatusTemplateEditor.tsx (Apparatus list), InspectionsPage.tsx (no picker, no Template row or column; Apparatus column on Templates)." },
       { n: "3.4", title: "Asset content checks",
         problem: "An inspection can point at Equipment List items, but it cannot check a kit's contents (quantity and expiration).",
         why: "Drug boxes, jump bags, and RIT packs are kits. Their contents need a check on the apparatus.",
         fix: "Kit content checks using the existing checklist item types: quantity and expiration per item. Equipment stays the list of single tools. Both kits and equipment can be picked as inspection items.",
         who: "Agent; operator click-check.",
-        done: "An inspection item can be a Kit, and the check records quantity and expiration for its contents." },
+        status: "Updated",
+        done: "Built December 23, 2026 (no schema); waiting for the click-check. Kits on Assets > Kits list their contents (item, count, expires). A template turns on Kit contents (on by default for Daily Rig Checks), and the check adds one section per kit on that apparatus: count each item (short of the kit's count files a work order) and the earliest expiration when the item expires (an expired date files one). Hose and SCBA committee members without Manage maintenance no longer see Add Vendor or Add Part (the 3.6 gap). Done when an inspection item can be a Kit, and the check records quantity and expiration for its contents." },
       { n: "3.5", title: "Bulk test entry: hose, SCBA flow tests, and bottle hydro (FirstDue notes P2-28, P2-29)", status: "Done",
         problem: "Annual hose testing, SCBA flow testing, and cylinder hydrostatic tests are entered one item at a time, if at all.",
         why: "When 30 sections of hose are tested on one day, the crew should check all 30 and enter the result once.",
@@ -232,14 +239,15 @@ const decided = [
   ["2026-12-23", "Committee permissions", "Operator approved equipment.manage, hose.manage and scba.manage (group-assignable; default admin). Viewing uses the existing Open Assets > Equipment / Hose / SCBA keys. Maintenance managers no longer manage equipment by default. Hose and SCBA show only on their own pages.", "3.6"],
   ["2026-12-23", "Batch 3.1, 3.2, 3.5", "Operator approved building 3.1, 3.2, and 3.5 together with no schema change. Template header readings live in the template version's saved items. Bulk tests write ordinary maintenance records, one per item; failed items go Out of Service. Advanced item types move to 3.3 and 3.4.", "3.1, 3.2, 3.5"],
   ["2026-12-23", "Asset links without schema", "An item is linked to an apparatus when its Location is that apparatus. No new column or table. Hose and SCBA are Equipment List items filtered by type.", "1.2"],
+  ["2026-12-23", "Narcotics count", "Operator: the count frequency is set by each department's admin (every 12 or 24 hours, weekly or monthly). The drug list is fully admin-editable and starts with Fentanyl, Ketamine, Morphine and Versed. Seal tag colors are red, green, blue, purple, yellow and orange. A tag number can be recorded, and the admin makes it required or not recorded.", "2.2"],
+  ["2026-12-23", "Narcotics tables", "Operator approved the Stage 2.1 tables. Drug boxes are kits ticked as drug boxes. Every count and event has two PIN signers; the second signer is picked from a list and types their PIN on the same device. Allowed EMS levels are optional (none ticked = anyone with the sign permission). A box's expected seal tag is the last one written by a count or any box-opening event, so a new tag after a logged event is not flagged.", "2.1–2.4"],
   ["2026-12-22", "Stage 1 rewrite", "Operator confirmed Assets spelling, dropping Logistics and Apparatus groups, Controlled Substances under E-Checks, Daily Rig Checks separate from Apparatus Inspections, and Department Details lists for Apparatus and Stations in 1.1.", "1"],
 ];
 
 const stillOpen = [
-  ["Narcotics count", "How often is the count required (each shift or daily, per box)? What is the starting drug list (Fentanyl, Ketamine, Morphine, Versed)? What are the tag color choices?"],
   ["PPE intervals", "What are the default PPE inspection and cleaning intervals?"],
   ["Photos", "Photo uploads for journal and inspections wait for Shared foundations Stage 1 (file storage)."],
-  ["Schema / auth", "Stage 2.1 narcotics models, and later new tables each need explicit approval before build."],
+  ["Schema / auth", "Later new tables (Supplies, PPE) each need explicit approval before build. Stage 2.1 tables were approved December 23, 2026."],
   ["Units page", "The unused Apparatus > Units placeholder was dropped with the Apparatus menu. Add it later only if asked."],
 ];
 
@@ -451,7 +459,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 evening (Chicago) · 1.3, 3.1, 3.2, 3.5, 3.6 and 3.3 apparatus links passed · Next: rest of 3.3 (Daily Rig Checks, level / select answers) · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated December 23, 2026 night (Chicago) · 3.3 rest, 3.4 and Stage 2 (Controlled Substances) built · Next: operator runs the Stage 2 migration, then click-checks Stage 2, 3.3 and 3.4 · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
       <Callout tone="success" title="3.3 apparatus links and 3.6 committee permissions passed; next is the rest of 3.3">
