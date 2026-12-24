@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-23 (America/Chicago). Product version **2.1.2**. 15.3–15.6 built 2026-12-23. Next: operator staging click-check of 15.3–15.6. Waiting on NEMSIS ticket NEMSD-7883, EMS|MC and Stryker replies.
+Updated: 2026-12-23 (America/Chicago). Product version **2.1.2**. 15.1–15.6 passed click-check 2026-12-24. Next: Stage 16 after operator OK. Waiting on NEMSIS ticket NEMSD-7883, EMS|MC and Stryker replies.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance`. Staging `staging/staging-checks` (`https://cifpdil.staging.fireultimate.app` or ciems). Confirm `pwd`. Do not `cd` to a Mac path.
@@ -16,7 +16,7 @@ Updated: 2026-12-23 (America/Chicago). Product version **2.1.2**. 15.3–15.6 bu
 - Operator click-check of the 2.1.2 identity (EMS and DEM XML) passed on staging 2026-12-22.
 
 ## Plan and Next
-- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** operator staging click-check of 15.3 (dose fill/confirm/red), 15.4 (Billing > Payment suggested level), 15.5 (Review > Restock + Send to crew; restock items in Pick Lists), 15.6 (ePCR Settings > Workflows). Open: Manual Defibrillation item (operator unsure); workflow rule format convert when Shared foundations Stage 7 decides.
+- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** Stage 16 QM extras — 16.1 per-review-type editable fields (access rule change, needs operator OK) and 16.2 reviewer scores (needs score scale). Open: Manual Defibrillation item; workflow rule format when Shared foundations Stage 7 decides; Destination pick-list edit drops address (existing bug, not fixed).
 - 14.1 done: `docs/ems/emsmc-billing-research.md`; questions sent via emsmc.com form 2026-12-23. 14.2 waits on reply.
 - 14b.1 done: `docs/ems/physio-lifenet-research.md`. 14b.2 waits on Stryker / LIFENET answers.
 - **Live weblink is behind the repo copy** (no canvas publish tool in local sessions on 12-22 and 12-23). Published source lacks the 12-22 "click-check passed" text and all 12-23 Stage 14/14b/15 changes. An agent with the canvas tool must republish the repo copy to the same weblink.
