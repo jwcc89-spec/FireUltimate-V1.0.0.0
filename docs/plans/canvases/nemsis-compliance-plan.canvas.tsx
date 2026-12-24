@@ -844,7 +844,7 @@ const stages: StageDef[] = [
         why: "Example: albuterol defaults to 2.5 mg. A typed 25 instead of 2.5 should be caught.",
         fix: "1) Each medication list item gets an optional default dose, unit, and allowed range (min and max) stored in its existing details JSON (no schema). 2) Seed defaults from the Region VII Standing Medical Orders. 3) EMS Settings: admin edits defaults and ranges and turns defaults on or off for the department. 4) On the chart, a default fills dose and unit and shows an unchecked 'Confirm dose' box beside it; the chart cannot lock until every defaulted dose is confirmed. 5) A dose outside the range shows bold red with a warning but can still be saved (the crew may have a reason).",
         who: "Agent; operator supplies or confirms the Region VII dose list; operator click-check",
-        done: "Part 1 done 2026-12-23: draft Region VII adult defaults and single-dose ranges for all 29 medications (docs/ems/region7-default-doses.md), stored in each medication's details JSON and editable in ePCR Settings > Pick Lists > Medications (Default dose fields and a Default Dose column). Existing departments get the draft once; a dose an admin clears stays cleared. Part 2 built 2026-12-23 (operator approved the drafts as-is, adult defaults on all charts): a new medication row fills dose and unit and an unchecked Confirm dose box in the medication panel; each unconfirmed dose is a missing item that blocks Lock; a dose outside the range shows bold red in the panel and the Medications list; Pick Lists > Medications has a department on/off switch. Waiting on staging click-check. Goal: albuterol fills 2.5 mg with an unchecked confirm box; typing 25 shows red; the chart will not lock until the box is checked.",
+        done: "Part 1 done 2026-12-23: draft Region VII adult defaults and single-dose ranges for all 29 medications (docs/ems/region7-default-doses.md), stored in each medication's details JSON and editable in ePCR Settings > Pick Lists > Medications (Default dose fields and a Default Dose column). Existing departments get the draft once; a dose an admin clears stays cleared. Part 2 built 2026-12-23 (operator approved the drafts as-is, adult defaults on all charts): a new medication row fills dose and unit and an unchecked Confirm dose box in the medication panel; each unconfirmed dose is a missing item that blocks Lock; a dose outside the range shows bold red in the panel and the Medications list; Pick Lists > Medications has a department on/off switch. Operator staging click-check passed 2026-12-24. Goal: albuterol fills 2.5 mg with an unchecked confirm box; typing 25 shows red; the chart will not lock until the box is checked.",
       },
       {
         n: "15.4",
@@ -854,7 +854,7 @@ const stages: StageDef[] = [
         why: "The level follows Medicare rules from what was done: for example ALS2 needs three or more separate IV/IO medication administrations or certain procedures (such as intubation, cardiac pacing, defibrillation, central line, chest decompression, surgical airway, IO line). Getting it right matters for billing.",
         fix: "Research first: write the CMS ambulance level rules (42 CFR 414.605 definitions and the CMS ALS2 procedure list) into a table and have the operator or billing contact confirm. Then compute a suggested level from the chart's medications, procedures, and transport, show it with the reason, and let the admin accept or change it. Never overwrite a level an admin already set.",
         who: "Agent research, operator or EMS|MC contact confirms, then agent builds",
-        done: "Part 1 done 2026-12-23: rules written up from 42 CFR 414.605 (amended 2024-12-09, adds prehospital blood transfusion to ALS2) in docs/ems/cms-service-levels.md and shown read-only in a new ePCR Settings > Billing tab, with how this department's pick lists would count. Part 2 built 2026-12-23 (operator: ALS assessment alone = ALS1; emergency from Response Mode to Scene): Billing > Payment shows the suggested level, reasons and a Use suggested level button for billing staff (src/ems/cmsServiceLevels.ts suggestCmsLevel). Defibrillation only adds a note to check for a manual shock (operator unsure about a separate Manual Defibrillation item). Suggestion shows on every chart; test later. Waiting on staging click-check. Goal: a chart with intubation suggests ALS2 with the reason shown; an admin can override.",
+        done: "Part 1 done 2026-12-23: rules written up from 42 CFR 414.605 (amended 2024-12-09, adds prehospital blood transfusion to ALS2) in docs/ems/cms-service-levels.md and shown read-only in a new ePCR Settings > Billing tab, with how this department's pick lists would count. Part 2 built 2026-12-23 (operator: ALS assessment alone = ALS1; emergency from Response Mode to Scene): Billing > Payment shows the suggested level, reasons and a Use suggested level button for billing staff (src/ems/cmsServiceLevels.ts suggestCmsLevel). Defibrillation only adds a note to check for a manual shock (operator unsure about a separate Manual Defibrillation item). Suggestion shows on every chart; test later. Operator staging click-check passed 2026-12-24. Goal: a chart with intubation suggests ALS2 with the reason shown; an admin can override.",
       },
       {
         n: "15.5",
@@ -864,7 +864,7 @@ const stages: StageDef[] = [
         why: "After a cardiac arrest the crew needs a restock list without guessing.",
         fix: "Admin maps each procedure and medication to supply items and quantities (EMS Settings). The chart builds a Restock list from what was charted, shown on the chart and printable. When Logistics supplies exist (Logistics plan 4.1 and 4.2), the crew can post the list to the unit's stock.",
         who: "Agent; operator gives the first mappings (IV start, IO, intubation, CPR)",
-        done: "Built 2026-12-23: each medication and procedure has Restock items in Pick Lists (draft: one of each medication; operator-approved procedure examples). Review > Restock adds up what this crew charted (not prior care or another unit), any time, locked or not. Send to crew texts the list (supply names and counts only) to crew members with sign-in accounts through the existing notification system (new alert 'Restock list from a chart'). Nothing goes to billing. Waiting on staging click-check. Goal: a chart with an IV start lists catheter, start kit, and lock kit on the Restock list.",
+        done: "Built 2026-12-23: each medication and procedure has Restock items in Pick Lists (draft: one of each medication; operator-approved procedure examples). Review > Restock adds up what this crew charted (not prior care or another unit), any time, locked or not. Send to crew texts the list (supply names and counts only) to crew members with sign-in accounts through the existing notification system (new alert 'Restock list from a chart'). Nothing goes to billing. Operator staging click-check passed 2026-12-24. Goal: a chart with an IV start lists catheter, start kit, and lock kit on the Restock list.",
       },
       {
         n: "15.6",
@@ -874,7 +874,7 @@ const stages: StageDef[] = [
         why: "Protocol-driven charts are more complete and QM finds fewer gaps.",
         fix: "Extend Edit Fields rules so a condition can require procedures or medications (for example a 12-lead on Chest Pain), not only fields, and so several conditions can combine. Use the shared rule format from Shared foundations Stage 7 so NERIS uses the same rules later.",
         who: "Agent after the rule format is approved; operator click-check",
-        done: "Built 2026-12-23: ePCR Settings > Workflows. Each workflow: a name, a start condition (one field and its answers, same picker as Edit Fields), required fields, and procedures and medications that must be charted. Saved in the EMS settings JSON (no schema); the shared Stage 7 rule format is not decided, so this can be converted later. Missing items block Lock like any required field (operator). Waiting on staging click-check. Goal: a Chest Pain chart cannot lock until a 12-lead is charted; other call types are unaffected.",
+        done: "Built 2026-12-23: ePCR Settings > Workflows. Each workflow: a name, a start condition (one field and its answers, same picker as Edit Fields), required fields, and procedures and medications that must be charted. Saved in the EMS settings JSON (no schema); the shared Stage 7 rule format is not decided, so this can be converted later. Missing items block Lock like any required field (operator). Operator staging click-check passed 2026-12-24. Goal: a Chest Pain chart cannot lock until a 12-lead is charted; other call types are unaffected.",
       },
     ],
   },
@@ -886,7 +886,7 @@ const stages: StageDef[] = [
     steps: [
       {
         n: "16.1",
-        status: "New",
+        status: "Next",
         title: "Fields each review type may edit (P2-14)",
         problem: "Admin-only fields (ems.adminFields) can be edited on a locked chart, but there is no per-review-type list.",
         why: "A billing reviewer should fix billing fields only; a documentation reviewer may fix other fields; clinical may fix none.",
@@ -1014,7 +1014,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 23, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.3 to 15.6 built 2026-12-23 (default doses with confirm box, suggested CMS level, Restock with Send to crew, Workflows tab). Next: operator staging click-check of 15.3 to 15.6. Rest of Stage 15 and Stage 16 stay planning only. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). Next: Stage 16 QM extras, which need operator OK first (16.1 changes who can edit a locked chart; 16.2 needs a score scale). Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
