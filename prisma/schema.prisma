@@ -1835,6 +1835,23 @@ model OutboundMessage {
   @@index([status, nextAttemptAt])
 }
 
+/// One run of a scheduled background job (server/jobs/runner.mjs). The unique slot makes each run happen once,
+/// even when two server copies are up. tenantId is "" for whole-platform jobs so the unique slot still holds.
+model JobRun {
+  id           String    @id @default(cuid())
+  jobKey       String
+  tenantId     String    @default("")
+  scheduledFor DateTime
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  status       String    @default("running")
+  resultText   String    @default("")
+  errorText    String    @default("")
+
+  @@unique([jobKey, tenantId, scheduledFor])
+  @@index([scheduledFor])
+}
+
 /// A Messaging conversation. Sent to groups (members read live from GroupMember) or to named people.
 model Conversation {
   id            String    @id @default(cuid())
