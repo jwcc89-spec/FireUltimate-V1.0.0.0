@@ -392,7 +392,7 @@ const stages: StageDef[] = [
         problem: "Charts can hold SSN (ePatient.12), signatures, and other sensitive data.",
         why: "Minimum necessary, encryption, and no patient data in texts, emails, or logs.",
         fix:
-          "Check logs and alerts for patient data; field encryption for SSN if needed; written policies and risk assessment (operator). Agent part done 2026-12-24 (docs/ems/data-handling-review.md): logs, alerts, browser storage and trackers are clean; Patient Lookup moved its name and birth date out of the web address (POST /api/ems/patients/search). Waiting: operator SSN decision and the operator checklist in that file.",
+          "Check logs and alerts for patient data; field encryption for SSN if needed; written policies and risk assessment (operator). Agent part done 2026-12-24 (docs/ems/data-handling-review.md): logs, alerts, browser storage and trackers are clean; Patient Lookup moved its name and birth date out of the web address (POST /api/ems/patients/search). Patient Lookup and the Destination address fix passed staging click-check 2026-12-24. Waiting: operator SSN decision and the operator checklist in that file.",
         who: "Agent + operator",
         done: "Checklist signed off; demo banner removed only for the live agency.",
       },
@@ -785,25 +785,25 @@ const stages: StageDef[] = [
   },
   {
     id: "14b",
-    name: "Stage 14b — Physio cloud and the LifePak 15 (research first)",
+    name: "Stage 14b — Physio cloud and the LIFEPAK 35 (research first)",
     summary:
-      "Find how FireUltimate can bring LifePak 15 monitor data into the ePCR through Physio cloud. No live connection and no patient data leaves the product until a BAA and the operator approve.",
+      "Find how FireUltimate can bring LIFEPAK 35 monitor data into the ePCR through Physio cloud. No live connection and no patient data leaves the product until a BAA and the operator approve.",
     steps: [
       {
         n: "14b.1",
         status: "Done",
-        title: "Find what Physio cloud can send from a LifePak 15",
-        problem: "Crews retype monitor information that the LifePak 15 already recorded. FireUltimate has no Physio cloud connection.",
+        title: "Find what Physio cloud can send from a LIFEPAK 35",
+        problem: "Crews retype monitor information that the LIFEPAK 35 already recorded. FireUltimate has no Physio cloud connection.",
         why: "Vitals, 12-leads and events are faster and more accurate if they come from the monitor.",
-        fix: "Research only until the operator approves a vendor conversation. Collect: whether Physio cloud (or LIFENET) offers an API or file export for a department's LifePak 15 cases; which fields map to NEMSIS vitals, ECG and events; credentials; timing (during the call or after); BAA; and whether the department already has a Physio account. Secrets stay on the server. No call to Physio and no import of a real patient case until the operator approves.",
+        fix: "Research only until the operator approves a vendor conversation. Collect: whether Physio cloud (or LIFENET) offers an API or file export for a department's LIFEPAK 35 cases; which fields map to NEMSIS vitals, ECG and events; credentials; timing (during the call or after); BAA; and whether the department already has a Physio account. Secrets stay on the server. No call to Physio and no import of a real patient case until the operator approves.",
         who: "Agent research; operator contacts the Physio / LifePak account holder",
-        done: "Done 2026-12-23: docs/ems/physio-lifenet-research.md (public sources only; no Stryker contact). Physio is now Stryker; the cloud is LIFENET. Other ePCRs (emsCharts, AngelTrack, CloudPCR, Mobile Medic, ImageTrend) pull LIFEPAK 15 vitals, 12-leads, events and the PDF case report through the LIFENET API, matched by monitor serial number and case time. The department needs a LIFENET account ID and registered monitors; Stryker has a standard BAA. Imports need snapshot rules (a vitals row per 12-lead, shock, NIBP or annotation) so the chart is not flooded. The note lists 6 questions for Stryker or the department's LIFENET account holder.",
+        done: "Done 2026-12-23: docs/ems/physio-lifenet-research.md (public sources only; no Stryker contact). Physio is now Stryker; the cloud is LIFENET. Other ePCRs (emsCharts, AngelTrack, CloudPCR, Mobile Medic, ImageTrend) pull LIFEPAK 35 vitals, 12-leads, events and the PDF case report through the LIFENET API, matched by monitor serial number and case time. The department needs a LIFENET account ID and registered monitors; Stryker has a standard BAA. Imports need snapshot rules (a vitals row per 12-lead, shock, NIBP or annotation) so the chart is not flooded. The note lists 6 questions for Stryker or the department's LIFENET account holder.",
       },
       {
         n: "14b.2",
         status: "New",
         title: "Import from monitor (waits on Stryker answers)",
-        problem: "Nothing pulls LIFEPAK 15 cases into the chart.",
+        problem: "Nothing pulls LIFEPAK 35 cases into the chart.",
         why: "Crews retype vitals and attach 12-leads by hand.",
         fix: "After Stryker answers the questions in docs/ems/physio-lifenet-research.md and the operator approves: monitor list (serial numbers) and LIFENET account ID in EMS settings JSON; a server LIFENET client scoped to the tenant; an 'Import from monitor' button that turns a case into vitals and ECG rows with snapshot rules for the crew to review. Vendor credentials in the server environment only. Large attachments may need file storage (same decision as the QM Files tab). Made-up cases only until BAAs are signed.",
         who: "Operator gets Stryker answers and approves; then agent builds",
@@ -920,7 +920,7 @@ const timeline = [
   ["Stages 11 and 12", "Operator review fixes (2026-12-13) and the admin field editor", "Order set by the operator"],
   ["Stage 13", "QM and print view redesign (needs a migration)", "After the Lock button (11.8)"],
   ["Stage 14", "EMS|MC billing research (14.1 done 2026-12-23), then an export if they accept NEMSIS 3.5.1 (14.2)", "14.2 waits on EMS|MC answers; no live send until a BAA"],
-  ["Stage 14b", "Physio cloud / LifePak 15 research (14b.1 done 2026-12-23), then Import from monitor (14b.2)", "14b.2 waits on Stryker answers; no live connection until a BAA"],
+  ["Stage 14b", "Physio cloud / LIFEPAK 35 research (14b.1 research done 2026-12-23; monitor model corrected to LIFEPAK 35 on 2026-12-24), then Import from monitor (14b.2)", "14b.2 waits on Stryker answers; no live connection until a BAA"],
   ["Stages 15 and 16", "FirstDue meeting ideas: chart speed-ups and QM extras", "Proposed after 13.9 and 14.1; operator sets the order (FirstDue intake canvas)"],
 ];
 
@@ -984,7 +984,7 @@ const safety = [
 
 const parked = [
   ["Kankakee FD", "Second agency once its IDPH agency ID is known."],
-  ["Workflow", "CAD automatic drafts, hospital hand-off, offline tablets. LifePak 15 / Physio cloud research is Stage 14b. EMS|MC billing is Stage 14."],
+  ["Workflow", "CAD automatic drafts, hospital hand-off, offline tablets. LIFEPAK 35 / Physio cloud research is Stage 14b. EMS|MC billing is Stage 14."],
   ["Agency custom fields", "Moved into Stage 12 (Edit Fields) on 2026-12-13."],
   ["Recertification", "NEMSIS Collect Data testing repeats every two years; future NEMSIS versions."],
 ];
@@ -1018,7 +1018,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). 16.1 and 16.2 passed staging click-check 2026-12-24 (migration 20261224190000 applied on staging). 9.3 agent review done and Destination pick-list address fix built 2026-12-24 (waiting on click-check); next the operator SSN decision and 9.3 checklist. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). 16.1 and 16.2 passed staging click-check 2026-12-24 (migration 20261224190000 applied on staging). 9.3 agent review, Patient Lookup and Destination address fix passed staging click-check 2026-12-24. Next: operator SSN decision and 9.3 checklist; vendor-blocked steps wait on NEMSIS, IDPH, EMS|MC and Stryker. Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
