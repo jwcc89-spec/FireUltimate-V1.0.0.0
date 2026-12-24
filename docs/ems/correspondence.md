@@ -2,6 +2,17 @@
 
 Newest first. Facts that change the plan are copied into the canvas (`docs/plans/canvases/nemsis-compliance-plan.canvas.tsx`).
 
+## 2026-12-24 — Kelly Vrablic (IDPH): data submission credentials
+
+**Received.** Kelly sent the data submission login for Crescent-Iroquois EMS (agency IL-6773, system 0746), active 5 minutes after her email.
+
+- Username: `IL-6773-a`. **The password is not recorded here or anywhere in the repo.** The operator keeps it in a password manager; it goes only into the server environment when step 8.2 is approved.
+- Web service (biospatial, the state's NEMSIS repository): `https://data.biospatial.io/NemsisWsService/?wsdl`
+- Static IPs for that service: `13.248.137.244`, `76.223.11.60` (for outbound allow-lists; Render does not restrict outbound traffic).
+- Kelly said on 2026-12-10 there is **no test endpoint**: anything sent goes to the live state repository. Made-up charts must never be submitted.
+
+**Not done:** no call has been made to the service. Step 8.2 needs operator approval first.
+
 ## 2026-12-23 — EMS|MC (billing, plan step 14.1)
 
 **Sent by operator (emsmc.com Contact Us form):** the 8 questions from `docs/ems/emsmc-billing-research.md` ("Questions for the operator to ask EMS|MC"). No direct email address was found. No patient data was sent.

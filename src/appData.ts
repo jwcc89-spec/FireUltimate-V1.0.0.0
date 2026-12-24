@@ -1378,6 +1378,9 @@ export function canOpenPath(pathname: string, role: UserRole, grants?: AccessGra
   if (submenu) {
     return canOpenSubmenu(submenu, getMainMenuById(submenu.parentMenuId), role, grants);
   }
+  // A menu's overview page opens only while at least one of its pages is open to this person.
+  const menu = MAIN_MENUS.find((entry) => entry.path === normalizedPath && entry.submenus.length > 0);
+  if (menu && grants) return menu.submenus.some((entry) => canOpenSubmenu(entry, menu, role, grants));
   return !isPathAdminOnly(normalizedPath) || isAdminOrHigher(role);
 }
 
