@@ -26,6 +26,7 @@ export const WIDGETS: WidgetInfo[] = [
   { id: "quickLinks", title: "Quick Links", description: "Shortcuts to common pages.", w: 4, h: 4 },
   { id: "dtbs", title: "DTB's Due", description: "Daily Training Bulletins to acknowledge.", w: 4, h: 3 },
   { id: "messages", title: "Unread Messages", description: "New messages in your conversations.", w: 3, h: 2 },
+  { id: "qmScores", title: "My ePCR Scores", description: "Your own ePCR review scores by month and recent feedback.", w: 4, h: 5 },
 ];
 
 export const WIDGET_BY_ID = new Map(WIDGETS.map((widget) => [widget.id, widget]));

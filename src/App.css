@@ -18544,3 +18544,58 @@ body.neris-ehr-open .page-content {
     display: none;
   }
 }
+
+.qm-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  color: #cbd5e1;
+}
+
+.qm-stars .on {
+  color: #f59e0b;
+  fill: #f59e0b;
+}
+
+.qm-stars button {
+  border: 0;
+  background: none;
+  padding: 0.1rem;
+  cursor: pointer;
+  color: inherit;
+}
+
+.qm-score-card {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.qm-score-card h4 {
+  margin: 0.3rem 0 0;
+}
+
+.qm-score-average {
+  margin: 0;
+}
+
+.qm-score-average strong {
+  font-size: 1.5rem;
+}
+
+.qm-score-months td {
+  padding: 0.15rem 0.6rem 0.15rem 0;
+}
+
+.qm-score-feedback {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.ems-my-scores {
+  margin-top: 0.75rem;
+}
+
+.ems-my-scores > summary {
+  cursor: pointer;
+  font-weight: 700;
+}

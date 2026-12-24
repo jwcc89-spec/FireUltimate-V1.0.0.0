@@ -124,6 +124,7 @@ import { CincinnatiPanel, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } 
 import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
 import { SepsisPanel, SuppliesPanel } from "./EmsForms";
 import { CmsLevelCard, RestockPanel } from "./EmsBillingPanels";
+import { reviewEditAllows } from "../../api/qm";
 import { RowGroupEditor } from "./EmsRowGroups";
 import { CommentsPanel, MissingPanel, NemsisCheckPanel, StatusPanel } from "./EmsReview";
 import { EmsPrintView } from "./EmsPrintView";
@@ -244,6 +245,9 @@ function sectionProgress(
 }
 
 function historyLabel(fieldName: string): string {
+  // Locked-chart edits (16.1) are saved as "ePayment.01 = "old" → "new" (Billing review)".
+  const locked = /^(\S+) (= .*)$/.exec(fieldName);
+  if (locked) return `${historyLabel(locked[1])} ${locked[2]}`;
   if (fieldName === "eCrew.CrewGroup") return "Crew";
   if (fieldName === "eHistory.CurrentMedsGroup") return "Current Medications";
   if (fieldName.startsWith("custom.cf.")) return fieldName.replace("custom.cf.", "Department field ");
@@ -265,6 +269,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const lookups = useModuleLookups();
   const grants = useMyPermissions();
   const [report, setReport] = useState<EmsReportDetail | null>(null);
+  const [reviewEdit, setReviewEdit] = useState<EmsReportDetail["viewerReviewEdit"] | null>(null);
   const [payload, setPayload] = useState<EmsPayload>({});
   const [lists, setLists] = useState<EmsLists>({});
   const [settings, setSettings] = useState<EmsAgencySettings | null>(null);
@@ -323,6 +328,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         versionRef.current = 0;
         savedVersionRef.current = 0;
         setReport(detail);
+        setReviewEdit(detail.viewerReviewEdit ?? null);
         setPayload(payloadRef.current);
         setSaveState("saved");
       })
@@ -374,7 +380,11 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
   const canEdit = Boolean(report) && grants?.["ems.write"] !== false && !locked && report?.viewerCanEdit !== false;
   const canSeeAdminFields = canReview || grants?.["ems.adminFields"] === true;
   const canEditAdminFields = Boolean(report) && canSeeAdminFields && grants?.["ems.write"] !== false && (!infoNeeded || report?.viewerCanEdit !== false);
-  const canSave = canEdit || canEditAdminFields;
+  // A QM review on a locked chart lets its reviewer fix the fields set for that review type (16.1); the server checks it too.
+  const reviewEditAny = locked && Boolean(reviewEdit && (reviewEdit.all || reviewEdit.fields.length > 0));
+  const reviewAll = locked && Boolean(reviewEdit?.all);
+  const reviewCanFix = (key: string) => locked && reviewEditAllows(reviewEdit, key);
+  const canSave = canEdit || canEditAdminFields || reviewEditAny;
   const adminOnly = useMemo(() => new Set(settings?.adminOnlyFields ?? DEFAULT_ADMIN_ONLY_FIELDS), [settings]);
   const adminHidden = useMemo(() => (canSeeAdminFields ? new Set<string>() : adminOnly), [adminOnly, canSeeAdminFields]);
   const progressSkip = useMemo(() => new Set([...adminOnly, ...LOCK_FILLED_KEYS]), [adminOnly]);
@@ -474,8 +484,9 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     return () => observer.disconnect();
   }, [section, loading]);
 
-  const context: EmsFieldContext = { payload, disabled: !canEdit, lookups, lists, settings, patch };
+  const context: EmsFieldContext = { payload, disabled: !(canEdit || reviewAll), lookups, lists, settings, patch };
   const adminContext: EmsFieldContext = { ...context, disabled: !canEditAdminFields };
+  const reviewContext: EmsFieldContext = { ...context, disabled: false };
   // Lock needs every required field except admin-only ones and the author (filled in by Lock itself).
   const lockMissing = useMemo(
     () =>
@@ -863,7 +874,9 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
       {locked ? (
         <div className="ems-ehr-alert ems-ehr-locked" role="status">
           <Lock size={14} aria-hidden="true" /> Locked {formatTimestamp24(report.lockedAt)} by {report.lockedBy}.{" "}
-          {canReview
+          {reviewEditAny && reviewEdit
+            ? `${reviewEdit.typeNames.join(", ")} review: you can fix ${reviewEdit.all ? "any field" : "the fields set for this review type"}. Each change is logged in History with the old and new value.`
+            : canReview
             ? "Fields are read-only. Click Locked to unlock before editing. Admin-only fields (billing) can still be filled in."
             : canEditAdminFields
               ? "Only the admin-only fields (for example billing) can still be filled in."
@@ -1177,7 +1190,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                             <EmsField
                               key={field.key}
                               field={{ ...field, hint: [field.hint, "Admin only: crews do not see this field. It does not block Lock; billing can fill it later."].filter(Boolean).join(" ") }}
-                              context={adminContext}
+                              context={reviewCanFix(field.key) ? reviewContext : adminContext}
                               notApplicable={!fieldApplies(group, field, payload)}
                               agencyRequired={layout.isAgencyRequired(field.key, payload)}
                             />
@@ -1185,7 +1198,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                             <EmsField
                               key={field.key}
                               field={field}
-                              context={context}
+                              context={reviewCanFix(field.key) ? reviewContext : context}
                               notApplicable={!fieldApplies(group, field, payload)}
                               agencyRequired={layout.isAgencyRequired(field.key, payload)}
                             />

@@ -38,6 +38,8 @@ export interface EmsReportSummary {
 }
 
 export interface EmsReportDetail extends EmsReportSummary {
+  /** Locked chart: what this viewer may fix because of a QM review on the chart (16.1). From the chart load only. */
+  viewerReviewEdit?: { all: boolean; fields: string[]; typeNames: string[] };
   payload: EmsPayload;
   lockedAt: string;
   lockedBy: string;

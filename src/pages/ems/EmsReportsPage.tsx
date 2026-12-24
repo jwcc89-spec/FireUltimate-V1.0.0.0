@@ -12,6 +12,7 @@ import {
 } from "../../api/ems";
 import { getIncidentList } from "../../api/incidents";
 import { getNeedsFix } from "../../api/qm";
+import { QmScoreCard } from "./QmScoreCard";
 import type { IncidentCallSummary } from "../../appData";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
@@ -362,6 +363,10 @@ export function EmsReportsPage() {
           </ul>
         </article>
       ) : null}
+      <details className="panel ems-my-scores">
+        <summary>My ePCR scores</summary>
+        <QmScoreCard />
+      </details>
       {creating ? (
         <NewEhrDialog onCancel={() => setCreating(false)} onCreated={(id) => navigate(`/reporting/ems/${encodeURIComponent(id)}`)} />
       ) : null}

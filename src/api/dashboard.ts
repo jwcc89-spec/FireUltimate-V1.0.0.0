@@ -15,7 +15,8 @@ export type DashboardWidgetId =
   | "map"
   | "quickLinks"
   | "dtbs"
-  | "messages";
+  | "messages"
+  | "qmScores";
 
 /** One widget's spot on the 12-column grid. */
 export interface DashboardItem {

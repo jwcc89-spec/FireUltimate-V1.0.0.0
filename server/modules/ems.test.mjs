@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
 import { permissionForRequest } from "../auth/permissions.mjs";
-import { cadTimeToLocal, cleanPayload, payloadFromIncident, register } from "./ems.mjs";
+import { cadTimeToLocal, cleanPayload, lockedChangeEntry, payloadFromIncident, register } from "./ems.mjs";
 import { sceneFieldsFromAddress, sceneFieldsWithLookup, splitIncidentAddress } from "./emsAddress.mjs";
 import { DEFAULT_EMS_LIST_ITEMS } from "./emsDefaults.mjs";
 import { withOffset } from "./emsNemsisXml.mjs";
@@ -832,15 +832,17 @@ test("admin-only fields: crews cannot change them, billing staff can (also after
     assert.equal(billing.json.data.payload["ePatient.02"], "Crewtyped", "billing staff change only admin-only fields on a locked chart");
     assert.equal((await call("PATCH", path, { user: "bea", body: { incidentId: "" } })).status, 400);
     assert.equal((await call("PATCH", path, { body: { payload: current.payload } })).status, 400);
-    const adminBlocked = await call("PATCH", path, {
+    const adminReview = await call("PATCH", path, {
       role: "admin",
       body: { payload: { ...billing.json.data.payload, "ePatient.02": "Admin" } },
     });
-    assert.equal(adminBlocked.status, 200);
-    assert.equal(adminBlocked.json.data.payload["ePatient.02"], "Crewtyped", "admins cannot change regular fields while locked — unlock first");
+    assert.equal(adminReview.status, 200);
+    assert.equal(adminReview.json.data.payload["ePatient.02"], "Admin", "locking opens a Documentation review, so a QM reviewer (admin) may fix any field (16.1)");
+    const crewLocked = await call("PATCH", path, { body: { payload: { ...adminReview.json.data.payload, "ePatient.02": "Crew again" } } });
+    assert.equal(crewLocked.status, 400, "the crew still cannot edit a locked chart");
     const adminBilling = await call("PATCH", path, {
       role: "admin",
-      body: { payload: { ...billing.json.data.payload, "ePayment.01": "2601001" } },
+      body: { payload: { ...adminReview.json.data.payload, "ePayment.01": "2601001" } },
     });
     assert.equal(adminBilling.status, 200);
     assert.equal(adminBilling.json.data.payload["ePayment.01"], "2601001", "admins may still change admin-only fields while locked");
@@ -874,4 +876,9 @@ test("only an admin changes the incident a chart is linked to; crews may link a 
   } finally {
     await close();
   }
+});
+
+test("locked-chart change entries show old and new values (16.1)", () => {
+  assert.equal(lockedChangeEntry("ePayment.01", "", "2601001", " (Billing review)"), 'ePayment.01 = (blank) → "2601001" (Billing review)');
+  assert.match(lockedChangeEntry("eVitals.VitalGroup", [{}], [{}, {}]), /1 row\(s\) → 2 row\(s\)/);
 });

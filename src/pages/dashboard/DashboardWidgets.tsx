@@ -8,6 +8,7 @@ import { getIncidentList } from "../../api/incidents";
 import { getPoliciesHome, policyLabel } from "../../api/policies";
 import { DASHBOARD_PRIORITY_LINKS, getIncidentDisplayNumber, type IncidentCallSummary } from "../../appData";
 import { CallMap } from "../displays/CallMap";
+import { QmScoreCard } from "../ems/QmScoreCard";
 import { useUnreadMessages } from "../messaging/useUnreadMessages";
 import { errorText, formatDateKey, todayKey } from "../maintenance/maintenanceUtils";
 
@@ -582,6 +583,8 @@ export function DashboardWidgetBody({
       return <DtbsWidget />;
     case "messages":
       return <MessagesWidget />;
+    case "qmScores":
+      return <QmScoreCard compact />;
     default:
       return null;
   }

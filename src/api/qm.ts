@@ -68,7 +68,40 @@ export interface QmSettings {
   clinicalSummaryFields?: QmSummaryFieldKey[];
   /** Summary page fields per review type (lower-case type name): built-in rows and/or chart field keys. */
   summaryFieldsByType?: Record<string, string[]>;
+  /** Fields each review type's reviewer may fix on a locked chart (lower-case type name). Missing means the defaults (16.1). */
+  editFieldsByType?: Record<string, QmEditRule>;
   groups?: { id: string; name: string }[];
+}
+
+/** "all" fields, "none", or a "list" of chart keys and "ePayment.*"-style sections. */
+export interface QmEditRule {
+  mode: "all" | "none" | "list";
+  fields: string[];
+}
+
+/** Same defaults as the server (editRuleFor in server/modules/emsQm.mjs). */
+export function editRuleForType(settings: Pick<QmSettings, "editFieldsByType"> | null | undefined, typeName: string): QmEditRule {
+  const key = typeName.trim().toLowerCase();
+  const saved = settings?.editFieldsByType?.[key];
+  if (saved) return saved;
+  if (key === "documentation") return { mode: "all", fields: [] };
+  if (key === "billing") return { mode: "list", fields: ["ePayment.*"] };
+  return { mode: "none", fields: [] };
+}
+
+const NEVER_REVIEW_EDITABLE = new Set(["eRecord.01", "eOther.08"]);
+
+/** Same check as the server (reviewEditAllows): may a reviewer change this key on a locked chart? */
+export function reviewEditAllows(access: { all: boolean; fields: string[] } | null | undefined, key: string): boolean {
+  if (!access || NEVER_REVIEW_EDITABLE.has(key)) return false;
+  if (access.all) return true;
+  return access.fields.some((entry) => entry === key || (entry.endsWith(".*") && key.startsWith(entry.slice(0, -1))));
+}
+
+/** Documentation and Clinical reviews get a 1 to 5 star score (16.2). */
+export function isScoredReviewType(typeName: string): boolean {
+  const key = typeName.trim().toLowerCase();
+  return key === "documentation" || key === "clinical";
 }
 
 export interface QmReviewRow {
@@ -80,6 +113,8 @@ export interface QmReviewRow {
   reviewerUserId: string;
   reviewerName: string;
   rating: string;
+  /** 1 to 5 stars, or null when not scored. */
+  score: number | null;
   reportId: string;
   reportNumber: string;
   reportStatus: string;
@@ -220,7 +255,7 @@ export const addQmReview = (reportId: string, reviewTypeId: string) =>
   apiJson<QmReviewRow>("/api/ems/qm/reviews", send("POST", { reportId, reviewTypeId }));
 export const getQmReview = (id: string) => apiJson<QmReviewDetail>(reviewUrl(id));
 /** reviewerUserId "me" claims the review; "" puts it back in the pool. */
-export const updateQmReview = (id: string, input: { status?: string; rating?: string; reviewerUserId?: string }) =>
+export const updateQmReview = (id: string, input: { status?: string; rating?: string; score?: number | null; reviewerUserId?: string }) =>
   apiJson<QmReviewRow>(reviewUrl(id), send("PATCH", input));
 export const addQmFeedback = (id: string, category: string, text: string) =>
   apiJson<QmFeedback>(`${reviewUrl(id)}/feedback`, send("POST", { category, text }));
@@ -233,3 +268,22 @@ export const addChartQmMessage = (reportId: string, text: string) =>
   apiJson<QmMessage>(`/api/ems/reports/${encodeURIComponent(reportId)}/qm/messages`, send("POST", { text }));
 /** Charts QM sent back that this person must fix. */
 export const getNeedsFix = () => apiJson<EmsReportSummary[]>("/api/ems/needs-fix");
+
+/** My QM score card (16.2): only my own scores. */
+export interface MyQmScores {
+  average: number | null;
+  count: number;
+  months: { month: string; average: number | null; count: number }[];
+  recent: {
+    id: string;
+    reportId: string;
+    reportNumber: string;
+    serviceDate: string;
+    reviewTypeName: string;
+    score: number;
+    reviewerName: string;
+    scoredAt: string;
+  }[];
+  feedback: { id: string; reportNumber: string; category: string; text: string; createdAt: string }[];
+}
+export const getMyQmScores = () => apiJson<MyQmScores>("/api/ems/my-scores");

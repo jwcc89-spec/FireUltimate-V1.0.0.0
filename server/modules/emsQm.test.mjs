@@ -4,7 +4,7 @@ import express from "express";
 import { permissionForRequest } from "../auth/permissions.mjs";
 import { register as registerCustomFields } from "./customFields.mjs";
 import { register as registerEms } from "./ems.mjs";
-import { register as registerQm } from "./emsQm.mjs";
+import { cleanQmLists, editRuleFor, register as registerQm, reviewEditAllows, ruleAllowsKey } from "./emsQm.mjs";
 
 const TABLES = [
   "emsReport",
@@ -477,4 +477,19 @@ test("Edit Fields settings keep quick buttons, required and required-when rules,
   } finally {
     await close();
   }
+});
+
+test("review edit rules: defaults, saved lists and never-editable keys (16.1)", () => {
+  const lists = cleanQmLists({});
+  assert.deepEqual(editRuleFor(lists, "Documentation"), { mode: "all", fields: [] });
+  assert.deepEqual(editRuleFor(lists, "Billing"), { mode: "list", fields: ["ePayment.*"] });
+  assert.deepEqual(editRuleFor(lists, "Clinical"), { mode: "none", fields: [] });
+  const saved = cleanQmLists({ editFieldsByType: { billing: { mode: "list", fields: ["eDisposition.*", "ePayment.01", "bad key", "eRecord.01"] } } });
+  const rule = editRuleFor(saved, "Billing");
+  assert.equal(ruleAllowsKey(rule, "eDisposition.12"), true);
+  assert.equal(ruleAllowsKey(rule, "ePayment.01"), true);
+  assert.equal(ruleAllowsKey(rule, "ePayment.50"), false);
+  assert.equal(rule.fields.includes("bad key"), false);
+  assert.equal(reviewEditAllows({ all: true, fields: [], typeNames: ["Documentation"] }, "eRecord.01"), false);
+  assert.equal(reviewEditAllows({ all: true, fields: [], typeNames: ["Documentation"] }, "eVitals.VitalGroup"), true);
 });

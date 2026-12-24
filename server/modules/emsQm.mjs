@@ -161,7 +161,75 @@ export function cleanQmLists(raw) {
     ratings: cleanNameList(source.ratings, DEFAULT_RATINGS, 20),
     clinicalSummaryFields: cleanClinicalSummaryFields(source.clinicalSummaryFields),
     summaryFieldsByType: cleanSummaryFieldsByType(source.summaryFieldsByType),
+    editFieldsByType: cleanEditFieldsByType(source.editFieldsByType),
   };
+}
+
+/** A chart key, or "ePayment.*" for every field in that NEMSIS section. */
+const EDIT_FIELD_ENTRY = /^(e[A-Z][A-Za-z]*\.(\d{2,3}|[A-Za-z]+Group|\*)|custom\.[A-Za-z0-9_.]{1,60})$/;
+const EDIT_MODES = ["all", "none", "list"];
+/** Never editable on a locked chart, whatever the rule says: the report number and the author (set by Lock). */
+const NEVER_REVIEW_EDITABLE = new Set(["eRecord.01", "eOther.08"]);
+
+/** { "<review type name, lower case>": { mode: "all" | "none" | "list", fields } }. Missing types use the defaults. */
+function cleanEditFieldsByType(raw) {
+  if (!isPlainObject(raw)) return {};
+  const out = {};
+  for (const [name, rule] of Object.entries(raw).slice(0, 30)) {
+    const key = text(name, 60).toLowerCase();
+    if (!key || !isPlainObject(rule) || !EDIT_MODES.includes(rule.mode)) continue;
+    const fields = Array.isArray(rule.fields) ? [...new Set(rule.fields.map((entry) => text(entry, 80)).filter((entry) => EDIT_FIELD_ENTRY.test(entry)))].slice(0, 400) : [];
+    out[key] = { mode: rule.mode, fields: rule.mode === "list" ? fields : [] };
+  }
+  return out;
+}
+
+/** Fields a reviewer of this type may change on a locked chart (16.1): saved rule, else Documentation all, Billing ePayment, others none. */
+export function editRuleFor(lists, typeName) {
+  const key = String(typeName ?? "").trim().toLowerCase();
+  const saved = lists.editFieldsByType?.[key];
+  if (saved) return saved;
+  if (key === "documentation") return { mode: "all", fields: [] };
+  if (key === "billing") return { mode: "list", fields: ["ePayment.*"] };
+  return { mode: "none", fields: [] };
+}
+
+export function ruleAllowsKey(rule, key) {
+  if (NEVER_REVIEW_EDITABLE.has(key)) return false;
+  if (rule.mode === "all") return true;
+  if (rule.mode !== "list") return false;
+  return rule.fields.some((entry) => entry === key || (entry.endsWith(".*") && key.startsWith(entry.slice(0, -1))));
+}
+
+export const NO_REVIEW_EDIT = { all: false, fields: [], typeNames: [] };
+
+/**
+ * What this viewer may change on a locked chart because the chart has a review they can work (16.1): every review type
+ * on the chart that is visible to them (reviewer groups, Clinical-only limits) adds its rule. Needs ePCR Quality Management.
+ */
+export async function reviewerEditAccess(prisma, request, tenantId, reportId) {
+  const isReviewer = (await hasPermission(prisma, request, "ems.qm")) || (await hasPermission(prisma, request, "ems.qm.clinical"));
+  if (!isReviewer) return NO_REVIEW_EDIT;
+  const reviews = await prisma.emsQmReview.findMany({ where: { tenantId, reportId } });
+  if (reviews.length === 0) return NO_REVIEW_EDIT;
+  const types = await activeTypes(prisma, tenantId);
+  const visible = await visibleTypeIds(prisma, request, tenantId, types);
+  const lists = await qmListsFor(prisma, tenantId);
+  const access = { all: false, fields: new Set(), typeNames: [] };
+  for (const review of reviews) {
+    const type = types.find((entry) => entry.id === review.reviewTypeId);
+    if (!type || !visible.has(type.id)) continue;
+    const rule = editRuleFor(lists, type.name);
+    if (rule.mode === "none") continue;
+    access.typeNames.push(type.name);
+    if (rule.mode === "all") access.all = true;
+    for (const field of rule.fields) access.fields.add(field);
+  }
+  return { all: access.all, fields: [...access.fields], typeNames: access.typeNames };
+}
+
+export function reviewEditAllows(access, key) {
+  return ruleAllowsKey({ mode: access.all ? "all" : "list", fields: access.fields }, key);
 }
 
 /** [{ name, needsFeedback }]; names are unique and "In Progress" is always the start, so it is not stored twice. */
@@ -451,6 +519,7 @@ function serializeReviewRow(review, type, report) {
     reviewerUserId: review.reviewerUserId ?? "",
     reviewerName: review.reviewerName,
     rating: review.rating,
+    score: review.score ?? null,
     reportId: review.reportId,
     reportNumber: report?.reportNumber ?? review.reportNumber,
     reportStatus: report?.status ?? "",
@@ -599,6 +668,7 @@ export function register(app, prisma) {
         ratings: body.ratings,
         clinicalSummaryFields: body.clinicalSummaryFields,
         summaryFieldsByType: body.summaryFieldsByType,
+        editFieldsByType: body.editFieldsByType,
       });
       await prisma.emsAgencySettings.upsert({
         where: { tenantId },
@@ -810,6 +880,14 @@ export function register(app, prisma) {
         const { ratings } = await qmListsFor(prisma, tenantId);
         if (rating && !ratings.includes(rating)) throw new PublicError("Pick a rating from the list.");
         data.rating = rating;
+      }
+      if (body.score !== undefined) {
+        if (!isDocumentationTypeName(type?.name) && !isClinicalTypeName(type?.name)) {
+          throw new PublicError("Only Documentation and Clinical reviews are scored.");
+        }
+        const score = body.score === null || body.score === "" ? null : Number(body.score);
+        if (score !== null && !(Number.isInteger(score) && score >= 1 && score <= 5)) throw new PublicError("Pick a score from 1 to 5 stars.");
+        data.score = score;
       }
       let sendToCrew = false;
       let openClinical = false;
