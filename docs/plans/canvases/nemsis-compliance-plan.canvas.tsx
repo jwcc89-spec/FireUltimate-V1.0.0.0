@@ -892,7 +892,7 @@ const stages: StageDef[] = [
         why: "A billing reviewer should fix billing fields only; a documentation reviewer may fix other fields; clinical may fix none.",
         fix: "EMS Settings > Quality Management: for each review type (Documentation, Billing, Clinical, and admin-added types), pick which chart fields the reviewer may edit while that review is open. Every edit is logged with reviewer, time, old and new value. Stored with the QM settings in EmsAgencySettings.detailsJson. Touches who can edit, so it needs operator OK.",
         who: "Agent after operator OK (access rule change); operator click-check",
-        done: "A billing reviewer can change ePayment fields on a locked chart and nothing else; the change log shows the edit. Built 2026-12-24 (defaults: Documentation all fields, Billing ePayment only, Clinical none; History shows old → new and the review type); waiting on operator staging click-check.",
+        done: "A billing reviewer can change ePayment fields on a locked chart and nothing else; the change log shows the edit. Built 2026-12-24 (defaults: Documentation all fields, Billing ePayment only, Clinical none; History shows old → new and the review type). Operator staging click-check passed 2026-12-24.",
       },
       {
         n: "16.2",
@@ -902,7 +902,7 @@ const stages: StageDef[] = [
         why: "Members should see how they are doing. Scores can feed Analytics and maybe year-end awards.",
         fix: "Documentation and Clinical reviewers give a score (admin-set scale or checklist). The AI pre-review score (AI assistant plan 2.3) shows beside it when that exists. Each member's dashboard shows their own score card (average by month, recent feedback). Analytics plan 6.1 reports on it. Members see only their own scores.",
         who: "Agent; operator picks the scale",
-        done: "A reviewer scores a chart; the crew member sees it on their score card; another member cannot. Built 2026-12-24: 1 to 5 stars beside Rating (new EmsQmReview.score column, migration 20261224190000_add_ems_qm_review_score), My ePCR Scores dashboard widget and ePCR list panel with reviewer names; waiting on migration + operator staging click-check.",
+        done: "A reviewer scores a chart; the crew member sees it on their score card; another member cannot. Built 2026-12-24: 1 to 5 stars beside Rating (new EmsQmReview.score column, migration 20261224190000_add_ems_qm_review_score), My ePCR Scores dashboard widget and ePCR list panel with reviewer names. Migration applied on staging and operator click-check passed 2026-12-24.",
       },
     ],
   },
@@ -963,7 +963,7 @@ const stillOpen = [
   ["Production migration", "The Stage 12/13 migration is applied on staging only. Apply on production (Neon backup first) before Batch C reaches production."],
   ["Manual defibrillation (15.4)", "Operator unsure: add a separate Manual Defibrillation pick-list item so a manual shock suggests ALS2 (today Defibrillation only adds a note). Billable-only suggestion: test later."],
   ["Workflow rule format (15.6)", "Workflows use the Edit Fields condition shape in EMS settings JSON. Convert when Shared foundations Stage 7 picks a shared rule format."],
-  ["Production migration (16.2)", "Migration 20261224190000_add_ems_qm_review_score (EmsQmReview.score) must be applied on staging before click-checks and on production (Neon backup first) before Stage 16 reaches production."],
+  ["Production migration (16.2)", "Migration 20261224190000_add_ems_qm_review_score (EmsQmReview.score) is applied on staging (2026-12-24). Apply on production (Neon backup first) before Stage 16 reaches production."],
   ["QM reviewer chart access (16.1)", "A QM reviewer edits fields from the chart itself, so they must also be able to open locked charts (ePCR reviewer or admin-only-field access). Opening rules were not widened. Because locking auto-opens a Documentation review, anyone with QM access can fix any field on a locked chart (logged in History)."]
 
 ];
@@ -1016,7 +1016,7 @@ export default function Plan() {
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). 16.1 and 16.2 built 2026-12-24; apply migration 20261224190000 on staging, then operator click-check. Branch NEMSIS/compliance; staging is staging/staging-checks.
+          Updated Dec 24, 2026 (America/Chicago) — Product version 2.1.2. 14.1 EMS|MC and 14b.1 Physio research done (questions sent to EMS|MC; 14.2 and 14b.2 wait on vendor answers). 15.1 and 15.2 passed staging click-check. 15.1 to 15.6 passed staging click-check (15.3 to 15.6 on 2026-12-24, after a fix so long edit windows scroll). 16.1 and 16.2 passed staging click-check 2026-12-24 (migration 20261224190000 applied on staging). Next: operator picks the next batch (9.3 data handling review is the main step not waiting on a vendor). Branch NEMSIS/compliance; staging is staging/staging-checks.
         </Text>
         <H1>Fire Ultimate — NEMSIS 3.5.1 and Illinois IDPH compliance plan</H1>
       </Stack>
