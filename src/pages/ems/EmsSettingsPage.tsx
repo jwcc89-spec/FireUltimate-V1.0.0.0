@@ -91,6 +91,16 @@ const PROCEDURE_GROUPS = ["Airway", "Cardiac", "Vascular", "Assessment", "Trauma
 /** IDPH rule 15 for eResponse.13: 2 digits, NT, or agency number + 2 digits / NT (optional hyphen). */
 const IL_VEHICLE_NUMBER = /^([0-9]{4}-?)?([0-9]{2}|[Nn][Tt])$/;
 
+type DestinationPlaceKey = "address" | "city" | "state" | "zip" | "county";
+/** Filled into the chart (eDisposition.03 to .07) when the crew picks this destination. Codes are NEMSIS FIPS codes. */
+const DESTINATION_PLACE_FIELDS: [DestinationPlaceKey, string, string][] = [
+  ["address", "Street Address", "350 N Wall St"],
+  ["city", "City", "Kankakee"],
+  ["state", "State (FIPS code)", "17 = Illinois"],
+  ["zip", "ZIP", "60901"],
+  ["county", "County (FIPS code)", "17091 = Kankakee"],
+];
+
 function ListItemDialog({
   listKey,
   item,
@@ -110,6 +120,9 @@ function ListItemDialog({
   const [sortOrder, setSortOrder] = useState(String(item?.sortOrder ?? 500));
   const [dose, setDose] = useState<MedDose>(() => (item ? doseOf(item) : {}));
   const [restock, setRestock] = useState<{ name: string; qty: string }[]>(() => restockOf(item ?? undefined).map((entry) => ({ name: entry.name, qty: String(entry.qty) })));
+  const [place, setPlace] = useState<Record<DestinationPlaceKey, string>>(() =>
+    Object.fromEntries(DESTINATION_PLACE_FIELDS.map(([key]) => [key, String(item?.details[key] ?? (key === "state" ? "17" : ""))])) as Record<DestinationPlaceKey, string>,
+  );
   const setDosePart = (key: keyof MedDose, value: string) => setDose((current) => ({ ...current, [key]: value }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -124,6 +137,8 @@ function ListItemDialog({
       details: {
         ...(group ? { group } : {}),
         ...(listKey === "medications" ? { routes, dose } : {}),
+        ...(listKey === "destinations" && item?.details.type ? { type: String(item.details.type) } : {}),
+        ...(listKey === "destinations" ? Object.fromEntries(Object.entries(place).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value)) : {}),
         ...(listKey !== "destinations" ? { restock: restock.map((entry) => ({ name: entry.name.trim(), qty: Number(entry.qty) || 1 })).filter((entry) => entry.name) } : {}),
       },
       sortOrder: Number(sortOrder) || 0,
@@ -167,6 +182,14 @@ function ListItemDialog({
           ))}
         </fieldset>
       ) : null}
+      {listKey === "destinations"
+        ? DESTINATION_PLACE_FIELDS.map(([key, labelText, hint]) => (
+            <label key={key} className={key === "address" ? "property-form-wide" : undefined}>
+              {labelText}
+              <input type="text" value={place[key]} maxLength={200} placeholder={hint} onChange={(event) => setPlace((current) => ({ ...current, [key]: event.target.value }))} />
+            </label>
+          ))
+        : null}
       {listKey === "procedures" ? (
         <label className="property-form-wide">
           Group (Flowchart button)

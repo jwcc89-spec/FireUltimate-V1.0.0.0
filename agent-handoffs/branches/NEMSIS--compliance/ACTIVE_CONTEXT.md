@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-24 (America/Chicago). Product version **2.1.2**. 15.1–15.6 passed click-check 2026-12-24. Stage 16.1 + 16.2 passed staging click-check 2026-12-24. Waiting on NEMSIS ticket NEMSD-7883, EMS|MC and Stryker replies.
+Updated: 2026-12-24 (America/Chicago). Product version **2.1.2**. 15.1–15.6 passed click-check 2026-12-24. Stage 16 passed click-check 2026-12-24. 9.3 agent review + Destination address fix built 2026-12-24 (waiting on click-check). Waiting on NEMSIS ticket NEMSD-7883, EMS|MC and Stryker replies.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance`. Staging `staging/staging-checks` (`https://cifpdil.staging.fireultimate.app` or ciems). Confirm `pwd`. Do not `cd` to a Mac path.
@@ -16,7 +16,7 @@ Updated: 2026-12-24 (America/Chicago). Product version **2.1.2**. 15.1–15.6 pa
 - Operator click-check of the 2.1.2 identity (EMS and DEM XML) passed on staging 2026-12-22.
 
 ## Plan and Next
-- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** operator picks the next batch. Not vendor-blocked: 9.3 data handling review (agent part), Destination pick-list address bug, 9.1 BAA research refresh. Waiting: 7.1/8.2 (NEMSIS + IDPH logins), 14.2 (EMS|MC), 14b.2 (Stryker). Open: Manual Defibrillation item; workflow rule format when Shared foundations Stage 7 decides; Destination pick-list edit drops address (existing bug, not fixed).
+- Canvas: `docs/plans/canvases/nemsis-compliance-plan.canvas.tsx` and the weblink above. **Next:** click-check the Destination address fix and Patient Lookup (now `POST /api/ems/patients/search`); operator decides SSN handling (A encrypt + mask, B keep; see `docs/ems/data-handling-review.md`). Not vendor-blocked after that: 9.1 BAA research refresh. Waiting: 7.1/8.2 (NEMSIS + IDPH logins), 14.2 (EMS|MC), 14b.2 (Stryker). Open: Manual Defibrillation item; workflow rule format when Shared foundations Stage 7 decides; Destination pick-list address bug fixed 2026-12-24.
 - 14.1 done: `docs/ems/emsmc-billing-research.md`; questions sent via emsmc.com form 2026-12-23. 14.2 waits on reply.
 - 14b.1 done: `docs/ems/physio-lifenet-research.md`. 14b.2 waits on Stryker / LIFENET answers.
 - **Live weblink is behind the repo copy** (no canvas publish tool in local sessions on 12-22 and 12-23). Published source lacks the 12-22 "click-check passed" text and all 12-23 Stage 14/14b/15 changes. An agent with the canvas tool must republish the repo copy to the same weblink.

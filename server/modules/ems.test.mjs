@@ -173,7 +173,7 @@ test("opening, exporting and finding a chart is logged; only reviewers in the sa
     await call("GET", `/api/ems/reports/${id}`);
     assert.equal((await call("GET", `/api/ems/reports/${id}/nemsis.xml`, { user: "bob" })).status, 403);
     await call("GET", `/api/ems/reports/${id}/nemsis.xml`, { user: "bob", role: "admin" });
-    await call("GET", "/api/ems/patients?lastName=accesstest&dob=1970-01-02");
+    await call("POST", "/api/ems/patients/search", { body: { lastName: "accesstest", dob: "1970-01-02" } });
     await call("GET", `/api/ems/reports/${id}`, { tenant: "tenantB" });
     assert.deepEqual(
       prisma.tables.emsAccessLog.map((row) => [row.tenantId, row.reportId, row.action, row.actorUsername]),
@@ -312,18 +312,18 @@ test("patient lookup needs last name and date of birth, copies demographics only
     const current = (await call("POST", "/api/ems/reports", { body: {} })).json.data;
     await call("POST", "/api/ems/reports", { tenant: "tenantB", body: { payload: demographics } });
 
-    assert.equal((await call("GET", "/api/ems/patients?lastName=Testcase")).status, 400);
-    const found = await call("GET", `/api/ems/patients?lastName=testcase&firstName=pa&dob=1960-04-02&exclude=${current.id}`);
+    assert.equal((await call("POST", "/api/ems/patients/search", { body: { lastName: "Testcase" } })).status, 400);
+    const found = await call("POST", "/api/ems/patients/search", { body: { lastName: "testcase", firstName: "pa", dob: "1960-04-02", exclude: current.id } });
     assert.equal(found.status, 200);
     assert.equal(found.json.data.length, 1);
     assert.equal(found.json.data[0].reportId, prior.id);
     assert.equal(found.json.data[0].demographics["ePatient.05"], "100 Demo St");
     assert.deepEqual(found.json.data[0].demographics["eHistory.06"], ["Z88.0"]);
     assert.equal(found.json.data[0].demographics["eNarrative.01"], undefined);
-    assert.equal((await call("GET", "/api/ems/patients?lastName=Testcase&dob=1960-04-03")).json.data.length, 0);
-    assert.equal((await call("GET", `/api/ems/patients?lastName=Testcase&dob=1960-04-02&exclude=${prior.id}`)).json.data.length, 0);
-    assert.equal((await call("GET", "/api/ems/patients?lastName=Testcase&dob=1960-04-02", { tenant: "tenantB" })).json.data.length, 1);
-    assert.equal((await call("GET", "/api/ems/patients?lastName=Testcase&dob=1960-04-02", { tenant: "tenantC" })).json.data.length, 0);
+    assert.equal((await call("POST", "/api/ems/patients/search", { body: { lastName: "Testcase", dob: "1960-04-03" } })).json.data.length, 0);
+    assert.equal((await call("POST", "/api/ems/patients/search", { body: { lastName: "Testcase", dob: "1960-04-02", exclude: prior.id } })).json.data.length, 0);
+    assert.equal((await call("POST", "/api/ems/patients/search", { body: { lastName: "Testcase", dob: "1960-04-02" }, tenant: "tenantB" })).json.data.length, 1);
+    assert.equal((await call("POST", "/api/ems/patients/search", { body: { lastName: "Testcase", dob: "1960-04-02" }, tenant: "tenantC" })).json.data.length, 0);
   } finally {
     await close();
   }
@@ -786,7 +786,7 @@ test("a locked chart opens only for reviewers, admin-only-field staff and its cr
     assert.equal((await call("GET", `${path}/comments`, { user: "dana" })).status, 403);
     assert.equal((await call("POST", `${path}/validate`, { user: "dana" })).status, 403);
     assert.equal((await call("GET", "/api/ems/reports", { user: "dana" })).json.data.length, 0);
-    assert.equal((await call("GET", "/api/ems/patients?lastName=lockcase&dob=1950-05-05", { user: "dana" })).json.data.length, 0);
+    assert.equal((await call("POST", "/api/ems/patients/search", { body: { lastName: "lockcase", dob: "1950-05-05" }, user: "dana" })).json.data.length, 0);
     assert.equal((await call("GET", "/api/ems/reports")).json.data.length, 1);
     assert.equal((await call("GET", path, { user: "dana", role: "admin" })).status, 200, "reviewer");
     assert.equal((await call("GET", path, { user: "bea" })).status, 200, "admin-only-field staff");
