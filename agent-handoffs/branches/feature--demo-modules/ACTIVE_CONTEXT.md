@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-24 (America/Chicago) — 2.1 Done. 8.1 Job runner built (`server/jobs/runner.mjs`, migration `20261224150000_add_job_run`), waiting on operator to apply the migration on staging Neon; then agent checks JobRun rows after 2 hours. Build order after 8.1: 4.2, then 5.2 (packet answers needed). Detail: `sessions/2026-12-24-job-runner-8-1.md`.
+Updated: 2026-12-24 (America/Chicago) — 2.1 Done. 8.1 Job runner built (`server/jobs/runner.mjs`, migration `20261224150000_add_job_run`), waiting on operator to apply the migration on staging Neon; then agent checks JobRun rows after 2 hours. Build order after 8.1: 4.2, then 5.2. Both packets approved 2026-12-24 (4.2: new modules start OFF for every department; 5.2: per-seat 'any one of' lists, OOR via overrides, Paramedic/EMT-B expiry from Personnel details EMS license, 30-day warning). Detail: `sessions/2026-12-24-job-runner-8-1.md`.
 
 ---
 

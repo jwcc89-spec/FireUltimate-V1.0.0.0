@@ -273,15 +273,14 @@ const decided = [
   ["2026-12-23", "HQ department", "The SuperAdmin department list works only from a dedicated Fire Ultimate HQ department (for example hq.fireultimate.app). Platform routes require a superadmin signed in on that department; its slug is set in Render env (PLATFORM_HQ_TENANT_SLUG)."],
   ["2026-12-23", "Job runner (8.1)", "Approved: JobRun table; jobs run inside the existing web service, no paid Render cron."],
   ["2026-12-24", "Menu switches (4.2)", "Approved: Tenant.disabledMenusJson column. A brand-new module starts OFF for every existing department until Fire Ultimate HQ turns it on (operator chose off for all, not only paid modules)."],
-  ["2026-12-24", "Seat qualifications (5.2)", "Approved: Qualification and PersonQualification tables and the QualificationOverrideRequest.personUserId column. Seat rule and expiry handling still being confirmed (see Still open)."],
+  ["2026-12-24", "Seat qualifications (5.2)", "Approved: Qualification and PersonQualification tables and the QualificationOverrideRequest.personUserId column. Seat rule: each department sets, per apparatus seat, a list of accepted qualifications; a person needs any one of them. Out of Rank stays an approved override (green name) that Payroll can read for OOR pay. Operator examples that fit: Engine 4 seat 1 officer (OOR firefighter by override), seat 2 E4 driver, ambulance seat 1 Paramedic and seat 2 EMT-B or Paramedic."],
+  ["2026-12-24", "Qualification expiry (5.2)", "Dates are optional; blank means never expires. Paramedic and EMT-B use the EMS license expiry already on Personnel details, so it is entered once. An expired qualification stops counting the day after it expires, with a warning 30 days before."],
   ["2026-12-24", "Build order", "Operator: 8.1 job runner first, then 4.2 department menu switches, then 5.2 seat qualifications. 4.2 and 5.2 packet questions still need answers."],
   ["2026-12-23", "Rename gaps", "Fix the split-shift and qualification rename gaps with Stage 5.2, not as a separate batch now."],
 ];
 
 const stillOpen = [
-  ["Approval packets", "6.1 approved and the 7.1 server Lock question answered (December 23, 2026). Also approved: 2.1 auth (HQ department only), 8.1, 4.2 (December 24, 2026), and the 5.2 tables (December 24, 2026). Still waiting: 1.1 and the rest of 7.1."],
-  ["5.2 seat rule", "Operator examples (December 24, 2026): Kankakee seats take one of the listed qualifications; Engine 4 seat 1 is an officer, or an OOR firefighter placed through an override so OOR pay can be tracked; Engine 4 seat 2 needs the E4 driver qualification; an ambulance needs at least 1 Paramedic and 1 EMT-B. Agent proposes per-seat 'any one of' lists set by each department; waiting on operator confirmation."],
-  ["5.2 expiry", "Operator asked where licenses are tracked. EMS level, license number, and license expiry already live on Personnel details (shared with EMS Settings > Crew). Waiting on operator choice for how qualification expiry works."],
+  ["Approval packets", "6.1 approved and the 7.1 server Lock question answered (December 23, 2026). Also approved: 2.1 auth (HQ department only), 8.1, 4.2 and 5.2 (December 24, 2026). Still waiting: 1.1 and the rest of 7.1."],
   ["S3 bucket", "Operator creates the Fire Ultimate HQ AWS account and a private S3 bucket before Stage 1 is built."],
 ];
 
@@ -443,6 +442,7 @@ const packets: Packet[] = [
   },
   {
     step: "5.2",
+    approved: "Approved December 24, 2026",
     title: "Approval packet — Seat qualifications and userId links",
     summary: "Two new tables and one new column. Seats keep living on the apparatus records in Department Details. Names stay for display; a userId is stored next to each name.",
     tables: [
