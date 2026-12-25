@@ -136,7 +136,7 @@ const stages: StageDef[] = [
         done: "An admin can add a qualification, put it on a person, and require it on a seat. After migration, current Kankakee assignments still match; a person missing a required seat qualification is not offered that seat.",
         files: "prisma/schema.prisma (after approval), server/trades/eligibility.mjs, src/scheduleUtils.ts, Personnel screens, Scheduler Settings.",
         checks: `${VERIFY}. Add tests for seat qualification matching. Existing trade tests are updated only where they assert the old hierarchy.`,
-        gate: "Approved December 24, 2026. Built in four batches, each checked before the next: 5.2a tables plus a dry-run report (built December 24, 2026; waiting for the operator to run the Neon SQL on staging), 5.2b copy the data after the operator says go, with an old-rule vs new-rule check, 5.2c switch on the new seat rules and the per-seat accepts list in Scheduler Settings, 5.2d expiry dates, warnings and red flags through the job runner plus the rename fixes." },
+        gate: "Approved December 24, 2026. Built in four batches, each checked before the next: 5.2a tables plus a dry-run report (applied on staging December 25, 2026), 5.2b copy the data after the operator says go, with an old-rule vs new-rule check, 5.2c switch on the new seat rules and the per-seat accepts list in Scheduler Settings, 5.2d expiry dates, warnings and red flags through the job runner plus the rename fixes." },
     ],
   },
   {
@@ -760,7 +760,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1, 4.2 and 8.1 Done · 5.2a built (tables and dry-run report), waiting for the operator's Neon SQL step</Text>
+        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1, 4.2 and 8.1 Done · 5.2a applied on staging, next is the 5.2b data copy</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
       <Callout tone="info" title="Next: operator yes/no on the approval packets">
