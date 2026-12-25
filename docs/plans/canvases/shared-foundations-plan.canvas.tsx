@@ -173,7 +173,7 @@ const stages: StageDef[] = [
     id: "8", name: "Stage 8 — Background jobs and outbound delivery",
     summary: "One place to run scheduled work and send email, text, voice calls, and SFTP files. Needed by scheduled reports, OT callouts, open-seat sign-up reminders, due alerts, and storage retention. Reminders and OT callouts stay two separate tools.",
     steps: [
-      { n: "8.1", title: "Job runner", status: "Updated",
+      { n: "8.1", title: "Job runner", status: "Done",
         problem: "Each plan assumes its own 'daily job' (storage retention 1.1, payroll 3.2 open-seat reminders, Logistics due alerts). FirstDue scheduled reports (Analytics 5.1) and OT callouts (Personnel and scheduling 4.1) need timed and triggered jobs too.",
         why: "One runner with a log is easier to watch and safer than many hidden timers.",
         fix: "A job table or Render cron that calls a protected server route. Each job is tenant-scoped, logged with start, end, result, and error, and safe to rerun. Times in the department time zone, 24-hour. Built December 24, 2026. Operator applied the JobRun table on staging at about 4:10 p.m. (Chicago); first check found the runner working (7 heartbeat rows, a pmDueScan row, a cleanup row). One more check after two hourly runs, then Done. server/jobs/runner.mjs ticks every minute inside the web service; each run claims a unique JobRun slot (jobKey, tenantId, scheduledFor) so it runs once even with two server copies. Jobs: pmDueScan (hourly, moved out of the text-outbox worker unchanged), heartbeat (hourly, one row per department with a staging web address), jobRunCleanup (daily, keeps 90 days). Whole-platform jobs store tenantId as an empty value, because Postgres treats empty (null) values as different and the unique slot would not hold. Until the JobRun table exists, the PM scan keeps running hourly without a lock (today's behavior) and the other jobs wait. Later: daily-at-HH:MM schedules in the department time zone arrive with the first job that needs them; SuperAdmin > Jobs list.",
@@ -760,7 +760,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1 and 4.2 Done · 8.1 Job runner live on staging, one more check · 5.2a built (tables and dry-run report), waiting for the operator's Neon SQL step</Text>
+        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1, 4.2 and 8.1 Done · 5.2a built (tables and dry-run report), waiting for the operator's Neon SQL step</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
       <Callout tone="info" title="Next: operator yes/no on the approval packets">

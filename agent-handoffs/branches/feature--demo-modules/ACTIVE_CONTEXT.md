@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-24 (America/Chicago) — 4.2 menu switches Done (staging column applied, click-checks passed, top Save button added). 8.1 JobRun live on staging (final check after two hourly runs). 5.2a built on feature branch only (Qualification + PersonQualification tables, `QualificationOverrideRequest.personUserId`, migration `20261224210000_add_qualifications`, dry-run `scripts/qualifications-report.mjs`). **Do NOT merge to staging until operator applies that SQL on staging Neon** (adds a column to an existing table). Then verify read-only, merge, 5.2b backfill after go. Detail: `sessions/2026-12-24-seat-qualifications-5-2a.md`.
+Updated: 2026-12-24 (America/Chicago) — 4.2 menu switches Done (staging column applied, click-checks passed, top Save button added). 8.1 JobRun live on staging (final check after two hourly runs). 5.2a applied on staging Neon 2026-12-25 and merged; 8.1 Done (Qualification + PersonQualification tables, `QualificationOverrideRequest.personUserId`, migration `20261224210000_add_qualifications`, dry-run `scripts/qualifications-report.mjs`). Next: 5.2b backfill after operator go. Detail: `sessions/2026-12-24-seat-qualifications-5-2a.md`.
 
 ---
 
