@@ -136,7 +136,7 @@ const stages: StageDef[] = [
         done: "An admin can add a qualification, put it on a person, and require it on a seat. After migration, current Kankakee assignments still match; a person missing a required seat qualification is not offered that seat.",
         files: "prisma/schema.prisma (after approval), server/trades/eligibility.mjs, src/scheduleUtils.ts, Personnel screens, Scheduler Settings.",
         checks: `${VERIFY}. Add tests for seat qualification matching. Existing trade tests are updated only where they assert the old hierarchy.`,
-        gate: "Approval packet written December 23, 2026 (card below this step). Schema approval. Depends on 5.1." },
+        gate: "Approved December 24, 2026. Built in four batches, each checked before the next: 5.2a tables plus a dry-run report (built December 24, 2026; waiting for the operator to run the Neon SQL on staging), 5.2b copy the data after the operator says go, with an old-rule vs new-rule check, 5.2c switch on the new seat rules and the per-seat accepts list in Scheduler Settings, 5.2d expiry dates, warnings and red flags through the job runner plus the rename fixes." },
     ],
   },
   {
@@ -173,7 +173,7 @@ const stages: StageDef[] = [
     id: "8", name: "Stage 8 — Background jobs and outbound delivery",
     summary: "One place to run scheduled work and send email, text, voice calls, and SFTP files. Needed by scheduled reports, OT callouts, open-seat sign-up reminders, due alerts, and storage retention. Reminders and OT callouts stay two separate tools.",
     steps: [
-      { n: "8.1", title: "Job runner", status: "Updated",
+      { n: "8.1", title: "Job runner", status: "Done",
         problem: "Each plan assumes its own 'daily job' (storage retention 1.1, payroll 3.2 open-seat reminders, Logistics due alerts). FirstDue scheduled reports (Analytics 5.1) and OT callouts (Personnel and scheduling 4.1) need timed and triggered jobs too.",
         why: "One runner with a log is easier to watch and safer than many hidden timers.",
         fix: "A job table or Render cron that calls a protected server route. Each job is tenant-scoped, logged with start, end, result, and error, and safe to rerun. Times in the department time zone, 24-hour. Built December 24, 2026. Operator applied the JobRun table on staging at about 4:10 p.m. (Chicago); first check found the runner working (7 heartbeat rows, a pmDueScan row, a cleanup row). One more check after two hourly runs, then Done. server/jobs/runner.mjs ticks every minute inside the web service; each run claims a unique JobRun slot (jobKey, tenantId, scheduledFor) so it runs once even with two server copies. Jobs: pmDueScan (hourly, moved out of the text-outbox worker unchanged), heartbeat (hourly, one row per department with a staging web address), jobRunCleanup (daily, keeps 90 days). Whole-platform jobs store tenantId as an empty value, because Postgres treats empty (null) values as different and the unique slot would not hold. Until the JobRun table exists, the PM scan keeps running hourly without a lock (today's behavior) and the other jobs wait. Later: daily-at-HH:MM schedules in the department time zone arrive with the first job that needs them; SuperAdmin > Jobs list.",
@@ -275,6 +275,7 @@ const decided = [
   ["2026-12-24", "Menu switches (4.2)", "Approved: Tenant.disabledMenusJson column. A brand-new module starts OFF for every existing department until Fire Ultimate HQ turns it on (operator chose off for all, not only paid modules)."],
   ["2026-12-24", "Seat qualifications (5.2)", "Approved: Qualification and PersonQualification tables and the QualificationOverrideRequest.personUserId column. Seat rule: each department sets, per apparatus seat, a list of accepted qualifications; a person needs any one of them. Out of Rank stays an approved override (green name) that Payroll can read for OOR pay. Operator examples that fit: Engine 4 seat 1 officer (OOR firefighter by override), seat 2 E4 driver, ambulance seat 1 Paramedic and seat 2 EMT-B or Paramedic."],
   ["2026-12-24", "Qualification expiry (5.2)", "Dates are optional; blank means never expires. Paramedic and EMT-B use the EMS license expiry already on Personnel details, so it is entered once. An expired qualification stops counting the day after it expires, with a warning 30 days before. Shifts already scheduled after the expiry stay on the schedule, the seat is flagged red, and admins are notified so someone swaps the person (operator, December 24, 2026). No seat needs two different qualifications at once, so 'any one of' covers every seat."],
+  ["2026-12-24", "5.2 in four batches", "Operator chose the split: 5.2a tables and a read-only dry-run report (no data change), 5.2b copy the data after go, 5.2c switch on the new rules and the per-seat accepts list, 5.2d expiry, warnings and rename fixes. Dry run on staging December 24, 2026: all 64 scheduler people in ciems, kankakee and watsekademo match an account; nothing unmatched. The copied seat lists keep today's ranking (a higher rank still fits a lower seat) until admins trim them in 5.2c."],
   ["2026-12-24", "Build order", "Operator: 8.1 job runner first, then 4.2 department menu switches, then 5.2 seat qualifications. 4.2 and 5.2 packet questions still need answers."],
   ["2026-12-23", "Rename gaps", "Fix the split-shift and qualification rename gaps with Stage 5.2, not as a separate batch now."],
 ];
@@ -759,7 +760,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1 and 4.2 Done · 8.1 Job runner live on staging, one more check · Next is 5.2 Seat qualifications</Text>
+        <Text size="small" tone="tertiary">Updated December 24, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1, 4.2 and 8.1 Done · 5.2a built (tables and dry-run report), waiting for the operator's Neon SQL step</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
       <Callout tone="info" title="Next: operator yes/no on the approval packets">

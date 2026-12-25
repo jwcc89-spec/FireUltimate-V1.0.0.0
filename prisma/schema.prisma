@@ -40,6 +40,8 @@ model Tenant {
   tradeRequests               TradeRequest[]
   qualificationOverrideRequests QualificationOverrideRequest[]
   personnelDetails            PersonnelDetails[]
+  qualificationList           Qualification[]
+  personQualifications        PersonQualification[]
   groups                      Group[]
   groupMembers                GroupMember[]
   accessGrants                AccessGrant[]
@@ -1173,6 +1175,8 @@ model QualificationOverrideRequest {
   requesterUsername     String
   requesterName         String
   personName            String
+  /// Who the override is for (Shared foundations 5.2). personName stays for display.
+  personUserId          String?
   shiftType             String   @default("")
   apparatus             String   @default("")
   unitId                String   @default("")
@@ -1187,6 +1191,48 @@ model QualificationOverrideRequest {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, status])
+}
+
+/// A department's qualification list (Shared foundations 5.2). Seats and people point at the id, so a rename is one row.
+model Qualification {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  color     String   @default("")
+  /// Display order; today's list order (top = first).
+  sortOrder Int      @default(0)
+  /// Retired qualifications stay for history.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  updatedBy String   @default("")
+
+  tenant Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  people PersonQualification[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+/// A qualification one person holds. An expired one stops counting the day after expiresOn.
+model PersonQualification {
+  id              String    @id @default(cuid())
+  tenantId        String
+  userId          String
+  qualificationId String
+  issuedOn        DateTime? @db.Date
+  expiresOn       DateTime? @db.Date
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  updatedBy       String    @default("")
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  qualification Qualification @relation(fields: [qualificationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, qualificationId])
+  @@index([tenantId])
+  @@index([qualificationId])
 }
 
 /// One row per incident call number per tenant: Fire Recovery billing submit + cached billing status.
@@ -1259,6 +1305,7 @@ model User {
   conversationParticipants ConversationParticipant[]
   conversationMessages     ConversationMessage[]     @relation("ConversationSender")
   maintenanceAssignments   MaintenanceRecord[]       @relation("MaintenanceAssignee")
+  qualifications           PersonQualification[]
 
   @@unique([tenantId, username])
   @@index([tenantId])
