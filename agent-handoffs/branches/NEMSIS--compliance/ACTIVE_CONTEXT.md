@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-24 (America/Chicago). Product version **2.1.2**. 15.1–15.6 passed click-check 2026-12-24. Stage 16 passed click-check 2026-12-24. 9.3 agent review, Patient Lookup POST and Destination address fix passed click-check 2026-12-24. Monitor is LIFEPAK 35 (not 15). Waiting on NEMSIS ticket NEMSD-7883, EMS|MC and Stryker replies.
+Updated: 2026-12-24 (America/Chicago). Product version **2.1.2**. 15.1–15.6 passed click-check 2026-12-24. Stage 16 and State Submission click-checks passed (2026-12-26). 9.3 agent review, Patient Lookup POST and Destination address fix passed click-check 2026-12-24. Monitor is LIFEPAK 35 (not 15). Waiting on NEMSIS ticket NEMSD-7883, EMS|MC and Stryker replies.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance`. Staging `staging/staging-checks` (`https://cifpdil.staging.fireultimate.app` or ciems). Confirm `pwd`. Do not `cd` to a Mac path.
