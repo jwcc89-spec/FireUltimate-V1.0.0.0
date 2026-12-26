@@ -66,6 +66,11 @@ function ResidentZipAdd({ existing, onAdd }: { existing: string[]; onAdd: (zip: 
   );
 }
 
+/** Red until the field holds a value the state file accepts, then green (same dot as the chart). */
+function RequiredDot({ done }: { done: boolean }) {
+  return <span className={`ems-required${done ? " done" : ""}`} aria-label={done ? "required, filled in" : "required, missing or not valid"} />;
+}
+
 type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "workflows" | "qm" | "billing" | "submission";
 
 const TABS: { id: Tab; label: string }[] = [
@@ -637,24 +642,43 @@ export function EmsSettingsPage() {
         <article className="panel">
           {tab === "agency" ? (
             <div className="ems-settings-panel ems-settings-form">
+              <p className="ems-required-legend">
+                <span className="ems-required" aria-hidden="true" /> Required for a valid NEMSIS or IDPH file
+                <span className="ems-required done" aria-hidden="true" /> Filled in correctly
+              </p>
               <label>
-                Agency Name (printed on charts)
+                <span className="ems-settings-required-label">
+                  Agency Name (printed on charts)
+                  <RequiredDot done={Boolean(settings.agencyName.trim())} />
+                </span>
                 <input type="text" value={settings.agencyName} maxLength={200} onChange={(event) => set({ agencyName: event.target.value })} />
               </label>
               <label>
-                IDPH Agency ID (dAgency.01)
+                <span className="ems-settings-required-label">
+                  IDPH Agency ID (dAgency.01)
+                  <RequiredDot done={/^\d{4}$/.test(settings.agencyStateId.trim())} />
+                </span>
                 <input type="text" inputMode="numeric" value={settings.agencyStateId} maxLength={50} placeholder="4 digits, for example 1234" onChange={(event) => set({ agencyStateId: event.target.value })} />
               </label>
               <label>
-                Agency Number (dAgency.02)
+                <span className="ems-settings-required-label">
+                  Agency Number (dAgency.02)
+                  <RequiredDot done={/^\d{4}$/.test(settings.agencyNumber.trim()) && settings.agencyNumber.trim() === settings.agencyStateId.trim()} />
+                </span>
                 <input type="text" inputMode="numeric" value={settings.agencyNumber} maxLength={50} placeholder="Same 4 digits as the IDPH Agency ID" onChange={(event) => set({ agencyNumber: event.target.value })} />
               </label>
               <label>
-                State
+                <span className="ems-settings-required-label">
+                  State
+                  <RequiredDot done={/^[A-Z]{2}$/.test(settings.agencyState.trim())} />
+                </span>
                 <input type="text" value={settings.agencyState} maxLength={2} placeholder="2 letters, for example IL" onChange={(event) => set({ agencyState: event.target.value.toUpperCase() })} />
               </label>
               <label>
-                EMS System
+                <span className="ems-settings-required-label">
+                  EMS System
+                  <RequiredDot done={/^\d{4}$/.test(settings.emsSystemCode) && settings.emsSystemCode !== settings.agencyStateId.trim()} />
+                </span>
                 <NerisFlatSingleOptionSelect
                   inputId="ems-system"
                   value={settings.emsSystemCode}

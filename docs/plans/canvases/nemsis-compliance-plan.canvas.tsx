@@ -952,7 +952,7 @@ const decided = [
 ];
 
 const stillOpen = [
-  ["Required markers on settings tabs", "Operator asked 2026-12-26 for red-then-green required markers on the ePCR Settings tabs. Demographics already marks Mandatory and Required fields (Required turns to nothing when filled). Proposed: Agency tab (name, IDPH Agency ID, agency number, state, EMS system), Units IDPH Vehicle #, Crew level/license. Waiting on operator go."],
+  ["Required markers on settings tabs", "Operator asked 2026-12-26 for red-then-green required markers on the ePCR Settings tabs. Demographics already marks Mandatory and Required fields (Required turns to nothing when filled). Agency tab built 2026-12-26 (name, IDPH Agency ID, agency number matching the ID, state, EMS system; red until valid, then green). Units and Crew not asked yet. Waiting on operator click-check."],
   ["IDPH rollout blockers (2026-12-24)", "See docs/ems/production-rollout-checklist.md. Open: what goes to main (staging carries other worktrees' work); which migrations production already has (operator runs prisma migrate status, read-only); the IDPH organization value (ask Kelly); whether IDPH wants to watch a first file; HIPAA (9.1 BAAs, 9.3 checklist) and the contract before real charts."],
   ["IDPH details", "Draft reply to Kelly in docs/ems/correspondence.md (operator sends): go-live likely January, not signed yet; confirm TAC not required; 3.5.1 .sch file; Illinois StateDataSet XML; web service + test endpoint; System Number 0746 and eResponse.13 format."],
   ["NEMSIS login", "Account details sent to NEMSIS 2026-12-10. Operator posted a follow-up on NEMSD-7883 on 2026-12-22 after email replies were disabled. Waiting for VSA + Okta accounts. VSA credentials go in server environment only."],

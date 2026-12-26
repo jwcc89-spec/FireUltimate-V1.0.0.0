@@ -18723,3 +18723,9 @@ body.neris-ehr-open .page-content {
   align-items: end;
   margin-bottom: 0.75rem;
 }
+
+.ems-settings-required-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
