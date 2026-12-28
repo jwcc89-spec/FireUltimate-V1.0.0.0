@@ -4,6 +4,7 @@ import { checkDemNemsis, downloadDemXml, type NemsisCheckResult, type NemsisIssu
 import type { DemImporter } from "../../ems/demImport";
 import { errorText } from "../maintenance/maintenanceUtils";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
+import { RequiredDot } from "./RequiredDot";
 import {
   DEM_SECTIONS,
   DEM_SECTION_LABELS,
@@ -244,7 +245,7 @@ function Leaf({ node, instance, onChange, locked }: { node: DemNode; instance: D
       <label htmlFor={`${baseId}-0`} title={node.def}>
         <span>{node.name ?? node.n}</span>
         <span className="ems-dem-id">({node.n})</span>
-        {isRequired && !filledValid ? <span className="ems-dem-required-text">Required</span> : null}
+        {isRequired ? <RequiredDot done={filledValid} /> : null}
       </label>
       {locked === undefined && many && attributes.length === 0 && node.o && node.o.length > 0 ? (
         <MultiPick node={node} options={node.o} value={read(node.n).filter(Boolean)} onChange={(next) => onChange({ ...instance, v: { ...instance.v, [node.n]: next } })} />
@@ -415,7 +416,7 @@ function Nodes({
           <div key={node.n} data-dem-element={node.n} className="ems-dem-groups">
             <h3>
               {label}
-              {node.min > 0 && entries.length === 0 ? <span className="ems-dem-required-text">At least one required</span> : null}
+              {node.min > 0 ? <RequiredDot done={entries.length > 0} /> : null}
             </h3>
             {node.def ? <p className="field-hint">{node.def}</p> : null}
             {entries.map((entry, index) => (
@@ -624,7 +625,7 @@ export function EmsDemEditor({
   return (
     <div className="ems-settings-panel ems-settings-form ems-dem">
       <p className="field-hint">
-        Your agency's demographic record (NEMSIS DEM), sent to the state with the charts. Fields marked required must be filled before the file passes. The name, state ID and agency number come from the Agency tab.
+        Your agency's demographic record (NEMSIS DEM), sent to the state with the charts. A red dot marks a field the state file requires; it turns green when filled in correctly. The name, state ID and agency number come from the Agency tab.
       </p>
       <DemCheck
         dirty={dirty}

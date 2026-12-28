@@ -20,6 +20,7 @@ import { DOSE_UNIT_KEY, doseOf, formatDose, type MedDose } from "../../ems/medDo
 import { BillingSettingsPanel } from "./EmsBillingSettings";
 import { WorkflowSettingsPanel } from "./EmsWorkflowSettings";
 import { SubmissionSettingsPanel } from "./EmsSubmissionSettings";
+import { RequiredDot, RequiredDotLegend } from "./RequiredDot";
 import { restockOf, type RestockEntry } from "../../ems/restock";
 import { useModuleLookups } from "../../moduleLookups";
 import { getNerisValueOptions } from "../../nerisMetadata";
@@ -64,11 +65,6 @@ function ResidentZipAdd({ existing, onAdd }: { existing: string[]; onAdd: (zip: 
       </button>
     </div>
   );
-}
-
-/** Red until the field holds a value the state file accepts, then green (same dot as the chart). */
-function RequiredDot({ done }: { done: boolean }) {
-  return <span className={`ems-required${done ? " done" : ""}`} aria-label={done ? "required, filled in" : "required, missing or not valid"} />;
 }
 
 type Tab = "agency" | "demographics" | "units" | "agencies" | "crew" | "lists" | "fields" | "workflows" | "qm" | "billing" | "submission";
@@ -642,10 +638,7 @@ export function EmsSettingsPage() {
         <article className="panel">
           {tab === "agency" ? (
             <div className="ems-settings-panel ems-settings-form">
-              <p className="ems-required-legend">
-                <span className="ems-required" aria-hidden="true" /> Required for a valid NEMSIS or IDPH file
-                <span className="ems-required done" aria-hidden="true" /> Filled in correctly
-              </p>
+              <RequiredDotLegend />
               <label>
                 <span className="ems-settings-required-label">
                   Agency Name (printed on charts)
@@ -751,12 +744,13 @@ export function EmsSettingsPage() {
           ) : null}
           {tab === "units" ? (
             <div className="ems-settings-panel">
+              <RequiredDotLegend />
               <p className="field-hint">
                 Units come from Admin Functions &gt; Setup/Configuration &gt; Department Apparatus. Set each unit&apos;s call sign and level of
                 care here; to add or rename a unit, change it in Department Apparatus.
               </p>
               <p className="field-hint">
-                IDPH Vehicle # is the unit number sent to IDPH (eResponse.13): 2 digits, NT for a non-transport unit, or the agency number plus 2
+                IDPH Vehicle # is required: it is the unit number sent to IDPH (eResponse.13): 2 digits, NT for a non-transport unit, or the agency number plus 2
                 digits{settings.agencyStateId ? ` (for example ${settings.agencyStateId}01)` : ""}. IDPH flags any other value.
               </p>
               <table className="ems-settings-table">
@@ -765,7 +759,11 @@ export function EmsSettingsPage() {
                     <th>Unit</th>
                     <th>Type</th>
                     <th>Call Sign</th>
-                    <th>IDPH Vehicle #</th>
+                    <th>
+                      <span className="ems-settings-required-label">
+                        IDPH Vehicle # <RequiredDot done={unitRows.length > 0 && unitRows.every((row) => IL_VEHICLE_NUMBER.test(row.stateVehicleNumber))} />
+                      </span>
+                    </th>
                     <th>Level of Care</th>
                     <th />
                   </tr>
@@ -795,6 +793,7 @@ export function EmsSettingsPage() {
                           placeholder="01 or NT"
                           onChange={(event) => changeUnit(row.unitId, { stateVehicleNumber: event.target.value.toUpperCase() })}
                         />
+                        <RequiredDot done={IL_VEHICLE_NUMBER.test(row.stateVehicleNumber)} />
                         {row.stateVehicleNumber && !IL_VEHICLE_NUMBER.test(row.stateVehicleNumber) ? (
                           <small className="field-error">Use 2 digits, NT, or agency + 2 digits</small>
                         ) : null}

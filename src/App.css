@@ -18729,3 +18729,16 @@ body.neris-ehr-open .page-content {
   align-items: center;
   gap: 0.35rem;
 }
+
+.ems-settings-table td .ems-required {
+  display: inline-block;
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
+
+.ems-dem-field label .ems-required,
+.ems-dem-groups h3 .ems-required {
+  display: inline-block;
+  margin-left: 0.35rem;
+  vertical-align: middle;
+}
