@@ -207,6 +207,13 @@ export function onHandFrom(lines) {
   return byLot;
 }
 
+/** A kit can stop being a drug box only once the ledger shows nothing left in it. */
+export async function assertDrugBoxEmpty(prisma, tenantId, kitId) {
+  const lines = await prisma.controlledEventLine.findMany({ where: { tenantId, kitId } });
+  const stillHolds = [...onHandFrom(lines).values()].some((entry) => entry.quantity !== 0);
+  if (stillHolds) throw new PublicError("This box still holds controlled drugs. Transfer or dispose of them first.");
+}
+
 function drugTotalsForBox(byLot, kitId) {
   const totals = new Map();
   for (const entry of byLot.values()) {
@@ -936,11 +943,7 @@ export function register(app, prisma) {
         return;
       }
       const drugBox = request.body?.drugBox === true;
-      if (!drugBox) {
-        const lines = await prisma.controlledEventLine.findMany({ where: { tenantId, kitId: kit.id } });
-        const stillHolds = [...onHandFrom(lines).values()].some((entry) => entry.quantity !== 0);
-        if (stillHolds) throw new PublicError("This box still holds controlled drugs. Transfer or dispose of them first.");
-      }
+      if (!drugBox) await assertDrugBoxEmpty(prisma, tenantId, kit.id);
       await prisma.kit.updateMany({
         where: { id: kit.id, tenantId, deletedAt: null },
         data: { detailsJson: { ...detailsOf(kit), drugBox }, updatedBy: actorOf(request) },

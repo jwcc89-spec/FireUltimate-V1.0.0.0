@@ -85,7 +85,7 @@ const phase0: Batch[] = [
     click: "Operator: Neon backup branch, paste SQL, confirm. About 15 minutes.",
   },
   {
-    id: "B0", title: "NERIS form fixes, NERIS 1.5 check, ePCR narrative dot", status: "Next",
+    id: "B0", title: "NERIS form fixes, NERIS 1.5 check, ePCR narrative dot", status: "Done",
     when: "Day 1, in parallel with A0", agentTime: "45-60 min", model: NORMAL,
     refs: "Priority list N4, N5, N7, N8, N9, N10; backlog 6.1 and 7.1; NEMSIS narrative gap",
     problem: "Small NERIS form issues remain open and the form uses the pre-1.5 NERIS lists.",
@@ -109,7 +109,7 @@ const phase0: Batch[] = [
     click: "Click session B-1.",
   },
   {
-    id: "C0", title: "Logistics 2.5 flow changes, plus the Analytics count engine", status: "Next",
+    id: "C0", title: "Logistics 2.5 flow changes, plus the Analytics count engine", status: "Done",
     when: "Day 1, in parallel with A0", agentTime: "45-60 min", model: NORMAL,
     refs: "Logistics 2.5; Analytics 1.1 (server part)",
     problem: "Sealed kits (2.5) is built but the operator said the flow does not fit most departments yet. Analytics has no server query code.",
@@ -964,7 +964,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A0 done December 29 · Next: A1 (Lane A); B0 and C0 follow their own cards</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A0, B0 and C0 done December 29 · Next: A1 (Lane A)</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">

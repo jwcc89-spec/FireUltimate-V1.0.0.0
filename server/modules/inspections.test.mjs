@@ -23,6 +23,11 @@ function createFakePrisma() {
     checklistSubmission: [],
     checklistAssignment: [],
     kit: [],
+    controlledSettings: [],
+    controlledEvent: [],
+    controlledEventLine: [],
+    controlledLot: [],
+    controlledDrug: [],
     part: [],
     partTransaction: [],
     user: [],
@@ -823,6 +828,20 @@ test("daily rig checks keep their own templates and numbers; level answers and k
     assert.equal((await call("GET", "/api/inspections")).json.data.length, 0);
     const report = await call("GET", `/api/inspections/${saved.json.data.id}`);
     assert.ok(report.json.data.sections.some((section) => section.title === "Kit: Jump Bag"));
+
+    // Once the kit is sealed the rig check asks for the seal only, even when the browser still sends counts.
+    prisma.tables.kit.find((row) => row.id === "kitA").detailsJson.seal = "tag";
+    const sealedKits = await call("GET", "/api/inspections/unit-kits?unit=E1");
+    assert.deepEqual(sealedKits.json.data[0].items.map((item) => [item.id, item.type]), [["kit-kitA-seal", "kitSeal"]]);
+    const noSeal = await call("POST", "/api/inspections", { body });
+    assert.equal(noSeal.status, 400);
+    assert.match(noSeal.json.message, /seal/i);
+    const sealOnly = await call("POST", "/api/inspections", {
+      body: { ...body, results: { ...body.results, "kit-kitA-seal": { sealColor: "green", sealNumber: "200" } } },
+    });
+    assert.equal(sealOnly.status, 201, JSON.stringify(sealOnly.json));
+    assert.equal(sealOnly.json.data.results["kit-kitA-seal"].result, "OK");
+    assert.equal(sealOnly.json.data.results["kit-kitA-epi"], undefined, "a sealed kit is never counted on a rig check");
 
     const levelTemplate = await call("POST", "/api/inspections/templates", {
       role: "admin",

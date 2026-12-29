@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDefaultNerisFormValues, repairFallbackCallTimes } from "./nerisMetadata";
+import { nerisRequiredWhenMet } from "./api/nerisFieldLayout";
+import { formatNerisValueForNarrative } from "./narrativeBuilder";
+import {
+  createDefaultNerisFormValues,
+  currentNerisValue,
+  getNerisValueOptions,
+  repairFallbackCallTimes,
+  validateNerisSection,
+} from "./nerisMetadata";
+import { portalPanelStyle } from "./nerisPanelPosition";
 
 test("CAD 'YYYY-MM-DD HH:MM:SS' received time seeds onset and call times", () => {
   const values = createDefaultNerisFormValues({
@@ -46,4 +55,35 @@ test("repair leaves real times alone and does nothing without a CAD time", () =>
   const defaults = createDefaultNerisFormValues({ callNumber: "26-1", receivedAt: "" });
   const draft = { ...defaults, incident_time_call_create: "2026-12-14T15:30:13" };
   assert.equal(repairFallbackCallTimes(draft, defaults), draft);
+});
+
+test("the old DETATCHED spelling still maps, validates and displays; only DETACHED is offered", () => {
+  const offered = getNerisValueOptions("location_use").map((option) => option.value);
+  assert.ok(!offered.some((value) => value.includes("DETATCHED")));
+  for (const leaf of ["GARAGE", "SINGLE_FAMILY_DWELLING"]) {
+    const saved = `RESIDENTIAL||DETATCHED_${leaf}`;
+    const current = `RESIDENTIAL||DETACHED_${leaf}`;
+    assert.equal(currentNerisValue(saved), current);
+    assert.ok(offered.includes(current));
+    const values = { ...createDefaultNerisFormValues({ callNumber: "26-1", receivedAt: "" }), location_use_primary: saved };
+    assert.equal(validateNerisSection("location", values).errors.location_use_primary, undefined);
+    assert.equal(values.location_use_primary, saved);
+    assert.match(formatNerisValueForNarrative("location_use_primary", saved), /^Detached /);
+    assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [saved] }, () => [current]));
+    assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [current] }, () => [saved]));
+  }
+});
+
+test("a dropdown panel always fits inside the window", () => {
+  for (const height of [320, 600, 768, 1080]) {
+    for (let top = 0; top < height; top += 20) {
+      const viewport = { width: 1024, height };
+      const style = portalPanelStyle({ top, bottom: top + 36, left: 900, width: 200 }, 280, viewport);
+      const panel = Number.parseFloat(String(style.maxHeight));
+      const panelTop = style.top === "auto" ? height - Number(style.bottom) - panel : Number(style.top);
+      assert.ok(panel >= 200, `room to scroll at ${height}/${top}`);
+      assert.ok(panelTop >= 0 && panelTop + panel <= height, `inside the window at ${height}/${top}`);
+      assert.ok(Number(style.left) + Number(style.width) <= viewport.width);
+    }
+  }
 });

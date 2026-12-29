@@ -3,6 +3,8 @@
  * Stored per tenant in DepartmentDetails.payloadJson.nerisFieldLayout — no new schema.
  */
 
+import { currentNerisValue } from "../nerisMetadata";
+
 export interface NerisRequiredWhen {
   key: string;
   values: string[];
@@ -50,8 +52,8 @@ export function nerisRequiredWhenMet(
   valueOf: (fieldId: string) => string[],
 ): boolean {
   if (!rule?.key || !Array.isArray(rule.values) || rule.values.length === 0) return false;
-  const current = valueOf(rule.key).map((entry) => entry.trim()).filter(Boolean);
+  const current = valueOf(rule.key).map((entry) => currentNerisValue(entry.trim())).filter(Boolean);
   if (current.length === 0) return false;
-  const wanted = new Set(rule.values.map((entry) => entry.trim()).filter(Boolean));
+  const wanted = new Set(rule.values.map((entry) => currentNerisValue(entry.trim())).filter(Boolean));
   return current.some((entry) => wanted.has(entry));
 }

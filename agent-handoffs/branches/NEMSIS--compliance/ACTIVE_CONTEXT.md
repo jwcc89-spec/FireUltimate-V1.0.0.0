@@ -15,12 +15,15 @@ Updated: 2026-12-29 (America/Chicago). Product version **2.1.2**.
 - IDPH sender (8.2/8.3) is built and **off**: `server/modules/emsSubmit.mjs`, ePCR Settings > State Submission. Nothing has contacted IDPH.
 
 ## Next
+- **Kankakee sprint, Lane B** (`docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx`) overrides everything below. **B0 is built and on staging** (click session B-1). Next is **B1 + B2** in one run, only after Lane A's A1 tables are applied on staging and merged.
+- B3 waits for the operator to approve the must-fix list in `docs/plans/NERIS_N13_SCHEMA_VERSION_FINDINGS.md`. The live NERIS API is now 1.6.0.
+- After the sprint:
 - Canvas step **6b.2**, following `docs/ems/production-rollout-checklist.md`. Clear its blockers first:
   1. Operator checks with the other worktrees: staging carries their work, so promoting to `main` promotes it too.
   2. Operator runs the read-only production `prisma migrate status` (checklist step 2).
   3. Operator asks Kelly for the IDPH **organization** value and whether she wants to watch the first real file.
 - Then production ciems, then one QueryLimit login check (approved; sends no chart; run only when the operator says so).
-- Small gap to offer: the chart's Narrative box (eNarrative.01, Required) has no required dot. Vitals show dots only for the department's required categories, though NEMSIS also lists others (SpO2, ETCO2, glucose, ECG, stroke) as Required (Not Recorded allowed).
+- Small gap to offer: Vitals show dots only for the department's required categories, though NEMSIS also lists others (SpO2, ETCO2, glucose, ECG, stroke) as Required (Not Recorded allowed).
 
 ## Hard rules
 - Never leave uncommitted files. Staging-only click tests (numbered). No local `npm run dev` unless no other way.
@@ -34,5 +37,6 @@ Updated: 2026-12-29 (America/Chicago). Product version **2.1.2**.
 ## Open decisions / waiting
 - Operator: 9.1 BAAs, 9.3 sign-off checklist (`docs/ems/data-handling-review.md`), 6 Stryker questions (`docs/ems/physio-lifenet-research.md`, monitor is LIFEPAK 35).
 - Outside replies: NEMSIS VSA + Okta (NEMSD-7883, step 7.1), EMS|MC (14.2), Stryker (14b.2).
+- Operator: Fire, Exposures and Rescues/Casualties answers are not sent to NERIS (must-fix list, part E). Decide whether to add them.
 - Undecided: separate Manual Defibrillation item; chart attachments (blocks QM Files tab); limiting locked-chart edits to the assigned reviewer (today anyone with QM access can edit when a Documentation review exists).
 - Decided, do not reopen: SSN stays as is (Option B); Crew level/license get no dots (Recommended only).

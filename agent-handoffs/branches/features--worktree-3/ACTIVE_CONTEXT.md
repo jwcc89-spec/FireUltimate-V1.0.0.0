@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-29 11:15 (Chicago). Kankakee demo sprint plan written and approvals mostly answered. Tip: see `git log -1 --oneline` (last plan commit `c3b582a`, also on staging).
+Updated: 2026-12-29 12:45 (Chicago). C0 built, tested and merged to staging; not click-checked. Tip: see `git log -1 --oneline`.
 
 ## Branch / tip
 - `features/worktree-3` = sprint **Lane C** (Logistics + Analytics). Session start: `git fetch origin`, `git pull --ff-only`, merge `origin/staging/staging-checks`. On conflict, stop and name the files. Never force-push.
@@ -11,7 +11,9 @@ Updated: 2026-12-29 11:15 (Chicago). Kankakee demo sprint plan written and appro
 ## Active plan / Next
 - Run first: `docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx` (demo 2027-01-06 on `https://kankakee.staging.fireultimate.app`). Weblink: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/697e0281-b406-48b9-aa1c-183019c1404b` (in the README). Republish to that same id; never create another.
 - Lanes: A `feature/demo-modules` (V1.0.0.0) A0→A1 (SQL)→A2+A3→A4+A5→A6+A7→A8+A9→A10 stretch; B `NEMSIS/compliance` (worktree2) B0→B1+B2→B-R (Kelly, Dec 30)→B3+B4→B5→B6; C here.
-- **Next (Lane C): C0** = 2.5 tidy-up (Tag seal default when a kit is sealed; save the Drug box flag in the same request as the kit to stop duplicates) + Analytics count engine (`server/analytics/incidentCounts.mjs`). No operator input needed. C1 waits until A1 tables are applied on staging and merged.
+- C0 Done: Sealed kit checkbox and one-request Drug box save on Assets > Kits; count engine `server/analytics/incidentCounts.mjs` (no page or route yet; C4 uses `incidentCounts` / `loadCalls`). Click steps and definitions: `sessions/2026-12-29-sprint-c0.md`.
+- **Next (Lane C): C1**, but only after the A1 tables are applied on staging and merged.
+- The published sprint weblink still shows C0 as Next until the daily republish.
 - Edit only Lane C batch statuses on the sprint canvas; Lane A owns the header and README row. Follow the File ownership tab.
 
 ## Hard rules
