@@ -201,6 +201,9 @@ const decided = [
   ["2026-12-29", "Time off approvers", "Admin, Sub Admin, plus approving seats: whoever fills an admin-picked seat (for example Car 6 officer, including OOR) can decide any future request, only during the 0700-to-0700 shift day they work that seat (approved December 29). Types editable and hideable. Sprint A7."],
   ["2026-12-29", "Overtime Equalization", "Callouts follow the Overtime Equalization list and the KFD rules, programmed and published by Fire Ultimate; members view list and rules; admins adjust the list with reasons and set callout waves (default: all eligible, then ineligible). Sprint A8 and A9."],
   ["2026-12-29", "Part-time limits", "None for Kankakee; 3.2 part-time rules parked."],
+  ["2026-12-29", "Department Seniority", "Hire date per person in Personnel Management builds the Department Seniority list in File Center (rank, hire date, years; no promotions). Used for vacation bids and the OT tie-break. Sprint A4."],
+  ["2026-12-29", "OT hiring rules", "KFD NQ / IE / E rules, front then back half, charges once the day is filled, Contract or Broadcast mode, OT sheet review and publish, editable reply texts. Sprint A8 and A9."],
+  ["2026-12-29", "Vacation bidding", "Per shift by Department Seniority; 72 hours per member; shift commander accepts and sends to the next. Sprint A10."],
 ];
 
 const stillOpen = [

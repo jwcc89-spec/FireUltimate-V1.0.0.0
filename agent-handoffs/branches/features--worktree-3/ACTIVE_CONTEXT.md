@@ -26,5 +26,6 @@ Updated: 2026-12-29 11:15 (Chicago). Kankakee demo sprint plan written and appro
 - Logistics Stages 1, 2 (2.1–2.4), 3, Groups, Stage 5 Labor tab: click-checked. 2.5 sealed kits is built, not accepted: change it, do not rebuild (`server/modules/kitSeals.mjs`, `src/pages/kits/`, seal row in `InspectionsPage.tsx`).
 
 ## Open decisions (operator)
-- Sprint approvals still open: 11 vacation bid rules, 15 Logistics 2.5 change list, 17 kankakee NERIS entity ID, 18 KANCOMM emails reaching kankakee, 22 KFD overtime/Equalization rules text.
+- Sprint approvals still open: 15 Logistics 2.5 change list (asked back: what to change, or accept as is), 24 hire date/seniority in `PersonnelDetails.detailsJson`, 25 whether eligible members who do not answer are charged.
+- Kankakee staging has no NERIS entity ID; operator is contacting the NERIS helpdesk (Software Vendor Request). KANCOMM emails still reach kankakee.
 - 2.5: should "Seal found broken or missing" still need an explanation and save flagged?
