@@ -253,6 +253,8 @@ const decided = [
   ["2026-12-23", "Narcotics count", "Operator: the count frequency is set by each department's admin (every 12 or 24 hours, weekly or monthly). The drug list is fully admin-editable and starts with Fentanyl, Ketamine, Morphine and Versed. Seal tag colors are red, green, blue, purple, yellow and orange. A tag number can be recorded, and the admin makes it required or not recorded.", "2.2"],
   ["2026-12-23", "Narcotics tables", "Operator approved the Stage 2.1 tables. Drug boxes are kits ticked as drug boxes. Every count and event has two PIN signers; the second signer is picked from a list and types their PIN on the same device. Allowed EMS levels are optional (none ticked = anyone with the sign permission). A box's expected seal tag is the last one written by a count or any box-opening event, so a new tag after a logged event is not flagged.", "2.1–2.4"],
   ["2026-12-22", "Stage 1 rewrite", "Operator confirmed Assets spelling, dropping Logistics and Apparatus groups, Controlled Substances under E-Checks, Daily Rig Checks separate from Apparatus Inspections, and Department Details lists for Apparatus and Stations in 1.1.", "1"],
+  ["2026-12-29", "Modules", "Assets lists what the department owns (admin adds, edits, deletes). Every check, inspection and reseal is done in E-Checks. Problems found in a check go to Maintenance as a work order. Separately sold: Assets base, Maintenance and E-Checks add-ons.", "Sprint C2"],
+  ["2026-12-29", "PPE", "Intervals 6 / 12 / 12 months and retire at 10 years, editable per PPE type. PPE checks in E-Checks and on the due list.", "5.1, sprint C2"],
 ];
 
 const stillOpen = [
