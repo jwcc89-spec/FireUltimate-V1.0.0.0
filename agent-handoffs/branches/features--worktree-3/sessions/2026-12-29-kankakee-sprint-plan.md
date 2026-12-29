@@ -16,7 +16,7 @@
 - 11: vacation bid per shift by Department Seniority (hire date, no promotions), 72 hours each from receipt, submit → shift commander accepts and sends to next, limits from schedule + vacation Kelly layout (A10). Department Seniority list built from hire dates in Personnel Management, kept in File Center > Department Lists (A4).
 - 17: kankakee staging has no NERIS entity ID; operator will contact the NERIS helpdesk (neris.helpdesk@ul.org / Jira portal "Software Vendor Request"). 18: KANCOMM emails still arrive.
 - 22: KFD OT rules received (NQ / IE / E, officers IE at 4 on, eligible charged on accept or decline, IE never charged, charges applied once the day is filled, front-then-back-half walk with pickup, 100-hour drop, new members at highest hours). A8 = list + tested rule engine (12/27/26 example as fixture with made-up names); A9 = Broadcast/Contract run, reply templates, OT sheet review, publish to schedule + File Center.
-- New open: 15 (asked back), 24 (hire date fields in detailsJson), 25 (charging for no answer). No inbound SMS hook exists; "YES" uses an in-app link for the demo.
+- 15: the seal-only daily check was already built Dec 24 (Tag seal kits); C0 adds the Tag seal default and fixes the duplicate-kit gap. 24: approved. 25: eligible members are charged on accept, decline or no answer, both modes. All Day 1 approvals answered. No inbound SMS hook exists; "YES" uses an in-app link for the demo.
 
 ## Weblinks
 - Cloud agent bc-0a3d99dd publishing all changed plans plus the new sprint canvas (from staging `0e5c2cc`); follow-up needed to republish sprint, personnel and analytics from `c3b582a` and to add the sprint weblink to the README.

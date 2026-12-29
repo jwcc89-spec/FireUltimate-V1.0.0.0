@@ -115,7 +115,7 @@ const phase0: Batch[] = [
     problem: "Sealed kits (2.5) is built but the operator said the flow does not fit most departments yet. Analytics has no server query code.",
     why: "2.5 must be accepted before Supplies and the due list build on it. The count engine has no shared-file needs, so it can start before A0 lands.",
     fix: [
-      "2.5: build the operator's change list (Day 1 approval 15). Change the existing code; do not rebuild it: server/modules/kitSeals.mjs, src/pages/kits/, the seal row in src/pages/maintenance/InspectionsPage.tsx. Kit settings stay in Kit.detailsJson (no schema). If the list is not ready, skip this part. Moving the reseal action into E-Checks happens in C2 (it needs the A0 route).",
+      "2.5 (Day 1 approval 15): no new flow changes. The operator's change (the daily rig check only confirms the seal; a full kit check happens only on Open and Reseal) was built Dec 24 for kits set to Tag seal. Do: (a) make Tag seal the default when an admin marks a kit as sealed, and make sure no daily rig check asks for a full count of a Tag seal kit; (b) fix the known gap: the Drug box checkbox saves in a second request, so a failed second request on a new kit can create a duplicate on retry (save both in one request). Change the existing code; do not rebuild it: server/modules/kitSeals.mjs, src/pages/kits/, the seal row in src/pages/maintenance/InspectionsPage.tsx. Kit settings stay in Kit.detailsJson (no schema). Moving the reseal action into E-Checks happens in C2 (it needs the A0 route).",
       "Analytics engine: new server/analytics/incidentCounts.mjs. Inputs: tenantId plus filters (date range, hours of day, incident type, EMS vs fire, station or district, apparatus). Sources: Incident, NerisDraft.payload (incident type, unit times), EmsReport.payload (level of care for ALS vs BLS). Outputs: total calls, calls per type, ALS vs BLS, average call time (definition from Day 1 approval 14). Every query filters on tenantId.",
       "Tests: server/analytics/incidentCounts.test.mjs with two tenants (no cross-tenant rows) and a hand-counted fixture. Add it to the package.json test list (standing OK: if the only conflict is the test list, keep both lists).",
     ],
@@ -123,7 +123,7 @@ const phase0: Batch[] = [
     mustNot: "No schema. Do not create the A0 stub files (src/pages/analytics/*.tsx) yet.",
     tests: verify(C_PATH) + ".",
     done: "2.5 changes on staging; count engine tested.",
-    gate: "Operator's 2.5 change list for the first part.",
+    gate: "None.",
     click: "Click session C-1.",
   },
 ];
@@ -269,7 +269,7 @@ const laneA: Batch[] = [
       "Rule engine (pure functions, no database): server/overtime/rules/kankakeeFd.mjs behind server/overtime/rules/index.mjs. For one OT seat (date, half 0700-1900 front or 1900-0700 back, apparatus, seat, minimum qualification) and one member it returns NQ, IE or E with a reason.",
       "NQ (Not Qualified): lacks the seat's minimum qualification (Lead Medic seat needs Lead Paramedic; officer seat needs officer or OOR-qualified), or is scheduled to work that day. NQ is never called and never charged.",
       "IE (Ineligible): not working both their own previous and next scheduled shift days around the OT date (for example shift days 1/1, 1/4, 1/7 with OT on 1/2: must work 1/1 and 1/4), or on sick, military or leave of absence. Officers are IE when 4 officers are already scheduled that day (counting OT already filled). IE is called only after all eligible members and is never charged.",
-      "E (Eligible): everyone else. An eligible member who is offered the OT is charged the slot hours (12, 8, ...) whether they accept or decline.",
+      "E (Eligible): everyone else. An eligible member who is offered the OT is charged the slot hours (12, 8, ...) whether they accept, decline or do not answer (Day 1 approval 25). In Broadcast mode every eligible member who was sent the message and did not get a seat because they said No or did not answer is charged; an eligible Yes who was not reached because the seats filled or who became NQ or IE is not charged.",
       "Charges are pending until every slot on that day is filled; then they are applied once. A member is never charged twice for the same OT day.",
       "Contract walk order (what shift commanders do today): front half first. Pass 1: walk the list top to bottom calling E members for any open front-half seat they qualify for. Pass 2: from the top, call IE members; a member who is now NQ for every remaining seat is marked IE/NQ and skipped. Back half: continue from the member after the last front-half hire (do not restart), calling members marked IE who qualify (all officers count as IE once 4 officers are on), then wrap to the top for members marked IE/NQ who are now qualified for the back-half seat.",
       "Test fixture from the operator's 12/27/26 example with made-up names: C-shift day; front half Amb 1 seat 1 (Lead Medic) and E4 seat 1 (officer or OOR); back half A1 seat 1 (Lead Medic). Expected: C-shift members and non-lead-medics are NQ; an eligible member who declines is charged 12; the first eligible lead medic who accepts fills Amb 1 seat 1 and is charged 12; an IE officer accepts E4 seat 1 uncharged; back half resumes after that officer and a front-half IE/NQ member becomes IE and qualifies for A1 seat 1. Every step is an assertion.",
@@ -279,7 +279,7 @@ const laneA: Batch[] = [
     mustNot: "No schema beyond A1. Department admins never edit rule logic. No real member names in test fixtures. No live texts.",
     tests: verify(A_PATH) + ". The 12/27/26 fixture passes step by step; 100-hour drop; new member at highest hours; officer 4-on rule; never charged twice in one day; tenant scope.",
     done: "Kankakee shows the published rules and an ordered list from opening balances; for a test OT day the engine marks each member NQ, IE or E with the reason the operator expects.",
-    gate: "Day 1 approvals 10, 21, 22 and 25 (charging for no answer).",
+    gate: "Day 1 approvals 10, 21, 22 and 25.",
     click: "Click session A-4.",
   },
   {
@@ -706,7 +706,7 @@ const approvals = [
   ["12", "Part-time hour limits", "None for Kankakee. Part-time rules moved to Parked.", "Answered Dec 29"],
   ["13", "PPE intervals", "Defaults 6 / 12 / 12 months and retire at 10 years, admin-editable per PPE type. PPE checks are done in E-Checks and show on the due list. Assets list, E-Checks check, Maintenance fixes.", "Answered Dec 29"],
   ["14", "Analytics definitions", "New main menu Analytics. Average call time = alarm received to last unit clear. General council templates now; Kenny's list later. Named boards assignable to a main menu (C5).", "Answered Dec 29"],
-  ["15", "Logistics 2.5 change list", "Asked back Dec 29: the operator said on Dec 24 the sealed-kit flow does not fit most departments. C0 needs what to change, or 'accept as is'. Without it C0 only fixes the known duplicate-kit gap and moves on.", "Operator answers"],
+  ["15", "Logistics 2.5 change list", "Asked back Dec 29: the operator said on Dec 24 the sealed-kit flow does not fit most departments. C0 needs what to change, or 'accept as is'. Answered Dec 29: the change (daily rig check only confirms the seal; no full kit check) was already built Dec 24 for kits set to Tag seal. Accept as built after the C-1 click-check.", "Answered Dec 29"],
   ["16", "Kelly production release timing", "Dec 30 from frozen commit c81fb32, or Jan 7. Real files still wait for BAAs, the 9.3 sign-off and the contract.", "Dec 30 (operator, Dec 29)"],
   ["17", "Kankakee staging has a NERIS entity ID", "No (Dec 29). Operator is asking the NERIS helpdesk for an enterprise/vendor test setup. Until then NERIS Validate demos run on cifpdil or show the form only on kankakee.", "Answered Dec 29"],
   ["18", "KANCOMM emails still reach kankakee staging", "Yes (Dec 29).", "Answered Dec 29"],
@@ -714,8 +714,8 @@ const approvals = [
   ["21", "Added sprint tables", "OtEqualizationCharge (userId, hours, kind worked, refused, no_answer, manual_adjust, opening_balance, reset; calloutId; reason; createdBy), OtRuleSetPublication (rule set key, version, summary, published by and at), PpeType (intervals per type), AnalyticsDashboard.menuPath, TimeOffRequest.decidedAsSeat. Still one A1 migration.", "Approved Dec 29"],
   ["22", "KFD overtime and Equalization rules text", "Received Dec 29: NQ, IE, E definitions; eligible charged on accept or decline; IE never charged; officers IE at 4 on; charges applied once the day is filled; front half then back half walk; 100-hour drop; new members at highest hours. Written into A8.", "Answered Dec 29"],
   ["23", "Name for analytics boards", "Insight Boards (not 'dashboard', which is the home screen).", "Answered Dec 29"],
-  ["24", "Hire date and seniority fields (exception to 'no new person fields')", "Hire date, seniority adjustment days with note, and a seniority override in PersonnelDetails.detailsJson (no schema). Feeds Department Seniority, the OT tie-break and vacation bidding.", "Operator approves"],
-  ["25", "Charging when an eligible member does not answer", "Contract mode: is an eligible member who does not answer in 10 minutes charged like a decline? Broadcast mode: are eligible members who say No or do not answer charged?", "Operator answers"],
+  ["24", "Hire date and seniority fields (exception to 'no new person fields')", "Hire date, seniority adjustment days with note, and a seniority override in PersonnelDetails.detailsJson (no schema). Feeds Department Seniority, the OT tie-break and vacation bidding.", "Approved Dec 29"],
+  ["25", "Charging when an eligible member does not answer", "Contract mode: is an eligible member who does not answer in 10 minutes charged like a decline? Broadcast mode: are eligible members who say No or do not answer charged? Yes in both modes.", "Answered Dec 29"],
   ["19", "Weblink republish cadence during the sprint", "Repo copy and local canvas after every batch; cursor.com weblinks republished once a day by one cloud agent (cost).", "Approved Dec 29"],
 ];
 
@@ -893,6 +893,8 @@ const decided = [
   ["2026-12-29", "Department Seniority", "Hire date per person in Personnel Management; the system builds the Department Seniority list (rank, hire date, years) kept current in File Center. Used for vacation bidding and the OT tie-break. Rank seniority later."],
   ["2026-12-29", "Vacation bidding", "Per shift by Department Seniority; 72 hours per member; shift commander accepts and sends to the next; limits from the schedule and vacation Kelly layout."],
   ["2026-12-29", "OT hiring", "KFD rules (NQ, IE, E; front then back half; charges once the day is filled) built as a tested engine. Admin picks Contract (sequential, 10 minutes) or Broadcast (all eligible or all members, set window). Shift commander reviews the OT sheet and publishes to the schedule and File Center, unless 'Admin must approve OT' is off. Reply texts are admin-editable."],
+  ["2026-12-29", "Logistics 2.5", "Daily rig check only confirms the seal (built Dec 24); C0 fixes the duplicate-kit gap and the Tag seal default; accept after C-1."],
+  ["2026-12-29", "OT charging", "Eligible members are charged on accept, decline or no answer, in both Contract and Broadcast modes. Hire date and seniority fields approved (detailsJson)."],
   ["2026-12-29", "NERIS for kankakee", "No entity ID on kankakee staging. Operator contacts the NERIS helpdesk (Software Vendor Request) for an enterprise test setup."],
   ["2026-12-29", "Process", "Shared files and all tables first (A0, A1). Lanes own files (File ownership tab). Two batches per start prompt; one click session per pair."],
 ];
@@ -962,7 +964,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · Approvals answered except 15, 24, 25 · Next: A0, B0 and C0 together</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · All Day 1 approvals answered · Next: A0, B0 and C0 together</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">
@@ -1042,7 +1044,7 @@ export default function Plan() {
           <Table headers={["Date", "Topic", "Decision"]} rows={decided} striped />
           <H2>Still open</H2>
           <Table headers={["Topic", "Question"]} rows={[
-            ["Day 1 approvals", "Rows 15, 24 and 25 need the operator."],
+            ["Day 1 approvals", "All answered December 29."],
             ["NERIS 1.5 must-fix list", "Operator approves after B0 writes it."],
             ["A10 vacation bidding", "Real or Preview, decided Jan 4 at 18:00."],
           ]} striped />

@@ -255,6 +255,7 @@ const decided = [
   ["2026-12-22", "Stage 1 rewrite", "Operator confirmed Assets spelling, dropping Logistics and Apparatus groups, Controlled Substances under E-Checks, Daily Rig Checks separate from Apparatus Inspections, and Department Details lists for Apparatus and Stations in 1.1.", "1"],
   ["2026-12-29", "Modules", "Assets lists what the department owns (admin adds, edits, deletes). Every check, inspection and reseal is done in E-Checks. Problems found in a check go to Maintenance as a work order. Separately sold: Assets base, Maintenance and E-Checks add-ons.", "Sprint C2"],
   ["2026-12-29", "PPE", "Intervals 6 / 12 / 12 months and retire at 10 years, editable per PPE type. PPE checks in E-Checks and on the due list.", "5.1, sprint C2"],
+  ["2026-12-29", "2.5", "Operator: the daily check only confirms the seal, no full kit check. That was built December 24 for kits set to Tag seal. Sprint C0 adds the Tag seal default and fixes the duplicate-kit gap; then the final click-check (sprint C-1) and 2.5 is Done.", "2.5"],
 ];
 
 const stillOpen = [
@@ -474,7 +475,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): 2.5 flow changes → C0, 4.1 → C1, 5.1 and 4.2 → C2, 6.1 and 6.2 → C3 · Earlier: December 24, 2026 evening (Chicago) · 2.5 sealed kits built (no schema) · Next: operator reviews the 2.5 flow, then changes and final click-check · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Next: sprint C0 then C-1 click-check for 2.5 · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): 2.5 flow changes → C0, 4.1 → C1, 5.1 and 4.2 → C2, 6.1 and 6.2 → C3 · Earlier: December 24, 2026 evening (Chicago) · 2.5 sealed kits built (no schema) · Next: operator reviews the 2.5 flow, then changes and final click-check · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
       <Callout tone="success" title="Stage 2, 3.3 and 3.4 passed; 2.5 sealed kits built">

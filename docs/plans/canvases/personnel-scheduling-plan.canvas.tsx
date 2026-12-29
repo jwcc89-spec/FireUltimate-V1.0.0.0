@@ -204,6 +204,7 @@ const decided = [
   ["2026-12-29", "Department Seniority", "Hire date per person in Personnel Management builds the Department Seniority list in File Center (rank, hire date, years; no promotions). Used for vacation bids and the OT tie-break. Sprint A4."],
   ["2026-12-29", "OT hiring rules", "KFD NQ / IE / E rules, front then back half, charges once the day is filled, Contract or Broadcast mode, OT sheet review and publish, editable reply texts. Sprint A8 and A9."],
   ["2026-12-29", "Vacation bidding", "Per shift by Department Seniority; 72 hours per member; shift commander accepts and sends to the next. Sprint A10."],
+  ["2026-12-29", "OT charging and seniority fields", "Eligible members are charged on accept, decline or no answer (both modes). Hire date, seniority adjustment and override approved in PersonnelDetails.detailsJson."],
 ];
 
 const stillOpen = [
