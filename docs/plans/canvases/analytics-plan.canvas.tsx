@@ -230,7 +230,7 @@ const decided = [
   ["2026-12-17 afternoon", "EMS MC customers", "Kankakee and CI EMS already send to EMS MC. Format not known yet."],
   ["2026-12-20", "FirstDue notes", "Dashboards, report builder, pivot tables, scheduled reports with delivery, expiring-items reports, score card, and the forecaster are Stages 3 to 6. Operator: Analytics is a major selling point at the officer and chief level. This replaces the 2026-12-17 note that a pinned dashboard is later. Source: docs/meetings/2026-12-17-firstdue-demo-notes.md (P2-31 to P2-37)."],
   ["2026-12-29", "Definitions", "Analytics is a new main menu. Average call time = alarm received to last unit clear. General council templates now; Kenny's list later."],
-  ["2026-12-29", "Boards", "Named analytics boards with widgets; default ones per topic; Admin and Sub Admin edit and create; a board can be assigned to a main menu so clicking that menu shows it instead of cards. Not called 'dashboard' (name pending). Sprint C5."],
+  ["2026-12-29", "Boards", "Named analytics boards with widgets; default ones per topic; Admin and Sub Admin edit and create; a board can be assigned to a main menu so clicking that menu shows it instead of cards. Called Insight Boards (not 'dashboard'). Sprint C5."],
 ];
 
 const stillOpen = [

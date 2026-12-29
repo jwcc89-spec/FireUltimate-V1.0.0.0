@@ -198,7 +198,7 @@ const decided = [
   ["2026-12-21", "Seat qualifications", "Every department moves to seat qualifications (Shared foundations 5.2)."],
   ["2026-12-21", "Shift Board", "Owned by Shared foundations Stage 11. This plan's 3.1 points there."],
   ["2026-12-21", "Reminders vs OT callout", "Payroll 3.2 reminders and this plan's 4.1 OT callout stay separate. Rename 'call shifts' later."],
-  ["2026-12-29", "Time off approvers", "Admin, Sub Admin, plus approving seats: whoever fills an admin-picked seat (for example Car 6 officer, including OOR) can decide requests for that shift day and the next. Types editable and hideable. Sprint A7."],
+  ["2026-12-29", "Time off approvers", "Admin, Sub Admin, plus approving seats: whoever fills an admin-picked seat (for example Car 6 officer, including OOR) can decide any future request, only during the 0700-to-0700 shift day they work that seat (approved December 29). Types editable and hideable. Sprint A7."],
   ["2026-12-29", "Overtime Equalization", "Callouts follow the Overtime Equalization list and the KFD rules, programmed and published by Fire Ultimate; members view list and rules; admins adjust the list with reasons and set callout waves (default: all eligible, then ineligible). Sprint A8 and A9."],
   ["2026-12-29", "Part-time limits", "None for Kankakee; 3.2 part-time rules parked."],
 ];

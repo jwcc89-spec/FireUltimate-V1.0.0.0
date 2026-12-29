@@ -52,7 +52,7 @@ const phase0: Batch[] = [
       "Create one server module per new API (server/modules/supplies.mjs, ppe.mjs, journal.mjs, analytics.mjs, timeOff.mjs, otCallouts.mjs, otEqualization.mjs, jobBoard.mjs, vacationBid.mjs, personHub.mjs), each with register() and GET /api/<module>/health that checks the session tenant. Register them in registerModuleRoutes.mjs and add permissionForRequest lines for each /api prefix.",
       "Create one test file per new server module with one passing tenant-scope placeholder test, and add all of them to the package.json test list now, so lanes never edit that list.",
       "Cross-lane slots (empty components another lane fills later): src/pages/supplies/SupplyRestockSlot.tsx mounted in the ePCR restock panel (src/pages/ems/EmsReportFormPage.tsx, owned by Lane C); src/pages/analytics/AnalyticsDashboardSwitcherSlot.tsx mounted on src/pages/dashboard/DashboardPage.tsx (Lane C); person-page tab slots in src/pages/personnelHub/slots/: PpeTab.tsx (C), ReportPullsTab.tsx (C), ScoreCardTab.tsx (C), ExposuresTab.tsx (B), PayTab.tsx (B). Each renders nothing until its lane fills it.",
-      "Menu board slot (operator, December 29): src/pages/analytics/MenuBoardSlot.tsx (Lane C). In MainMenuLandingPage (App.tsx) wrap the existing submenu cards as <MenuBoardSlot menuPath={menu.path} fallback={cards} />. The stub returns fallback, so every main menu looks exactly as today until C5 assigns a board to that menu.",
+      "Insight Board slot (operator, December 29): src/pages/analytics/InsightBoardSlot.tsx (Lane C). In MainMenuLandingPage (App.tsx) wrap the existing submenu cards as <InsightBoardSlot menuPath={menu.path} fallback={cards} />. The stub returns fallback, so every main menu looks exactly as today until C5 assigns a board to that menu.",
       "In each shared file that allows comments, add three marked sections '// --- Lane A additions ---', '// --- Lane B additions ---', '// --- Lane C additions ---' at least 10 lines apart. A lane that later needs a new key, route, or menu line adds it only inside its own section.",
       "Update this canvas: A0 Done, the stub list confirmed. Do not change any page behavior that exists today.",
     ],
@@ -242,7 +242,7 @@ const laneA: Batch[] = [
     fix: [
       "Personnel > Time Off: request (type, dates, full shift or hours, note).",
       "Time-off types in Scheduler Settings: start with Vacation, Sick, Personal, Comp. Admins add, rename, reorder and hide types. A type already used on a request can only be hidden, never deleted, so old requests keep their type.",
-      "Who approves (Day 1 approvals 9 and 20): Admin and Sub Admin always. Plus 'Approving seats' in Scheduler Settings: the admin picks seats (for example Car 6 officer). Whoever fills that seat on a shift day, including out of rank (OOR, acting), can approve or deny requests for that shift day and the next shift day only. The server checks the schedule at the moment of the decision; the request records 'Decided as Car 6 (OOR)' in decidedAsSeat and in the audit log.",
+      "Who approves (Day 1 approvals 9 and 20): Admin and Sub Admin always. Plus 'Approving seats' in Scheduler Settings: the admin picks seats (for example Car 6 officer). Whoever fills that seat, including out of rank (OOR, acting), can approve or deny requests for any future date, but only while they are working that seat: from the department's shift start on their shift day until the next shift start (Kankakee 0700 to 0700). Before and after that window they are a regular user again. The server checks the schedule and the clock at the moment of the decision; the request records 'Decided as Car 6 (OOR)' in decidedAsSeat and in the audit log.",
       "Approve writes leave onto the schedule with the same mechanism Kelly and leave rows use today (server/trades/applySchedule.mjs pattern), opens the seat, and notifies the member. Deny and cancel restore.",
       "Schedule shows a time-off badge; the Shift Board and person page list it.",
       "Availability: a member marks dates (or hours) available; the Shift Board and OT callout lists show them first.",
@@ -250,8 +250,8 @@ const laneA: Batch[] = [
     ],
     files: "server/modules/timeOff.mjs and test (A0 stub), src/pages/schedule/TimeOffPage.tsx (A0 stub) and css, src/PersonnelSchedulePage.tsx (badge), src/pages/personnelHub tab.",
     mustNot: "No schema beyond A1.",
-    tests: verify(A_PATH) + ". Tenant scope and approver rights: a user in an approving seat can decide only inside the two-shift-day window; the same user on another day cannot; a hidden type cannot be picked for a new request.",
-    done: "A request approved on desktop shows on the schedule and the seat shows open; a regular user working the Car 6 seat can approve tomorrow's request but not next week's.",
+    tests: verify(A_PATH) + ". Tenant scope and approver rights: a user in an approving seat can decide any future request during their 0700-to-0700 shift day; the same user before 0700 or on a day they are not in that seat cannot; a hidden type cannot be picked for a new request.",
+    done: "A request approved on desktop shows on the schedule and the seat shows open; a regular user working the Car 6 seat can approve next month's request today; the day after, the Approve button is gone for them.",
     gate: "Day 1 approvals 9 and 20.",
     click: "Click session A-3.",
   },
@@ -541,19 +541,19 @@ const laneC: Batch[] = [
     click: "Click session C-2.",
   },
   {
-    id: "C5", title: "Analytics 2: menu boards, sharing, expiring-items reports", status: "New",
+    id: "C5", title: "Analytics 2: Insight Boards, sharing, expiring-items reports", status: "New",
     when: "Jan 1", agentTime: "60 min", model: NORMAL,
     refs: "Analytics 3.1, 3.2, 3.3, 4.3",
     problem: "There are no topic boards, and clicking a main menu shows plain submenu cards.",
-    why: "The operator liked FirstDue's custom analytics pages: a named board (for example Maintenance) assigned to a main menu shows its numbers when that menu is clicked. The user-facing name is not 'dashboard', because Dashboard is already each user's home screen (Day 1 approval 23 picks the name; 'menu board' is the working name).",
+    why: "The operator liked FirstDue's custom analytics pages: a named board (for example Maintenance) assigned to a main menu shows its numbers when that menu is clicked. The user-facing name is not 'dashboard', because Dashboard is already each user's home screen (Day 1 approval 23: Insight Boards).",
     fix: [
-      "AnalyticsDashboard table (internal name only; the screens use the approved name): name, layoutJson, sharedWithJson, menuPath (nullable). Widgets are saved reports shown as a number, bar chart or table, plus the existing home Dashboard widgets where they make sense, using the react-grid-layout pattern in src/pages/dashboard/DashboardPage.tsx.",
+      "AnalyticsDashboard table (internal name only; the screens say Insight Boards): name, layoutJson, sharedWithJson, menuPath (nullable). Widgets are saved reports shown as a number, bar chart or table, plus the existing home Dashboard widgets where they make sense, using the react-grid-layout pattern in src/pages/dashboard/DashboardPage.tsx.",
       "Default boards created for each department: EMS, Maintenance, Fire Reporting (NERIS), Inspections, Logistics (supplies, PPE), Personnel (time off, OT). Admins and Sub Admins edit the defaults and create their own; regular users view.",
-      "Assign to a main menu: on a board, 'Show when this menu is opened' picks a main menu (one board per menu). Fill MenuBoardSlot: when a board is assigned, clicking that main menu shows the board with a small 'Submenus' row on top; with no board, the cards show as today.",
+      "Assign to a main menu: on a board, 'Show when this menu is opened' picks a main menu (one board per menu). Fill InsightBoardSlot: when a board is assigned, clicking that main menu shows the board with a small 'Submenus' row on top; with no board, the cards show as today.",
       "Share with all personnel, a group, or named people; fill AnalyticsDashboardSwitcherSlot so each person can switch their home Dashboard to a shared board.",
       "Expiring report (4.3): maintenance next-due dates, equipment tests (Logistics 3.5), PPE and supply lots due now, in 30, 60, 90 days.",
     ],
-    files: "server/analytics/*, src/pages/analytics/AnalyticsDashboardsPage.tsx (A0 stub), src/pages/analytics/AnalyticsDashboardSwitcherSlot.tsx, src/pages/analytics/MenuBoardSlot.tsx.",
+    files: "server/analytics/*, src/pages/analytics/AnalyticsDashboardsPage.tsx (A0 stub), src/pages/analytics/AnalyticsDashboardSwitcherSlot.tsx, src/pages/analytics/InsightBoardSlot.tsx.",
     mustNot: "Do not edit DashboardPage.tsx itself (Lane B owns it); use the slot.",
     tests: verify(C_PATH) + ". A tile query never returns another tenant's rows.",
     done: "Opening the Maintenance main menu on kankakee shows the Maintenance board with real numbers; an admin edits a default board; a board shared with a group shows only for its members.",
@@ -702,10 +702,10 @@ const approvals = [
   ["16", "Kelly production release timing", "Dec 30 from frozen commit c81fb32, or Jan 7. Real files still wait for BAAs, the 9.3 sign-off and the contract.", "Dec 30 (operator, Dec 29)"],
   ["17", "Kankakee staging has a NERIS entity ID", "Setup/Configuration > NERIS configuration. Needed for Validate on kankakee.", "Operator checks"],
   ["18", "KANCOMM emails still reach kankakee staging", "Dispatch Parsing > Raw Email: newest row is recent. If not, demo with Raw Email Reprocess.", "Operator checks"],
-  ["20", "Approving seats for time off (authorization change)", "Whoever fills an admin-picked seat (for example Car 6 officer, including OOR) on a shift day may approve or deny time off for that shift day and the next one. Checked on the server from the schedule; logged as 'Decided as <seat>'.", "Operator approves"],
-  ["21", "Added sprint tables", "OtEqualizationCharge (userId, hours, kind worked, refused, no_answer, manual_adjust, opening_balance, reset; calloutId; reason; createdBy), OtRuleSetPublication (rule set key, version, summary, published by and at), PpeType (intervals per type), AnalyticsDashboard.menuPath, TimeOffRequest.decidedAsSeat. Still one A1 migration.", "Operator approves"],
+  ["20", "Approving seats for time off (authorization change)", "Whoever fills an admin-picked seat (for example Car 6 officer, including OOR) may approve or deny time off for any future date, only during the shift day they work that seat (Kankakee 0700 to 0700); otherwise they are a regular user. Checked on the server from the schedule and clock; logged as 'Decided as <seat>'.", "Approved Dec 29"],
+  ["21", "Added sprint tables", "OtEqualizationCharge (userId, hours, kind worked, refused, no_answer, manual_adjust, opening_balance, reset; calloutId; reason; createdBy), OtRuleSetPublication (rule set key, version, summary, published by and at), PpeType (intervals per type), AnalyticsDashboard.menuPath, TimeOffRequest.decidedAsSeat. Still one A1 migration.", "Approved Dec 29"],
   ["22", "KFD overtime and Equalization rules text", "Who is eligible, what each outcome charges (worked, refused, no answer), tie-break, yearly reset, when ineligible people are called. Needed for A8.", "Operator sends"],
-  ["23", "Name for analytics boards", "Not 'dashboard' (that is the home screen). Suggestions on the Decisions tab.", "Operator picks"],
+  ["23", "Name for analytics boards", "Insight Boards (not 'dashboard', which is the home screen).", "Answered Dec 29"],
   ["19", "Weblink republish cadence during the sprint", "Repo copy and local canvas after every batch; cursor.com weblinks republished once a day by one cloud agent (cost).", "Approved Dec 29"],
 ];
 
@@ -740,7 +740,7 @@ const sessions = [
     "Switch the Shift Board to the month command view: apparatus rows by day.",
     "As a member: Personnel > Time Off > request a vacation day. Mark yourself available on another day.",
     "As admin: approve it. The schedule shows the time-off badge and the seat opens; the member gets a notice.",
-    "Scheduler Settings: make Car 6 officer an approving seat; put a regular user in that seat today. As that user: approve a request for tomorrow (works, shows 'Decided as Car 6'); a request for next week has no Approve button.",
+    "Scheduler Settings: make Car 6 officer an approving seat; put a regular user in that seat today. As that user: approve a request for next month (works, shows 'Decided as Car 6'). Move that user out of the seat (or look at a day they are not in it): the Approve button is gone.",
     "Scheduler Settings > Time-off types: hide Personal; a new request no longer offers it; an old Personal request still shows its type.",
     "Shift Board for the available day: the member who marked available is listed first.",
   ] },
@@ -792,7 +792,7 @@ const sessions = [
     "Person page > Report pulls (admin): the CSV export is listed.",
   ] },
   { id: "C-3", when: "Jan 2 evening", covers: "C5, C6, C7", minutes: "35", steps: [
-    "Analytics > (approved board name): EMS, Maintenance, Fire Reporting, Inspections, Logistics and Personnel boards show numbers for kankakee.",
+    "Analytics > Insight Boards: EMS, Maintenance, Fire Reporting, Inspections, Logistics and Personnel boards show numbers for kankakee.",
     "Assign the Maintenance board to the Maintenance main menu; click Maintenance in the side menu: the board shows with a Submenus row on top. Unassign: the cards come back.",
     "As Sub Admin: edit the EMS board (add 'Calls last month'). Share a board with a group; a member can switch their home Dashboard to it; a non-member cannot.",
     "Expiring report: items due in 30, 60, 90 days.",
@@ -827,7 +827,7 @@ const ownership = [
   ["NERIS form, nerisMetadata, src/pages/neris/*, src/pages/ems/*, server/modules/ems*.mjs, src/fieldRules/*", "Lane B", "Slot SupplyRestockSlot inside the ePCR page belongs to Lane C."],
   ["src/pages/dashboard/*", "Lane B", "Slot AnalyticsDashboardSwitcherSlot belongs to Lane C."],
   ["src/pages/prevention/*, src/pages/mobilePreview/*, payroll, command360, dispatchAudio, healthWellness, aiPreview", "Lane B", ""],
-  ["src/pages/kits/*, supplies, ppe, journal, analytics, server/analytics/*, server/modules/kitSeals, supplies, ppe, journal, analytics", "Lane C", "Slot MenuBoardSlot inside MainMenuLandingPage belongs to Lane C."],
+  ["src/pages/kits/*, supplies, ppe, journal, analytics, server/analytics/*, server/modules/kitSeals, supplies, ppe, journal, analytics", "Lane C", "Slot InsightBoardSlot inside MainMenuLandingPage belongs to Lane C."],
   ["server/overtime/*, otEqualization, otCallouts, jobBoard, vacationBid, timeOff", "Lane A", ""],
   ["server/jobs/runner.mjs", "Any lane", "Register your job with one line in your lane's marked section."],
   ["This sprint canvas", "Each lane edits only its own batch list status", "Lane A updates the top 'Updated' line and the README row."],
@@ -870,11 +870,11 @@ const decided = [
   ["2026-12-29", "NERIS", "Finish list = B0, B1, B2, B3 on this canvas. NERIS settings reachable from the NERIS page, the side menu, and Admin Functions."],
   ["2026-12-29", "CAD", "The email path works. Before the demo only the waiting click-checks run (in B-1). The live XML or SFTP feed (backlog 2.5) waits on KANCOMM (Andrew)."],
   ["2026-12-29", "Approvals", "Rows 1 to 8 approved as written. Kelly production release December 30 from c81fb32. Weblinks republished now and once a day."],
-  ["2026-12-29", "Time off", "Admin, Sub Admin, plus approving seats (approval 20). Types editable and hideable."],
+  ["2026-12-29", "Time off", "Admin, Sub Admin, plus approving seats: the person in an admin-picked seat (including OOR) decides any future request, only during the 0700-to-0700 shift day they work that seat (approval 20). Types editable and hideable."],
   ["2026-12-29", "Overtime", "Callouts follow the Overtime Equalization list and KFD rules, programmed and published by Fire Ultimate. Members see the list and rules. Admins adjust the list with reasons and set the callout waves; they do not edit rules. A8 and A9; vacation bidding moved to A10 (stretch)."],
   ["2026-12-29", "Assets, E-Checks, Maintenance", "Assets lists everything the department owns (admin adds, edits, deletes). Every check, inspection and reseal is done in E-Checks. Problems found in a check go to Maintenance as a work order. These are separately sold modules (Assets base; Maintenance and E-Checks add-ons)."],
   ["2026-12-29", "PPE", "Defaults 6 / 12 / 12 months and 10 years, editable per PPE type; checks in E-Checks and on the due list."],
-  ["2026-12-29", "Analytics boards", "Named boards with widgets, default ones per topic, editable by Admin and Sub Admin, assignable to a main menu so clicking that menu shows the board instead of cards. Not called 'dashboard'."],
+  ["2026-12-29", "Insight Boards", "Named Insight Boards with widgets, default ones per topic, editable by Admin and Sub Admin, assignable to a main menu so clicking that menu shows the board instead of cards. Approvals 20 and 21 approved in writing."],
   ["2026-12-29", "Process", "Shared files and all tables first (A0, A1). Lanes own files (File ownership tab). Two batches per start prompt; one click session per pair."],
 ];
 
@@ -941,7 +941,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · Approvals 1–10, 12–14, 16, 19 answered; 11, 15, 17, 18, 20–23 open · Next: A0, B0 and C0 together</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · Approvals 1–10, 12–14, 16, 19–21, 23 answered; 11, 15, 17, 18, 22 open · Next: A0, B0 and C0 together</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">
@@ -1021,8 +1021,7 @@ export default function Plan() {
           <Table headers={["Date", "Topic", "Decision"]} rows={decided} striped />
           <H2>Still open</H2>
           <Table headers={["Topic", "Question"]} rows={[
-            ["Day 1 approvals", "Rows 11, 15, 17, 18, 20, 21, 22 and 23 need the operator."],
-            ["Board name (approval 23)", "Suggestions: Overviews ('Maintenance Overview'), Insight Boards, Briefings, Status Boards, Command Views."],
+            ["Day 1 approvals", "Rows 11, 15, 17, 18 and 22 need the operator."],
             ["NERIS 1.5 must-fix list", "Operator approves after B0 writes it."],
             ["A10 vacation bidding", "Real or Preview, decided Jan 4 at 18:00."],
           ]} striped />
