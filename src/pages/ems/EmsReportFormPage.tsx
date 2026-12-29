@@ -129,6 +129,7 @@ import { RowGroupEditor } from "./EmsRowGroups";
 import { CommentsPanel, MissingPanel, NemsisCheckPanel, StatusPanel } from "./EmsReview";
 import { EmsPrintView } from "./EmsPrintView";
 import { SignaturesPanel } from "./EmsSignatures";
+import { RequiredDot } from "./RequiredDot";
 import { AddCustomFieldDialog, FieldSettingsDialog, VitalsEditFieldsPanel } from "./EmsEditFields";
 import { EmsQmCrewPanel } from "./EmsQmPanels";
 
@@ -1072,6 +1073,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
               const title = (
                 <>
                   <GroupIcon size={16} aria-hidden="true" /> {group.label}
+                  {group.custom === "narrative" ? <RequiredDot done={Boolean(asText(payload["eNarrative.01"]).trim())} /> : null}
                 </>
               );
               return (

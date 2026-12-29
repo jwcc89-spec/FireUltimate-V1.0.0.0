@@ -85,7 +85,7 @@ const phase0: Batch[] = [
     click: "Operator: Neon backup branch, paste SQL, confirm. About 15 minutes.",
   },
   {
-    id: "B0", title: "NERIS form fixes, NERIS 1.5 check, ePCR narrative dot", status: "Next",
+    id: "B0", title: "NERIS form fixes, NERIS 1.5 check, ePCR narrative dot", status: "Done",
     when: "Day 1, in parallel with A0", agentTime: "45-60 min", model: NORMAL,
     refs: "Priority list N4, N5, N7, N8, N9, N10; backlog 6.1 and 7.1; NEMSIS narrative gap",
     problem: "Small NERIS form issues remain open and the form uses the pre-1.5 NERIS lists.",

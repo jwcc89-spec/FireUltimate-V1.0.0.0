@@ -5620,6 +5620,20 @@ function PersonnelSchedulePage() {
   );
 }
 
+/** NERIS table dates: MM/DD/YY HH:MM, 24-hour. Relative text such as "Just now" is left alone. */
+function formatNerisTableDate(value: string): string {
+  const raw = value.trim();
+  const pad = (part: string | number) => String(part).padStart(2, "0");
+  const parts = raw.match(/^(\d{1,2})\/(\d{1,2})\/(?:\d{2})?(\d{2}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (parts) {
+    const [, month, day, year, hour, minute] = parts;
+    return `${pad(month!)}/${pad(day!)}/${year} ${pad(Number(hour) % 24)}:${minute}`;
+  }
+  const date = new Date(raw);
+  if (!/^\d{4}-\d{2}-\d{2}/.test(raw) || Number.isNaN(date.getTime())) return raw;
+  return `${pad(date.getMonth() + 1)}/${pad(date.getDate())}/${String(date.getFullYear()).slice(-2)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
   const permissionGrants = useMyPermissions();
   const canViewBilling = permissionGrants?.["billing.view"] === true;
@@ -5687,7 +5701,7 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
       defaultHidden: true,
       filterType: "date",
       value: (row) => row.receivedAt || "",
-      render: (row) => (row.receivedAt ? row.receivedAt.slice(0, 16).replace("T", " ") : "—"),
+      render: (row) => formatNerisTableDate(row.receivedAt || "") || "—",
     },
     {
       id: "incidentType",
@@ -5736,7 +5750,7 @@ function NerisReportingPage({ incidentCalls }: NerisQueuePageProps) {
       filterType: "none",
       width: 160,
       value: (row) => row.lastUpdated || "",
-      render: (row) => getNerisQueueFieldValue(row, "lastUpdated") || "—",
+      render: (row) => formatNerisTableDate(row.lastUpdated || "") || "—",
     },
   ];
 
@@ -5992,7 +6006,11 @@ function NerisExportsPage({ incidentCalls, exportHistory = [] }: NerisExportsPag
                           ? `${latestExport.httpStatus} ${latestExport.httpStatusText}`.trim()
                           : "No attempts"}
                       </td>
-                      <td>{latestExport?.exportedAtLabel ?? "Not exported"}</td>
+                      <td>
+                        {latestExport
+                          ? formatNerisTableDate(latestExport.exportedAtLabel || latestExport.exportedAtIso)
+                          : "Not exported"}
+                      </td>
                       <td>{latestExport?.validatorName || "--"}</td>
                       <td>{latestExport?.reportWriterName || "--"}</td>
                       <td>{latestExport?.nerisId || "--"}</td>

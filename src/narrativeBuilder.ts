@@ -4,6 +4,7 @@
  */
 
 import {
+  currentNerisValue,
   getNerisValueOptions,
   NERIS_FORM_FIELDS,
   NERIS_FORM_SECTIONS,
@@ -79,13 +80,13 @@ export function formatNerisValueForNarrative(fieldId: string, rawValue: string):
         .map((p) => p.trim())
         .filter(Boolean);
       const mapped = parts.map((p) => {
-        const label = byValue.get(p) ?? p;
+        const label = byValue.get(currentNerisValue(p)) ?? p;
         return p.includes("||") ? toLastOnly(label) : label;
       });
       return mapped.join(", ");
     }
 
-    const mapped = byValue.get(value) ?? value;
+    const mapped = byValue.get(currentNerisValue(value)) ?? value;
     return value.includes("||") ? toLastOnly(mapped) : mapped;
   }
 
