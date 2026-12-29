@@ -1,7 +1,5 @@
 import {
-  type CSSProperties,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -10,6 +8,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { type NerisValueOption } from "./nerisMetadata";
 import { shouldPromoteSingleOptionSubgroup } from "./nerisGroupedOptionUtils";
+import { usePortalPanelStyle } from "./nerisPanelPosition";
 
 type NerisGroupedOptionVariant = "incidentType" | "actionTactic" | "entityByState";
 
@@ -152,29 +151,6 @@ function getNerisGroupedSelectedLabel(
   return `${categoryLabel} / ${subgroupLabel} / ${leafLabel}`;
 }
 
-function groupedPortalStyle(rect: DOMRect): CSSProperties {
-  const gap = 4;
-  const margin = 12;
-  const spaceBelow = window.innerHeight - rect.bottom - margin;
-  const spaceAbove = rect.top - margin;
-  const openAbove = spaceBelow < 220 && spaceAbove > spaceBelow;
-  const available = Math.max(160, openAbove ? spaceAbove : spaceBelow);
-  const maxPanelHeight = Math.min(480, available);
-  return {
-    position: "fixed",
-    ...(openAbove
-      ? { top: "auto", bottom: window.innerHeight - rect.top + gap }
-      : { top: rect.bottom + gap, bottom: "auto" }),
-    left: Math.max(margin, rect.left),
-    width: Math.max(rect.width, 280),
-    maxHeight: `${maxPanelHeight}px`,
-    display: "flex",
-    flexDirection: "column",
-    overflow: "hidden",
-    zIndex: 100000,
-  };
-}
-
 interface NerisGroupedOptionSelectProps {
   inputId: string;
   value: string;
@@ -188,6 +164,8 @@ interface NerisGroupedOptionSelectProps {
   showCheckboxes?: boolean;
   disabled?: boolean;
   usePortal?: boolean;
+  /** Show only the last name of the chosen value (the full path stays as the hover text). */
+  selectedLeafOnly?: boolean;
 }
 
 export function NerisGroupedOptionSelect({
@@ -203,13 +181,20 @@ export function NerisGroupedOptionSelect({
   showCheckboxes = false,
   disabled = false,
   usePortal = false,
+  selectedLeafOnly = false,
 }: NerisGroupedOptionSelectProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const [panelStyle, setPanelStyle] = useState<CSSProperties>({});
   const [isOpen, setIsOpen] = useState(false);
+  const panelStyle = usePortalPanelStyle({
+    active: isOpen && usePortal,
+    minWidth: 280,
+    triggerRef,
+    panelRef,
+    setIsOpen,
+  });
   const [searchTerm, setSearchTerm] = useState("");
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
   const [collapsedSubgroups, setCollapsedSubgroups] = useState<Record<string, boolean>>({});
@@ -232,6 +217,14 @@ export function NerisGroupedOptionSelect({
   const selectedOptionLabel = selectedOption
     ? getNerisGroupedSelectedLabel(selectedOption, variant)
     : "";
+  const selectedPillLabel =
+    selectedOption && selectedLeafOnly
+      ? getNerisGroupedLeafLabel(
+          selectedOption.value.split("||").map((segment) => segment.trim()).filter(Boolean),
+          selectedOption,
+          variant,
+        )
+      : selectedOptionLabel;
   const normalizedSearch = searchTerm.trim().toLowerCase();
   const selectionLimitReached =
     mode === "multi" &&
@@ -345,30 +338,6 @@ export function NerisGroupedOptionSelect({
     });
   }, [options, normalizedSearch, variant]);
 
-  useLayoutEffect(() => {
-    if (!isOpen || !usePortal || !triggerRef.current) return;
-    const update = (event?: Event) => {
-      if (
-        event &&
-        panelRef.current &&
-        event.target instanceof Node &&
-        panelRef.current.contains(event.target)
-      ) {
-        return;
-      }
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      setPanelStyle(groupedPortalStyle(rect));
-    };
-    update();
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
-    };
-  }, [isOpen, usePortal]);
-
   useEffect(() => {
     if (!isOpen || disabled) {
       return;
@@ -436,9 +405,6 @@ export function NerisGroupedOptionSelect({
           if (disabled) {
             return;
           }
-          if (!isOpen && usePortal && triggerRef.current) {
-            setPanelStyle(groupedPortalStyle(triggerRef.current.getBoundingClientRect()));
-          }
           setIsOpen((previous) => !previous);
           if (isOpen) {
             setSearchTerm("");
@@ -448,7 +414,9 @@ export function NerisGroupedOptionSelect({
         {mode === "single" ? (
           <div className="neris-selected-pill-row">
             {selectedOption ? (
-              <span className="neris-selected-pill">{selectedOptionLabel}</span>
+              <span className="neris-selected-pill" title={selectedOptionLabel}>
+                {selectedPillLabel}
+              </span>
             ) : (
               <span
                 className={

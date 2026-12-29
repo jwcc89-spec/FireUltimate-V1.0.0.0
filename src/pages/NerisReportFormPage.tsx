@@ -69,6 +69,7 @@ import {
   NERIS_FORM_SECTIONS,
   NERIS_REQUIRED_FIELD_MATRIX,
   createDefaultNerisFormValues,
+  currentNerisValue,
   repairFallbackCallTimes,
   getNerisFieldsForSection,
   getNerisValueOptions,
@@ -88,11 +89,13 @@ import {
   billingValidationIssueLabels,
   composeAddressLine,
   ensureStructuredLocations,
+  findBillingGaps,
   incidentLocationParts,
   personOwnerAddressFromIncidentValues,
   splitAddressLine,
   stateLooksLikeStreetSuffix,
   isFireRecoveryBillable,
+  parseBilling,
   parseRequirementSettings,
   type CopyContact,
 } from "../fireRecovery/billingRequirements";
@@ -5054,7 +5057,7 @@ function NerisReportFormPage({
               .map((entry) => entry.trim())
               .filter(Boolean)
           : [value];
-      const mapped = parts.map((part) => byValue.get(normalizeForOptionLookup(part)) ?? part);
+      const mapped = parts.map((part) => byValue.get(currentNerisValue(normalizeForOptionLookup(part))) ?? part);
       return mapped.join(", ");
     };
 
@@ -5225,6 +5228,48 @@ function NerisReportFormPage({
     navigate("/reporting/neris");
   };
 
+  const savePersonOwnerDraft = () => {
+    const cleaned: PersonOwnerPerson = {
+      firstName: personOwnerAddPersonDraft.firstName.trim(),
+      lastName: personOwnerAddPersonDraft.lastName.trim(),
+      businessName: personOwnerAddPersonDraft.businessName.trim(),
+      phone: personOwnerAddPersonDraft.phone.trim(),
+      affiliation: personOwnerAddPersonDraft.affiliation.trim(),
+      address: {
+        streetHighwayName:
+          personOwnerAddPersonDraft.address.streetHighwayName.trim(),
+        poBox: personOwnerAddPersonDraft.address.poBox.trim(),
+        apartmentNumber:
+          personOwnerAddPersonDraft.address.apartmentNumber.trim(),
+        city: personOwnerAddPersonDraft.address.city.trim(),
+        state: personOwnerAddPersonDraft.address.state.trim(),
+        zipCode: personOwnerAddPersonDraft.address.zipCode.trim(),
+      },
+    };
+
+    const nextPersons = (() => {
+      if (personOwnerEditIndex === null) {
+        return [...personOwnerPersons, cleaned];
+      }
+      const next = [...personOwnerPersons];
+      if (personOwnerEditIndex >= 0 && personOwnerEditIndex < next.length) {
+        next[personOwnerEditIndex] = cleaned;
+        return next;
+      }
+      return [...next, cleaned];
+    })();
+
+    stampSavedAt(
+      "manual",
+      reportStatus,
+      undefined,
+      buildPersonOwnerFormOverrides(nextPersons, personOwnerOwners),
+    );
+
+    resetPersonOwnerAddPersonDraft();
+    setPersonOwnerAddPersonModalOpen(false);
+  };
+
   const resolveFixJumpTarget = (
     fieldId: string | undefined,
   ): { sectionId: NerisSectionId; groupId?: string; fieldId?: string } => {
@@ -5238,7 +5283,15 @@ function NerisReportFormPage({
       return { sectionId: "resources", groupId: `unit-${resourceMatch[1]}` };
     }
     if (fieldId.startsWith("fire_recovery_billing_gap_")) {
-      return { sectionId: "fireRecoveryBilling" };
+      // Call details are not shown on the billing tab, so open the tab where the missing one is typed.
+      const missing = findBillingGaps(
+        parseBilling(formValues.fire_recovery_billing_json ?? ""),
+        formValues,
+        fireRecoveryRequirementSettings,
+        "",
+        { omitFiledBy: true },
+      ).required[Number(fieldId.slice("fire_recovery_billing_gap_".length))];
+      return { sectionId: missing?.fixSection || "fireRecoveryBilling" };
     }
     const sectionId = nerisFieldSectionById[fieldId] ?? "core";
     const groups = nerisSectionGroups(sectionId, nerisSectionLabelById[sectionId] ?? sectionId);
@@ -5629,7 +5682,7 @@ function NerisReportFormPage({
     const options = field.optionsKey ? getNerisValueOptions(field.optionsKey) : [];
     const error = sectionErrors[field.id];
     const wrapperClassName = field.layout === "full" ? "field-span-two" : undefined;
-    const normalizedSingleValue = normalizeNerisEnumValue(value);
+    const normalizedSingleValue = currentNerisValue(normalizeNerisEnumValue(value));
     const isPrimaryIncidentTypeField =
       field.id === "primary_incident_type" &&
       field.inputKind === "select" &&
@@ -6468,6 +6521,7 @@ function NerisReportFormPage({
               onChange={(nextValue) => updateFieldValue(field.id, nextValue)}
               mode="single"
               variant="incidentType"
+              selectedLeafOnly
               placeholder=""
               searchPlaceholder="Search incident types..."
             />
@@ -9250,16 +9304,25 @@ function NerisReportFormPage({
                     >
                       <div className="neris-resource-personnel-modal-header">
                         <h3>{personOwnerEditIndex === null ? "Add Person" : "Edit Person"}</h3>
-                        <button
-                          type="button"
-                          className="secondary-button compact-button"
-                          onClick={() => {
-                            resetPersonOwnerAddPersonDraft();
-                            setPersonOwnerAddPersonModalOpen(false);
-                          }}
-                        >
-                          Close
-                        </button>
+                        <div className="neris-form-actions">
+                          <button
+                            type="button"
+                            className="secondary-button compact-button"
+                            onClick={() => {
+                              resetPersonOwnerAddPersonDraft();
+                              setPersonOwnerAddPersonModalOpen(false);
+                            }}
+                          >
+                            Close
+                          </button>
+                          <button
+                            type="button"
+                            className="primary-button compact-button"
+                            onClick={savePersonOwnerDraft}
+                          >
+                            Save
+                          </button>
+                        </div>
                       </div>
 
                       <div className="settings-form">
@@ -9431,7 +9494,7 @@ function NerisReportFormPage({
                         <div className="neris-form-actions" style={{ justifyContent: "space-between" }}>
                           <button
                             type="button"
-                            className="secondary-button"
+                            className="secondary-button compact-button"
                             onClick={() => {
                               resetPersonOwnerAddPersonDraft();
                               setPersonOwnerAddPersonModalOpen(false);
@@ -9441,48 +9504,8 @@ function NerisReportFormPage({
                           </button>
                           <button
                             type="button"
-                            className="primary-button"
-                            onClick={() => {
-                              const cleaned: PersonOwnerPerson = {
-                                firstName: personOwnerAddPersonDraft.firstName.trim(),
-                                lastName: personOwnerAddPersonDraft.lastName.trim(),
-                                businessName: personOwnerAddPersonDraft.businessName.trim(),
-                                phone: personOwnerAddPersonDraft.phone.trim(),
-                                affiliation: personOwnerAddPersonDraft.affiliation.trim(),
-                                address: {
-                                  streetHighwayName:
-                                    personOwnerAddPersonDraft.address.streetHighwayName.trim(),
-                                  poBox: personOwnerAddPersonDraft.address.poBox.trim(),
-                                  apartmentNumber:
-                                    personOwnerAddPersonDraft.address.apartmentNumber.trim(),
-                                  city: personOwnerAddPersonDraft.address.city.trim(),
-                                  state: personOwnerAddPersonDraft.address.state.trim(),
-                                  zipCode: personOwnerAddPersonDraft.address.zipCode.trim(),
-                                },
-                              };
-
-                              const nextPersons = (() => {
-                                if (personOwnerEditIndex === null) {
-                                  return [...personOwnerPersons, cleaned];
-                                }
-                                const next = [...personOwnerPersons];
-                                if (personOwnerEditIndex >= 0 && personOwnerEditIndex < next.length) {
-                                  next[personOwnerEditIndex] = cleaned;
-                                  return next;
-                                }
-                                return [...next, cleaned];
-                              })();
-
-                              stampSavedAt(
-                                "manual",
-                                reportStatus,
-                                undefined,
-                                buildPersonOwnerFormOverrides(nextPersons, personOwnerOwners),
-                              );
-
-                              resetPersonOwnerAddPersonDraft();
-                              setPersonOwnerAddPersonModalOpen(false);
-                            }}
+                            className="primary-button compact-button"
+                            onClick={savePersonOwnerDraft}
                           >
                             Save
                           </button>
@@ -9497,10 +9520,6 @@ function NerisReportFormPage({
               <div id={nerisGroupDomId("fireRecoveryBilling")}>
                 <FireRecoveryBillingSection
                   rawJson={formValues.fire_recovery_billing_json ?? ""}
-                  formValues={{
-                    ...formValues,
-                    resource_units_json: JSON.stringify(resourceUnits),
-                  }}
                   readOnly={reportStatus === "In Review" || reportStatus === "Exported"}
                   persons={personOwnerPersons.map(
                     (person): CopyContact => ({
@@ -9648,7 +9667,7 @@ function NerisReportFormPage({
           <div className="ems-ehr-pager neris-form-actions">
             <button
               type="button"
-              className="secondary-button"
+              className="secondary-button compact-button"
               onClick={goToPreviousSection}
               disabled={sectionIndex <= 0}
             >
@@ -9657,7 +9676,7 @@ function NerisReportFormPage({
             </button>
             <button
               type="button"
-              className="primary-button"
+              className="primary-button compact-button"
               onClick={goToNextSection}
               disabled={!hasNextSection}
             >

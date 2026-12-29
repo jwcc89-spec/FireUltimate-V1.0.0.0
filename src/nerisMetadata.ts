@@ -504,8 +504,8 @@ const NERIS_ENUM_VALUES = {
     "OUTDOOR||WATERFRONT",
     "RESIDENTIAL||ATTACHED_SINGLE_FAMILY_DWELLING",
     "RESIDENTIAL||CONGREGATE_HOUSING",
-    "RESIDENTIAL||DETATCHED_GARAGE",
-    "RESIDENTIAL||DETATCHED_SINGLE_FAMILY_DWELLING",
+    "RESIDENTIAL||DETACHED_GARAGE",
+    "RESIDENTIAL||DETACHED_SINGLE_FAMILY_DWELLING",
     "RESIDENTIAL||MANUFACTURED_MOBILE_HOME",
     "RESIDENTIAL||MULTI_FAMILY_HIGHRISE_DWELLING",
     "RESIDENTIAL||MULTI_FAMILY_LOWRISE_DWELLING",
@@ -1117,14 +1117,25 @@ const NERIS_ENUM_VALUES = {
   yes_no_unknown: ["NO", "UNKNOWN", "YES"],
 } as const;
 
+/** Old NERIS spellings that saved reports can still hold. NERIS accepts both; we offer only the new one. */
+const RENAMED_NERIS_VALUES: Record<string, string> = {
+  "RESIDENTIAL||DETATCHED_GARAGE": "RESIDENTIAL||DETACHED_GARAGE",
+  "RESIDENTIAL||DETATCHED_SINGLE_FAMILY_DWELLING": "RESIDENTIAL||DETACHED_SINGLE_FAMILY_DWELLING",
+};
+
+/** Current spelling of a NERIS code, for display and matching. Never rewrites the saved report. */
+export function currentNerisValue(value: string): string {
+  return RENAMED_NERIS_VALUES[value] ?? value;
+}
+
 function toApiEnumValue(value: string): string {
-  if (value.includes("||")) {
-    return value;
-  }
-  return value
-    .split(":")
-    .map((segment) => segment.trim())
-    .join("||");
+  const apiValue = value.includes("||")
+    ? value
+    : value
+        .split(":")
+        .map((segment) => segment.trim())
+        .join("||");
+  return currentNerisValue(apiValue);
 }
 
 function formatNerisCodeLabel(value: string): string {

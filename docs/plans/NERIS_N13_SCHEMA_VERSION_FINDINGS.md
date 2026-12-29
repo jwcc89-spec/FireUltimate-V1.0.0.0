@@ -120,6 +120,63 @@ We do not currently build a separate Incident Analysis export UI for these.
 
 ---
 
+## NERIS 1.5 must-fix list (2026-12-29, batch B0)
+
+**Status:** waiting for operator approval. Approved items are built in batch B3. No pick list was changed in B0 except the DETACHED spelling.
+
+**How it was checked:** the live OpenAPI files for production and test (both now report **1.6.0**, with identical schemas) were compared with `src/nerisMetadata.ts` and with what `buildIncidentPayload` in `server/neris-proxy.mjs` sends. The release-notes page still lists 1.5.3 (2026-11-16) as the newest, so 1.6 has no public article yet.
+
+**Result:** 1.5 and 1.6 do not block today's exports. NERIS still accepts every old value we compared, and no newly added field is marked required. Not matched to a NERIS list, so not compared: exposure location detail, rescue type, casualty type, dispatch code. Aid agency type had no reliable match. State, country, aid department and report status were skipped.
+
+"Export shape" means a new field in the file we send. A new pick-list value in a field we already send is not a shape change.
+
+### A. Required by 1.5 (NERIS replaced our old value)
+
+| # | Item | Export shape change | Status |
+|---|------|---------------------|--------|
+| A1 | Location use `DETATCHED_…` becomes `DETACHED_…` (garage, single family dwelling) | No | Done in B0. Saved reports keep the old spelling, which NERIS still accepts. |
+| A2 | Incident type `HAZSIT / HAZARD_NONCHEM / ELEC_POWER_LINE_DOWN_ARCHING_MALFUNC` becomes `…ARCING_MALFUNC` | No | Needs approval |
+
+### B. Replaced in 1.6 (old values still accepted)
+
+| # | Item | Export shape change | Note |
+|---|------|---------------------|------|
+| B1 | Four alarm types move from Public Service to a new **Alarms** group: CO, fire, gas, other | No | Reports, filters and department rules that look for the old group must accept both |
+| B2 | Five false-alarm types move from No Emergency to **Alarms**: accidental, bomb scare, intentional, malfunctioning, other false call | No | Same |
+| B3 | Medical alarm moves from Medical to **Alarms** | No in itself | The Medical tab shows only for Medical types, and NERIS takes medical details only with a Medical type. A medical alarm would no longer send them. |
+
+### C. New values only (optional)
+
+| # | List | New values | Export shape change |
+|---|------|------------|---------------------|
+| C1 | Incident types (9) | Agricultural vehicle fire; human-powered vehicle collision; micro-mobility vehicle collision; citizen assist: leak or flood; citizen assist: obstruction or debris; aviation emergency; ice rescue; person in water: flood; person in water: tidal or surf. | No |
+| C2 | Actions (10) | Rapid intervention established; control utilities; no-patient EMS support; earth, structure and vehicle stabilization; vehicle electrical disconnection; aerial ladder use; ground ladder use; establish landing zone | No |
+| C3 | Location use (7) | Pool or aquatic facility; data center; fitness or gymnasium; mega warehouse; agriculture greenhouse; automated storage and retrieval; tidal water | No |
+| C4 | Special modifiers (2) | Civil unrest; World Cup 2026 | No |
+| C5 | Solar hazard type (1) | Plug-in photovoltaics | No |
+| C6 | Fire investigation, suppression appliance, exposure damage | Fire and explosion investigator; aerial master stream; affected; inaccessible | No, but these tabs are not sent today (see E) |
+
+### D. New optional fields (each one changes the export shape: approve one by one)
+
+| # | Field | Meaning |
+|---|-------|---------|
+| D1 | `base.person_experiencing_homelessness` | Yes or No on the incident |
+| D2 | `base.location_use.location_modifiers` | Short-term rental, excessive fuel, hoarding |
+| D3 | `tactic_timestamps.rapid_intervention_established` | RIT time. We send no tactic timestamps today, so this adds the whole block. |
+| D4 | Outside fire `violated_local_ordinance` | Burn-ban violation. Needs the fire block in E first. |
+| D5 | Station and unit `in_service` | Department record, not the incident report |
+| D6 | `outside_fire.fuel_group` | Analysis reports only. We do not build those. |
+
+### E. Found while checking (not a 1.5 change)
+
+`buildIncidentPayload` never sets `fire_detail`, `exposures`, `casualty_rescues` or `tactic_timestamps`. Answers on the **Fire**, **Exposures** and **Rescues/Casualties** tabs are saved and printed, but are not sent to NERIS. NERIS does not reject a report without them. Smoke alarm, fire alarm and suppression answers on the Risk Reduction tab are sent. Fixing this is an export shape change and needs its own approval and batch.
+
+### Recommendation
+
+Approve A2 and C1 to C5 for B3. Approve B1 and B2 with them if old and new values are both accepted everywhere. Hold B3 until the Medical tab question is decided. Hold all of D and E as separate decisions.
+
+---
+
 ## Suggested next steps (operator chooses)
 
 1. **Rename N13 in the priority list** from “NERIS 2.0” to “NERIS Schema 1.5 (OpenAPI 1.5.3)” so the wording matches reality.  

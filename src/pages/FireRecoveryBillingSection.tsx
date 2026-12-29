@@ -1,14 +1,8 @@
 import { useMemo, useState } from "react";
 import { NerisFlatSingleOptionSelect } from "../NerisFlatSelects";
-import { getNerisValueOptions } from "../nerisMetadata";
 import {
   copyIntoParty,
   createParty,
-  callClearedValue,
-  displayClock,
-  displayRunDate,
-  incidentLocationParts,
-  onScenePersonnel,
   parseBilling,
   requirementLevel,
   serializeBilling,
@@ -21,7 +15,6 @@ import {
 
 type FireRecoveryBillingSectionProps = {
   rawJson: string;
-  formValues: Record<string, string>;
   readOnly: boolean;
   persons: CopyContact[];
   owners: CopyContact[];
@@ -41,7 +34,6 @@ function RequiredDot({ level, filled }: { level: RequirementLevel; filled: boole
 
 export function FireRecoveryBillingSection({
   rawJson,
-  formValues,
   readOnly,
   persons,
   owners,
@@ -53,11 +45,6 @@ export function FireRecoveryBillingSection({
   const [copyNote, setCopyNote] = useState("");
   const [copyTargetId, setCopyTargetId] = useState("");
   const [collapsedPartyIds, setCollapsedPartyIds] = useState<string[]>([]);
-
-  const location = incidentLocationParts(formValues);
-  const personnel = onScenePersonnel(formValues.resource_units_json ?? "");
-  const stateOptions = useMemo(() => getNerisValueOptions("state"), []);
-  const stateLabel = stateOptions.find((option) => option.value === location.state)?.label ?? location.state;
 
   const write = (next: FireRecoveryBilling) => {
     onChange(serializeBilling(next));
@@ -131,45 +118,25 @@ export function FireRecoveryBillingSection({
         </button>
       </div>
 
-      <section className="ems-ehr-group neris-mvc-call-card">
-        <h3 className="ems-ehr-group-title">Call details</h3>
-        <div className="ems-ehr-group-body">
-          <div className="fr-call-grid">
-            <ReadBox label="Run Date" value={displayRunDate(formValues.incident_onset_date ?? "")} required />
-            <ReadBox label="Time Alarm Received" value={displayClock(formValues.incident_time_call_arrival ?? "")} required />
-            <ReadBox label="Time Call Cleared" value={displayClock(callClearedValue(formValues))} required />
-            <ReadBox label="Run Number" value={formValues.incident_internal_id ?? ""} required />
-            <ReadBox
-              label="Total Personnel On-Scene"
-              value={String(personnel.count)}
-              title={personnel.names.join(", ")}
-              required
+      {/* Call details come from the other tabs and are still sent. The report number is typed only here,
+          so it stays when the department requires it. */}
+      {level("fr.lawEnforcementNumber") === "required" ? (
+        <div className="fr-call-grid">
+          <div className="fr-bill-bar">
+            <label htmlFor="fr-law-number" className="ems-field-label">
+              Law Enforcement Agency Report Number
+              <RequiredDot level="required" filled={billing.lawEnforcementReportNumber.trim().length > 0} />
+            </label>
+            <input
+              id="fr-law-number"
+              type="text"
+              value={billing.lawEnforcementReportNumber}
+              disabled={readOnly}
+              onChange={(event) => write({ ...billing, lawEnforcementReportNumber: event.target.value })}
             />
-            <div className="fr-bill-bar">
-              <label htmlFor="fr-law-number" className="ems-field-label">
-                Law Enforcement Agency Report Number
-                <RequiredDot
-                  level={level("fr.lawEnforcementNumber")}
-                  filled={billing.lawEnforcementReportNumber.trim().length > 0}
-                />
-              </label>
-              <input
-                id="fr-law-number"
-                type="text"
-                value={billing.lawEnforcementReportNumber}
-                disabled={readOnly}
-                onChange={(event) => write({ ...billing, lawEnforcementReportNumber: event.target.value })}
-              />
-            </div>
-          </div>
-          <div className="fr-location-row">
-            <ReadBox label="Street" value={location.street} required />
-            <ReadBox label="City" value={location.city} required />
-            <ReadBox label="State" value={stateLabel} required />
-            <ReadBox label="Zip" value={location.zip} required />
           </div>
         </div>
-      </section>
+      ) : null}
 
       <div className="fr-party-actions">
         <button
@@ -378,30 +345,6 @@ function partySummary(party: FireRecoveryParty): string {
     .filter((part) => part.trim())
     .join(" ");
   return [name || "No name yet", vehicle].filter(Boolean).join(" · ");
-}
-
-function ReadBox({
-  label,
-  value,
-  title,
-  required = false,
-}: {
-  label: string;
-  value: string;
-  title?: string;
-  required?: boolean;
-}) {
-  return (
-    <div className="fr-bill-bar" title={title}>
-      <label className="ems-field-label">
-        {label}
-        {required ? (
-          <RequiredDot level="required" filled={value.trim().length > 0} />
-        ) : null}
-      </label>
-      <input type="text" value={value} readOnly />
-    </div>
-  );
 }
 
 type PartyTextField = {
