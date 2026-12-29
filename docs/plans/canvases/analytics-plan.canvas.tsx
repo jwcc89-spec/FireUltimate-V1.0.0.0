@@ -281,7 +281,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 20, 2026 (Chicago) · FirstDue notes added as Stages 3 to 6 · Branch features/worktree-3 · Planning only · Next is Stage 0.2 definitions</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): count engine → C0; 1.1–1.3 and 2.2 → C4; 3.1–3.3 and 4.3 → C5; 4.1–4.2 → C6; 5.1 (email) and 6.1 → C7; 2.1, 5.2 SFTP and the real 6.2 forecaster after the demo · Earlier: December 20, 2026 (Chicago) · FirstDue notes added as Stages 3 to 6 · Branch features/worktree-3 · Planning only · Next is Stage 0.2 definitions</Text>
         <H1>Fire Ultimate — Analytics plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.2">

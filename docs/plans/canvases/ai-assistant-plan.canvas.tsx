@@ -157,7 +157,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · AI vendor review parked until later · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 when AI work starts</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): screenshot only (static mock page in B5) · Earlier: December 21, 2026 (Chicago) · AI vendor review parked until later · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 when AI work starts</Text>
         <H1>Fire Ultimate — AI assistant plan</H1>
       </Stack>
       <Callout tone="warning" title="Later: Stage 0.2 (operator)">

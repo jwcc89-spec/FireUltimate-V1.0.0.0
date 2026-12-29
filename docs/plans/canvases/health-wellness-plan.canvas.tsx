@@ -163,7 +163,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · Types and privacy recorded · Branch feature/demo-modules (planning) · Planning only · Next waits on Shared foundations 6.1</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): Preview mode (exposure list and person tab) → B4; real tables wait for Shared foundations 6.1 · Earlier: December 21, 2026 (Chicago) · Types and privacy recorded · Branch feature/demo-modules (planning) · Planning only · Next waits on Shared foundations 6.1</Text>
         <H1>Fire Ultimate — Exposures and health and wellness plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Shared foundations 6.1">

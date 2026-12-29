@@ -191,7 +191,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 17, 2026 evening (Chicago) · Branch features/worktree-3 · Planning only · Own Pi recorder, clips first · Next is Stage 0.3 hardware</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): Preview mode with sample clips → B5; recorder hardware after the demo · Earlier: December 17, 2026 evening (Chicago) · Branch features/worktree-3 · Planning only · Own Pi recorder, clips first · Next is Stage 0.3 hardware</Text>
         <H1>Fire Ultimate — dispatch audio plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.3">

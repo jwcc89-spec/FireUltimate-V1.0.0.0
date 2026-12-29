@@ -238,7 +238,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · FirstDue overlaps recorded · Branch features/worktree-3 · Planning only · Next is Stage 0.3 pay rules</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): Preview mode (time clock, time cards, CSV) → B4; real payroll after the demo · Earlier: December 21, 2026 (Chicago) · FirstDue overlaps recorded · Branch features/worktree-3 · Planning only · Next is Stage 0.3 pay rules</Text>
         <H1>Fire Ultimate — Payroll plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.3">

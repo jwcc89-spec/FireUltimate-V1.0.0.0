@@ -761,7 +761,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1, 4.2 and 8.1 Done · 5.2a and 5.2b Done on staging · Next is 5.2c new seat rules</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): 5.2c → A2, 5.2d → A3, 11.1 Shift Board → A6, 7.1 field rules → B2; all sprint tables in A1; 1.1, 3.1, 6.1, 8.2, 9, 10 wait until after January 6 · Earlier: December 29, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Approval packets written · 2.1 auth, 6.1, and 8.1 approved · 2.1, 4.2 and 8.1 Done · 5.2a and 5.2b Done on staging · Next is 5.2c new seat rules</Text>
         <H1>Fire Ultimate — Shared foundations plan</H1>
       </Stack>
       <Callout tone="info" title="Next: operator yes/no on the approval packets">

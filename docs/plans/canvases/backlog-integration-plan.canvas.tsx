@@ -148,7 +148,7 @@ const stages: StageDef[] = [
       {
         n: "1.1",
         title: "Hide or lock superadmin targets in Personnel Management for admins",
-        status: "New",
+        status: "Done",
         problem:
           "Server blocks superadmin modification by non-superadmin, but UI still presents superadmin rows and reset actions to admins.",
         why:
@@ -157,12 +157,12 @@ const stages: StageDef[] = [
           "Update /api/users behavior in server/neris-proxy.mjs and row rendering/actions in src/App.tsx user table and reset-password panel so non-superadmin views cannot initiate superadmin resets/edits.",
         who: "Agent (auth logic approval required)",
         done:
-          "Admin users do not see actionable superadmin password reset/edit controls; superadmin still can manage all accounts.",
+          "Done December 23–24, 2026 by Shared foundations 2.1a (superadmin accounts hidden from admin and below). Admin users do not see actionable superadmin password reset/edit controls; superadmin still can manage all accounts.",
       },
       {
         n: "1.2",
         title: "Account audit visibility: keep superadmin actions logged but filtered for admins",
-        status: "New",
+        status: "Done",
         problem:
           "Account audit endpoint currently returns recent entries for the tenant without superadmin-target filtering.",
         why:
@@ -171,7 +171,7 @@ const stages: StageDef[] = [
           "Add viewer-aware filtering in server/neris-proxy.mjs /api/account-audit and adjust rendering assumptions in src/RolePermissionsPanel.tsx.",
         who: "Agent (auth logic approval required)",
         done:
-          "Superadmin sees complete account log; admin sees filtered log that excludes protected superadmin change detail.",
+          "Done by Shared foundations 2.1a (audit log hides superadmin rows from admin and below). Superadmin sees complete account log; admin sees filtered log that excludes protected superadmin change detail.",
       },
       {
         n: "1.3",
@@ -198,7 +198,7 @@ const stages: StageDef[] = [
       {
         n: "2.1",
         title: "Split initial-create vs update-incident parsing behaviors",
-        status: "New",
+        status: "Done",
         problem:
           "Ingest currently runs one incident pipeline; create and update tolerance cannot be configured independently.",
         why:
@@ -207,12 +207,12 @@ const stages: StageDef[] = [
           "Branch incident automation path in server/neris-proxy.mjs (cadIngestApplyIncidentAutomation, merge-key handling) and expose configuration in src/pages/DispatchParsingIncidentPanel.tsx.",
         who: "Agent",
         done:
-          "Departments can configure distinct create/update extraction behavior without breaking existing ingest.",
+          "Done November 29, 2026 (CAD Batch J, priority C8; migration 20261123160000_add_cad_incident_update_flag). Departments can configure distinct create/update extraction behavior without breaking existing ingest.",
       },
       {
         n: "2.2",
         title: "Dispatch-center profile support (ICOMM and KANCOMM)",
-        status: "New",
+        status: "Updated",
         problem:
           "Current rule packs are ICOMM-oriented and require manual ad-hoc rewrites for other centers.",
         why:
@@ -221,12 +221,12 @@ const stages: StageDef[] = [
           "Add profile packs in src/cadDispatch/rulePresets.ts and profile selection wiring in Dispatch Parsing UI modules (message + incident panels). Keep tenant isolation in config persistence paths.",
         who: "Agent",
         done:
-          "Selectable profile presets exist for ICOMM and KANCOMM, and switching profiles does not affect other tenants.",
+          "Built with the KANCOMM plan (PRs #61–#65); waiting on the operator click-check (sprint session B-1). Selectable profile presets exist for ICOMM and KANCOMM, and switching profiles does not affect other tenants.",
       },
       {
         n: "2.3",
         title: "Tolerant semicolon segmentation and malformed-email fallback",
-        status: "New",
+        status: "Updated",
         problem:
           "Rule engine supports regex extraction but lacks first-class fallback patterns for imperfect semicolon-delimited payloads.",
         why:
@@ -235,12 +235,12 @@ const stages: StageDef[] = [
           "Extend parser behavior in src/cadDispatch/ruleEngine.ts and mirrored server/cadDispatchRuleEngine.mjs, then surface diagnostics in parsing preview panels.",
         who: "Agent",
         done:
-          "KANCOMM sample parses successfully while existing ICOMM regression fixtures still pass.",
+          "Built with the KANCOMM plan (PRs #61–#65); waiting on the operator click-check (sprint session B-1). KANCOMM sample parses successfully while existing ICOMM regression fixtures still pass.",
       },
       {
         n: "2.4",
         title: "Regression fixtures and parity tests",
-        status: "New",
+        status: "Updated",
         problem:
           "Preview and ingest can drift without targeted fixture coverage.",
         why:
@@ -249,7 +249,7 @@ const stages: StageDef[] = [
           "Add/update tests in src/cadDispatch/ruleEngine.test.ts and src/cadDispatch/incidentMappingPreview.test.ts plus server-side ingest tests under server/cad.",
         who: "Agent",
         done:
-          "Tests prove ICOMM compatibility and KANCOMM support in both preview and ingest paths.",
+          "Built with the KANCOMM plan (PRs #61–#65); waiting on the operator click-check (sprint session B-1). Tests prove ICOMM compatibility and KANCOMM support in both preview and ingest paths.",
       },
       {
         n: "2.5",
@@ -858,7 +858,7 @@ export default function Plan() {
     >
       <Stack gap={6}>
         <Text size="small" tone="tertiary">
-          Updated December 21, 2026 (Chicago) - Shift Board overlap points at Shared foundations Stage 11. FirstDue meeting added 2.5 (live CAD feed research) and Stage 7 (NERIS 1.5 check). Stage 5 click-check passed Dec 18. Next: wait for go. Production database after PR 77 is still unconfirmed.
+          Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): Stage 0.1 → A6, 0.2–0.7 → A5; Stage 2 waiting checks → click session B-1; Stage 6.1 and 7.1 → B0, 7.2 → B3. 1.1 and 1.2 Done (Shared foundations 2.1a); 2.1 Done (CAD Batch J, C8) · Earlier: December 21, 2026 (Chicago) - Shift Board overlap points at Shared foundations Stage 11. FirstDue meeting added 2.5 (live CAD feed research) and Stage 7 (NERIS 1.5 check). Stage 5 click-check passed Dec 18. Next: wait for go. Production database after PR 77 is still unconfirmed.
         </Text>
         <H1>Fire Ultimate - backlog integration execution plan</H1>
       </Stack>

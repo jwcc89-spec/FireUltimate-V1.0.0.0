@@ -10,7 +10,12 @@ Updated: 2026-12-29 morning (Chicago). 2.5 sealed kits is built and on staging (
 - After lint/build/test: pull this branch (`--ff-only`), commit + push, then pull/merge/push `staging/staging-checks` and switch back. If Git reports a conflict, stop and name the files. Never force-push.
 - Do not open a pull request from this branch into `main`. Staging stays the test branch.
 
-## Active plan / Next
+## Kankakee demo sprint (from 2026-12-29, demo 2027-01-06 on kankakee staging)
+- Plan to run first: `docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx`. This worktree is **Lane C** (Logistics + Analytics).
+- **Next: C0** (2.5 flow changes from the operator's list + Analytics count engine), in parallel with Lane A's A0. Do not start C1 until A1's tables are applied on staging and merged.
+- Follow the sprint File ownership tab; edit only Lane C batch status on the sprint canvas.
+
+## Active plan / Next (Logistics plan detail)
 - Logistics canvas: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c` (repo copy `docs/plans/canvases/logistics-plan.canvas.tsx`).
 - **Next: step 2.5.** Get the operator's list of flow changes, build them, then the final click-check (steps in `sessions/2026-12-24-logistics-2-5-sealed-kits.md`). Hold 4.1, 4.2 and 6.2 until 2.5 is accepted; 4.1 needs new tables and approval.
 - To republish: start a **cloud** agent (Task) told to WriteCanvas the repo copy unchanged to canvas id `cfae4239-7169-4719-999c-6851c6faab5c`, and to stop if it would create a new link.

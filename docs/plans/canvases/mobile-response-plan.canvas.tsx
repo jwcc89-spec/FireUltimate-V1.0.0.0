@@ -478,7 +478,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 23, 2026 (Chicago) · 3.0 real CAD units built on feature/demo-modules, waiting on click-check · Phone menu, Incidents CAD/Audio tabs, and Messages recorded (3.1, 3.2) · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): Preview mode (phone-width web pages with real schedule and CAD data) → B4; store accounts and the native app after the demo · Earlier: December 23, 2026 (Chicago) · 3.0 real CAD units built on feature/demo-modules, waiting on click-check · Phone menu, Incidents CAD/Audio tabs, and Messages recorded (3.1, 3.2) · Branch features/worktree-3 · Crescent first · Capacitor · Next is Stage 1.1 Apple Developer enrollment</Text>
         <H1>Fire Ultimate — phone response app plan</H1>
       </Stack>
       <Callout tone="success" title="Stage 1 is store preapproval">

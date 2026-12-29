@@ -54,10 +54,10 @@ const stages: StageDef[] = [
     id: "1", name: "Stage 1 — Personnel Management hub",
     summary: "Everything about one person in one place (P2-9, P2-19). Existing editing screens can stay where they are; the hub links them.",
     steps: [
-      { n: "1.1", title: "One page per person with tabs (P2-9, P2-19)", status: "New",
+      { n: "1.1", title: "One page per person with tabs (P2-9, P2-19)", status: "Next",
         problem: "A person is edited in Personnel Management, Scheduler Settings > Personnel, Profile, and EMS Settings crew roster.",
         why: "From the notes: it is nice to have everything related to one person (example: Lukas Gonda) in one section, including the qualifications that link to the schedule.",
-        fix: "Personnel Management opens a person page with tabs: Profile, Access, Schedule and assignments, Qualifications and certifications (Shared foundations 5.2), EMS license, Pay rate (payroll 1.2, admins only), Exposures (Health and wellness), Score card (NEMSIS 16.2), Training (later), Time off. Each tab edits the master record chosen in Shared foundations 5.1; old screens keep working.",
+        fix: "Operator, December 29, 2026: Personnel Management holds every personnel setting as a second way in (change or reset a password, add users, update schedule qualifications, add information tied to NERIS or the ePCR); the existing screens stay. Sprint batch A4. Personnel Management opens a person page with tabs: Profile, Access, Schedule and assignments, Qualifications and certifications (Shared foundations 5.2), EMS license, Pay rate (payroll 1.2, admins only), Exposures (Health and wellness), Score card (NEMSIS 16.2), Training (later), Time off. Each tab edits the master record chosen in Shared foundations 5.1; old screens keep working.",
         who: "Agent after Shared foundations 5.1; operator click-check.",
         done: "Editing a qualification on the person page shows on the schedule and in Scheduler Settings.",
         files: "src/App.tsx (DepartmentDetailsPage personnelManagement mode), src/pages/personnel/, server/modules/personnel.mjs.",
@@ -254,7 +254,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · Overlaps and seat qualifications recorded · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 FirstDue screens</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): 1.1 Personnel Management hub → A4; 2.1 → A2, A3; 2.2 and 3.1 → A6; 3.3 and 5.1 → A7; 4.1 and 4.3 → A8; 3.2 and 5.2 → A9 (stretch); 2.3 and 4.2 after the demo · Earlier: December 21, 2026 (Chicago) · Overlaps and seat qualifications recorded · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 FirstDue screens</Text>
         <H1>Fire Ultimate — Personnel and scheduling revamp plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.2">

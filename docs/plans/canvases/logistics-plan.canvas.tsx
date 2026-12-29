@@ -472,7 +472,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 24, 2026 evening (Chicago) · 2.5 sealed kits built (no schema) · Next: operator reviews the 2.5 flow, then changes and final click-check · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): 2.5 flow changes → C0, 4.1 → C1, 5.1 and 4.2 → C2, 6.1 and 6.2 → C3 · Earlier: December 24, 2026 evening (Chicago) · 2.5 sealed kits built (no schema) · Next: operator reviews the 2.5 flow, then changes and final click-check · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
       <Callout tone="success" title="Stage 2, 3.3 and 3.4 passed; 2.5 sealed kits built">

@@ -36,7 +36,7 @@ const steps: Step[] = [
     fix: "Answered December 21, 2026 (Chicago). SuperAdmin menu checkboxes for every main menu and submenu (custom packages later). Everyone moves to seat qualifications. Exposure types are a starting list admins can extend; read by the member, admins, people attached to that report, and a health/safety officer the admin grants. Twilio Voice and SFTP are OK. AI vendor is later; comparison kept on Shared foundations 9.1. Overlaps that several plans name live in Shared foundations and are built once; call-shift OT hiring and open-seat sign-up reminders stay two separate tools. Answers copied to the owning canvases.",
     who: "Operator answered; agent recorded.",
     done: "Rows answered and copied to the owning canvases." },
-  { n: "1.2", title: "Confirm the order and assign worktrees", status: "Next",
+  { n: "1.2", title: "Confirm the order and assign worktrees", status: "Done",
     problem: "The Proposed order tab is a suggestion only.",
     why: "Several agents run on branches and worktrees at the same time; each needs a clear lane.",
     fix: "Operator approves or changes the waves and lanes. Agent updates each canvas's Next step and the README.",
@@ -199,7 +199,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 22, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Amazon S3 recorded for Shared foundations Stage 1 · Next is Step 1.2 order and lanes</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): 1.2 order and lanes answered by the sprint plan (December 29, 2026) · Earlier: December 22, 2026 (Chicago) · Branch feature/demo-modules · Planning only · Amazon S3 recorded for Shared foundations Stage 1 · Next is Step 1.2 order and lanes</Text>
         <H1>Fire Ultimate — FirstDue meeting intake and priorities</H1>
       </Stack>
       <Callout tone="info" title="Next: Step 1.2">

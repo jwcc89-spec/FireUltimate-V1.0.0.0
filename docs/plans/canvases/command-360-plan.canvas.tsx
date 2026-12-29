@@ -234,7 +234,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 21, 2026 (Chicago) · Menu switch noted · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 board photos</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): Preview mode (board, PAR timer, benchmarks, timeline) → B5 · Earlier: December 21, 2026 (Chicago) · Menu switch noted · Branch feature/demo-modules (planning) · Planning only · Next is Stage 0.2 board photos</Text>
         <H1>Fire Ultimate — Command 360 plan</H1>
       </Stack>
       <Callout tone="info" title="Next: Stage 0.2">
