@@ -73,6 +73,39 @@ function sortedAllowed(grants) {
     .sort();
 }
 
+/** Sprint module keys (A0): everyone views, admins manage; sub admins also approve time off. */
+const SPRINT_VIEW_KEYS = [
+  "analytics.view",
+  "command360.view",
+  "dispatchAudio.view",
+  "healthWellness.view",
+  "jobBoard.view",
+  "journal.view",
+  "otCallout.view",
+  "otEqualization.view",
+  "payrollPreview.view",
+  "phonePreview.view",
+  "ppe.view",
+  "shiftBoard.view",
+  "supplies.view",
+  "timeOff.view",
+  "vacationBid.view",
+];
+const SPRINT_MANAGE_KEYS = [
+  "analytics.manage",
+  "command360.manage",
+  "dispatchAudio.manage",
+  "healthWellness.manage",
+  "jobBoard.manage",
+  "journal.manage",
+  "otCallout.manage",
+  "otEqualization.manage",
+  "payrollPreview.manage",
+  "phonePreview.manage",
+  "shiftBoard.manage",
+  "vacationBid.manage",
+];
+
 test("baseline access snapshot matches current role policy with no grants", async () => {
   const expectedByRole = {
     user: [
@@ -144,6 +177,9 @@ test("baseline access snapshot matches current role policy with no grants", asyn
     ],
     superadmin: [...ACCESS_KEYS].sort(),
   };
+  expectedByRole.user = [...expectedByRole.user, ...SPRINT_VIEW_KEYS].sort();
+  expectedByRole.subadmin = [...expectedByRole.subadmin, ...SPRINT_VIEW_KEYS, "timeOff.manage"].sort();
+  expectedByRole.admin = [...expectedByRole.admin, ...SPRINT_VIEW_KEYS, "timeOff.manage", ...SPRINT_MANAGE_KEYS].sort();
 
   for (const role of ["user", "subadmin", "admin", "superadmin"]) {
     const prisma = createPrismaMock();

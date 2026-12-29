@@ -13,6 +13,8 @@ const STAGING_HOST_SUFFIX = ".staging.fireultimate.app";
 const INACTIVE_TENANT_STATUSES = ["suspended", "archived"];
 
 export const JOBS = [
+  // --- Lane A additions ---
+
   {
     key: "pmDueScan",
     everyMinutes: 60,
@@ -31,6 +33,8 @@ export const JOBS = [
       return `alerts sent: ${sent}`;
     },
   },
+  // --- Lane B additions ---
+
   {
     key: "heartbeat",
     everyMinutes: 60,
@@ -52,6 +56,8 @@ export const JOBS = [
       return `deleted: ${count}`;
     },
   },
+
+  // --- Lane C additions ---
 ];
 
 /** Start of the time slot that `now` falls in, counted from midnight UTC on Jan 1, 1970. */

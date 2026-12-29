@@ -142,6 +142,16 @@ export function permissionForRequest(method, path, body) {
 
   if (verb === "POST" && route === "/api/schedule-assignments") return "schedule.edit";
 
+  // --- Lane A additions ---
+  // Starting rule for every sprint module: view to read, manage to change. A lane that opens a member action adds it above its line.
+  if (/^\/api\/time-off(\/.*)?$/.test(route)) return verb === "GET" ? "timeOff.view" : "timeOff.manage";
+  if (/^\/api\/job-board(\/.*)?$/.test(route)) return verb === "GET" ? "jobBoard.view" : "jobBoard.manage";
+  if (/^\/api\/ot-callouts(\/.*)?$/.test(route)) return verb === "GET" ? "otCallout.view" : "otCallout.manage";
+  if (/^\/api\/ot-equalization(\/.*)?$/.test(route)) return verb === "GET" ? "otEqualization.view" : "otEqualization.manage";
+  if (/^\/api\/vacation-bid(\/.*)?$/.test(route)) return verb === "GET" ? "vacationBid.view" : "vacationBid.manage";
+  // Admin only until A4 opens each member's own page.
+  if (/^\/api\/person-hub(\/.*)?$/.test(route)) return "users.manage";
+
   if (verb === "POST" && route === "/api/maintenance/records") return "maintenance.submit";
   if (verb === "PATCH" && /^\/api\/maintenance\/records\/[^/]+$/.test(route)) return "maintenance.submit";
   if (verb === "POST" && /^\/api\/maintenance\/records\/[^/]+\/comments$/.test(route)) return "maintenance.submit";
@@ -190,6 +200,12 @@ export function permissionForRequest(method, path, body) {
   if (verb === "GET" && route === "/api/controlled/events") return "controlled.sign";
   if (/^\/api\/controlled(\/.*)?$/.test(route)) return verb === "GET" ? "page.controlledSubstances.view" : "controlled.manage";
 
+  // --- Lane C additions ---
+  if (/^\/api\/supplies(\/.*)?$/.test(route)) return verb === "GET" ? "supplies.view" : "supplies.manage";
+  if (/^\/api\/ppe(\/.*)?$/.test(route)) return verb === "GET" ? "ppe.view" : "ppe.manage";
+  if (/^\/api\/journal(\/.*)?$/.test(route)) return verb === "GET" ? "journal.view" : "journal.manage";
+  if (/^\/api\/analytics(\/.*)?$/.test(route)) return verb === "GET" ? "analytics.view" : "analytics.manage";
+
   // Each member saves or resets only their own dashboard layout; the department default is admin-only.
   if (verb !== "GET" && route === "/api/dashboard/layout/default") return "displays.manage";
 
@@ -228,6 +244,8 @@ export function permissionForRequest(method, path, body) {
   if (verb !== "GET" && route === "/api/ems/settings") return "ems.manage";
   if (verb !== "GET" && /^\/api\/ems\/lists(\/.*)?$/.test(route)) return "ems.manage";
   if (/^\/api\/ems(\/.*)?$/.test(route)) return "ems.write";
+
+  // --- Lane B additions --- (no server routes yet: Preview pages save nothing)
   return null;
 }
 

@@ -13,6 +13,7 @@ import {
   type DashboardWidgetId,
 } from "../../api/dashboard";
 import { useMyPermissions } from "../../useMyPermissions";
+import { AnalyticsDashboardSwitcherSlot } from "../analytics/AnalyticsDashboardSwitcherSlot";
 import { errorText } from "../maintenance/maintenanceUtils";
 import { DashboardWidgetBody } from "./DashboardWidgets";
 import {
@@ -187,6 +188,7 @@ export function DashboardPage({ alerts, footer }: { alerts?: ReactNode; footer?:
             </>
           ) : (
             <>
+              <AnalyticsDashboardSwitcherSlot />
               <button
                 type="button"
                 className="secondary-button compact-button maintenance-icon-button"

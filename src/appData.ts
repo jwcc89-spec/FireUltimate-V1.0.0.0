@@ -2,6 +2,7 @@ import {
   BarChart3,
   BookOpen,
   CalendarDays,
+  ChartNoAxesCombined,
   ClipboardCheck,
   FileStack,
   GraduationCap,
@@ -11,7 +12,10 @@ import {
   Package,
   Settings2,
   ShieldAlert,
+  Siren,
+  Smartphone,
   Users,
+  Wallet,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -33,7 +37,11 @@ export type MainMenuId =
   | "policies"
   | "training"
   | "adminFunctions"
-  | "messaging";
+  | "messaging"
+  | "analytics"
+  | "command360"
+  | "payroll"
+  | "phonePreview";
 
 export type Tone = "positive" | "warning" | "critical" | "neutral";
 
@@ -81,6 +89,8 @@ export interface NavSubmenu {
   accessKey?: string;
   /** The module key that allows saving on this page; shown next to View in Edit Access mode. */
   editKey?: string;
+  /** Off for every department until Fire Ultimate HQ turns it on (defaultOff in server/auth/menuSwitches.mjs). */
+  startsOff?: boolean;
 }
 
 export interface MainMenu {
@@ -90,6 +100,10 @@ export interface MainMenu {
   icon: LucideIcon;
   summary: string;
   adminOnly?: boolean;
+  /** Page View key for a menu that is itself a page (it has no submenus). */
+  accessKey?: string;
+  /** Off for every department until Fire Ultimate HQ turns it on; its pages follow. */
+  startsOff?: boolean;
   submenus: NavSubmenu[];
 }
 
@@ -242,6 +256,15 @@ export const MAIN_MENUS: MainMenu[] = [
           "Overlay marker management for zones, hazards, and response layers.",
         isBuilt: true,
       },
+      {
+        label: "Dispatch Audio",
+        path: "/incidents-mapping/dispatch-audio",
+        accessKey: "dispatchAudio.view",
+        editKey: "dispatchAudio.manage",
+        summary: "Recorded dispatch audio by call.",
+        isBuilt: false,
+        startsOff: true,
+      },
     ],
   },
   {
@@ -274,6 +297,51 @@ export const MAIN_MENUS: MainMenu[] = [
         summary: "Review locked ePCRs, give the crew feedback and send charts back for fixes.",
         adminOnly: true,
         isBuilt: true,
+      },
+      {
+        label: "NERIS Settings",
+        path: "/reporting/neris-settings",
+        accessKey: "page.nerisSettings.view",
+        editKey: "neris.settings",
+        summary: "Every NERIS setting in one place.",
+        isBuilt: false,
+        adminOnly: true,
+        startsOff: true,
+      },
+    ],
+  },
+  // --- Lane C additions ---
+  {
+    id: "analytics",
+    title: "Analytics",
+    path: "/analytics",
+    icon: ChartNoAxesCombined,
+    summary: "Reports, Insight Boards, and the report builder.",
+    startsOff: true,
+    submenus: [
+      {
+        label: "Reports",
+        path: "/analytics/reports",
+        accessKey: "page.analyticsReports.view",
+        editKey: "analytics.manage",
+        summary: "Run and save reports.",
+        isBuilt: false,
+      },
+      {
+        label: "Insight Boards",
+        path: "/analytics/dashboards",
+        accessKey: "page.analyticsDashboards.view",
+        editKey: "analytics.manage",
+        summary: "Boards of saved reports by topic.",
+        isBuilt: false,
+      },
+      {
+        label: "Report Builder",
+        path: "/analytics/builder",
+        accessKey: "page.analyticsBuilder.view",
+        editKey: "analytics.manage",
+        summary: "Build a report and pivot table without code.",
+        isBuilt: false,
       },
     ],
   },
@@ -312,6 +380,61 @@ export const MAIN_MENUS: MainMenu[] = [
         accessKey: "page.myNotifications.view",
         summary: "Your alerts — the same list as the top-bar bell.",
         isBuilt: true,
+      },
+      // --- Lane A additions ---
+      {
+        label: "Shift Board",
+        path: "/personnel/shift-board",
+        accessKey: "shiftBoard.view",
+        editKey: "shiftBoard.manage",
+        summary: "Who fills each seat today, open seats, and warnings.",
+        isBuilt: false,
+        startsOff: true,
+      },
+      {
+        label: "Time Off",
+        path: "/personnel/time-off",
+        accessKey: "timeOff.view",
+        editKey: "timeOff.manage",
+        summary: "Time-off requests and available days.",
+        isBuilt: false,
+        startsOff: true,
+      },
+      {
+        label: "OT Equalization List",
+        path: "/personnel/ot-equalization",
+        accessKey: "otEqualization.view",
+        editKey: "otEqualization.manage",
+        summary: "Overtime hours by member and the hiring rules.",
+        isBuilt: false,
+        startsOff: true,
+      },
+      {
+        label: "Job Board",
+        path: "/personnel/job-board",
+        accessKey: "jobBoard.view",
+        editKey: "jobBoard.manage",
+        summary: "Open jobs and sign-ups.",
+        isBuilt: false,
+        startsOff: true,
+      },
+      {
+        label: "Vacation Bid",
+        path: "/personnel/vacation-bid",
+        accessKey: "vacationBid.view",
+        editKey: "vacationBid.manage",
+        summary: "Yearly vacation bidding by seniority.",
+        isBuilt: false,
+        startsOff: true,
+      },
+      {
+        label: "Health and Wellness",
+        path: "/personnel/health-wellness",
+        accessKey: "healthWellness.view",
+        editKey: "healthWellness.manage",
+        summary: "Exposures and wellness records.",
+        isBuilt: false,
+        startsOff: true,
       },
     ],
   },
@@ -446,6 +569,32 @@ export const MAIN_MENUS: MainMenu[] = [
         summary: "Drug-box counts, events, and two-person sign-off.",
         isBuilt: true,
       },
+      {
+        label: "PPE Checks",
+        path: "/e-checks/ppe-checks",
+        accessKey: "page.ppeChecks.view",
+        editKey: "ppe.manage",
+        summary: "PPE inspections and cleanings that are due.",
+        isBuilt: false,
+        startsOff: true,
+      },
+      {
+        label: "Kit Seals",
+        path: "/e-checks/kit-seals",
+        accessKey: "page.kitSeals.view",
+        editKey: "inventory.manage",
+        summary: "Open and reseal sealed kits.",
+        isBuilt: false,
+        startsOff: true,
+      },
+      {
+        label: "Due List",
+        path: "/e-checks/due-list",
+        accessKey: "page.dueList.view",
+        summary: "Everything due today at each station.",
+        isBuilt: false,
+        startsOff: true,
+      },
     ],
   },
   {
@@ -531,6 +680,14 @@ export const MAIN_MENUS: MainMenu[] = [
         summary: "Training and operational resources repository.",
         isBuilt: false,
       },
+      {
+        label: "Department Lists",
+        path: "/file-center/department-lists",
+        accessKey: "page.departmentLists.view",
+        summary: "Department Seniority and OT Hiring Records.",
+        isBuilt: false,
+        startsOff: true,
+      },
     ],
   },
   {
@@ -586,6 +743,53 @@ export const MAIN_MENUS: MainMenu[] = [
         isBuilt: false,
       },
     ],
+  },
+  // --- Lane B additions ---
+  {
+    id: "command360",
+    title: "Command 360",
+    path: "/command-360",
+    icon: Siren,
+    summary: "Incident command board with units, timers, and benchmarks.",
+    accessKey: "command360.view",
+    startsOff: true,
+    submenus: [],
+  },
+  {
+    id: "payroll",
+    title: "Payroll",
+    path: "/payroll",
+    icon: Wallet,
+    summary: "Time clock and time cards.",
+    startsOff: true,
+    submenus: [
+      {
+        label: "Time Clock",
+        path: "/payroll/time-clock",
+        accessKey: "page.timeClock.view",
+        editKey: "payrollPreview.manage",
+        summary: "Clock in and out.",
+        isBuilt: false,
+      },
+      {
+        label: "Time Cards",
+        path: "/payroll/time-cards",
+        accessKey: "page.timeCards.view",
+        editKey: "payrollPreview.manage",
+        summary: "Review and approve time cards.",
+        isBuilt: false,
+      },
+    ],
+  },
+  {
+    id: "phonePreview",
+    title: "Phone App (Preview)",
+    path: "/phone-preview",
+    icon: Smartphone,
+    summary: "Preview of the phone app.",
+    accessKey: "phonePreview.view",
+    startsOff: true,
+    submenus: [],
   },
   {
     id: "policies",
@@ -1309,8 +1513,17 @@ export function canOpenSubmenu(
   if (grants && submenu.accessKey && submenu.accessKey in grants) {
     return grants[submenu.accessKey] === true;
   }
+  // A page that starts off stays hidden until the server says it is on.
+  if (submenu.startsOff || parentMenu?.startsOff) return false;
   if (isAdminOrHigher(role)) return true;
   return !submenu.adminOnly && !parentMenu?.adminOnly;
+}
+
+/** Same rule for a menu that is itself a page (no submenus), such as Command 360. */
+function canOpenMenuPage(menu: MainMenu, role: UserRole, grants?: AccessGrants): boolean {
+  if (grants && menu.accessKey && menu.accessKey in grants) return grants[menu.accessKey] === true;
+  if (menu.startsOff) return false;
+  return !menu.adminOnly || isAdminOrHigher(role);
 }
 
 /** Menus with only the pages this person may open. A menu whose pages are all hidden is left out. */
@@ -1318,7 +1531,7 @@ export function getVisibleMenus(role: UserRole, grants?: AccessGrants): MainMenu
   const menus: MainMenu[] = [];
   for (const menu of MAIN_MENUS) {
     if (menu.submenus.length === 0) {
-      if (!menu.adminOnly || isAdminOrHigher(role)) menus.push(menu);
+      if (canOpenMenuPage(menu, role, grants)) menus.push(menu);
       continue;
     }
     const submenus = menu.submenus.filter((submenu) => canOpenSubmenu(submenu, menu, role, grants));
@@ -1369,15 +1582,21 @@ export function getDisplayCardOptions(role: UserRole, grants?: AccessGrants): Di
   );
 }
 
-/** Whether this person may open a path: its page's View key, or the role rules for paths outside the menus. */
+/**
+ * Whether this person may open a path: its page's View key, or the role rules for paths outside the menus.
+ * A superadmin may open a page that starts off by typing its address, even while its menu is hidden.
+ */
 export function canOpenPath(pathname: string, role: UserRole, grants?: AccessGrants): boolean {
   const normalizedPath = normalizePath(pathname);
   const submenu = DISPLAY_CARDS.filter(
     (card) => normalizedPath === card.path || normalizedPath.startsWith(`${card.path}/`),
   ).sort((left, right) => right.path.length - left.path.length)[0];
+  const parentMenu = getMainMenuByPath(normalizedPath);
+  if (isSuperadmin(role) && (submenu?.startsOff || parentMenu?.startsOff)) return true;
   if (submenu) {
     return canOpenSubmenu(submenu, getMainMenuById(submenu.parentMenuId), role, grants);
   }
+  if (parentMenu?.accessKey) return canOpenMenuPage(parentMenu, role, grants);
   // A menu's overview page opens only while at least one of its pages is open to this person.
   const menu = MAIN_MENUS.find((entry) => entry.path === normalizedPath && entry.submenus.length > 0);
   if (menu && grants) return menu.submenus.some((entry) => canOpenSubmenu(entry, menu, role, grants));

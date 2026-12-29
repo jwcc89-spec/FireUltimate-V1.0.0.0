@@ -124,6 +124,7 @@ import { CincinnatiPanel, NarrativePanel, RacePanel, VitalsPanel, VitalsTrend } 
 import { FlowchartBar, MedicationsPanel, ProceduresPanel, TimelinePanel } from "./EmsFlowchart";
 import { SepsisPanel, SuppliesPanel } from "./EmsForms";
 import { CmsLevelCard, RestockPanel } from "./EmsBillingPanels";
+import { SupplyRestockSlot } from "../supplies/SupplyRestockSlot";
 import { reviewEditAllows } from "../../api/qm";
 import { RowGroupEditor } from "./EmsRowGroups";
 import { CommentsPanel, MissingPanel, NemsisCheckPanel, StatusPanel } from "./EmsReview";
@@ -1171,6 +1172,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
                     {group.custom === "sepsis" ? <SepsisPanel context={context} /> : null}
                     {group.custom === "supplies" ? <SuppliesPanel context={context} /> : null}
                     {group.custom === "restock" ? <RestockPanel context={context} reportId={report.id} saveFirst={saveFirst} /> : null}
+                    {group.custom === "restock" ? <SupplyRestockSlot context={context} reportId={report.id} /> : null}
                     {group.table === "crew" ? <CrewTable context={context} /> : null}
                     {group.table === "homeMeds" && groupApplies ? <HomeMedsTable context={context} required /> : null}
                     {group.rowGroup ? <RowGroupEditor def={group.rowGroup} context={context} /> : null}

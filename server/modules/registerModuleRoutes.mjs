@@ -25,6 +25,17 @@ import { register as registerPreventionImport } from "./preventionImport.mjs";
 import { register as registerPrePlans } from "./preventionPrePlans.mjs";
 import { register as registerFireInspections } from "./preventionInspections.mjs";
 import { register as registerTablePrefs } from "./tablePrefs.mjs";
+// Sprint modules (A0)
+import { register as registerTimeOff } from "./timeOff.mjs";
+import { register as registerOtCallouts } from "./otCallouts.mjs";
+import { register as registerOtEqualization } from "./otEqualization.mjs";
+import { register as registerJobBoard } from "./jobBoard.mjs";
+import { register as registerVacationBid } from "./vacationBid.mjs";
+import { register as registerPersonHub } from "./personHub.mjs";
+import { register as registerSupplies } from "./supplies.mjs";
+import { register as registerPpe } from "./ppe.mjs";
+import { register as registerJournal } from "./journal.mjs";
+import { register as registerAnalytics } from "./analytics.mjs";
 
 export function registerModuleRoutes(app, prisma) {
   app.get("/api/modules/health", (request, response) => {
@@ -38,6 +49,15 @@ export function registerModuleRoutes(app, prisma) {
 
   registerMaintenance(app, prisma);
   registerParts(app, prisma);
+
+  // --- Lane A additions ---
+  registerTimeOff(app, prisma);
+  registerOtCallouts(app, prisma);
+  registerOtEqualization(app, prisma);
+  registerJobBoard(app, prisma);
+  registerVacationBid(app, prisma);
+  registerPersonHub(app, prisma);
+
   registerInspections(app, prisma);
   registerMaps(app, prisma);
   registerDisplays(app, prisma);
@@ -46,6 +66,9 @@ export function registerModuleRoutes(app, prisma) {
   registerKitSeals(app, prisma);
   registerDashboard(app, prisma);
   registerPolicies(app, prisma);
+
+  // --- Lane B additions ---
+
   registerPreventionImport(app, prisma);
   registerPrevention(app, prisma);
   registerPrePlans(app, prisma);
@@ -58,4 +81,10 @@ export function registerModuleRoutes(app, prisma) {
   registerNotifications(app, prisma);
   registerMessages(app, prisma);
   registerTablePrefs(app, prisma);
+
+  // --- Lane C additions ---
+  registerSupplies(app, prisma);
+  registerPpe(app, prisma);
+  registerJournal(app, prisma);
+  registerAnalytics(app, prisma);
 }

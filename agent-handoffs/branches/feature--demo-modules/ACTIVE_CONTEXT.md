@@ -2,19 +2,22 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2026-12-29 (America/Chicago). Latest note: `sessions/2026-12-29-qualifications-copy-5-2b.md`.
+Updated: 2026-12-29 (America/Chicago). Latest note: `sessions/2026-12-29-sprint-a0-shared-skeleton.md`.
 
 ## Tip
 - Work on `feature/demo-modules`; staging is `staging/staging-checks`. Both were in sync at session close.
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: `MESSAGING_MODE=log`.
 
 ## Active plan and Next
+- **Kankakee sprint, Lane A (overrides every other "Next"):** `docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx`. A0 done. **Next: A1** (one schema batch; approvals 1 and 21 are answered). Stop after A1 for the operator's staging SQL; merge to staging only after they say it is applied. Then A2+A3.
+- Sprint pages start off per department (HQ > Menus). After A0, edit shared files only inside `// --- Lane A additions ---`. Do not republish weblinks (one cloud agent does it daily).
+
+### Shared foundations (5.2c is sprint batch A2)
 - Plan: `docs/plans/canvases/shared-foundations-plan.canvas.tsx` (repo copy) + live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx`. Keep them identical. The Cursor weblink in the README is an older copy; the 2026-12-29 session had no tool to republish it.
 - Done: 2.1, 4.2, 8.1, 5.2a, 5.2b.
-- **Next: 5.2c** — schedule, trades and overrides use the new tables, and Scheduler Settings gets a per-seat "accepts" list. Wait for operator go.
+- 5.2c — schedule, trades and overrides use the new tables, and Scheduler Settings gets a per-seat "accepts" list.
   - Screens still save qualifications to `payloadJson`, so the tables go stale. Rerun `node scripts/qualifications-backfill.mjs` (dry run by default, `--apply` saves) right before switching. It only adds rows and stops if saved rows no longer match the old lists.
-  - Not done yet, ask first: `userId` next to names in the schedule JSON, and filling `QualificationOverrideRequest.personUserId`.
-- Then 5.2d (expiry, warnings, red flags, rename fixes), then Personnel Manager (Personnel and scheduling plan 1.1).
+  - Approved Dec 29 (sprint approvals 2 and 3): the rerun with `--apply`, `userId` next to names in the schedule JSON, and `QualificationOverrideRequest.personUserId`.
 
 ## Hard rules
 - Session start: fetch, pull, merge `origin/staging/staging-checks`. After changes: commit + push, then pull/merge/push staging and switch back. No PR unless asked. Never force-push. No new or switched branches otherwise. `main` only with written OK.

@@ -39,7 +39,7 @@ const NORMAL = "Auto or a Sonnet-class model is enough with this spec";
 // ---------------------------------------------------------------------------
 const phase0: Batch[] = [
   {
-    id: "A0", title: "Shared skeleton: register every new page and API once", status: "Next",
+    id: "A0", title: "Shared skeleton: register every new page and API once", status: "Done",
     when: "Day 1 (Dec 29) right after the Day 1 approvals", agentTime: "45-60 min", model: STRONG,
     refs: "Shared foundations 4.2 (menu switches); every new module in Lanes A, B, C",
     problem: "Every new module needs the same shared files: src/appData.ts menu list, server/auth/menuSwitches.mjs, server/auth/accessCatalog.mjs and src/access/accessDescriptions.ts, the App.tsx imports and route resolver, server/modules/registerModuleRoutes.mjs, server/auth/permissions.mjs (permissionForRequest), and the package.json test list.",
@@ -59,12 +59,12 @@ const phase0: Batch[] = [
     files: "src/appData.ts, src/App.tsx (imports + route resolver only), server/auth/menuSwitches.mjs (+ test), server/auth/accessCatalog.mjs, src/access/accessDescriptions.ts, server/auth/permissions.mjs, server/modules/registerModuleRoutes.mjs, package.json (test list), new stub files listed on the File ownership tab, src/pages/ems/EmsReportFormPage.tsx (one slot line), src/pages/dashboard/DashboardPage.tsx (one slot line), src/App.tsx MainMenuLandingPage (one wrapper line).",
     mustNot: "No schema. No behavior change to existing pages. Do not touch NerisReportingPage, ReportingAdminPage, or DepartmentDetailsPage regions of App.tsx (Lanes B and A own them).",
     tests: verify(A_PATH) + ". Add a menuSwitches test that every new path is defaultOff.",
-    done: "All stub pages open by address on staging for a superadmin, are hidden for every department until HQ turns them on, and lint, build and tests pass.",
+    done: "Built Dec 29: every page, API and slot on the File ownership tab exists. All 74 existing menu addresses act the same as before for user, admin and superadmin. New pages are hidden until HQ turns them on; a superadmin can open them by address. While a page is off its API answers 403 MENU_OFF.",
     gate: "Day 1 approvals answered (permission key defaults).",
     click: "No operator click session. The agent checks two stub addresses on staging with the API health routes.",
   },
   {
-    id: "A1", title: "One schema batch for every sprint table", status: "New",
+    id: "A1", title: "One schema batch for every sprint table", status: "Next",
     when: "Day 1 evening, right after A0", agentTime: "30-45 min plus operator SQL", model: STRONG,
     refs: "Logistics 4.1, 5.1, 6.1; Personnel and scheduling 3.3, 4.1, 4.3, 5.1, 5.2; Analytics 1.2, 2.2, 3.1, 5.1",
     problem: "Supplies, PPE, Journal, time off, availability, OT callouts, Job Board, vacation bidding, and Analytics all need new tables. Three lanes adding models to prisma/schema.prisma at once would conflict, and the operator would apply SQL several times.",
@@ -831,7 +831,7 @@ const ownership = [
   ["src/App.tsx imports and route resolver", "A0 only", "After A0, no lane adds imports to App.tsx; new components are imported inside the lane's own page files."],
   ["src/App.tsx NerisReportingPage, NerisExportsPage, ReportingAdminPage, incident detail, Incidents page", "Lane B", ""],
   ["src/App.tsx DepartmentDetailsPage (Personnel Management, Scheduler Settings)", "Lane A", ""],
-  ["src/appData.ts, server/auth/menuSwitches.mjs, accessCatalog.mjs, accessDescriptions.ts, permissions.mjs, registerModuleRoutes.mjs", "A0", "Later: only inside your lane's marked section; one-line isBuilt flips by the owning lane."],
+  ["src/appData.ts, server/auth/menuSwitches.mjs, accessCatalog.mjs, accessDescriptions.ts, permissions.mjs, registerModuleRoutes.mjs", "A0", "Later: only inside your lane's marked section; one-line isBuilt flips by the owning lane. Every page needs its own accessKey: two pages sharing one would hide each other when one is switched off. API rule set by A0: GET needs <module>.view, everything else <module>.manage; open a member action (for example requesting time off) in your section."],
   ["package.json test list", "A0", "Standing OK: if the only conflict is the test list, keep both lists and rerun lint, build, tests."],
   ["prisma/schema.prisma and migrations", "A1", "A later additive migration only with operator OK, inside your lane's marked section."],
   ["src/App.css", "Nobody", "New styles go in a CSS file next to your page."],
@@ -869,7 +869,7 @@ const stubs = [
   ["/e-checks/kit-seals", "src/pages/kits/KitSealsPage.tsx", "C", "E-Checks submenu 'Kit Seals'"],
   ["/e-checks/journal", "src/pages/journal/JournalPage.tsx", "C", "Existing placeholder path"],
   ["/e-checks/due-list", "src/pages/journal/DueListPage.tsx", "C", "E-Checks submenu"],
-  ["/analytics/reports, /analytics/dashboards, /analytics/builder", "src/pages/analytics/AnalyticsReportsPage.tsx, AnalyticsDashboardsPage.tsx, ReportBuilderPage.tsx", "C", "Main menu Analytics; /admin-functions/reports redirects"],
+  ["/analytics/reports, /analytics/dashboards, /analytics/builder", "src/pages/analytics/AnalyticsReportsPage.tsx, AnalyticsDashboardsPage.tsx, ReportBuilderPage.tsx", "C", "Main menu Analytics; /admin-functions/reports redirects only where Analytics is on"],
 ];
 
 const startPrompt = `Worktree <path>, branch <branch>. Read agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md and docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx (your lane tab, the File ownership tab, the Day 1 approvals tab). Session start: git fetch origin, git pull --ff-only, git merge origin/staging/staging-checks; stop and name the files on a conflict (except the package.json test list standing OK). Run batches <IDs> in order without stopping between them; approvals are recorded on the Day 1 tab. Follow each batch's Fix, Files, Must not, Tests. After each batch: lint, build, test, commit, push, then merge into staging/staging-checks and push (if staging is checked out in another worktree, wait 2 minutes and retry), then switch back. Update only your lane's batch status on the sprint canvas repo copy and copy it to your workspace canvases folder. At the end: write the click steps for your batches in chat, keep ACTIVE_CONTEXT short, end with Agent used for this response: <model actually used>.`;
@@ -964,7 +964,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · All Day 1 approvals answered · Next: A0, B0 and C0 together</Text>
+        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A0 done December 29 · Next: A1 (Lane A); B0 and C0 follow their own cards</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">

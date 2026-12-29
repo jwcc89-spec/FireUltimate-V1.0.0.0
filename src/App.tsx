@@ -234,6 +234,34 @@ import { ModuleSettingsGear } from "./access/ModuleSettingsGear";
 import { moduleSettingsForMenu, moduleSettingsForPath } from "./access/moduleSettingsMap";
 import { AdminSideLayout } from "./components/AdminSideLayout";
 import { useClinicalQmOnly, useMyPermissions, useSuperadminOnlyKeys } from "./useMyPermissions";
+// Sprint pages (A0). Lanes do not add imports here; import new components inside your own page files.
+import { PersonPage } from "./pages/personnelHub/PersonPage";
+import { ShiftBoardPage } from "./pages/schedule/ShiftBoardPage";
+import { TimeOffPage } from "./pages/schedule/TimeOffPage";
+import { JobBoardPage } from "./pages/schedule/JobBoardPage";
+import { VacationBidPage } from "./pages/schedule/VacationBidPage";
+import { OtCalloutPage } from "./pages/schedule/OtCalloutPage";
+import { OtCalloutRespondPage } from "./pages/schedule/OtCalloutRespondPage";
+import { OtEqualizationPage } from "./pages/schedule/OtEqualizationPage";
+import { DepartmentListsPage } from "./pages/fileCenter/DepartmentListsPage";
+import { NerisSettingsHubPage } from "./pages/neris/NerisSettingsHubPage";
+import { MobileDashboardPage } from "./pages/mobilePreview/MobileDashboardPage";
+import { TimeClockPage } from "./pages/payroll/TimeClockPage";
+import { TimeCardsPage } from "./pages/payroll/TimeCardsPage";
+import { Command360Page } from "./pages/command360/Command360Page";
+import { DispatchAudioPage } from "./pages/dispatchAudio/DispatchAudioPage";
+import { HealthWellnessPage } from "./pages/healthWellness/HealthWellnessPage";
+import { AiAssistantPreviewPage } from "./pages/aiPreview/AiAssistantPreviewPage";
+import { SuppliesPage } from "./pages/supplies/SuppliesPage";
+import { PpePage } from "./pages/ppe/PpePage";
+import { PpeChecksPage } from "./pages/ppe/PpeChecksPage";
+import { KitSealsPage } from "./pages/kits/KitSealsPage";
+import { JournalPage } from "./pages/journal/JournalPage";
+import { DueListPage } from "./pages/journal/DueListPage";
+import { AnalyticsReportsPage } from "./pages/analytics/AnalyticsReportsPage";
+import { AnalyticsDashboardsPage } from "./pages/analytics/AnalyticsDashboardsPage";
+import { ReportBuilderPage } from "./pages/analytics/ReportBuilderPage";
+import { InsightBoardSlot } from "./pages/analytics/InsightBoardSlot";
 
 interface SessionState {
   isAuthenticated: boolean;
@@ -5605,7 +5633,7 @@ function MainMenuLandingPage({
         </div>
       </header>
 
-      <MenuDisplayCards menu={menu} role={role} submenuVisibility={submenuVisibility} />
+      <InsightBoardSlot menuPath={menu.path} fallback={<MenuDisplayCards menu={menu} role={role} submenuVisibility={submenuVisibility} />} />
     </section>
   );
 }
@@ -14381,6 +14409,8 @@ function RouteResolver({
   } else if (path.startsWith("/reporting/neris/exports/")) {
     const callNumber = decodeURIComponent(path.replace("/reporting/neris/exports/", ""));
     content = <NerisExportDetailsPage callNumber={callNumber} incidentCalls={incidentCalls} exportHistory={nerisExportHistory} role={role} />;
+  } else if (path === "/reporting/neris-settings") {
+    content = <NerisSettingsHubPage />;
   } else if (path.startsWith("/reporting/neris/")) {
     const callNumber = decodeURIComponent(path.replace("/reporting/neris/", ""));
     content = (
@@ -14604,6 +14634,65 @@ function RouteResolver({
     path === "/admin-functions/dispatch-parsing-settings/incident-parsing"
   ) {
     content = <DispatchParsingAdminPage />;
+    // Sprint pages (A0). /reporting/neris-settings is further up, before /reporting/neris/.
+    // --- Lane A additions ---
+  } else if (path.startsWith(`${PERSONNEL_MANAGEMENT_PATH}/person/`)) {
+    const personUserId = decodeURIComponent(path.replace(`${PERSONNEL_MANAGEMENT_PATH}/person/`, ""));
+    content = <PersonPage key={personUserId} userId={personUserId} />;
+  } else if (path === "/personnel/shift-board") {
+    content = <ShiftBoardPage />;
+  } else if (path === "/personnel/time-off") {
+    content = <TimeOffPage />;
+  } else if (path === "/personnel/job-board") {
+    content = <JobBoardPage />;
+  } else if (path === "/personnel/vacation-bid") {
+    content = <VacationBidPage />;
+  } else if (path === "/personnel/ot-equalization") {
+    content = <OtEqualizationPage />;
+  } else if (path.startsWith("/personnel/ot-respond/")) {
+    const calloutId = decodeURIComponent(path.replace("/personnel/ot-respond/", ""));
+    content = <OtCalloutRespondPage key={calloutId} calloutId={calloutId} />;
+  } else if (path === "/admin-functions/overtime-hiring") {
+    content = <OtCalloutPage />;
+  } else if (path === "/file-center/department-lists") {
+    content = <DepartmentListsPage />;
+    // --- Lane B additions ---
+  } else if (path === "/phone-preview") {
+    content = <MobileDashboardPage />;
+  } else if (path === "/payroll/time-clock") {
+    content = <TimeClockPage />;
+  } else if (path === "/payroll/time-cards") {
+    content = <TimeCardsPage />;
+  } else if (path === "/command-360") {
+    content = <Command360Page />;
+  } else if (path === "/incidents-mapping/dispatch-audio") {
+    content = <DispatchAudioPage />;
+  } else if (path === "/personnel/health-wellness") {
+    content = <HealthWellnessPage />;
+  } else if (path === "/ai-assistant-preview") {
+    content = isSuperadmin(role) ? <AiAssistantPreviewPage /> : <Navigate to="/access-denied" replace />;
+    // --- Lane C additions ---
+  } else if (path === "/e-checks/supplies") {
+    content = <SuppliesPage />;
+  } else if (path === "/assets/ppe") {
+    content = <PpePage />;
+  } else if (path === "/e-checks/ppe-checks") {
+    content = <PpeChecksPage />;
+  } else if (path === "/e-checks/kit-seals") {
+    content = <KitSealsPage />;
+  } else if (path === "/e-checks/journal") {
+    content = <JournalPage />;
+  } else if (path === "/e-checks/due-list") {
+    content = <DueListPage />;
+  } else if (path === "/analytics/reports") {
+    content = <AnalyticsReportsPage />;
+  } else if (path === "/analytics/dashboards") {
+    content = <AnalyticsDashboardsPage />;
+  } else if (path === "/analytics/builder") {
+    content = <ReportBuilderPage />;
+  } else if (path === "/admin-functions/reports" && permissionGrants?.["page.analyticsReports.view"] === true) {
+    // Only where Analytics is on; other departments keep the page they have today.
+    content = <Navigate to="/analytics/reports" replace />;
   } else {
     const menu = getMainMenuByPath(path);
     if (menu && path === menu.path) {

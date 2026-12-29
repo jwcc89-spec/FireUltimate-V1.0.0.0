@@ -20,6 +20,19 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "cad.rules": "Change Dispatch Parsing Settings and CAD automation rules.",
   "cad.emails.view": "Read the raw CAD dispatch emails the department receives.",
   "schedule.edit": "Change shift assignments on the personnel schedule.",
+  // --- Lane A additions ---
+  "shiftBoard.view": "Open the Shift Board: who fills each seat today, open seats, and warnings.",
+  "shiftBoard.manage": "Assign and move people on the Shift Board.",
+  "timeOff.view": "Request time off, mark available days, and see your own requests.",
+  "timeOff.manage": "Approve or deny time-off requests for the department.",
+  "jobBoard.view": "See posted jobs and sign up for them.",
+  "jobBoard.manage": "Post jobs on the Job Board and confirm who works them.",
+  "otCallout.view": "Open an overtime offer and answer Yes or No.",
+  "otCallout.manage": "Start overtime hiring, review the OT sheet, and publish it to the schedule.",
+  "otEqualization.view": "See the OT Equalization list and its rules.",
+  "otEqualization.manage": "Add hour adjustments and opening balances to the OT Equalization list. The rules themselves cannot be edited.",
+  "vacationBid.view": "See the vacation bid and pick days on your turn.",
+  "vacationBid.manage": "Start a vacation bid, review picks, and send it to the next person.",
   "maintenance.submit": "Report a problem or submit a maintenance request for apparatus or equipment, and use parts on your own tickets.",
   "maintenance.manage":
     "Close and edit any apparatus Maintenance Logs record; manage types, vendors, and the Parts Log (add parts, edit, receive stock); set up preventive maintenance tasks and log them (Log Oil Change, PM Work Order, PM tasks on a ticket); edit apparatus inspection templates and link them to apparatus.",
@@ -36,6 +49,13 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "controlled.manage": "Manage the controlled-substance drug list, lots, events, and reports.",
   "supplies.manage": "Manage supply items, lots, par levels, and reorder alerts.",
   "ppe.manage": "Manage PPE items, events, retirement, and due alerts.",
+  // --- Lane C additions ---
+  "supplies.view": "See supply items, stock, reorder, and expiring lists.",
+  "ppe.view": "See PPE items and which checks are due.",
+  "journal.view": "Read the station journal and the due list.",
+  "journal.manage": "Edit or remove journal entries.",
+  "analytics.view": "Run saved reports and see Insight Boards.",
+  "analytics.manage": "Build, save, and share reports and Insight Boards.",
   "policies.acknowledge": "Read and acknowledge assigned policies and DTBs.",
   "policies.manage": "Write, publish, and assign policies and DTBs.",
   "prevention.manage": "Add and edit properties, pre-plans, and fire prevention inspections.",
@@ -49,6 +69,17 @@ export const ACCESS_DESCRIPTIONS: Record<string, string> = {
   "ems.qm": "Open Reporting > Quality Management to review locked ePCRs, add feedback and notes, and message the crew.",
   "ems.qm.clinical":
     "Open Reporting > Quality Management for Clinical reviews only. Everyone with Quality Management also has this. A User who holds only this (for example through a Clinical Review group) sees nothing else in the app.",
+  // --- Lane B additions ---
+  "payrollPreview.view": "Use the Payroll preview (sample data).",
+  "payrollPreview.manage": "Approve time cards in the Payroll preview (sample data).",
+  "command360.view": "Open the Command 360 incident command board.",
+  "command360.manage": "Change Command 360 templates.",
+  "dispatchAudio.view": "Open Dispatch Audio and play clips.",
+  "dispatchAudio.manage": "Manage dispatch audio channels and clips.",
+  "healthWellness.view": "Open Health and Wellness.",
+  "healthWellness.manage": "Manage exposure types and health and wellness records.",
+  "phonePreview.view": "Open the phone app preview.",
+  "phonePreview.manage": "Manage the phone app preview.",
 };
 
 const PAGE_VIEW_DESCRIPTION =
