@@ -14,3 +14,11 @@ Finished history moved out of `ACTIVE_CONTEXT.md`. Do not read at session start;
 - Logistics 2.5 sealed kits (no schema): `server/modules/kitSeals.mjs` (routes `/api/kit-seals/*`), `server/notifications/kitExpirationScan.mjs` (job `kitExpirationScan`), kit `seal`/`signers` in `Kit.detailsJson`, reseals = ControlledEvent `reseal` (CS- drug box, KIT- other kits), seal row item type `kitSeal` compared on submit only, alert keys `kit.sealProblem` and `kit.expiring`. UI: `src/pages/kits/`, shared fields in `src/pages/controlled/controlledFields.tsx`. Test fake shared in `server/modules/controlledTestKit.mjs`.
 - Stage 5 Labor tab, Repair Made Draft rule, and the passed click-check.
 - NERIS Aid Given/Received, Edit Fields, and the Add Additional Aid trash cancel (unless the operator reports a new bug).
+
+## Moved from ACTIVE_CONTEXT on 2026-12-29 (older open decisions)
+- Production database after PR 77 is unconfirmed.
+- Repair Made completion currently requires a cost, a part and an attachment.
+- Pay types stay On Shift / Overtime / Comp Time.
+- NERIS Non FD direction and named private EMS agencies stay local (department fields / draft); not exported yet.
+- Property/content loss stays a department field until Incident Analysis UI exists.
+- Logistics canvas weblink: https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c (README has it too).
