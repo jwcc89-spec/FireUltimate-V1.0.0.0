@@ -82,7 +82,8 @@ export interface Kit {
   drugBox: boolean;
 }
 
-export type KitInput = Omit<Kit, "id" | "drugBox">;
+/** drugBox saves in the same request as the kit; changing it needs controlled.manage. */
+export type KitInput = Omit<Kit, "id">;
 
 export type AssignmentStatus = "Due" | "Overdue" | "Complete" | "Scheduled" | "Paused";
 

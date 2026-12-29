@@ -211,6 +211,45 @@ test("drug box reseal: two signers, controlled moves and counts, CS numbering", 
   }
 });
 
+test("the Drug box flag saves in the same request as the kit", async () => {
+  const { prisma, call, close } = await startServer();
+  try {
+    const body = { name: "Amb2 Drug Box", locationRef: "M2", seal: "tag", signers: 1, contents: [], drugBox: true };
+    const refused = await call("POST", "/api/checklists/kits", { user: "bob", role: "user", body });
+    assert.equal(refused.status, 403);
+    assert.equal(prisma.tables.kit.length, 0, "a refused save leaves no kit behind, so saving again cannot duplicate it");
+
+    const created = await call("POST", "/api/checklists/kits", { body });
+    assert.equal(created.status, 201, JSON.stringify(created.json));
+    assert.equal(created.json.data.drugBox, true);
+    assert.equal(created.json.data.signers, 2);
+    assert.equal(prisma.tables.kit.length, 1);
+    const kitId = created.json.data.id;
+
+    // Leaving the flag out, or sending it unchanged without controlled.manage, keeps it.
+    const { drugBox: _drugBox, ...withoutFlag } = body;
+    assert.equal((await call("PATCH", `/api/checklists/kits/${kitId}`, { body: withoutFlag })).json.data.drugBox, true);
+    assert.equal((await call("PATCH", `/api/checklists/kits/${kitId}`, { user: "bob", role: "user", body })).status, 200);
+    const unflagged = { ...body, name: "Renamed", drugBox: false };
+    assert.equal((await call("PATCH", `/api/checklists/kits/${kitId}`, { user: "bob", role: "user", body: unflagged })).status, 403);
+    assert.equal(prisma.tables.kit[0].name, "Amb2 Drug Box");
+
+    // A box that still holds drugs cannot be unflagged, and nothing else on the kit is saved.
+    prisma.tables.controlledEventLine.push({ id: "line1", tenantId: "tenantA", kitId, drugId: "d1", lotId: "l1", quantity: 2 });
+    const holding = await call("PATCH", `/api/checklists/kits/${kitId}`, { body: unflagged });
+    assert.equal(holding.status, 400);
+    assert.match(holding.json.message, /still holds controlled drugs/);
+    assert.equal(prisma.tables.kit[0].name, "Amb2 Drug Box");
+    prisma.tables.controlledEventLine.length = 0;
+    assert.equal((await call("PATCH", `/api/checklists/kits/${kitId}`, { body: unflagged })).json.data.drugBox, false);
+
+    assert.equal((await call("PATCH", `/api/checklists/kits/${kitId}`, { tenant: "tenantB", user: "dan", body })).status, 404);
+    assert.equal(prisma.tables.kit[0].detailsJson.drugBox, false);
+  } finally {
+    await close();
+  }
+});
+
 test("kit seal routes map to the right permissions", () => {
   assert.equal(permissionForRequest("GET", "/api/kit-seals"), "page.kits.view");
   assert.equal(permissionForRequest("GET", "/api/kit-seals/k1/form"), "page.kits.view");

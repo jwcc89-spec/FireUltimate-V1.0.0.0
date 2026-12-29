@@ -7,9 +7,11 @@
  * Checklist templates share the ChecklistTemplate tables with apparatus inspections, told apart by
  * subjectKind "checklist".
  */
+import { hasPermission } from "../auth/access.mjs";
 import { verifySigningPin } from "../auth/pin.mjs";
 import { PublicError } from "../http/publicError.mjs";
 import { notifyChecklistSubmitted } from "../notifications/moduleAlerts.mjs";
+import { assertDrugBoxEmpty } from "./controlled.mjs";
 import {
   actorOf,
   detailsOf,
@@ -478,6 +480,23 @@ export function register(app, prisma) {
     };
   };
 
+  /**
+   * The Drug box flag saves with the kit, so a failed save never leaves half a kit behind. Changing it needs
+   * controlled.manage, the same as the Drug Boxes setup page. Returns null when that permission is missing;
+   * a request that leaves drugBox out keeps the saved value.
+   */
+  const readDrugBox = async (request, tenantId, existing) => {
+    const saved = existing ? kitSealSettings(existing).drugBox : false;
+    const wanted = typeof request.body?.drugBox === "boolean" ? request.body.drugBox : saved;
+    if (wanted === saved) return { drugBox: saved };
+    if (!(await hasPermission(prisma, request, "controlled.manage"))) return null;
+    if (!wanted) await assertDrugBoxEmpty(prisma, tenantId, existing.id);
+    return { drugBox: wanted };
+  };
+
+  const drugBoxForbidden = (response) =>
+    response.status(403).json({ ok: false, code: "FORBIDDEN", message: "Changing Drug box needs the Manage controlled-substance lists permission." });
+
   app.get("/api/checklists/kits", async (request, response) => {
     const tenantId = tenantIdOf(request, response);
     if (!tenantId) return;
@@ -494,7 +513,11 @@ export function register(app, prisma) {
     if (!tenantId) return;
     try {
       const actor = actorOf(request);
-      const row = await prisma.kit.create({ data: { tenantId, ...readKit(request.body), createdBy: actor, updatedBy: actor } });
+      const data = readKit(request.body);
+      const drugBox = await readDrugBox(request, tenantId, null);
+      if (!drugBox) return drugBoxForbidden(response);
+      data.detailsJson = { ...data.detailsJson, ...drugBox };
+      const row = await prisma.kit.create({ data: { tenantId, ...data, createdBy: actor, updatedBy: actor } });
       response.status(201).json({ ok: true, data: serializeKit(row) });
     } catch (error) {
       sendError(response, error, "Could not save the kit.");
@@ -508,7 +531,9 @@ export function register(app, prisma) {
       const data = readKit(request.body);
       const existing = await prisma.kit.findFirst({ where: { id: request.params.id, tenantId, deletedAt: null } });
       if (!existing) return notFound(response, "kit");
-      data.detailsJson = { ...detailsOf(existing), ...data.detailsJson };
+      const drugBox = await readDrugBox(request, tenantId, existing);
+      if (!drugBox) return drugBoxForbidden(response);
+      data.detailsJson = { ...detailsOf(existing), ...data.detailsJson, ...drugBox };
       const result = await prisma.kit.updateMany({
         where: { id: request.params.id, tenantId, deletedAt: null },
         data: { ...data, updatedBy: actorOf(request) },

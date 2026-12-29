@@ -109,7 +109,7 @@ const phase0: Batch[] = [
     click: "Click session B-1.",
   },
   {
-    id: "C0", title: "Logistics 2.5 flow changes, plus the Analytics count engine", status: "Next",
+    id: "C0", title: "Logistics 2.5 flow changes, plus the Analytics count engine", status: "Done",
     when: "Day 1, in parallel with A0", agentTime: "45-60 min", model: NORMAL,
     refs: "Logistics 2.5; Analytics 1.1 (server part)",
     problem: "Sealed kits (2.5) is built but the operator said the flow does not fit most departments yet. Analytics has no server query code.",
