@@ -40,3 +40,10 @@
 - Server: `emsQm.mjs`, `customFields.mjs`; client: `emsLayout.ts`, `EmsEditFields.tsx`, `EmsQmPanels.tsx`, `QmPages.tsx`, `QmSettingsPanel.tsx`, `NerisCustomFieldsCard.tsx`.
 - Click-test fixes same session: long button labels kept; Edit Fields dialog layout; multi-select buttons stay/toggle; hidden cannot be required.
 - Not built: QM Files tab (no chart attachments yet). Production migrate for 12/13 still pending.
+
+## Moved from ACTIVE_CONTEXT 2026-12-29
+- Passed on staging: 2.1.2 identity and lock fixes (12-22); 15.1–15.6, 16.1–16.2, 9.3 agent part, Patient Lookup POST, Destination address (12-24); State Submission (12-26); required dots (12-29).
+- Lock behavior to keep: skips ePayment.01 / ePayment.50; History Medications required on patient contact (RxNorm or None Reported); Symptom Not Present needs an ICD-10 code (eSituation.10 PN); signature names; Numeric pain. Staging NERIS Edit Fields rewrite and NERIS card stay.
+- Research done: 14.1 `docs/ems/emsmc-billing-research.md` (questions sent 12-23), 14b.1 `docs/ems/physio-lifenet-research.md`.
+- Staging migrations applied: `20261214180000_add_custom_fields_and_ems_qm`, `20261224190000_add_ems_qm_review_score`. Production list: `docs/ems/production-rollout-checklist.md`.
+- Workflow rules convert to the shared rule format when Shared foundations Stage 7 decides.
