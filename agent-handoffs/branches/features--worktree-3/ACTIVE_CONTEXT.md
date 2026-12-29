@@ -9,7 +9,7 @@ Updated: 2026-12-29 11:15 (Chicago). Kankakee demo sprint plan written and appro
 - After lint/build/test: commit + push this branch, then pull/merge/push `staging/staging-checks`, switch back. No PR to `main`.
 
 ## Active plan / Next
-- Run first: `docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx` (demo 2027-01-06 on `https://kankakee.staging.fireultimate.app`). Weblink: see README row (being published by cloud agent bc-0a3d99dd; if the README still says "not published yet", add the link it reported).
+- Run first: `docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx` (demo 2027-01-06 on `https://kankakee.staging.fireultimate.app`). Weblink: `https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/697e0281-b406-48b9-aa1c-183019c1404b` (in the README). Republish to that same id; never create another.
 - Lanes: A `feature/demo-modules` (V1.0.0.0) A0→A1 (SQL)→A2+A3→A4+A5→A6+A7→A8+A9→A10 stretch; B `NEMSIS/compliance` (worktree2) B0→B1+B2→B-R (Kelly, Dec 30)→B3+B4→B5→B6; C here.
 - **Next (Lane C): C0** = Logistics 2.5 changes (needs operator list, approval 15) + Analytics count engine (`server/analytics/incidentCounts.mjs`). Can run now, in parallel with A0. C1 waits until A1 tables are applied on staging and merged.
 - Edit only Lane C batch statuses on the sprint canvas; Lane A owns the header and README row. Follow the File ownership tab.
