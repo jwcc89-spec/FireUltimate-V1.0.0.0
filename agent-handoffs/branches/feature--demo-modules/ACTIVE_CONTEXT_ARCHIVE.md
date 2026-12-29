@@ -135,3 +135,9 @@ Finished history moved out of ACTIVE_CONTEXT: Stage 11 C–F complete on product
 
 ## 2026-12-17 — Groups Stage 12 Done
 - Maintenance `assignedUserId` built, staging migration applied, merged to staging, kankakee click checks passed. Detail: `sessions/2026-12-17-stage12-done.md`.
+
+---
+
+## Shared foundations detail moved from ACTIVE_CONTEXT 2026-12-29
+- Shared foundations: `docs/plans/canvases/shared-foundations-plan.canvas.tsx` + live file `~/.cursor/projects/Users-jeremywichtner-CursorProjects-FireUltimate-V1-0-0-0/canvases/shared-foundations-plan.canvas.tsx`. **Approval packets (cards under each step). Approved 2026-12-23: 2.1 auth (written OK; SuperAdmin list only from a dedicated HQ department via `PLATFORM_HQ_TENANT_SLUG`), 6.1 exposures, 8.1 job runner, and server EMS Lock check for 7.1. 2.1a click-check passed 2026-12-23. Built 2026-12-23: superadmin-only permission keys hidden from admin and below (`isHiddenPermission` in `server/auth/access.mjs`); admins pick User / Sub Admin / Admin (`getUserTypeChoices` in `src/App.tsx`); 2.1b SuperAdmin page (`server/auth/platformHq.mjs`, `/api/platform/context`, `/api/platform/tenants`, `src/pages/platform/PlatformPage.tsx`). HQ setup done and 2.1b click-check passed 2026-12-24. Staging superadmins (ciems, cifpdil `admincifpdil`, kankakee, watsekademo `demo`) stay for now; operator removes them later. Approved 2026-12-24: 4.2 (Done) and 5.2 (split 5.2a–d). Still waiting: 1.1, rest of 7.1.**
+- Code facts already gathered for the packets: NERIS Edit Fields exists (`payloadJson.nerisFieldLayout`); admin and superadmin have `canEditAccess` (`server/auth/access.mjs`); outbox worker runs the hourly PM scan; seat rule is one qualification per seat with rank order.

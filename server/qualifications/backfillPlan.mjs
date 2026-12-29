@@ -9,6 +9,8 @@
  * takes anyone. The new seat lists below give exactly the same people.
  */
 
+import { bestRank, readTradeDepartment, seatRank } from "../trades/eligibility.mjs";
+
 function cleanName(value) {
   return String(value ?? "").trim();
 }
@@ -168,4 +170,35 @@ export function summarizePlan(plan) {
     requestsUnmatched: plan.requests.filter((entry) => entry.status !== "matched").map((entry) => entry.name),
     scheduleNamesUnmatched: plan.scheduleNames.filter((entry) => entry.status !== "matched").map((entry) => entry.name),
   };
+}
+
+/**
+ * Every scheduler person against every seat: today's rank rule (read from payloadJson) vs the new
+ * rule (qualification ids the account holds in the tables vs the seat's accepted ids).
+ * @param {Map<string, string>} qualificationIds name -> Qualification id, read back from the table
+ * @param {Map<string, Set<string>>} heldByUser userId -> Qualification ids, read back from the table
+ */
+export function compareSeatRules({ payload, plan, qualificationIds, heldByUser }) {
+  const department = readTradeDepartment(payload);
+  const units = plan.seats.filter((unit) => unit.apparatus);
+  const userIdByName = new Map(plan.people.map((person) => [person.name, person.userId]));
+  const differences = [];
+  let checked = 0;
+  department.apparatus.forEach((apparatus, unitIndex) => {
+    for (const seat of units[unitIndex].seats) {
+      const oldSeat = seatRank(apparatus, seat.slotIndex, department.rankMap);
+      const accepts = seat.accepts.map((name) => qualificationIds.get(name));
+      for (const person of department.personnel) {
+        const rank = bestRank(person, department.rankMap);
+        const oldOk = oldSeat === null || (Number.isFinite(rank) && rank <= oldSeat);
+        const held = heldByUser.get(userIdByName.get(person.name)) ?? new Set();
+        const newOk = seat.rule === "anyone" || accepts.some((id) => id !== undefined && held.has(id));
+        checked += 1;
+        if (oldOk !== newOk) {
+          differences.push(`${person.name} on ${apparatus.label} seat ${seat.slotIndex + 1}: old ${oldOk ? "yes" : "no"}, new ${newOk ? "yes" : "no"}`);
+        }
+      }
+    }
+  });
+  return { checked, differences };
 }

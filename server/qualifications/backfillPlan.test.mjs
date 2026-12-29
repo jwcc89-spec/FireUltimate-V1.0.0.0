@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assignPeopleToSeats } from "../trades/eligibility.mjs";
-import { buildBackfillPlan, summarizePlan } from "./backfillPlan.mjs";
+import { buildBackfillPlan, compareSeatRules, summarizePlan } from "./backfillPlan.mjs";
 
 const payload = {
   personnelQualifications: ["Captain", "Lieutenant", "Engineer", "Firefighter", "Captain"],
@@ -95,4 +95,18 @@ test("names on saved schedule days include split-shift pieces and OT pairs", () 
   });
   assert.deepEqual(plan.scheduleNames.map((entry) => entry.name).sort(), ["Amy Doe", "Ghost Person", "John Smith", "Lee Kim"]);
   assert.deepEqual(summarizePlan(plan).scheduleNamesUnmatched, ["Ghost Person"]);
+});
+
+test("the rule comparison passes on a full copy and names the person and seat when a row is missing", () => {
+  const matched = { ...payload, schedulerPersonnelRecords: payload.schedulerPersonnelRecords.filter((entry) => entry.name !== "Pat Nobody") };
+  const plan = buildBackfillPlan({ payload: matched, users, details });
+  const qualificationIds = new Map(plan.qualifications.map((entry) => [entry.name, `id-${entry.name}`]));
+  const heldByUser = new Map(plan.people.map((person) => [person.userId, new Set(person.qualifications.map((name) => `id-${name}`))]));
+  const good = compareSeatRules({ payload: matched, plan, qualificationIds, heldByUser });
+  assert.equal(good.checked, 12);
+  assert.deepEqual(good.differences, []);
+
+  heldByUser.delete("u3");
+  const bad = compareSeatRules({ payload: matched, plan, qualificationIds, heldByUser });
+  assert.ok(bad.differences.includes("Lee Kim on Engine 4 seat 1: old yes, new no"));
 });
