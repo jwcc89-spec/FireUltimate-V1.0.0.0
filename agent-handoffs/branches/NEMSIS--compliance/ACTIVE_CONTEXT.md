@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.** Keep this file short.
 
-Updated: 2026-12-29 (America/Chicago). Product version **2.1.2**.
+Updated: 2027-01-01 (America/Chicago). Product version **2.1.2**.
 
 ## Branch and push rule (every response with changes)
 - Work branch `NEMSIS/compliance`. Staging `staging/staging-checks` (`https://ciems.staging.fireultimate.app` or cifpdil). Confirm `pwd`.
@@ -15,8 +15,9 @@ Updated: 2026-12-29 (America/Chicago). Product version **2.1.2**.
 - IDPH sender (8.2/8.3) is built and **off**: `server/modules/emsSubmit.mjs`, ePCR Settings > State Submission. Nothing has contacted IDPH.
 
 ## Next
-- **Kankakee sprint, Lane B** (`docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx`) overrides everything below. **B0 is built and on staging** (click session B-1). Next is **B1 + B2** in one run, only after Lane A's A1 tables are applied on staging and merged.
-- B3 waits for the operator to approve the must-fix list in `docs/plans/NERIS_N13_SCHEMA_VERSION_FINDINGS.md`. The live NERIS API is now 1.6.0.
+- **Kankakee sprint, Lane B** (`docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx`) overrides everything below. B0 click-checks passed. Follow-up on staging: closed dropdowns show the chosen name, and Person/Owner fields can be marked required in Edit Fields.
+- Next is **B1 + B2** in one run, only after Lane A's A1 tables are applied on staging and merged.
+- Operator approved the whole NERIS 1.6 list in `docs/plans/NERIS_N13_SCHEMA_VERSION_FINDINGS.md`, including optional fields. Do not start that build until a dedicated agent updates the sprint plan. Sending Fire, Exposures and Rescues/Casualties is a later batch, also after that plan update.
 - After the sprint:
 - Canvas step **6b.2**, following `docs/ems/production-rollout-checklist.md`. Clear its blockers first:
   1. Operator checks with the other worktrees: staging carries their work, so promoting to `main` promotes it too.
@@ -37,6 +38,6 @@ Updated: 2026-12-29 (America/Chicago). Product version **2.1.2**.
 ## Open decisions / waiting
 - Operator: 9.1 BAAs, 9.3 sign-off checklist (`docs/ems/data-handling-review.md`), 6 Stryker questions (`docs/ems/physio-lifenet-research.md`, monitor is LIFEPAK 35).
 - Outside replies: NEMSIS VSA + Okta (NEMSD-7883, step 7.1), EMS|MC (14.2), Stryker (14b.2).
-- Operator: Fire, Exposures and Rescues/Casualties answers are not sent to NERIS (must-fix list, part E). Decide whether to add them.
+- Operator wants Fire, Exposures and Rescues/Casualties sent to NERIS. Wait for the dedicated plan update before building it.
 - Undecided: separate Manual Defibrillation item; chart attachments (blocks QM Files tab); limiting locked-chart edits to the assigned reviewer (today anyone with QM access can edit when a Documentation review exists).
 - Decided, do not reopen: SSN stays as is (Option B); Crew level/license get no dots (Recommended only).

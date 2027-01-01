@@ -9,6 +9,7 @@ import {
   repairFallbackCallTimes,
   validateNerisSection,
 } from "./nerisMetadata";
+import { nerisDropdownDisplayLabel } from "./nerisGroupedOptionUtils";
 import { portalPanelStyle } from "./nerisPanelPosition";
 
 test("CAD 'YYYY-MM-DD HH:MM:SS' received time seeds onset and call times", () => {
@@ -72,6 +73,28 @@ test("the old DETATCHED spelling still maps, validates and displays; only DETACH
     assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [saved] }, () => [current]));
     assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [current] }, () => [saved]));
   }
+});
+
+test("a closed dropdown shows the chosen name, and Other shows its group", () => {
+  assert.equal(nerisDropdownDisplayLabel("ROADWAY_ACCESS||STREET", "Roadway Access / Street"), "Street");
+  assert.equal(
+    nerisDropdownDisplayLabel(
+      "COMMAND_AND_CONTROL||ESTABLISH_INCIDENT_COMMAND",
+      "Command And Control / Establish Incident Command",
+    ),
+    "Establish Incident Command",
+  );
+  assert.equal(
+    nerisDropdownDisplayLabel("FIRE||STRUCTURE_FIRE||ROOM_AND_CONTENTS_FIRE", "Fire / Structure Fire / Room And Contents Fire"),
+    "Room And Contents Fire",
+  );
+  assert.equal(nerisDropdownDisplayLabel("INVESTIGATION||OTHER", "Investigation / Other"), "Investigation");
+  assert.equal(nerisDropdownDisplayLabel("CONSUMER_PRODUCTS||OTHER", "Consumer Products / Other"), "Consumer Products");
+  assert.equal(nerisDropdownDisplayLabel("IL", "Illinois"), "Illinois");
+  assert.equal(
+    getNerisValueOptions("location_use").find((option) => option.value === "ROADWAY_ACCESS||STREET")?.value,
+    "ROADWAY_ACCESS||STREET",
+  );
 });
 
 test("a dropdown panel always fits inside the window", () => {

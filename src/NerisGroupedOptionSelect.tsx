@@ -7,7 +7,7 @@ import {
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { type NerisValueOption } from "./nerisMetadata";
-import { shouldPromoteSingleOptionSubgroup } from "./nerisGroupedOptionUtils";
+import { nerisDropdownDisplayLabel, shouldPromoteSingleOptionSubgroup } from "./nerisGroupedOptionUtils";
 import { usePortalPanelStyle } from "./nerisPanelPosition";
 
 type NerisGroupedOptionVariant = "incidentType" | "actionTactic" | "entityByState";
@@ -164,8 +164,6 @@ interface NerisGroupedOptionSelectProps {
   showCheckboxes?: boolean;
   disabled?: boolean;
   usePortal?: boolean;
-  /** Show only the last name of the chosen value (the full path stays as the hover text). */
-  selectedLeafOnly?: boolean;
 }
 
 export function NerisGroupedOptionSelect({
@@ -181,7 +179,6 @@ export function NerisGroupedOptionSelect({
   showCheckboxes = false,
   disabled = false,
   usePortal = false,
-  selectedLeafOnly = false,
 }: NerisGroupedOptionSelectProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -217,14 +214,11 @@ export function NerisGroupedOptionSelect({
   const selectedOptionLabel = selectedOption
     ? getNerisGroupedSelectedLabel(selectedOption, variant)
     : "";
-  const selectedPillLabel =
-    selectedOption && selectedLeafOnly
-      ? getNerisGroupedLeafLabel(
-          selectedOption.value.split("||").map((segment) => segment.trim()).filter(Boolean),
-          selectedOption,
-          variant,
-        )
-      : selectedOptionLabel;
+  const selectedPillLabel = selectedOption
+    ? variant === "entityByState"
+      ? selectedOptionLabel
+      : nerisDropdownDisplayLabel(selectedOption.value, selectedOptionLabel)
+    : "";
   const normalizedSearch = searchTerm.trim().toLowerCase();
   const selectionLimitReached =
     mode === "multi" &&
@@ -433,8 +427,17 @@ export function NerisGroupedOptionSelect({
           <div className="neris-selected-pill-row">
             {selectedOptions.length ? (
               selectedOptions.map((selected) => (
-                <span key={`${inputId}-${selected.value}`} className="neris-selected-pill">
-                  {getNerisGroupedSelectedLabel(selected, variant)}
+                <span
+                  key={`${inputId}-${selected.value}`}
+                  className="neris-selected-pill"
+                  title={getNerisGroupedSelectedLabel(selected, variant)}
+                >
+                  {variant === "entityByState"
+                    ? getNerisGroupedSelectedLabel(selected, variant)
+                    : nerisDropdownDisplayLabel(
+                        selected.value,
+                        getNerisGroupedSelectedLabel(selected, variant),
+                      )}
                 </span>
               ))
             ) : (

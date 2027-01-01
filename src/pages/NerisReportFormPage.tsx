@@ -1687,6 +1687,7 @@ function NerisReportFormPage({
   const validationValues = useMemo(
     () => ({
       ...formValues,
+      ...buildPersonOwnerFormOverrides(personOwnerPersons, personOwnerOwners),
       incident_aid_extra_json: JSON.stringify(
         additionalAidEntries.map((entry) => ({
           aidType: entry.aidType,
@@ -1694,7 +1695,7 @@ function NerisReportFormPage({
         })),
       ),
     }),
-    [formValues, additionalAidEntries],
+    [formValues, additionalAidEntries, personOwnerPersons, personOwnerOwners, buildPersonOwnerFormOverrides],
   );
   const protectionFieldRequired = (fieldId: string) => {
     const field = getNerisFieldsForSection("riskReduction").find((entry) => entry.id === fieldId);
@@ -3582,6 +3583,7 @@ function NerisReportFormPage({
     const syncedValues = ensureStructuredLocations(formValues);
     const requiredCheckValues = {
       ...syncedValues,
+      ...buildPersonOwnerFormOverrides(personOwnerPersons, personOwnerOwners),
       incident_aid_extra_json: JSON.stringify(
         additionalAidEntries.map((entry) => ({
           aidType: entry.aidType,
@@ -6521,7 +6523,6 @@ function NerisReportFormPage({
               onChange={(nextValue) => updateFieldValue(field.id, nextValue)}
               mode="single"
               variant="incidentType"
-              selectedLeafOnly
               placeholder=""
               searchPlaceholder="Search incident types..."
             />
@@ -9180,7 +9181,25 @@ function NerisReportFormPage({
                 </section>
               </div>
             ) : null}
-            {currentSection.id === "personOwner" ? (
+            {currentSection.id === "personOwner" && editFieldsMode ? (
+              <section className="ems-ehr-group" id={nerisGroupDomId("personOwner")}>
+                <h3 className="ems-ehr-group-title">
+                  <User size={16} aria-hidden="true" /> Person/Owner
+                </h3>
+                <div className="ems-ehr-group-body">
+                  <NerisEditFieldsList
+                    fields={getNerisFieldsForSection("personOwner")}
+                    layout={fieldLayout}
+                    customPlacements={[]}
+                    onEditBuiltIn={setEditingBuiltInField}
+                    onEditCustom={setEditingCustomField}
+                    onAdd={() => undefined}
+                    canAdd={false}
+                  />
+                </div>
+              </section>
+            ) : null}
+            {currentSection.id === "personOwner" && !editFieldsMode ? (
               <div className="neris-person-owner-module">
                 <div className="neris-ehr-person-owner-grid">
                   <section className="ems-ehr-group" id={nerisGroupDomId("personOwner-person")}>
