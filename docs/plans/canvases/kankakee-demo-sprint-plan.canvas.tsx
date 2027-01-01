@@ -279,7 +279,7 @@ const laneA: Batch[] = [
     mustNot: "No schema beyond A1. Department admins never edit rule logic. No real member names in test fixtures. No live texts.",
     tests: verify(A_PATH) + ". The 12/27/26 fixture passes step by step; 100-hour drop; new member at highest hours; officer 4-on rule; never charged twice in one day; tenant scope.",
     done: "Kankakee shows the published rules and an ordered list from opening balances; for a test OT day the engine marks each member NQ, IE or E with the reason the operator expects.",
-    gate: "Day 1 approvals 10, 21, 22 and 25.",
+    gate: "Day 1 approvals 10, 21, 22 and 25. Approval 26 SQL applied on staging (write userName on every charge row).",
     click: "Click session A-4.",
   },
   {
@@ -483,7 +483,7 @@ const laneC: Batch[] = [
       "Permissions supplies.view and supplies.manage (A0). Flip isBuilt for /e-checks/supplies in src/appData.ts (one line).",
     ],
     files: "server/modules/supplies.mjs and test (A0 stub), new server/notifications/supplyAlertScan.mjs, server/jobs/runner.mjs (register job only), src/pages/supplies/* (A0 stub), src/api/supplies.ts.",
-    mustNot: "Do not change Parts or Controlled Substances behavior.",
+    mustNot: "Do not change Parts or Controlled Substances behavior. No delete for a supply item: deleting one erases its ledger, so hide it with active = false.",
     tests: verify(C_PATH) + ". Ledger math and tenant scope.",
     done: "A supply with a lot can be received, used and counted; reorder and expiration lists fill; alerts fire once.",
     gate: "A1 tables on staging.",
@@ -507,7 +507,7 @@ const laneC: Batch[] = [
     mustNot: "No new person fields. Keep old kit seal records readable. Do not change Maintenance work-order behavior.",
     tests: verify(C_PATH) + ". Due dates follow the PPE type intervals; tenant scope.",
     done: "A member's gear shows its retirement date; PPE checks are recorded in E-Checks and show on the due list; kit reseal opens from E-Checks; Assets pages only list and edit.",
-    gate: "Day 1 approvals 13 and 21; A1.",
+    gate: "Day 1 approvals 13 and 21; A1. Approval 26 SQL applied on staging (write userName on every PPE item).",
     click: "Click session C-1.",
   },
   {
@@ -545,7 +545,7 @@ const laneC: Batch[] = [
     mustNot: "No raw SQL from the browser.",
     tests: verify(C_PATH) + ". Two-tenant test.",
     done: "Last month's count on kankakee matches a hand count of the incident list; a saved template reruns; CSV downloads and is logged.",
-    gate: "Day 1 approval 14.",
+    gate: "Day 1 approval 14. Approval 26 SQL applied on staging (write userName on every ReportPullLog row).",
     click: "Click session C-2.",
   },
   {
@@ -716,6 +716,7 @@ const approvals = [
   ["23", "Name for analytics boards", "Insight Boards (not 'dashboard', which is the home screen).", "Answered Dec 29"],
   ["24", "Hire date and seniority fields (exception to 'no new person fields')", "Hire date, seniority adjustment days with note, and a seniority override in PersonnelDetails.detailsJson (no schema). Feeds Department Seniority, the OT tie-break and vacation bidding.", "Approved Dec 29"],
   ["25", "Charging when an eligible member does not answer", "Contract mode: is an eligible member who does not answer in 10 minutes charged like a decline? Broadcast mode: are eligible members who say No or do not answer charged? Yes in both modes.", "Answered Dec 29"],
+  ["26", "Keep history when a user is deleted (follow-up to A1)", "Migration 20270101180000_keep_history_after_user_delete: OtEqualizationCharge, PpeItem and ReportPullLog drop the link that deleted their rows with the account, and add userName. Operator applies the SQL on staging before A8, C2 and C4.", "Approved Jan 1"],
   ["19", "Weblink republish cadence during the sprint", "Repo copy and local canvas after every batch; cursor.com weblinks republished once a day by one cloud agent (cost).", "Approved Dec 29"],
 ];
 
@@ -996,7 +997,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Start and end prompt templates on Start here</Text>
+        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Approval 26 SQL waiting on operator · Start and end prompt templates on Start here</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">
@@ -1080,7 +1081,7 @@ export default function Plan() {
           <Table headers={["Date", "Topic", "Decision"]} rows={decided} striped />
           <H2>Still open</H2>
           <Table headers={["Topic", "Question"]} rows={[
-            ["Day 1 approvals", "All answered December 29."],
+            ["Day 1 approvals", "All answered December 29. Approval 26 added and approved January 1; its SQL is waiting to be applied on staging."],
             ["NERIS 1.5 must-fix list", "Operator approves after B0 writes it."],
             ["A10 vacation bidding", "Real or Preview, decided Jan 4 at 18:00."],
           ]} striped />

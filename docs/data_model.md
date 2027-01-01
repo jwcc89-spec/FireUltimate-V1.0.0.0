@@ -329,7 +329,7 @@ Drug boxes are `Kit` rows with `detailsJson.drugBox = true`. On hand is always s
 
 ## 16. Sprint tables (Kankakee A1)
 
-Add-only tables under tenant isolation. Migration `20270101120000_sprint_tables` (approved December 29, 2026, Day 1 approvals 1 and 21). Every row has `id`, `tenantId`, `createdAt` and `updatedAt`. Person links use `userId`. No existing table gained a column. Time-off types stay in Scheduler Settings, not in a table. Screens are stubs until the later sprint batches write these tables.
+Add-only tables under tenant isolation. Migration `20270101120000_sprint_tables` (approved December 29, 2026, Day 1 approvals 1 and 21). Every row has `id`, `tenantId`, `createdAt` and `updatedAt`. Person links use `userId`. No existing table gained a column. Follow-up migration `20270101180000_keep_history_after_user_delete` (approval 26, January 1, 2027): `OtEqualizationCharge`, `PpeItem` and `ReportPullLog` keep `userId` as a plain id and add `userName`, so their rows stay and still read after an account is deleted. Write `userName` on every new row. Time-off requests, availability, callout contacts, job sign-ups and vacation picks still go with the account. Time-off types stay in Scheduler Settings, not in a table. Screens are stubs until the later sprint batches write these tables.
 
 | Table | Purpose |
 |-------|---------|

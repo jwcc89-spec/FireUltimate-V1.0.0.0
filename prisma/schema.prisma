@@ -1334,9 +1334,6 @@ model User {
   otCalloutContacts        OtCalloutContact[]
   jobSignups               JobSignup[]
   vacationBidPicks         VacationBidPick[]
-  otEqualizationCharges    OtEqualizationCharge[]
-  ppeItems                 PpeItem[]
-  reportPullLogs           ReportPullLog[]
 
   @@unique([tenantId, username])
   @@index([tenantId])
@@ -2421,7 +2418,10 @@ model VacationBidPick {
 model OtEqualizationCharge {
   id        String   @id @default(cuid())
   tenantId  String
+  /// Plain id, not a relation: the row stays when the account is deleted.
   userId    String
+  /// Member's name when the row was written, so it still reads after the account is deleted.
+  userName  String   @default("")
   hours     Decimal  @db.Decimal(8, 2)
   /// worked, refused, no_answer, manual_adjust, opening_balance, or reset
   kind      String
@@ -2433,7 +2433,6 @@ model OtEqualizationCharge {
   updatedAt DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([tenantId, userId, createdAt])
@@ -2563,7 +2562,10 @@ model PpeType {
 model PpeItem {
   id              String    @id @default(cuid())
   tenantId        String
+  /// Plain id, not a relation: the row stays when the account is deleted.
   userId          String
+  /// Member's name when the row was written, so it still reads after the account is deleted.
+  userName        String    @default("")
   ppeTypeId       String
   manufacturer    String    @default("")
   model           String    @default("")
@@ -2577,7 +2579,6 @@ model PpeItem {
   updatedAt       DateTime  @updatedAt
 
   tenant  Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   ppeType PpeType    @relation(fields: [ppeTypeId], references: [id], onDelete: Restrict)
   events  PpeEvent[]
 
@@ -2672,14 +2673,16 @@ model AnalyticsDashboard {
 model ReportPullLog {
   id          String   @id @default(cuid())
   tenantId    String
+  /// Plain id, not a relation: the row stays when the account is deleted.
   userId      String
+  /// Member's name when the row was written, so it still reads after the account is deleted.
+  userName    String   @default("")
   reportType  String
   filtersJson Json     @default("{}")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([tenantId, userId, createdAt])
