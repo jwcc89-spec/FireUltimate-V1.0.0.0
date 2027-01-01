@@ -872,7 +872,39 @@ const stubs = [
   ["/analytics/reports, /analytics/dashboards, /analytics/builder", "src/pages/analytics/AnalyticsReportsPage.tsx, AnalyticsDashboardsPage.tsx, ReportBuilderPage.tsx", "C", "Main menu Analytics; /admin-functions/reports redirects only where Analytics is on"],
 ];
 
-const startPrompt = `Worktree <path>, branch <branch>. Read agent-handoffs/branches/<branch-slug>/ACTIVE_CONTEXT.md and docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx (your lane tab, the File ownership tab, the Day 1 approvals tab). Session start: git fetch origin, git pull --ff-only, git merge origin/staging/staging-checks; stop and name the files on a conflict (except the package.json test list standing OK). Run batches <IDs> in order without stopping between them; approvals are recorded on the Day 1 tab. Follow each batch's Fix, Files, Must not, Tests. After each batch: lint, build, test, commit, push, then merge into staging/staging-checks and push (if staging is checked out in another worktree, wait 2 minutes and retry), then switch back. Update only your lane's batch status on the sprint canvas repo copy and copy it to your workspace canvases folder. At the end: write the click steps for your batches in chat, keep ACTIVE_CONTEXT short, end with Agent used for this response: <model actually used>.`;
+const startTemplate = `Kankakee sprint. Lane: A. Batches: A2 and A3. Last click check: none.
+
+Lanes (use your row):
+A = /Users/jeremywichtner/CursorProjects/FireUltimate-V1.0.0.0 · branch feature/demo-modules · handoff agent-handoffs/branches/feature--demo-modules
+B = /Users/jeremywichtner/CursorProjects/FireUltimate-worktree2 · branch NEMSIS/compliance · handoff agent-handoffs/branches/NEMSIS--compliance
+C = /Users/jeremywichtner/CursorProjects/FireUltimate-worktree3 · branch features/worktree-3 · handoff agent-handoffs/branches/features--worktree-3
+
+1. Start: cd to your worktree. git fetch origin, git pull --ff-only, git merge origin/staging/staging-checks. On a conflict, stop and name the files (standing OK: package.json test list, keep both lists).
+2. Read only: your handoff ACTIVE_CONTEXT.md, and in docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx your batch cards, the File ownership tab and the Day 1 approvals tab. This plan overrides any other Next. Do not read the archive, old sessions or other plans unless a batch card points to them.
+3. If the last click check lists failures, fix those first and tell me what changed.
+4. Check each batch's Gate. If one is not met, stop and tell me what is missing.
+5. Build the batches in order without stopping between them. Follow Fix, Files, Must not and Tests. Edit only files your lane owns; new lines in shared files go only in your lane's marked section. No schema, migration or auth change beyond what the batch card says is approved. Made-up patients only, 24-hour time, tenant isolation.
+6. After each batch: npm run lint, npm run build, npm test (the 2 known local-Postgres failures are OK), commit, push, then pull, merge and push staging/staging-checks (if busy, wait 2 minutes and retry) and switch back. Never force-push.
+7. Mark your batches Done on the sprint canvas repo copy (your lane only) and copy it to your local canvases folder. Do not republish weblinks.
+8. Finish with what changed, what you verified, and numbered click steps for me on https://kankakee.staging.fireultimate.app (the batch's click session), with any SQL or operator steps first.
+End with: Agent used for this response: <model actually used>.`;
+
+const endTemplate = `Kankakee sprint. Lane: A. End of session. Republish weblinks: no.
+
+Lanes (use your row):
+A = /Users/jeremywichtner/CursorProjects/FireUltimate-V1.0.0.0 · branch feature/demo-modules · handoff agent-handoffs/branches/feature--demo-modules
+B = /Users/jeremywichtner/CursorProjects/FireUltimate-worktree2 · branch NEMSIS/compliance · handoff agent-handoffs/branches/NEMSIS--compliance
+C = /Users/jeremywichtner/CursorProjects/FireUltimate-worktree3 · branch features/worktree-3 · handoff agent-handoffs/branches/features--worktree-3
+
+Do only:
+1. ACTIVE_CONTEXT.md in your handoff folder: keep it short (branch tip, Next sprint batch, hard rules, open decisions). Move finished history to ACTIVE_CONTEXT_ARCHIVE.md. Do not re-append stage logs.
+2. One sessions/<YYYY-MM-DD>-<batch IDs>.md note: what changed, what was verified, the click-check result, known gaps.
+3. Sprint canvas repo copy: your lane's batch statuses, plus any decision I made this session in Decided or Still open. Copy it to your local canvases folder. If a feature plan's step changed, update that plan's repo copy too.
+4. git status; commit everything so the tree is clean; pull --ff-only; push; then pull, merge and push staging/staging-checks and switch back. On a conflict, stop and name the files.
+5. Only if Republish weblinks is yes: start one cloud agent to republish every canvas changed today to the weblink listed in docs/plans/canvases/README.md, updating in place (never a new canvas), and read each back to confirm it matches the repo copy.
+6. Give me the next start prompt: the start template from the sprint canvas Start here tab with the next batches for this lane and the click-check line filled in.
+Do not read the archive, rewrite the task-2 plan, paste long file lists or write a long prompt.
+End with: Agent used for this response: <model actually used>.`;
 
 const decided = [
   ["2026-12-29", "Demo", "Kankakee demo January 6, 2027 on " + SITE + ". 12 operator hours; about $50 for stronger models; 3 worktrees."],
@@ -964,11 +996,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A)</Text>
+        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Start and end prompt templates on Start here</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">
-        Answer the Day 1 approvals tab once. Then start one agent per worktree with the start prompt below, two batches per prompt. Each pair of batches ends in one long click session instead of several short ones. Phase 0 puts every shared file and every table in place first, so the three lanes stop colliding.
+        Answer the Day 1 approvals tab once. Then start one agent per worktree with the start template below, two batches per prompt, and close each session with the end template. Each pair of batches ends in one long click session instead of several short ones. Phase 0 puts every shared file and every table in place first, so the three lanes stop colliding.
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />
@@ -991,8 +1023,12 @@ export default function Plan() {
           <Table headers={["Day", "Agents", "Operator"]} rows={timeline} striped />
           <H3>Operator hours (budget 12)</H3>
           <Table headers={["Item", "Hours"]} rows={hours} striped />
-          <H3>Start prompt (paste, fill the brackets)</H3>
-          <Text size="small">{startPrompt}</Text>
+          <H2>Prompt templates</H2>
+          <Text size="small" tone="secondary">Copy a template and change only the first line: the lane letter, the batch IDs, and the last click-check result (none, passed, or the failures to fix first). On the end template, write "Republish weblinks: yes" on the last session of the day. Add "Restate the plan and wait for my go" if you want to review before it builds.</Text>
+          <H3>Start of session</H3>
+          <Card><CardBody><Text size="small" style={{ whiteSpace: "pre-wrap" }}>{startTemplate}</Text></CardBody></Card>
+          <H3>End of session</H3>
+          <Card><CardBody><Text size="small" style={{ whiteSpace: "pre-wrap" }}>{endTemplate}</Text></CardBody></Card>
           <H3>Model spend</H3>
           <Text size="small" tone="secondary">Use the strongest model for A0, A1, A2, A6 and B2 (the design-heavy ones). Everything else is written so Auto or a Sonnet-class model can follow it. Check Cursor's usage page after Day 1 to see the real cost per run and adjust.</Text>
         </Stack>
