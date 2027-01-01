@@ -4,5 +4,5 @@
 - Prisma lists on `Tenant` and `User` are relation names only. The SQL does not alter those tables.
 - TimeOffType is not a table. `TimeOffRequest.typeName` stores the Scheduler Settings name. `decidedAsSeat` is nullable.
 - `AnalyticsDashboard.menuPath` is nullable. Postgres unique allows more than one board with no menu.
-- Not merged to staging. Waiting for the operator SQL.
-- Verified: `npx prisma validate`, lint, build, tests.
+- Operator applied the SQL on staging Neon at 13:50 Central, January 1. Read-only check: 21 tables, all empty; migration checksum matches; `decidedAsSeat` and `menuPath` nullable; no `TimeOffType` table; Tenant gained no column.
+- Verified before the SQL: `npx prisma validate`, lint, build, tests. After the staging merge of later Lane B and C commits: lint, build, tests again (498 of 500; the 2 known local-Postgres failures).

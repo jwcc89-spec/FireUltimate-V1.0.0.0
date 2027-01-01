@@ -64,7 +64,7 @@ const phase0: Batch[] = [
     click: "No operator click session. The agent checks two stub addresses on staging with the API health routes.",
   },
   {
-    id: "A1", title: "One schema batch for every sprint table", status: "Updated",
+    id: "A1", title: "One schema batch for every sprint table", status: "Done",
     when: "Day 1 evening, right after A0", agentTime: "30-45 min plus operator SQL", model: STRONG,
     refs: "Logistics 4.1, 5.1, 6.1; Personnel and scheduling 3.3, 4.1, 4.3, 5.1, 5.2; Analytics 1.2, 2.2, 3.1, 5.1",
     problem: "Supplies, PPE, Journal, time off, availability, OT callouts, Job Board, vacation bidding, and Analytics all need new tables. Three lanes adding models to prisma/schema.prisma at once would conflict, and the operator would apply SQL several times.",
@@ -80,7 +80,7 @@ const phase0: Batch[] = [
     files: "prisma/schema.prisma, prisma/migrations/<timestamp>_sprint_tables/, docs/data_model.md.",
     mustNot: "No change to existing models. No production database.",
     tests: verify(A_PATH) + ". npx prisma validate.",
-    done: "Migration 20270101120000_sprint_tables is written on feature/demo-modules (January 1). Staging does not have the tables yet. Waiting for the operator to apply the SQL on staging Neon. A1 is Done only after that, the staging merge, and a Live deploy.",
+    done: "Staging has the 21 tables. Operator applied the SQL January 1 at 13:50 Central. Read-only check: all tables present and empty, migration checksum matches, decidedAsSeat and menuPath are nullable, no TimeOffType table.",
     gate: "Day 1 approvals 1 and 21 in writing. Operator applies SQL on staging Neon.",
     click: "Operator: Neon backup branch, paste SQL, confirm. About 15 minutes.",
   },
@@ -133,7 +133,7 @@ const phase0: Batch[] = [
 // ---------------------------------------------------------------------------
 const laneA: Batch[] = [
   {
-    id: "A2", title: "Seat qualifications go live (Shared foundations 5.2c)", status: "New",
+    id: "A2", title: "Seat qualifications go live (Shared foundations 5.2c)", status: "Next",
     when: "Dec 30", agentTime: "60 min", model: STRONG,
     refs: "Shared foundations 5.2 (packet approved Dec 24), Personnel and scheduling 2.1",
     problem: "The Qualification and PersonQualification tables are filled on staging, but the schedule, trades and overrides still use the old name lists and the 'higher rank fits a lower seat' rule.",
@@ -964,7 +964,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 migration written, waiting for staging SQL · Next: operator applies A1 SQL</Text>
+        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A)</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">
