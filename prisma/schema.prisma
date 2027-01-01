@@ -111,6 +111,28 @@ model Tenant {
   emsQmFeedback               EmsQmFeedback[]
   emsQmNotes                  EmsQmNote[]
   emsQmMessages               EmsQmMessage[]
+  // Sprint A1 relations. No column is added to Tenant; these lists exist only in Prisma.
+  timeOffRequests             TimeOffRequest[]
+  memberAvailabilities        MemberAvailability[]
+  otCallouts                  OtCallout[]
+  otCalloutContacts           OtCalloutContact[]
+  jobPostings                 JobPosting[]
+  jobSignups                  JobSignup[]
+  vacationBids                VacationBid[]
+  vacationBidPicks            VacationBidPick[]
+  otEqualizationCharges       OtEqualizationCharge[]
+  otRuleSetPublications       OtRuleSetPublication[]
+  supplyItems                 SupplyItem[]
+  supplyLots                  SupplyLot[]
+  supplyTransactions          SupplyTransaction[]
+  ppeTypes                    PpeType[]
+  ppeItems                    PpeItem[]
+  ppeEvents                   PpeEvent[]
+  journalEntries              JournalEntry[]
+  reportTemplates             ReportTemplate[]
+  analyticsDashboards         AnalyticsDashboard[]
+  reportPullLogs              ReportPullLog[]
+  reportSchedules             ReportSchedule[]
 }
 
 /// A maintenance request or work record for an apparatus or a piece of equipment.
@@ -1306,6 +1328,15 @@ model User {
   conversationMessages     ConversationMessage[]     @relation("ConversationSender")
   maintenanceAssignments   MaintenanceRecord[]       @relation("MaintenanceAssignee")
   qualifications           PersonQualification[]
+  // Sprint A1 relations. No column is added to User.
+  timeOffRequests          TimeOffRequest[]
+  memberAvailabilities     MemberAvailability[]
+  otCalloutContacts        OtCalloutContact[]
+  jobSignups               JobSignup[]
+  vacationBidPicks         VacationBidPick[]
+  otEqualizationCharges    OtEqualizationCharge[]
+  ppeItems                 PpeItem[]
+  reportPullLogs           ReportPullLog[]
 
   @@unique([tenantId, username])
   @@index([tenantId])
@@ -2176,4 +2207,506 @@ model EmsQmMessage {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, reportId, createdAt])
+}
+
+// ===== Sprint Lane A: scheduling =====
+// Approved Day 1 (approvals 1 and 21). New tables only. Person links use userId.
+// Time-off types live with Scheduler Settings, not in a table.
+
+/// One time-off request. Types are stored by name so a hidden type still shows on old requests.
+model TimeOffRequest {
+  id              String    @id @default(cuid())
+  tenantId        String
+  userId          String
+  /// Name copied from Scheduler Settings at request time.
+  typeName        String
+  /// YYYY-MM-DD, same date key the schedule uses.
+  startDateKey    String
+  endDateKey      String
+  fullShift       Boolean   @default(true)
+  /// 24-hour HH:MM. Empty when fullShift is true.
+  startTime       String    @default("")
+  endTime         String    @default("")
+  note            String    @default("")
+  /// pending, approved, denied, or cancelled
+  status          String    @default("pending")
+  decidedByUserId String?
+  decidedAt       DateTime?
+  decisionNote    String    @default("")
+  /// For example "Car 6 (OOR)". Empty until an approving seat decides.
+  decidedAsSeat   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, userId, startDateKey])
+  @@index([tenantId, status])
+}
+
+/// A member marking a date, or hours on a date, as available to work.
+model MemberAvailability {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  /// YYYY-MM-DD
+  dateKey   String
+  fullDay   Boolean  @default(true)
+  /// 24-hour HH:MM. Empty when fullDay is true.
+  startTime String   @default("")
+  endTime   String   @default("")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, userId, dateKey])
+  @@index([tenantId, dateKey])
+}
+
+/// One overtime hiring run for one day. Seats and the live run state stay in JSON so later batches need no new table.
+model OtCallout {
+  id                String    @id @default(cuid())
+  tenantId          String
+  /// YYYY-MM-DD of the overtime day.
+  dateKey           String
+  /// broadcast or contract
+  mode              String    @default("broadcast")
+  /// draft, running, reviewing, published, or cancelled
+  status            String    @default("draft")
+  /// Open seats and wave state. No secrets.
+  seatsJson         Json      @default("[]")
+  /// The OT sheet saved at publish. Empty until then.
+  sheetJson         Json      @default("{}")
+  startedByUserId   String    @default("")
+  publishedByUserId String?
+  publishedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  contacts OtCalloutContact[]
+
+  @@index([tenantId])
+  @@index([tenantId, dateKey])
+  @@index([tenantId, status])
+}
+
+/// One member contacted in one overtime run, with their answer.
+model OtCalloutContact {
+  id          String    @id @default(cuid())
+  tenantId    String
+  calloutId   String
+  userId      String
+  /// front or back
+  half        String
+  wave        Int       @default(1)
+  /// E, IE, or NQ at the time of contact
+  eligibility String    @default("")
+  reason      String    @default("")
+  /// sent, yes, no, or no_answer
+  status      String    @default("sent")
+  hours       Decimal   @default(0) @db.Decimal(8, 2)
+  sentAt      DateTime  @default(now())
+  respondedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant  Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  callout OtCallout @relation(fields: [calloutId], references: [id], onDelete: Cascade)
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, calloutId])
+  @@index([tenantId, userId])
+}
+
+/// A posted job (holiday coverage, special event) that members can sign up for.
+model JobPosting {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  /// YYYY-MM-DD
+  dateKey            String
+  /// 24-hour HH:MM
+  startTime          String
+  endTime            String
+  /// Seats offered. No secrets.
+  seatsJson          Json     @default("[]")
+  qualificationsJson Json     @default("[]")
+  note               String   @default("")
+  /// open or closed
+  status             String   @default("open")
+  createdBy          String   @default("")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  signups JobSignup[]
+
+  @@index([tenantId])
+  @@index([tenantId, dateKey])
+}
+
+/// One member's sign-up for one job posting.
+model JobSignup {
+  id        String   @id @default(cuid())
+  tenantId  String
+  postingId String
+  userId    String
+  /// signed, confirmed, or withdrawn
+  status    String   @default("signed")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant  Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  posting JobPosting @relation(fields: [postingId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, postingId, userId])
+  @@index([tenantId])
+  @@index([tenantId, userId])
+}
+
+/// One vacation bid for one shift in one year.
+model VacationBid {
+  id            String    @id @default(cuid())
+  tenantId      String
+  year          Int
+  /// Shift letter, for example A, B, or C.
+  shiftLetter   String
+  /// setup, running, or complete
+  status        String    @default("setup")
+  currentUserId String?
+  turnStartedAt DateTime?
+  turnEndsAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  picks  VacationBidPick[]
+
+  @@unique([tenantId, year, shiftLetter])
+  @@index([tenantId])
+}
+
+/// One vacation day a member picked in a bid.
+model VacationBidPick {
+  id        String   @id @default(cuid())
+  tenantId  String
+  bidId     String
+  userId    String
+  /// YYYY-MM-DD
+  dateKey   String
+  /// picked, submitted, accepted, or returned
+  status    String   @default("picked")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bid    VacationBid @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, bidId, userId, dateKey])
+  @@index([tenantId])
+  @@index([tenantId, bidId, status])
+}
+
+/// One overtime equalization charge. Rows are added, never deleted.
+model OtEqualizationCharge {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  hours     Decimal  @db.Decimal(8, 2)
+  /// worked, refused, no_answer, manual_adjust, opening_balance, or reset
+  kind      String
+  /// OtCallout.id when the charge came from a run. Empty for opening balance, adjust, and reset.
+  calloutId String   @default("")
+  reason    String   @default("")
+  createdBy String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, calloutId])
+}
+
+/// A published overtime rule-set version. The rule logic itself stays in code.
+model OtRuleSetPublication {
+  id          String   @id @default(cuid())
+  tenantId    String
+  ruleSetKey  String
+  version     Int
+  summary     String   @default("")
+  publishedBy String   @default("")
+  publishedAt DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, ruleSetKey, version])
+  @@index([tenantId])
+}
+
+// ===== Sprint Lane C: logistics =====
+// Approved Day 1 (approvals 1, 13 and 21). New tables only.
+
+/// A supply item. Quantity on hand is the sum of its transactions, not a stored count.
+model SupplyItem {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  category  String   @default("")
+  unit      String   @default("")
+  parLevel  Int      @default(0)
+  minimum   Int      @default(0)
+  vendor    String   @default("")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lots         SupplyLot[]
+  transactions SupplyTransaction[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+/// One lot of a supply at one station, apparatus, or kit.
+model SupplyLot {
+  id           String    @id @default(cuid())
+  tenantId     String
+  itemId       String
+  lotNumber    String    @default("")
+  expiration   DateTime? @db.Date
+  /// station, apparatus, or kit
+  locationKind String
+  locationId   String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  item         SupplyItem          @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  transactions SupplyTransaction[]
+
+  @@index([tenantId])
+  @@index([tenantId, itemId])
+  @@index([tenantId, locationKind, locationId])
+  @@index([tenantId, expiration])
+}
+
+/// One signed stock movement. Quantity on hand is the sum of these rows.
+model SupplyTransaction {
+  id               String   @id @default(cuid())
+  tenantId         String
+  itemId           String
+  lotId            String
+  /// receive, use, adjust, transfer, or waste
+  kind             String
+  /// Signed: receive is positive, use and waste are negative, adjust and transfer may be either.
+  quantity         Int
+  reason           String   @default("")
+  userId           String
+  /// What caused the row, for example emsReport. Empty for a manual entry.
+  sourceKind       String   @default("")
+  sourceId         String   @default("")
+  /// Transfer ends. Empty for every other kind.
+  fromLocationKind String   @default("")
+  fromLocationId   String   @default("")
+  toLocationKind   String   @default("")
+  toLocationId     String   @default("")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  item   SupplyItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  lot    SupplyLot  @relation(fields: [lotId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([tenantId, itemId])
+  @@index([tenantId, lotId])
+  @@index([tenantId, sourceKind, sourceId])
+}
+
+/// A PPE type and its due intervals. Defaults are 6, 12 and 12 months, and 10 years.
+model PpeType {
+  id                       String   @id @default(cuid())
+  tenantId                 String
+  name                     String
+  routineInspectionMonths  Int      @default(6)
+  advancedInspectionMonths Int      @default(12)
+  advancedCleaningMonths   Int      @default(12)
+  retirementYears          Int      @default(10)
+  active                   Boolean  @default(true)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items  PpeItem[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+/// One piece of gear issued to a member. Retirement date is manufacture date plus the type's years.
+model PpeItem {
+  id              String    @id @default(cuid())
+  tenantId        String
+  userId          String
+  ppeTypeId       String
+  manufacturer    String    @default("")
+  model           String    @default("")
+  serial          String    @default("")
+  size            String    @default("")
+  manufactureDate DateTime? @db.Date
+  inServiceDate   DateTime? @db.Date
+  /// in_service, out_of_service, or retired
+  status          String    @default("in_service")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant  Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ppeType PpeType    @relation(fields: [ppeTypeId], references: [id], onDelete: Restrict)
+  events  PpeEvent[]
+
+  @@index([tenantId])
+  @@index([tenantId, userId])
+  @@index([tenantId, ppeTypeId])
+}
+
+/// One PPE event. Rows are the item history.
+model PpeEvent {
+  id             String   @id @default(cuid())
+  tenantId       String
+  itemId         String
+  /// routine_inspection, advanced_inspection, cleaning, advanced_cleaning, exposure, repair, out_of_service, or note
+  kind           String
+  /// Optional incident number on an exposure. No patient details.
+  incidentNumber String   @default("")
+  note           String   @default("")
+  userId         String
+  occurredAt     DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  item   PpeItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, itemId, occurredAt])
+}
+
+/// A manual journal entry for one station or apparatus. The automatic feed is a query, not a table.
+model JournalEntry {
+  id           String   @id @default(cuid())
+  tenantId     String
+  /// station or apparatus
+  locationKind String
+  locationId   String
+  text         String
+  userId       String
+  occurredAt   DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, locationKind, locationId, occurredAt])
+}
+
+// ===== Sprint Lane C: analytics =====
+// Approved Day 1 (approvals 1, 21 and 23). New tables only.
+// Screens say Insight Boards; the table name stays AnalyticsDashboard.
+
+/// A saved report. Stores filters only, never the result rows.
+model ReportTemplate {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  filtersJson Json     @default("{}")
+  createdBy   String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  schedules ReportSchedule[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+/// A named Insight Board. menuPath is the main menu that opens it, or empty when none.
+model AnalyticsDashboard {
+  id             String   @id @default(cuid())
+  tenantId       String
+  name           String
+  layoutJson     Json     @default("{}")
+  /// { kind: "all" } or { kind: "groups", groupIds: [] } or { kind: "people", userIds: [] }
+  sharedWithJson Json     @default("{}")
+  /// Main menu path, or null when the board is not assigned to a menu.
+  menuPath       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, menuPath])
+  @@index([tenantId])
+}
+
+/// One report export or print. Add-only.
+model ReportPullLog {
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  reportType  String
+  filtersJson Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, userId, createdAt])
+}
+
+/// A scheduled email of one saved report. Times are 24-hour in the department time zone.
+model ReportSchedule {
+  id             String    @id @default(cuid())
+  tenantId       String
+  templateId     String
+  /// daily, weekly, monthly, or every_n_months
+  cadence        String
+  /// 0 Sunday through 6 Saturday. Used when cadence is weekly.
+  weekday        Int?
+  /// Used when cadence is every_n_months.
+  intervalMonths Int?
+  /// 24-hour HH:MM
+  timeHhmm       String
+  recipientsJson Json      @default("[]")
+  enabled        Boolean   @default(true)
+  lastRunAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template ReportTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, templateId])
 }

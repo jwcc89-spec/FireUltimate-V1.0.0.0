@@ -326,3 +326,26 @@ Add-only tables under tenant isolation, migration `20261223180000_add_controlled
 Drug boxes are `Kit` rows with `detailsJson.drugBox = true`. On hand is always summed from `ControlledEventLine`. There are no update or delete routes for the ledger; corrections reverse an event once.
 
 **Sealed kits (Logistics 2.5, no schema).** `Kit.detailsJson.seal` is `"tag"` or `"none"` and `Kit.detailsJson.signers` is 1 or 2 (always 2 for a drug box). An Open and Reseal is a `ControlledEvent` with `eventType: "reseal"`, numbered `CS-` for a drug box and `KIT-` for any other kit; `KIT-` events are left out of the controlled Event Log. Its `detailsJson` adds `openReason`, `foundTag` (`color`, `number`, `missing`) and `contents` (each kit item's `used`, `counted`, `expiresOn`, `flags`). Drug box reseals also write controlled move lines and count lines. Reseals cannot be corrected. The rig check Seal row (item type `kitSeal`) saves `sealColor`, `sealNumber`, `sealMissing`, and on submit `expectedSeal` and `noWorkOrder: true`. Kit expirations use the latest reseal or rig check per item plus controlled lots on hand, warned by `ControlledSettings.expirationWarningDays` for every kit. Routes in `server/modules/kitSeals.mjs`.
+
+## 16. Sprint tables (Kankakee A1)
+
+Add-only tables under tenant isolation. Migration `20270101120000_sprint_tables` (approved December 29, 2026, Day 1 approvals 1 and 21). Every row has `id`, `tenantId`, `createdAt` and `updatedAt`. Person links use `userId`. No existing table gained a column. Time-off types stay in Scheduler Settings, not in a table. Screens are stubs until the later sprint batches write these tables.
+
+| Table | Purpose |
+|-------|---------|
+| `TimeOffRequest` | One request: type name, date keys, full shift or 24-hour hours, status, and `decidedAsSeat` when an approving seat decides |
+| `MemberAvailability` | A member marking a date, or hours on a date, as available |
+| `OtCallout` | One overtime hiring run for a day. Seats live in `seatsJson`; the published sheet lives in `sheetJson` |
+| `OtCalloutContact` | One member contacted in a run, with eligibility, answer and hours |
+| `JobPosting` / `JobSignup` | A posted job and each member's sign-up |
+| `VacationBid` / `VacationBidPick` | One bid per shift per year, and each picked day |
+| `OtEqualizationCharge` | Add-only hour charges: worked, refused, no_answer, manual_adjust, opening_balance, reset |
+| `OtRuleSetPublication` | A published overtime rule-set version. The rule logic stays in code |
+| `SupplyItem` / `SupplyLot` / `SupplyTransaction` | Supply catalog, lots by station, apparatus or kit, and the signed ledger. On hand is the sum of transactions |
+| `PpeType` | PPE intervals per type. Defaults 6, 12 and 12 months, and 10 years |
+| `PpeItem` / `PpeEvent` | Gear issued to a member, and its inspection, cleaning, exposure, repair and note history. Retirement date is computed |
+| `JournalEntry` | A manual station or apparatus journal line. The automatic feed is a query |
+| `ReportTemplate` | A saved Analytics report. Filters only, never result rows |
+| `AnalyticsDashboard` | An Insight Board: layout, sharing, and optional `menuPath` |
+| `ReportPullLog` | Add-only log of each report export or print |
+| `ReportSchedule` | A scheduled email of one saved report, 24-hour time |
