@@ -109,6 +109,8 @@ import {
   getNerisFieldsForSection,
   isFieldRequiredByNeris,
   isFieldConditionallyRequiredByNeris,
+  isFieldConditionallyRequiredByNerisApi,
+  isFieldRecommendedByNeris,
   NERIS_FORM_SECTIONS,
   type NerisFormValues,
   type NerisValueOption,
@@ -6636,6 +6638,8 @@ function NerisRequiredFieldsAdminPage() {
                 <ul style={{ listStyle: "none", paddingLeft: 0 }}>
                   {fields.map((field) => {
                     const requiredByNeris = isFieldRequiredByNeris(field);
+                    const conditionallyRequiredByNeris = isFieldConditionallyRequiredByNerisApi(field);
+                    const recommendedByNeris = isFieldRecommendedByNeris(field);
                     const conditionallyRequired = isFieldConditionallyRequiredByNeris(field);
                     const checked = overrideIds.has(field.id);
                     if (requiredByNeris) {
@@ -6643,6 +6647,26 @@ function NerisRequiredFieldsAdminPage() {
                         <li key={field.id} style={{ marginBottom: "0.5rem" }}>
                           <input type="checkbox" checked disabled aria-label={field.label} />
                           <label style={{ marginLeft: "0.5rem" }}>Required by NERIS — {field.label}</label>
+                        </li>
+                      );
+                    }
+                    if (conditionallyRequiredByNeris) {
+                      return (
+                        <li key={field.id} style={{ marginBottom: "0.5rem" }}>
+                          <input type="checkbox" checked disabled aria-label={field.label} />
+                          <label style={{ marginLeft: "0.5rem" }}>
+                            Required by NERIS when the matching incident type applies — {field.label}
+                          </label>
+                        </li>
+                      );
+                    }
+                    if (recommendedByNeris) {
+                      return (
+                        <li key={field.id} style={{ marginBottom: "0.5rem" }}>
+                          <input type="checkbox" checked disabled aria-label={field.label} />
+                          <label style={{ marginLeft: "0.5rem" }}>
+                            Recommended by NERIS — {field.label}. Use Edit Fields on the NERIS report to make it optional.
+                          </label>
                         </li>
                       );
                     }

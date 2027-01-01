@@ -7,7 +7,10 @@ import {
   currentNerisValue,
   getNerisValueOptions,
   repairFallbackCallTimes,
+  isFieldRecommendedByNeris,
+  isFieldRequiredByNeris,
   validateNerisSection,
+  getNerisFieldsForSection,
 } from "./nerisMetadata";
 import { nerisDropdownDisplayLabel } from "./nerisGroupedOptionUtils";
 import { portalPanelStyle } from "./nerisPanelPosition";
@@ -73,6 +76,30 @@ test("the old DETATCHED spelling still maps, validates and displays; only DETACH
     assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [saved] }, () => [current]));
     assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [current] }, () => [saved]));
   }
+});
+
+test("NERIS-required fields stay locked, and recommended fields can be made optional", () => {
+  const fields = [
+    ...getNerisFieldsForSection("core"),
+    ...getNerisFieldsForSection("location"),
+    ...getNerisFieldsForSection("incidentTimes"),
+    ...getNerisFieldsForSection("resources"),
+  ];
+  const byId = Object.fromEntries(fields.map((field) => [field.id, field]));
+  assert.equal(isFieldRequiredByNeris(byId.incident_internal_id), true);
+  assert.equal(isFieldRequiredByNeris(byId.location_use_primary), false);
+  assert.equal(isFieldRecommendedByNeris(byId.location_use_primary), true);
+  assert.equal(isFieldRecommendedByNeris(byId.incident_people_present), true);
+  const empty = { ...createDefaultNerisFormValues({ callNumber: "26-1", receivedAt: "" }), incident_internal_id: "" };
+  assert.equal(validateNerisSection("location", empty).errors.location_use_primary, "Primary location use is required.");
+  assert.equal(
+    validateNerisSection("location", empty, new Set(), new Set(["location_use_primary"])).errors.location_use_primary,
+    undefined,
+  );
+  assert.equal(
+    validateNerisSection("core", empty, new Set(), new Set(["incident_internal_id"])).errors.incident_internal_id,
+    "Incident Number is required.",
+  );
 });
 
 test("a workflow requires every listed field only when its answer matches", () => {

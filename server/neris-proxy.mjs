@@ -5828,7 +5828,7 @@ app.patch("/api/neris/settings", async (request, response) => {
 const NERIS_FIELD_ID_PATTERN = /^[a-zA-Z0-9_.-]{1,80}$/;
 
 function getDefaultNerisFieldLayout() {
-  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [] };
+  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [], relaxedRequiredFields: [] };
 }
 
 function normalizeNerisFieldLayout(raw) {
@@ -5878,7 +5878,39 @@ function normalizeNerisFieldLayout(raw) {
       workflows.push({ id, name, when: { key, values }, fields });
     }
   }
-  return { hiddenFields, requiredFields, requiredWhen, workflows };
+  const nerisLockedRequired = new Set([
+    "incident_internal_id",
+    "fd_neris_id",
+    "primary_incident_type",
+    "dispatch_internal_id",
+    "incident_location_address",
+    "dispatch_location_address",
+    "incident_time_call_create",
+    "incident_time_call_answered",
+    "incident_time_call_arrival",
+    "resource_primary_unit_id",
+    "risk_reduction_smoke_alarm_present",
+    "risk_reduction_fire_alarm_present",
+    "risk_reduction_other_alarm_present",
+    "risk_reduction_fire_suppression_present",
+    "risk_reduction_cooking_suppression_present",
+  ]);
+  const relaxedRequiredFields = Array.isArray(raw.relaxedRequiredFields)
+    ? [
+        ...new Set(
+          raw.relaxedRequiredFields
+            .slice(0, 400)
+            .filter(
+              (key) =>
+                typeof key === "string" &&
+                NERIS_FIELD_ID_PATTERN.test(key) &&
+                !hidden.has(key) &&
+                !nerisLockedRequired.has(key),
+            ),
+        ),
+      ]
+    : [];
+  return { hiddenFields, requiredFields, requiredWhen, workflows, relaxedRequiredFields };
 }
 
 app.get("/api/neris/field-layout", async (request, response) => {

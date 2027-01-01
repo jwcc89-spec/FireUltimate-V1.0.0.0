@@ -627,7 +627,14 @@ function NerisReportFormPage({
     let cancelled = false;
     void getNerisFieldLayout()
       .then((layout) => {
-        if (!cancelled) setFieldLayout({ ...emptyNerisFieldLayout(), ...layout, workflows: layout.workflows ?? [] });
+        if (!cancelled) {
+          setFieldLayout({
+            ...emptyNerisFieldLayout(),
+            ...layout,
+            workflows: layout.workflows ?? [],
+            relaxedRequiredFields: layout.relaxedRequiredFields ?? [],
+          });
+        }
       })
       .catch(() => {
         if (!cancelled) setFieldLayout(emptyNerisFieldLayout());
@@ -830,6 +837,10 @@ function NerisReportFormPage({
   }, [setupRequiredFieldIds, fieldLayout, formValues]);
   const hiddenFieldIds = useMemo(
     () => new Set(fieldLayout?.hiddenFields ?? []),
+    [fieldLayout],
+  );
+  const relaxedRequiredFieldIds = useMemo(
+    () => new Set(fieldLayout?.relaxedRequiredFields ?? []),
     [fieldLayout],
   );
   const [incidentLocationOpen, setIncidentLocationOpen] = useState(true);
@@ -1713,7 +1724,7 @@ function NerisReportFormPage({
   );
   const protectionFieldRequired = (fieldId: string) => {
     const field = getNerisFieldsForSection("riskReduction").find((entry) => entry.id === fieldId);
-    return field ? isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds) : false;
+    return field ? isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds) : false;
   };
 
   const primaryIncidentCategory = useMemo(() => {
@@ -1760,12 +1771,12 @@ function NerisReportFormPage({
         if (section.id === "admin") return true;
         const fields = getNerisFieldsForSection(section.id);
         return fields.some((field) =>
-          isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds),
+          isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds),
         );
       });
     }
     return sections;
-  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds, role]);
+  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds, role]);
   const activeVisibleSectionId =
     visibleNerisSections.find((section) => section.id === activeSectionId)?.id ??
     visibleNerisSections[0]?.id ??
@@ -1834,9 +1845,9 @@ function NerisReportFormPage({
     return displayedSectionFields.filter(
       (field) =>
         locationParts.has(field.id) ||
-        isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds),
+        isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds),
     );
-  }, [showRequiredOnly, displayedSectionFields, validationValues, adminRequiredFieldIds]);
+  }, [showRequiredOnly, displayedSectionFields, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds]);
   const allNerisFields = useMemo(
     () => NERIS_FORM_SECTIONS.flatMap((section) => getNerisFieldsForSection(section.id)),
     [],
@@ -3613,6 +3624,7 @@ function NerisReportFormPage({
         section.id,
         requiredCheckValues,
         adminRequiredFieldIds,
+        relaxedRequiredFieldIds,
       );
       Object.assign(mergedErrors, validation.errors);
     }
@@ -5536,7 +5548,7 @@ function NerisReportFormPage({
   const fieldProgress = (fields: NerisFieldMetadata[]): NerisProgress =>
     fields.reduce(
       (sum, field) => {
-        if (!isFieldEffectivelyRequired(field, progressValues, adminRequiredFieldIds)) return sum;
+        if (!isFieldEffectivelyRequired(field, progressValues, adminRequiredFieldIds, relaxedRequiredFieldIds)) return sum;
         const filled = (progressValues[field.id] ?? "").trim().length > 0;
         return { missing: sum.missing + (filled ? 0 : 1), total: sum.total + 1 };
       },
@@ -5762,6 +5774,7 @@ function NerisReportFormPage({
       field,
       formValues,
       adminRequiredFieldIds,
+      relaxedRequiredFieldIds,
     );
     const isRequiredFilled = value.trim().length > 0;
     const requiredMark = isRequired ? (
@@ -10037,7 +10050,12 @@ function NerisReportFormPage({
 
       {workflowsOpen && fieldLayout ? (
         <NerisWorkflowSettings
-          layout={{ ...emptyNerisFieldLayout(), ...fieldLayout, workflows: fieldLayout.workflows ?? [] }}
+          layout={{
+            ...emptyNerisFieldLayout(),
+            ...fieldLayout,
+            workflows: fieldLayout.workflows ?? [],
+            relaxedRequiredFields: fieldLayout.relaxedRequiredFields ?? [],
+          }}
           onSaveLayout={saveFieldLayout}
           onClose={() => setWorkflowsOpen(false)}
         />

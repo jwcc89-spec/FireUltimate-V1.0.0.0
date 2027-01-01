@@ -13,9 +13,10 @@ Updated: 2027-01-01 (America/Chicago). Product version **2.1.2**.
 ## Tip
 - B0 click-checks passed. Closed dropdowns show the chosen name. Person/Owner fields can be marked required in Edit Fields.
 - NERIS Validate lists are clickable and jump to the field. Workflows on the NERIS report can require several fields when one answer matches.
+- Edit Fields labels non-API fields as Recommended by NERIS. Default required stays on until an admin unticks Required.
 
 ## Next
-- **Kankakee sprint, Lane B.** Next is **B1 + B2** in one run, only after Lane A's A1 tables are applied on staging and merged.
+- **Kankakee sprint, Lane B.** A1 tables are on staging. Next is **B1 + B2** unless the operator asks for another NERIS follow-up first.
 - Operator approved the whole NERIS 1.6 list in `docs/plans/NERIS_N13_SCHEMA_VERSION_FINDINGS.md`, including optional fields. Do not start that build until a dedicated agent updates the sprint plan. Sending Fire, Exposures and Rescues/Casualties is a later batch, also after that plan update.
 - After the sprint: canvas step **6b.2**, following `docs/ems/production-rollout-checklist.md`.
 
@@ -30,4 +31,3 @@ Updated: 2027-01-01 (America/Chicago). Product version **2.1.2**.
 
 ## Open decisions / waiting
 - Operator wants Fire, Exposures and Rescues/Casualties sent to NERIS. Wait for the dedicated plan update before building it.
-- Do not start B1+B2 until A1 tables are applied and merged.

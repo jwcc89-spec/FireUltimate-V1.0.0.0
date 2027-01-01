@@ -22,6 +22,7 @@ export interface NerisFieldLayout {
   requiredFields: string[];
   requiredWhen: Record<string, NerisRequiredWhen>;
   workflows: NerisWorkflow[];
+  relaxedRequiredFields: string[];
 }
 
 const fetchOptions: RequestInit = { credentials: "include" };
@@ -40,7 +41,7 @@ async function apiJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export function emptyNerisFieldLayout(): NerisFieldLayout {
-  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [] };
+  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [], relaxedRequiredFields: [] };
 }
 
 export async function getNerisFieldLayout(): Promise<NerisFieldLayout> {

@@ -2573,7 +2573,14 @@ export function structureFireProtectionExempt(values: NerisFormValues): boolean 
 export function isNerisFieldRequired(
   field: NerisFieldMetadata,
   values: NerisFormValues,
+  relaxedRequiredFieldIds: Set<string> = new Set(),
 ): boolean {
+  if (isFieldRequiredByNeris(field)) {
+    return true;
+  }
+  if (relaxedRequiredFieldIds.has(field.id) && !isFieldConditionallyRequiredByNerisApi(field)) {
+    return false;
+  }
   if (field.required) {
     return true;
   }
@@ -2602,14 +2609,27 @@ export function isNerisFieldRequired(
   return true;
 }
 
-/** Required by NERIS (always or when requiredIf condition applies). Used for admin UI to show "Required by NERIS" / "Conditionally required by NERIS". */
+const NERIS_API_ALWAYS_REQUIRED_FIELD_IDS = new Set<string>(NERIS_REQUIRED_FIELD_MATRIX.coreMinimum);
+
+/** True when the NERIS API always requires this field. */
 export function isFieldRequiredByNeris(field: NerisFieldMetadata): boolean {
-  return Boolean(field.required);
+  return NERIS_API_ALWAYS_REQUIRED_FIELD_IDS.has(field.id);
 }
 
-/** True if field has requiredIf (conditionally required by NERIS). */
+/** True when the NERIS API requires this field only for some incident types. */
+export function isFieldConditionallyRequiredByNerisApi(field: NerisFieldMetadata): boolean {
+  return STRUCTURE_FIRE_PROTECTION_FIELD_IDS.has(field.id);
+}
+
+/** True if field has requiredIf (our current default, including recommended conditions). */
 export function isFieldConditionallyRequiredByNeris(field: NerisFieldMetadata): boolean {
   return Boolean(field.requiredIf);
+}
+
+/** Our form currently requires this field, but the NERIS API does not. */
+export function isFieldRecommendedByNeris(field: NerisFieldMetadata): boolean {
+  if (isFieldRequiredByNeris(field) || isFieldConditionallyRequiredByNerisApi(field)) return false;
+  return Boolean(field.required || field.requiredIf);
 }
 
 /** Effective required = NERIS required (or requiredIf when condition applies) OR admin-selected required. */
@@ -2617,22 +2637,25 @@ export function isFieldEffectivelyRequired(
   field: NerisFieldMetadata,
   values: NerisFormValues,
   adminRequiredFieldIds: Set<string>,
+  relaxedRequiredFieldIds: Set<string> = new Set(),
 ): boolean {
-  return isNerisFieldRequired(field, values) || adminRequiredFieldIds.has(field.id);
+  return isNerisFieldRequired(field, values, relaxedRequiredFieldIds) || adminRequiredFieldIds.has(field.id);
 }
 
 export function validateNerisSection(
   sectionId: NerisSectionId,
   values: NerisFormValues,
   adminRequiredFieldIds?: Set<string>,
+  relaxedRequiredFieldIds?: Set<string>,
 ): NerisValidationResult {
   const sectionFields = getNerisFieldsForSection(sectionId);
   const errors: Record<string, string> = {};
   const adminSet = adminRequiredFieldIds ?? new Set<string>();
+  const relaxedSet = relaxedRequiredFieldIds ?? new Set<string>();
 
   for (const field of sectionFields) {
     const value = (values[field.id] ?? "").trim();
-    const isRequired = isFieldEffectivelyRequired(field, values, adminSet);
+    const isRequired = isFieldEffectivelyRequired(field, values, adminSet, relaxedSet);
     if (isRequired && !value) {
       errors[field.id] = `${field.label} is required.`;
       continue;
