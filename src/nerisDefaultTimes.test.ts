@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nerisRequiredWhenMet } from "./api/nerisFieldLayout";
+import { nerisRequiredWhenMet, nerisWorkflowRequiredFieldIds } from "./api/nerisFieldLayout";
 import { formatNerisValueForNarrative } from "./narrativeBuilder";
 import {
   createDefaultNerisFormValues,
@@ -73,6 +73,28 @@ test("the old DETATCHED spelling still maps, validates and displays; only DETACH
     assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [saved] }, () => [current]));
     assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [current] }, () => [saved]));
   }
+});
+
+test("a workflow requires every listed field only when its answer matches", () => {
+  const workflows = [
+    {
+      id: "wf-alarm",
+      name: "Automatic alarm",
+      when: { key: "dispatch_automatic_alarm", values: ["YES"] },
+      fields: ["person_owner_person_first_name", "person_owner_person_phone"],
+    },
+  ];
+  const yes = (key: string) => (key === "dispatch_automatic_alarm" ? ["YES"] : []);
+  const no = (key: string) => (key === "dispatch_automatic_alarm" ? ["NO"] : []);
+  assert.deepEqual(nerisWorkflowRequiredFieldIds(workflows, yes), [
+    "person_owner_person_first_name",
+    "person_owner_person_phone",
+  ]);
+  assert.deepEqual(nerisWorkflowRequiredFieldIds(workflows, no), []);
+  assert.deepEqual(
+    nerisWorkflowRequiredFieldIds(workflows, yes, new Set(["person_owner_person_phone"])),
+    ["person_owner_person_first_name"],
+  );
 });
 
 test("a closed dropdown shows the chosen name, and Other shows its group", () => {

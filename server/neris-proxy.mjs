@@ -5828,7 +5828,7 @@ app.patch("/api/neris/settings", async (request, response) => {
 const NERIS_FIELD_ID_PATTERN = /^[a-zA-Z0-9_.-]{1,80}$/;
 
 function getDefaultNerisFieldLayout() {
-  return { hiddenFields: [], requiredFields: [], requiredWhen: {} };
+  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [] };
 }
 
 function normalizeNerisFieldLayout(raw) {
@@ -5860,7 +5860,25 @@ function normalizeNerisFieldLayout(raw) {
       requiredWhen[fieldId] = { key, values };
     }
   }
-  return { hiddenFields, requiredFields, requiredWhen };
+  const workflows = [];
+  if (Array.isArray(raw.workflows)) {
+    for (const entry of raw.workflows.slice(0, 80)) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+      const id = typeof entry.id === "string" ? entry.id.trim().slice(0, 80) : "";
+      const name = typeof entry.name === "string" ? entry.name.trim().slice(0, 120) : "";
+      const when = entry.when && typeof entry.when === "object" && !Array.isArray(entry.when) ? entry.when : {};
+      const key = typeof when.key === "string" ? when.key.trim() : "";
+      const values = Array.isArray(when.values)
+        ? [...new Set(when.values.slice(0, 80).filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))]
+        : [];
+      const fields = Array.isArray(entry.fields)
+        ? [...new Set(entry.fields.slice(0, 200).filter((fieldId) => typeof fieldId === "string" && NERIS_FIELD_ID_PATTERN.test(fieldId)))]
+        : [];
+      if (!id || !name || !key || !NERIS_FIELD_ID_PATTERN.test(key) || values.length === 0 || fields.length === 0) continue;
+      workflows.push({ id, name, when: { key, values }, fields });
+    }
+  }
+  return { hiddenFields, requiredFields, requiredWhen, workflows };
 }
 
 app.get("/api/neris/field-layout", async (request, response) => {

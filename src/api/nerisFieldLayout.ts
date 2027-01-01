@@ -10,10 +10,18 @@ export interface NerisRequiredWhen {
   values: string[];
 }
 
+export interface NerisWorkflow {
+  id: string;
+  name: string;
+  when: NerisRequiredWhen;
+  fields: string[];
+}
+
 export interface NerisFieldLayout {
   hiddenFields: string[];
   requiredFields: string[];
   requiredWhen: Record<string, NerisRequiredWhen>;
+  workflows: NerisWorkflow[];
 }
 
 const fetchOptions: RequestInit = { credentials: "include" };
@@ -32,7 +40,7 @@ async function apiJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export function emptyNerisFieldLayout(): NerisFieldLayout {
-  return { hiddenFields: [], requiredFields: [], requiredWhen: {} };
+  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [] };
 }
 
 export async function getNerisFieldLayout(): Promise<NerisFieldLayout> {
@@ -56,4 +64,20 @@ export function nerisRequiredWhenMet(
   if (current.length === 0) return false;
   const wanted = new Set(rule.values.map((entry) => currentNerisValue(entry.trim())).filter(Boolean));
   return current.some((entry) => wanted.has(entry));
+}
+
+/** Field ids made required by workflows whose condition matches this report. */
+export function nerisWorkflowRequiredFieldIds(
+  workflows: NerisWorkflow[] | undefined,
+  valueOf: (fieldId: string) => string[],
+  hiddenFieldIds: Set<string> = new Set(),
+): string[] {
+  const ids: string[] = [];
+  for (const workflow of workflows ?? []) {
+    if (!nerisRequiredWhenMet(workflow.when, valueOf)) continue;
+    for (const fieldId of workflow.fields) {
+      if (!hiddenFieldIds.has(fieldId)) ids.push(fieldId);
+    }
+  }
+  return ids;
 }
