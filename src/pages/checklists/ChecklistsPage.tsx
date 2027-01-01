@@ -36,6 +36,7 @@ import { frequencyLabel, isOpen, newId, statusTone, targetText } from "./checkli
 import { AccessGate } from "../../access/AccessGate";
 import { KitExpirationsTab, KitSealsTab } from "../kits/KitSealTabs";
 import { APPARATUS_LINK_HINT, linkedApparatusId, locationOptions as buildLocationOptions } from "../assets/assetLinks";
+import "./checklists.css";
 
 type Tab = "checklists" | "templates" | "assignments" | "kits" | "seals" | "expirations";
 type View =
@@ -80,12 +81,13 @@ const EMPTY_KIT: Omit<Kit, "id"> & { id: string | null } = {
 /**
  * What a kit should hold. A daily rig check or inspection whose template adds kit contents asks for the count
  * of each item (short of this number files a work order) and, when ticked, the earliest expiration.
+ * The editor spans both dialog columns so the item rows stay full width.
  */
 function KitContentsEditor({ contents, onChange }: { contents: KitContent[]; onChange: (contents: KitContent[]) => void }) {
   const update = (index: number, change: Partial<KitContent>) =>
     onChange(contents.map((entry, at) => (at === index ? { ...entry, ...change } : entry)));
   return (
-    <div className="kit-contents-editor">
+    <div className="kit-contents-editor kit-dialog-contents">
       <span>Contents</span>
       <small className="field-hint">Checked on rig checks and inspections whose template adds kit contents.</small>
       {contents.map((entry, index) => (
@@ -770,53 +772,55 @@ export function ChecklistsPage({ username, kitsOnly = false }: { username: strin
             Notes
             <textarea rows={3} value={kitDraft.notes} onChange={(event) => setKitDraft({ ...kitDraft, notes: event.target.value })} />
           </label>
-          {canManageControlled ? (
-            <label className="checklist-builder-check">
+          <div className="kit-dialog-options">
+            {canManageControlled ? (
+              <label className="kit-option-check">
+                <input
+                  type="checkbox"
+                  checked={kitDraft.drugBox}
+                  onChange={(event) =>
+                    setKitDraft(
+                      event.target.checked
+                        ? { ...kitDraft, drugBox: true, signers: 2, seal: "tag" }
+                        : { ...kitDraft, drugBox: false },
+                    )
+                  }
+                />
+                <span>Drug box (holds controlled substances; counted and signed in Controlled Substances)</span>
+              </label>
+            ) : kitDraft.drugBox ? (
+              <p className="field-hint">Drug box: holds controlled substances.</p>
+            ) : null}
+            <label className="kit-option-check">
               <input
                 type="checkbox"
-                checked={kitDraft.drugBox}
-                onChange={(event) =>
-                  setKitDraft(
-                    event.target.checked
-                      ? { ...kitDraft, drugBox: true, signers: 2, seal: "tag" }
-                      : { ...kitDraft, drugBox: false },
-                  )
-                }
+                checked={kitDraft.seal === "tag"}
+                onChange={(event) => setKitDraft({ ...kitDraft, seal: event.target.checked ? "tag" : "none" })}
               />
-              Drug box (holds controlled substances; counted and signed in Controlled Substances)
+              <span>Sealed kit (Tag seal: rig checks confirm only the seal)</span>
             </label>
-          ) : kitDraft.drugBox ? (
-            <p className="field-hint">Drug box: holds controlled substances.</p>
-          ) : null}
-          <label className="checklist-builder-check">
-            <input
-              type="checkbox"
-              checked={kitDraft.seal === "tag"}
-              onChange={(event) => setKitDraft({ ...kitDraft, seal: event.target.checked ? "tag" : "none" })}
-            />
-            Sealed kit (Tag seal: rig checks confirm only the seal)
-          </label>
-          <div className="department-edit-grid">
-            <label>
-              Signers When Opened
-              <select
-                value={kitDraft.drugBox ? 2 : kitDraft.signers}
-                disabled={kitDraft.drugBox}
-                onChange={(event) => setKitDraft({ ...kitDraft, signers: event.target.value === "2" ? 2 : 1 })}
-              >
-                <option value={1}>1 person</option>
-                <option value={2}>2 people</option>
-              </select>
-              {kitDraft.drugBox ? <small className="field-hint">A drug box always needs two signers.</small> : null}
-            </label>
+            <div className="department-edit-grid">
+              <label>
+                Signers When Opened
+                <select
+                  value={kitDraft.drugBox ? 2 : kitDraft.signers}
+                  disabled={kitDraft.drugBox}
+                  onChange={(event) => setKitDraft({ ...kitDraft, signers: event.target.value === "2" ? 2 : 1 })}
+                >
+                  <option value={1}>1 person</option>
+                  <option value={2}>2 people</option>
+                </select>
+                {kitDraft.drugBox ? <small className="field-hint">A drug box always needs two signers.</small> : null}
+              </label>
+            </div>
+            {kitDraft.seal === "tag" ? (
+              <p className="field-hint">
+                The daily rig check shows one Seal row for this kit instead of its contents. Opening it means an Open and Reseal on the Seals tab.
+              </p>
+            ) : (
+              <p className="field-hint">Not sealed: rig checks open this kit and count its contents.</p>
+            )}
           </div>
-          {kitDraft.seal === "tag" ? (
-            <p className="field-hint">
-              The daily rig check shows one Seal row for this kit instead of its contents. Opening it means an Open and Reseal on the Seals tab.
-            </p>
-          ) : (
-            <p className="field-hint">Not sealed: rig checks open this kit and count its contents.</p>
-          )}
           <KitContentsEditor contents={kitDraft.contents} onChange={(contents) => setKitDraft({ ...kitDraft, contents })} />
         </EditDialog>
       ) : null}

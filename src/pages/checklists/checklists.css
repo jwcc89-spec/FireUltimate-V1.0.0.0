@@ -1,0 +1,37 @@
+/* Kit dialog (Assets > Kits). The dialog body is a two-column grid, so these rows span both columns. */
+.kit-dialog-options {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.kit-dialog-options .department-edit-grid {
+  grid-template-columns: minmax(12rem, 20rem);
+}
+
+/* The grid stacks a label above its field. Keep each kit checkbox beside its wording, on the first line. */
+.department-edit-grid label.kit-option-check {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.department-edit-grid label.kit-option-check input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  min-width: 1rem;
+  flex: 0 0 auto;
+  margin: 0.15rem 0 0;
+  padding: 0;
+}
+
+.kit-dialog-options > .field-hint {
+  margin: 0;
+}
+
+.kit-dialog-contents {
+  grid-column: 1 / -1;
+}
