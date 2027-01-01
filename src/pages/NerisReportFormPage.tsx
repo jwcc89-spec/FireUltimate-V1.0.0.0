@@ -118,6 +118,7 @@ import {
   emptyNerisFieldLayout,
   getNerisFieldLayout,
   nerisRequiredWhenMet,
+  nerisWorkflowRequiredFieldIds,
   saveNerisFieldLayout,
   type NerisFieldLayout,
 } from "../api/nerisFieldLayout";
@@ -127,6 +128,8 @@ import {
   NerisEditFieldsList,
   NerisFieldSettingsDialog,
 } from "./neris/NerisEditFields";
+import { NerisWorkflowSettings } from "./neris/NerisWorkflowSettings";
+import "./neris/nerisWorkflows.css";
 import {
   placementsForNerisGroup,
   type NerisCustomPlacement,
@@ -410,6 +413,8 @@ interface NonFdAidEntry {
 interface ValidationModalState {
   mode: "issues" | "checkSuccess" | "adminConfirm" | "adminSuccess";
   issues: string[];
+  /** Each missing item, so a click can open that field. */
+  issueItems?: Array<{ fieldId: string; label: string }>;
   /** First missing field/error key so Fix issues can open that section/group. */
   firstIssueFieldId?: string;
 }
@@ -593,6 +598,7 @@ function NerisReportFormPage({
   const canEditIncidentRecord = permissionGrants?.["incidents.create"] === true;
   const canManageFields = permissionGrants?.["neris.settings"] === true;
   const [editFieldsMode, setEditFieldsMode] = useState(false);
+  const [workflowsOpen, setWorkflowsOpen] = useState(false);
   const [fieldLayout, setFieldLayout] = useState<NerisFieldLayout | null>(null);
   const [customFieldDefinitions, setCustomFieldDefinitions] = useState<CustomFieldDefinition[]>([]);
   const [editingBuiltInField, setEditingBuiltInField] = useState<NerisFieldMetadata | null>(null);
@@ -621,7 +627,7 @@ function NerisReportFormPage({
     let cancelled = false;
     void getNerisFieldLayout()
       .then((layout) => {
-        if (!cancelled) setFieldLayout(layout);
+        if (!cancelled) setFieldLayout({ ...emptyNerisFieldLayout(), ...layout, workflows: layout.workflows ?? [] });
       })
       .catch(() => {
         if (!cancelled) setFieldLayout(emptyNerisFieldLayout());
@@ -777,6 +783,7 @@ function NerisReportFormPage({
     groupId?: string;
     fieldId?: string;
   } | null>(null);
+  const [fixJumpSeq, setFixJumpSeq] = useState(0);
   const ehrHeaderRef = useRef<HTMLElement | null>(null);
   const [ehrHeaderHeight, setEhrHeaderHeight] = useState(124);
   const [reportStatus, setReportStatus] = useState<string>(() =>
@@ -811,6 +818,13 @@ function NerisReportFormPage({
     };
     for (const [fieldId, rule] of Object.entries(fieldLayout?.requiredWhen ?? {})) {
       if (nerisRequiredWhenMet(rule, valueOf)) set.add(fieldId);
+    }
+    for (const fieldId of nerisWorkflowRequiredFieldIds(
+      fieldLayout?.workflows,
+      valueOf,
+      new Set(fieldLayout?.hiddenFields ?? []),
+    )) {
+      set.add(fieldId);
     }
     return set;
   }, [setupRequiredFieldIds, fieldLayout, formValues]);
@@ -1687,6 +1701,7 @@ function NerisReportFormPage({
   const validationValues = useMemo(
     () => ({
       ...formValues,
+      ...buildPersonOwnerFormOverrides(personOwnerPersons, personOwnerOwners),
       incident_aid_extra_json: JSON.stringify(
         additionalAidEntries.map((entry) => ({
           aidType: entry.aidType,
@@ -1694,7 +1709,7 @@ function NerisReportFormPage({
         })),
       ),
     }),
-    [formValues, additionalAidEntries],
+    [formValues, additionalAidEntries, personOwnerPersons, personOwnerOwners, buildPersonOwnerFormOverrides],
   );
   const protectionFieldRequired = (fieldId: string) => {
     const field = getNerisFieldsForSection("riskReduction").find((entry) => entry.id === fieldId);
@@ -3582,6 +3597,7 @@ function NerisReportFormPage({
     const syncedValues = ensureStructuredLocations(formValues);
     const requiredCheckValues = {
       ...syncedValues,
+      ...buildPersonOwnerFormOverrides(personOwnerPersons, personOwnerOwners),
       incident_aid_extra_json: JSON.stringify(
         additionalAidEntries.map((entry) => ({
           aidType: entry.aidType,
@@ -3614,16 +3630,15 @@ function NerisReportFormPage({
     });
 
     setSectionErrors(mergedErrors);
-    const issueLabels = Array.from(
-      new Set(
-        Object.keys(mergedErrors).map((fieldId) =>
-          toValidationIssueLabel(fieldId, customIssueLabelsByFieldId),
-        ),
-      ),
-    );
+    const issueItems = Object.keys(mergedErrors).map((fieldId) => ({
+      fieldId,
+      label: toValidationIssueLabel(fieldId, customIssueLabelsByFieldId),
+    }));
+    const issueLabels = Array.from(new Set(issueItems.map((item) => item.label)));
     return {
       mergedErrors,
       issueLabels,
+      issueItems,
       syncedValues,
     };
   };
@@ -3677,6 +3692,7 @@ function NerisReportFormPage({
     issueLabels: string[],
     valuesToSave: NerisFormValues = formValues,
     firstIssueFieldId?: string,
+    issueItems?: Array<{ fieldId: string; label: string }>,
   ) => {
     if (issueLabels.length === 0) {
       return;
@@ -3696,17 +3712,18 @@ function NerisReportFormPage({
     setValidationModal({
       mode: "issues",
       issues: issueLabels,
+      issueItems,
       firstIssueFieldId,
     });
   };
 
   const handleCheckForErrors = () => {
-    const { mergedErrors, issueLabels, syncedValues } = buildValidationSnapshot();
+    const { mergedErrors, issueLabels, issueItems, syncedValues } = buildValidationSnapshot();
     setFormValues(syncedValues);
     setSectionErrors(mergedErrors);
 
     if (issueLabels.length > 0) {
-      applyValidationFailure(issueLabels, syncedValues, Object.keys(mergedErrors)[0]);
+      applyValidationFailure(issueLabels, syncedValues, Object.keys(mergedErrors)[0], issueItems);
       return;
     }
 
@@ -4898,12 +4915,12 @@ function NerisReportFormPage({
   };
 
   const handleValidateAndExport = async () => {
-    const { mergedErrors, issueLabels, syncedValues } = buildValidationSnapshot();
+    const { mergedErrors, issueLabels, issueItems, syncedValues } = buildValidationSnapshot();
     setFormValues(syncedValues);
     setSectionErrors(mergedErrors);
 
     if (issueLabels.length > 0) {
-      applyValidationFailure(issueLabels, syncedValues, Object.keys(mergedErrors)[0]);
+      applyValidationFailure(issueLabels, syncedValues, Object.keys(mergedErrors)[0], issueItems);
       return;
     }
 
@@ -5000,6 +5017,7 @@ function NerisReportFormPage({
           : "admin-get-incident-test",
       };
       setActiveSectionId("admin");
+      setFixJumpSeq((seq) => seq + 1);
       window.scrollTo({ top: 0 });
     } catch (error) {
       setSaveMessage("");
@@ -5280,7 +5298,19 @@ function NerisReportFormPage({
       /^resource_unit_validation_(.+)_(personnel|dispatchTime|enrouteTime|stagedTime|onSceneTime|returningTime|canceledTime|clearTime)$/,
     );
     if (resourceMatch) {
-      return { sectionId: "resources", groupId: `unit-${resourceMatch[1]}` };
+      return {
+        sectionId: "resources",
+        groupId: `unit-${resourceMatch[1]}`,
+        fieldId: resourceUnitValidationErrorKey(resourceMatch[1], resourceMatch[2] as
+          | "personnel"
+          | "dispatchTime"
+          | "enrouteTime"
+          | "stagedTime"
+          | "onSceneTime"
+          | "returningTime"
+          | "canceledTime"
+          | "clearTime"),
+      };
     }
     if (fieldId.startsWith("fire_recovery_billing_gap_")) {
       // Call details are not shown on the billing tab, so open the tab where the missing one is typed.
@@ -5291,7 +5321,28 @@ function NerisReportFormPage({
         "",
         { omitFiledBy: true },
       ).required[Number(fieldId.slice("fire_recovery_billing_gap_".length))];
+      const billingFieldByGap: Record<string, string> = {
+        "fr.runDate": "incident_onset_date",
+        "fr.alarm": "incident_time_call_arrival",
+        "fr.runNumber": "incident_internal_id",
+        "fr.street": "incident_location_address",
+        "fr.city": "incident_location_city",
+        "fr.state": "incident_location_state",
+        "fr.zip": "incident_location_zip",
+      };
+      const billingFieldId = missing ? billingFieldByGap[missing.key] : undefined;
+      if (billingFieldId) return resolveFixJumpTarget(billingFieldId);
+      if (missing?.key === "fr.lawEnforcementNumber") {
+        return { sectionId: "fireRecoveryBilling", fieldId: "fr-law-number" };
+      }
       return { sectionId: missing?.fixSection || "fireRecoveryBilling" };
+    }
+    if (fieldId.startsWith("person_owner_")) {
+      return {
+        sectionId: "personOwner",
+        groupId: "personOwner-person",
+        fieldId: "neris-person-add",
+      };
     }
     const sectionId = nerisFieldSectionById[fieldId] ?? "core";
     const groups = nerisSectionGroups(sectionId, nerisSectionLabelById[sectionId] ?? sectionId);
@@ -5306,12 +5357,44 @@ function NerisReportFormPage({
     return { sectionId, groupId, fieldId };
   };
 
-  const handleValidationModalFixIssues = () => {
-    const target = resolveFixJumpTarget(validationModal?.firstIssueFieldId);
+  const jumpToValidationIssue = (fieldId: string | undefined) => {
+    const target = resolveFixJumpTarget(fieldId);
+    const resourceMatch = fieldId?.match(
+      /^resource_unit_validation_(.+)_(personnel|dispatchTime|enrouteTime|stagedTime|onSceneTime|returningTime|canceledTime|clearTime)$/,
+    );
+    if (resourceMatch) {
+      const unitId = resourceMatch[1];
+      const unitField = resourceMatch[2];
+      setResourceUnits((previous) =>
+        previous.map((entry) =>
+          entry.id === unitId
+            ? {
+                ...entry,
+                isExpanded: true,
+                showTimesEditor: unitField === "personnel" ? entry.showTimesEditor : true,
+              }
+            : entry,
+        ),
+      );
+    }
+    if (
+      target.fieldId === "incident_location_address" ||
+      target.fieldId?.startsWith("incident_location_") ||
+      target.fieldId?.startsWith("dispatch_location_")
+    ) {
+      setIncidentLocationOpen(true);
+    }
     setValidationModal(null);
+    setEditFieldsMode(false);
+    setShowRequiredOnly(false);
     pendingFixJumpRef.current = target;
     setActiveSectionId(target.sectionId);
+    setFixJumpSeq((seq) => seq + 1);
     window.scrollTo({ top: 0 });
+  };
+
+  const handleValidationModalFixIssues = () => {
+    jumpToValidationIssue(validationModal?.firstIssueFieldId);
   };
 
   const handleUnlock = () => {
@@ -5638,22 +5721,30 @@ function NerisReportFormPage({
     }
     pendingFixJumpRef.current = null;
     const runJump = () => {
+      if (pending.fieldId) {
+        const field =
+          document.getElementById(`neris-field-${pending.fieldId}`) ??
+          document.getElementById(pending.fieldId);
+        if (field) {
+          field.scrollIntoView({ behavior: "smooth", block: "center" });
+          const focusable =
+            field instanceof HTMLElement && field.matches("input, select, textarea, button")
+              ? field
+              : field.querySelector("input, select, textarea, button");
+          if (focusable instanceof HTMLElement) focusable.focus({ preventScroll: true });
+          return;
+        }
+      }
       if (pending.groupId) {
         groupSpyPausedUntilRef.current = Date.now() + 900;
         setActiveGroupId(pending.groupId);
         document
           .getElementById(nerisGroupDomId(pending.groupId))
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
-        return;
-      }
-      if (pending.fieldId) {
-        document
-          .getElementById(`neris-field-${pending.fieldId}`)
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     };
     requestAnimationFrame(() => requestAnimationFrame(runJump));
-  }, [currentSection.id, visibleGroupKey]);
+  }, [currentSection.id, visibleGroupKey, fixJumpSeq]);
 
   const hasReportDetail = Boolean(detail);
   useEffect(() => {
@@ -6521,7 +6612,6 @@ function NerisReportFormPage({
               onChange={(nextValue) => updateFieldValue(field.id, nextValue)}
               mode="single"
               variant="incidentType"
-              selectedLeafOnly
               placeholder=""
               searchPlaceholder="Search incident types..."
             />
@@ -6806,6 +6896,16 @@ function NerisReportFormPage({
                 {editFieldsMode ? "Done Editing Fields" : "Edit Fields"}
               </button>
             ) : null}
+            {canManageFields ? (
+              <button
+                type="button"
+                className="secondary-button compact-button"
+                title="Require several fields when one answer matches, such as an automatic alarm."
+                onClick={() => setWorkflowsOpen(true)}
+              >
+                Workflows
+              </button>
+            ) : null}
             <button
               type="button"
               className="primary-button compact-button"
@@ -6921,10 +7021,22 @@ function NerisReportFormPage({
             {validationModal.mode === "issues" ? (
               <>
                 <h2>Validation requires updates</h2>
-                <p>The following required fields still need values:</p>
+                <p>The following required fields still need values. Click one to go to it.</p>
                 <ul>
-                  {validationModal.issues.map((issue: string) => (
-                    <li key={`validation-modal-${issue}`}>{issue}</li>
+                  {(validationModal.issueItems ?? validationModal.issues.map((label) => ({ fieldId: "", label }))).map((issue) => (
+                    <li key={`validation-modal-${issue.fieldId || issue.label}`}>
+                      {issue.fieldId ? (
+                        <button
+                          type="button"
+                          className="neris-issue-jump"
+                          onClick={() => jumpToValidationIssue(issue.fieldId)}
+                        >
+                          {issue.label}
+                        </button>
+                      ) : (
+                        issue.label
+                      )}
+                    </li>
                   ))}
                 </ul>
                 <div className="validation-modal-actions">
@@ -8358,6 +8470,7 @@ function NerisReportFormPage({
                                     </span>
                                     <span className="neris-resource-datetime-inputs">
                                       <input
+                                        id={resourceUnitValidationErrorKey(unitEntry.id, "dispatchTime")}
                                         type="date"
                                         value={formatResourceDatePart(unitEntry.dispatchTime)}
                                         onChange={(e) =>
@@ -8447,6 +8560,7 @@ function NerisReportFormPage({
                                     </span>
                                     <span className="neris-resource-datetime-inputs">
                                       <input
+                                        id={resourceUnitValidationErrorKey(unitEntry.id, "enrouteTime")}
                                         type="date"
                                         value={formatResourceDatePart(unitEntry.enrouteTime)}
                                         onChange={(e) =>
@@ -8536,6 +8650,7 @@ function NerisReportFormPage({
                                     </span>
                                     <span className="neris-resource-datetime-inputs">
                                       <input
+                                        id={resourceUnitValidationErrorKey(unitEntry.id, "stagedTime")}
                                         type="date"
                                         value={formatResourceDatePart(unitEntry.stagedTime)}
                                         onChange={(e) =>
@@ -8625,6 +8740,7 @@ function NerisReportFormPage({
                                     </span>
                                     <span className="neris-resource-datetime-inputs">
                                       <input
+                                        id={resourceUnitValidationErrorKey(unitEntry.id, "onSceneTime")}
                                         type="date"
                                         value={formatResourceDatePart(unitEntry.onSceneTime)}
                                         onChange={(e) =>
@@ -8714,6 +8830,7 @@ function NerisReportFormPage({
                                     </span>
                                     <span className="neris-resource-datetime-inputs">
                                       <input
+                                        id={resourceUnitValidationErrorKey(unitEntry.id, "returningTime")}
                                         type="date"
                                         value={formatResourceDatePart(unitEntry.returningTime)}
                                         onChange={(e) =>
@@ -8803,6 +8920,7 @@ function NerisReportFormPage({
                                     </span>
                                     <span className="neris-resource-datetime-inputs">
                                       <input
+                                        id={resourceUnitValidationErrorKey(unitEntry.id, "canceledTime")}
                                         type="date"
                                         value={formatResourceDatePart(unitEntry.canceledTime)}
                                         onChange={(e) =>
@@ -8892,6 +9010,7 @@ function NerisReportFormPage({
                                     </span>
                                     <span className="neris-resource-datetime-inputs">
                                       <input
+                                        id={resourceUnitValidationErrorKey(unitEntry.id, "clearTime")}
                                         type="date"
                                         value={formatResourceDatePart(unitEntry.clearTime)}
                                         onChange={(e) =>
@@ -8987,6 +9106,7 @@ function NerisReportFormPage({
                                   </button>
                                   <button
                                     type="button"
+                                    id={resourceUnitValidationErrorKey(unitEntry.id, "personnel")}
                                     className="link-button"
                                     onClick={() => openResourcePersonnelModal(unitEntry.id)}
                                   >
@@ -9180,7 +9300,25 @@ function NerisReportFormPage({
                 </section>
               </div>
             ) : null}
-            {currentSection.id === "personOwner" ? (
+            {currentSection.id === "personOwner" && editFieldsMode ? (
+              <section className="ems-ehr-group" id={nerisGroupDomId("personOwner")}>
+                <h3 className="ems-ehr-group-title">
+                  <User size={16} aria-hidden="true" /> Person/Owner
+                </h3>
+                <div className="ems-ehr-group-body">
+                  <NerisEditFieldsList
+                    fields={getNerisFieldsForSection("personOwner")}
+                    layout={fieldLayout}
+                    customPlacements={[]}
+                    onEditBuiltIn={setEditingBuiltInField}
+                    onEditCustom={setEditingCustomField}
+                    onAdd={() => undefined}
+                    canAdd={false}
+                  />
+                </div>
+              </section>
+            ) : null}
+            {currentSection.id === "personOwner" && !editFieldsMode ? (
               <div className="neris-person-owner-module">
                 <div className="neris-ehr-person-owner-grid">
                   <section className="ems-ehr-group" id={nerisGroupDomId("personOwner-person")}>
@@ -9191,6 +9329,7 @@ function NerisReportFormPage({
                     <div className="neris-person-add-row">
                       <button
                         type="button"
+                        id="neris-person-add"
                         className="primary-button compact-button"
                         onClick={openAddPersonModal}
                       >
@@ -9894,6 +10033,14 @@ function NerisReportFormPage({
             })()}
           </div>
         </div>
+      ) : null}
+
+      {workflowsOpen && fieldLayout ? (
+        <NerisWorkflowSettings
+          layout={{ ...emptyNerisFieldLayout(), ...fieldLayout, workflows: fieldLayout.workflows ?? [] }}
+          onSaveLayout={saveFieldLayout}
+          onClose={() => setWorkflowsOpen(false)}
+        />
       ) : null}
 
       {editingBuiltInField && fieldLayout ? (

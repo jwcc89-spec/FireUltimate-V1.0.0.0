@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search } from "lucide-react";
 import { type NerisValueOption } from "./nerisMetadata";
+import { nerisDropdownDisplayLabel } from "./nerisGroupedOptionUtils";
 import { usePortalPanelStyle } from "./nerisPanelPosition";
 
 function normalizeNerisEnumValue(raw: string): string {
@@ -126,8 +127,8 @@ export function NerisFlatMultiOptionSelect({
         <div className="neris-selected-pill-row">
           {selectedOptions.length ? (
             selectedOptions.map((selected) => (
-              <span key={`${inputId}-${selected.value}`} className="neris-selected-pill">
-                {selected.label}
+              <span key={`${inputId}-${selected.value}`} className="neris-selected-pill" title={selected.label}>
+                {nerisDropdownDisplayLabel(selected.value, selected.label)}
               </span>
             ))
           ) : (
@@ -452,7 +453,9 @@ export function NerisFlatSingleOptionSelect({
       >
         <div className="neris-selected-pill-row">
           {selectedOption ? (
-            <span className="neris-selected-pill">{selectedOption.label}</span>
+            <span className="neris-selected-pill" title={selectedOption.label}>
+              {nerisDropdownDisplayLabel(selectedOption.value, selectedOption.label)}
+            </span>
           ) : (
             <span
               className={

@@ -122,7 +122,7 @@ We do not currently build a separate Incident Analysis export UI for these.
 
 ## NERIS 1.5 must-fix list (2026-12-29, batch B0)
 
-**Status:** waiting for operator approval. Approved items are built in batch B3. No pick list was changed in B0 except the DETACHED spelling.
+**Status:** operator approved every item on 2027-01-01, including the held items and all optional fields, to match NERIS 1.6.0. None of that is built yet. A dedicated plan update comes first. Sending Fire, Exposures and Rescues/Casualties stays a separate later batch. No pick list was changed in B0 except the DETACHED spelling.
 
 **How it was checked:** the live OpenAPI files for production and test (both now report **1.6.0**, with identical schemas) were compared with `src/nerisMetadata.ts` and with what `buildIncidentPayload` in `server/neris-proxy.mjs` sends. The release-notes page still lists 1.5.3 (2026-11-16) as the newest, so 1.6 has no public article yet.
 

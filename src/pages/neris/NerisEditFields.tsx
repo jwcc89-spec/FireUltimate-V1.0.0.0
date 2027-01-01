@@ -23,7 +23,7 @@ import type { NerisCustomPlacement } from "./nerisCustomPlacements";
 
 type Option = { value: string; label: string };
 
-function OptionPicker({
+export function OptionPicker({
   options,
   chosen,
   onChange,
@@ -82,19 +82,21 @@ function optionsForFieldId(fieldId: string): Option[] {
   return getNerisValueOptions(field.optionsKey);
 }
 
-function RequiredWhenEditor({
+export function RequiredWhenEditor({
   self,
   value,
   onChange,
+  label = "Required only when",
 }: {
   self: string;
   value: NerisRequiredWhen;
   onChange: (next: NerisRequiredWhen) => void;
+  label?: string;
 }) {
   const triggers = useMemo(() => triggerFieldOptions(self), [self]);
   return (
     <div className="property-form-wide">
-      <span className="ems-edit-label">Required only when</span>
+      <span className="ems-edit-label">{label}</span>
       <NerisFlatSingleOptionSelect
         inputId={`neris-required-when-${self}`}
         value={value.key}

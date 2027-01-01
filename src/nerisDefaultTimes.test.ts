@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nerisRequiredWhenMet } from "./api/nerisFieldLayout";
+import { nerisRequiredWhenMet, nerisWorkflowRequiredFieldIds } from "./api/nerisFieldLayout";
 import { formatNerisValueForNarrative } from "./narrativeBuilder";
 import {
   createDefaultNerisFormValues,
@@ -9,6 +9,7 @@ import {
   repairFallbackCallTimes,
   validateNerisSection,
 } from "./nerisMetadata";
+import { nerisDropdownDisplayLabel } from "./nerisGroupedOptionUtils";
 import { portalPanelStyle } from "./nerisPanelPosition";
 
 test("CAD 'YYYY-MM-DD HH:MM:SS' received time seeds onset and call times", () => {
@@ -72,6 +73,50 @@ test("the old DETATCHED spelling still maps, validates and displays; only DETACH
     assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [saved] }, () => [current]));
     assert.ok(nerisRequiredWhenMet({ key: "location_use_primary", values: [current] }, () => [saved]));
   }
+});
+
+test("a workflow requires every listed field only when its answer matches", () => {
+  const workflows = [
+    {
+      id: "wf-alarm",
+      name: "Automatic alarm",
+      when: { key: "dispatch_automatic_alarm", values: ["YES"] },
+      fields: ["person_owner_person_first_name", "person_owner_person_phone"],
+    },
+  ];
+  const yes = (key: string) => (key === "dispatch_automatic_alarm" ? ["YES"] : []);
+  const no = (key: string) => (key === "dispatch_automatic_alarm" ? ["NO"] : []);
+  assert.deepEqual(nerisWorkflowRequiredFieldIds(workflows, yes), [
+    "person_owner_person_first_name",
+    "person_owner_person_phone",
+  ]);
+  assert.deepEqual(nerisWorkflowRequiredFieldIds(workflows, no), []);
+  assert.deepEqual(
+    nerisWorkflowRequiredFieldIds(workflows, yes, new Set(["person_owner_person_phone"])),
+    ["person_owner_person_first_name"],
+  );
+});
+
+test("a closed dropdown shows the chosen name, and Other shows its group", () => {
+  assert.equal(nerisDropdownDisplayLabel("ROADWAY_ACCESS||STREET", "Roadway Access / Street"), "Street");
+  assert.equal(
+    nerisDropdownDisplayLabel(
+      "COMMAND_AND_CONTROL||ESTABLISH_INCIDENT_COMMAND",
+      "Command And Control / Establish Incident Command",
+    ),
+    "Establish Incident Command",
+  );
+  assert.equal(
+    nerisDropdownDisplayLabel("FIRE||STRUCTURE_FIRE||ROOM_AND_CONTENTS_FIRE", "Fire / Structure Fire / Room And Contents Fire"),
+    "Room And Contents Fire",
+  );
+  assert.equal(nerisDropdownDisplayLabel("INVESTIGATION||OTHER", "Investigation / Other"), "Investigation");
+  assert.equal(nerisDropdownDisplayLabel("CONSUMER_PRODUCTS||OTHER", "Consumer Products / Other"), "Consumer Products");
+  assert.equal(nerisDropdownDisplayLabel("IL", "Illinois"), "Illinois");
+  assert.equal(
+    getNerisValueOptions("location_use").find((option) => option.value === "ROADWAY_ACCESS||STREET")?.value,
+    "ROADWAY_ACCESS||STREET",
+  );
 });
 
 test("a dropdown panel always fits inside the window", () => {
