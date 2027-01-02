@@ -514,7 +514,7 @@ export const MAIN_MENUS: MainMenu[] = [
         accessKey: "page.medicalSupplies.view",
         editKey: "supplies.manage",
         summary: "Station, cleaning, and supply checks.",
-        isBuilt: false,
+        isBuilt: true,
       },
       {
         label: "Journal",
