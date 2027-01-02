@@ -471,7 +471,7 @@ const laneB: Batch[] = [
 // ---------------------------------------------------------------------------
 const laneC: Batch[] = [
   {
-    id: "C1", title: "Supplies: items, lots, ledger, counts, reorder and expiration alerts (Logistics 4.1)", status: "Next",
+    id: "C1", title: "Supplies: items, lots, ledger, counts, reorder and expiration alerts (Logistics 4.1)", status: "Done",
     when: "Dec 30", agentTime: "60 min", model: NORMAL,
     refs: "Logistics 4.1; Parts ledger pattern in server/modules/parts.mjs",
     problem: "E-Checks > Supplies is a placeholder.",
@@ -490,7 +490,7 @@ const laneC: Batch[] = [
     click: "Click session C-1.",
   },
   {
-    id: "C2", title: "PPE (Logistics 5.1) and the Assets vs E-Checks split", status: "New",
+    id: "C2", title: "PPE (Logistics 5.1) and the Assets vs E-Checks split", status: "Done",
     when: "Dec 30 (same run as C1)", agentTime: "60 min", model: NORMAL,
     refs: "Logistics 5.1; operator rule December 29: Assets lists, E-Checks checks, Maintenance fixes",
     problem: "There is no gear record. Some check actions (kit reseal, the seal row) sit under Assets or Maintenance instead of E-Checks.",
@@ -511,7 +511,7 @@ const laneC: Batch[] = [
     click: "Click session C-1.",
   },
   {
-    id: "C3", title: "Journal and the per-station due list (Logistics 6.1, 6.2)", status: "New",
+    id: "C3", title: "Journal and the per-station due list (Logistics 6.1, 6.2)", status: "Next",
     when: "Dec 31", agentTime: "45-60 min", model: NORMAL,
     refs: "Logistics 6.1, 6.2",
     problem: "E-Checks > Journal is a placeholder and nothing shows what is due at a station.",

@@ -2,7 +2,7 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2027-01-01 evening (Chicago). C0 and the kit dialog layout recheck passed. A1 tables and approval 26 SQL are on staging. Tip: see `git log -1 --oneline`.
+Updated: 2027-01-01 evening (Chicago). C1 and C2 are built and on staging. Click session C-1 is waiting. Tip: see `git log -1 --oneline`.
 
 ## Branch / tip
 - `features/worktree-3` = sprint **Lane C**. Session start: `git fetch origin`, `git pull --ff-only`, merge `origin/staging/staging-checks`. On conflict, stop and name the files. Never force-push.
@@ -10,8 +10,8 @@ Updated: 2027-01-01 evening (Chicago). C0 and the kit dialog layout recheck pass
 
 ## Active plan / Next
 - Sprint canvas: `docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx`. Weblink in the README. Do not republish unless asked.
-- C0 Done and click-checked January 1.
-- **Next: C1 and C2.** Gates are met: A1 tables applied, approval 26 SQL applied. Click session C-1.
+- C0, C1 and C2 Done. C-1 click-check waiting.
+- **Next: C3 and C4** after C-1 passes.
 - Edit only Lane C batch statuses on the sprint canvas.
 
 ## Hard rules
@@ -24,6 +24,7 @@ Updated: 2027-01-01 evening (Chicago). C0 and the kit dialog layout recheck pass
 
 ## Do not re-do
 - 2.5 sealed kits accepted January 1. Change the existing kit code; do not rebuild it.
+- C1 supplies ledger and C2 PPE / kit-seal split. Do not rebuild them.
 
 ## Open decisions (operator)
 - Kankakee staging has no NERIS entity ID.

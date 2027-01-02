@@ -22,3 +22,7 @@ Finished history moved out of `ACTIVE_CONTEXT.md`. Do not read at session start;
 - NERIS Non FD direction and named private EMS agencies stay local (department fields / draft); not exported yet.
 - Property/content loss stays a department field until Incident Analysis UI exists.
 - Logistics canvas weblink: https://cursor.com/canvas/store-145781ad-9ad5-4dec-b4ef-ebe57ce55ee4/cfae4239-7169-4719-999c-6851c6faab5c (README has it too).
+
+## Moved from ACTIVE_CONTEXT on 2027-01-01 (C0–C2)
+- C0 click-checks passed January 1, including the kit dialog layout recheck. 2.5 accepted.
+- C1 supplies and C2 PPE / kit-seal split built January 1; C-1 click-check waiting.
