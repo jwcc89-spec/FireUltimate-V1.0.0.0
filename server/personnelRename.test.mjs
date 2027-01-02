@@ -35,12 +35,28 @@ test("rename replaces the name in saved schedule slots and segments", () => {
   assert.equal(renameInScheduleDay(day, "Nobody", "Someone"), null);
 });
 
+test("rename reaches split-shift pieces and both halves of an overtime pair", () => {
+  const day = {
+    assignments: { "Engine 1": ["Other Person||OT||Kenny Baier", "Kenny Baier Jr"] },
+    slotSegments: { "Engine 1": [[{ personnelName: "Kenny Baier" }, { personnelName: "Other Person" }], [], [{ personnelName: "kenny baier" }]] },
+  };
+  const next = renameInScheduleDay(day, "Kenny Baier", "Kenny Ber");
+  assert.deepEqual(next.assignments["Engine 1"], ["Other Person||OT||Kenny Ber", "Kenny Baier Jr"]);
+  assert.deepEqual(
+    next.slotSegments["Engine 1"].map((seat) => seat.map((piece) => piece.personnelName)),
+    [["Kenny Ber", "Other Person"], [], ["Kenny Ber"]],
+  );
+});
+
 test("renamePersonnelEverywhere stays in the tenant and never merges two accounts", async () => {
   const writes = [];
   const prisma = {
     departmentDetails: {
       findUnique: async ({ where }) => ({ tenantId: where.tenantId, payloadJson: { schedulerPersonnelRecords: [{ name: "Kenny Baier" }] } }),
       update: async (args) => writes.push(["details", args]),
+    },
+    qualificationOverrideRequest: {
+      updateMany: async (args) => writes.push(["override", args]),
     },
     scheduleAssignments: {
       findMany: async ({ where }) => {
@@ -54,7 +70,11 @@ test("renamePersonnelEverywhere stays in the tenant and never merges two account
     },
   };
   assert.equal(await renamePersonnelEverywhere(prisma, "t1", "Kenny Baier", "Kenny Ber", ["Other Person"]), 1);
-  assert.deepEqual(writes.map(([kind, args]) => [kind, args.where]), [["details", { tenantId: "t1" }], ["day", { id: "d1" }]]);
+  assert.deepEqual(writes.map(([kind, args]) => [kind, args.where]), [
+    ["details", { tenantId: "t1" }],
+    ["override", { tenantId: "t1", personName: { equals: "Kenny Baier", mode: "insensitive" } }],
+    ["day", { id: "d1" }],
+  ]);
 
   writes.length = 0;
   assert.equal(await renamePersonnelEverywhere(prisma, "t1", "Kenny Baier", "Other Person", ["Other Person"]), 0);

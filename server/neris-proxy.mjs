@@ -111,6 +111,7 @@ import { registerPinRoutes } from "./auth/pin.mjs";
 import { scheduleCrew } from "./modules/emsScheduleCrew.mjs";
 import { renamePersonnelEverywhere } from "./personnelRename.mjs";
 import { payloadForStorage, stampDayUserIds, userIdsByName } from "./qualifications/effective.mjs";
+import { scanQualificationExpiry } from "./qualifications/expiryScan.mjs";
 import { registerQualificationRoutes } from "./qualifications/routes.mjs";
 import { effectiveDepartmentPayload, loadQualificationTables } from "./qualifications/store.mjs";
 import { holdsOn } from "./qualifications/seatRules.mjs";
@@ -10168,7 +10169,12 @@ app.post("/api/neris/export", async (request, response) => {
 
 registerPinRoutes(app, prisma, { verifyPassword });
 registerModuleRoutes(app, prisma);
-registerQualificationRoutes(app, { prisma, publicErrorMessage });
+registerQualificationRoutes(app, {
+  prisma,
+  publicErrorMessage,
+  // Saving a date that is already inside the warning window alerts right away, not at the next daily run.
+  afterPeopleSaved: (tenantId) => void scanQualificationExpiry(prisma, { tenantId }),
+});
 
 const config = getProxyConfig();
 const __filename = fileURLToPath(import.meta.url);

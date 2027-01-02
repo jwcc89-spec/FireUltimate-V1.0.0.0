@@ -32,6 +32,26 @@ export function renameInDepartmentPayload(payload, oldName, newName) {
   return changed ? next : null;
 }
 
+/** One seat value; an overtime pair holds two names joined by ||OT||. */
+function renameInSeat(value, oldName, newName) {
+  if (typeof value !== "string") return value;
+  const parts = value.split("||OT||");
+  if (!parts.some((part) => same(part, oldName))) return value;
+  return parts.map((part) => (same(part, oldName) ? newName : part)).join("||OT||");
+}
+
+/** Timed pieces of a split shift, stored as slotSegments[unit][seat][]. */
+function renameInSegments(value, oldName, newName) {
+  if (Array.isArray(value)) {
+    const next = value.map((entry) => renameInSegments(entry, oldName, newName));
+    return next.some((entry, index) => entry !== value[index]) ? next : value;
+  }
+  if (value && typeof value === "object" && same(value.personnelName, oldName)) {
+    return { ...value, personnelName: newName };
+  }
+  return value;
+}
+
 /** Returns the assignmentsJson with the name replaced, or null when the day did not list the old name. */
 export function renameInScheduleDay(assignmentsJson, oldName, newName) {
   if (!assignmentsJson || typeof assignmentsJson !== "object") return null;
@@ -44,11 +64,9 @@ export function renameInScheduleDay(assignmentsJson, oldName, newName) {
         slot,
         Array.isArray(names)
           ? names.map((name) => {
-              if (same(name, oldName)) {
-                changed = true;
-                return newName;
-              }
-              return name;
+              const renamed = renameInSeat(name, oldName, newName);
+              if (renamed !== name) changed = true;
+              return renamed;
             })
           : names,
       ]),
@@ -57,18 +75,11 @@ export function renameInScheduleDay(assignmentsJson, oldName, newName) {
   const slotSegments = assignmentsJson.slotSegments;
   if (slotSegments && typeof slotSegments === "object") {
     next.slotSegments = Object.fromEntries(
-      Object.entries(slotSegments).map(([slot, segments]) => [
-        slot,
-        Array.isArray(segments)
-          ? segments.map((segment) => {
-              if (segment && typeof segment === "object" && same(segment.personnelName, oldName)) {
-                changed = true;
-                return { ...segment, personnelName: newName };
-              }
-              return segment;
-            })
-          : segments,
-      ]),
+      Object.entries(slotSegments).map(([slot, segments]) => {
+        const renamed = renameInSegments(segments, oldName, newName);
+        if (renamed !== segments) changed = true;
+        return [slot, renamed];
+      }),
     );
   }
   return changed ? next : null;
@@ -89,6 +100,12 @@ export async function renamePersonnelEverywhere(prisma, tenantId, oldName, newNa
   if (details && nextPayload) {
     await prisma.departmentDetails.update({ where: { tenantId }, data: { payloadJson: nextPayload } });
   }
+
+  // Out of Rank approvals are matched to the seat by name.
+  await prisma.qualificationOverrideRequest?.updateMany({
+    where: { tenantId, personName: { equals: from, mode: "insensitive" } },
+    data: { personName: to },
+  });
 
   const days = await prisma.scheduleAssignments.findMany({
     where: { tenantId },

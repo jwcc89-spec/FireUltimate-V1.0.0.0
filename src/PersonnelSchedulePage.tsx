@@ -61,7 +61,7 @@ import {
   withNextAdditionalRow,
   type ScheduleRowIconId,
 } from "./scheduleUtils";
-import { holdsOn, personMeetsSeat, seatAcceptsForRecord, type SeatAccepts } from "./seatRules";
+import { expiredSeatReason, holdsOn, personMeetsSeat, seatAcceptsForRecord, type SeatAccepts } from "./seatRules";
 import { PersonnelScheduleDayBlockModal } from "./PersonnelScheduleDayBlockModal";
 import { KellyYearView, type YearViewEditor } from "./KellyYearView";
 import {
@@ -4026,6 +4026,25 @@ export function PersonnelSchedulePage({
                                 }
                                 return failed;
                               })();
+                            // Expired holders stay red on every seat they are already on, split and overtime pieces included.
+                            const expiredReasons: string[] = [];
+                            for (const entry of slotNames) {
+                              const personName = entry.trim();
+                              const reason = expiredSeatReason(personnelByName.get(personName), requiredAccepts, dateKey);
+                              const approved = pendingOverrides.some(
+                                (item) =>
+                                  item.status === "approved" &&
+                                  isHeldQualification(item.requiredQualification) &&
+                                  item.dateKey === dateKey &&
+                                  item.unitId === row.unitId &&
+                                  item.slotIndex === slotIdx &&
+                                  item.personName.trim() === personName,
+                              );
+                              if (!reason || approved) continue;
+                              unqualifiedNames.add(personName);
+                              expiredReasons.push(`${personName}: ${reason}`);
+                            }
+                            const isExpiredSeat = expiredReasons.length > 0;
                             const isTextRow =
                               row.rowType === "support" &&
                               row.supportValueMode === "text";
@@ -4072,6 +4091,7 @@ export function PersonnelSchedulePage({
                               !isRed &&
                               !isHighlighted &&
                               !isRequiredInvalid &&
+                              !isExpiredSeat &&
                               !slotIsOvertimePerson &&
                               fillPersonName
                                 ? leaveRowOverridesPersonColor
@@ -4108,7 +4128,7 @@ export function PersonnelSchedulePage({
                                     ? " personnel-schedule-slot-highlighted"
                                     : ""
                                 }${
-                                  isRequiredInvalid
+                                  isRequiredInvalid || isExpiredSeat
                                     ? " personnel-schedule-slot-required-invalid"
                                     : ""
                                 }${
@@ -4117,6 +4137,7 @@ export function PersonnelSchedulePage({
                                     : ""
                                 }`}
                                 style={softPillStyle}
+                                title={isExpiredSeat ? [...new Set(expiredReasons)].join("; ") : undefined}
                                 onClick={(event) => {
                                   if (isTextRow) return;
                                   event.stopPropagation();
@@ -4352,6 +4373,7 @@ export function PersonnelSchedulePage({
                                         !isUnqualified &&
                                         !isHighlighted &&
                                         !isRequiredInvalid &&
+                                        !isExpiredSeat &&
                                         !isOvertimePerson
                                           ? leaveRowOverridesPersonColor
                                             ? {

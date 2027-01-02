@@ -101,6 +101,25 @@ const LATER = [
 
 NOTIFICATION_EVENTS.push(...LATER);
 
+// --- Lane A additions ---
+// The person and admins are named by the sender, so these start on; a rule can add more people or turn them off.
+NOTIFICATION_EVENTS.push(
+  ...[
+    ["qualification.expiring", "Qualification expiring", "A qualification expires within 30 days. The person and admins are told."],
+    ["qualification.expired", "Qualification expired", "A qualification has expired. Admins are told."],
+  ].map(([key, label, description]) => ({
+    key,
+    section: "Scheduling",
+    label,
+    description,
+    permission: "page.schedule.view",
+    urgent: false,
+    defaultOn: true,
+    directOnly: false,
+    live: true,
+  })),
+);
+
 export const NOTIFICATION_EVENT_BY_KEY = new Map(NOTIFICATION_EVENTS.map((event) => [event.key, event]));
 
 /** Turning an alert on for someone starts with every channel on; each person can switch channels off. Text is stored now and sent once texting launches (Stage 8). */

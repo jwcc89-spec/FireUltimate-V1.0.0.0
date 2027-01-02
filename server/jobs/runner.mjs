@@ -8,6 +8,7 @@ import { scanKitExpirations } from "../notifications/kitExpirationScan.mjs";
 import { scanPmDue } from "../notifications/pmDueScan.mjs";
 import { scanSupplyAlerts } from "../notifications/supplyAlertScan.mjs";
 import { scanPpeDue } from "../modules/ppe.mjs";
+import { scanQualificationExpiry } from "../qualifications/expiryScan.mjs";
 
 const MINUTE_MS = 60_000;
 const KEEP_DAYS = 90;
@@ -16,6 +17,15 @@ const INACTIVE_TENANT_STATUSES = ["suspended", "archived"];
 
 export const JOBS = [
   // --- Lane A additions ---
+  {
+    key: "qualificationExpiryScan",
+    everyMinutes: 24 * 60,
+    perTenant: true,
+    async run(prisma, { now, tenantId }) {
+      const { sent } = await scanQualificationExpiry(prisma, { tenantId, now });
+      return `alerts sent: ${sent}`;
+    },
+  },
 
   {
     key: "pmDueScan",
