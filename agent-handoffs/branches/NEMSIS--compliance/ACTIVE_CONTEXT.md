@@ -12,10 +12,10 @@ Updated: 2027-01-01 (America/Chicago). Product version **2.1.2**.
 
 ## Tip
 - Recommended-by-NERIS click-checks passed on 2027-01-01. Defaults stay required until an admin unticks Required.
-- Next agent: read `sessions/2027-01-01-neris-edit-fields-followup.md` and do that follow-up first.
+- Edit Fields follow-up is planned, not built. Plan: `docs/plans/canvases/neris-edit-fields-plan.canvas.tsx`.
 
 ## Next
-- Operator asked for the Edit Fields follow-up in that session note: Resources, Risk Reduction, and ePCR-style dropdown/buttons.
+- **Step 1 of the NERIS Edit Fields plan**, then Steps 2 to 5 in order. Copy the tested starter files from `docs/plans/assets/neris-edit-fields/`; do not rewrite them.
 - Earlier parked item: Fire, Exposures, and Rescues/Casualties answers are saved but not sent to NERIS. Do not build that until a dedicated agent updates the sprint plan.
 - NERIS 1.6 list is approved and also waits on that plan update.
 - Sprint B1+B2 after the operator follow-up, unless the operator says otherwise.
@@ -30,4 +30,5 @@ Updated: 2027-01-01 (America/Chicago). Product version **2.1.2**.
 - End with **Agent used for this response:** + model actually used.
 
 ## Open decisions / waiting
+- Per-unit Staged time is not sent to NERIS (form saves `stagedTime`, export reads `stagingTime`). Needs operator OK to fix.
 - Operator wants Fire, Exposures and Rescues/Casualties sent to NERIS. Wait for the dedicated plan update before building it.
