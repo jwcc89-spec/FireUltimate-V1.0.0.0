@@ -471,7 +471,7 @@ const laneB: Batch[] = [
 // ---------------------------------------------------------------------------
 const laneC: Batch[] = [
   {
-    id: "C1", title: "Supplies: items, lots, ledger, counts, reorder and expiration alerts (Logistics 4.1)", status: "New",
+    id: "C1", title: "Supplies: items, lots, ledger, counts, reorder and expiration alerts (Logistics 4.1)", status: "Next",
     when: "Dec 30", agentTime: "60 min", model: NORMAL,
     refs: "Logistics 4.1; Parts ledger pattern in server/modules/parts.mjs",
     problem: "E-Checks > Supplies is a placeholder.",
@@ -927,6 +927,7 @@ const decided = [
   ["2026-12-29", "Vacation bidding", "Per shift by Department Seniority; 72 hours per member; shift commander accepts and sends to the next; limits from the schedule and vacation Kelly layout."],
   ["2026-12-29", "OT hiring", "KFD rules (NQ, IE, E; front then back half; charges once the day is filled) built as a tested engine. Admin picks Contract (sequential, 10 minutes) or Broadcast (all eligible or all members, set window). Shift commander reviews the OT sheet and publishes to the schedule and File Center, unless 'Admin must approve OT' is off. Reply texts are admin-editable."],
   ["2026-12-29", "Logistics 2.5", "Daily rig check only confirms the seal (built Dec 24); C0 fixes the duplicate-kit gap and the Tag seal default; accept after C-1."],
+  ["2027-01-01", "Logistics 2.5", "Operator accepted 2.5 on kankakee staging. C0 click-checks passed, including the kit dialog layout recheck."],
   ["2026-12-29", "OT charging", "Eligible members are charged on accept, decline or no answer, in both Contract and Broadcast modes. Hire date and seniority fields approved (detailsJson)."],
   ["2026-12-29", "NERIS for kankakee", "No entity ID on kankakee staging. Operator contacts the NERIS helpdesk (Software Vendor Request) for an enterprise test setup."],
   ["2026-12-29", "Process", "Shared files and all tables first (A0, A1). Lanes own files (File ownership tab). Two batches per start prompt; one click session per pair."],
@@ -1014,7 +1015,7 @@ export default function Plan() {
             rows={[
               ["A", "Kankakee sprint. Lane: A. Batches: A2 and A3. Last click check: none.", "Kankakee sprint. Lane: A. End of session. Republish weblinks: no."],
               ["B", "Kankakee sprint. Lane: B. Batches: B1 and B2. Last click check: none.", "Kankakee sprint. Lane: B. End of session. Republish weblinks: no."],
-              ["C", "Kankakee sprint. Lane: C. Batches: C1 and C2. Last click check: none.", "Kankakee sprint. Lane: C. End of session. Republish weblinks: no."],
+              ["C", "Kankakee sprint. Lane: C. Batches: C1 and C2. Last click check: passed.", "Kankakee sprint. Lane: C. End of session. Republish weblinks: no."],
             ]}
             striped
           />

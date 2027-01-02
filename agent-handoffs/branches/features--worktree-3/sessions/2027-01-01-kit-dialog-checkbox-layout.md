@@ -13,4 +13,5 @@ The kit dialog body is a two-column grid. Grid labels stack their children, and 
 
 ## Verified
 - Lint and build passed. Tests 497 of 499; the two failures are the known local Postgres ones.
-- A local preview of the dialog markup with the built CSS showed each checkbox beside its wording. Not clicked on staging by the agent.
+- A local preview of the dialog markup with the built CSS showed each checkbox beside its wording.
+- Operator click-checked staging January 1: all checks passed.
