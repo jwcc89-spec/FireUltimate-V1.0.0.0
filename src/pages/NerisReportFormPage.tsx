@@ -117,11 +117,10 @@ import { getCustomFields, type CustomFieldDefinition } from "../api/customFields
 import {
   emptyNerisFieldLayout,
   getNerisFieldLayout,
-  nerisRequiredWhenMet,
-  nerisWorkflowRequiredFieldIds,
   saveNerisFieldLayout,
   type NerisFieldLayout,
 } from "../api/nerisFieldLayout";
+import { nerisAdminRequiredIds, nerisRelaxedIds } from "../nerisEditCatalog";
 import { NerisCustomFieldsCard } from "./NerisCustomFieldsCard";
 import {
   NerisAddDepartmentFieldDialog,
@@ -813,36 +812,15 @@ function NerisReportFormPage({
       ),
     ),
   );
-  const adminRequiredFieldIds = useMemo(() => {
-    const set = new Set(setupRequiredFieldIds);
-    for (const id of fieldLayout?.requiredFields ?? []) set.add(id);
-    const valueOf = (key: string) => {
-      const raw = (formValues[key] ?? "").trim();
-      if (!raw) return [];
-      return raw.includes(",")
-        ? raw.split(",").map((entry) => entry.trim()).filter(Boolean)
-        : [raw];
-    };
-    for (const [fieldId, rule] of Object.entries(fieldLayout?.requiredWhen ?? {})) {
-      if (nerisRequiredWhenMet(rule, valueOf)) set.add(fieldId);
-    }
-    for (const fieldId of nerisWorkflowRequiredFieldIds(
-      fieldLayout?.workflows,
-      valueOf,
-      new Set(fieldLayout?.hiddenFields ?? []),
-    )) {
-      set.add(fieldId);
-    }
-    return set;
-  }, [setupRequiredFieldIds, fieldLayout, formValues]);
+  const adminRequiredFieldIds = useMemo(
+    () => nerisAdminRequiredIds(fieldLayout, formValues, setupRequiredFieldIds),
+    [setupRequiredFieldIds, fieldLayout, formValues],
+  );
   const hiddenFieldIds = useMemo(
     () => new Set(fieldLayout?.hiddenFields ?? []),
     [fieldLayout],
   );
-  const relaxedRequiredFieldIds = useMemo(
-    () => new Set(fieldLayout?.relaxedRequiredFields ?? []),
-    [fieldLayout],
-  );
+  const relaxedRequiredFieldIds = useMemo(() => nerisRelaxedIds(fieldLayout), [fieldLayout]);
   const [incidentLocationOpen, setIncidentLocationOpen] = useState(true);
   const autoFillSeedRef = useRef<NerisFormValues>({ ...defaultFormValues });
   const userEditedReportRef = useRef(false);
