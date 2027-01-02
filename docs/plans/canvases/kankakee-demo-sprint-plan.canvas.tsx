@@ -133,7 +133,7 @@ const phase0: Batch[] = [
 // ---------------------------------------------------------------------------
 const laneA: Batch[] = [
   {
-    id: "A2", title: "Seat qualifications go live (Shared foundations 5.2c)", status: "Next",
+    id: "A2", title: "Seat qualifications go live (Shared foundations 5.2c)", status: "Done",
     when: "Dec 30", agentTime: "60 min", model: STRONG,
     refs: "Shared foundations 5.2 (packet approved Dec 24), Personnel and scheduling 2.1",
     problem: "The Qualification and PersonQualification tables are filled on staging, but the schedule, trades and overrides still use the old name lists and the 'higher rank fits a lower seat' rule.",
@@ -154,7 +154,7 @@ const laneA: Batch[] = [
     click: "Click session A-1.",
   },
   {
-    id: "A3", title: "Qualification expiry, warnings and rename fixes (Shared foundations 5.2d)", status: "New",
+    id: "A3", title: "Qualification expiry, warnings and rename fixes (Shared foundations 5.2d)", status: "Done",
     when: "Dec 30 (same agent run as A2)", agentTime: "45 min", model: NORMAL,
     refs: "Shared foundations 5.2 decisions Dec 24 (expiry) and Dec 23 (rename gaps)",
     problem: "Expiry dates do nothing yet, and renames miss split shifts, ||OT|| pairs and qualification renames.",
@@ -173,7 +173,7 @@ const laneA: Batch[] = [
     click: "Click session A-1.",
   },
   {
-    id: "A4", title: "Personnel Management hub: one page per person", status: "New",
+    id: "A4", title: "Personnel Management hub: one page per person", status: "Next",
     when: "Dec 31", agentTime: "60 min", model: NORMAL,
     refs: "Personnel and scheduling 1.1; operator direction Dec 29, 2026",
     problem: "A person is edited in Users, Scheduler Settings > Personnel, Profile, and EMS Settings crew. The operator wants one Personnel Management page that holds every personnel setting, as a second way in. The old screens stay.",
@@ -999,7 +999,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated January 1, 2027 evening (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Approval 26 SQL applied January 1 · A0 and A1 check passed · Start and end prompt templates at the top of Start here</Text>
+        <Text size="small" tone="tertiary">Updated January 1, 2027 evening (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A2 and A3 done January 1, click session A-1 waiting · Next: A4 (Lane A) · Approval 26 SQL applied January 1 · A0 and A1 check passed · Start and end prompt templates at the top of Start here</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">
