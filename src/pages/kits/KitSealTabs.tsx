@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, History, PackageOpen } from "lucide-react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { ControlledEvent } from "../../api/controlled";
 import { EXPIRATION_TEXT, getKitHistory, getKitSeals, type KitExpiration, type KitSealOverview, type SealedKitSummary } from "../../api/kitSeals";
 import { ModuleTable, type ModuleTableColumn } from "../../components/ModuleTable";
@@ -108,15 +108,15 @@ function KitHistory({ kit, onBack }: { kit: SealedKitSummary; onBack: () => void
   );
 }
 
-/** Kits set to Tag seal: when each was last sealed, what expires next, and Open and Reseal. */
-export function KitSealsTab({ canReseal }: { canReseal: boolean }) {
+/** Kits set to Tag seal: when each was last sealed, what expires next. Reseal runs only on E-Checks > Kit Seals. */
+export function KitSealsTab({ canReseal, resealHere = false }: { canReseal: boolean; resealHere?: boolean }) {
   const [reloadKey, setReloadKey] = useState(0);
   const { data, error } = useKitSeals(reloadKey);
   const [resealKitId, setResealKitId] = useState<string | null>(null);
   const [historyKit, setHistoryKit] = useState<SealedKitSummary | null>(null);
   const [message, setMessage] = useState("");
 
-  if (resealKitId) {
+  if (resealHere && resealKitId) {
     return (
       <KitResealScreen
         kitId={resealKitId}
@@ -171,11 +171,15 @@ export function KitSealsTab({ canReseal }: { canReseal: boolean }) {
       value: () => "",
       render: (row) => (
         <span className="kit-seal-actions">
-          {canReseal ? (
+          {resealHere && canReseal ? (
             <button type="button" className="secondary-button compact-button" onClick={() => setResealKitId(row.id)}>
               <PackageOpen size={14} aria-hidden="true" /> Open and Reseal
             </button>
-          ) : null}
+          ) : (
+            <Link className="secondary-button compact-button" to={`/e-checks/kit-seals?kit=${encodeURIComponent(row.id)}`}>
+              Reseal in E-Checks
+            </Link>
+          )}
           <button type="button" className="secondary-button compact-button" onClick={() => setHistoryKit(row)}>
             <History size={14} aria-hidden="true" /> History
           </button>
@@ -187,7 +191,7 @@ export function KitSealsTab({ canReseal }: { canReseal: boolean }) {
   return (
     <article className="panel">
       <p className="field-hint">
-        Kits set to Tag seal are not opened on the daily rig check; the crew types the seal they see. Any time the seal is broken, do an Open and Reseal. Set a
+        Kits set to Tag seal are not opened on the daily rig check; the crew types the seal they see. Open and Reseal is done in E-Checks &gt; Kit Seals. This list is the seal history. Set a
         kit to Tag seal by clicking it on the Kits tab.
       </p>
       {message ? <p className="tone tone-positive controlled-match">{message}</p> : null}

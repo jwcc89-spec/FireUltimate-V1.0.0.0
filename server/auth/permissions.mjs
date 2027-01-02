@@ -202,6 +202,7 @@ export function permissionForRequest(method, path, body) {
 
   // --- Lane C additions ---
   if (/^\/api\/supplies(\/.*)?$/.test(route)) return verb === "GET" ? "supplies.view" : "supplies.manage";
+  if (verb === "POST" && route === "/api/ppe/events") return "ppe.view";
   if (/^\/api\/ppe(\/.*)?$/.test(route)) return verb === "GET" ? "ppe.view" : "ppe.manage";
   if (/^\/api\/journal(\/.*)?$/.test(route)) return verb === "GET" ? "journal.view" : "journal.manage";
   if (/^\/api\/analytics(\/.*)?$/.test(route)) return verb === "GET" ? "analytics.view" : "analytics.manage";

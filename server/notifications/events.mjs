@@ -62,6 +62,9 @@ const STAGE_9_LIVE = new Set([
   "controlled.discrepancy",
   "kit.sealProblem",
   "kit.expiring",
+  "supply.belowMinimum",
+  "supply.expiring",
+  "ppe.due",
 ]);
 const DIRECT_ONLY_ON = new Set(["trade.requested", "trade.decided", "policy.assigned", "message.new", "ems.qmInfoNeeded", "ems.restock"]);
 
@@ -79,6 +82,9 @@ const LATER = [
   ["controlled.discrepancy", "Controlled Substances", "Controlled-substance discrepancy", "A drug box count does not match what is on hand, or its seal tag changed with no logged event.", "controlled.manage", false],
   ["kit.sealProblem", "Kits", "Kit seal problem", "A rig check or reseal finds a kit's seal missing, broken, or not the seal last applied.", "page.kits.view", false],
   ["kit.expiring", "Kits", "Kit item expiring", "Something in a kit or drug box expires within the department's warning days, or has expired.", "page.kits.view", false],
+  ["supply.belowMinimum", "Supplies", "Supply below minimum", "A supply item's on-hand quantity is below its minimum.", "supplies.view", false],
+  ["supply.expiring", "Supplies", "Supply lot expiring", "A supply lot expires within the department's warning days, or has expired.", "supplies.view", false],
+  ["ppe.due", "PPE", "PPE check due", "A member's gear is due for inspection, cleaning, or retirement.", "ppe.view", false],
   ["message.new", "Messaging", "New message", "A new message arrives in one of your conversations (group or person-to-person).", "page.viewMessages.view", false],
 ].map(([key, section, label, description, permission, urgent]) => ({
   key,

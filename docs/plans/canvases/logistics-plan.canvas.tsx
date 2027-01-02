@@ -101,13 +101,13 @@ const stages: StageDef[] = [
         fix: "Build those reports and a print/export. Times in 24-hour format.",
         who: "Agent; operator click-check.",
         done: "Built December 23, 2026; migration applied and click-check passed December 24, 2026. Reports tab (Manage controlled substances): on hand by box and lot with expiration status, an Expiring or Expired Only filter, CSV export and Print. Event Log tab: filter by dates, box and event type, CSV export with every line and both signers. Done when each report is tenant-scoped and prints or exports the filtered rows." },
-      { n: "2.5", title: "Sealed kits: one seal shared by rig checks, kit checks and controlled substances", status: "Updated",
+      { n: "2.5", title: "Sealed kits: one seal shared by rig checks, kit checks and controlled substances", status: "Done",
         problem: "A drug box is treated three separate ways. The daily rig check asks the crew to count every medication in Amb1 Drug Box, which means opening a sealed box. The rig check does not show its controlled substances. The seal tag lives only in Controlled Substances. Administering from a box that holds narcotics only logs that drug, not a full check of the box.",
         why: "Kankakee keeps narcotics inside each ambulance's sealed drug box: the daily check only confirms the seal, any opening needs two EMS signers, a full contents check and a new tag, and expirations are checked monthly. Other departments keep narcotics in a separate box with its own seal, or in a keypad cabinet with no seal that is counted each shift. One setup has to fit all three.",
         fix: "Decided December 24, 2026. 1) Kit settings: Seal (tag seal, or none for a locked keypad cabinet), Holds controlled substances, and Signers when opened (admin sets one or two per kit). 2) Daily rig check: a sealed kit shows only a Seal row with the last seal applied (color, number, when, who); the crew types the number they see and the app compares it. A mismatch or missing seal is flagged and alerts. Unsealed kits keep today's contents count. 3) Open and Reseal: any time the seal is broken (administer a controlled or non-controlled medication, restock, expiring item, broken seal) the crew records what was used, checks every item's count and expiration against what the kit should hold, applies a new tag, and signs. Controlled drugs used or counted also go on the controlled ledger. The new tag is the expected seal for the next rig check and controlled count. 4) Expirations come from each reseal (lot-level for controlled drugs); the app lists what expires and warns ahead by the admin's days (for example 30 or 90), so the first-Friday monthly opening is no longer needed. 5) A separate narcotics box or keypad cabinet keeps today's Controlled Substances count. Build in three batches: a) kit settings and the seal row on rig checks; b) Open and Reseal; c) expiration list and warnings.",
         who: "Operator settles the open questions; agent builds in small batches after approval.",
-        done: "Built December 24, 2026 as one batch (operator asked for a, b and c together); waiting for the staging click-check. No schema or migration. Kit dialog has Seal (None or Tag seal) and Signers When Opened (locked at 2 for a drug box). Assets > Kits has Seals and Expirations tabs. A sealed kit shows only a Seal row on the rig check; the app compares it on submit and alerts on a mismatch (no work order). Open and Reseal is on the Seals tab and on drug box cards. Reseals are saved in the controlled event history: CS- for drug boxes, KIT- for other kits (KIT- stays out of the controlled Event Log). Expirations come from the latest reseal or rig check plus controlled lots, with an hourly alert scan. Done when a sealed Amb1 Drug Box shows only its seal on the daily rig check, any opening forces a full signed reseal check with a new tag, controlled drugs in it stay on the ledger, expirations are visible without opening the box, and a department with a separate narcotics box or keypad cabinet still works as it does today.",
-        gate: "No schema: kit settings in Kit.detailsJson; reseals are ControlledEvent rows of type reseal. Follow-up December 24 evening: the reason Seal found broken or missing now marks the seal missing (no color or number asked), and the kit dialog has a Drug box checkbox for Manage controlled substances. Next: operator tries the flow against how departments really work, lists changes, then final click-check on cifpdil staging (steps in agent-handoffs/branches/features--worktree-3/sessions/2026-12-24-logistics-2-5-sealed-kits.md)." },
+        done: "Done January 1, 2027. Operator click-check passed on kankakee staging. No schema or migration. C0 made Sealed kit the default when a kit is marked sealed, saved the Drug box flag in the same request as the kit, and lined the Drug box and Sealed kit checkboxes up with their wording. A sealed kit shows only a Seal row on the daily rig check. Open and Reseal stays on the Seals tab until sprint C2 moves it to E-Checks.",
+        gate: "No schema: kit settings in Kit.detailsJson; reseals are ControlledEvent rows of type reseal. Accepted January 1 after the C0 click-check." },
     ],
   },
   {
@@ -166,7 +166,7 @@ const stages: StageDef[] = [
     id: "4", name: "Stage 4 — Supplies",
     summary: "Station, cleaning, and non-controlled EMS supplies, with par levels, lots, and reorder alerts. The Supplies check lives under E-Checks.",
     steps: [
-      { n: "4.1", title: "Supply items, lots, ledger, checks, reorder and expiration alerts",
+      { n: "4.1", title: "Supply items, lots, ledger, checks, reorder and expiration alerts", status: "Next",
         problem: "E-Checks > Supplies is still a placeholder. Parts already have a stock ledger, but supplies do not.",
         why: "Crews need minimum (par) levels, lots with expirations at a station or kit, and alerts before a supply runs out or expires.",
         fix: "Supply items (category, unit, par/min level, vendor), lots with expiration at a station or kit, and a transaction ledger that follows the PartTransaction pattern (quantity on hand is the sum of transactions). Add a supplies check flow, reorder and expiration alerts, and usage reports. Needs schema approval.",
@@ -256,11 +256,10 @@ const decided = [
   ["2026-12-29", "Modules", "Assets lists what the department owns (admin adds, edits, deletes). Every check, inspection and reseal is done in E-Checks. Problems found in a check go to Maintenance as a work order. Separately sold: Assets base, Maintenance and E-Checks add-ons.", "Sprint C2"],
   ["2026-12-29", "PPE", "Intervals 6 / 12 / 12 months and retire at 10 years, editable per PPE type. PPE checks in E-Checks and on the due list.", "5.1, sprint C2"],
   ["2026-12-29", "2.5", "Operator: the daily check only confirms the seal, no full kit check. That was built December 24 for kits set to Tag seal. Sprint C0 adds the Tag seal default and fixes the duplicate-kit gap; then the final click-check (sprint C-1) and 2.5 is Done.", "2.5"],
+  ["2027-01-01", "2.5 accepted", "Operator click-check passed on kankakee staging, including the kit dialog layout. 2.5 is Done. Next is 4.1 (sprint C1).", "2.5"],
 ];
 
 const stillOpen = [
-  ["Sealed kit flow (2.5)", "Operator is trying the Open and Reseal and seal-row flow against how most departments work (December 24). Collect the changes, build them, then do the final click-check."],
-  ["PPE intervals", "What are the default PPE inspection and cleaning intervals?"],
   ["Photos", "Photo uploads for journal and inspections wait for Shared foundations Stage 1 (file storage)."],
   ["Schema / auth", "Later new tables (Supplies, PPE) each need explicit approval before build. Stage 2.1 tables were approved December 23, 2026."],
   ["Units page", "The unused Apparatus > Units placeholder was dropped with the Apparatus menu. Add it later only if asked."],
@@ -297,8 +296,8 @@ function StepCard({ s }: { s: Step }) {
 function StartHere() {
   return (
     <Stack gap={14}>
-      <Callout tone="info" title="Next: 2.5 sealed kits click-check on staging">
-        Kit seal settings, Open and Reseal, the seal row on daily rig checks, and kit expirations are built and on staging. No migration. Click-check steps are in the 2.5 session note.
+      <Callout tone="info" title="Next: 4.1 supplies (sprint C1)">
+        2.5 sealed kits passed click-check January 1. Supplies tables are on staging. Next is E-Checks > Supplies.
       </Callout>
       <Callout tone="warning" title="Hard rules">
         Click tests only on cifpdil staging. Tenant isolation on every read and write. 24-hour time. No secrets in payloadJson. Demo tenant stays. No schema, migration, or auth without approval. Narcotics records are never hard-deleted. Migrations only add tables or columns.
@@ -475,11 +474,11 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated December 29, 2026 (Chicago) · Next: sprint C0 then C-1 click-check for 2.5 · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): 2.5 flow changes → C0, 4.1 → C1, 5.1 and 4.2 → C2, 6.1 and 6.2 → C3 · Earlier: December 24, 2026 evening (Chicago) · 2.5 sealed kits built (no schema) · Next: operator reviews the 2.5 flow, then changes and final click-check · Branch features/worktree-3</Text>
+        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · 2.5 sealed kits passed click-check · Next: 4.1 supplies (sprint C1) · Kankakee sprint (docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx): 4.1 → C1, 5.1 and 4.2 → C2, 6.1 and 6.2 → C3 · Branch features/worktree-3</Text>
         <H1>Fire Ultimate — Logistics module plan</H1>
       </Stack>
-      <Callout tone="success" title="Stage 2, 3.3 and 3.4 passed; 2.5 sealed kits built">
-        Stages 1, 2, 3.1 to 3.6 passed click-check. 2.5 sealed kits (seal settings, Open and Reseal, seal row on rig checks, expirations) is built with no schema change. Next: the 2.5 click-check on staging.
+      <Callout tone="success" title="2.5 sealed kits passed">
+        Stages 1, 2, 3.1 to 3.6 and 2.5 passed click-check. Next: 4.1 supplies (sprint C1).
       </Callout>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
       <Divider />

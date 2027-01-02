@@ -1,1 +1,22 @@
 /* Lane C: styles for the pages in this folder that import this file. Do not add sprint styles to App.css. */
+.supplies-page .supplies-form,
+.supplies-page .supplies-inline-form {
+  display: grid;
+  gap: 12px;
+  max-width: 520px;
+  margin-bottom: 16px;
+}
+.supplies-page .supplies-inline-form {
+  grid-template-columns: 2fr 1fr 2fr auto;
+  max-width: none;
+  align-items: end;
+}
+.supplies-page label {
+  display: grid;
+  gap: 4px;
+}
+@media (max-width: 720px) {
+  .supplies-page .supplies-inline-form {
+    grid-template-columns: 1fr;
+  }
+}

@@ -6,6 +6,8 @@
  */
 import { scanKitExpirations } from "../notifications/kitExpirationScan.mjs";
 import { scanPmDue } from "../notifications/pmDueScan.mjs";
+import { scanSupplyAlerts } from "../notifications/supplyAlertScan.mjs";
+import { scanPpeDue } from "../modules/ppe.mjs";
 
 const MINUTE_MS = 60_000;
 const KEEP_DAYS = 90;
@@ -58,6 +60,24 @@ export const JOBS = [
   },
 
   // --- Lane C additions ---
+  {
+    key: "supplyAlertScan",
+    everyMinutes: 60,
+    perTenant: false,
+    async run(prisma, { now }) {
+      const { sent } = await scanSupplyAlerts(prisma, { now });
+      return `alerts sent: ${sent}`;
+    },
+  },
+  {
+    key: "ppeDueScan",
+    everyMinutes: 60,
+    perTenant: false,
+    async run(prisma, { now }) {
+      const { sent } = await scanPpeDue(prisma, { now });
+      return `alerts sent: ${sent}`;
+    },
+  },
 ];
 
 /** Start of the time slot that `now` falls in, counted from midnight UTC on Jan 1, 1970. */

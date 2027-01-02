@@ -652,6 +652,11 @@ function KitSealControl({
           {item.expiring.map((row) => `${row.label} ${row.status === "expired" ? "expired" : "expires"} ${formatDateKey(row.expiresOn)}`).join(" · ")}
         </span>
       ) : null}
+      {item.kitId ? (
+        <a className="edit-display-link" href={`/e-checks/kit-seals?kit=${encodeURIComponent(item.kitId)}`}>
+          Reseal in E-Checks
+        </a>
+      ) : null}
     </span>
   );
 }

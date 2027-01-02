@@ -6,6 +6,12 @@ Archived from `ACTIVE_CONTEXT.md` on 2026-12-07 (cost-control slim). Agents stil
 
 ---
 
+## Kankakee sprint A0, A1 and approval 26 (closed 2027-01-01)
+- A0 shared skeleton and A1 sprint tables are done and checked. A1 SQL applied on staging January 1 at 13:50 Central.
+- Approval 26: deleting a user no longer removes overtime charges, PPE items or the report log. SQL applied January 1 at 18:04 Central. Sessions: `2027-01-01-sprint-a1-tables.md`, `2027-01-01-a1-check-and-keep-history.md`, `2027-01-01-lane-a-close.md`.
+
+---
+
 ## Groups plan — Stage 7 (notifications) closed 2026-12-08
 - Migration `20261207220000_add_notifications` (renamed from planned `20261204100000`) applied in staging Neon by operator via SQL Editor + `_prisma_migrations` checksum.
 - Live alerts: maintenance created / Out of Service / completed / assigned. Other events listed as Coming soon.
