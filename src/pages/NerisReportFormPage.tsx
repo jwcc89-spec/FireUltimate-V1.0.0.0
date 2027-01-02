@@ -121,12 +121,16 @@ import {
   type NerisFieldLayout,
 } from "../api/nerisFieldLayout";
 import {
+  NERIS_RISK_FIELDS,
   NERIS_UNIT_FIELDS,
   UNIT_FIELD_KEYS,
   isNerisFieldShown,
+  isRiskDetailFilled,
   isUnitFieldRequired,
   nerisAdminRequiredIds,
   nerisRelaxedIds,
+  riskDetailRequiredIds,
+  riskProtectionOpen,
   unitFieldId,
   type NerisUnitFieldKey,
 } from "../nerisEditCatalog";
@@ -1721,6 +1725,25 @@ function NerisReportFormPage({
     const field = getNerisFieldsForSection("riskReduction").find((entry) => entry.id === fieldId);
     return field ? isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds) : false;
   };
+  const riskShown = (fieldId: string) => isNerisFieldShown(fieldId, validationValues, fieldLayout);
+  const riskDetailIds = riskDetailRequiredIds(validationValues, fieldLayout, adminRequiredFieldIds);
+  const riskDetailRequired = new Set(riskDetailIds);
+  const riskTopRequired = (fieldId: string) =>
+    protectionFieldRequired(fieldId) || adminRequiredFieldIds.has(fieldId);
+  const riskRequiredMark = (fieldId: string, filled: boolean) =>
+    riskTopRequired(fieldId) || riskDetailRequired.has(fieldId) ? (
+      <span
+        className={`ems-required${filled ? " done" : ""}`}
+        aria-label={filled ? "required filled" : "required"}
+      />
+    ) : null;
+  const riskError = (fieldId: string) =>
+    sectionErrors[fieldId] ? <small className="field-error">{sectionErrors[fieldId]}</small> : null;
+  const riskFollowUpOpen = (parentId: string, childIds: string[]) =>
+    (formValues[parentId] ?? "").trim() === "YES" &&
+    childIds.some((id) => riskShown(id) && (!showRequiredOnly || riskDetailRequired.has(id)));
+  const riskFollowUpShown = (fieldId: string) =>
+    riskShown(fieldId) && (!showRequiredOnly || riskDetailRequired.has(fieldId));
 
   const primaryIncidentCategory = useMemo(() => {
     const normalizedPrimaryIncidentType = normalizeNerisEnumValue(
@@ -1765,13 +1788,20 @@ function NerisReportFormPage({
         // Admin tools stay available for admins while RequiredFields is on.
         if (section.id === "admin") return true;
         const fields = getNerisFieldsForSection(section.id);
+        if (section.id === "riskReduction") {
+          return (
+            fields.some((field) =>
+              isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds),
+            ) || riskDetailRequiredIds(validationValues, fieldLayout, adminRequiredFieldIds).length > 0
+          );
+        }
         return fields.some((field) =>
           isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds),
         );
       });
     }
     return sections;
-  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds, role]);
+  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds, fieldLayout, role]);
   const activeVisibleSectionId =
     visibleNerisSections.find((section) => section.id === activeSectionId)?.id ??
     visibleNerisSections[0]?.id ??
@@ -1843,10 +1873,12 @@ function NerisReportFormPage({
         isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds),
     );
   }, [showRequiredOnly, displayedSectionFields, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds]);
-  const allNerisFields = useMemo(
-    () => NERIS_FORM_SECTIONS.flatMap((section) => getNerisFieldsForSection(section.id)),
-    [],
-  );
+  const allNerisFields = useMemo(() => {
+    const metadataFields = NERIS_FORM_SECTIONS.flatMap((section) => getNerisFieldsForSection(section.id));
+    const have = new Set(metadataFields.map((field) => field.id));
+    const extra = [...NERIS_UNIT_FIELDS, ...NERIS_RISK_FIELDS].filter((field) => !have.has(field.id));
+    return [...metadataFields, ...extra];
+  }, []);
   const nerisFieldLabelById = useMemo(
     () =>
       Object.fromEntries(allNerisFields.map((field) => [field.id, field.label])) as Record<
@@ -3626,6 +3658,14 @@ function NerisReportFormPage({
       mergedErrors[fieldId] = `${label} is required.`;
       customIssueLabelsByFieldId[fieldId] = label;
     });
+
+    const riskDetailIds = riskDetailRequiredIds(requiredCheckValues, fieldLayout, adminRequiredFieldIds);
+    for (const fieldId of riskDetailIds) {
+      if (!isRiskDetailFilled(fieldId, requiredCheckValues)) {
+        const label = nerisFieldLabelById[fieldId] ?? fieldId;
+        mergedErrors[fieldId] = `${label} is required.`;
+      }
+    }
 
     setSectionErrors(mergedErrors);
     const issueItems = Object.keys(mergedErrors).map((fieldId) => ({
@@ -5557,6 +5597,12 @@ function NerisReportFormPage({
     if (sectionId === "fireRecoveryBilling") {
       counts.missing += billingValidationIssueLabels(formValues, fireRecoveryRequirementSettings).length;
       counts.total += 1;
+    }
+    if (sectionId === "riskReduction") {
+      for (const fieldId of riskDetailRequiredIds(progressValues, fieldLayout, adminRequiredFieldIds)) {
+        counts.total += 1;
+        if (!isRiskDetailFilled(fieldId, progressValues)) counts.missing += 1;
+      }
     }
     return counts;
   };
@@ -7549,7 +7595,25 @@ function NerisReportFormPage({
                 </section>
               </>
             ) : null}
-            {currentSection.id === "riskReduction" ? (
+            {currentSection.id === "riskReduction" && editFieldsMode ? (
+              <section className="ems-ehr-group" id={nerisGroupDomId("riskReduction")}>
+                <h3 className="ems-ehr-group-title">
+                  <ShieldCheck size={16} aria-hidden="true" /> Risk Reduction
+                </h3>
+                <div className="ems-ehr-group-body">
+                  <NerisEditFieldsList
+                    fields={NERIS_RISK_FIELDS}
+                    layout={fieldLayout}
+                    customPlacements={[]}
+                    onEditBuiltIn={setEditingBuiltInField}
+                    onEditCustom={setEditingCustomField}
+                    onAdd={() => undefined}
+                    canAdd={false}
+                  />
+                </div>
+              </section>
+            ) : null}
+            {currentSection.id === "riskReduction" && !editFieldsMode ? (
               <section
                 className="ems-ehr-group"
                 id={nerisGroupDomId("riskReduction")}
@@ -7560,11 +7624,14 @@ function NerisReportFormPage({
                 <div className="ems-ehr-group-body">
               <div className="neris-risk-reduction-layout">
 
-                {showRequiredOnly ? null : (
                 <>
                 <div className="neris-risk-reduction-grid">
-                  <div className="neris-risk-reduction-field">
-                    <label>Risk reduction completed</label>
+                  {riskShown("risk_reduction_completed") && (!showRequiredOnly || riskTopRequired("risk_reduction_completed")) ? (
+                  <div className="neris-risk-reduction-field" id="neris-field-risk_reduction_completed">
+                    <label>
+                      Risk reduction completed
+                      {riskRequiredMark("risk_reduction_completed", Boolean(riskReductionCompletedValue))}
+                    </label>
                     <div className="neris-single-choice-row" role="group" aria-label="Risk reduction completed">
                       {RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS.map((option) => {
                         const isSelected = option.value === riskReductionCompletedValue;
@@ -7586,10 +7653,16 @@ function NerisReportFormPage({
                         );
                       })}
                     </div>
+                    {riskError("risk_reduction_completed")}
                   </div>
+                  ) : null}
 
-                  <div className="neris-risk-reduction-field">
-                    <label>Follow-up required</label>
+                  {riskShown("risk_reduction_follow_up_required") && (!showRequiredOnly || riskTopRequired("risk_reduction_follow_up_required")) ? (
+                  <div className="neris-risk-reduction-field" id="neris-field-risk_reduction_follow_up_required">
+                    <label>
+                      Follow-up required
+                      {riskRequiredMark("risk_reduction_follow_up_required", Boolean(riskReductionFollowUpValue))}
+                    </label>
                     <div className="neris-single-choice-row" role="group" aria-label="Follow-up required">
                       {RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS.map((option) => {
                         const isSelected = option.value === riskReductionFollowUpValue;
@@ -7611,10 +7684,16 @@ function NerisReportFormPage({
                         );
                       })}
                     </div>
+                    {riskError("risk_reduction_follow_up_required")}
                   </div>
+                  ) : null}
 
-                  <div className="neris-risk-reduction-field">
-                    <label>Contact Made?</label>
+                  {riskShown("risk_reduction_contacts_made") && (!showRequiredOnly || riskTopRequired("risk_reduction_contacts_made")) ? (
+                  <div className="neris-risk-reduction-field" id="neris-field-risk_reduction_contacts_made">
+                    <label>
+                      Contact Made?
+                      {riskRequiredMark("risk_reduction_contacts_made", Boolean(riskReductionContactMadeValue))}
+                    </label>
                     <div className="neris-single-choice-row" role="group" aria-label="Contact made">
                       {RISK_REDUCTION_YES_NO_OPTIONS.map((option) => {
                         const isSelected = option.value === riskReductionContactMadeValue;
@@ -7636,10 +7715,19 @@ function NerisReportFormPage({
                         );
                       })}
                     </div>
+                    {riskError("risk_reduction_contacts_made")}
                   </div>
+                  ) : null}
                 </div>
 
-                {riskReductionContactMadeValue === "YES" ? (
+                {riskFollowUpOpen("risk_reduction_contacts_made", [
+                  "risk_reduction_contact_full_name",
+                  "risk_reduction_contact_phone_number",
+                  "risk_reduction_contact_street",
+                  "risk_reduction_contact_city",
+                  "risk_reduction_contact_state",
+                  "risk_reduction_contact_zip_code",
+                ]) ? (
                   <section className="neris-risk-reduction-contact-box">
                     <div className="neris-risk-reduction-contact-actions">
                       <button
@@ -7725,8 +7813,10 @@ function NerisReportFormPage({
                       />
                     ) : null}
                     <div className="neris-risk-reduction-contact-grid">
-                      <label>
+                      {riskFollowUpShown("risk_reduction_contact_full_name") ? (
+                      <label id="neris-field-risk_reduction_contact_full_name">
                         Full Name
+                        {riskRequiredMark("risk_reduction_contact_full_name", Boolean((formValues.risk_reduction_contact_full_name ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_full_name ?? ""}
@@ -7737,9 +7827,13 @@ function NerisReportFormPage({
                             )
                           }
                         />
+                        {riskError("risk_reduction_contact_full_name")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_phone_number") ? (
+                      <label id="neris-field-risk_reduction_contact_phone_number">
                         Phone Number
+                        {riskRequiredMark("risk_reduction_contact_phone_number", Boolean((formValues.risk_reduction_contact_phone_number ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_phone_number ?? ""}
@@ -7750,9 +7844,13 @@ function NerisReportFormPage({
                             )
                           }
                         />
+                        {riskError("risk_reduction_contact_phone_number")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_street") ? (
+                      <label id="neris-field-risk_reduction_contact_street">
                         Street
+                        {riskRequiredMark("risk_reduction_contact_street", Boolean((formValues.risk_reduction_contact_street ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_street ?? ""}
@@ -7760,9 +7858,13 @@ function NerisReportFormPage({
                             updateFieldValue("risk_reduction_contact_street", event.target.value)
                           }
                         />
+                        {riskError("risk_reduction_contact_street")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_city") ? (
+                      <label id="neris-field-risk_reduction_contact_city">
                         City
+                        {riskRequiredMark("risk_reduction_contact_city", Boolean((formValues.risk_reduction_contact_city ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_city ?? ""}
@@ -7770,9 +7872,13 @@ function NerisReportFormPage({
                             updateFieldValue("risk_reduction_contact_city", event.target.value)
                           }
                         />
+                        {riskError("risk_reduction_contact_city")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_state") ? (
+                      <label id="neris-field-risk_reduction_contact_state">
                         State
+                        {riskRequiredMark("risk_reduction_contact_state", Boolean((formValues.risk_reduction_contact_state ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_state ?? ""}
@@ -7780,9 +7886,13 @@ function NerisReportFormPage({
                             updateFieldValue("risk_reduction_contact_state", event.target.value)
                           }
                         />
+                        {riskError("risk_reduction_contact_state")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_zip_code") ? (
+                      <label id="neris-field-risk_reduction_contact_zip_code">
                         Zip Code
+                        {riskRequiredMark("risk_reduction_contact_zip_code", Boolean((formValues.risk_reduction_contact_zip_code ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_zip_code ?? ""}
@@ -7790,19 +7900,18 @@ function NerisReportFormPage({
                             updateFieldValue("risk_reduction_contact_zip_code", event.target.value)
                           }
                         />
+                        {riskError("risk_reduction_contact_zip_code")}
                       </label>
+                      ) : null}
                     </div>
                   </section>
                 ) : null}
                 </>
-                )}
 
-                {riskReductionCompletedValue === "YES" ||
-                protectionFieldRequired("risk_reduction_smoke_alarm_present") ||
-                protectionFieldRequired("risk_reduction_cooking_suppression_present") ? (
+                {riskProtectionOpen(validationValues, fieldLayout, adminRequiredFieldIds) ? (
                   <div className="neris-risk-reduction-conditional-layout">
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_smoke_alarm_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_smoke_alarm_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_smoke_alarm_present") || riskTopRequired("risk_reduction_smoke_alarm_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_smoke_alarm_present">
                       <label>
                         Was there at least one smoke alarm present?
                         {protectionFieldRequired("risk_reduction_smoke_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
@@ -7832,12 +7941,15 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
+                      {riskError("risk_reduction_smoke_alarm_present")}
 
-                      {riskReductionSmokeAlarmPresentValue === "YES" && !showRequiredOnly ? (
+                      {riskFollowUpOpen("risk_reduction_smoke_alarm_present", ["risk_reduction_smoke_alarm_working", "risk_reduction_smoke_alarm_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
-                          <div>
+                          {riskFollowUpShown("risk_reduction_smoke_alarm_working") ? (
+                          <div id="neris-field-risk_reduction_smoke_alarm_working">
                             <label>
                               Was there at least one working or successfully test smoke alarm?
+                              {riskRequiredMark("risk_reduction_smoke_alarm_working", Boolean(riskReductionSmokeAlarmWorkingValue))}
                             </label>
                             <div
                               className="neris-single-choice-row"
@@ -7870,9 +7982,15 @@ function NerisReportFormPage({
                                 );
                               })}
                             </div>
+                            {riskError("risk_reduction_smoke_alarm_working")}
                           </div>
-                          <div>
-                            <label>Smoke Alarm Type(s)</label>
+                          ) : null}
+                          {riskFollowUpShown("risk_reduction_smoke_alarm_types") ? (
+                          <div id="neris-field-risk_reduction_smoke_alarm_types">
+                            <label>
+                              Smoke Alarm Type(s)
+                              {riskRequiredMark("risk_reduction_smoke_alarm_types", Boolean((formValues.risk_reduction_smoke_alarm_types ?? "").trim()))}
+                            </label>
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-smoke-alarm-types"
                               value={formValues.risk_reduction_smoke_alarm_types ?? ""}
@@ -7883,14 +8001,16 @@ function NerisReportFormPage({
                               placeholder="Select smoke alarm type(s)"
                               searchPlaceholder="Search smoke alarm types..."
                             />
+                            {riskError("risk_reduction_smoke_alarm_types")}
                           </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </section>
                     ) : null}
 
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_fire_alarm_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_fire_alarm_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_fire_alarm_present") || riskTopRequired("risk_reduction_fire_alarm_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_fire_alarm_present">
                       <label>
                         Was there at least one fire alarm present?
                         {protectionFieldRequired("risk_reduction_fire_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
@@ -7920,10 +8040,15 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
-                      {riskReductionFireAlarmPresentValue === "YES" && !showRequiredOnly ? (
+                      {riskError("risk_reduction_fire_alarm_present")}
+                      {riskFollowUpOpen("risk_reduction_fire_alarm_present", ["risk_reduction_fire_alarm_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
-                          <div>
-                            <label>Fire Alarm Type(s)</label>
+                          {riskFollowUpShown("risk_reduction_fire_alarm_types") ? (
+                          <div id="neris-field-risk_reduction_fire_alarm_types">
+                            <label>
+                              Fire Alarm Type(s)
+                              {riskRequiredMark("risk_reduction_fire_alarm_types", Boolean((formValues.risk_reduction_fire_alarm_types ?? "").trim()))}
+                            </label>
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-fire-alarm-types"
                               value={formValues.risk_reduction_fire_alarm_types ?? ""}
@@ -7934,14 +8059,16 @@ function NerisReportFormPage({
                               placeholder="Select fire alarm type(s)"
                               searchPlaceholder="Search fire alarm types..."
                             />
+                            {riskError("risk_reduction_fire_alarm_types")}
                           </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </section>
                     ) : null}
 
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_other_alarm_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_other_alarm_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_other_alarm_present") || riskTopRequired("risk_reduction_other_alarm_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_other_alarm_present">
                       <label>
                         Were there any other alarms present?
                         {protectionFieldRequired("risk_reduction_other_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_other_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_other_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
@@ -7971,10 +8098,15 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
-                      {riskReductionOtherAlarmPresentValue === "YES" && !showRequiredOnly ? (
+                      {riskError("risk_reduction_other_alarm_present")}
+                      {riskFollowUpOpen("risk_reduction_other_alarm_present", ["risk_reduction_other_alarm_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
-                          <div>
-                            <label>Other Alarm Type(s)</label>
+                          {riskFollowUpShown("risk_reduction_other_alarm_types") ? (
+                          <div id="neris-field-risk_reduction_other_alarm_types">
+                            <label>
+                              Other Alarm Type(s)
+                              {riskRequiredMark("risk_reduction_other_alarm_types", Boolean((formValues.risk_reduction_other_alarm_types ?? "").trim()))}
+                            </label>
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-other-alarm-types"
                               value={formValues.risk_reduction_other_alarm_types ?? ""}
@@ -7985,14 +8117,16 @@ function NerisReportFormPage({
                               placeholder="Select other alarm type(s)"
                               searchPlaceholder="Search other alarm types..."
                             />
+                            {riskError("risk_reduction_other_alarm_types")}
                           </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </section>
                     ) : null}
 
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_fire_suppression_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_fire_suppression_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_fire_suppression_present") || riskTopRequired("risk_reduction_fire_suppression_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_fire_suppression_present">
                       <label>
                         Were there any fire suppression systems present?
                         {protectionFieldRequired("risk_reduction_fire_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
@@ -8033,9 +8167,10 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
+                      {riskError("risk_reduction_fire_suppression_present")}
 
-                      {riskReductionFireSuppressionPresentValue === "YES" && !showRequiredOnly ? (
-                        <div className="neris-risk-reduction-subfields">
+                      {riskFollowUpOpen("risk_reduction_fire_suppression_present", ["risk_reduction_fire_suppression_systems_json"]) ? (
+                        <div className="neris-risk-reduction-subfields" id="neris-field-risk_reduction_fire_suppression_systems_json">
                           {riskReductionSuppressionSystems.map((system, systemIndex) => (
                             <div
                               key={system.id}
@@ -8055,6 +8190,7 @@ function NerisReportFormPage({
                               <div className="neris-risk-reduction-subfield-grid">
                                 <label>
                                   Fire Suppression Type
+                                  {riskRequiredMark("risk_reduction_fire_suppression_systems_json", isRiskDetailFilled("risk_reduction_fire_suppression_systems_json", formValues))}
                                   <input
                                     type="text"
                                     value={system.suppressionType}
@@ -8113,13 +8249,14 @@ function NerisReportFormPage({
                           >
                             + Add Another Fire Suppression System
                           </button>
+                          {riskError("risk_reduction_fire_suppression_systems_json")}
                         </div>
                       ) : null}
                     </section>
                     ) : null}
 
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_cooking_suppression_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_cooking_suppression_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_cooking_suppression_present") || riskTopRequired("risk_reduction_cooking_suppression_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_cooking_suppression_present">
                       <label>
                         Was there at least one cooking fire suppression system present?
                         {protectionFieldRequired("risk_reduction_cooking_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
@@ -8153,10 +8290,15 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
-                      {riskReductionCookingSuppressionPresentValue === "YES" && !showRequiredOnly ? (
+                      {riskError("risk_reduction_cooking_suppression_present")}
+                      {riskFollowUpOpen("risk_reduction_cooking_suppression_present", ["risk_reduction_cooking_suppression_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
-                          <div>
-                            <label>Cooking Fire Suppression Type(s)</label>
+                          {riskFollowUpShown("risk_reduction_cooking_suppression_types") ? (
+                          <div id="neris-field-risk_reduction_cooking_suppression_types">
+                            <label>
+                              Cooking Fire Suppression Type(s)
+                              {riskRequiredMark("risk_reduction_cooking_suppression_types", Boolean((formValues.risk_reduction_cooking_suppression_types ?? "").trim()))}
+                            </label>
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-cooking-suppression-types"
                               value={formValues.risk_reduction_cooking_suppression_types ?? ""}
@@ -8170,7 +8312,9 @@ function NerisReportFormPage({
                               placeholder="Select cooking fire suppression type(s)"
                               searchPlaceholder="Search cooking suppression types..."
                             />
+                            {riskError("risk_reduction_cooking_suppression_types")}
                           </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </section>

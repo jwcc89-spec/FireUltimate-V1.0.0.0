@@ -140,7 +140,8 @@ export function NerisFieldSettingsDialog({
 }) {
   const builtIn = !custom ? findNerisEditField(field.id) : undefined;
   const policy = builtIn ? nerisEditPolicy(builtIn) : null;
-  const nerisLocked = Boolean(policy?.locked || policy?.conditional);
+  const nerisLocked = Boolean(policy?.locked);
+  const nerisConditional = Boolean(policy?.conditional);
   const recommended = Boolean(policy?.recommended);
   const canRequire = custom ? true : Boolean(policy?.canRequire);
   const relaxed = (layout.relaxedRequiredFields ?? []).includes(field.id);
@@ -150,6 +151,7 @@ export function NerisFieldSettingsDialog({
       ? custom.placement.required
       : layout.requiredFields.includes(field.id) ||
           nerisLocked ||
+          (nerisConditional && layout.requiredFields.includes(field.id)) ||
           (recommended && !relaxed && Boolean(builtIn?.required || builtIn?.requiredIf)),
   );
   const [requiredWhen, setRequiredWhen] = useState<NerisRequiredWhen>(() => {
@@ -213,11 +215,15 @@ export function NerisFieldSettingsDialog({
         else hiddenFields.delete(field.id);
         const requiredFields = new Set(layout.requiredFields);
         const relaxedRequiredFields = new Set(layout.relaxedRequiredFields ?? []);
-        if (canRequire && required && !nerisLocked && !hidden && (!recommended || layout.requiredFields.includes(field.id))) {
+        if (nerisConditional) {
+          if (canRequire && required && !hidden) requiredFields.add(field.id);
+          else requiredFields.delete(field.id);
+          relaxedRequiredFields.delete(field.id);
+        } else if (canRequire && required && !nerisLocked && !hidden && (!recommended || layout.requiredFields.includes(field.id))) {
           requiredFields.add(field.id);
         } else requiredFields.delete(field.id);
-        if (canRequire && recommended && (!required || hidden)) relaxedRequiredFields.add(field.id);
-        else if (canRequire) relaxedRequiredFields.delete(field.id);
+        if (!nerisConditional && canRequire && recommended && (!required || hidden)) relaxedRequiredFields.add(field.id);
+        else if (canRequire && !nerisConditional) relaxedRequiredFields.delete(field.id);
         const requiredWhenMap = { ...layout.requiredWhen };
         if (canRequire && rule && !nerisLocked && !hidden) requiredWhenMap[field.id] = rule;
         else if (canRequire) delete requiredWhenMap[field.id];
@@ -295,7 +301,9 @@ export function NerisFieldSettingsDialog({
           <p className="field-hint property-form-wide">
             {field.id}
             {policy?.locked ? " · Required by NERIS: it always shows and stays required." : ""}
-            {policy?.conditional ? " · Required by NERIS when the matching incident type applies." : ""}
+            {policy?.conditional
+              ? " · NERIS requires this for some incident types. On those it always shows and stays required, even if hidden here."
+              : ""}
             {recommended ? " · Recommended by NERIS. Untick Required to make it optional." : ""}
           </p>
           <label className="ems-edit-check">
@@ -324,7 +332,7 @@ export function NerisFieldSettingsDialog({
             disabled={nerisLocked || hidden}
             onChange={(event) => setRequired(event.target.checked)}
           />
-          Required
+          {nerisConditional ? "Required on every incident type" : "Required"}
           {hidden && !nerisLocked ? <span className="field-hint"> (turn off Hide first)</span> : null}
         </label>
       ) : null}
@@ -368,18 +376,18 @@ export function NerisEditFieldsList({
         const when = layout?.requiredWhen[field.id];
         const tags = [
           policy.tag,
-          policy.canRequire && !policy.locked && !policy.conditional && required.has(field.id) ? "Required" : "",
+          policy.canRequire && !policy.locked && required.has(field.id) ? "Required" : "",
           policy.canRequire && policy.recommended && !relaxed ? "Required" : "",
-          policy.canRequire && !policy.locked && !policy.conditional && when?.key && when.values?.length
+          policy.canRequire && !policy.locked && when?.key && when.values?.length
             ? "Required when…"
             : "",
-          hidden.has(field.id) && !policy.locked && !policy.conditional ? "Hidden" : "",
+          hidden.has(field.id) && !policy.locked ? "Hidden" : "",
         ].filter(Boolean);
         return (
           <button
             key={field.id}
             type="button"
-            className={`ems-edit-row${hidden.has(field.id) && !policy.locked && !policy.conditional ? " is-hidden" : ""}`}
+            className={`ems-edit-row${hidden.has(field.id) && !policy.locked ? " is-hidden" : ""}`}
             disabled={!layout}
             onClick={() => onEditBuiltIn(field)}
           >

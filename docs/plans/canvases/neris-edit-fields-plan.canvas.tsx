@@ -66,7 +66,7 @@ const steps: Step[] = [
     done: "An admin can untick Personnel, hide Staged time, and require Unit Narrative only when Response Mode is Emergent, and each rule works separately on each unit. Unit ID cannot be hidden or unticked.",
   },
   {
-    n: "3", title: "Risk Reduction: same controls, NERIS rules protected", status: "Next",
+    n: "3", title: "Risk Reduction: same controls, NERIS rules protected", status: "Done",
     problem: "Risk Reduction is drawn by its own block, so Edit Fields shows only the Department fields card.",
     why: "The operator approved the same controls here, but a field NERIS requires for the incident type must never be turned off.",
     fix: [
@@ -89,7 +89,7 @@ const steps: Step[] = [
     done: "With Smoke alarm hidden, a medical call does not show it, and a structure fire shows it and requires it. Requiring Smoke Alarm Type(s) asks for it only after Smoke alarm is Yes.",
   },
   {
-    n: "4", title: "Dropdown or buttons for NERIS pick lists", status: "New",
+    n: "4", title: "Dropdown or buttons for NERIS pick lists", status: "Next",
     problem: "ePCR lets an admin show a pick list as a dropdown or as up to 4 buttons with Other. NERIS has no such setting.",
     why: "The operator approved the ePCR layout for NERIS. Crews then see the same style on both reports.",
     fix: [
@@ -185,7 +185,7 @@ export default function NerisEditFieldsPlan() {
     <Stack gap={18}>
       <Stack gap={6}>
         <H1>NERIS Edit Fields follow-up</H1>
-        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: Step 3. Run before sprint B1 and B2.</Text>
+        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: Step 4. Run before sprint B1 and B2.</Text>
       </Stack>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
 
