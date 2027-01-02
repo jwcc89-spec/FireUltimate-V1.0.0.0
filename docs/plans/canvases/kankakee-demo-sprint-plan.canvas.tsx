@@ -350,7 +350,7 @@ const laneB: Batch[] = [
     click: "Production smoke (operator, 10 min).",
   },
   {
-    id: "B1", title: "NERIS Settings from three places, Configure Table, primary unit", status: "Next",
+    id: "B1", title: "NERIS Settings from three places, Configure Table, primary unit", status: "Done",
     when: "Dec 30", agentTime: "60 min", model: NORMAL,
     refs: "Operator Dec 29: settings reachable from the NERIS menu, the side menu, and Admin Functions; priority N3 and N17",
     problem: "NERIS settings are spread over Admin Functions > NERIS Reporting, Setup/Configuration > NERIS configuration, Narrative Builder, custom fields and Fire Recovery.",
@@ -364,12 +364,12 @@ const laneB: Batch[] = [
     files: "src/pages/neris/NerisSettingsHubPage.tsx (A0 stub), src/App.tsx (NerisReportingPage and ReportingAdminPage only), src/pages/NerisReportFormPage.tsx (Resources primary unit), the export mapping that picks the primary unit (search 'primary' in NerisReportFormPage.tsx and server/neris-proxy.mjs).",
     mustNot: "No other export change. Do not edit the A0 shared files (use the Lane B section if a key is missing).",
     tests: verify(B_PATH) + ". Primary-unit tests for earliest time, missing time and tie.",
-    done: "NERIS Settings opens from all three places; Configure Table saves per user; the primary unit follows the rule.",
+    done: "Built January 1: NERIS Settings opens from Reporting > NERIS, the side menu, and Admin Functions > NERIS Reporting. Configure Table on the NERIS queue saves per user. Primary unit is earliest on-scene time; the checkbox decides when times are missing or tied. Click session B-1 waiting.",
     gate: "Day 1 approval 5 for N17.",
     click: "Click session B-1.",
   },
   {
-    id: "B2", title: "One field-rule format for ePCR and NERIS (Shared foundations 7.1)", status: "New",
+    id: "B2", title: "One field-rule format for ePCR and NERIS (Shared foundations 7.1)", status: "Next",
     when: "Dec 30 (same run as B1)", agentTime: "60 min", model: STRONG,
     refs: "Shared foundations 7.1 packet (Stage 7 tab); NEMSIS 15.6; priority E1",
     problem: "ePCR and NERIS Edit Fields allow one condition per field and cannot require procedures or medications. The server Lock check ignores department rules.",
