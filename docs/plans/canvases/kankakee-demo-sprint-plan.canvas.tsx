@@ -997,7 +997,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Approval 26 SQL applied January 1 · Start and end prompt templates on Start here</Text>
+        <Text size="small" tone="tertiary">Updated January 1, 2027 evening (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Approval 26 SQL applied January 1 · Start and end prompt templates at the top of Start here</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">
@@ -1007,6 +1007,21 @@ export default function Plan() {
       <Divider />
       {tab === "Start here" && (
         <Stack gap={14}>
+          <H2>Prompt templates</H2>
+          <Text size="small" tone="secondary">Copy a template and change only the first line: the lane letter, the batch IDs, and the last click-check result (none, passed, or the failures to fix first). On the end template, write "Republish weblinks: yes" on the last session of the day. Add "Restate the plan and wait for my go" if you want to review before it builds.</Text>
+          <Table
+            headers={["Lane", "Start first line (next run)", "End first line"]}
+            rows={[
+              ["A", "Kankakee sprint. Lane: A. Batches: A2 and A3. Last click check: none.", "Kankakee sprint. Lane: A. End of session. Republish weblinks: no."],
+              ["B", "Kankakee sprint. Lane: B. Batches: B1 and B2. Last click check: none.", "Kankakee sprint. Lane: B. End of session. Republish weblinks: no."],
+              ["C", "Kankakee sprint. Lane: C. Batches: C1 and C2. Last click check: none.", "Kankakee sprint. Lane: C. End of session. Republish weblinks: no."],
+            ]}
+            striped
+          />
+          <H3>Start of session</H3>
+          <Card><CardBody><Text size="small" style={{ whiteSpace: "pre-wrap" }}>{startTemplate}</Text></CardBody></Card>
+          <H3>End of session</H3>
+          <Card><CardBody><Text size="small" style={{ whiteSpace: "pre-wrap" }}>{endTemplate}</Text></CardBody></Card>
           <H2>Which worktree runs what</H2>
           <Table
             headers={["Worktree", "Branch", "Run in order"]}
@@ -1024,12 +1039,6 @@ export default function Plan() {
           <Table headers={["Day", "Agents", "Operator"]} rows={timeline} striped />
           <H3>Operator hours (budget 12)</H3>
           <Table headers={["Item", "Hours"]} rows={hours} striped />
-          <H2>Prompt templates</H2>
-          <Text size="small" tone="secondary">Copy a template and change only the first line: the lane letter, the batch IDs, and the last click-check result (none, passed, or the failures to fix first). On the end template, write "Republish weblinks: yes" on the last session of the day. Add "Restate the plan and wait for my go" if you want to review before it builds.</Text>
-          <H3>Start of session</H3>
-          <Card><CardBody><Text size="small" style={{ whiteSpace: "pre-wrap" }}>{startTemplate}</Text></CardBody></Card>
-          <H3>End of session</H3>
-          <Card><CardBody><Text size="small" style={{ whiteSpace: "pre-wrap" }}>{endTemplate}</Text></CardBody></Card>
           <H3>Model spend</H3>
           <Text size="small" tone="secondary">Use the strongest model for A0, A1, A2, A6 and B2 (the design-heavy ones). Everything else is written so Auto or a Sonnet-class model can follow it. Check Cursor's usage page after Day 1 to see the real cost per run and adjust.</Text>
         </Stack>
