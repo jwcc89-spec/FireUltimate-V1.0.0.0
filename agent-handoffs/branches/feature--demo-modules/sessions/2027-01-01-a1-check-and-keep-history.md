@@ -6,4 +6,4 @@
 - Tested the exact paste SQL in an in-memory database: those rows stay after a user is deleted. Time-off requests, availability, callout contacts, sign-ups and vacation picks still go with the account.
 - C1 must hide supply items, not delete them: a delete erases the stock ledger.
 - After merging, each worktree needs `npx prisma generate`.
-- Not applied on staging yet. Not merged to staging yet.
+- Operator applied the SQL on staging Neon at 18:04 Central. Read-only check: `userName` on all 3 tables, user links gone, tables empty, checksum matches, no repo migration missing on staging. Then merged to staging.

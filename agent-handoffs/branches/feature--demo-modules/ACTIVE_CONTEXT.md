@@ -23,8 +23,7 @@ Updated: 2027-01-01 (America/Chicago). Latest note: `sessions/2027-01-01-a1-chec
 - Click tests on `*.staging.fireultimate.app`. `npm test` has 2 known failures that need a local Postgres.
 
 ## Do not re-do
-- A1 tables and migration `20270101120000_sprint_tables`. Do not add more sprint tables.
+- A1 tables (`20270101120000_sprint_tables`) and approval 26 (`20270101180000_keep_history_after_user_delete`), both on staging. Do not add more sprint tables. Write `userName` on every `OtEqualizationCharge`, `PpeItem` and `ReportPullLog` row.
 
 ## Open decisions / Later
-- **Waiting on operator:** approval 26 SQL (`20270101180000_keep_history_after_user_delete`) on staging Neon. It is pushed to this branch only. After the operator confirms: read-only check, then merge to staging. Needed before A8, C2 and C4; A2+A3 do not need it, but do not merge this branch to staging before the SQL is applied.
 - Production still needs both sprint migrations later, with written OK, before any `main` merge.

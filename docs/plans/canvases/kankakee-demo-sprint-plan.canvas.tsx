@@ -716,7 +716,7 @@ const approvals = [
   ["23", "Name for analytics boards", "Insight Boards (not 'dashboard', which is the home screen).", "Answered Dec 29"],
   ["24", "Hire date and seniority fields (exception to 'no new person fields')", "Hire date, seniority adjustment days with note, and a seniority override in PersonnelDetails.detailsJson (no schema). Feeds Department Seniority, the OT tie-break and vacation bidding.", "Approved Dec 29"],
   ["25", "Charging when an eligible member does not answer", "Contract mode: is an eligible member who does not answer in 10 minutes charged like a decline? Broadcast mode: are eligible members who say No or do not answer charged? Yes in both modes.", "Answered Dec 29"],
-  ["26", "Keep history when a user is deleted (follow-up to A1)", "Migration 20270101180000_keep_history_after_user_delete: OtEqualizationCharge, PpeItem and ReportPullLog drop the link that deleted their rows with the account, and add userName. Operator applies the SQL on staging before A8, C2 and C4.", "Approved Jan 1"],
+  ["26", "Keep history when a user is deleted (follow-up to A1)", "Migration 20270101180000_keep_history_after_user_delete: OtEqualizationCharge, PpeItem and ReportPullLog drop the link that deleted their rows with the account, and add userName. Applied on staging January 1 at 18:04 Central.", "Approved Jan 1"],
   ["19", "Weblink republish cadence during the sprint", "Repo copy and local canvas after every batch; cursor.com weblinks republished once a day by one cloud agent (cost).", "Approved Dec 29"],
 ];
 
@@ -997,7 +997,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Approval 26 SQL waiting on operator · Start and end prompt templates on Start here</Text>
+        <Text size="small" tone="tertiary">Updated January 1, 2027 (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Approval 26 SQL applied January 1 · Start and end prompt templates on Start here</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">
@@ -1081,7 +1081,7 @@ export default function Plan() {
           <Table headers={["Date", "Topic", "Decision"]} rows={decided} striped />
           <H2>Still open</H2>
           <Table headers={["Topic", "Question"]} rows={[
-            ["Day 1 approvals", "All answered December 29. Approval 26 added and approved January 1; its SQL is waiting to be applied on staging."],
+            ["Day 1 approvals", "All answered December 29. Approval 26 added, approved and applied on staging January 1."],
             ["NERIS 1.5 must-fix list", "Operator approves after B0 writes it."],
             ["A10 vacation bidding", "Real or Preview, decided Jan 4 at 18:00."],
           ]} striped />
