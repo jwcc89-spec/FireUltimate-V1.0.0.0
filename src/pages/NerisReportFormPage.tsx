@@ -144,6 +144,8 @@ import {
 } from "./neris/NerisEditFields";
 import { NerisWorkflowSettings } from "./neris/NerisWorkflowSettings";
 import "./neris/nerisWorkflows.css";
+import { pickPrimaryUnit, primaryUnitNeedsCheckbox } from "../nerisPrimaryUnit";
+import "./neris/nerisResources.css";
 import {
   placementsForNerisGroup,
   type NerisCustomPlacement,
@@ -358,6 +360,7 @@ interface ResourceUnitEntry {
   showPersonnelSelector: boolean;
   reportWriter: string;
   unitNarrative: string;
+  isPrimary: boolean;
 }
 
 interface EmergingElectrocutionItem {
@@ -1147,6 +1150,7 @@ function NerisReportFormPage({
         showPersonnelSelector: false,
         reportWriter: "",
         unitNarrative: "",
+        isPrimary: index === 0,
       };
     });
   }, [
@@ -1219,6 +1223,7 @@ function NerisReportFormPage({
           showPersonnelSelector: Boolean(item.showPersonnelSelector),
           reportWriter: item.reportWriter?.trim() ?? "",
           unitNarrative: item.unitNarrative ?? "",
+          isPrimary: Boolean(item.isPrimary),
         };
       });
     } catch {
@@ -2705,7 +2710,7 @@ function NerisReportFormPage({
   };
 
   const buildResourceFormPatch = useCallback((units: ResourceUnitEntry[]): Partial<NerisFormValues> => {
-    const primaryUnit = units[0];
+    const primaryUnit = pickPrimaryUnit(units);
     const primaryUnitId = primaryUnit?.unitId ?? "";
     const primaryUnitType = primaryUnit?.unitType ?? "";
     const primaryUnitStaffing = primaryUnit
@@ -2713,7 +2718,7 @@ function NerisReportFormPage({
       : "";
     const primaryUnitResponseMode = primaryUnit?.responseMode ?? "";
     const additionalUnits = units
-      .slice(1)
+      .filter((unit) => unit.unitId.trim() && unit.unitId.trim() !== primaryUnitId)
       .map((unit) => unit.unitId.trim())
       .filter((unitId) => unitId.length > 0)
       .join(", ");
@@ -2746,6 +2751,7 @@ function NerisReportFormPage({
           showPersonnelSelector: unit.showPersonnelSelector,
           reportWriter: unit.reportWriter,
           unitNarrative: unit.unitNarrative,
+          isPrimary: unit.isPrimary,
         })),
       ),
     };
@@ -2834,6 +2840,7 @@ function NerisReportFormPage({
       showPersonnelSelector: false,
       reportWriter: "",
       unitNarrative: "",
+      isPrimary: resourceUnits.length === 0,
     };
     setResourceUnits((prev) => [...prev, newEntry]);
     syncResourceUnitsToIncident([...existingIds, trimmed]);
@@ -5172,6 +5179,7 @@ function NerisReportFormPage({
       if (unit.personnel.trim()) unitBits.push(`Personnel: ${unit.personnel.trim()}`);
       if (unit.reportWriter.trim()) unitBits.push(`Writer: ${unit.reportWriter.trim()}`);
       if (unit.unitNarrative.trim()) unitBits.push(`Narrative: ${unit.unitNarrative.trim()}`);
+      if (pickPrimaryUnit(resourceUnits)?.id === unit.id) unitBits.unshift("Primary unit");
       if (unitBits.length > 0) {
         resourceRows.push({ label: unitIdLabel, value: unitBits.join(" | ") });
       }
@@ -8631,6 +8639,30 @@ function NerisReportFormPage({
                               </span>
                               {unitEntry.isComplete ? "Complete" : "Incomplete"}
                             </button>
+                            {(() => {
+                              const needsCheckbox = primaryUnitNeedsCheckbox(resourceUnits);
+                              const isPrimary = pickPrimaryUnit(resourceUnits)?.id === unitEntry.id;
+                              return (
+                                <label className="neris-resource-primary-unit">
+                                  <input
+                                    type="checkbox"
+                                    checked={isPrimary}
+                                    disabled={!needsCheckbox}
+                                    onChange={() => {
+                                      if (!needsCheckbox) return;
+                                      setResourceUnits((previous) =>
+                                        previous.map((entry) => ({
+                                          ...entry,
+                                          isPrimary: entry.id === unitEntry.id,
+                                        })),
+                                      );
+                                      markNerisFormDirty();
+                                    }}
+                                  />
+                                  Primary unit
+                                </label>
+                              );
+                            })()}
                             {unitShown("personnel") ? (
                             <span className="neris-resource-personnel-indicator">
                               <Users size={14} />

@@ -14,6 +14,7 @@ import {
 } from "./nerisMetadata";
 import { nerisDropdownDisplayLabel } from "./nerisGroupedOptionUtils";
 import { portalPanelStyle } from "./nerisPanelPosition";
+import { pickPrimaryUnit, primaryUnitNeedsCheckbox } from "./nerisPrimaryUnit";
 
 test("CAD 'YYYY-MM-DD HH:MM:SS' received time seeds onset and call times", () => {
   const values = createDefaultNerisFormValues({
@@ -144,6 +145,36 @@ test("a closed dropdown shows the chosen name, and Other shows its group", () =>
     getNerisValueOptions("location_use").find((option) => option.value === "ROADWAY_ACCESS||STREET")?.value,
     "ROADWAY_ACCESS||STREET",
   );
+});
+
+test("primary unit is the earliest on-scene time even when it is listed second", () => {
+  const picked = pickPrimaryUnit([
+    { unitId: "E4", onSceneTime: "2026-12-30T14:20" },
+    { unitId: "A1", onSceneTime: "2026-12-30T14:12" },
+  ]);
+  assert.equal(picked?.unitId, "A1");
+  assert.equal(primaryUnitNeedsCheckbox([
+    { unitId: "E4", onSceneTime: "2026-12-30T14:20" },
+    { unitId: "A1", onSceneTime: "2026-12-30T14:12" },
+  ]), false);
+});
+
+test("primary unit checkbox decides when an on-scene time is missing", () => {
+  const units = [
+    { unitId: "E4", onSceneTime: "2026-12-30T14:12", isPrimary: false },
+    { unitId: "A1", onSceneTime: "", isPrimary: true },
+  ];
+  assert.equal(primaryUnitNeedsCheckbox(units), true);
+  assert.equal(pickPrimaryUnit(units)?.unitId, "A1");
+});
+
+test("primary unit checkbox decides when two units share the earliest on-scene time", () => {
+  const units = [
+    { unitId: "E4", onSceneTime: "2026-12-30T14:12", isPrimary: false },
+    { unitId: "A1", onSceneTime: "2026-12-30T14:12", isPrimary: true },
+  ];
+  assert.equal(primaryUnitNeedsCheckbox(units), true);
+  assert.equal(pickPrimaryUnit(units)?.unitId, "A1");
 });
 
 test("a dropdown panel always fits inside the window", () => {

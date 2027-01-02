@@ -1,1 +1,9 @@
 /* Lane B: styles for the pages in this folder that import this file. Do not add sprint styles to App.css. */
+.neris-settings-hub .page-section {
+  padding-top: 0;
+}
+.neris-settings-custom-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}

@@ -304,7 +304,7 @@ export const MAIN_MENUS: MainMenu[] = [
         accessKey: "page.nerisSettings.view",
         editKey: "neris.settings",
         summary: "Every NERIS setting in one place.",
-        isBuilt: false,
+        isBuilt: true,
         adminOnly: true,
         startsOff: true,
       },

@@ -16,6 +16,7 @@ import {
 } from "./cadDispatchRuleEngine.mjs";
 import { cadIngestGuard, configuredCadIngestSecret } from "./cad/ingestGuard.mjs";
 import { chooseNerisIncidentNumbers } from "./nerisIncidentNumbers.mjs";
+import { pickPrimaryUnit } from "./nerisPrimaryUnit.mjs";
 import { normalizeNerisFieldLayout } from "./nerisFieldLayout.mjs";
 import {
   appendCadNote,
@@ -725,7 +726,17 @@ function extractUnitResponses(formValues, incidentSnapshot, utcOffsetMinutes = 0
     }
   }
 
-  const primaryUnitId = trimValue(formValues.resource_primary_unit_id);
+  let parsedResourceUnits = [];
+  if (resourceUnitsJsonRaw) {
+    try {
+      const parsed = JSON.parse(resourceUnitsJsonRaw);
+      if (Array.isArray(parsed)) parsedResourceUnits = parsed;
+    } catch {
+      parsedResourceUnits = [];
+    }
+  }
+  const pickedPrimary = pickPrimaryUnit(parsedResourceUnits);
+  const primaryUnitId = trimValue(pickedPrimary?.unitId) || trimValue(formValues.resource_primary_unit_id);
   const additionalUnits = parseUnitList(formValues.resource_additional_units);
   const assignedUnits = parseUnitList(incidentSnapshot.assignedUnits);
   const fallbackReportedUnitId = firstAssignedUnit(incidentSnapshot.assignedUnits);
@@ -3573,8 +3584,9 @@ async function applyCadTimes(tenantId, incidentId, plain, timeMap, apparatusReco
   );
   if (!created && !closed && !hasUnitTime) return;
   formValues.resource_units_json = JSON.stringify(units);
-  if (units[0] && !trimValue(formValues.resource_primary_unit_id)) {
-    formValues.resource_primary_unit_id = units[0].unitId;
+  const pickedPrimary = pickPrimaryUnit(units);
+  if (pickedPrimary?.unitId) {
+    formValues.resource_primary_unit_id = pickedPrimary.unitId;
   }
   payload.formValues = formValues;
   payload.reportStatus = trimValue(payload.reportStatus) || "Draft";
