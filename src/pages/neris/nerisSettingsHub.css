@@ -1,9 +1,108 @@
-/* Lane B: styles for the pages in this folder that import this file. Do not add sprint styles to App.css. */
-.neris-settings-hub .page-section {
-  padding-top: 0;
+/* Lane B: NERIS Settings look, matching ePCR Settings tabs. Do not add sprint styles to App.css. */
+.neris-settings-hub .neris-settings-panel {
+  padding: 1rem 1.1rem 1.2rem;
+}
+.neris-settings-hub .ems-settings-tabs {
+  flex-wrap: wrap;
+}
+.neris-settings-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+.neris-settings-toolbar .field-hint {
+  margin: 0;
+  max-width: 72ch;
+}
+.neris-settings-section {
+  border: 1px solid #d5dce6;
+  border-radius: 8px;
+  padding: 0.75rem 0.9rem 0.85rem;
+  margin-bottom: 0.75rem;
+  background: #fff;
+}
+.neris-settings-section h2 {
+  margin: 0 0 0.55rem;
+  font-size: 0.95rem;
+}
+.neris-settings-field-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.neris-settings-field-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.55rem;
+  align-items: center;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #fff;
+}
+.neris-settings-field-row label {
+  font-weight: 600;
+  color: #0f172a;
+}
+.neris-settings-field-row.is-locked label {
+  color: #475569;
+  font-weight: 500;
+}
+.neris-settings-billing-row {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 28rem;
+  margin-bottom: 0.75rem;
+}
+.neris-settings-billing-row > span {
+  font-weight: 600;
 }
 .neris-settings-custom-list {
   list-style: none;
   padding: 0;
   margin: 0 0 12px;
+}
+.neris-settings-hub .narrative-builder-admin,
+.neris-settings-hub .page-section {
+  padding: 0;
+}
+.neris-settings-hub .ems-settings-form {
+  max-width: 560px;
+}
+.neris-settings-hub .ems-settings-form textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background-color: #f8fafc;
+  color: #0f172a;
+  padding: 0.52rem 0.65rem;
+  font-size: 0.84rem;
+}
+.neris-settings-section-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.8rem;
+  border-bottom: 1px solid #d5dce6;
+}
+.neris-settings-hub .narrative-builder-enable-strip {
+  margin-bottom: 0.8rem;
+}
+.neris-settings-section-tabs button {
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+}
+.neris-settings-section-tabs button.active {
+  color: #1d4ed8;
+  border-bottom-color: #1d4ed8;
 }

@@ -112,97 +112,113 @@ export function NerisConfigurationPanel() {
   };
 
   return (
-    <article className="panel">
-      <div className="panel-header">
-        <h2>NERIS Export Configuration</h2>
-      </div>
-      <div className="settings-form">
-        <p className="field-hint">
-          Values used by the Export action on NERIS reports. Stored per tenant. Same settings as Setup/Configuration
-          &gt; NERIS configuration.
-        </p>
-        <label htmlFor="neris-settings-export-url">Export URL (endpoint)</label>
-        <input
-          id="neris-settings-export-url"
-          type="text"
-          placeholder="https://..."
-          value={draft.exportUrl}
-          onChange={(event) => update("exportUrl", event.target.value)}
-        />
-        <label htmlFor="neris-settings-vendor-code">NERIS Entity ID</label>
-        <input
-          id="neris-settings-vendor-code"
-          type="text"
-          placeholder="ex: FD24160543"
-          value={draft.vendorCode}
-          onChange={(event) => update("vendorCode", event.target.value)}
-        />
+    <div className="ems-settings-panel ems-settings-form">
+      <p className="field-hint">
+        Entity ID and export settings used by NERIS reports. Same values as Setup/Configuration &gt; NERIS configuration.
+      </p>
+      <div className="ems-settings-form">
+        <label htmlFor="neris-settings-export-url">
+          Export URL (endpoint)
+          <input
+            id="neris-settings-export-url"
+            type="text"
+            placeholder="https://..."
+            value={draft.exportUrl}
+            onChange={(event) => update("exportUrl", event.target.value)}
+          />
+        </label>
+        <label htmlFor="neris-settings-vendor-code">
+          NERIS Entity ID
+          <input
+            id="neris-settings-vendor-code"
+            type="text"
+            placeholder="ex: FD24160543"
+            value={draft.vendorCode}
+            onChange={(event) => update("vendorCode", event.target.value)}
+          />
+        </label>
         <small className="field-hint">
           OpenAPI format is usually <code>FD########</code> or <code>VN########</code> (for example: FD24160543).
         </small>
-        <label htmlFor="neris-settings-vendor-header">Entity ID header name</label>
-        <input
-          id="neris-settings-vendor-header"
-          type="text"
-          value={draft.vendorHeaderName}
-          onChange={(event) => update("vendorHeaderName", event.target.value)}
-        />
-        <label htmlFor="neris-settings-secret-key">Secret key / API token (direct mode only)</label>
-        <input
-          id="neris-settings-secret-key"
-          type="password"
-          value={draft.secretKey}
-          onChange={(event) => update("secretKey", event.target.value)}
-        />
-        <label htmlFor="neris-settings-auth-header">Auth header name (default from OpenAPI)</label>
-        <input
-          id="neris-settings-auth-header"
-          type="text"
-          value={draft.authHeaderName}
-          onChange={(event) => update("authHeaderName", event.target.value)}
-        />
-        <label htmlFor="neris-settings-auth-scheme">Auth scheme prefix (default from OpenAPI)</label>
-        <input
-          id="neris-settings-auth-scheme"
-          type="text"
-          placeholder="Bearer"
-          value={draft.authScheme}
-          onChange={(event) => update("authScheme", event.target.value)}
-        />
-        <label htmlFor="neris-settings-content-type">Content-Type (default from OpenAPI)</label>
-        <input
-          id="neris-settings-content-type"
-          type="text"
-          value={draft.contentType}
-          onChange={(event) => update("contentType", event.target.value)}
-        />
-        <label htmlFor="neris-settings-version-header">API version header name (optional)</label>
-        <input
-          id="neris-settings-version-header"
-          type="text"
-          value={draft.apiVersionHeaderName}
-          onChange={(event) => update("apiVersionHeaderName", event.target.value)}
-        />
-        <label htmlFor="neris-settings-version-value">API version header value (optional)</label>
-        <input
-          id="neris-settings-version-value"
-          type="text"
-          value={draft.apiVersionHeaderValue}
-          onChange={(event) => update("apiVersionHeaderValue", event.target.value)}
-        />
-        <label htmlFor="neris-settings-affiliation">Person affiliation (one choice per line)</label>
-        <textarea
-          id="neris-settings-affiliation"
-          rows={6}
-          value={affiliation}
-          onChange={(event) => setAffiliation(event.target.value)}
-        />
+        <label htmlFor="neris-settings-vendor-header">
+          Entity ID header name
+          <input
+            id="neris-settings-vendor-header"
+            type="text"
+            value={draft.vendorHeaderName}
+            onChange={(event) => update("vendorHeaderName", event.target.value)}
+          />
+        </label>
+        <label htmlFor="neris-settings-secret-key">
+          Secret key / API token (direct mode only)
+          <input
+            id="neris-settings-secret-key"
+            type="password"
+            value={draft.secretKey}
+            onChange={(event) => update("secretKey", event.target.value)}
+          />
+        </label>
+        <label htmlFor="neris-settings-auth-header">
+          Auth header name (default from OpenAPI)
+          <input
+            id="neris-settings-auth-header"
+            type="text"
+            value={draft.authHeaderName}
+            onChange={(event) => update("authHeaderName", event.target.value)}
+          />
+        </label>
+        <label htmlFor="neris-settings-auth-scheme">
+          Auth scheme prefix (default from OpenAPI)
+          <input
+            id="neris-settings-auth-scheme"
+            type="text"
+            placeholder="Bearer"
+            value={draft.authScheme}
+            onChange={(event) => update("authScheme", event.target.value)}
+          />
+        </label>
+        <label htmlFor="neris-settings-content-type">
+          Content-Type (default from OpenAPI)
+          <input
+            id="neris-settings-content-type"
+            type="text"
+            value={draft.contentType}
+            onChange={(event) => update("contentType", event.target.value)}
+          />
+        </label>
+        <label htmlFor="neris-settings-version-header">
+          API version header name (optional)
+          <input
+            id="neris-settings-version-header"
+            type="text"
+            value={draft.apiVersionHeaderName}
+            onChange={(event) => update("apiVersionHeaderName", event.target.value)}
+          />
+        </label>
+        <label htmlFor="neris-settings-version-value">
+          API version header value (optional)
+          <input
+            id="neris-settings-version-value"
+            type="text"
+            value={draft.apiVersionHeaderValue}
+            onChange={(event) => update("apiVersionHeaderValue", event.target.value)}
+          />
+        </label>
+        <label htmlFor="neris-settings-affiliation">
+          Person affiliation (one choice per line)
+          <textarea
+            id="neris-settings-affiliation"
+            rows={6}
+            value={affiliation}
+            onChange={(event) => setAffiliation(event.target.value)}
+          />
+        </label>
         {message ? <p className="save-message">{message}</p> : null}
         {error ? <p className="auth-error">{error}</p> : null}
-        <button type="button" className="primary-button" disabled={saving} onClick={() => void save()}>
+        <button type="button" className="primary-button compact-button" disabled={saving} onClick={() => void save()}>
           {saving ? "Saving…" : "Save NERIS configuration"}
         </button>
       </div>
-    </article>
+    </div>
   );
 }

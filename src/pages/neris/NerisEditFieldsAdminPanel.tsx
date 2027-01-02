@@ -71,46 +71,41 @@ export function NerisEditFieldsAdminPanel() {
   const customPlacements = placementsForNerisGroup(definitions, sectionId, "", { includeSectionOrphans: true });
 
   return (
-    <section className="page-section">
-      <header className="page-header">
-        <div>
-          <h1>Edit Fields</h1>
-          <p>Hide, require, or add department fields for every NERIS report in this department. Same settings as Edit Fields on a report.</p>
-        </div>
-        <div className="header-actions">
-          <button type="button" className="secondary-button compact-button" onClick={() => setWorkflowsOpen(true)} disabled={!layout}>
-            Workflows
-          </button>
-        </div>
-      </header>
+    <div className="ems-settings-panel">
+      <div className="neris-settings-toolbar">
+        <p className="field-hint">
+          Hide, require, or add department fields for every NERIS report. Same settings as Edit Fields on a report.
+        </p>
+        <button type="button" className="secondary-button compact-button" onClick={() => setWorkflowsOpen(true)} disabled={!layout}>
+          Workflows
+        </button>
+      </div>
       {error ? <p className="field-error">{error}</p> : null}
       {!layout ? (
         <p className="field-hint">Loading…</p>
       ) : (
         <>
-          <nav className="department-editor-toolbar-actions maintenance-tabs" aria-label="NERIS report sections">
+          <nav className="neris-settings-section-tabs" aria-label="NERIS report sections">
             {sections.map((section) => (
               <button
                 key={section.id}
                 type="button"
-                className={section.id === sectionId ? "is-active" : ""}
+                className={section.id === sectionId ? "active" : ""}
                 onClick={() => setSectionId(section.id)}
               >
                 {section.label}
               </button>
             ))}
           </nav>
-          <article className="panel">
-            <NerisEditFieldsList
-              fields={fields}
-              layout={layout}
-              customPlacements={customPlacements}
-              onEditBuiltIn={setEditingBuiltIn}
-              onEditCustom={setEditingCustom}
-              onAdd={() => setAdding(true)}
-              canAdd
-            />
-          </article>
+          <NerisEditFieldsList
+            fields={fields}
+            layout={layout}
+            customPlacements={customPlacements}
+            onEditBuiltIn={setEditingBuiltIn}
+            onEditCustom={setEditingCustom}
+            onAdd={() => setAdding(true)}
+            canAdd
+          />
         </>
       )}
       {editingBuiltIn && layout ? (
@@ -154,6 +149,6 @@ export function NerisEditFieldsAdminPanel() {
           onClose={() => setWorkflowsOpen(false)}
         />
       ) : null}
-    </section>
+    </div>
   );
 }

@@ -7,6 +7,7 @@ import {
 } from "../../fireRecovery/billingRequirements";
 import {
   NERIS_FORM_SECTIONS,
+  type NerisSectionId,
   getNerisFieldsForSection,
   isFieldConditionallyRequiredByNeris,
   isFieldConditionallyRequiredByNerisApi,
@@ -23,6 +24,7 @@ export function NerisRequiredFieldsAdminPage() {
   const [billingLevels, setBillingLevels] = useState<Partial<Record<FireRecoveryRequirementKey, RequirementLevel>>>({});
   const [loadStatus, setLoadStatus] = useState<"idle" | "loading" | "done" | "error">("loading");
   const [saveStatus, setSaveStatus] = useState<string>("");
+  const [sectionId, setSectionId] = useState<NerisSectionId | "billing">("core");
 
   useEffect(() => {
     fetch("/api/department-details")
@@ -83,117 +85,61 @@ export function NerisRequiredFieldsAdminPage() {
   }, [overrideIds, billingLevels]);
 
   return (
-    <section className="page-section">
-      <header className="page-header">
-        <div>
-          <h1>NERIS required fields</h1>
-          <p>Choose which NERIS report fields to treat as required (for &quot;Show Required Fields Only&quot; and validation). Fields required by NERIS are fixed.</p>
-        </div>
-        <div>
-          {loadStatus === "loading" && <span>Loading…</span>}
-          {loadStatus === "done" && (
-            <button type="button" className="primary-button" onClick={save}>
+    <div className="ems-settings-panel">
+      <div className="neris-settings-toolbar">
+        <p className="field-hint">
+          Choose which NERIS report fields to treat as required. Fields required by NERIS stay fixed.
+        </p>
+        <div className="header-actions">
+          {loadStatus === "loading" ? <span className="field-hint">Loading…</span> : null}
+          {saveStatus ? <span className="field-hint">{saveStatus}</span> : null}
+          {loadStatus === "done" ? (
+            <button type="button" className="primary-button compact-button" onClick={save}>
               Save
             </button>
-          )}
-          {saveStatus && <span>{saveStatus}</span>}
+          ) : null}
         </div>
-      </header>
-      {loadStatus === "error" && <p className="error">Could not load department details.</p>}
+      </div>
+      {loadStatus === "error" && <p className="field-error">Could not load department details.</p>}
       {loadStatus === "done" && (
-        <div className="panel-grid">
-          {NERIS_FORM_SECTIONS.map((section) => {
-            const fields = getNerisFieldsForSection(section.id).filter(
-              (field) =>
-                field.id !== "fire_recovery_billing_json" &&
-                field.id !== "location_state" &&
-                field.id !== "location_postal_code",
-            );
-            if (fields.length === 0) return null;
-            return (
-              <details key={section.id} className="panel neris-required-section">
-                <summary>
-                  <h2>{section.label}</h2>
-                </summary>
-                <ul style={{ listStyle: "none", paddingLeft: 0 }}>
-                  {fields.map((field) => {
-                    const requiredByNeris = isFieldRequiredByNeris(field);
-                    const conditionallyRequiredByNeris = isFieldConditionallyRequiredByNerisApi(field);
-                    const recommendedByNeris = isFieldRecommendedByNeris(field);
-                    const conditionallyRequired = isFieldConditionallyRequiredByNeris(field);
-                    const checked = overrideIds.has(field.id);
-                    if (requiredByNeris) {
-                      return (
-                        <li key={field.id} style={{ marginBottom: "0.5rem" }}>
-                          <input type="checkbox" checked disabled aria-label={field.label} />
-                          <label style={{ marginLeft: "0.5rem" }}>Required by NERIS — {field.label}</label>
-                        </li>
-                      );
-                    }
-                    if (conditionallyRequiredByNeris) {
-                      return (
-                        <li key={field.id} style={{ marginBottom: "0.5rem" }}>
-                          <input type="checkbox" checked disabled aria-label={field.label} />
-                          <label style={{ marginLeft: "0.5rem" }}>
-                            Required by NERIS when the matching incident type applies — {field.label}
-                          </label>
-                        </li>
-                      );
-                    }
-                    if (recommendedByNeris) {
-                      return (
-                        <li key={field.id} style={{ marginBottom: "0.5rem" }}>
-                          <input type="checkbox" checked disabled aria-label={field.label} />
-                          <label style={{ marginLeft: "0.5rem" }}>
-                            Recommended by NERIS — {field.label}. Use Edit Fields on the NERIS report to make it optional.
-                          </label>
-                        </li>
-                      );
-                    }
-                    if (conditionallyRequired) {
-                      return (
-                        <li key={field.id} style={{ marginBottom: "0.5rem" }}>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleOverride(field.id)}
-                            aria-label={`Also require always: ${field.label}`}
-                          />
-                          <label style={{ marginLeft: "0.5rem" }}>
-                            Conditionally required by NERIS — {field.label} — also require always
-                          </label>
-                        </li>
-                      );
-                    }
-                    return (
-                      <li key={field.id} style={{ marginBottom: "0.5rem" }}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleOverride(field.id)}
-                          aria-label={field.label}
-                        />
-                        <label style={{ marginLeft: "0.5rem" }}>{field.label}</label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </details>
-            );
-          })}
-          <details className="panel neris-required-section">
-            <summary>
+        <>
+          <nav className="neris-settings-section-tabs" aria-label="Required field sections">
+            {NERIS_FORM_SECTIONS.filter((section) =>
+              getNerisFieldsForSection(section.id).some(
+                (field) =>
+                  field.id !== "fire_recovery_billing_json" &&
+                  field.id !== "location_state" &&
+                  field.id !== "location_postal_code",
+              ),
+            ).map((section) => (
+              <button
+                key={section.id}
+                type="button"
+                className={sectionId === section.id ? "active" : ""}
+                onClick={() => setSectionId(section.id)}
+              >
+                {section.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={sectionId === "billing" ? "active" : ""}
+              onClick={() => setSectionId("billing")}
+            >
+              Fire Recovery Billing
+            </button>
+          </nav>
+          {sectionId === "billing" ? (
+            <section className="neris-settings-section">
               <h2>Fire Recovery Billing</h2>
-            </summary>
-            <p className="field-hint">
-              These choices apply to every party. Is Resident stays Recommended until a department sets it to Required.
-            </p>
-            <ul style={{ listStyle: "none", paddingLeft: 0 }}>
+              <p className="field-hint">
+                These choices apply to every party. Is Resident stays Recommended until a department sets it to Required.
+              </p>
               {FIRE_RECOVERY_REQUIREMENT_ROWS.map((row) => {
                 const selected = billingLevels[row.key] ?? row.defaultLevel;
                 return (
-                  <li key={row.key} style={{ marginBottom: "0.75rem", maxWidth: "28rem" }}>
-                    <label htmlFor={`fr-level-${row.key}`}>{row.label}</label>
+                  <div key={row.key} className="neris-settings-billing-row">
+                    <span>{row.label}</span>
                     <NerisFlatSingleOptionSelect
                       inputId={`fr-level-${row.key}`}
                       value={selected}
@@ -211,13 +157,59 @@ export function NerisRequiredFieldsAdminPage() {
                         setBillingLevels((previous) => ({ ...previous, [row.key]: level }));
                       }}
                     />
-                  </li>
+                  </div>
                 );
               })}
-            </ul>
-          </details>
-        </div>
+            </section>
+          ) : (
+            <section className="neris-settings-section">
+              <h2>{NERIS_FORM_SECTIONS.find((section) => section.id === sectionId)?.label ?? "Fields"}</h2>
+              <ul className="neris-settings-field-list">
+                {getNerisFieldsForSection(sectionId)
+                  .filter(
+                    (field) =>
+                      field.id !== "fire_recovery_billing_json" &&
+                      field.id !== "location_state" &&
+                      field.id !== "location_postal_code",
+                  )
+                  .map((field) => {
+                    const requiredByNeris = isFieldRequiredByNeris(field);
+                    const conditionallyRequiredByNeris = isFieldConditionallyRequiredByNerisApi(field);
+                    const recommendedByNeris = isFieldRecommendedByNeris(field);
+                    const conditionallyRequired = isFieldConditionallyRequiredByNeris(field);
+                    const checked = overrideIds.has(field.id);
+                    const locked = requiredByNeris || conditionallyRequiredByNeris || recommendedByNeris;
+                    const tag = requiredByNeris
+                      ? "Required by NERIS"
+                      : conditionallyRequiredByNeris
+                        ? "Required when the incident type applies"
+                        : recommendedByNeris
+                          ? "Recommended by NERIS"
+                          : conditionallyRequired
+                            ? "Also require always"
+                            : "";
+                    return (
+                      <li key={field.id} className={`neris-settings-field-row${locked ? " is-locked" : ""}`}>
+                        <input
+                          id={`neris-required-${field.id}`}
+                          type="checkbox"
+                          checked={locked ? true : checked}
+                          disabled={locked}
+                          onChange={() => toggleOverride(field.id)}
+                          aria-label={
+                            conditionallyRequired ? `Also require always: ${field.label}` : field.label
+                          }
+                        />
+                        <label htmlFor={`neris-required-${field.id}`}>{field.label}</label>
+                        {tag ? <span className="ems-edit-tag">{tag}</span> : <span />}
+                      </li>
+                    );
+                  })}
+              </ul>
+            </section>
+          )}
+        </>
       )}
-    </section>
+    </div>
   );
 }

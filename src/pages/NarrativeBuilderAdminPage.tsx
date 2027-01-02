@@ -100,7 +100,7 @@ function buildAdminPreview(segments: NarrativeSegment[]): string {
   return parts.filter((p) => p.length > 0).join(" ");
 }
 
-export function NarrativeBuilderAdminPage() {
+export function NarrativeBuilderAdminPage({ embedded = false }: { embedded?: boolean }) {
   const [templates, setTemplates] = useState<NarrativeTemplate[]>([]);
   const [narrativeBuilderEnabled, setNarrativeBuilderEnabled] = useState(false);
   const [loadStatus, setLoadStatus] = useState<"idle" | "loading" | "done" | "error">("loading");
@@ -305,7 +305,7 @@ export function NarrativeBuilderAdminPage() {
   );
 
   return (
-    <section className="page-section narrative-builder-admin">
+    <section className={`page-section narrative-builder-admin${embedded ? " is-embedded" : ""}`}>
       <div className="narrative-builder-enable-strip">
         <label className="narrative-builder-enable-label">
           <input
@@ -325,25 +325,41 @@ export function NarrativeBuilderAdminPage() {
           When enabled, the NERIS report form will show &quot;Use Narrative Builder&quot; so users can insert a template into the narrative field.
         </p>
       </div>
-      <header className="page-header">
-        <div>
-          <h1>Narrative Builder</h1>
-          <p>
-            Create templates that combine fixed text, NERIS field values, and user-fillable slots.
-            End users can pick a template in the NERIS report form to fill the narrative.
-            Edits auto-save to the department. A new template is kept as a local draft until you click
-            Add template.
+      {embedded ? (
+        <div className="neris-settings-toolbar">
+          <p className="field-hint">
+            Templates combine fixed text, NERIS field values, and user-fillable slots. Crews pick a template on the NERIS report.
           </p>
+          <div className="header-actions">
+            {saveStatus ? <span className="field-hint">{saveStatus}</span> : null}
+            {loadStatus === "done" ? (
+              <button type="button" className="primary-button compact-button" onClick={() => void save()}>
+                Save
+              </button>
+            ) : null}
+          </div>
         </div>
-        <div>
-          {loadStatus === "done" && (
-            <button type="button" className="primary-button" onClick={() => void save()}>
-              Save
-            </button>
-          )}
-          {saveStatus && <span>{saveStatus}</span>}
-        </div>
-      </header>
+      ) : (
+        <header className="page-header">
+          <div>
+            <h1>Narrative Builder</h1>
+            <p>
+              Create templates that combine fixed text, NERIS field values, and user-fillable slots.
+              End users can pick a template in the NERIS report form to fill the narrative.
+              Edits auto-save to the department. A new template is kept as a local draft until you click
+              Add template.
+            </p>
+          </div>
+          <div>
+            {loadStatus === "done" && (
+              <button type="button" className="primary-button" onClick={() => void save()}>
+                Save
+              </button>
+            )}
+            {saveStatus && <span>{saveStatus}</span>}
+          </div>
+        </header>
+      )}
 
       {loadStatus === "loading" && <p>Loading…</p>}
       {loadStatus === "error" && (
@@ -353,7 +369,7 @@ export function NarrativeBuilderAdminPage() {
       {loadStatus === "done" && (
         <>
           <div className="narrative-builder-toolbar">
-            <button type="button" className="primary-button" onClick={startAdd}>
+            <button type="button" className={`primary-button${embedded ? " compact-button" : ""}`} onClick={startAdd}>
               Add new template
             </button>
           </div>

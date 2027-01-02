@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ChevronLeft } from "lucide-react";
 import { NarrativeBuilderAdminPage } from "../NarrativeBuilderAdminPage";
 import { useTabParam } from "../../useTabParam";
 import { useMyPermissions } from "../../useMyPermissions";
@@ -40,6 +42,9 @@ function sessionRole(): string {
 
 /** Reporting > NERIS Settings and Admin Functions > NERIS Reporting. Admin only. */
 export function NerisSettingsHubPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const fromAdmin = location.pathname.startsWith("/admin-functions");
   const grants = useMyPermissions();
   const canManage = isAdminOrHigher(sessionRole()) || grants?.["neris.settings"] === true;
   const [tab, setTab] = useState<Tab>("required-fields");
@@ -48,10 +53,7 @@ export function NerisSettingsHubPage() {
   if (!canManage && grants !== null) {
     return (
       <section className="page-section">
-        <header className="page-header">
-          <h1>NERIS Settings</h1>
-        </header>
-        <p className="field-hint">NERIS Settings is for department admins.</p>
+        <p className="field-error">NERIS Settings is for department admins.</p>
       </section>
     );
   }
@@ -60,28 +62,37 @@ export function NerisSettingsHubPage() {
     <section className="page-section neris-settings-hub">
       <header className="page-header">
         <div>
-          <h1>NERIS Settings</h1>
-          <p>Required fields, Edit Fields, custom fields, Narrative Builder, NERIS configuration, and Fire Recovery. A save here is the same save as the other NERIS setting screens.</p>
+          <button
+            type="button"
+            className="link-button maintenance-icon-button"
+            onClick={() => navigate(fromAdmin ? "/admin-functions" : "/reporting/neris")}
+          >
+            <ChevronLeft size={14} aria-hidden="true" /> {fromAdmin ? "Admin Functions" : "NERIS"}
+          </button>
+          <h1 className="page-title-keep">{fromAdmin ? "NERIS Reporting" : "NERIS Settings"}</h1>
+          <p>Required fields, Edit Fields, custom fields, Narrative Builder, NERIS configuration, and Fire Recovery.</p>
         </div>
       </header>
-      <nav className="department-editor-toolbar-actions maintenance-tabs" aria-label="NERIS settings">
+      <nav className="ems-settings-tabs" aria-label="NERIS settings">
         {TABS.map((entry) => (
           <button
             key={entry.id}
             type="button"
-            className={tab === entry.id ? "is-active" : ""}
+            className={tab === entry.id ? "active" : ""}
             onClick={() => setTab(entry.id)}
           >
             {entry.label}
           </button>
         ))}
       </nav>
-      {tab === "required-fields" ? <NerisRequiredFieldsAdminPage /> : null}
-      {tab === "edit-fields" ? <NerisEditFieldsAdminPanel /> : null}
-      {tab === "custom-fields" ? <NerisCustomFieldsAdminPanel /> : null}
-      {tab === "narrative-builder" ? <NarrativeBuilderAdminPage /> : null}
-      {tab === "configuration" ? <NerisConfigurationPanel /> : null}
-      {tab === "fire-recovery" ? <NerisFireRecoverySettingsPanel /> : null}
+      <article className="panel neris-settings-panel">
+        {tab === "required-fields" ? <NerisRequiredFieldsAdminPage /> : null}
+        {tab === "edit-fields" ? <NerisEditFieldsAdminPanel /> : null}
+        {tab === "custom-fields" ? <NerisCustomFieldsAdminPanel /> : null}
+        {tab === "narrative-builder" ? <NarrativeBuilderAdminPage embedded /> : null}
+        {tab === "configuration" ? <NerisConfigurationPanel /> : null}
+        {tab === "fire-recovery" ? <NerisFireRecoverySettingsPanel /> : null}
+      </article>
     </section>
   );
 }

@@ -77,11 +77,8 @@ export function NerisFireRecoverySettingsPanel() {
   };
 
   return (
-    <article className="panel">
-      <div className="panel-header">
-        <h2>Fire Recovery</h2>
-      </div>
-      <div className="settings-form">
+    <div className="ems-settings-panel ems-settings-form">
+      <div className="ems-settings-form">
         {serverBanner ? (
           <p className="field-hint" id="neris-settings-fire-recovery-banner">
             <strong>{serverBanner}</strong>
@@ -96,49 +93,54 @@ export function NerisFireRecoverySettingsPanel() {
           Username and password here are required for Fire Recovery API calls. Same settings as Setup/Configuration
           &gt; Fire Recovery.
         </p>
-        <label htmlFor="neris-settings-fr-username">Username</label>
-        <input
-          id="neris-settings-fr-username"
-          type="text"
-          autoComplete="off"
-          value={apiUsername}
-          onChange={(event) => setApiUsername(event.target.value)}
-        />
-        <label htmlFor="neris-settings-fr-password">Password</label>
-        <input
-          id="neris-settings-fr-password"
-          type="password"
-          autoComplete="new-password"
-          placeholder={passwordIsSet ? "Leave blank to keep saved password" : "Password"}
-          value={apiPasswordInput}
-          onChange={(event) => setApiPasswordInput(event.target.value)}
-        />
+        <label htmlFor="neris-settings-fr-username">
+          Username
+          <input
+            id="neris-settings-fr-username"
+            type="text"
+            autoComplete="off"
+            value={apiUsername}
+            onChange={(event) => setApiUsername(event.target.value)}
+          />
+        </label>
+        <label htmlFor="neris-settings-fr-password">
+          Password
+          <input
+            id="neris-settings-fr-password"
+            type="password"
+            autoComplete="new-password"
+            placeholder={passwordIsSet ? "Leave blank to keep saved password" : "Password"}
+            value={apiPasswordInput}
+            onChange={(event) => setApiPasswordInput(event.target.value)}
+          />
+        </label>
         {passwordIsSet ? <p className="field-hint">A password is saved for this tenant.</p> : null}
-        <label htmlFor="neris-settings-fr-dept-name">Department name</label>
-        <input
-          id="neris-settings-fr-dept-name"
-          type="text"
-          placeholder="e.g. Crescent-Iroquois Fire Protection District"
-          value={departmentName}
-          onChange={(event) => setDepartmentName(event.target.value)}
-        />
+        <label htmlFor="neris-settings-fr-dept-name">
+          Department name
+          <input
+            id="neris-settings-fr-dept-name"
+            type="text"
+            placeholder="e.g. Crescent-Iroquois Fire Protection District"
+            value={departmentName}
+            onChange={(event) => setDepartmentName(event.target.value)}
+          />
+        </label>
         {message ? <p className="save-message">{message}</p> : null}
         {error ? <p className="auth-error">{error}</p> : null}
-        <button type="button" className="primary-button" disabled={saving} onClick={handleSave}>
+        <button type="button" className="primary-button compact-button" disabled={saving} onClick={handleSave}>
           {saving ? "Saving…" : "Save Fire Recovery"}
         </button>
         {passwordIsSet ? (
           <button
             type="button"
-            className="secondary-button"
+            className="secondary-button compact-button"
             disabled={saving}
             onClick={handleClearPassword}
-            style={{ marginLeft: "0.5rem" }}
           >
             Remove saved password
           </button>
         ) : null}
       </div>
-    </article>
+    </div>
   );
 }

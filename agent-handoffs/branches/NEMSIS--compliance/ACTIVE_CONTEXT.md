@@ -5,12 +5,12 @@
 Updated: 2027-01-01 (America/Chicago). Product version **2.1.2**.
 
 ## Tip
-- Branch `NEMSIS/compliance` at B1 (`0d59f5a` plus this handoff). Staging `staging/staging-checks` (`https://kankakee.staging.fireultimate.app`).
-- Sprint B1 is on staging. Click session B-1 waiting. NERIS Edit Fields click-check still waiting.
+- Branch `NEMSIS/compliance`. Staging `staging/staging-checks` (`https://kankakee.staging.fireultimate.app`).
+- Sprint B1 click checks passed. NERIS Reporting / NERIS Settings restyle is the waiting click-check. B2 not started.
 
 ## Next
-- Operator click-check B-1 (B0 + B1; B2 not built yet). Then sprint B2.
-- B2 must move the rules in `src/nerisEditCatalog.ts` to the new rule format, not write a second copy.
+- Operator click-check the NERIS Settings look (tabs like ePCR Settings) on kankakee staging.
+- Then sprint B2. B2 must move the rules in `src/nerisEditCatalog.ts` to the new rule format, not write a second copy.
 
 ## Hard rules
 - Merge staging at session start. Conflict: stop and name the files. Never force-push.
