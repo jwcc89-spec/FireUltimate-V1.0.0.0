@@ -350,7 +350,7 @@ const laneB: Batch[] = [
     click: "Production smoke (operator, 10 min).",
   },
   {
-    id: "B1", title: "NERIS Settings from three places, Configure Table, primary unit", status: "New",
+    id: "B1", title: "NERIS Settings from three places, Configure Table, primary unit", status: "Next",
     when: "Dec 30", agentTime: "60 min", model: NORMAL,
     refs: "Operator Dec 29: settings reachable from the NERIS menu, the side menu, and Admin Functions; priority N3 and N17",
     problem: "NERIS settings are spread over Admin Functions > NERIS Reporting, Setup/Configuration > NERIS configuration, Narrative Builder, custom fields and Fire Recovery.",

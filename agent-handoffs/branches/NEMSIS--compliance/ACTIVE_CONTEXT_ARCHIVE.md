@@ -47,3 +47,6 @@
 - Research done: 14.1 `docs/ems/emsmc-billing-research.md` (questions sent 12-23), 14b.1 `docs/ems/physio-lifenet-research.md`.
 - Staging migrations applied: `20261214180000_add_custom_fields_and_ems_qm`, `20261224190000_add_ems_qm_review_score`. Production list: `docs/ems/production-rollout-checklist.md`.
 - Workflow rules convert to the shared rule format when Shared foundations Stage 7 decides.
+
+## 2027-01-01 NERIS Edit Fields follow-up
+- Steps 1-4 built and merged to staging. Operator click-check still waiting. Next after that: B1 then B2.
