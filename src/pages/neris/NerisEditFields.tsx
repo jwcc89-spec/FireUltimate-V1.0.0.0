@@ -12,7 +12,9 @@ import {
   type NerisSectionId,
 } from "../../nerisMetadata";
 import {
+  NERIS_MAX_BUTTONS,
   allNerisEditFields,
+  canUseNerisButtons,
   findNerisEditField,
   nerisEditFieldOptions,
   nerisEditPolicy,
@@ -29,10 +31,12 @@ type Option = { value: string; label: string };
 export function OptionPicker({
   options,
   chosen,
+  max,
   onChange,
 }: {
   options: Option[];
   chosen: string[];
+  max?: number;
   onChange: (next: string[]) => void;
 }) {
   const [filter, setFilter] = useState("");
@@ -58,6 +62,7 @@ export function OptionPicker({
               <input
                 type="checkbox"
                 checked={on}
+                disabled={!on && max !== undefined && chosen.length >= max}
                 onChange={() =>
                   onChange(on ? chosen.filter((value) => value !== option.value) : [...chosen, option.value])
                 }
@@ -171,6 +176,10 @@ export function NerisFieldSettingsDialog({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const buttonsAllowed = Boolean(builtIn && canUseNerisButtons(builtIn));
+  const currentButtons = layout.fieldButtons?.[field.id];
+  const [answerLayout, setAnswerLayout] = useState<"default" | "dropdown" | "buttons">(currentButtons?.mode ?? "default");
+  const [buttonCodes, setButtonCodes] = useState<string[]>(currentButtons?.codes ?? []);
   const listKind = custom && (custom.definition.kind === "select" || custom.definition.kind === "multi");
   const savedConditionKey = layout.requiredWhen[field.id]?.key ?? "";
 
@@ -227,12 +236,23 @@ export function NerisFieldSettingsDialog({
         const requiredWhenMap = { ...layout.requiredWhen };
         if (canRequire && rule && !nerisLocked && !hidden) requiredWhenMap[field.id] = rule;
         else if (canRequire) delete requiredWhenMap[field.id];
+        if (buttonsAllowed && answerLayout === "buttons" && buttonCodes.length === 0) {
+          setError("Pick at least one answer for the buttons.");
+          setSaving(false);
+          return;
+        }
+        const fieldButtons = { ...(layout.fieldButtons ?? {}) };
+        if (buttonsAllowed && answerLayout === "dropdown") fieldButtons[field.id] = { mode: "dropdown", codes: [] };
+        else if (buttonsAllowed && answerLayout === "buttons") {
+          fieldButtons[field.id] = { mode: "buttons", codes: buttonCodes.slice(0, NERIS_MAX_BUTTONS) };
+        } else delete fieldButtons[field.id];
         await onSaveLayout({
           ...layout,
           hiddenFields: [...hiddenFields],
           requiredFields: [...requiredFields],
           requiredWhen: requiredWhenMap,
           relaxedRequiredFields: [...relaxedRequiredFields],
+          fieldButtons,
         });
       }
       onCancel();
@@ -344,6 +364,43 @@ export function NerisFieldSettingsDialog({
           keepIds={savedConditionKey ? [savedConditionKey] : []}
         />
       ) : null}
+      {!custom && buttonsAllowed ? (
+        <div className="property-form-wide">
+          <span className="ems-edit-label">Answers shown as</span>
+          <div className="ems-edit-radios">
+            {(
+              [
+                ["default", "Standard"],
+                ["dropdown", "Dropdown only"],
+                ["buttons", `Up to ${NERIS_MAX_BUTTONS} buttons + Other`],
+              ] as const
+            ).map(([value, label]) => (
+              <label key={value} className="ems-edit-check">
+                <input
+                  type="radio"
+                  name={`neris-layout-${field.id}`}
+                  checked={answerLayout === value}
+                  onChange={() => setAnswerLayout(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          {answerLayout === "buttons" ? (
+            <>
+              <p className="field-hint">
+                Pick the answers crews use most ({buttonCodes.length}/{NERIS_MAX_BUTTONS}). Every other answer stays under Other.
+              </p>
+              <OptionPicker
+                options={nerisEditFieldOptions(builtIn).map((option) => ({ value: option.value, label: option.label }))}
+                chosen={buttonCodes}
+                max={NERIS_MAX_BUTTONS}
+                onChange={setButtonCodes}
+              />
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </EditDialog>
   );
 }
@@ -382,6 +439,10 @@ export function NerisEditFieldsList({
             ? "Required when…"
             : "",
           hidden.has(field.id) && !policy.locked ? "Hidden" : "",
+          layout?.fieldButtons?.[field.id]?.mode === "dropdown" ? "Dropdown" : "",
+          layout?.fieldButtons?.[field.id]?.mode === "buttons"
+            ? `${layout.fieldButtons[field.id].codes.length} buttons`
+            : "",
         ].filter(Boolean);
         return (
           <button

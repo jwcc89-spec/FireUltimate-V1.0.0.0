@@ -132,8 +132,10 @@ import {
   riskDetailRequiredIds,
   riskProtectionOpen,
   unitFieldId,
+  findNerisEditField,
   type NerisUnitFieldKey,
 } from "../nerisEditCatalog";
+import { NerisChoiceField } from "./neris/NerisChoiceField";
 import { NerisCustomFieldsCard } from "./NerisCustomFieldsCard";
 import {
   NerisAddDepartmentFieldDialog,
@@ -653,6 +655,7 @@ function NerisReportFormPage({
             ...layout,
             workflows: layout.workflows ?? [],
             relaxedRequiredFields: layout.relaxedRequiredFields ?? [],
+            fieldButtons: layout.fieldButtons ?? {},
           });
         }
       })
@@ -6610,7 +6613,16 @@ function NerisReportFormPage({
         ) : null}
 
         {field.inputKind === "select" ? (
-          isAidGivenQuestionField ? null : isSingleChoiceButtonField ? (
+          isAidGivenQuestionField ? null : (
+          <NerisChoiceField
+            field={findNerisEditField(field.id) ?? field}
+            layout={fieldLayout}
+            value={normalizedSingleValue}
+            options={options}
+            disabled={!canEdit || (isNoActionReasonField && isNoActionReasonDisabled)}
+            inputId={inputId}
+            onChange={(nextValue) => updateFieldValue(field.id, nextValue)}
+            standard={isSingleChoiceButtonField ? (
             <div
               className={`neris-single-choice-row${
                 isNoActionReasonField && isNoActionReasonDisabled ? " disabled" : ""
@@ -6680,10 +6692,28 @@ function NerisReportFormPage({
               allowClear={!isRequired}
             />
           )
+            }
+          />
+          )
         ) : null}
 
         {field.inputKind === "multiselect" ? (
-          isAdditionalIncidentTypesField ? (
+          <NerisChoiceField
+            field={findNerisEditField(field.id) ?? field}
+            layout={fieldLayout}
+            value={value}
+            options={options}
+            disabled={!canEdit || (isActionsTakenField && isActionsTakenDisabled)}
+            inputId={inputId}
+            maxSelections={isAdditionalIncidentTypesField ? 2 : undefined}
+            onChange={(nextValue) => {
+              if (isAdditionalIncidentTypesField) {
+                const count = nextValue.split(",").map((entry) => entry.trim()).filter(Boolean).length;
+                if (count > 2) return;
+              }
+              updateFieldValue(field.id, nextValue);
+            }}
+            standard={isAdditionalIncidentTypesField ? (
             <NerisGroupedOptionSelect
               inputId={inputId}
               value={value}
@@ -6737,6 +6767,8 @@ function NerisReportFormPage({
               searchPlaceholder={`Search ${field.label.toLowerCase()}...`}
             />
           )
+            }
+          />
         ) : null}
 
         {field.helperText ? <small className="field-hint">{field.helperText}</small> : null}
@@ -7632,6 +7664,15 @@ function NerisReportFormPage({
                       Risk reduction completed
                       {riskRequiredMark("risk_reduction_completed", Boolean(riskReductionCompletedValue))}
                     </label>
+                    <NerisChoiceField
+                      field={findNerisEditField("risk_reduction_completed")!}
+                      layout={fieldLayout}
+                      value={riskReductionCompletedValue}
+                      options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                      disabled={!canEdit}
+                      inputId="neris-risk-reduction-completed"
+                      onChange={(nextValue) => updateFieldValue("risk_reduction_completed", nextValue)}
+                      standard={
                     <div className="neris-single-choice-row" role="group" aria-label="Risk reduction completed">
                       {RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS.map((option) => {
                         const isSelected = option.value === riskReductionCompletedValue;
@@ -7653,6 +7694,8 @@ function NerisReportFormPage({
                         );
                       })}
                     </div>
+                      }
+                    />
                     {riskError("risk_reduction_completed")}
                   </div>
                   ) : null}
@@ -7663,6 +7706,15 @@ function NerisReportFormPage({
                       Follow-up required
                       {riskRequiredMark("risk_reduction_follow_up_required", Boolean(riskReductionFollowUpValue))}
                     </label>
+                    <NerisChoiceField
+                      field={findNerisEditField("risk_reduction_follow_up_required")!}
+                      layout={fieldLayout}
+                      value={riskReductionFollowUpValue}
+                      options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                      disabled={!canEdit}
+                      inputId="neris-risk-reduction-follow-up"
+                      onChange={(nextValue) => updateFieldValue("risk_reduction_follow_up_required", nextValue)}
+                      standard={
                     <div className="neris-single-choice-row" role="group" aria-label="Follow-up required">
                       {RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS.map((option) => {
                         const isSelected = option.value === riskReductionFollowUpValue;
@@ -7684,6 +7736,8 @@ function NerisReportFormPage({
                         );
                       })}
                     </div>
+                      }
+                    />
                     {riskError("risk_reduction_follow_up_required")}
                   </div>
                   ) : null}
@@ -7694,6 +7748,15 @@ function NerisReportFormPage({
                       Contact Made?
                       {riskRequiredMark("risk_reduction_contacts_made", Boolean(riskReductionContactMadeValue))}
                     </label>
+                    <NerisChoiceField
+                      field={findNerisEditField("risk_reduction_contacts_made")!}
+                      layout={fieldLayout}
+                      value={riskReductionContactMadeValue}
+                      options={RISK_REDUCTION_YES_NO_OPTIONS}
+                      disabled={!canEdit}
+                      inputId="neris-risk-reduction-contacts-made"
+                      onChange={(nextValue) => updateFieldValue("risk_reduction_contacts_made", nextValue)}
+                      standard={
                     <div className="neris-single-choice-row" role="group" aria-label="Contact made">
                       {RISK_REDUCTION_YES_NO_OPTIONS.map((option) => {
                         const isSelected = option.value === riskReductionContactMadeValue;
@@ -7715,6 +7778,8 @@ function NerisReportFormPage({
                         );
                       })}
                     </div>
+                      }
+                    />
                     {riskError("risk_reduction_contacts_made")}
                   </div>
                   ) : null}
@@ -7916,6 +7981,15 @@ function NerisReportFormPage({
                         Was there at least one smoke alarm present?
                         {protectionFieldRequired("risk_reduction_smoke_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_smoke_alarm_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionSmokeAlarmPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-smoke-alarm-present"
+                        onChange={(nextValue) => updateFieldValue("risk_reduction_smoke_alarm_present", nextValue)}
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -7941,6 +8015,8 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
+                        }
+                      />
                       {riskError("risk_reduction_smoke_alarm_present")}
 
                       {riskFollowUpOpen("risk_reduction_smoke_alarm_present", ["risk_reduction_smoke_alarm_working", "risk_reduction_smoke_alarm_types"]) ? (
@@ -7951,6 +8027,15 @@ function NerisReportFormPage({
                               Was there at least one working or successfully test smoke alarm?
                               {riskRequiredMark("risk_reduction_smoke_alarm_working", Boolean(riskReductionSmokeAlarmWorkingValue))}
                             </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_smoke_alarm_working")!}
+                              layout={fieldLayout}
+                              value={riskReductionSmokeAlarmWorkingValue}
+                              options={RISK_REDUCTION_YES_NO_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="neris-risk-reduction-smoke-alarm-working"
+                              onChange={(nextValue) => updateFieldValue("risk_reduction_smoke_alarm_working", nextValue)}
+                              standard={
                             <div
                               className="neris-single-choice-row"
                               role="group"
@@ -7982,6 +8067,8 @@ function NerisReportFormPage({
                                 );
                               })}
                             </div>
+                              }
+                            />
                             {riskError("risk_reduction_smoke_alarm_working")}
                           </div>
                           ) : null}
@@ -7991,6 +8078,17 @@ function NerisReportFormPage({
                               Smoke Alarm Type(s)
                               {riskRequiredMark("risk_reduction_smoke_alarm_types", Boolean((formValues.risk_reduction_smoke_alarm_types ?? "").trim()))}
                             </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_smoke_alarm_types")!}
+                              layout={fieldLayout}
+                              value={formValues.risk_reduction_smoke_alarm_types ?? ""}
+                              options={RISK_REDUCTION_SMOKE_ALARM_TYPE_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="risk-reduction-smoke-alarm-types"
+                              onChange={(nextValue) =>
+                                updateFieldValue("risk_reduction_smoke_alarm_types", nextValue)
+                              }
+                              standard={
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-smoke-alarm-types"
                               value={formValues.risk_reduction_smoke_alarm_types ?? ""}
@@ -8000,6 +8098,8 @@ function NerisReportFormPage({
                               }
                               placeholder="Select smoke alarm type(s)"
                               searchPlaceholder="Search smoke alarm types..."
+                            />
+                              }
                             />
                             {riskError("risk_reduction_smoke_alarm_types")}
                           </div>
@@ -8015,6 +8115,15 @@ function NerisReportFormPage({
                         Was there at least one fire alarm present?
                         {protectionFieldRequired("risk_reduction_fire_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_fire_alarm_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionFireAlarmPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-fire-alarm-present"
+                        onChange={(nextValue) => updateFieldValue("risk_reduction_fire_alarm_present", nextValue)}
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -8040,6 +8149,8 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
+                        }
+                      />
                       {riskError("risk_reduction_fire_alarm_present")}
                       {riskFollowUpOpen("risk_reduction_fire_alarm_present", ["risk_reduction_fire_alarm_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
@@ -8049,6 +8160,17 @@ function NerisReportFormPage({
                               Fire Alarm Type(s)
                               {riskRequiredMark("risk_reduction_fire_alarm_types", Boolean((formValues.risk_reduction_fire_alarm_types ?? "").trim()))}
                             </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_fire_alarm_types")!}
+                              layout={fieldLayout}
+                              value={formValues.risk_reduction_fire_alarm_types ?? ""}
+                              options={RISK_REDUCTION_FIRE_ALARM_TYPE_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="risk-reduction-fire-alarm-types"
+                              onChange={(nextValue) =>
+                                updateFieldValue("risk_reduction_fire_alarm_types", nextValue)
+                              }
+                              standard={
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-fire-alarm-types"
                               value={formValues.risk_reduction_fire_alarm_types ?? ""}
@@ -8058,6 +8180,8 @@ function NerisReportFormPage({
                               }
                               placeholder="Select fire alarm type(s)"
                               searchPlaceholder="Search fire alarm types..."
+                            />
+                              }
                             />
                             {riskError("risk_reduction_fire_alarm_types")}
                           </div>
@@ -8073,6 +8197,15 @@ function NerisReportFormPage({
                         Were there any other alarms present?
                         {protectionFieldRequired("risk_reduction_other_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_other_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_other_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_other_alarm_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionOtherAlarmPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-other-alarm-present"
+                        onChange={(nextValue) => updateFieldValue("risk_reduction_other_alarm_present", nextValue)}
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -8098,6 +8231,8 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
+                        }
+                      />
                       {riskError("risk_reduction_other_alarm_present")}
                       {riskFollowUpOpen("risk_reduction_other_alarm_present", ["risk_reduction_other_alarm_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
@@ -8107,6 +8242,17 @@ function NerisReportFormPage({
                               Other Alarm Type(s)
                               {riskRequiredMark("risk_reduction_other_alarm_types", Boolean((formValues.risk_reduction_other_alarm_types ?? "").trim()))}
                             </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_other_alarm_types")!}
+                              layout={fieldLayout}
+                              value={formValues.risk_reduction_other_alarm_types ?? ""}
+                              options={RISK_REDUCTION_OTHER_ALARM_TYPE_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="risk-reduction-other-alarm-types"
+                              onChange={(nextValue) =>
+                                updateFieldValue("risk_reduction_other_alarm_types", nextValue)
+                              }
+                              standard={
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-other-alarm-types"
                               value={formValues.risk_reduction_other_alarm_types ?? ""}
@@ -8116,6 +8262,8 @@ function NerisReportFormPage({
                               }
                               placeholder="Select other alarm type(s)"
                               searchPlaceholder="Search other alarm types..."
+                            />
+                              }
                             />
                             {riskError("risk_reduction_other_alarm_types")}
                           </div>
@@ -8131,6 +8279,20 @@ function NerisReportFormPage({
                         Were there any fire suppression systems present?
                         {protectionFieldRequired("risk_reduction_fire_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_fire_suppression_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionFireSuppressionPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-fire-suppression-present"
+                        onChange={(nextValue) => {
+                          updateFieldValue("risk_reduction_fire_suppression_present", nextValue);
+                          if (nextValue === "YES" && riskReductionSuppressionSystems.length === 0) {
+                            addRiskReductionSuppressionSystem();
+                          }
+                        }}
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -8167,6 +8329,8 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
+                        }
+                      />
                       {riskError("risk_reduction_fire_suppression_present")}
 
                       {riskFollowUpOpen("risk_reduction_fire_suppression_present", ["risk_reduction_fire_suppression_systems_json"]) ? (
@@ -8261,6 +8425,17 @@ function NerisReportFormPage({
                         Was there at least one cooking fire suppression system present?
                         {protectionFieldRequired("risk_reduction_cooking_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_cooking_suppression_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionCookingSuppressionPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-cooking-suppression-present"
+                        onChange={(nextValue) =>
+                          updateFieldValue("risk_reduction_cooking_suppression_present", nextValue)
+                        }
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -8290,6 +8465,8 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
+                        }
+                      />
                       {riskError("risk_reduction_cooking_suppression_present")}
                       {riskFollowUpOpen("risk_reduction_cooking_suppression_present", ["risk_reduction_cooking_suppression_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
@@ -8299,6 +8476,17 @@ function NerisReportFormPage({
                               Cooking Fire Suppression Type(s)
                               {riskRequiredMark("risk_reduction_cooking_suppression_types", Boolean((formValues.risk_reduction_cooking_suppression_types ?? "").trim()))}
                             </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_cooking_suppression_types")!}
+                              layout={fieldLayout}
+                              value={formValues.risk_reduction_cooking_suppression_types ?? ""}
+                              options={RISK_REDUCTION_COOKING_SUPPRESSION_TYPE_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="risk-reduction-cooking-suppression-types"
+                              onChange={(nextValue) =>
+                                updateFieldValue("risk_reduction_cooking_suppression_types", nextValue)
+                              }
+                              standard={
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-cooking-suppression-types"
                               value={formValues.risk_reduction_cooking_suppression_types ?? ""}
@@ -8311,6 +8499,8 @@ function NerisReportFormPage({
                               }
                               placeholder="Select cooking fire suppression type(s)"
                               searchPlaceholder="Search cooking suppression types..."
+                            />
+                              }
                             />
                             {riskError("risk_reduction_cooking_suppression_types")}
                           </div>
@@ -8529,6 +8719,17 @@ function NerisReportFormPage({
                                   Unit Response Mode
                                   {unitRequiredMark("responseMode", Boolean(unitEntry.responseMode.trim()))}
                                 </label>
+                                <NerisChoiceField
+                                  field={findNerisEditField(unitFieldId("responseMode"))!}
+                                  layout={fieldLayout}
+                                  value={unitEntry.responseMode}
+                                  options={responseModeOptions}
+                                  disabled={!canEdit}
+                                  inputId={resourceUnitValidationErrorKey(unitEntry.id, "responseMode")}
+                                  onChange={(nextValue) =>
+                                    updateResourceUnitField(unitEntry.id, "responseMode", nextValue)
+                                  }
+                                  standard={
                                 <div
                                   id={resourceUnitValidationErrorKey(unitEntry.id, "responseMode")}
                                   className="neris-single-choice-row"
@@ -8558,6 +8759,8 @@ function NerisReportFormPage({
                                     );
                                   })}
                                 </div>
+                                  }
+                                />
                                 {responseModeError ? (
                                   <small className="field-error">{responseModeError}</small>
                                 ) : null}
@@ -8569,6 +8772,17 @@ function NerisReportFormPage({
                                   Transport Mode (to hospital)
                                   {unitRequiredMark("transportMode", Boolean(unitEntry.transportMode.trim()))}
                                 </label>
+                                <NerisChoiceField
+                                  field={findNerisEditField(unitFieldId("transportMode"))!}
+                                  layout={fieldLayout}
+                                  value={unitEntry.transportMode}
+                                  options={responseModeOptions}
+                                  disabled={!canEdit}
+                                  inputId={resourceUnitValidationErrorKey(unitEntry.id, "transportMode")}
+                                  onChange={(nextValue) =>
+                                    updateResourceUnitField(unitEntry.id, "transportMode", nextValue)
+                                  }
+                                  standard={
                                 <div
                                   id={resourceUnitValidationErrorKey(unitEntry.id, "transportMode")}
                                   className="neris-single-choice-row"
@@ -8598,6 +8812,8 @@ function NerisReportFormPage({
                                     );
                                   })}
                                 </div>
+                                  }
+                                />
                                 {transportModeError ? (
                                   <small className="field-error">{transportModeError}</small>
                                 ) : null}

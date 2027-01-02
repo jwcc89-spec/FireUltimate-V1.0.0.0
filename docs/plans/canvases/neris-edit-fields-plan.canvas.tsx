@@ -89,7 +89,7 @@ const steps: Step[] = [
     done: "With Smoke alarm hidden, a medical call does not show it, and a structure fire shows it and requires it. Requiring Smoke Alarm Type(s) asks for it only after Smoke alarm is Yes.",
   },
   {
-    n: "4", title: "Dropdown or buttons for NERIS pick lists", status: "Next",
+    n: "4", title: "Dropdown or buttons for NERIS pick lists", status: "Done",
     problem: "ePCR lets an admin show a pick list as a dropdown or as up to 4 buttons with Other. NERIS has no such setting.",
     why: "The operator approved the ePCR layout for NERIS. Crews then see the same style on both reports.",
     fix: [
@@ -113,7 +113,7 @@ const steps: Step[] = [
     done: "Location use can be set to 3 buttons + Other, a crew can pick a button or an Other answer, the saved code matches what the dropdown saves, and Standard brings back the old control.",
   },
   {
-    n: "5", title: "Verify, put on staging, click-check, return to the sprint", status: "New",
+    n: "5", title: "Verify, put on staging, click-check, return to the sprint", status: "Next",
     problem: "The operator tests on staging, and B1 and B2 change the same files next.",
     why: "B1 and B2 should start from a finished, checked version.",
     fix: [
@@ -185,7 +185,7 @@ export default function NerisEditFieldsPlan() {
     <Stack gap={18}>
       <Stack gap={6}>
         <H1>NERIS Edit Fields follow-up</H1>
-        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: Step 4. Run before sprint B1 and B2.</Text>
+        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: Step 5. Run before sprint B1 and B2.</Text>
       </Stack>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
 
