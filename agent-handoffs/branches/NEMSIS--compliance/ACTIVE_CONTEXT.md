@@ -11,21 +11,21 @@ Updated: 2027-01-01 (America/Chicago). Product version **2.1.2**.
 - Canvas: do not republish unless the canvas process requires it. Lane A owns the sprint canvas Updated line.
 
 ## Tip
-- B0 click-checks passed. Closed dropdowns show the chosen name. Person/Owner fields can be marked required in Edit Fields.
-- NERIS Validate lists are clickable and jump to the field. Workflows on the NERIS report can require several fields when one answer matches.
-- Edit Fields labels non-API fields as Recommended by NERIS. Default required stays on until an admin unticks Required.
+- Recommended-by-NERIS click-checks passed on 2027-01-01. Defaults stay required until an admin unticks Required.
+- Next agent: read `sessions/2027-01-01-neris-edit-fields-followup.md` and do that follow-up first.
 
 ## Next
-- **Kankakee sprint, Lane B.** A1 tables are on staging. Next is **B1 + B2** unless the operator asks for another NERIS follow-up first.
-- Operator approved the whole NERIS 1.6 list in `docs/plans/NERIS_N13_SCHEMA_VERSION_FINDINGS.md`, including optional fields. Do not start that build until a dedicated agent updates the sprint plan. Sending Fire, Exposures and Rescues/Casualties is a later batch, also after that plan update.
-- After the sprint: canvas step **6b.2**, following `docs/ems/production-rollout-checklist.md`.
+- Operator asked for the Edit Fields follow-up in that session note: Resources, Risk Reduction, and ePCR-style dropdown/buttons.
+- Earlier parked item: Fire, Exposures, and Rescues/Casualties answers are saved but not sent to NERIS. Do not build that until a dedicated agent updates the sprint plan.
+- NERIS 1.6 list is approved and also waits on that plan update.
+- Sprint B1+B2 after the operator follow-up, unless the operator says otherwise.
 
 ## Hard rules
 - Never leave uncommitted files. Staging-only click tests (numbered). No local `npm run dev` unless no other way.
 - IDPH has **no test service**: never submit a made-up chart.
 - No Prisma / migration / auth change without OK. Leave `main` alone.
 - Tenant isolation. 24-hour time. No secrets in `payloadJson`. Demo tenant stays.
-- Never change the NERIS export or `NerisDraft`.
+- Never change the NERIS export or `NerisDraft` unless the operator names that send batch.
 - `npm test`: 2 known local-Postgres failures OK.
 - End with **Agent used for this response:** + model actually used.
 
