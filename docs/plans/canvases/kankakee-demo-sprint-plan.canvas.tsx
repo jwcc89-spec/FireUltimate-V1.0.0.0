@@ -364,7 +364,7 @@ const laneB: Batch[] = [
     files: "src/pages/neris/NerisSettingsHubPage.tsx (A0 stub), src/App.tsx (NerisReportingPage and ReportingAdminPage only), src/pages/NerisReportFormPage.tsx (Resources primary unit), the export mapping that picks the primary unit (search 'primary' in NerisReportFormPage.tsx and server/neris-proxy.mjs).",
     mustNot: "No other export change. Do not edit the A0 shared files (use the Lane B section if a key is missing).",
     tests: verify(B_PATH) + ". Primary-unit tests for earliest time, missing time and tie.",
-    done: "Built January 1: NERIS Settings opens from Reporting > NERIS, the side menu, and Admin Functions > NERIS Reporting. Configure Table on the NERIS queue saves per user. Primary unit is earliest on-scene time; the checkbox decides when times are missing or tied. Click session B-1 waiting.",
+    done: "Built January 1: NERIS Settings opens from Reporting > NERIS, the side menu, and Admin Functions > NERIS Reporting. Configure Table on the NERIS queue saves per user. Primary unit is earliest on-scene time; the checkbox decides when times are missing or tied. Click checks passed January 1, including the ePCR-style restyle.",
     gate: "Day 1 approval 5 for N17.",
     click: "Click session B-1.",
   },
@@ -932,6 +932,7 @@ const decided = [
   ["2026-12-29", "OT charging", "Eligible members are charged on accept, decline or no answer, in both Contract and Broadcast modes. Hire date and seniority fields approved (detailsJson)."],
   ["2026-12-29", "NERIS for kankakee", "No entity ID on kankakee staging. Operator contacts the NERIS helpdesk (Software Vendor Request) for an enterprise test setup."],
   ["2026-12-29", "Process", "Shared files and all tables first (A0, A1). Lanes own files (File ownership tab). Two batches per start prompt; one click session per pair."],
+  ["2027-01-01", "NERIS Settings", "Operator passed the B1 click checks and the ePCR-style NERIS Reporting restyle on kankakee staging. Next Lane B batch is B2."],
 ];
 
 const parked = [
@@ -1015,7 +1016,7 @@ export default function Plan() {
             headers={["Lane", "Start first line (next run)", "End first line"]}
             rows={[
               ["A", "Kankakee sprint. Lane: A. Batches: A2 and A3. Last click check: none.", "Kankakee sprint. Lane: A. End of session. Republish weblinks: no."],
-              ["B", "Kankakee sprint. Lane: B. Batches: B1 and B2. Last click check: none.", "Kankakee sprint. Lane: B. End of session. Republish weblinks: no."],
+              ["B", "Kankakee sprint. Lane: B. Batches: B2. Last click check: passed.", "Kankakee sprint. Lane: B. End of session. Republish weblinks: no."],
               ["C", "Kankakee sprint. Lane: C. Batches: C1 and C2. Last click check: passed.", "Kankakee sprint. Lane: C. End of session. Republish weblinks: no."],
             ]}
             striped

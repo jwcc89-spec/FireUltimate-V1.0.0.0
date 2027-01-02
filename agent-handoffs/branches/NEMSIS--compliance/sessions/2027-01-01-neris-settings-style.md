@@ -12,7 +12,7 @@ Lane B, branch `NEMSIS/compliance`. Operator said B1 click checks passed, then a
 - `npm test`: 532 passed; 2 known local-Postgres failures.
 
 ## Click-check
-Waiting on kankakee staging after Render is Live.
+Passed on kankakee staging, January 1, 2027.
 
 ## Known gaps
 - B2 not started.

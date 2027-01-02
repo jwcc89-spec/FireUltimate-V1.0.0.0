@@ -50,3 +50,6 @@
 
 ## 2027-01-01 NERIS Edit Fields follow-up
 - Steps 1-4 built and merged to staging. Operator click-check still waiting. Next after that: B1 then B2.
+
+## 2027-01-01 Lane B close
+B1 and NERIS Settings restyle click-checks passed. Next is B2.
