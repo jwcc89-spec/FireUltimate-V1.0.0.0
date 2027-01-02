@@ -928,6 +928,7 @@ const decided = [
   ["2026-12-29", "OT hiring", "KFD rules (NQ, IE, E; front then back half; charges once the day is filled) built as a tested engine. Admin picks Contract (sequential, 10 minutes) or Broadcast (all eligible or all members, set window). Shift commander reviews the OT sheet and publishes to the schedule and File Center, unless 'Admin must approve OT' is off. Reply texts are admin-editable."],
   ["2026-12-29", "Logistics 2.5", "Daily rig check only confirms the seal (built Dec 24); C0 fixes the duplicate-kit gap and the Tag seal default; accept after C-1."],
   ["2027-01-01", "Logistics 2.5", "Operator accepted 2.5 on kankakee staging. C0 click-checks passed, including the kit dialog layout recheck."],
+  ["2027-01-01", "History after a user delete", "Operator approved approval 26. SQL applied on staging January 1 at 18:04 Central. Deleting a user no longer removes overtime charges, PPE items or the report log."],
   ["2026-12-29", "OT charging", "Eligible members are charged on accept, decline or no answer, in both Contract and Broadcast modes. Hire date and seniority fields approved (detailsJson)."],
   ["2026-12-29", "NERIS for kankakee", "No entity ID on kankakee staging. Operator contacts the NERIS helpdesk (Software Vendor Request) for an enterprise test setup."],
   ["2026-12-29", "Process", "Shared files and all tables first (A0, A1). Lanes own files (File ownership tab). Two batches per start prompt; one click session per pair."],
@@ -998,7 +999,7 @@ export default function Plan() {
   return (
     <Stack gap={18} style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 64px", background: theme.bg.editor }}>
       <Stack gap={6}>
-        <Text size="small" tone="tertiary">Updated January 1, 2027 evening (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Approval 26 SQL applied January 1 · Start and end prompt templates at the top of Start here</Text>
+        <Text size="small" tone="tertiary">Updated January 1, 2027 evening (Chicago) · Kankakee demo January 6, 2027 · 3 lanes · A1 done January 1 · Next: A2 (Lane A) · Approval 26 SQL applied January 1 · A0 and A1 check passed · Start and end prompt templates at the top of Start here</Text>
         <H1>Kankakee demo sprint</H1>
       </Stack>
       <Callout tone="info" title="How to run this">

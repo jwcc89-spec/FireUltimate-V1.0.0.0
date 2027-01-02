@@ -2,14 +2,14 @@
 
 **Read this file at session start. Do not read `ACTIVE_CONTEXT_ARCHIVE.md` unless you need older history.**
 
-Updated: 2027-01-01 (America/Chicago). Latest note: `sessions/2027-01-01-a1-check-and-keep-history.md`.
+Updated: 2027-01-01 evening (America/Chicago). Latest note: `sessions/2027-01-01-lane-a-close.md`.
 
 ## Tip
 - Work on `feature/demo-modules`; staging is `staging/staging-checks`.
 - Production: `main` `bfa9a46` + Stage G env; `MESSAGING_MODE=live` (cifpdil). Staging: `MESSAGING_MODE=log`.
 
 ## Active plan and Next
-- **Kankakee sprint, Lane A:** `docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx`. A0 and A1 done (staging SQL applied 2027-01-01 13:50 Central). **Next: A2+A3.** Wait for operator go.
+- **Kankakee sprint, Lane A:** `docs/plans/canvases/kankakee-demo-sprint-plan.canvas.tsx`. A0 and A1 done. Approval 26 SQL applied on staging January 1 at 18:04 Central. **Next: A2+A3.**
 - Sprint pages start off per department (HQ > Menus). Edit shared files only inside `// --- Lane A additions ---`. Do not republish weblinks.
 
 ### Shared foundations (5.2c is sprint batch A2)
