@@ -64,6 +64,7 @@ const STAGE_9_LIVE = new Set([
   "kit.expiring",
   "supply.belowMinimum",
   "supply.expiring",
+  "ppe.due",
 ]);
 const DIRECT_ONLY_ON = new Set(["trade.requested", "trade.decided", "policy.assigned", "message.new", "ems.qmInfoNeeded", "ems.restock"]);
 
@@ -83,6 +84,7 @@ const LATER = [
   ["kit.expiring", "Kits", "Kit item expiring", "Something in a kit or drug box expires within the department's warning days, or has expired.", "page.kits.view", false],
   ["supply.belowMinimum", "Supplies", "Supply below minimum", "A supply item's on-hand quantity is below its minimum.", "supplies.view", false],
   ["supply.expiring", "Supplies", "Supply lot expiring", "A supply lot expires within the department's warning days, or has expired.", "supplies.view", false],
+  ["ppe.due", "PPE", "PPE check due", "A member's gear is due for inspection, cleaning, or retirement.", "ppe.view", false],
   ["message.new", "Messaging", "New message", "A new message arrives in one of your conversations (group or person-to-person).", "page.viewMessages.view", false],
 ].map(([key, section, label, description, permission, urgent]) => ({
   key,

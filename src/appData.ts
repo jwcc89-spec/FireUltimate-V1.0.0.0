@@ -481,7 +481,7 @@ export const MAIN_MENUS: MainMenu[] = [
         accessKey: "page.ppe.view",
         editKey: "ppe.manage",
         summary: "Gear items assigned to each member.",
-        isBuilt: false,
+        isBuilt: true,
       },
       {
         label: "Hose",
@@ -575,7 +575,7 @@ export const MAIN_MENUS: MainMenu[] = [
         accessKey: "page.ppeChecks.view",
         editKey: "ppe.manage",
         summary: "PPE inspections and cleanings that are due.",
-        isBuilt: false,
+        isBuilt: true,
         startsOff: true,
       },
       {
@@ -584,7 +584,7 @@ export const MAIN_MENUS: MainMenu[] = [
         accessKey: "page.kitSeals.view",
         editKey: "inventory.manage",
         summary: "Open and reseal sealed kits.",
-        isBuilt: false,
+        isBuilt: true,
         startsOff: true,
       },
       {
