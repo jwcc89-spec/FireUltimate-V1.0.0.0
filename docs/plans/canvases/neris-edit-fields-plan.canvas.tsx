@@ -40,7 +40,7 @@ const steps: Step[] = [
     done: "All 23 tests pass, lint and build pass, and the NERIS form looks the same as before.",
   },
   {
-    n: "2", title: "Resources: real unit fields in Edit Fields", status: "Next",
+    n: "2", title: "Resources: real unit fields in Edit Fields", status: "Done",
     problem: "Edit Fields on Resources shows no usable fields. Required unit answers are fixed in validateResourceUnit, so an admin cannot change them.",
     why: "The operator approved required, hide and conditional rules for the real unit fields, with at least one unit always required.",
     fix: [
@@ -66,7 +66,7 @@ const steps: Step[] = [
     done: "An admin can untick Personnel, hide Staged time, and require Unit Narrative only when Response Mode is Emergent, and each rule works separately on each unit. Unit ID cannot be hidden or unticked.",
   },
   {
-    n: "3", title: "Risk Reduction: same controls, NERIS rules protected", status: "New",
+    n: "3", title: "Risk Reduction: same controls, NERIS rules protected", status: "Next",
     problem: "Risk Reduction is drawn by its own block, so Edit Fields shows only the Department fields card.",
     why: "The operator approved the same controls here, but a field NERIS requires for the incident type must never be turned off.",
     fix: [
@@ -185,7 +185,7 @@ export default function NerisEditFieldsPlan() {
     <Stack gap={18}>
       <Stack gap={6}>
         <H1>NERIS Edit Fields follow-up</H1>
-        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: Step 2. Run before sprint B1 and B2.</Text>
+        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: Step 3. Run before sprint B1 and B2.</Text>
       </Stack>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
 

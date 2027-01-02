@@ -122,6 +122,7 @@ import {
   RISK_REDUCTION_SMOKE_ALARM_TYPE_OPTIONS,
   RISK_REDUCTION_YES_NO_OPTIONS,
   RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS,
+  type NerisUnitFieldKey,
 } from "./nerisEditCatalog";
 import {
   FIRE_RECOVERY_REQUIREMENT_ROWS,
@@ -2233,15 +2234,7 @@ function addMinutesToResourceDateTime(value: string, minutesToAdd: number): stri
 
 function resourceUnitValidationErrorKey(
   unitEntryId: string,
-  field:
-    | "personnel"
-    | "dispatchTime"
-    | "enrouteTime"
-    | "stagedTime"
-    | "onSceneTime"
-    | "returningTime"
-    | "canceledTime"
-    | "clearTime",
+  field: NerisUnitFieldKey,
 ): string {
   return `resource_unit_validation_${unitEntryId}_${field}`;
 }

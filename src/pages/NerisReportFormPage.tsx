@@ -120,7 +120,16 @@ import {
   saveNerisFieldLayout,
   type NerisFieldLayout,
 } from "../api/nerisFieldLayout";
-import { nerisAdminRequiredIds, nerisRelaxedIds } from "../nerisEditCatalog";
+import {
+  NERIS_UNIT_FIELDS,
+  UNIT_FIELD_KEYS,
+  isNerisFieldShown,
+  isUnitFieldRequired,
+  nerisAdminRequiredIds,
+  nerisRelaxedIds,
+  unitFieldId,
+  type NerisUnitFieldKey,
+} from "../nerisEditCatalog";
 import { NerisCustomFieldsCard } from "./NerisCustomFieldsCard";
 import {
   NerisAddDepartmentFieldDialog,
@@ -133,6 +142,22 @@ import {
   placementsForNerisGroup,
   type NerisCustomPlacement,
 } from "./neris/nerisCustomPlacements";
+
+const RESOURCE_UNIT_ERROR_KEY_PATTERN = new RegExp(
+  `^resource_unit_validation_(.+)_(${UNIT_FIELD_KEYS.join("|")})$`,
+);
+const UNIT_TIME_FIELD_KEYS = new Set<NerisUnitFieldKey>([
+  "dispatchTime",
+  "enrouteTime",
+  "stagedTime",
+  "onSceneTime",
+  "returningTime",
+  "canceledTime",
+  "clearTime",
+]);
+const UNIT_FIELD_LABELS: Record<NerisUnitFieldKey, string> = Object.fromEntries(
+  NERIS_UNIT_FIELDS.map((field) => [field.id.slice("resource_unit.".length), field.label]),
+) as Record<NerisUnitFieldKey, string>;
 
 /** NERIS EHR always portals dropdowns so ems-ehr-group overflow does not clip them. */
 function NerisFlatMultiOptionSelect(
@@ -220,15 +245,7 @@ export interface NerisReportFormPageProps {
   addMinutesToResourceDateTime: (value: string, minutesToAdd: number) => string;
   resourceUnitValidationErrorKey: (
     unitEntryId: string,
-    field:
-      | "personnel"
-      | "dispatchTime"
-      | "enrouteTime"
-      | "stagedTime"
-      | "onSceneTime"
-      | "returningTime"
-      | "canceledTime"
-      | "clearTime",
+    field: NerisUnitFieldKey,
   ) => string;
   countSelectedPersonnel: (personnelCsv: string) => number;
   readNerisExportHistory: () => NerisExportRecord[];
@@ -2484,20 +2501,26 @@ function NerisReportFormPage({
     const errors: Record<string, string> = {};
     const customIssueLabelsByFieldId: Record<string, string> = {};
     const addResourceError = (
-      field:
-        | "personnel"
-        | "dispatchTime"
-        | "enrouteTime"
-        | "stagedTime"
-        | "onSceneTime"
-        | "canceledTime"
-        | "clearTime",
+      field: NerisUnitFieldKey,
       fieldLabel: string,
       message: string,
     ) => {
       const errorKey = resourceUnitValidationErrorKey(unitEntry.id, field);
       errors[errorKey] = message;
       customIssueLabelsByFieldId[errorKey] = `Resources - ${unitLabel}: ${fieldLabel}`;
+    };
+    const unitFieldEmpty = (key: NerisUnitFieldKey) => {
+      if (key === "personnel") return countSelectedPersonnel(unitEntry.personnel) < 1;
+      return !String(unitEntry[key] ?? "").trim();
+    };
+    const unitRequiredMessage = (key: NerisUnitFieldKey) => {
+      if (key === "personnel") return "At least one personnel member is required for each unit.";
+      if (key === "dispatchTime") return "Dispatch time is required.";
+      if (key === "clearTime") return "Clear time is required.";
+      if (key === "enrouteTime") return "Enroute time is required unless dispatched and canceled en route.";
+      if (key === "onSceneTime") return "On Scene time is required unless dispatched and canceled en route.";
+      if (key === "canceledTime") return "Canceled time is required when dispatched and canceled en route.";
+      return `${UNIT_FIELD_LABELS[key]} is required.`;
     };
     const addTimelineError = (
       entry: {
@@ -2513,67 +2536,42 @@ function NerisReportFormPage({
       }
     };
 
-    if (countSelectedPersonnel(unitEntry.personnel) < 1) {
-      addResourceError(
-        "personnel",
-        "Personnel",
-        "At least one personnel member is required for each unit.",
+    for (const key of UNIT_FIELD_KEYS) {
+      if (key === "unitType") continue;
+      if (!isUnitFieldRequired(key, unitEntry, formValues, fieldLayout)) continue;
+      if (!unitFieldEmpty(key)) continue;
+      addResourceError(key, UNIT_FIELD_LABELS[key], unitRequiredMessage(key));
+    }
+    if (
+      unitEntry.isCanceledEnroute &&
+      unitEntry.canceledTime.trim() &&
+      unitEntry.clearTime.trim() &&
+      isNerisFieldShown(unitFieldId("canceledTime"), formValues, fieldLayout) &&
+      isNerisFieldShown(unitFieldId("clearTime"), formValues, fieldLayout)
+    ) {
+      const canceledTs = toResourceDateTimeTimestamp(
+        unitEntry.canceledTime,
+        resourceFallbackDate,
       );
-    }
-    if (!unitEntry.dispatchTime.trim()) {
-      addResourceError("dispatchTime", "Dispatch time", "Dispatch time is required.");
-    }
-    if (!unitEntry.clearTime.trim()) {
-      addResourceError("clearTime", "Clear time", "Clear time is required.");
-    }
-    if (!unitEntry.isCanceledEnroute) {
-      if (!unitEntry.enrouteTime.trim()) {
-        addResourceError(
-          "enrouteTime",
-          "Enroute time",
-          "Enroute time is required unless dispatched and canceled en route.",
-        );
-      }
-      if (!unitEntry.onSceneTime.trim()) {
-        addResourceError(
-          "onSceneTime",
-          "On Scene time",
-          "On Scene time is required unless dispatched and canceled en route.",
-        );
-      }
-    } else {
-      if (!unitEntry.canceledTime.trim()) {
+      const clearTs = toResourceDateTimeTimestamp(
+        unitEntry.clearTime,
+        resourceFallbackDate,
+      );
+      if (
+        canceledTs !== null &&
+        clearTs !== null &&
+        canceledTs !== clearTs
+      ) {
         addResourceError(
           "canceledTime",
           "Canceled time",
-          "Canceled time is required when dispatched and canceled en route.",
+          "When dispatched and canceled en route, Canceled and Clear times must be the same.",
         );
-      }
-      if (unitEntry.canceledTime.trim() && unitEntry.clearTime.trim()) {
-        const canceledTs = toResourceDateTimeTimestamp(
-          unitEntry.canceledTime,
-          resourceFallbackDate,
+        addResourceError(
+          "clearTime",
+          "Clear time",
+          "When dispatched and canceled en route, Canceled and Clear times must be the same.",
         );
-        const clearTs = toResourceDateTimeTimestamp(
-          unitEntry.clearTime,
-          resourceFallbackDate,
-        );
-        if (
-          canceledTs !== null &&
-          clearTs !== null &&
-          canceledTs !== clearTs
-        ) {
-          addResourceError(
-            "canceledTime",
-            "Canceled time",
-            "When dispatched and canceled en route, Canceled and Clear times must be the same.",
-          );
-          addResourceError(
-            "clearTime",
-            "Clear time",
-            "When dispatched and canceled en route, Canceled and Clear times must be the same.",
-          );
-        }
       }
     }
 
@@ -2634,7 +2632,13 @@ function NerisReportFormPage({
         label: "Incident clear time",
         value: formValues.incident_time_clear ?? formValues.time_incident_clear ?? "",
       },
-    ];
+    ].filter((entry) => {
+      const timeKey = UNIT_FIELD_KEYS.find(
+        (key) => entry.key === resourceUnitValidationErrorKey(unitEntry.id, key),
+      );
+      if (!timeKey) return true;
+      return isNerisFieldShown(unitFieldId(timeKey), formValues, fieldLayout);
+    });
 
     let previousTimelineEntry: { label: string; timestamp: number } | null = null;
     timelineEntries.forEach((entry) => {
@@ -3612,6 +3616,10 @@ function NerisReportFormPage({
       Object.assign(mergedErrors, unitValidation.errors);
       Object.assign(customIssueLabelsByFieldId, unitValidation.customIssueLabelsByFieldId);
     });
+    if (resourceUnits.length === 0) {
+      mergedErrors.resource_primary_unit_id = "Add at least one unit.";
+      customIssueLabelsByFieldId.resource_primary_unit_id = "Resources - Add at least one unit";
+    }
 
     billingValidationIssueLabels(formValues, fireRecoveryRequirementSettings).forEach((label, index) => {
       const fieldId = `fire_recovery_billing_gap_${index}`;
@@ -5284,22 +5292,18 @@ function NerisReportFormPage({
     if (!fieldId) {
       return { sectionId: "core" };
     }
-    const resourceMatch = fieldId.match(
-      /^resource_unit_validation_(.+)_(personnel|dispatchTime|enrouteTime|stagedTime|onSceneTime|returningTime|canceledTime|clearTime)$/,
-    );
+    if (fieldId === "resource_primary_unit_id" && resourceUnits.length === 0) {
+      return {
+        sectionId: "resources",
+        fieldId: "neris-add-unit-select",
+      };
+    }
+    const resourceMatch = fieldId.match(RESOURCE_UNIT_ERROR_KEY_PATTERN);
     if (resourceMatch) {
       return {
         sectionId: "resources",
         groupId: `unit-${resourceMatch[1]}`,
-        fieldId: resourceUnitValidationErrorKey(resourceMatch[1], resourceMatch[2] as
-          | "personnel"
-          | "dispatchTime"
-          | "enrouteTime"
-          | "stagedTime"
-          | "onSceneTime"
-          | "returningTime"
-          | "canceledTime"
-          | "clearTime"),
+        fieldId: resourceUnitValidationErrorKey(resourceMatch[1], resourceMatch[2] as NerisUnitFieldKey),
       };
     }
     if (fieldId.startsWith("fire_recovery_billing_gap_")) {
@@ -5349,23 +5353,24 @@ function NerisReportFormPage({
 
   const jumpToValidationIssue = (fieldId: string | undefined) => {
     const target = resolveFixJumpTarget(fieldId);
-    const resourceMatch = fieldId?.match(
-      /^resource_unit_validation_(.+)_(personnel|dispatchTime|enrouteTime|stagedTime|onSceneTime|returningTime|canceledTime|clearTime)$/,
-    );
+    const resourceMatch = fieldId?.match(RESOURCE_UNIT_ERROR_KEY_PATTERN);
     if (resourceMatch) {
       const unitId = resourceMatch[1];
-      const unitField = resourceMatch[2];
+      const unitField = resourceMatch[2] as NerisUnitFieldKey;
       setResourceUnits((previous) =>
         previous.map((entry) =>
           entry.id === unitId
             ? {
                 ...entry,
                 isExpanded: true,
-                showTimesEditor: unitField === "personnel" ? entry.showTimesEditor : true,
+                showTimesEditor: UNIT_TIME_FIELD_KEYS.has(unitField) ? true : entry.showTimesEditor,
               }
             : entry,
         ),
       );
+      if (unitField === "unitNarrative" || unitField === "reportWriter") {
+        setOpenUnitNarrativeIds((previous) => ({ ...previous, [unitId]: true }));
+      }
     }
     if (
       target.fieldId === "incident_location_address" ||
@@ -8176,7 +8181,26 @@ function NerisReportFormPage({
                 </div>
               </section>
             ) : null}
-            {currentSection.id === "resources" ? (
+            {currentSection.id === "resources" && editFieldsMode ? (
+              <section className="ems-ehr-group" id={nerisGroupDomId("resources")}>
+                <h3 className="ems-ehr-group-title">
+                  <Truck size={16} aria-hidden="true" /> Units
+                </h3>
+                <div className="ems-ehr-group-body">
+                  <p className="field-hint">At least one unit is always required. These settings apply to every unit.</p>
+                  <NerisEditFieldsList
+                    fields={NERIS_UNIT_FIELDS}
+                    layout={fieldLayout}
+                    customPlacements={[]}
+                    onEditBuiltIn={setEditingBuiltInField}
+                    onEditCustom={setEditingCustomField}
+                    onAdd={() => undefined}
+                    canAdd={false}
+                  />
+                </div>
+              </section>
+            ) : null}
+            {currentSection.id === "resources" && !editFieldsMode ? (
               <section className="neris-resource-unit-list">
                 <div className="neris-resource-add-unit-row">
                   <AddUnitControl
@@ -8229,6 +8253,25 @@ function NerisReportFormPage({
                       sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "returningTime")] ?? "";
                     const clearTimeError =
                       sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "clearTime")] ?? "";
+                    const unitIdError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "unitId")] ?? "";
+                    const responseModeError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "responseMode")] ?? "";
+                    const transportModeError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "transportMode")] ?? "";
+                    const unitNarrativeError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "unitNarrative")] ?? "";
+                    const reportWriterError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "reportWriter")] ?? "";
+                    const unitShown = (key: NerisUnitFieldKey) =>
+                      isNerisFieldShown(unitFieldId(key), formValues, fieldLayout);
+                    const unitRequiredMark = (key: NerisUnitFieldKey, filled: boolean) =>
+                      isUnitFieldRequired(key, unitEntry, formValues, fieldLayout) ? (
+                        <span
+                          className={`ems-required${filled ? " done" : ""}`}
+                          aria-label={filled ? "required filled" : "required"}
+                        />
+                      ) : null;
 
                     return (
                       <article
@@ -8254,39 +8297,55 @@ function NerisReportFormPage({
                               </span>
                               {unitEntry.isComplete ? "Complete" : "Incomplete"}
                             </button>
+                            {unitShown("personnel") ? (
                             <span className="neris-resource-personnel-indicator">
                               <Users size={14} />
                               <strong>{staffingDisplay || "0"}</strong>
                             </span>
+                            ) : null}
                             <div className="neris-resource-time-grid">
+                              {unitShown("dispatchTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Dispatch</span>
                                 <strong>{toResourceSummaryTime(unitEntry.dispatchTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("enrouteTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Enroute</span>
                                 <strong>{toResourceSummaryTime(unitEntry.enrouteTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("stagedTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Staged</span>
                                 <strong>{toResourceSummaryTime(unitEntry.stagedTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("onSceneTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>On Scene</span>
                                 <strong>{toResourceSummaryTime(unitEntry.onSceneTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("returningTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Return/Avail</span>
                                 <strong>{toResourceSummaryTime(unitEntry.returningTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("canceledTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Canceled</span>
                                 <strong>{toResourceSummaryTime(unitEntry.canceledTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("clearTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Clear</span>
                                 <strong>{toResourceSummaryTime(unitEntry.clearTime)}</strong>
                               </div>
+                              ) : null}
                             </div>
                           </div>
                           <div className="neris-resource-unit-actions">
@@ -8320,9 +8379,18 @@ function NerisReportFormPage({
                         {unitEntry.isExpanded ? (
                           <div className="neris-resource-unit-body">
                             <div className="neris-resource-field-grid neris-resource-mode-row">
+                              {unitShown("responseMode") ? (
                               <div className="neris-resource-field">
-                                <label>Unit Response Mode</label>
-                                <div className="neris-single-choice-row" role="group" aria-label="Unit response mode">
+                                <label>
+                                  Unit Response Mode
+                                  {unitRequiredMark("responseMode", Boolean(unitEntry.responseMode.trim()))}
+                                </label>
+                                <div
+                                  id={resourceUnitValidationErrorKey(unitEntry.id, "responseMode")}
+                                  className="neris-single-choice-row"
+                                  role="group"
+                                  aria-label="Unit response mode"
+                                >
                                   {responseModeOptions.map((option) => {
                                     const isSelected = option.value === unitEntry.responseMode;
                                     return (
@@ -8346,10 +8414,23 @@ function NerisReportFormPage({
                                     );
                                   })}
                                 </div>
+                                {responseModeError ? (
+                                  <small className="field-error">{responseModeError}</small>
+                                ) : null}
                               </div>
+                              ) : null}
+                              {unitShown("transportMode") ? (
                               <div className="neris-resource-field">
-                                <label>Transport Mode (to hospital)</label>
-                                <div className="neris-single-choice-row" role="group" aria-label="Unit transport mode">
+                                <label>
+                                  Transport Mode (to hospital)
+                                  {unitRequiredMark("transportMode", Boolean(unitEntry.transportMode.trim()))}
+                                </label>
+                                <div
+                                  id={resourceUnitValidationErrorKey(unitEntry.id, "transportMode")}
+                                  className="neris-single-choice-row"
+                                  role="group"
+                                  aria-label="Unit transport mode"
+                                >
                                   {responseModeOptions.map((option) => {
                                     const isSelected = option.value === unitEntry.transportMode;
                                     return (
@@ -8373,11 +8454,19 @@ function NerisReportFormPage({
                                     );
                                   })}
                                 </div>
+                                {transportModeError ? (
+                                  <small className="field-error">{transportModeError}</small>
+                                ) : null}
                               </div>
+                              ) : null}
+                              {unitShown("unitId") ? (
                               <div className="neris-resource-field">
-                                <label>Responding Unit ID</label>
+                                <label>
+                                  Responding Unit ID
+                                  {unitRequiredMark("unitId", Boolean(unitEntry.unitId.trim()))}
+                                </label>
                                 <NerisFlatSingleOptionSelect
-                                  inputId={`${unitEntry.id}-unit-id`}
+                                  inputId={resourceUnitValidationErrorKey(unitEntry.id, "unitId")}
                                   value={unitEntry.unitId}
                                   options={availableResourceUnitOptions}
                                   onChange={(nextValue) =>
@@ -8394,7 +8483,12 @@ function NerisReportFormPage({
                                   placeholder="Select responding unit"
                                   searchPlaceholder="Search responding units..."
                                 />
+                                {unitIdError ? (
+                                  <small className="field-error">{unitIdError}</small>
+                                ) : null}
                               </div>
+                              ) : null}
+                              {unitShown("unitType") ? (
                               <div className="neris-resource-field">
                                 <label>Unit Type</label>
                                 <input
@@ -8406,6 +8500,7 @@ function NerisReportFormPage({
                                   aria-label="Unit type from Department Apparatus"
                                 />
                               </div>
+                              ) : null}
                             </div>
 
                             <div className="neris-resource-inline-links">
@@ -8430,9 +8525,11 @@ function NerisReportFormPage({
                             {unitEntry.showTimesEditor ? (
                               <div className="neris-resource-times-editor">
                                 <div className="neris-resource-times-editor-grid">
+                                  {unitShown("dispatchTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Dispatch
+                                      {unitRequiredMark("dispatchTime", Boolean(unitEntry.dispatchTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8520,9 +8617,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{dispatchTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("enrouteTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Enroute
+                                      {unitRequiredMark("enrouteTime", Boolean(unitEntry.enrouteTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8610,9 +8710,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{enrouteTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("stagedTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Staged
+                                      {unitRequiredMark("stagedTime", Boolean(unitEntry.stagedTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8700,9 +8803,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{stagedTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("onSceneTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       On Scene
+                                      {unitRequiredMark("onSceneTime", Boolean(unitEntry.onSceneTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8790,9 +8896,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{onSceneTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("returningTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Return/Avail
+                                      {unitRequiredMark("returningTime", Boolean(unitEntry.returningTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8880,9 +8989,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{returningTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("canceledTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Canceled
+                                      {unitRequiredMark("canceledTime", Boolean(unitEntry.canceledTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8970,9 +9082,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{canceledTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("clearTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Clear
+                                      {unitRequiredMark("clearTime", Boolean(unitEntry.clearTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -9060,6 +9175,7 @@ function NerisReportFormPage({
                                       <small className="field-error">{clearTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
                                 </div>
                                 <button
                                   type="button"
@@ -9081,9 +9197,13 @@ function NerisReportFormPage({
                               </div>
                             ) : null}
 
+                            {unitShown("personnel") ? (
                             <section className="neris-resource-personnel-panel">
                               <div className="neris-resource-personnel-header-row">
-                                <h4>Personnel</h4>
+                                <h4>
+                                  Personnel
+                                  {unitRequiredMark("personnel", countSelectedPersonnel(unitEntry.personnel) > 0)}
+                                </h4>
                                 <span className="neris-resource-personnel-header-actions">
                                   <button
                                     type="button"
@@ -9153,7 +9273,9 @@ function NerisReportFormPage({
                                 </small>
                               ) : null}
                             </section>
+                            ) : null}
 
+                            {unitShown("unitNarrative") || unitShown("reportWriter") ? (
                             <section className="neris-unit-narrative-section">
                               <button
                                 type="button"
@@ -9172,14 +9294,17 @@ function NerisReportFormPage({
                                   <ChevronRight size={16} aria-hidden="true" />
                                 )}
                                 Unit Narrative
+                                {unitRequiredMark("unitNarrative", Boolean(unitEntry.unitNarrative.trim()))}
                                 {unitEntry.unitNarrative.trim() || unitEntry.reportWriter.trim()
                                   ? " · filled"
                                   : ""}
                               </button>
                               {openUnitNarrativeIds[unitEntry.id] ? (
                                 <div className="neris-unit-narrative-body">
+                                  {unitShown("unitNarrative") ? (
                                   <div className="neris-resource-unit-narrative">
                                     <textarea
+                                      id={resourceUnitValidationErrorKey(unitEntry.id, "unitNarrative")}
                                       rows={6}
                                       value={unitEntry.unitNarrative}
                                       placeholder="Insert text here..."
@@ -9191,11 +9316,19 @@ function NerisReportFormPage({
                                         )
                                       }
                                     />
+                                    {unitNarrativeError ? (
+                                      <small className="field-error">{unitNarrativeError}</small>
+                                    ) : null}
                                   </div>
+                                  ) : null}
+                                  {unitShown("reportWriter") ? (
                                   <div className="neris-resource-field">
-                                    <label>Unit Report Writer</label>
+                                    <label>
+                                      Unit Report Writer
+                                      {unitRequiredMark("reportWriter", Boolean(unitEntry.reportWriter.trim()))}
+                                    </label>
                                     <NerisFlatSingleOptionSelect
-                                      inputId={`${unitEntry.id}-report-writer`}
+                                      inputId={resourceUnitValidationErrorKey(unitEntry.id, "reportWriter")}
                                       value={unitEntry.reportWriter}
                                       options={reportWriterOptions}
                                       onChange={(nextValue) =>
@@ -9209,10 +9342,15 @@ function NerisReportFormPage({
                                       searchPlaceholder="Search personnel..."
                                       allowClear
                                     />
+                                    {reportWriterError ? (
+                                      <small className="field-error">{reportWriterError}</small>
+                                    ) : null}
                                   </div>
+                                  ) : null}
                                 </div>
                               ) : null}
                             </section>
+                            ) : null}
 
                             <div className="neris-resource-footer-actions">
                               <button
@@ -9242,7 +9380,7 @@ function NerisReportFormPage({
                 )}
               </section>
             ) : null}
-            {currentSection.id === "resources" && activeResourcePersonnelUnit ? (
+            {currentSection.id === "resources" && !editFieldsMode && activeResourcePersonnelUnit ? (
               <div
                 className="neris-resource-personnel-modal-backdrop"
                 role="dialog"

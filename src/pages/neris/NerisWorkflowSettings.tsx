@@ -1,32 +1,38 @@
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { NerisFieldLayout, NerisWorkflow } from "../../api/nerisFieldLayout";
+import { NERIS_FORM_SECTIONS } from "../../nerisMetadata";
 import {
-  NERIS_FORM_SECTIONS,
-  getNerisFieldsForSection,
-  getNerisValueOptions,
-} from "../../nerisMetadata";
+  allNerisEditFields,
+  findNerisEditField,
+  nerisEditFieldOptions,
+} from "../../nerisEditCatalog";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
 import { errorText } from "../maintenance/maintenanceUtils";
 import { OptionPicker, RequiredWhenEditor } from "./NerisEditFields";
 import "./nerisWorkflows.css";
 
-const FIELD_OPTIONS = NERIS_FORM_SECTIONS.filter((section) => section.id !== "admin").flatMap((section) =>
-  getNerisFieldsForSection(section.id).map((field) => ({
-    value: field.id,
-    label: `${section.label} › ${field.label}`,
-  })),
-);
+function workflowKeepIds(layout: NerisFieldLayout): string[] {
+  return (layout.workflows ?? []).flatMap((workflow) => [workflow.when.key, ...workflow.fields]);
+}
+
+function workflowFieldOptions(layout: NerisFieldLayout): Array<{ value: string; label: string }> {
+  const sectionLabel = Object.fromEntries(NERIS_FORM_SECTIONS.map((section) => [section.id, section.label]));
+  return allNerisEditFields(workflowKeepIds(layout))
+    .filter((field) => !field.hideOnly)
+    .map((field) => ({
+      value: field.id,
+      label: `${sectionLabel[field.sectionId] ?? field.sectionId} › ${field.label}`,
+    }));
+}
 
 function fieldName(fieldId: string): string {
-  return FIELD_OPTIONS.find((option) => option.value === fieldId)?.label.split(" › ").pop() ?? fieldId;
+  return findNerisEditField(fieldId)?.label ?? fieldId;
 }
 
 function whenText(workflow: NerisWorkflow): string {
-  const field = NERIS_FORM_SECTIONS.flatMap((section) => getNerisFieldsForSection(section.id)).find(
-    (entry) => entry.id === workflow.when.key,
-  );
-  const answers = field?.optionsKey ? getNerisValueOptions(field.optionsKey) : [];
+  const field = findNerisEditField(workflow.when.key);
+  const answers = nerisEditFieldOptions(field);
   const values = workflow.when.values.map(
     (value) => answers.find((option) => option.value === value)?.label ?? value,
   );
@@ -35,10 +41,12 @@ function whenText(workflow: NerisWorkflow): string {
 
 function WorkflowDialog({
   workflow,
+  fieldOptions,
   onCancel,
   onSave,
 }: {
   workflow: NerisWorkflow | null;
+  fieldOptions: Array<{ value: string; label: string }>;
   onCancel: () => void;
   onSave: (next: NerisWorkflow) => Promise<void>;
 }) {
@@ -87,10 +95,16 @@ function WorkflowDialog({
           onChange={(event) => setName(event.target.value)}
         />
       </label>
-      <RequiredWhenEditor self="" value={when} onChange={setWhen} label="Starts when" />
+      <RequiredWhenEditor
+        self=""
+        value={when}
+        onChange={setWhen}
+        label="Starts when"
+        keepIds={workflow ? [workflow.when.key, ...workflow.fields] : []}
+      />
       <div className="property-form-wide">
         <span className="ems-edit-label">Required fields ({fields.length})</span>
-        <OptionPicker options={FIELD_OPTIONS} chosen={fields} onChange={setFields} />
+        <OptionPicker options={fieldOptions} chosen={fields} onChange={setFields} />
       </div>
     </EditDialog>
   );
@@ -107,6 +121,7 @@ export function NerisWorkflowSettings({
   onClose: () => void;
 }) {
   const workflows = useMemo(() => layout.workflows ?? [], [layout.workflows]);
+  const fieldOptions = useMemo(() => workflowFieldOptions(layout), [layout]);
   const [editing, setEditing] = useState<NerisWorkflow | "new" | null>(null);
   const [error, setError] = useState("");
   const sorted = useMemo(() => [...workflows].sort((a, b) => a.name.localeCompare(b.name)), [workflows]);
@@ -166,6 +181,7 @@ export function NerisWorkflowSettings({
           <WorkflowDialog
             key={editing === "new" ? "new" : editing.id}
             workflow={editing === "new" ? null : editing}
+            fieldOptions={fieldOptions}
             onCancel={() => setEditing(null)}
             onSave={async (next) => {
               await saveWorkflows(
