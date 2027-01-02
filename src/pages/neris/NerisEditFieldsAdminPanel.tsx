@@ -7,7 +7,7 @@ import {
   type NerisFieldLayout,
 } from "../../api/nerisFieldLayout";
 import { NERIS_FORM_SECTIONS, type NerisFieldMetadata, type NerisSectionId } from "../../nerisMetadata";
-import { nerisEditFields } from "../../nerisEditCatalog";
+import { allNerisEditFields, findNerisEditField, nerisEditFieldOptions, nerisEditFields } from "../../nerisEditCatalog";
 import {
   NerisAddDepartmentFieldDialog,
   NerisEditFieldsList,
@@ -15,6 +15,7 @@ import {
 } from "./NerisEditFields";
 import { placementsForNerisGroup, type NerisCustomPlacement } from "./nerisCustomPlacements";
 import { NerisWorkflowSettings } from "./NerisWorkflowSettings";
+import { FieldRulesPanel } from "../../fieldRules/FieldRulesPanel";
 
 /** Same Edit Fields tools as the NERIS report, without opening a report. */
 export function NerisEditFieldsAdminPanel() {
@@ -42,6 +43,7 @@ export function NerisEditFieldsAdminPanel() {
             workflows: next.workflows ?? [],
             relaxedRequiredFields: next.relaxedRequiredFields ?? [],
             fieldButtons: next.fieldButtons ?? {},
+            fieldRules: next.fieldRules ?? [],
           });
         }
       })
@@ -97,6 +99,23 @@ export function NerisEditFieldsAdminPanel() {
               </button>
             ))}
           </nav>
+          <FieldRulesPanel
+            kind="neris"
+            rules={layout.fieldRules ?? []}
+            fieldOptions={allNerisEditFields().map((field) => ({
+              value: field.id,
+              label: `${field.label} (${field.sectionId})`,
+            }))}
+            optionsForField={(fieldId) =>
+              nerisEditFieldOptions(findNerisEditField(fieldId)).map((option) => ({
+                value: option.value,
+                label: option.label,
+              }))
+            }
+            onSave={async (fieldRules) => {
+              await saveLayout({ ...layout, fieldRules });
+            }}
+          />
           <NerisEditFieldsList
             fields={fields}
             layout={layout}

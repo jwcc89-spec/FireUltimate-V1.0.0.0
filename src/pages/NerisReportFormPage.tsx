@@ -74,7 +74,6 @@ import {
   getNerisFieldsForSection,
   getNerisValueOptions,
   isFieldEffectivelyRequired,
-  isFieldRequiredByNeris,
   toNerisStateCode,
   toUsAddressStateCode,
   validateNerisSection,
@@ -132,7 +131,9 @@ import {
   riskDetailRequiredIds,
   riskProtectionOpen,
   unitFieldId,
+  allNerisEditFields,
   findNerisEditField,
+  nerisEditFieldOptions,
   type NerisUnitFieldKey,
 } from "../nerisEditCatalog";
 import { NerisChoiceField } from "./neris/NerisChoiceField";
@@ -142,6 +143,7 @@ import {
   NerisEditFieldsList,
   NerisFieldSettingsDialog,
 } from "./neris/NerisEditFields";
+import { FieldRulesPanel } from "../fieldRules/FieldRulesPanel";
 import { NerisWorkflowSettings } from "./neris/NerisWorkflowSettings";
 import "./neris/nerisWorkflows.css";
 import { pickPrimaryUnit, primaryUnitNeedsCheckbox } from "../nerisPrimaryUnit";
@@ -659,6 +661,7 @@ function NerisReportFormPage({
             workflows: layout.workflows ?? [],
             relaxedRequiredFields: layout.relaxedRequiredFields ?? [],
             fieldButtons: layout.fieldButtons ?? {},
+            fieldRules: layout.fieldRules ?? [],
           });
         }
       })
@@ -842,10 +845,6 @@ function NerisReportFormPage({
   const adminRequiredFieldIds = useMemo(
     () => nerisAdminRequiredIds(fieldLayout, formValues, setupRequiredFieldIds),
     [setupRequiredFieldIds, fieldLayout, formValues],
-  );
-  const hiddenFieldIds = useMemo(
-    () => new Set(fieldLayout?.hiddenFields ?? []),
-    [fieldLayout],
   );
   const relaxedRequiredFieldIds = useMemo(() => nerisRelaxedIds(fieldLayout), [fieldLayout]);
   const [incidentLocationOpen, setIncidentLocationOpen] = useState(true);
@@ -1830,9 +1829,7 @@ function NerisReportFormPage({
   const displayedSectionFields = useMemo(() => {
     const withoutHidden = editFieldsMode
       ? sectionFields
-      : sectionFields.filter(
-          (field) => !hiddenFieldIds.has(field.id) || isFieldRequiredByNeris(field),
-        );
+      : sectionFields.filter((field) => isNerisFieldShown(field.id, formValues, fieldLayout));
     if (currentSection.id !== "location") {
       return withoutHidden;
     }
@@ -1862,7 +1859,7 @@ function NerisReportFormPage({
       const rightOrder = locationFieldOrder.get(right.id) ?? Number.MAX_SAFE_INTEGER;
       return leftOrder - rightOrder;
     });
-  }, [currentSection.id, sectionFields, editFieldsMode, hiddenFieldIds]);
+  }, [currentSection.id, sectionFields, editFieldsMode, formValues, fieldLayout]);
   const displayedSectionFieldsFiltered = useMemo(() => {
     if (!showRequiredOnly) return displayedSectionFields;
     const locationParts = new Set([
@@ -7033,6 +7030,25 @@ function NerisReportFormPage({
           this department. Click a field to hide it, make it required, or add a department field.
           Fields required by NERIS always show.
         </div>
+      ) : null}
+      {editFieldsMode && fieldLayout ? (
+        <FieldRulesPanel
+          kind="neris"
+          rules={fieldLayout.fieldRules ?? []}
+          fieldOptions={allNerisEditFields().map((field) => ({
+            value: field.id,
+            label: `${field.label} (${field.sectionId})`,
+          }))}
+          optionsForField={(fieldId) =>
+            nerisEditFieldOptions(findNerisEditField(fieldId)).map((option) => ({
+              value: option.value,
+              label: option.label,
+            }))
+          }
+          onSave={async (fieldRules) => {
+            await saveFieldLayout({ ...fieldLayout, fieldRules });
+          }}
+        />
       ) : null}
       {persistedDraft?.reportRemoved ? (
         <div className="ems-ehr-alert neris-ehr-notice" role="status">

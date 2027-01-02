@@ -11,7 +11,7 @@ import {
   type CustomFieldPlacement,
 } from "../api/customFields";
 import { EMS_SECTIONS, asList, asText, type EmsFieldDef, type EmsSection } from "./emsForm";
-import { workflowRequires } from "./workflows";
+import { emsRulesFromSettings, evaluateFieldRules } from "../fieldRules/evaluate.mjs";
 
 export interface EmsCustomPlacement {
   definition: CustomFieldDefinition;
@@ -80,12 +80,10 @@ export function buildEmsLayout(settings: EmsAgencySettings | null, definitions: 
       return { ...group, fields: [...(group.fields ?? []).map((field) => withButtons(field, settings)), ...extra] };
     }),
   }));
-  const required = new Set(settings?.requiredFields ?? []);
   const isAgencyRequired = (key: string, payload: EmsPayload) => {
-    if (required.has(key)) return true;
     const valueOf = valuesOf(payload);
-    if (requiredWhenMet(settings?.requiredWhen?.[key], valueOf)) return true;
-    if (workflowRequires(settings?.workflows, key, payload)) return true;
+    const result = evaluateFieldRules(emsRulesFromSettings(settings), valueOf);
+    if (result.require.has(key)) return true;
     const entry = custom.get(key);
     return Boolean(entry && (entry.placement.required || requiredWhenMet(entry.placement.requiredWhen, valueOf)));
   };

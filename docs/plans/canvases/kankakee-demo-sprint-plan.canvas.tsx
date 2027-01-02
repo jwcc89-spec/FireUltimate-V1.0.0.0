@@ -369,7 +369,7 @@ const laneB: Batch[] = [
     click: "Click session B-1.",
   },
   {
-    id: "B2", title: "One field-rule format for ePCR and NERIS (Shared foundations 7.1)", status: "Next",
+    id: "B2", title: "One field-rule format for ePCR and NERIS (Shared foundations 7.1)", status: "Done",
     when: "Dec 30 (same run as B1)", agentTime: "60 min", model: STRONG,
     refs: "Shared foundations 7.1 packet (Stage 7 tab); NEMSIS 15.6; priority E1",
     problem: "ePCR and NERIS Edit Fields allow one condition per field and cannot require procedures or medications. The server Lock check ignores department rules.",
@@ -384,7 +384,7 @@ const laneB: Batch[] = [
     files: "src/pages/ems/EmsEditFields.tsx, src/pages/ems/EmsReportFormPage.tsx (rule evaluation only), server/modules/ems.mjs (Lock check), src/pages/NerisReportFormPage.tsx, src/pages/neris/NerisEditFields.tsx, src/nerisMetadata.ts, new src/fieldRules/.",
     mustNot: "No schema. Existing rules must behave the same (tests compare old and new on saved settings).",
     tests: verify(B_PATH) + ".",
-    done: "A Chest Pain rule requires the 12-lead on the ePCR; a two-condition NERIS rule requires a field only when both match.",
+    done: "Built January 1: one field-rule format on ePCR and NERIS Edit Fields. Existing requiredWhen still works. Chest Pain can require the 12-lead; a two-condition NERIS rule requires a field only when both match. Server Lock of department rules stayed off after the dry run: 10 kankakee unlocked charts would be newly blocked.",
     gate: "Day 1 approval 4 (7.1 packet).",
     click: "Click session B-1.",
   },

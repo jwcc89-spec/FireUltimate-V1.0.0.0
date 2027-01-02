@@ -8,10 +8,9 @@
  */
 import {
   emptyNerisFieldLayout,
-  nerisRequiredWhenMet,
-  nerisWorkflowRequiredFieldIds,
   type NerisFieldLayout,
 } from "./api/nerisFieldLayout";
+import { evaluateFieldRules, nerisRulesFromLayout } from "./fieldRules/evaluate.mjs";
 import {
   NERIS_FORM_SECTIONS,
   getNerisFieldsForSection,
@@ -21,6 +20,7 @@ import {
   isFieldRecommendedByNeris,
   isFieldRequiredByNeris,
   isNerisFieldRequired,
+  currentNerisValue,
   type NerisFieldMetadata,
   type NerisFormValues,
   type NerisSectionId,
@@ -270,15 +270,12 @@ export function nerisAdminRequiredIds(
   setupRequiredIds: Iterable<string> = [],
 ): Set<string> {
   const rules = layout ?? emptyNerisFieldLayout();
-  const hidden = new Set(rules.hiddenFields);
   const valueOf = nerisRuleValueOf(values);
-  const ids = new Set<string>([...setupRequiredIds, ...rules.requiredFields]);
-  for (const [fieldId, rule] of Object.entries(rules.requiredWhen)) {
-    if (nerisRequiredWhenMet(rule, valueOf)) ids.add(fieldId);
-  }
-  for (const fieldId of nerisWorkflowRequiredFieldIds(rules.workflows, valueOf, hidden)) ids.add(fieldId);
+  const result = evaluateFieldRules(nerisRulesFromLayout(rules, setupRequiredIds), valueOf, currentNerisValue);
+  const ids = new Set<string>(result.require);
   for (const id of [...ids]) {
-    if (hidden.has(id) || NOT_ON_SCREEN.has(id) || id.startsWith(UNIT_PREFIX)) ids.delete(id);
+    const hidden = (result.hide.has(id) || rules.hiddenFields.includes(id)) && !result.show.has(id);
+    if (hidden || NOT_ON_SCREEN.has(id) || id.startsWith(UNIT_PREFIX)) ids.delete(id);
   }
   return ids;
 }
@@ -290,7 +287,11 @@ export function nerisRelaxedIds(layout: NerisFieldLayout | null): Set<string> {
 
 /** False only when the admin hid it and NERIS does not need it on this incident. */
 export function isNerisFieldShown(fieldId: string, values: NerisFormValues, layout: NerisFieldLayout | null): boolean {
-  if (!(layout?.hiddenFields ?? []).includes(fieldId)) return true;
+  const rules = layout ?? emptyNerisFieldLayout();
+  const result = evaluateFieldRules(nerisRulesFromLayout(rules), nerisRuleValueOf(values), currentNerisValue);
+  if (result.show.has(fieldId)) return true;
+  const hidden = rules.hiddenFields.includes(fieldId) || result.hide.has(fieldId);
+  if (!hidden) return true;
   const field = findNerisEditField(fieldId);
   if (!field) return false;
   const policy = nerisEditPolicy(field);
@@ -307,14 +308,14 @@ export function isUnitFieldRequired(
   const id = unitFieldId(key);
   const field = NERIS_UNIT_FIELDS.find((entry) => entry.id === id);
   const rules = layout ?? emptyNerisFieldLayout();
-  if (!field || field.hideOnly || rules.hiddenFields.includes(id)) return false;
+  const valueOf = nerisRuleValueOf(values, unit);
+  const result = evaluateFieldRules(nerisRulesFromLayout(rules), valueOf, currentNerisValue);
+  if (!field || field.hideOnly) return false;
+  if ((rules.hiddenFields.includes(id) || result.hide.has(id)) && !result.show.has(id)) return false;
   // A unit canceled en route never staged, arrived or returned. Any other unit has no canceled time.
   if (unit.isCanceledEnroute && ["enrouteTime", "stagedTime", "onSceneTime", "returningTime"].includes(key)) return false;
   if (!unit.isCanceledEnroute && key === "canceledTime") return false;
-  if (rules.requiredFields.includes(id)) return true;
-  const valueOf = nerisRuleValueOf(values, unit);
-  if (nerisRequiredWhenMet(rules.requiredWhen[id], valueOf)) return true;
-  if (nerisWorkflowRequiredFieldIds(rules.workflows, valueOf).includes(id)) return true;
+  if (result.require.has(id)) return true;
   return Boolean(field.required) && !(rules.relaxedRequiredFields ?? []).includes(id);
 }
 

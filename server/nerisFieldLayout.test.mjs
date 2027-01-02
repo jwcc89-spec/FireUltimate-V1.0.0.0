@@ -4,8 +4,9 @@ import { normalizeNerisFieldLayout } from "./nerisFieldLayout.mjs";
 
 test("an old saved layout still loads, with no buttons", () => {
   const old = { hiddenFields: ["location_county"], requiredFields: ["location_place_type"], requiredWhen: {}, workflows: [], relaxedRequiredFields: [] };
-  assert.deepEqual(normalizeNerisFieldLayout(old), { ...old, fieldButtons: {} });
+  assert.deepEqual(normalizeNerisFieldLayout(old), { ...old, fieldButtons: {}, fieldRules: [] });
   assert.deepEqual(normalizeNerisFieldLayout(null).fieldButtons, {});
+  assert.deepEqual(normalizeNerisFieldLayout(null).fieldRules, []);
 });
 
 test("fields NERIS always needs cannot be hidden or made optional", () => {

@@ -24,6 +24,7 @@ export interface NerisFieldLayout {
   workflows: NerisWorkflow[];
   relaxedRequiredFields: string[];
   fieldButtons: Record<string, { mode: "dropdown" | "buttons"; codes: string[] }>;
+  fieldRules: import("../fieldRules/evaluate.mjs").FieldRule[];
 }
 
 const fetchOptions: RequestInit = { credentials: "include" };
@@ -42,7 +43,7 @@ async function apiJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export function emptyNerisFieldLayout(): NerisFieldLayout {
-  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [], relaxedRequiredFields: [], fieldButtons: {} };
+  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [], relaxedRequiredFields: [], fieldButtons: {}, fieldRules: [] };
 }
 
 export async function getNerisFieldLayout(): Promise<NerisFieldLayout> {

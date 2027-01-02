@@ -5872,14 +5872,21 @@ app.put("/api/neris/field-layout", async (request, response) => {
       response.status(400).json({ ok: false, message: "Missing tenant context." });
       return;
     }
-    const body = request.body && typeof request.body === "object" ? request.body : {};
-    const cleaned = normalizeNerisFieldLayout(body);
-    const details = await prisma.departmentDetails.findUnique({
+    const body = request.body && typeof request.body === "object" ? { ...request.body } : {};
+    const detailsForMerge = await prisma.departmentDetails.findUnique({
       where: { tenantId },
       select: { payloadJson: true },
     });
+    const existingLayout =
+      detailsForMerge?.payloadJson && typeof detailsForMerge.payloadJson === "object"
+        ? detailsForMerge.payloadJson.nerisFieldLayout
+        : {};
+    if (body.fieldRules === undefined && existingLayout && typeof existingLayout === "object") {
+      body.fieldRules = existingLayout.fieldRules;
+    }
+    const cleaned = normalizeNerisFieldLayout(body);
     const existingPayload =
-      details?.payloadJson && typeof details.payloadJson === "object" ? { ...details.payloadJson } : {};
+      detailsForMerge?.payloadJson && typeof detailsForMerge.payloadJson === "object" ? { ...detailsForMerge.payloadJson } : {};
     const payloadToStore = { ...existingPayload, nerisFieldLayout: cleaned };
     await prisma.departmentDetails.upsert({
       where: { tenantId },

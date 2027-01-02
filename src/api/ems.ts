@@ -124,6 +124,8 @@ export interface EmsAgencySettings {
   defaultDoses?: boolean;
   /** Call-type workflows (ePCR Settings > Workflows). */
   workflows?: EmsWorkflow[];
+  /** Shared field rules (7.1). Old requiredWhen entries still apply beside these. */
+  fieldRules?: import("../fieldRules/evaluate.mjs").FieldRule[];
   /** Send to IDPH (8.3). Only charts locked on or after startDate are sent. */
   submission?: EmsSubmissionSetting;
   /** QM pick lists (edited on the Quality Management settings tab). */

@@ -1,0 +1,30 @@
+.field-rules-panel {
+  margin: 12px 0 16px;
+  padding: 12px;
+  border: 1px solid var(--border-color, #d5dbe3);
+  border-radius: 8px;
+}
+
+.field-rules-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.field-rules-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-color, #d5dbe3);
+}
+
+.field-rules-card.is-off {
+  opacity: 0.65;
+}
+
+.field-rules-condition {
+  margin-top: 8px;
+}

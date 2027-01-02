@@ -39,6 +39,7 @@ import {
   reviewerEditAccess,
 } from "./emsQm.mjs";
 import { applyResidentServiceArea, cleanResidentZipCodes } from "./residentServiceArea.mjs";
+import { cleanFieldRules, emsDepartmentLockMissing } from "../../src/fieldRules/evaluate.mjs";
 import {
   actorOf,
   detailsOf,
@@ -567,6 +568,7 @@ function cleanSettings(raw) {
     /** New medication rows start with the pick list's default dose (15.3). On unless the department turns it off. */
     defaultDoses: raw.defaultDoses !== false,
     workflows: cleanWorkflows(raw.workflows),
+    fieldRules: cleanFieldRules(raw.fieldRules),
     /** Send to IDPH (8.3): off until an admin turns it on with a start date; the server login and mode are separate. */
     submission: cleanSubmission(raw.submission),
   };
@@ -1152,6 +1154,22 @@ export function register(
           });
           return;
         }
+        // Department Edit Fields / field rules. Off until a later dry run finds no newly blocked drafts.
+        // B2 dry run on staging (2027-01-01): 10 kankakee unlocked charts would be newly blocked.
+        const EMS_ENFORCE_DEPARTMENT_RULES_ON_LOCK = false;
+        if (EMS_ENFORCE_DEPARTMENT_RULES_ON_LOCK) {
+          const departmentMissing = emsDepartmentLockMissing(payload, settings);
+          if (departmentMissing.length > 0) {
+            response.status(400).json({
+              ok: false,
+              message: `This chart is missing ${departmentMissing.length} department required item${departmentMissing.length === 1 ? "" : "s"}: ${departmentMissing
+                .slice(0, 8)
+                .map((item) => item.label)
+                .join(", ")}.`,
+            });
+            return;
+          }
+        }
         // Persist any IDPH destination code filled from Settings so the chart matches the file.
         Object.assign(data, { lockedAt: new Date(), lockedBy: actor, payload: checked });
         if (str(payloadOf(row)["eOther.08"]) !== actor) changed.push("eOther.08");
@@ -1699,11 +1717,12 @@ export function register(
     if (!tenantId) return;
     try {
       const body = isPlainObject(request.body) ? { ...request.body } : request.body;
-      if (isPlainObject(body) && (body.dem === undefined || body.qm === undefined)) {
-        // A save that does not mention the demographics or QM lists (for example an older page) must not erase them.
+      if (isPlainObject(body) && (body.dem === undefined || body.qm === undefined || body.fieldRules === undefined)) {
+        // A save that does not mention the demographics, QM lists or field rules (for example an older page) must not erase them.
         const saved = detailsOf(await prisma.emsAgencySettings.findUnique({ where: { tenantId } }));
         if (body.dem === undefined) body.dem = saved.dem;
         if (body.qm === undefined) body.qm = saved.qm;
+        if (body.fieldRules === undefined) body.fieldRules = saved.fieldRules;
       }
       const detailsJson = cleanSettings(body);
       const updatedBy = actorOf(request);

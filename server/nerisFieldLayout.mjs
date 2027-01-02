@@ -26,7 +26,43 @@ const CONDITIONALLY_REQUIRED = new Set([
 const MAX_BUTTONS = 4;
 
 function getDefaultNerisFieldLayout() {
-  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [], relaxedRequiredFields: [], fieldButtons: {} };
+  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [], relaxedRequiredFields: [], fieldButtons: {}, fieldRules: [] };
+}
+
+const RULE_ID = /^[A-Za-z0-9_.:-]{1,80}$/;
+
+function cleanFieldRules(raw) {
+  const rules = [];
+  const ids = new Set();
+  if (!Array.isArray(raw)) return rules;
+  for (const entry of raw.slice(0, 200)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    let id = typeof entry.id === "string" ? entry.id.trim().slice(0, 80) : "";
+    if (!RULE_ID.test(id) || ids.has(id)) id = `rule-${rules.length + 1}-${Date.now().toString(36)}`;
+    ids.add(id);
+    const name = typeof entry.name === "string" ? entry.name.trim().slice(0, 120) : id;
+    const when = [];
+    if (Array.isArray(entry.when)) {
+      for (const condition of entry.when.slice(0, 8)) {
+        if (!condition || typeof condition !== "object" || Array.isArray(condition)) continue;
+        const field = typeof condition.field === "string" ? condition.field.trim() : "";
+        const anyOf = Array.isArray(condition.anyOf)
+          ? [...new Set(condition.anyOf.slice(0, 80).filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))]
+          : [];
+        if (!NERIS_FIELD_ID_PATTERN.test(field) || anyOf.length === 0) continue;
+        when.push({ field, anyOf });
+      }
+    }
+    const thenRaw = entry.then && typeof entry.then === "object" && !Array.isArray(entry.then) ? entry.then : {};
+    const idsOf = (list) =>
+      Array.isArray(list)
+        ? [...new Set(list.slice(0, 200).filter((key) => typeof key === "string" && NERIS_FIELD_ID_PATTERN.test(key)))]
+        : [];
+    const then = { require: idsOf(thenRaw.require), hide: idsOf(thenRaw.hide), show: idsOf(thenRaw.show), requireProcedures: [], requireMedications: [] };
+    if (then.require.length + then.hide.length + then.show.length === 0) continue;
+    rules.push({ id, name: name || id, enabled: entry.enabled !== false, when, then });
+  }
+  return rules;
 }
 
 export function normalizeNerisFieldLayout(raw) {
@@ -91,7 +127,7 @@ export function normalizeNerisFieldLayout(raw) {
         ),
       ]
     : [];
-  return { hiddenFields, requiredFields, requiredWhen, workflows, relaxedRequiredFields, fieldButtons: cleanFieldButtons(raw.fieldButtons) };
+  return { hiddenFields, requiredFields, requiredWhen, workflows, relaxedRequiredFields, fieldButtons: cleanFieldButtons(raw.fieldButtons), fieldRules: cleanFieldRules(raw.fieldRules) };
 }
 
 /** Same shape as the ePCR fieldButtons. NERIS codes are long (up to 73 characters today), so never cut one short. */

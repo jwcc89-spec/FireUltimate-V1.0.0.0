@@ -95,6 +95,7 @@ import {
   LOCK_FILLED_KEYS,
   fieldApplies,
   fieldLabel,
+  fieldOptions,
   isStateRequired,
   isUnableToObtain,
   migrateFlatRows,
@@ -132,6 +133,8 @@ import { EmsPrintView } from "./EmsPrintView";
 import { SignaturesPanel } from "./EmsSignatures";
 import { RequiredDot } from "./RequiredDot";
 import { AddCustomFieldDialog, FieldSettingsDialog, VitalsEditFieldsPanel } from "./EmsEditFields";
+import { FieldRulesPanel } from "../../fieldRules/FieldRulesPanel";
+import { emsRulesFromSettings, evaluateFieldRules } from "../../fieldRules/evaluate.mjs";
 import { EmsQmCrewPanel } from "./EmsQmPanels";
 
 type Icon = ComponentType<LucideProps>;
@@ -261,8 +264,26 @@ function historyLabel(fieldName: string): string {
 const groupDomId = (groupId: string) => `ems-group-${groupId}`;
 
 /** Fields the department hid in EMS Settings (Illinois-required fields always show), minus admin-only fields the reader may not see. */
-function shownFields(group: EmsGroup, hidden: Set<string>, adminHidden: ReadonlySet<string>): EmsFieldDef[] {
-  return (group.fields ?? []).filter((field) => !adminHidden.has(field.key) && (!hidden.has(field.key) || isStateRequired(field.key)));
+function shownFields(
+  group: EmsGroup,
+  hidden: Set<string>,
+  adminHidden: ReadonlySet<string>,
+  ruleHide: Set<string> = new Set(),
+  ruleShow: Set<string> = new Set(),
+): EmsFieldDef[] {
+  return (group.fields ?? []).filter((field) => {
+    if (adminHidden.has(field.key)) return false;
+    if (isStateRequired(field.key) || ruleShow.has(field.key)) return true;
+    if (hidden.has(field.key) || ruleHide.has(field.key)) return false;
+    return true;
+  });
+}
+
+function emsChartValueOf(payload: EmsPayload) {
+  return (key: string) => {
+    const list = asList(payload[key]);
+    return list.length ? list : [asText(payload[key])].filter(Boolean);
+  };
 }
 
 /** One EHR in a full-screen chart: tabs across the top, the tab's sub-sections pinned on the left, autosave. */
@@ -499,6 +520,7 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
         sections,
         isAgencyRequired: layout.isAgencyRequired,
         workflows: settings?.workflows,
+        fieldRules: settings?.fieldRules,
       }),
     [payload, settings, adminOnly, sections, layout],
   );
@@ -520,6 +542,19 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
     if (Object.keys(defaults).length > 0) patch(defaults);
   }, [canEdit, report?.id, patch]);
   const hidden = useMemo(() => new Set(settings?.hiddenFields ?? []), [settings]);
+  const fieldRuleView = useMemo(
+    () => evaluateFieldRules(emsRulesFromSettings(settings), emsChartValueOf(payload)),
+    [settings, payload],
+  );
+  const emsRuleFieldOptions = useMemo(
+    () =>
+      EMS_SECTIONS.flatMap((section) =>
+        section.groups.flatMap((group) =>
+          (group.fields ?? []).map((field) => ({ value: field.key, label: `${section.label} › ${fieldLabel(field)}` })),
+        ),
+      ),
+    [],
+  );
   const missingBySection = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const item of missing) counts[item.sectionId] = (counts[item.sectionId] ?? 0) + 1;
@@ -897,6 +932,20 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
           change how its answers show. Fields required by NEMSIS or Illinois always show.
         </div>
       ) : null}
+      {editMode && settings ? (
+        <FieldRulesPanel
+          kind="ems"
+          rules={settings.fieldRules ?? []}
+          fieldOptions={emsRuleFieldOptions}
+          optionsForField={(key) => {
+            const field = EMS_SECTIONS.flatMap((section) => section.groups.flatMap((group) => group.fields ?? [])).find((entry) => entry.key === key);
+            return field ? fieldOptions(field).map((option) => ({ value: option.value, label: option.label })) : [];
+          }}
+          onSave={async (fieldRules) => {
+            await saveFieldSettings({ ...settings, fieldRules });
+          }}
+        />
+      ) : null}
       {syncChanges.length > 0 && canEdit && !editMode ? (
         <div className="ems-ehr-alert ems-ehr-sync" role="status">
           <RefreshCw size={14} aria-hidden="true" /> {syncChanges.length} department field{syncChanges.length === 1 ? " was" : "s were"} changed on the NERIS
@@ -1064,7 +1113,9 @@ export function EmsReportFormPage({ reportId }: { reportId: string }) {
               const groupApplies = !group.applies || group.applies(payload);
               const folded = isFolded(group);
               const uto = isUnableToObtain(payload, group);
-              const allFields = editMode ? (group.fields ?? []).filter((field) => !adminHidden.has(field.key)) : shownFields(group, hidden, adminHidden);
+              const allFields = editMode
+                ? (group.fields ?? []).filter((field) => !adminHidden.has(field.key))
+                : shownFields(group, hidden, adminHidden, fieldRuleView.hide, fieldRuleView.show);
               const fields =
                 requiredOnly && !editMode
                   ? requiredOnlyFields(allFields, payload, layout.isAgencyRequired, (field) => fieldApplies(group, field, payload))

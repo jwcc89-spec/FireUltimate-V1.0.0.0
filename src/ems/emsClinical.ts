@@ -1,6 +1,7 @@
 /** Clinical helpers for the EHR tabs: GCS, vital flags, timeline, stroke scales, narrative draft, missing fields. */
 import type { EmsPayload, EmsRow, EmsValue, EmsWorkflow } from "../api/ems";
 import { requiredWhenMet } from "../api/customFields";
+import { emsRulesFromSettings, emsValueOf, evaluateFieldRules, type FieldRule } from "../fieldRules/evaluate.mjs";
 import { DOSE_CONFIRM_KEY } from "./medDose";
 import { missingWorkflowTreatments } from "./workflows";
 import { assessmentSummary, assessmentsOf } from "./emsExam";
@@ -518,6 +519,8 @@ export function missingRequired(
     isAgencyRequired?: (key: string, payload: EmsPayload) => boolean;
     /** Call-type workflows: their procedures and medications must be charted (15.6). */
     workflows?: EmsWorkflow[];
+    /** Shared field rules (7.1): procedures and medications a matching rule requires. */
+    fieldRules?: FieldRule[];
   } = {},
 ): MissingItem[] {
   const missing: MissingItem[] = [];
@@ -570,8 +573,30 @@ export function missingRequired(
       }
       if (group.custom === "medications" || group.custom === "procedures") {
         missing.push(...missingWorkflowTreatments(options.workflows, payload).filter((item) => item.groupId === group.id));
+        missing.push(...missingFieldRuleTreatments(options.fieldRules, payload).filter((item) => item.groupId === group.id));
       }
     }
+  }
+  return missing;
+}
+
+/** Procedures and medications a matching field rule needs that are not charted yet. */
+function missingFieldRuleTreatments(fieldRules: FieldRule[] | undefined, payload: EmsPayload): MissingItem[] {
+  const result = evaluateFieldRules(emsRulesFromSettings({ fieldRules }), emsValueOf(payload));
+  const charted = {
+    procedures: new Set(rowsOf(payload, PROCEDURES_GROUP).map((row) => asText(row["custom.procedureName"]).trim().toLowerCase())),
+    medications: new Set(rowsOf(payload, MEDICATIONS_GROUP).map((row) => asText(row["custom.medicationName"]).trim().toLowerCase())),
+  };
+  const missing: MissingItem[] = [];
+  const places = {
+    procedures: { sectionId: "flowchart", sectionLabel: "Flowchart", groupId: "procedures", groupLabel: "Procedures" },
+    medications: { sectionId: "flowchart", sectionLabel: "Flowchart", groupId: "medications", groupLabel: "Medications" },
+  };
+  for (const label of result.requireProcedures) {
+    if (!charted.procedures.has(label.trim().toLowerCase())) missing.push({ ...places.procedures, label: `${label} (field rule)` });
+  }
+  for (const label of result.requireMedications) {
+    if (!charted.medications.has(label.trim().toLowerCase())) missing.push({ ...places.medications, label: `${label} (field rule)` });
   }
   return missing;
 }
