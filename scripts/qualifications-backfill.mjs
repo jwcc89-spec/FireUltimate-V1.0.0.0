@@ -39,7 +39,10 @@ try {
   for (const tenant of await rows(`select id, slug from "Tenant" order by slug`)) {
     const payload = (await rows(`select "payloadJson" from "DepartmentDetails" where "tenantId" = $1`, [tenant.id]))[0]?.payloadJson ?? {};
     const users = await rows(`select id, username from "User" where "tenantId" = $1`, [tenant.id]);
-    const details = await rows(`select "userId", "firstName", "lastName" from "PersonnelDetails" where "tenantId" = $1`, [tenant.id]);
+    const details = await rows(
+      `select "userId", "firstName", "lastName", "emsLicenseExpiresOn"::text as "emsLicenseExpiresOn" from "PersonnelDetails" where "tenantId" = $1`,
+      [tenant.id],
+    );
     const plan = buildBackfillPlan({ payload, users, details });
     if (plan.qualifications.length === 0 && plan.people.length === 0) continue;
 
@@ -71,17 +74,19 @@ try {
       }
     }
 
-    const heldByUser = new Map();
-    const saved = await rows(`select "userId", "qualificationId" from "PersonQualification" where "tenantId" = $1`, [tenant.id]);
+    const saved = await rows(
+      `select "userId", "qualificationId", "expiresOn"::text as "expiresOn" from "PersonQualification" where "tenantId" = $1`,
+      [tenant.id],
+    );
     for (const row of saved) {
-      if (!heldByUser.has(row.userId)) heldByUser.set(row.userId, new Set());
-      heldByUser.get(row.userId).add(row.qualificationId);
       if (!expected.has(`${row.userId}|${row.qualificationId}`)) problems.push(`${tenant.slug}: extra saved row for user ${row.userId}`);
     }
     if (qualificationIds.size !== plan.qualifications.length) problems.push(`${tenant.slug}: saved qualification list differs from the department list`);
     if (saved.length !== expected.size) problems.push(`${tenant.slug}: ${saved.length} person rows saved, ${expected.size} expected`);
 
-    const { checked, differences } = compareSeatRules({ payload, plan, qualificationIds, heldByUser });
+    const qualifications = await rows(`select id, name, color, "sortOrder", active from "Qualification" where "tenantId" = $1`, [tenant.id]);
+    const tables = { qualifications, holdings: saved, users, details };
+    const { checked, differences } = compareSeatRules({ payload, tables, today: new Date().toISOString().slice(0, 10) });
     for (const difference of differences) problems.push(`${tenant.slug}: ${difference}`);
     console.log(
       `${tenant.slug}: ${qualificationIds.size} qualifications, ${saved.length} person rows, ${checked} person-and-seat checks, ${differences.length} differences`,

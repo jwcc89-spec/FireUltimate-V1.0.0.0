@@ -1,4 +1,5 @@
 import { parseAssignedNames, type ScheduleSegment } from "./scheduleStorage";
+import { personMeetsSeat, type SeatAccepts } from "./seatRules";
 
 export interface ScheduleShiftEntryLike {
   recurrence?: string;
@@ -46,6 +47,7 @@ export const WEEKDAY_CHOICES: Array<{ day: number; label: string }> = [
 export interface SchedulePersonLike {
   name: string;
   qualifications: string[];
+  qualificationExpires?: Record<string, string>;
 }
 
 /** True if the person has enough Scheduler Personnel data to appear in OT/full-roster pickers. */
@@ -236,19 +238,6 @@ export function comparePersonnelByQualifications(
     return b.qualifications.length - a.qualifications.length;
   }
   return a.name.localeCompare(b.name);
-}
-
-export function getBestQualificationRankForPerson(
-  person: SchedulePersonLike | undefined,
-  qualificationRankMap: Map<string, number>,
-): number {
-  if (!person || !Array.isArray(person.qualifications) || person.qualifications.length === 0) {
-    return Number.POSITIVE_INFINITY;
-  }
-  const ranks = person.qualifications
-    .map((qualification) => qualificationRankMap.get(qualification))
-    .filter((rank): rank is number => rank !== undefined);
-  return ranks.length > 0 ? Math.min(...ranks) : Number.POSITIVE_INFINITY;
 }
 
 export function formatSchedulePersonnelDisplayName(name: string): string {
@@ -488,16 +477,15 @@ export function getHighestQualificationLabel(
   return bestLabel || person.qualifications[0] || "";
 }
 
+/** True when the assigned people can fill every restricted seat at once on that date. */
 export function requirementsSatisfiedByAssignedPersonnel(
-  requiredQualifications: string[],
+  seatAccepts: SeatAccepts[],
   assignedNames: string[],
   personnelByName: Map<string, SchedulePersonLike>,
-  qualificationRankMap: Map<string, number>,
+  dateKey: string,
 ): boolean {
-  const requirements = requiredQualifications.filter(Boolean);
-  if (requirements.length === 0) {
-    return true;
-  }
+  const restricted = seatAccepts.filter((accepts): accepts is string[] => accepts !== null);
+  if (restricted.length === 0) return true;
   const assigned = Array.from(
     new Set(
       assignedNames.flatMap((slotValue) =>
@@ -507,112 +495,17 @@ export function requirementsSatisfiedByAssignedPersonnel(
   )
     .map((name) => personnelByName.get(name))
     .filter((entry): entry is SchedulePersonLike => Boolean(entry));
-  if (assigned.length < requirements.length) {
-    return false;
-  }
-  const requirementRanks = requirements.map(
-    (qualification) => qualificationRankMap.get(qualification) ?? Number.POSITIVE_INFINITY,
-  );
-  const assignedBestRanks = assigned.map((person) => {
-    const ranks = person.qualifications
-      .map((qualification) => qualificationRankMap.get(qualification))
-      .filter((rank): rank is number => rank !== undefined);
-    return ranks.length > 0 ? Math.min(...ranks) : Number.POSITIVE_INFINITY;
-  });
-
-  const usedAssigned = new Set<number>();
-  const sortedRequirementIndices = requirementRanks
-    .map((rank, index) => ({ rank, index }))
-    .sort((a, b) => a.rank - b.rank)
-    .map((entry) => entry.index);
-
-  for (const reqIndex of sortedRequirementIndices) {
-    const reqRank = requirementRanks[reqIndex]!;
-    let selectedAssignedIndex: number | null = null;
-    let selectedAssignedRank = Number.POSITIVE_INFINITY;
-    assignedBestRanks.forEach((assignedRank, assignedIndex) => {
-      if (usedAssigned.has(assignedIndex)) return;
-      if (assignedRank <= reqRank && assignedRank < selectedAssignedRank) {
-        selectedAssignedIndex = assignedIndex;
-        selectedAssignedRank = assignedRank;
-      }
+  const seatByPerson = new Map<number, number>();
+  const place = (seatIndex: number, visited: Set<number>): boolean =>
+    assigned.some((person, personIndex) => {
+      if (visited.has(personIndex) || !personMeetsSeat(person, restricted[seatIndex]!, dateKey)) return false;
+      visited.add(personIndex);
+      const held = seatByPerson.get(personIndex);
+      if (held !== undefined && !place(held, visited)) return false;
+      seatByPerson.set(personIndex, seatIndex);
+      return true;
     });
-    if (selectedAssignedIndex === null) {
-      return false;
-    }
-    usedAssigned.add(selectedAssignedIndex);
-  }
-  return true;
-}
-
-export function reorderAssignedByRequirementCoverage(
-  requiredQualifications: string[],
-  minimumPersonnel: number,
-  assignedNames: string[],
-  personnelByName: Map<string, SchedulePersonLike>,
-  qualificationRankMap: Map<string, number>,
-): string[] {
-  const sanitizedSlots = Array.from(
-    new Set(assignedNames.map((name) => name.trim()).filter((name) => name.length > 0)),
-  );
-  if (sanitizedSlots.length === 0 || minimumPersonnel <= 0) {
-    return sanitizedSlots;
-  }
-
-  const required = requiredQualifications.slice(0, minimumPersonnel);
-  const hasRequiredQualifications = required.some((qualification) => qualification.trim().length > 0);
-  if (!hasRequiredQualifications) {
-    return sanitizedSlots;
-  }
-
-  const selectedNames: string[] = Array.from({ length: minimumPersonnel }, () => "");
-  const selectedSet = new Set<string>();
-  const requirementSlots = required
-    .map((requiredQualification, slotIndex) => {
-      const normalizedRequirement = requiredQualification.trim();
-      return {
-        slotIndex,
-        requiredRank: normalizedRequirement
-          ? (qualificationRankMap.get(normalizedRequirement) ?? Number.POSITIVE_INFINITY)
-          : Number.POSITIVE_INFINITY,
-        hasRequirement: normalizedRequirement.length > 0,
-      };
-    })
-    .filter((slot) => slot.hasRequirement)
-    .sort((left, right) => left.requiredRank - right.requiredRank);
-
-  requirementSlots.forEach((slot) => {
-    let bestCandidate: string | null = null;
-    let bestRank = -1;
-    sanitizedSlots.forEach((slotValue) => {
-      if (selectedSet.has(slotValue)) return;
-      const representedNames = parseAssignedNames(slotValue).filter(
-        (name) => name.trim().length > 0,
-      );
-      if (representedNames.length === 0) return;
-      const slotBestRank = representedNames.reduce((lowestRank, representedName) => {
-        const person = personnelByName.get(representedName);
-        if (!person) return lowestRank;
-        return Math.min(
-          lowestRank,
-          getBestQualificationRankForPerson(person, qualificationRankMap),
-        );
-      }, Number.POSITIVE_INFINITY);
-      const meetsRequirement = slotBestRank <= slot.requiredRank;
-      const isLessOverqualified = bestCandidate === null || slotBestRank > bestRank;
-      if (meetsRequirement && isLessOverqualified) {
-        bestCandidate = slotValue;
-        bestRank = slotBestRank;
-      }
-    });
-    if (bestCandidate) {
-      selectedNames[slot.slotIndex] = bestCandidate;
-      selectedSet.add(bestCandidate);
-    }
-  });
-
-  const remaining = sanitizedSlots.filter((slotValue) => !selectedSet.has(slotValue));
-  return [...selectedNames, ...remaining];
+  return restricted.every((_, seatIndex) => place(seatIndex, new Set()));
 }
 
 /** How many additional-field rows to show. One blank row can follow the last filled row. */
@@ -659,48 +552,6 @@ export function withNextAdditionalRow(
   const next = limited.slice(0, lastFilled + 1);
   next.push("");
   return next;
-}
-
-/** True when this person fills a required seat that is still open. */
-export function personCanJoinApparatus(
-  personName: string,
-  requiredQualifications: string[],
-  minimumPersonnel: number,
-  assignedNames: string[],
-  personnelByName: Map<string, SchedulePersonLike>,
-  qualificationRankMap: Map<string, number>,
-): boolean {
-  const existing = assignedNames
-    .map((name) => name.trim())
-    .filter((name) => name.length > 0 && name !== personName.trim());
-  const ordered = reorderAssignedByRequirementCoverage(
-    requiredQualifications,
-    minimumPersonnel,
-    existing,
-    personnelByName,
-    qualificationRankMap,
-  );
-  const required = requiredQualifications.slice(0, minimumPersonnel);
-  const unmetRanks: number[] = [];
-  for (let index = 0; index < required.length; index += 1) {
-    const qualification = required[index]?.trim() ?? "";
-    if (!qualification) continue;
-    const occupant = (ordered[index] ?? "").trim();
-    const requiredRank =
-      qualificationRankMap.get(qualification) ?? Number.POSITIVE_INFINITY;
-    const occupantRank = occupant
-      ? getBestQualificationRankForPerson(personnelByName.get(occupant), qualificationRankMap)
-      : Number.POSITIVE_INFINITY;
-    if (!(occupantRank <= requiredRank)) {
-      unmetRanks.push(requiredRank);
-    }
-  }
-  if (unmetRanks.length === 0) return true;
-  const personRank = getBestQualificationRankForPerson(
-    personnelByName.get(personName.trim()),
-    qualificationRankMap,
-  );
-  return unmetRanks.some((requiredRank) => personRank <= requiredRank);
 }
 
 export function isOpenOrHireToken(name: string): boolean {

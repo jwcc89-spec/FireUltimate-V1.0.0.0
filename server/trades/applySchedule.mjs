@@ -6,13 +6,13 @@
  * can put it back.
  */
 
+import { personMeetsSeat } from "../qualifications/seatRules.mjs";
 import {
   allApparatusPlacements,
   assignPeopleToSeats,
-  bestRank,
   readTradeDepartment,
   scheduleSnapshotFromRows,
-  seatRank,
+  seatAccepts,
   shiftWindow,
   tradeInterval,
   tradeRequestBlockReasonFromStored,
@@ -128,12 +128,9 @@ function alignedTradeInterval(startTime, endTime, windowStart) {
   return [start, end];
 }
 
-function arriverMeetsSeat(department, apparatus, slotIndex, arriverName) {
-  const rank = seatRank(apparatus, slotIndex, department.rankMap);
-  if (rank === null) return true;
+function arriverMeetsSeat(department, apparatus, slotIndex, arriverName, dateKey) {
   const person = department.personnel.find((entry) => sameName(entry.name, arriverName));
-  const best = bestRank(person, department.rankMap);
-  return Number.isFinite(best) && best <= rank;
+  return personMeetsSeat(person, seatAccepts(apparatus, slotIndex), dateKey);
 }
 
 /** Puts the arriving person in the leaving person's own seat for the traded hours. */
@@ -251,7 +248,7 @@ function coverDay(rows, department, originals, cover) {
       ),
     ];
     if (
-      leaverSlots.every((slotIndex) => arriverMeetsSeat(department, apparatusForUnit, slotIndex, arriverName))
+      leaverSlots.every((slotIndex) => arriverMeetsSeat(department, apparatusForUnit, slotIndex, arriverName, dateKey))
     ) {
       const cut = [Math.max(windowStart, tradeStart), Math.min(windowEnd, tradeEnd)];
       if (cut[1] > cut[0]) {
@@ -297,12 +294,12 @@ function coverDay(rows, department, originals, cover) {
     const rankedSeats = [...new Set(onUnit.map((seat) => seat.slotIndex))]
       .map((slotIndex) => ({
         slotIndex,
-        rank: seatRank(apparatus, slotIndex, department.rankMap),
+        accepts: seatAccepts(apparatus, slotIndex),
       }))
       .sort((left, right) => {
-        const leftRank = left.rank === null ? Number.POSITIVE_INFINITY : left.rank;
-        const rightRank = right.rank === null ? Number.POSITIVE_INFINITY : right.rank;
-        return leftRank - rightRank || left.slotIndex - right.slotIndex;
+        const leftSize = left.accepts?.length ?? Number.POSITIVE_INFINITY;
+        const rightSize = right.accepts?.length ?? Number.POSITIVE_INFINITY;
+        return leftSize === rightSize ? left.slotIndex - right.slotIndex : leftSize - rightSize;
       });
     const workers = [...intervals.values()];
     const fullShift = workers.filter((person) => coversWindow(person.intervals, windowStart, windowEnd));
@@ -327,8 +324,8 @@ function coverDay(rows, department, originals, cover) {
         : assignPeopleToSeats(
             fullShift.map((person) => person.name),
             stableSeats,
-            department.personnel,
-            department.rankMap,
+            department,
+            dateKey,
           );
     if (stableSeats.length > 0 && !stableAssigned) {
       return {
@@ -360,8 +357,8 @@ function coverDay(rows, department, originals, cover) {
         const assigned = assignPeopleToSeats(
           present.map((person) => person.name),
           flexSeats,
-          department.personnel,
-          department.rankMap,
+          department,
+          dateKey,
         );
         if (!assigned) {
           return {
@@ -520,8 +517,8 @@ export function applyKellyTrade({ payload, rows, trade, homeSeat }) {
   const unplaced = [];
   const department = payload ? readTradeDepartment(payload) : null;
   const apparatusByLabel = new Map((department?.apparatus ?? []).map((entry) => [entry.label, entry]));
-  const qualifiedFor = (unitId, slotIndex, name) =>
-    !department || arriverMeetsSeat(department, apparatusByLabel.get(unitId), slotIndex, name);
+  const qualifiedFor = (unitId, slotIndex, name, dateKey) =>
+    !department || arriverMeetsSeat(department, apparatusByLabel.get(unitId), slotIndex, name, dateKey);
   const days = [
     { dateKey: trade.tradeDate, back: trade.requesterName, off: trade.counterpartName },
     { dateKey: trade.paybackDate, back: trade.counterpartName, off: trade.requesterName },
@@ -569,7 +566,8 @@ export function applyKellyTrade({ payload, rows, trade, homeSeat }) {
       let target = -1;
       if (seat) {
         if (!Array.isArray(parts.assignments[seat.unitId])) parts.assignments[seat.unitId] = [];
-        const canTake = (index) => slotIsOpen(parts, seat.unitId, index) && qualifiedFor(seat.unitId, index, day.back);
+        const canTake = (index) =>
+          slotIsOpen(parts, seat.unitId, index) && qualifiedFor(seat.unitId, index, day.back, day.dateKey);
         if (canTake(seat.slotIndex)) target = seat.slotIndex;
         const count = Math.max(parts.assignments[seat.unitId].length, seat.slotCount ?? 0);
         for (let index = 0; index < count && target < 0; index += 1) {

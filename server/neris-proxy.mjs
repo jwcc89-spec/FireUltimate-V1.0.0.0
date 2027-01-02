@@ -109,6 +109,10 @@ import { registerModuleRoutes } from "./modules/registerModuleRoutes.mjs";
 import { registerPinRoutes } from "./auth/pin.mjs";
 import { scheduleCrew } from "./modules/emsScheduleCrew.mjs";
 import { renamePersonnelEverywhere } from "./personnelRename.mjs";
+import { payloadForStorage, stampDayUserIds, userIdsByName } from "./qualifications/effective.mjs";
+import { registerQualificationRoutes } from "./qualifications/routes.mjs";
+import { effectiveDepartmentPayload, loadQualificationTables } from "./qualifications/store.mjs";
+import { holdsOn } from "./qualifications/seatRules.mjs";
 import { startOutboxWorker } from "./notifications/outboxWorker.mjs";
 import { startEmsSubmitWorker } from "./modules/ems.mjs";
 import { startJobRunner } from "./jobs/runner.mjs";
@@ -6714,7 +6718,7 @@ app.get("/api/department-details", async (request, response) => {
         ? details.payloadJson
         : {};
     const { userRecords: _auth, ...data } = raw;
-    response.json({ ok: true, data });
+    response.json({ ok: true, data: await effectiveDepartmentPayload(prisma, tenantId, data) });
   } catch (error) {
     response.status(500).json({
       ok: false,
@@ -6959,16 +6963,18 @@ app.post("/api/department-details", async (request, response) => {
         payloadToStore[key] = existingPayload[key];
       }
     }
+    // Qualifications live in their own tables; screens send back the derived fields they read.
+    const storedPayload = payloadForStorage(payloadToStore, existingPayload, await loadQualificationTables(prisma, tenantId));
     await prisma.departmentDetails.upsert({
       where: { tenantId },
       update: {
-        payloadJson: payloadToStore,
+        payloadJson: storedPayload,
         departmentName: trimValue(body.departmentName) || undefined,
       },
       create: {
         tenantId,
         departmentName: trimValue(body.departmentName) || request.tenant?.name || "Unknown",
-        payloadJson: payloadToStore,
+        payloadJson: storedPayload,
       },
     });
     if (tenantEntityIdFromPayload) {
@@ -7263,6 +7269,9 @@ app.post("/api/schedule-assignments", async (request, response) => {
       .filter((row) => !validCompositeKeys.has(`${row.shiftType}::${row.dateKey}`))
       .map((row) => row.id);
 
+    const userIdIndex = await scheduleUserIdIndex(tenantId);
+    for (const row of parsedRows) row.assignmentsJson = stampDayUserIds(row.assignmentsJson, userIdIndex);
+
     await prisma.$transaction([
       prisma.scheduleAssignments.deleteMany({
         where: { tenantId, id: { in: deletions } },
@@ -7295,6 +7304,16 @@ app.post("/api/schedule-assignments", async (request, response) => {
     });
   }
 });
+
+/** Account behind each scheduler name, for the userId kept next to names on saved days. */
+async function scheduleUserIdIndex(tenantId) {
+  const [details, users, people] = await Promise.all([
+    prisma.departmentDetails.findUnique({ where: { tenantId }, select: { payloadJson: true } }),
+    prisma.user.findMany({ where: { tenantId }, select: { id: true, username: true } }),
+    prisma.personnelDetails.findMany({ where: { tenantId }, select: { userId: true, firstName: true, lastName: true } }),
+  ]);
+  return userIdsByName(details?.payloadJson ?? {}, users, people);
+}
 
 // ----- /api/trades (tenant-scoped; members see their own trades, subadmin and above see all) -----
 
@@ -7866,10 +7885,7 @@ app.post("/api/trades", async (request, response) => {
       where: { tenantId },
       select: { payloadJson: true },
     });
-    const tradePayload =
-      tradeDetails?.payloadJson && typeof tradeDetails.payloadJson === "object"
-        ? tradeDetails.payloadJson
-        : {};
+    const tradePayload = await effectiveDepartmentPayload(prisma, tenantId, tradeDetails?.payloadJson ?? {});
     const scheduleRows = await tradeScheduleRows(tenantId, tradePayload, [
       { shiftType: requester.shift, dateKey: tradeDate },
       { shiftType: counterpart.shift, dateKey: tradeDate },
@@ -8006,10 +8022,7 @@ app.post("/api/trades/admin-entry", async (request, response) => {
       where: { tenantId },
       select: { payloadJson: true },
     });
-    const tradePayload =
-      tradeDetails?.payloadJson && typeof tradeDetails.payloadJson === "object"
-        ? tradeDetails.payloadJson
-        : {};
+    const tradePayload = await effectiveDepartmentPayload(prisma, tenantId, tradeDetails?.payloadJson ?? {});
     const scheduleRows = await tradeScheduleRows(tenantId, tradePayload, [
       { shiftType: requester.shift, dateKey: tradeDate },
       { shiftType: counterpart.shift, dateKey: tradeDate },
@@ -8059,8 +8072,7 @@ async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
     where: { tenantId },
     select: { payloadJson: true },
   });
-  const payload =
-    details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
+  const payload = await effectiveDepartmentPayload(prisma, tenantId, details?.payloadJson ?? {});
   const isKelly = tradeKind(existing.historyJson) === "kelly";
   const requesterShift = payloadShiftOf(payload, existing.requesterName) || existing.shiftType;
   const counterpartShift = payloadShiftOf(payload, existing.counterpartName) || existing.shiftType;
@@ -8098,6 +8110,8 @@ async function saveAcceptedTrade(tenantId, existing, username, historyAction) {
       })
     : applyAcceptedTrade({ payload, rows: scheduleRows, trade: existing });
   if (!applied.ok) return applied;
+  const userIdIndex = await scheduleUserIdIndex(tenantId);
+  for (const row of applied.rows) row.assignmentsJson = stampDayUserIds(row.assignmentsJson, userIdIndex);
   const saved = await prisma.$transaction([
     ...applied.rows.map((row) =>
       prisma.scheduleAssignments.upsert({
@@ -8155,6 +8169,8 @@ async function saveCancelledTrade(tenantId, existing, username, historyAction) {
   }
   const restored = rowsFromScheduleChange(existing.scheduleChangeJson);
   if (!restored.ok) return restored;
+  const userIdIndex = await scheduleUserIdIndex(tenantId);
+  for (const row of restored.rows) row.assignmentsJson = stampDayUserIds(row.assignmentsJson, userIdIndex);
   const saved = await prisma.$transaction([
     ...restored.rows.map((row) =>
       prisma.scheduleAssignments.upsert({
@@ -8544,10 +8560,11 @@ async function applyPartialShift(tenantId, requestRow) {
     },
   ];
   payload.slotSegments[requestRow.unitId] = unitSegments;
+  const stamped = stampDayUserIds(payload, await scheduleUserIdIndex(tenantId));
   if (existing) {
     await prisma.scheduleAssignments.update({
       where: { id: existing.id },
-      data: { assignmentsJson: payload },
+      data: { assignmentsJson: stamped },
     });
     return;
   }
@@ -8556,7 +8573,7 @@ async function applyPartialShift(tenantId, requestRow) {
       tenantId,
       shiftType: requestRow.shiftType,
       dateKey: requestRow.dateKey,
-      assignmentsJson: payload,
+      assignmentsJson: stamped,
     },
   });
 }
@@ -8617,7 +8634,7 @@ async function removeOverrideFromSchedule(tenantId, requestRow) {
   }
   await prisma.scheduleAssignments.update({
     where: { id: row.id },
-    data: { assignmentsJson: payload },
+    data: { assignmentsJson: stampDayUserIds(payload, await scheduleUserIdIndex(tenantId)) },
   });
 }
 
@@ -8668,8 +8685,8 @@ app.post("/api/qualification-overrides", async (request, response) => {
       where: { tenantId },
       select: { payloadJson: true },
     });
-    const payload =
-      details?.payloadJson && typeof details.payloadJson === "object" ? details.payloadJson : {};
+    const payload = await effectiveDepartmentPayload(prisma, tenantId, details?.payloadJson ?? {});
+    const personUserId = (await scheduleUserIdIndex(tenantId)).get(personName.toLowerCase().replace(/\s+/g, " ")) ?? null;
     const rules =
       payload.personnelQualificationOverrides && typeof payload.personnelQualificationOverrides === "object"
         ? payload.personnelQualificationOverrides
@@ -8698,6 +8715,7 @@ app.post("/api/qualification-overrides", async (request, response) => {
           requesterUsername,
           requesterName,
           personName,
+          personUserId,
           apparatus,
           unitId,
           slotIndex,
@@ -8741,6 +8759,7 @@ app.post("/api/qualification-overrides", async (request, response) => {
           requesterUsername,
           requesterName,
           personName,
+          personUserId,
           apparatus,
           unitId,
           slotIndex,
@@ -8765,10 +8784,7 @@ app.post("/api/qualification-overrides", async (request, response) => {
     const person = records.find(
       (entry) => trimValue(String(entry?.name ?? "")).toLowerCase() === personName.toLowerCase(),
     );
-    const qualifications = Array.isArray(person?.qualifications)
-      ? person.qualifications.map((item) => trimValue(String(item ?? ""))).filter(Boolean)
-      : [];
-    if (!qualifications.includes(lower)) {
+    if (!holdsOn(person, lower, dateKey)) {
       response.status(400).json({
         ok: false,
         message: `${personName} does not have ${lower}, so this seat cannot be requested.`,
@@ -8790,6 +8806,7 @@ app.post("/api/qualification-overrides", async (request, response) => {
         requesterUsername,
         requesterName: trimValue(fullNameMap[requesterUsername] ?? "") || requesterUsername,
         personName,
+        personUserId,
         apparatus,
         unitId,
         slotIndex,
@@ -10238,6 +10255,7 @@ app.post("/api/neris/export", async (request, response) => {
 
 registerPinRoutes(app, prisma, { verifyPassword });
 registerModuleRoutes(app, prisma);
+registerQualificationRoutes(app, { prisma, publicErrorMessage });
 
 const config = getProxyConfig();
 const __filename = fileURLToPath(import.meta.url);

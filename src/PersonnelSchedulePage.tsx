@@ -31,7 +31,6 @@ import {
   type ScheduleOvertimeSplit,
 } from "./scheduleStorage";
 import {
-  buildQualificationRankMap,
   comparePersonnelByQualifications,
   dayOrdinalSuffix,
   formatSchedulePersonnelDisplayName,
@@ -47,7 +46,6 @@ import {
   parseScheduleRowIcon,
   qualificationColorHex,
   qualificationColorSoftStyle,
-  getBestQualificationRankForPerson,
   getDatesForMonth,
   getDatesForWeekContaining,
   hideKellyDayWhenRotationOff,
@@ -63,6 +61,7 @@ import {
   withNextAdditionalRow,
   type ScheduleRowIconId,
 } from "./scheduleUtils";
+import { holdsOn, personMeetsSeat, seatAcceptsForRecord, type SeatAccepts } from "./seatRules";
 import { PersonnelScheduleDayBlockModal } from "./PersonnelScheduleDayBlockModal";
 import { KellyYearView, type YearViewEditor } from "./KellyYearView";
 import {
@@ -777,6 +776,7 @@ export function PersonnelSchedulePage({
       const slotCount = getSlotCountForApparatus(
         app.maximumPersonnel ?? app.minimumPersonnel ?? 0,
       );
+      const seatAccepts = seatAcceptsForRecord(app, departmentData.personnelQualifications);
       rows.push({
         id: `app-${index}-${label}`,
         label,
@@ -785,9 +785,8 @@ export function PersonnelSchedulePage({
         unitType: "",
         slotCount,
         minimumPersonnel: Math.min(app.minimumPersonnel ?? 0, slotCount),
-        requiredQualifications: Array.isArray(app.personnelRequirements)
-          ? app.personnelRequirements.filter(Boolean)
-          : [],
+        seatAccepts,
+        requiredQualifications: seatAccepts.map((accepts) => accepts?.join(" / ") ?? ""),
         stationName: app.station ?? "",
         scheduleLabelIcon: parseScheduleRowIcon(app.scheduleLabelIcon) || undefined,
         scheduleLabelColor: parseScheduleRowColor(app.scheduleLabelColor) || undefined,
@@ -831,6 +830,7 @@ export function PersonnelSchedulePage({
     departmentData.apparatus,
     departmentData.additionalFields,
     departmentData.kellyShiftSettings,
+    departmentData.personnelQualifications,
     effectiveShift,
   ]);
 
@@ -889,10 +889,6 @@ export function PersonnelSchedulePage({
   const personnelByName = useMemo(
     () => new Map(departmentData.personnel.map((p) => [p.name, p])),
     [departmentData.personnel],
-  );
-  const qualificationRankMap = useMemo(
-    () => buildQualificationRankMap(departmentData.personnelQualifications),
-    [departmentData.personnelQualifications],
   );
   const colorForPersonnelName = (name: string): string | undefined => {
     const person = personnelByName.get(name);
@@ -1519,29 +1515,37 @@ export function PersonnelSchedulePage({
     setPendingOverrides(next);
   }, []);
 
-  const overrideDraftFor = useCallback(
-    (personName: string, unitId: string, slotIndex: number) => {
-      const row = scheduleRows.find((entry) => entry.unitId === unitId && entry.rowType === "apparatus");
-      const requiredQualification = row?.requiredQualifications[slotIndex]?.trim() ?? "";
-      const rule = departmentData.personnelQualificationOverrides[requiredQualification];
+  /** The accepted qualification whose override rule lets this person into the seat, or "". */
+  const overrideQualificationFor = useCallback(
+    (personName: string, accepts: SeatAccepts, dateKey: string) => {
       const person = personnelByName.get(personName.trim());
-      const hasLower = Boolean(
-        rule?.enabled &&
-          rule.lowerQualification &&
-          person?.qualifications?.includes(rule.lowerQualification),
+      return (
+        [...(accepts ?? [])].reverse().find((qualification) => {
+          const rule = departmentData.personnelQualificationOverrides[qualification];
+          return Boolean(rule?.enabled && rule.lowerQualification && holdsOn(person, rule.lowerQualification, dateKey));
+        }) ?? ""
       );
-      if (!requiredQualification || !hasLower) return null;
+    },
+    [departmentData.personnelQualificationOverrides, personnelByName],
+  );
+
+  const overrideDraftFor = useCallback(
+    (personName: string, unitId: string, slotIndex: number, dateKey: string) => {
+      const row = scheduleRows.find((entry) => entry.unitId === unitId && entry.rowType === "apparatus");
+      const requiredQualification = overrideQualificationFor(personName, row?.seatAccepts?.[slotIndex] ?? null, dateKey);
+      if (!requiredQualification) return null;
       return {
         personName: personName.trim(),
         unitId,
         slotIndex,
         apparatus: row?.label ?? unitId,
         requiredQualification,
-        lowerQualification: rule?.lowerQualification ?? "",
+        lowerQualification:
+          departmentData.personnelQualificationOverrides[requiredQualification]?.lowerQualification ?? "",
         shiftType: effectiveShift,
       };
     },
-    [departmentData.personnelQualificationOverrides, effectiveShift, personnelByName, scheduleRows],
+    [departmentData.personnelQualificationOverrides, effectiveShift, overrideQualificationFor, scheduleRows],
   );
 
   const requestQualificationOverride = useCallback(
@@ -1553,7 +1557,7 @@ export function PersonnelSchedulePage({
       placeNow = false,
       placeInSegment?: () => void,
     ) => {
-      const draft = overrideDraftFor(personName, unitId, slotIndex);
+      const draft = overrideDraftFor(personName, unitId, slotIndex, dateKey);
       if (!draft) return;
       const response = await fetch("/api/qualification-overrides", {
         method: "POST",
@@ -1597,7 +1601,7 @@ export function PersonnelSchedulePage({
       endMinutes: number,
       placeNow = false,
     ) => {
-      const draft = overrideDraftFor(personName, unitId, slotIndex);
+      const draft = overrideDraftFor(personName, unitId, slotIndex, dateKey);
       if (!draft) return;
       const response = await fetch("/api/qualification-overrides", {
         method: "POST",
@@ -1731,7 +1735,7 @@ export function PersonnelSchedulePage({
         return;
       }
       const draft = blocked
-        ? overrideDraftFor(blocked.personName, blocked.unitId, blocked.slotIndex)
+        ? overrideDraftFor(blocked.personName, blocked.unitId, blocked.slotIndex, blocked.dateKey)
         : null;
       const openTime =
         blocked &&
@@ -1808,25 +1812,17 @@ export function PersonnelSchedulePage({
   scheduleNoticeRef.current = (message) => openScheduleNotice(message);
 
   const apparatusSeatQualificationMessage = useCallback(
-    (unitId: string, slotIndex: number, personName: string): string | null => {
+    (unitId: string, slotIndex: number, personName: string, dateKey: string): string | null => {
       const trimmed = personName.trim();
       if (!trimmed) return null;
       const row = scheduleRows.find(
         (entry) => entry.unitId === unitId && entry.rowType === "apparatus",
       );
       if (!row || slotIndex >= row.minimumPersonnel) return null;
-      const requiredQualification = row.requiredQualifications[slotIndex]?.trim() ?? "";
-      if (!requiredQualification) return null;
-      const requiredRank =
-        qualificationRankMap.get(requiredQualification) ?? Number.POSITIVE_INFINITY;
-      const personBestRank = getBestQualificationRankForPerson(
-        personnelByName.get(trimmed),
-        qualificationRankMap,
-      );
-      if (Number.isFinite(personBestRank) && personBestRank <= requiredRank) return null;
+      if (personMeetsSeat(personnelByName.get(trimmed), row.seatAccepts?.[slotIndex] ?? null, dateKey)) return null;
       return "You do not meet the minimum qualifications.";
     },
-    [personnelByName, qualificationRankMap, scheduleRows],
+    [personnelByName, scheduleRows],
   );
 
   /**
@@ -2007,7 +2003,7 @@ export function PersonnelSchedulePage({
             index < targetRowForMode.minimumPersonnel &&
             isOvertimeEnabledForSlot(dateKey, unitId, index),
         );
-        if (seatIndex >= 0 && apparatusSeatQualificationMessage(unitId, seatIndex, personName)) {
+        if (seatIndex >= 0 && apparatusSeatQualificationMessage(unitId, seatIndex, personName, dateKey)) {
           const message = "You do not meet the minimum qualifications.";
           openScheduleNotice(message, { dateKey, personName, unitId, slotIndex: seatIndex });
           setLastScheduleAction(message);
@@ -2096,20 +2092,10 @@ export function PersonnelSchedulePage({
         const maxNamesInSlot = targetOvertimeEnabled ? overtimeSplitCount : 1;
         const existingNames = parseAssignedNames(unitSlots[slotIndex] ?? "");
         if (targetOvertimeEnabled && !existingNames.includes(personName)) {
-          const requiredQualification =
-            targetRow?.requiredQualifications?.[slotIndex]?.trim() ?? "";
-          if (requiredQualification) {
-            const requiredRank =
-              qualificationRankMap.get(requiredQualification) ??
-              Number.POSITIVE_INFINITY;
-            const personBestRank = getBestQualificationRankForPerson(
-              personnelByName.get(personName),
-              qualificationRankMap,
-            );
-            if (!(Number.isFinite(personBestRank) && personBestRank <= requiredRank)) {
-              blockedAssignmentReason = `Cannot assign ${personName}: does not meet required qualification for that segmented slot.`;
-              return prev;
-            }
+          const accepts = targetRow?.seatAccepts?.[slotIndex] ?? null;
+          if (!personMeetsSeat(personnelByName.get(personName), accepts, dateKey)) {
+            blockedAssignmentReason = `Cannot assign ${personName}: does not meet required qualification for that segmented slot.`;
+            return prev;
           }
 
           const assignedInNonOtRequiredSlot = scheduleRows.some((row) => {
@@ -2191,7 +2177,7 @@ export function PersonnelSchedulePage({
           }
           if (
             !bypassQualification &&
-            apparatusSeatQualificationMessage(unitId, writeIndex, personName)
+            apparatusSeatQualificationMessage(unitId, writeIndex, personName, dateKey)
           ) {
             blockedAssignmentReason = "You do not meet the minimum qualifications.";
             blockedSeatIndex = writeIndex;
@@ -2274,7 +2260,6 @@ export function PersonnelSchedulePage({
       setSegmentsForSlot,
       shiftWindowStartMinutes,
       shiftWindowEndMinutes,
-      qualificationRankMap,
       pushUndoSnapshot,
       scheduleSlotSegments,
       getAssignmentsForDay,
@@ -2319,7 +2304,7 @@ export function PersonnelSchedulePage({
         );
         return;
       }
-      const qualificationMessage = apparatusSeatQualificationMessage(unitId, slotIndex, personName);
+      const qualificationMessage = apparatusSeatQualificationMessage(unitId, slotIndex, personName, dateKey);
       if (qualificationMessage && !bypassQualification) {
         openScheduleNotice("You do not meet the minimum qualifications.", {
           dateKey,
@@ -2781,17 +2766,10 @@ export function PersonnelSchedulePage({
           assignedInBlockingRows.delete(name),
         );
       }
-      const requiredRanks = row.requiredQualifications
-        .map((qualification) => qualificationRankMap.get(qualification))
-        .filter((rank): rank is number => rank !== undefined);
-      const worstRequiredRank =
-        requiredRanks.length > 0
-          ? Math.max(...requiredRanks)
-          : Number.POSITIVE_INFINITY;
-      const requiresQualificationGate =
-        row.rowType === "apparatus" &&
-        row.minimumPersonnel > 0 &&
-        requiredRanks.length > 0;
+      const slotAccepts =
+        row.rowType === "apparatus" && slotIndex < row.minimumPersonnel ? (row.seatAccepts?.[slotIndex] ?? null) : null;
+      const restrictedSeats =
+        row.rowType === "apparatus" ? (row.seatAccepts ?? []).filter((accepts) => accepts !== null) : [];
 
       const peopleOnDate = shiftPersonnelOnDate(dateKey);
       if (isSupportPersonnelRow(row)) {
@@ -2808,20 +2786,7 @@ export function PersonnelSchedulePage({
         .filter((person) => !assignedInBlockingRows.has(person.name))
         .filter((person) => {
           if (targetOvertimeEnabled) {
-            const requiredQualification =
-              row.requiredQualifications[slotIndex]?.trim() ?? "";
-            if (requiredQualification) {
-              const requiredRank =
-                qualificationRankMap.get(requiredQualification) ??
-                Number.POSITIVE_INFINITY;
-              const personBestRank = getBestQualificationRankForPerson(
-                person,
-                qualificationRankMap,
-              );
-              if (!(Number.isFinite(personBestRank) && personBestRank <= requiredRank)) {
-                return false;
-              }
-            }
+            if (!personMeetsSeat(person, slotAccepts, dateKey)) return false;
             const assignedInNonOtRequiredSlot = scheduleRows.some((scheduleRow) => {
               if (
                 scheduleRow.rowType !== "apparatus" ||
@@ -2865,12 +2830,16 @@ export function PersonnelSchedulePage({
               return false;
             }
           }
-          if (!requiresQualificationGate) return true;
-          const bestRank = getBestQualificationRankForPerson(
-            person,
-            qualificationRankMap,
+          // A restricted seat offers people who fit it, plus anyone an override rule lets ask for it.
+          if (slotAccepts) {
+            return (
+              personMeetsSeat(person, slotAccepts, dateKey) ||
+              Boolean(overrideQualificationFor(person.name, slotAccepts, dateKey))
+            );
+          }
+          return (
+            restrictedSeats.length === 0 || restrictedSeats.some((accepts) => personMeetsSeat(person, accepts, dateKey))
           );
-          return Number.isFinite(bestRank) && bestRank <= worstRequiredRank;
         })
         .sort((a, b) =>
           comparePersonnelByQualifications(
@@ -2881,7 +2850,7 @@ export function PersonnelSchedulePage({
         );
     },
     [
-      qualificationRankMap,
+      overrideQualificationFor,
       scheduleRows,
       getAssignmentsForDay,
       shiftPersonnelOnDate,
@@ -3155,7 +3124,7 @@ export function PersonnelSchedulePage({
     let count = 0;
     populateApparatusRows.forEach((row) => {
       (populateDialog.seats[row.unitId] ?? []).forEach((name, slotIndex) => {
-        if (apparatusSeatQualificationMessage(row.unitId, slotIndex, name)) count += 1;
+        if (apparatusSeatQualificationMessage(row.unitId, slotIndex, name, populateDialog.startDateKey)) count += 1;
       });
     });
     return count;
@@ -3861,10 +3830,10 @@ export function PersonnelSchedulePage({
                       row.rowType === "apparatus" &&
                       row.minimumPersonnel > 0 &&
                       !requirementsSatisfiedByAssignedPersonnel(
-                        requiredSeatsForQual.map((slotIdx) => row.requiredQualifications[slotIdx] ?? ""),
+                        requiredSeatsForQual.map((slotIdx) => row.seatAccepts?.[slotIdx] ?? null),
                         requiredSeatsForQual.map((slotIdx) => effectiveSlotsForQual[slotIdx] ?? ""),
                         personnelByName,
-                        qualificationRankMap,
+                        dateKey,
                       );
                     const coverageLines = getCoverageLines(dateKey, row.id);
                     const kellyTradeLabels =
@@ -3998,13 +3967,7 @@ export function PersonnelSchedulePage({
                               pendingPartialNames.length === 0 &&
                               (!segmentModeEnabled || !hasSegmentPersonnel);
                             const isRed = isRequired && isEmpty;
-                            const requiredQualification = isRequired
-                              ? row.requiredQualifications[slotIdx]?.trim() ?? ""
-                              : "";
-                            const requiredRank = requiredQualification
-                              ? (qualificationRankMap.get(requiredQualification) ??
-                                Number.POSITIVE_INFINITY)
-                              : Number.POSITIVE_INFINITY;
+                            const requiredAccepts = isRequired ? (row.seatAccepts?.[slotIdx] ?? null) : null;
                             const targetSlotOvertimeEnabled =
                               row.rowType === "apparatus" &&
                               slotIdx < row.minimumPersonnel &&
@@ -4012,7 +3975,7 @@ export function PersonnelSchedulePage({
                             const unqualifiedNames = new Set<string>();
                             const isRequiredInvalid =
                               isRequired &&
-                              requiredQualification.length > 0 &&
+                              requiredAccepts !== null &&
                               (() => {
                                 if (row.rowType !== "apparatus" || !segmentModeEnabled) {
                                   const fails = slotNames.some((slotName) => {
@@ -4027,9 +3990,7 @@ export function PersonnelSchedulePage({
                                     )) {
                                       return false;
                                     }
-                                    const person = personnelByName.get(slotName);
-                                    const pr = getBestQualificationRankForPerson(person, qualificationRankMap);
-                                    if (!(Number.isFinite(pr) && pr <= requiredRank)) {
+                                    if (!personMeetsSeat(personnelByName.get(slotName), requiredAccepts, dateKey)) {
                                       unqualifiedNames.add(slotName.trim());
                                       return true;
                                     }
@@ -4058,12 +4019,7 @@ export function PersonnelSchedulePage({
                                   ) {
                                     continue;
                                   }
-                                  const person = personnelByName.get(seg.personnelName);
-                                  const pr = getBestQualificationRankForPerson(
-                                    person,
-                                    qualificationRankMap,
-                                  );
-                                  if (!(Number.isFinite(pr) && pr <= requiredRank)) {
+                                  if (!personMeetsSeat(personnelByName.get(seg.personnelName), requiredAccepts, dateKey)) {
                                     unqualifiedNames.add(seg.personnelName.trim());
                                     failed = true;
                                   }
@@ -4628,7 +4584,9 @@ export function PersonnelSchedulePage({
           setSegmentsForSlot={setSegmentsForSlot}
           assertApparatusTimeOverlap={assertApparatusTimeOverlap}
           apparatusOverrideBlockMessage={apparatusOverrideBlockMessage}
-          apparatusSeatQualificationMessage={apparatusSeatQualificationMessage}
+          apparatusSeatQualificationMessage={(unitId, slotIndex, personName) =>
+            apparatusSeatQualificationMessage(unitId, slotIndex, personName, editDayBlock.dateKey)
+          }
           onScheduleNotice={(message, blocked, customAction) =>
             openScheduleNotice(
               message,
@@ -4770,7 +4728,9 @@ export function PersonnelSchedulePage({
                         const value = populateDialog.seats[row.unitId]?.[slotIndex] ?? "";
                         const required =
                           slotIndex < row.minimumPersonnel ? row.requiredQualifications[slotIndex]?.trim() ?? "" : "";
-                        const unqualified = Boolean(apparatusSeatQualificationMessage(row.unitId, slotIndex, value));
+                        const unqualified = Boolean(
+                          apparatusSeatQualificationMessage(row.unitId, slotIndex, value, populateDialog.startDateKey),
+                        );
                         return (
                           <label
                             key={slotIndex}

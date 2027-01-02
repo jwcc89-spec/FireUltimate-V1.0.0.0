@@ -6,6 +6,8 @@
  * the seat that move opens. Messages match the schedule screen.
  */
 
+import { assignPeopleToSeats as assignSeats, seatAcceptsForRecord } from "../qualifications/seatRules.mjs";
+
 const LEAVE_IDS = new Set([
   "support-injured",
   "support-vacation",
@@ -72,17 +74,6 @@ function storageDate(storageKey) {
     shiftType: storageKey.slice(0, index),
     dateKey: storageKey.slice(index + marker.length),
   };
-}
-
-export function bestRank(person, rankMap) {
-  if (!person || !Array.isArray(person.qualifications) || person.qualifications.length === 0) {
-    return Number.POSITIVE_INFINITY;
-  }
-  let best = Number.POSITIVE_INFINITY;
-  for (const qualification of person.qualifications) {
-    if (rankMap.has(qualification)) best = Math.min(best, rankMap.get(qualification));
-  }
-  return best;
 }
 
 function leaveLabel(unitId, additionalFields) {
@@ -185,57 +176,23 @@ function apparatusPlacements(personName, dateKey, assignments, slotSegments, shi
   );
 }
 
-export function seatRank(apparatus, slotIndex, rankMap) {
-  if (!apparatus || slotIndex >= apparatus.minimumPersonnel) return null;
-  const required = String(apparatus.personnelRequirements[slotIndex] ?? "").trim();
-  if (!required) return null;
-  return rankMap.has(required) ? rankMap.get(required) : Number.POSITIVE_INFINITY;
+/** Qualifications one seat accepts. null means anyone. */
+export function seatAccepts(apparatus, slotIndex) {
+  return apparatus?.seatAccepts?.[slotIndex] ?? null;
 }
 
 /**
- * Puts people on seats, strictest seat first. A null rank is a seat anyone can take.
+ * Puts people on seats using each seat's accepts list and the expiry dates on `dateKey`.
  * @returns {Map<number, string> | null}
  */
-export function assignPeopleToSeats(people, seats, personnel, rankMap) {
-  const ranked = people.map((name) => ({
-    name,
-    rank: bestRank(
-      personnel.find((entry) => sameName(entry.name, name)),
-      rankMap,
-    ),
-  }));
-  const used = new Set();
-  const bySlot = new Map();
-  const strict = seats
-    .filter((seat) => seat.rank !== null)
-    .sort((left, right) => left.rank - right.rank || left.slotIndex - right.slotIndex);
-  for (const seat of strict) {
-    let selected = null;
-    let selectedRank = Number.POSITIVE_INFINITY;
-    ranked.forEach((person, index) => {
-      if (used.has(index)) return;
-      if (Number.isFinite(person.rank) && person.rank <= seat.rank && person.rank < selectedRank) {
-        selected = index;
-        selectedRank = person.rank;
-      }
-    });
-    if (selected === null) return null;
-    used.add(selected);
-    bySlot.set(seat.slotIndex, ranked[selected].name);
-  }
-  const open = seats
-    .filter((seat) => seat.rank === null)
-    .sort((left, right) => left.slotIndex - right.slotIndex);
-  const remaining = ranked.filter((_, index) => !used.has(index));
-  if (remaining.length < open.length) return null;
-  open.forEach((seat, index) => bySlot.set(seat.slotIndex, remaining[index].name));
-  return bySlot;
+export function assignPeopleToSeats(people, seats, department, dateKey) {
+  return assignSeats(people, seats, department.personnel, department.qualificationOrder, dateKey);
 }
 
-/** True when the people can fill these seats, strictest seat first. A null rank is any person. */
-function crewCanFillSeats(people, seatRanks, personnel, rankMap) {
-  const seats = seatRanks.map((rank, slotIndex) => ({ slotIndex, rank }));
-  return assignPeopleToSeats(people, seats, personnel, rankMap) !== null;
+/** True when the people can fill these seats on that date. */
+function crewCanFillSeats(people, seatLists, department, dateKey) {
+  const seats = seatLists.map((accepts, slotIndex) => ({ slotIndex, accepts }));
+  return assignPeopleToSeats(people, seats, department, dateKey) !== null;
 }
 
 function qualificationMessage({
@@ -244,8 +201,7 @@ function qualificationMessage({
   tradeDate,
   tradeStart,
   tradeEnd,
-  personnel,
-  rankMap,
+  department,
   apparatusByLabel,
   assignments,
   slotSegments,
@@ -301,10 +257,10 @@ function qualificationMessage({
         addPerson(seat.name);
       }
       addPerson(counterpart);
-      const seatRanks = [...seats]
+      const seatLists = [...seats]
         .sort((left, right) => left - right)
-        .map((slotIndex) => seatRank(apparatusByLabel.get(unitId), slotIndex, rankMap));
-      if (!crewCanFillSeats(people, seatRanks, personnel, rankMap)) {
+        .map((slotIndex) => seatAccepts(apparatusByLabel.get(unitId), slotIndex));
+      if (!crewCanFillSeats(people, seatLists, department, tradeDate)) {
         return `Cannot assign ${counterpart}: does not meet required qualification for that segmented slot.`;
       }
     }
@@ -333,12 +289,12 @@ export function tradeRequestBlockReason({
   const requester = String(requesterName ?? "").trim();
   if (!counterpart || !requester || !tradeDate) return "";
   const [tradeStart, tradeEnd] = tradeInterval(startTime, endTime);
-  const rankMap = new Map();
-  qualificationOrder.forEach((qualification, index) => {
-    const label = String(qualification ?? "").trim();
-    if (label && !rankMap.has(label)) rankMap.set(label, index);
-  });
-  const apparatusByLabel = new Map(apparatus.map((entry) => [entry.label, entry]));
+  const apparatusByLabel = new Map(
+    apparatus.map((entry) => [
+      entry.label,
+      { ...entry, seatAccepts: entry.seatAccepts ?? seatAcceptsForRecord(entry, qualificationOrder) },
+    ]),
+  );
 
   for (const [storageKey, daySegments] of Object.entries(slotSegments ?? {})) {
     if (storageDate(storageKey).dateKey !== tradeDate) continue;
@@ -383,8 +339,7 @@ export function tradeRequestBlockReason({
     tradeDate,
     tradeStart,
     tradeEnd,
-    personnel,
-    rankMap,
+    department: { personnel, qualificationOrder },
     apparatusByLabel,
     assignments,
     slotSegments,
@@ -412,7 +367,7 @@ export function scheduleSnapshotFromRows(rows) {
   return { assignments, slotSegments };
 }
 
-function apparatusFromPayload(payload) {
+function apparatusFromPayload(payload, qualificationOrder) {
   const records = Array.isArray(payload.schedulerApparatusRecords) ? payload.schedulerApparatusRecords : [];
   return records
     .map((record) => {
@@ -428,7 +383,11 @@ function apparatusFromPayload(payload) {
       const personnelRequirements = Array.isArray(record?.personnelRequirements)
         ? record.personnelRequirements.map((entry) => String(entry ?? "").trim())
         : [];
-      return { label, minimumPersonnel, personnelRequirements };
+      const seatAccepts = seatAcceptsForRecord(
+        { minimumPersonnel, personnelRequirements, seatAccepts: record?.seatAccepts },
+        qualificationOrder,
+      );
+      return { label, minimumPersonnel, personnelRequirements, seatAccepts };
     })
     .filter((entry) => entry.label);
 }
@@ -438,10 +397,6 @@ export function readTradeDepartment(payload) {
   const qualificationOrder = Array.isArray(source.personnelQualifications)
     ? source.personnelQualifications.map((entry) => String(entry ?? "").trim()).filter(Boolean)
     : [];
-  const rankMap = new Map();
-  qualificationOrder.forEach((qualification, index) => {
-    if (!rankMap.has(qualification)) rankMap.set(qualification, index);
-  });
   return {
     personnel: (Array.isArray(source.schedulerPersonnelRecords) ? source.schedulerPersonnelRecords : [])
       .map((record) => ({
@@ -449,6 +404,7 @@ export function readTradeDepartment(payload) {
         qualifications: Array.isArray(record?.qualifications)
           ? record.qualifications.map((entry) => String(entry ?? "").trim()).filter(Boolean)
           : [],
+        qualificationExpires: record?.qualificationExpires ?? {},
       }))
       .filter((entry) => entry.name),
     additionalFields: (Array.isArray(source.additionalFields) ? source.additionalFields : [])
@@ -465,8 +421,7 @@ export function readTradeDepartment(payload) {
       }))
       .filter((entry) => entry.shiftType),
     qualificationOrder,
-    apparatus: apparatusFromPayload(source),
-    rankMap,
+    apparatus: apparatusFromPayload(source, qualificationOrder),
   };
 }
 

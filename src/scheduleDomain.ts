@@ -10,6 +10,7 @@ import {
   type KellyAssignment,
   type KellyShiftSetting,
 } from "./kellyDays";
+import type { SeatAccepts } from "./seatRules";
 
 export type ScheduleSupportValueMode = "text" | "personnel";
 
@@ -25,7 +26,10 @@ export interface PersonnelScheduleRow {
   /** Additional fields: the most rows a day can open. */
   maximumRows?: number;
   minimumPersonnel: number;
+  /** One label per required seat, in seat order; "" means anyone. */
   requiredQualifications: string[];
+  /** One entry per required seat, in seat order; null means anyone. */
+  seatAccepts?: SeatAccepts[];
   stationName?: string;
   supportValueMode?: ScheduleSupportValueMode;
   /** When true (UI: "Apparatus override"), support row removes/conflicts with apparatus coverage for that person. */
@@ -53,6 +57,8 @@ export interface PersonnelScheduleData {
     minimumPersonnel: number;
     maximumPersonnel: number;
     personnelRequirements: string[];
+    seatQualificationIds?: string[][];
+    seatAccepts?: SeatAccepts[];
     station: string;
     /** Schedule left-label icon: engine, ambulance, maltese, medic, info, trades, sick. */
     scheduleLabelIcon?: string;
@@ -92,6 +98,8 @@ export interface PersonnelScheduleData {
     station: string;
     userType: string;
     qualifications: string[];
+    userId?: string;
+    qualificationExpires?: Record<string, string>;
     seatRole?: PersonnelSeatRole;
     assignmentHistory?: PersonnelAssignmentHistoryEntry[];
   }>;

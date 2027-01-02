@@ -9,7 +9,8 @@
  * takes anyone. The new seat lists below give exactly the same people.
  */
 
-import { bestRank, readTradeDepartment, seatRank } from "../trades/eligibility.mjs";
+import { assignPeopleToSeats, readTradeDepartment, seatAccepts as acceptsOnSeat } from "../trades/eligibility.mjs";
+import { applyQualificationTables } from "./effective.mjs";
 
 function cleanName(value) {
   return String(value ?? "").trim();
@@ -172,33 +173,41 @@ export function summarizePlan(plan) {
   };
 }
 
+/** The rank rule from before the switch, read from the old name lists only. */
+function oldRankAllows(payload, person, requirement) {
+  const order = qualificationList(payload).map((entry) => entry.name);
+  const required = cleanName(requirement);
+  if (!required) return true;
+  const best = Math.min(...(person.qualifications ?? []).map((name) => order.indexOf(cleanName(name))).filter((index) => index >= 0));
+  const needed = order.indexOf(required);
+  return Number.isFinite(best) && (needed < 0 || best <= needed);
+}
+
 /**
- * Every scheduler person against every seat: today's rank rule (read from payloadJson) vs the new
- * rule (qualification ids the account holds in the tables vs the seat's accepted ids).
- * @param {Map<string, string>} qualificationIds name -> Qualification id, read back from the table
- * @param {Map<string, Set<string>>} heldByUser userId -> Qualification ids, read back from the table
+ * Every scheduler person against every required seat: the old rank rule (read from payloadJson) vs the
+ * live rule (what the schedule reads from the two tables, including expiry on `today`).
+ * @param {{ qualifications: object[], holdings: object[], users: object[], details: object[] }} tables
  */
-export function compareSeatRules({ payload, plan, qualificationIds, heldByUser }) {
-  const department = readTradeDepartment(payload);
-  const units = plan.seats.filter((unit) => unit.apparatus);
-  const userIdByName = new Map(plan.people.map((person) => [person.name, person.userId]));
+export function compareSeatRules({ payload, tables, today }) {
+  const department = readTradeDepartment(applyQualificationTables(payload, tables));
+  const before = new Map((payload.schedulerPersonnelRecords ?? []).map((record) => [nameKey(record?.name), record]));
+  const requirements = new Map(
+    (payload.schedulerApparatusRecords ?? []).map((record) => [cleanName(record?.apparatus), record?.personnelRequirements ?? []]),
+  );
   const differences = [];
   let checked = 0;
-  department.apparatus.forEach((apparatus, unitIndex) => {
-    for (const seat of units[unitIndex].seats) {
-      const oldSeat = seatRank(apparatus, seat.slotIndex, department.rankMap);
-      const accepts = seat.accepts.map((name) => qualificationIds.get(name));
+  for (const apparatus of department.apparatus) {
+    for (let slotIndex = 0; slotIndex < apparatus.minimumPersonnel; slotIndex += 1) {
+      const seat = { slotIndex, accepts: acceptsOnSeat(apparatus, slotIndex) };
       for (const person of department.personnel) {
-        const rank = bestRank(person, department.rankMap);
-        const oldOk = oldSeat === null || (Number.isFinite(rank) && rank <= oldSeat);
-        const held = heldByUser.get(userIdByName.get(person.name)) ?? new Set();
-        const newOk = seat.rule === "anyone" || accepts.some((id) => id !== undefined && held.has(id));
+        const oldOk = oldRankAllows(payload, before.get(nameKey(person.name)) ?? {}, requirements.get(apparatus.label)?.[slotIndex]);
+        const newOk = assignPeopleToSeats([person.name], [seat], department, today) !== null;
         checked += 1;
         if (oldOk !== newOk) {
-          differences.push(`${person.name} on ${apparatus.label} seat ${seat.slotIndex + 1}: old ${oldOk ? "yes" : "no"}, new ${newOk ? "yes" : "no"}`);
+          differences.push(`${person.name} on ${apparatus.label} seat ${slotIndex + 1}: old ${oldOk ? "yes" : "no"}, new ${newOk ? "yes" : "no"}`);
         }
       }
     }
-  });
+  }
   return { checked, differences };
 }

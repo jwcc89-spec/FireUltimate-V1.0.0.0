@@ -151,6 +151,8 @@ export function permissionForRequest(method, path, body) {
   if (/^\/api\/vacation-bid(\/.*)?$/.test(route)) return verb === "GET" ? "vacationBid.view" : "vacationBid.manage";
   // Admin only until A4 opens each member's own page.
   if (/^\/api\/person-hub(\/.*)?$/.test(route)) return "users.manage";
+  // The qualification list and what each person holds: the same right that saves Schedule Settings.
+  if (/^\/api\/qualifications(\/.*)?$/.test(route)) return "settings.department";
 
   if (verb === "POST" && route === "/api/maintenance/records") return "maintenance.submit";
   if (verb === "PATCH" && /^\/api\/maintenance\/records\/[^/]+$/.test(route)) return "maintenance.submit";

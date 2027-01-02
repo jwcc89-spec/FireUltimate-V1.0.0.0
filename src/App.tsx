@@ -522,53 +522,105 @@ function seatRequirementsForMinimum(requirements: string[], minimum: number): st
   return next;
 }
 
-function filledSeatRequirements(requirements: string[], minimum: number): string[] | null {
-  let next = seatRequirementsForMinimum(requirements, minimum).map((value) => value.trim());
-  const filled = next.filter(Boolean);
-  const unique = [...new Set(filled)];
-  if (unique.length === 1 && filled.length < minimum) {
-    next = Array.from({ length: minimum }, () => unique[0]!);
-  }
-  if (minimum > 0 && next.some((value) => !value)) return null;
-  return next;
+interface QualificationListEntry {
+  id: string;
+  name: string;
+  /** Expiry comes from the EMS license on Personnel details. */
+  usesLicense?: boolean;
+}
+
+interface QualificationDates {
+  name: string;
+  issuedOn: string;
+  expiresOn: string;
+}
+
+interface QualificationApiData {
+  qualificationList?: QualificationListEntry[];
+  personnelQualifications?: string[];
+  personnelQualificationColors?: Record<string, string>;
+  personnelQualificationOverrides?: Record<string, unknown>;
+  people?: Array<{
+    name: string;
+    userId?: string;
+    qualifications?: string[];
+    qualificationDates?: QualificationDates[];
+    qualificationExpires?: Record<string, string>;
+  }>;
+}
+
+function parseQualificationList(raw: unknown): QualificationListEntry[] {
+  return Array.isArray(raw)
+    ? raw.filter((entry): entry is QualificationListEntry => Boolean(entry?.id && entry?.name))
+    : [];
+}
+
+/** The account link and dates the server keeps beside each person's qualification names. */
+function personnelQualificationFields(entry: Record<string, unknown>) {
+  return {
+    ...(typeof entry.userId === "string" ? { userId: entry.userId } : {}),
+    ...(Array.isArray(entry.qualificationDates)
+      ? { qualificationDates: entry.qualificationDates as QualificationDates[] }
+      : {}),
+    ...(entry.qualificationExpires && typeof entry.qualificationExpires === "object"
+      ? { qualificationExpires: entry.qualificationExpires as Record<string, string> }
+      : {}),
+  };
+}
+
+/** What one person holds, in the shape the server saves. */
+function qualificationEntries(record: {
+  qualifications: string[];
+  qualificationDates?: QualificationDates[];
+}): QualificationDates[] {
+  return [...record.qualifications].sort().map((name) => {
+    const saved = record.qualificationDates?.find((row) => row.name === name);
+    return { name, issuedOn: saved?.issuedOn ?? "", expiresOn: saved?.expiresOn ?? "" };
+  });
+}
+
+function seatIdList(value: unknown): string[][] | undefined {
+  return Array.isArray(value)
+    ? value.map((ids) => (Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []))
+    : undefined;
 }
 
 function SeatRequirementFields({
   idPrefix,
   minimumPersonnel,
-  requirements,
-  qualifications,
+  seatIds,
+  qualificationList,
   onChange,
 }: {
   idPrefix: string;
   minimumPersonnel: number;
-  requirements: string[];
-  qualifications: string[];
-  onChange: (next: string[]) => void;
+  seatIds: string[][];
+  qualificationList: QualificationListEntry[];
+  onChange: (next: string[][]) => void;
 }) {
   if (minimumPersonnel <= 0) return null;
-  const seats = seatRequirementsForMinimum(requirements, minimumPersonnel);
+  const seats = Array.from({ length: minimumPersonnel }, (_, index) => seatIds[index] ?? []);
   return (
     <div className="scheduler-apparatus-seats">
-      {seats.map((value, index) => (
+      {seats.map((ids, index) => (
         <label key={`seat-requirement-${index}`}>
-          {`Seat ${index + 1} qualification`}
-          <NerisFlatSingleOptionSelect
+          {`Seat ${index + 1} accepts`}
+          <NerisFlatMultiOptionSelect
             inputId={`${idPrefix}-seat-${index}`}
-            value={value}
-            options={qualifications.map((qualification) => ({ value: qualification, label: qualification }))}
+            value={ids.join(",")}
+            options={qualificationList.map((entry) => ({ value: entry.id, label: entry.name }))}
             onChange={(nextValue) => {
               const next = [...seats];
-              next[index] = nextValue;
+              next[index] = nextValue.split(",").map((id) => id.trim()).filter(Boolean);
               onChange(next);
             }}
-            placeholder="Choose a qualification"
+            placeholder="Anyone"
             searchPlaceholder="Search qualifications..."
-            allowClear
             usePortal
           />
         </label>
       ))}
+      <small className="field-hint">A person needs any one of the accepted qualifications. Leave blank for anyone.</small>
     </div>
   );
 }
@@ -598,6 +650,9 @@ interface DepartmentPersonnelRecord {
   userType: string;
   /** DD-M: credentials/qualifications from personnelQualifications list */
   qualifications: string[];
+  userId?: string;
+  qualificationDates?: QualificationDates[];
+  qualificationExpires?: Record<string, string>;
   /** Default seat on the apparatus: Officer/Lead, Operator/Driver, or BackStep. */
   seatRole?: PersonnelSeatRole;
   assignmentHistory?: PersonnelAssignmentHistoryEntry[];
@@ -640,6 +695,9 @@ interface SchedulerApparatusRecord {
   minimumPersonnel: number;
   maximumPersonnel: number;
   personnelRequirements: string[];
+  /** Accepted qualification ids per required seat; an empty list means anyone. */
+  seatQualificationIds?: string[][];
+  seatAccepts?: Array<string[] | null>;
   station: string;
   scheduleLabelIcon: string;
   scheduleLabelColor: string;
@@ -1620,6 +1678,10 @@ function normalizeDepartmentDraft(raw: Record<string, unknown>): Record<string, 
               ? (entry.personnelRequirements as string[]).filter((q): q is string => typeof q === "string")
               : [],
             station: String(entry?.station ?? "").trim(),
+            ...(seatIdList(entry?.seatQualificationIds)
+              ? { seatQualificationIds: seatIdList(entry?.seatQualificationIds) }
+              : {}),
+            ...(Array.isArray(entry?.seatAccepts) ? { seatAccepts: entry.seatAccepts as Array<string[] | null> } : {}),
             scheduleLabelIcon: parseScheduleRowIcon(entry?.scheduleLabelIcon),
             scheduleLabelColor: parseScheduleRowColor(entry?.scheduleLabelColor),
           };
@@ -1684,6 +1746,7 @@ function normalizeDepartmentDraft(raw: Record<string, unknown>): Record<string, 
         qualifications: Array.isArray(entry?.qualifications)
           ? (entry.qualifications as string[]).filter((q): q is string => typeof q === "string")
           : [],
+        ...personnelQualificationFields(entry ?? {}),
         seatRole: parsePersonnelSeatRole(entry?.seatRole),
         assignmentHistory: parsePersonnelAssignmentHistory(entry?.assignmentHistory),
       }))
@@ -7061,6 +7124,7 @@ function DepartmentDetailsPage({
       qualifications: Array.isArray(entry.qualifications)
         ? (entry.qualifications as string[]).filter((q): q is string => typeof q === "string")
         : [],
+      ...personnelQualificationFields(entry),
       seatRole: parsePersonnelSeatRole(entry.seatRole),
       assignmentHistory: parsePersonnelAssignmentHistory(entry.assignmentHistory),
     }));
@@ -7126,6 +7190,9 @@ function DepartmentDetailsPage({
   const [personnelQualificationOverrides, setPersonnelQualificationOverrides] = useState<
     Record<string, QualificationOverrideRule>
   >(() => parseQualificationOverrides(initialDepartmentDraft.personnelQualificationOverrides));
+  const [qualificationList, setQualificationList] = useState<QualificationListEntry[]>(() =>
+    parseQualificationList(initialDepartmentDraft.qualificationList),
+  );
   const [userTypeValues, setUserTypeValues] = useState<string[]>(
     Array.isArray(initialDepartmentDraft.userTypeValues) && initialDepartmentDraft.userTypeValues.length > 0
       ? (initialDepartmentDraft.userTypeValues as string[])
@@ -8017,6 +8084,8 @@ function DepartmentDetailsPage({
     let isMounted = true;
     const loadFromApi = async () => {
       try {
+        // Copies a department's old qualification list into the tables the first time.
+        if (mode === "schedulerSettings") await fetch("/api/qualifications").catch(() => null);
         const response = await fetch("/api/department-details");
         if (!response.ok || !isMounted) return;
         const json = (await response.json()) as { ok?: boolean; data?: Record<string, unknown> };
@@ -8164,6 +8233,7 @@ function DepartmentDetailsPage({
         );
         setPersonnelQualificationColors(parseQualificationColorMap(d.personnelQualificationColors));
         setPersonnelQualificationOverrides(parseQualificationOverrides(d.personnelQualificationOverrides));
+        setQualificationList(parseQualificationList(d.qualificationList));
         setUserTypeValues(
           Array.isArray(d.userTypeValues) && (d.userTypeValues as string[]).length > 0
             ? (d.userTypeValues as string[])
@@ -8182,7 +8252,7 @@ function DepartmentDetailsPage({
     return () => {
       isMounted = false;
     };
-  }, [uiPreferenceUserKey]);
+  }, [mode, uiPreferenceUserKey]);
 
   const handleLogoSelection = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -8522,19 +8592,20 @@ function DepartmentDetailsPage({
       setStatusMessage("Max Personnel must be greater than or equal to Min Personnel.");
       return;
     }
-    const personnelRequirements = filledSeatRequirements(
+    const personnelRequirements = seatRequirementsForMinimum(
       schedulerApparatusDraft.personnelRequirements,
       minimumPersonnel,
     );
-    if (!personnelRequirements) {
-      setStatusMessage("Choose a qualification for each seat. One qualification is used for every seat.");
-      return;
-    }
+    const seatQualificationIds = Array.from(
+      { length: minimumPersonnel },
+      (_, index) => schedulerApparatusDraft.seatQualificationIds?.[index] ?? [],
+    );
     const normalized: SchedulerApparatusRecord = {
       apparatus: schedulerApparatusDraft.apparatus.trim(),
       minimumPersonnel,
       maximumPersonnel,
       personnelRequirements,
+      seatQualificationIds,
       station: schedulerApparatusDraft.station.trim(),
       scheduleLabelIcon: parseScheduleRowIcon(schedulerApparatusDraft.scheduleLabelIcon),
       scheduleLabelColor: parseScheduleRowColor(schedulerApparatusDraft.scheduleLabelColor),
@@ -9185,6 +9256,37 @@ function DepartmentDetailsPage({
     setResetPasswordSuccess("");
   };
 
+  /** Writes what these people hold; puts the old values back on screen if the server refuses. */
+  const savePeopleQualifications = async (
+    before: DepartmentPersonnelRecord[],
+    after: DepartmentPersonnelRecord[],
+  ) => {
+    const entries = after.flatMap((person) => {
+      const previous = before.find((entry) => entry.name === person.name);
+      const next = qualificationEntries(person).filter((row) => personnelQualifications.includes(row.name));
+      if (JSON.stringify(next) === JSON.stringify(previous ? qualificationEntries(previous) : [])) return [];
+      const userId = person.userId ?? userRecords.find((user) => user.name.trim() === person.name)?.id;
+      return [{ name: person.name, userId, qualifications: next }];
+    });
+    if (entries.length === 0) return;
+    const data = await sendQualificationChange("/people", "PUT", { entries });
+    setPersonnelRecords((current) =>
+      current.map((record) => {
+        if (!entries.some((entry) => entry.name === record.name)) return record;
+        const source = data
+          ? data.people?.find((person) => person.name === record.name)
+          : before.find((entry) => entry.name === record.name);
+        return {
+          ...record,
+          userId: source?.userId ?? record.userId,
+          qualifications: source?.qualifications ?? [],
+          qualificationDates: source?.qualificationDates,
+          qualificationExpires: source?.qualificationExpires,
+        };
+      }),
+    );
+  };
+
   const savePersonnelForm = () => {
     if (!isMultiEditMode) {
       if (!personnelDraft.name.trim()) {
@@ -9206,6 +9308,8 @@ function DepartmentDetailsPage({
                 : entry,
             ),
       );
+      const original = editingIndex !== null ? personnelRecords[editingIndex] : undefined;
+      void savePeopleQualifications(original ? [{ ...original, name: normalized.name }] : [], [normalized]);
       if (
         previousName &&
         normalized.name &&
@@ -9220,6 +9324,13 @@ function DepartmentDetailsPage({
         );
       }
     } else {
+      if (personnelBulkDraft.qualifications.length > 0) {
+        const selected = personnelRecords.filter((_, index) => selectedMultiIndices.includes(index));
+        void savePeopleQualifications(
+          selected,
+          selected.map((entry) => ({ ...entry, qualifications: personnelBulkDraft.qualifications })),
+        );
+      }
       setPersonnelRecords((previous) =>
         previous.map((entry, index) => {
           if (!selectedMultiIndices.includes(index)) {
@@ -9307,59 +9418,98 @@ function DepartmentDetailsPage({
     setStatusMessage("Auto-saved.");
   };
 
-  const addQualification = () => {
+  const sendQualificationChange = async (
+    path: string,
+    method: "POST" | "PUT" | "PATCH" | "DELETE",
+    body?: Record<string, unknown>,
+  ): Promise<QualificationApiData | null> => {
+    try {
+      const response = await fetch(`/api/qualifications${path}`, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const json = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+        data?: QualificationApiData;
+      } | null;
+      if (!response.ok || !json?.ok || !json.data) {
+        setStatusMessage(json?.message || "The qualification change was not saved.");
+        return null;
+      }
+      const data = json.data;
+      setQualificationList(parseQualificationList(data.qualificationList));
+      setPersonnelQualifications(data.personnelQualifications ?? []);
+      setPersonnelQualificationColors(parseQualificationColorMap(data.personnelQualificationColors));
+      setPersonnelQualificationOverrides(parseQualificationOverrides(data.personnelQualificationOverrides));
+      setStatusMessage("Saved.");
+      // The schedule page falls back to this local copy, so keep it current.
+      const details = await fetch("/api/department-details")
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null);
+      if (details?.data) {
+        window.localStorage.setItem(DEPARTMENT_DETAILS_STORAGE_KEY, JSON.stringify(details.data));
+      }
+      return data;
+    } catch {
+      setStatusMessage("The qualification change was not saved.");
+      return null;
+    }
+  };
+
+  const qualificationId = (name: string) => qualificationList.find((entry) => entry.name === name)?.id ?? "";
+
+  const addQualification = async () => {
     const trimmed = qualificationDraft.trim();
     if (!trimmed) {
       return;
     }
-    setPersonnelQualifications((previous) =>
-      editingQualificationIndex === null
-        ? [...previous, trimmed]
-        : previous.map((entry, index) =>
-            index === editingQualificationIndex ? trimmed : entry,
-          ),
-    );
-    if (editingQualificationIndex !== null) {
-      const previousName = personnelQualifications[editingQualificationIndex];
-      if (previousName && previousName !== trimmed) {
-        setPersonnelQualificationColors((previous) => {
-          if (!previous[previousName]) return previous;
-          const next = { ...previous, [trimmed]: previous[previousName] };
-          delete next[previousName];
-          return next;
-        });
-      }
+    const previousName =
+      editingQualificationIndex === null ? "" : personnelQualifications[editingQualificationIndex] ?? "";
+    if (previousName === trimmed) {
+      setQualificationDraft("");
+      setEditingQualificationIndex(null);
+      return;
+    }
+    const data = previousName
+      ? await sendQualificationChange(`/${qualificationId(previousName)}`, "PATCH", { name: trimmed })
+      : await sendQualificationChange("", "POST", { name: trimmed });
+    if (!data) return;
+    if (previousName) {
+      const renamed = (name: string) => (name === previousName ? trimmed : name);
+      setPersonnelRecords((previous) =>
+        previous.map((person) => ({
+          ...person,
+          qualifications: person.qualifications.map(renamed),
+          qualificationDates: person.qualificationDates?.map((row) => ({ ...row, name: renamed(row.name) })),
+        })),
+      );
     }
     setQualificationDraft("");
     setEditingQualificationIndex(null);
-    setAutoSaveTick((previous) => previous + 1);
-    setStatusMessage("Auto-saved.");
   };
 
-  const removeQualification = (index: number) => {
+  const removeQualification = async (index: number) => {
     const name = personnelQualifications[index];
     if (!name) return;
-    setPersonnelQualifications((previous) => previous.filter((_, entryIndex) => entryIndex !== index));
-    setPersonnelQualificationColors((previous) => {
-      if (!previous[name]) return previous;
-      const next = { ...previous };
-      delete next[name];
-      return next;
-    });
+    const id = qualificationId(name);
+    if (!(await sendQualificationChange(`/${id}`, "DELETE"))) return;
     setPersonnelRecords((previous) =>
       previous.map((person) => ({
         ...person,
         qualifications: person.qualifications.filter((qualification) => qualification !== name),
       })),
     );
-    if (editingQualificationIndex === index) {
-      setEditingQualificationIndex(null);
-      setQualificationDraft("");
-    } else if (editingQualificationIndex !== null && editingQualificationIndex > index) {
-      setEditingQualificationIndex(editingQualificationIndex - 1);
-    }
-    setAutoSaveTick((previous) => previous + 1);
-    setStatusMessage("Auto-saved.");
+    setSchedulerApparatusRecords((previous) =>
+      previous.map((record) =>
+        record.seatQualificationIds
+          ? { ...record, seatQualificationIds: record.seatQualificationIds.map((ids) => ids.filter((entry) => entry !== id)) }
+          : record,
+      ),
+    );
+    setEditingQualificationIndex(null);
+    setQualificationDraft("");
   };
 
   const resetAdditionalFieldDraft = useCallback(() => {
@@ -10716,12 +10866,12 @@ function DepartmentDetailsPage({
                       <SeatRequirementFields
                         idPrefix="scheduler-apparatus-inline"
                         minimumPersonnel={schedulerApparatusDraft.minimumPersonnel}
-                        requirements={schedulerApparatusDraft.personnelRequirements}
-                        qualifications={personnelQualifications}
+                        seatIds={schedulerApparatusDraft.seatQualificationIds ?? []}
+                        qualificationList={qualificationList}
                         onChange={(next) =>
                           setSchedulerApparatusDraft((previous) => ({
                             ...previous,
-                            personnelRequirements: next,
+                            seatQualificationIds: next,
                           }))
                         }
                       />
@@ -10896,7 +11046,17 @@ function DepartmentDetailsPage({
                                       <span className="department-apparatus-field">{String(entry.minimumPersonnel)}</span>
                                       <span className="department-apparatus-field">{String(entry.maximumPersonnel)}</span>
                                       <span className="department-apparatus-field">
-                                        {entry.personnelRequirements.length > 0 ? entry.personnelRequirements.join(", ") : "—"}
+                                        {entry.seatQualificationIds?.length
+                                          ? entry.seatQualificationIds
+                                              .map(
+                                                (ids) =>
+                                                  ids
+                                                    .map((id) => qualificationList.find((item) => item.id === id)?.name)
+                                                    .filter(Boolean)
+                                                    .join(" or ") || "Anyone",
+                                              )
+                                              .join(", ")
+                                          : "—"}
                                       </span>
                                       <span className="department-apparatus-field">{entry.station || "—"}</span>
                                     </div>
@@ -12091,13 +12251,14 @@ function DepartmentDetailsPage({
                   <button
                     type="button"
                     className="primary-button compact-button"
-                    onClick={addQualification}
+                    onClick={() => void addQualification()}
                   >
                     {editingQualificationIndex === null ? "Add" : "Update"}
                   </button>
                 </div>
                 <p className="field-hint" style={{ marginTop: "0.5rem", marginBottom: "0.25rem" }}>
-                  Click a row to edit. Drag rows to reorder (order establishes hierarchy for scheduling).
+                  Click a row to edit. Drag rows to set the display order. Who can fill a seat is set by each seat's Accepts list in
+                  Scheduler Apparatus.
                 </p>
                 <div className="department-qualifications-list-wrapper">
                   <div className="table-wrapper">
@@ -12149,18 +12310,13 @@ function DepartmentDetailsPage({
                                   if (dragQualificationIndex === null || dragQualificationIndex === index) {
                                     return;
                                   }
-                                  setPersonnelQualifications((previous) => {
-                                    const next = [...previous];
-                                    const [moved] = next.splice(dragQualificationIndex, 1);
-                                    if (!moved) {
-                                      return previous;
-                                    }
-                                    next.splice(index, 0, moved);
-                                    return next;
-                                  });
+                                  const next = [...personnelQualifications];
+                                  const [moved] = next.splice(dragQualificationIndex, 1);
                                   setDragQualificationIndex(null);
-                                  setAutoSaveTick((previous) => previous + 1);
-                                  setStatusMessage("Auto-saved.");
+                                  if (!moved) return;
+                                  next.splice(index, 0, moved);
+                                  setPersonnelQualifications(next);
+                                  void sendQualificationChange("/order", "PUT", { ids: next.map(qualificationId) });
                                 }}
                               >
                                 <span className="drag-handle" aria-hidden="true">
@@ -12178,21 +12334,9 @@ function DepartmentDetailsPage({
                                     type="checkbox"
                                     checked={personnelQualificationOverrides[qualification]?.enabled === true}
                                     onChange={(event) => {
-                                      const enabled = event.target.checked;
-                                      setPersonnelQualificationOverrides((previous) => {
-                                        const next = { ...previous };
-                                        if (!enabled) {
-                                          delete next[qualification];
-                                          return next;
-                                        }
-                                        next[qualification] = {
-                                          enabled: true,
-                                          lowerQualification: previous[qualification]?.lowerQualification ?? "",
-                                        };
-                                        return next;
+                                      void sendQualificationChange(`/${qualificationId(qualification)}`, "PATCH", {
+                                        override: { enabled: event.target.checked },
                                       });
-                                      setAutoSaveTick((previous) => previous + 1);
-                                      setStatusMessage("Saved.");
                                     }}
                                   />
                                   Allow
@@ -12202,13 +12346,9 @@ function DepartmentDetailsPage({
                                     className="qualification-override-select"
                                     value={personnelQualificationOverrides[qualification]?.lowerQualification ?? ""}
                                     onChange={(event) => {
-                                      const lowerQualification = event.target.value;
-                                      setPersonnelQualificationOverrides((previous) => ({
-                                        ...previous,
-                                        [qualification]: { enabled: true, lowerQualification },
-                                      }));
-                                      setAutoSaveTick((previous) => previous + 1);
-                                      setStatusMessage("Saved.");
+                                      void sendQualificationChange(`/${qualificationId(qualification)}`, "PATCH", {
+                                        override: { enabled: true, lowerQualificationId: qualificationId(event.target.value) },
+                                      });
                                     }}
                                   >
                                     <option value="">Lower qualification</option>
@@ -12236,14 +12376,9 @@ function DepartmentDetailsPage({
                                         aria-pressed={selected}
                                         title={choice.label}
                                         onClick={() => {
-                                          setPersonnelQualificationColors((previous) => {
-                                            const next = { ...previous };
-                                            if (selected) delete next[qualification];
-                                            else next[qualification] = choice.id;
-                                            return next;
+                                          void sendQualificationChange(`/${qualificationId(qualification)}`, "PATCH", {
+                                            color: selected ? "" : choice.id,
                                           });
-                                          setAutoSaveTick((previous) => previous + 1);
-                                          setStatusMessage("Auto-saved.");
                                         }}
                                       />
                                     );
@@ -12259,7 +12394,7 @@ function DepartmentDetailsPage({
                                   className="secondary-button compact-button"
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    removeQualification(index);
+                                    void removeQualification(index);
                                   }}
                                 >
                                   Remove
@@ -12776,12 +12911,12 @@ function DepartmentDetailsPage({
                 <SeatRequirementFields
                   idPrefix="scheduler-apparatus"
                   minimumPersonnel={schedulerApparatusDraft.minimumPersonnel}
-                  requirements={schedulerApparatusDraft.personnelRequirements}
-                  qualifications={personnelQualifications}
+                  seatIds={schedulerApparatusDraft.seatQualificationIds ?? []}
+                  qualificationList={qualificationList}
                   onChange={(next) =>
                     setSchedulerApparatusDraft((previous) => ({
                       ...previous,
-                      personnelRequirements: next,
+                      seatQualificationIds: next,
                     }))
                   }
                 />
@@ -13025,6 +13160,40 @@ function DepartmentDetailsPage({
                     <small className="field-hint">Add qualifications in Personnel Qualifications first.</small>
                   ) : null}
                 </label>
+                {!isMultiEditMode &&
+                  personnelDraft.qualifications.map((name) => {
+                    const dates = personnelDraft.qualificationDates?.find((row) => row.name === name);
+                    const usesLicense = qualificationList.find((entry) => entry.name === name)?.usesLicense === true;
+                    const setDate = (field: "issuedOn" | "expiresOn", value: string) =>
+                      setPersonnelDraft((previous) => ({
+                        ...previous,
+                        qualificationDates: [
+                          ...(previous.qualificationDates ?? []).filter((row) => row.name !== name),
+                          { name, issuedOn: dates?.issuedOn ?? "", expiresOn: dates?.expiresOn ?? "", [field]: value },
+                        ],
+                      }));
+                    return (
+                      <div key={`qualification-dates-${name}`} style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "flex-end" }}>
+                        <strong style={{ minWidth: "9rem" }}>{name}</strong>
+                        <label>
+                          Issued (optional)
+                          <input type="date" value={dates?.issuedOn ?? ""} onChange={(event) => setDate("issuedOn", event.target.value)} />
+                        </label>
+                        <label>
+                          Expires (blank = never)
+                          <input
+                            type="date"
+                            value={dates?.expiresOn ?? ""}
+                            disabled={usesLicense}
+                            onChange={(event) => setDate("expiresOn", event.target.value)}
+                          />
+                        </label>
+                        {usesLicense ? (
+                          <small className="field-hint">Set by the EMS license expiry on Personnel details.</small>
+                        ) : null}
+                      </div>
+                    );
+                  })}
               </div>
             ) : null}
 

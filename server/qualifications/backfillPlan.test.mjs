@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assignPeopleToSeats } from "../trades/eligibility.mjs";
 import { buildBackfillPlan, compareSeatRules, summarizePlan } from "./backfillPlan.mjs";
+import { legacySeatAccepts } from "./seatRules.mjs";
 
 const payload = {
   personnelQualifications: ["Captain", "Lieutenant", "Engineer", "Firefighter", "Captain"],
@@ -67,12 +68,12 @@ test("each seat's new list accepts exactly the people today's ranking accepts", 
   assert.deepEqual(engine[1].accepts, ["Captain", "Lieutenant", "Engineer"]);
   assert.equal(engine[2].rule, "anyone");
 
-  const rankMap = new Map(plan.qualifications.map((entry) => [entry.name, entry.sortOrder]));
+  const order = plan.qualifications.map((entry) => entry.name);
   const personnel = payload.schedulerPersonnelRecords;
   for (const person of personnel) {
     for (const [slotIndex, seat] of engine.entries()) {
-      const oldRank = seat.rule === "anyone" ? null : rankMap.get(seat.required);
-      const oldOk = assignPeopleToSeats([person.name], [{ slotIndex, rank: oldRank }], personnel, rankMap) !== null;
+      const oldAccepts = legacySeatAccepts(seat.required, order);
+      const oldOk = assignPeopleToSeats([person.name], [{ slotIndex, accepts: oldAccepts }], { personnel, qualificationOrder: order }) !== null;
       const newOk = seat.rule === "anyone" || person.qualifications.some((entry) => seat.accepts.includes(entry));
       assert.equal(newOk, oldOk, `${person.name} on Engine 4 seat ${slotIndex + 1}`);
     }
@@ -97,16 +98,30 @@ test("names on saved schedule days include split-shift pieces and OT pairs", () 
   assert.deepEqual(summarizePlan(plan).scheduleNamesUnmatched, ["Ghost Person"]);
 });
 
+function savedTables(plan) {
+  const qualifications = plan.qualifications.map((entry) => ({ ...entry, id: `id-${entry.name}`, active: true }));
+  const holdings = plan.people.flatMap((person) =>
+    person.qualifications.map((name) => ({ userId: person.userId, qualificationId: `id-${name}` })),
+  );
+  return { qualifications, holdings, users, details };
+}
+
 test("the rule comparison passes on a full copy and names the person and seat when a row is missing", () => {
   const matched = { ...payload, schedulerPersonnelRecords: payload.schedulerPersonnelRecords.filter((entry) => entry.name !== "Pat Nobody") };
-  const plan = buildBackfillPlan({ payload: matched, users, details });
-  const qualificationIds = new Map(plan.qualifications.map((entry) => [entry.name, `id-${entry.name}`]));
-  const heldByUser = new Map(plan.people.map((person) => [person.userId, new Set(person.qualifications.map((name) => `id-${name}`))]));
-  const good = compareSeatRules({ payload: matched, plan, qualificationIds, heldByUser });
+  const tables = savedTables(buildBackfillPlan({ payload: matched, users, details }));
+  const good = compareSeatRules({ payload: matched, tables, today: "2027-01-01" });
   assert.equal(good.checked, 12);
   assert.deepEqual(good.differences, []);
 
-  heldByUser.delete("u3");
-  const bad = compareSeatRules({ payload: matched, plan, qualificationIds, heldByUser });
+  const missing = { ...tables, holdings: tables.holdings.filter((row) => row.userId !== "u3") };
+  const bad = compareSeatRules({ payload: matched, tables: missing, today: "2027-01-01" });
   assert.ok(bad.differences.includes("Lee Kim on Engine 4 seat 1: old yes, new no"));
+});
+
+test("the comparison reports a qualification that has expired", () => {
+  const matched = { ...payload, schedulerPersonnelRecords: [{ name: "Lee Kim", qualifications: ["Lieutenant"] }] };
+  const tables = savedTables(buildBackfillPlan({ payload: matched, users, details }));
+  tables.holdings[0].expiresOn = new Date("2026-12-31T00:00:00Z");
+  const result = compareSeatRules({ payload: matched, tables, today: "2027-01-01" });
+  assert.ok(result.differences.includes("Lee Kim on Engine 4 seat 1: old yes, new no"));
 });
