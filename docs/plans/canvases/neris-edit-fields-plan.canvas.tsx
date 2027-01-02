@@ -185,7 +185,7 @@ export default function NerisEditFieldsPlan() {
     <Stack gap={18}>
       <Stack gap={6}>
         <H1>NERIS Edit Fields follow-up</H1>
-        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: Step 5. Run before sprint B1 and B2.</Text>
+        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: operator click-check, then sprint B1 and B2.</Text>
       </Stack>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
 
