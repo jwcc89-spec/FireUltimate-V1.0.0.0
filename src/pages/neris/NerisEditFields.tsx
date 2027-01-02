@@ -8,15 +8,18 @@ import {
 } from "../../api/customFields";
 import type { NerisFieldLayout, NerisRequiredWhen } from "../../api/nerisFieldLayout";
 import {
-  NERIS_FORM_SECTIONS,
-  getNerisFieldsForSection,
-  getNerisValueOptions,
-  isFieldConditionallyRequiredByNerisApi,
-  isFieldRecommendedByNeris,
-  isFieldRequiredByNeris,
   type NerisFieldMetadata,
   type NerisSectionId,
 } from "../../nerisMetadata";
+import {
+  NERIS_MAX_BUTTONS,
+  allNerisEditFields,
+  canUseNerisButtons,
+  findNerisEditField,
+  nerisEditFieldOptions,
+  nerisEditPolicy,
+  type NerisEditField,
+} from "../../nerisEditCatalog";
 import { NerisFlatSingleOptionSelect } from "../../NerisFlatSelects";
 import { AddCustomFieldDialog } from "../ems/EmsEditFields";
 import { EditDialog } from "../maintenance/MaintenanceSetupTabs";
@@ -28,10 +31,12 @@ type Option = { value: string; label: string };
 export function OptionPicker({
   options,
   chosen,
+  max,
   onChange,
 }: {
   options: Option[];
   chosen: string[];
+  max?: number;
   onChange: (next: string[]) => void;
 }) {
   const [filter, setFilter] = useState("");
@@ -57,6 +62,7 @@ export function OptionPicker({
               <input
                 type="checkbox"
                 checked={on}
+                disabled={!on && max !== undefined && chosen.length >= max}
                 onChange={() =>
                   onChange(on ? chosen.filter((value) => value !== option.value) : [...chosen, option.value])
                 }
@@ -70,18 +76,14 @@ export function OptionPicker({
   );
 }
 
-function triggerFieldOptions(self: string): Option[] {
-  return NERIS_FORM_SECTIONS.flatMap((section) => getNerisFieldsForSection(section.id))
-    .filter((field) => field.id !== self && Boolean(field.optionsKey))
+function triggerFieldOptions(self: string, keepIds: string[]): Option[] {
+  return allNerisEditFields(keepIds)
+    .filter((field) => field.id !== self && nerisEditFieldOptions(field).length > 0)
     .map((field) => ({ value: field.id, label: `${field.label} (${field.sectionId})` }));
 }
 
 function optionsForFieldId(fieldId: string): Option[] {
-  const field = NERIS_FORM_SECTIONS.flatMap((section) => getNerisFieldsForSection(section.id)).find(
-    (entry) => entry.id === fieldId,
-  );
-  if (!field?.optionsKey) return [];
-  return getNerisValueOptions(field.optionsKey);
+  return nerisEditFieldOptions(findNerisEditField(fieldId));
 }
 
 export function RequiredWhenEditor({
@@ -89,13 +91,15 @@ export function RequiredWhenEditor({
   value,
   onChange,
   label = "Required only when",
+  keepIds = [],
 }: {
   self: string;
   value: NerisRequiredWhen;
   onChange: (next: NerisRequiredWhen) => void;
   label?: string;
+  keepIds?: string[];
 }) {
-  const triggers = useMemo(() => triggerFieldOptions(self), [self]);
+  const triggers = useMemo(() => triggerFieldOptions(self, keepIds), [self, keepIds]);
   return (
     <div className="property-form-wide">
       <span className="ems-edit-label">{label}</span>
@@ -139,15 +143,12 @@ export function NerisFieldSettingsDialog({
   onCustomChanged: () => Promise<void>;
   onCancel: () => void;
 }) {
-  const builtIn = !custom
-    ? NERIS_FORM_SECTIONS.flatMap((section) => getNerisFieldsForSection(section.id)).find(
-        (entry) => entry.id === field.id,
-      )
-    : undefined;
-  const nerisRequired = builtIn ? isFieldRequiredByNeris(builtIn) : false;
-  const nerisConditional = builtIn ? isFieldConditionallyRequiredByNerisApi(builtIn) : false;
-  const nerisLocked = nerisRequired || nerisConditional;
-  const recommended = builtIn ? isFieldRecommendedByNeris(builtIn) : false;
+  const builtIn = !custom ? findNerisEditField(field.id) : undefined;
+  const policy = builtIn ? nerisEditPolicy(builtIn) : null;
+  const nerisLocked = Boolean(policy?.locked);
+  const nerisConditional = Boolean(policy?.conditional);
+  const recommended = Boolean(policy?.recommended);
+  const canRequire = custom ? true : Boolean(policy?.canRequire);
   const relaxed = (layout.relaxedRequiredFields ?? []).includes(field.id);
   const [hidden, setHidden] = useState(layout.hiddenFields.includes(field.id));
   const [required, setRequired] = useState(
@@ -155,6 +156,7 @@ export function NerisFieldSettingsDialog({
       ? custom.placement.required
       : layout.requiredFields.includes(field.id) ||
           nerisLocked ||
+          (nerisConditional && layout.requiredFields.includes(field.id)) ||
           (recommended && !relaxed && Boolean(builtIn?.required || builtIn?.requiredIf)),
   );
   const [requiredWhen, setRequiredWhen] = useState<NerisRequiredWhen>(() => {
@@ -174,7 +176,12 @@ export function NerisFieldSettingsDialog({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const buttonsAllowed = Boolean(builtIn && canUseNerisButtons(builtIn));
+  const currentButtons = layout.fieldButtons?.[field.id];
+  const [answerLayout, setAnswerLayout] = useState<"default" | "dropdown" | "buttons">(currentButtons?.mode ?? "default");
+  const [buttonCodes, setButtonCodes] = useState<string[]>(currentButtons?.codes ?? []);
   const listKind = custom && (custom.definition.kind === "select" || custom.definition.kind === "multi");
+  const savedConditionKey = layout.requiredWhen[field.id]?.key ?? "";
 
   const save = async () => {
     setSaving(true);
@@ -217,20 +224,35 @@ export function NerisFieldSettingsDialog({
         else hiddenFields.delete(field.id);
         const requiredFields = new Set(layout.requiredFields);
         const relaxedRequiredFields = new Set(layout.relaxedRequiredFields ?? []);
-        if (required && !nerisLocked && !hidden && (!recommended || layout.requiredFields.includes(field.id))) {
+        if (nerisConditional) {
+          if (canRequire && required && !hidden) requiredFields.add(field.id);
+          else requiredFields.delete(field.id);
+          relaxedRequiredFields.delete(field.id);
+        } else if (canRequire && required && !nerisLocked && !hidden && (!recommended || layout.requiredFields.includes(field.id))) {
           requiredFields.add(field.id);
         } else requiredFields.delete(field.id);
-        if (recommended && (!required || hidden)) relaxedRequiredFields.add(field.id);
-        else relaxedRequiredFields.delete(field.id);
+        if (!nerisConditional && canRequire && recommended && (!required || hidden)) relaxedRequiredFields.add(field.id);
+        else if (canRequire && !nerisConditional) relaxedRequiredFields.delete(field.id);
         const requiredWhenMap = { ...layout.requiredWhen };
-        if (rule && !nerisLocked && !hidden) requiredWhenMap[field.id] = rule;
-        else delete requiredWhenMap[field.id];
+        if (canRequire && rule && !nerisLocked && !hidden) requiredWhenMap[field.id] = rule;
+        else if (canRequire) delete requiredWhenMap[field.id];
+        if (buttonsAllowed && answerLayout === "buttons" && buttonCodes.length === 0) {
+          setError("Pick at least one answer for the buttons.");
+          setSaving(false);
+          return;
+        }
+        const fieldButtons = { ...(layout.fieldButtons ?? {}) };
+        if (buttonsAllowed && answerLayout === "dropdown") fieldButtons[field.id] = { mode: "dropdown", codes: [] };
+        else if (buttonsAllowed && answerLayout === "buttons") {
+          fieldButtons[field.id] = { mode: "buttons", codes: buttonCodes.slice(0, NERIS_MAX_BUTTONS) };
+        } else delete fieldButtons[field.id];
         await onSaveLayout({
           ...layout,
           hiddenFields: [...hiddenFields],
           requiredFields: [...requiredFields],
           requiredWhen: requiredWhenMap,
           relaxedRequiredFields: [...relaxedRequiredFields],
+          fieldButtons,
         });
       }
       onCancel();
@@ -298,8 +320,10 @@ export function NerisFieldSettingsDialog({
         <>
           <p className="field-hint property-form-wide">
             {field.id}
-            {nerisRequired ? " · Required by NERIS: it always shows and stays required." : ""}
-            {nerisConditional ? " · Required by NERIS when the matching incident type applies." : ""}
+            {policy?.locked ? " · Required by NERIS: it always shows and stays required." : ""}
+            {policy?.conditional
+              ? " · NERIS requires this for some incident types. On those it always shows and stays required, even if hidden here."
+              : ""}
             {recommended ? " · Recommended by NERIS. Untick Required to make it optional." : ""}
           </p>
           <label className="ems-edit-check">
@@ -320,18 +344,62 @@ export function NerisFieldSettingsDialog({
           </label>
         </>
       )}
-      <label className="ems-edit-check">
-        <input
-          type="checkbox"
-          checked={(required || nerisLocked) && !hidden}
-          disabled={nerisLocked || hidden}
-          onChange={(event) => setRequired(event.target.checked)}
+      {canRequire ? (
+        <label className="ems-edit-check">
+          <input
+            type="checkbox"
+            checked={(required || nerisLocked) && !hidden}
+            disabled={nerisLocked || hidden}
+            onChange={(event) => setRequired(event.target.checked)}
+          />
+          {nerisConditional ? "Required on every incident type" : "Required"}
+          {hidden && !nerisLocked ? <span className="field-hint"> (turn off Hide first)</span> : null}
+        </label>
+      ) : null}
+      {canRequire && !nerisLocked && !hidden ? (
+        <RequiredWhenEditor
+          self={field.id}
+          value={requiredWhen}
+          onChange={setRequiredWhen}
+          keepIds={savedConditionKey ? [savedConditionKey] : []}
         />
-        Required
-        {hidden && !nerisLocked ? <span className="field-hint"> (turn off Hide first)</span> : null}
-      </label>
-      {!nerisLocked && !hidden ? (
-        <RequiredWhenEditor self={field.id} value={requiredWhen} onChange={setRequiredWhen} />
+      ) : null}
+      {!custom && buttonsAllowed ? (
+        <div className="property-form-wide">
+          <span className="ems-edit-label">Answers shown as</span>
+          <div className="ems-edit-radios">
+            {(
+              [
+                ["default", "Standard"],
+                ["dropdown", "Dropdown only"],
+                ["buttons", `Up to ${NERIS_MAX_BUTTONS} buttons + Other`],
+              ] as const
+            ).map(([value, label]) => (
+              <label key={value} className="ems-edit-check">
+                <input
+                  type="radio"
+                  name={`neris-layout-${field.id}`}
+                  checked={answerLayout === value}
+                  onChange={() => setAnswerLayout(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          {answerLayout === "buttons" ? (
+            <>
+              <p className="field-hint">
+                Pick the answers crews use most ({buttonCodes.length}/{NERIS_MAX_BUTTONS}). Every other answer stays under Other.
+              </p>
+              <OptionPicker
+                options={nerisEditFieldOptions(builtIn).map((option) => ({ value: option.value, label: option.label }))}
+                chosen={buttonCodes}
+                max={NERIS_MAX_BUTTONS}
+                onChange={setButtonCodes}
+              />
+            </>
+          ) : null}
+        </div>
       ) : null}
     </EditDialog>
   );
@@ -347,7 +415,7 @@ export function NerisEditFieldsList({
   onAdd,
   canAdd,
 }: {
-  fields: NerisFieldMetadata[];
+  fields: Array<NerisFieldMetadata | NerisEditField>;
   layout: NerisFieldLayout | null;
   customPlacements: NerisCustomPlacement[];
   onEditBuiltIn: (field: NerisFieldMetadata) => void;
@@ -360,23 +428,27 @@ export function NerisEditFieldsList({
   return (
     <div className="ems-edit-list">
       {fields.map((field) => {
-        const nerisRequired = isFieldRequiredByNeris(field) || isFieldConditionallyRequiredByNerisApi(field);
-        const recommended = isFieldRecommendedByNeris(field);
+        const policy = nerisEditPolicy(field);
         const relaxed = (layout?.relaxedRequiredFields ?? []).includes(field.id);
         const when = layout?.requiredWhen[field.id];
         const tags = [
-          nerisRequired ? "Required by NERIS" : "",
-          recommended ? "Recommended by NERIS" : "",
-          !nerisRequired && required.has(field.id) ? "Required" : "",
-          recommended && !relaxed ? "Required" : "",
-          !nerisRequired && when?.key && when.values?.length ? "Required when…" : "",
-          hidden.has(field.id) && !nerisRequired ? "Hidden" : "",
+          policy.tag,
+          policy.canRequire && !policy.locked && required.has(field.id) ? "Required" : "",
+          policy.canRequire && policy.recommended && !relaxed ? "Required" : "",
+          policy.canRequire && !policy.locked && when?.key && when.values?.length
+            ? "Required when…"
+            : "",
+          hidden.has(field.id) && !policy.locked ? "Hidden" : "",
+          layout?.fieldButtons?.[field.id]?.mode === "dropdown" ? "Dropdown" : "",
+          layout?.fieldButtons?.[field.id]?.mode === "buttons"
+            ? `${layout.fieldButtons[field.id].codes.length} buttons`
+            : "",
         ].filter(Boolean);
         return (
           <button
             key={field.id}
             type="button"
-            className={`ems-edit-row${hidden.has(field.id) && !nerisRequired ? " is-hidden" : ""}`}
+            className={`ems-edit-row${hidden.has(field.id) && !policy.locked ? " is-hidden" : ""}`}
             disabled={!layout}
             onClick={() => onEditBuiltIn(field)}
           >

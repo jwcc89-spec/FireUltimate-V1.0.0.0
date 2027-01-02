@@ -16,6 +16,7 @@ import {
 } from "./cadDispatchRuleEngine.mjs";
 import { cadIngestGuard, configuredCadIngestSecret } from "./cad/ingestGuard.mjs";
 import { chooseNerisIncidentNumbers } from "./nerisIncidentNumbers.mjs";
+import { normalizeNerisFieldLayout } from "./nerisFieldLayout.mjs";
 import {
   appendCadNote,
   cadIngestIdentity,
@@ -5829,94 +5830,6 @@ app.patch("/api/neris/settings", async (request, response) => {
 });
 
 // ----- /api/neris/field-layout (Edit Fields: hide / require / required-when; no secrets) -----
-const NERIS_FIELD_ID_PATTERN = /^[a-zA-Z0-9_.-]{1,80}$/;
-
-function getDefaultNerisFieldLayout() {
-  return { hiddenFields: [], requiredFields: [], requiredWhen: {}, workflows: [], relaxedRequiredFields: [] };
-}
-
-function normalizeNerisFieldLayout(raw) {
-  const defaults = getDefaultNerisFieldLayout();
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return defaults;
-  const hiddenFields = Array.isArray(raw.hiddenFields)
-    ? [...new Set(raw.hiddenFields.slice(0, 400).filter((key) => typeof key === "string" && NERIS_FIELD_ID_PATTERN.test(key)))]
-    : [];
-  const hidden = new Set(hiddenFields);
-  const requiredFields = Array.isArray(raw.requiredFields)
-    ? [
-        ...new Set(
-          raw.requiredFields
-            .slice(0, 400)
-            .filter((key) => typeof key === "string" && NERIS_FIELD_ID_PATTERN.test(key) && !hidden.has(key)),
-        ),
-      ]
-    : [];
-  const requiredWhen = {};
-  if (raw.requiredWhen && typeof raw.requiredWhen === "object" && !Array.isArray(raw.requiredWhen)) {
-    for (const [fieldId, rule] of Object.entries(raw.requiredWhen).slice(0, 400)) {
-      if (!NERIS_FIELD_ID_PATTERN.test(fieldId) || hidden.has(fieldId)) continue;
-      if (!rule || typeof rule !== "object" || Array.isArray(rule)) continue;
-      const key = typeof rule.key === "string" ? rule.key.trim() : "";
-      const values = Array.isArray(rule.values)
-        ? [...new Set(rule.values.slice(0, 80).filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))]
-        : [];
-      if (!key || !NERIS_FIELD_ID_PATTERN.test(key) || values.length === 0) continue;
-      requiredWhen[fieldId] = { key, values };
-    }
-  }
-  const workflows = [];
-  if (Array.isArray(raw.workflows)) {
-    for (const entry of raw.workflows.slice(0, 80)) {
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
-      const id = typeof entry.id === "string" ? entry.id.trim().slice(0, 80) : "";
-      const name = typeof entry.name === "string" ? entry.name.trim().slice(0, 120) : "";
-      const when = entry.when && typeof entry.when === "object" && !Array.isArray(entry.when) ? entry.when : {};
-      const key = typeof when.key === "string" ? when.key.trim() : "";
-      const values = Array.isArray(when.values)
-        ? [...new Set(when.values.slice(0, 80).filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))]
-        : [];
-      const fields = Array.isArray(entry.fields)
-        ? [...new Set(entry.fields.slice(0, 200).filter((fieldId) => typeof fieldId === "string" && NERIS_FIELD_ID_PATTERN.test(fieldId)))]
-        : [];
-      if (!id || !name || !key || !NERIS_FIELD_ID_PATTERN.test(key) || values.length === 0 || fields.length === 0) continue;
-      workflows.push({ id, name, when: { key, values }, fields });
-    }
-  }
-  const nerisLockedRequired = new Set([
-    "incident_internal_id",
-    "fd_neris_id",
-    "primary_incident_type",
-    "dispatch_internal_id",
-    "incident_location_address",
-    "dispatch_location_address",
-    "incident_time_call_create",
-    "incident_time_call_answered",
-    "incident_time_call_arrival",
-    "resource_primary_unit_id",
-    "risk_reduction_smoke_alarm_present",
-    "risk_reduction_fire_alarm_present",
-    "risk_reduction_other_alarm_present",
-    "risk_reduction_fire_suppression_present",
-    "risk_reduction_cooking_suppression_present",
-  ]);
-  const relaxedRequiredFields = Array.isArray(raw.relaxedRequiredFields)
-    ? [
-        ...new Set(
-          raw.relaxedRequiredFields
-            .slice(0, 400)
-            .filter(
-              (key) =>
-                typeof key === "string" &&
-                NERIS_FIELD_ID_PATTERN.test(key) &&
-                !hidden.has(key) &&
-                !nerisLockedRequired.has(key),
-            ),
-        ),
-      ]
-    : [];
-  return { hiddenFields, requiredFields, requiredWhen, workflows, relaxedRequiredFields };
-}
-
 app.get("/api/neris/field-layout", async (request, response) => {
   try {
     const tenantId = request.tenant?.id;

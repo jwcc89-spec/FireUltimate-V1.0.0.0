@@ -117,11 +117,25 @@ import { getCustomFields, type CustomFieldDefinition } from "../api/customFields
 import {
   emptyNerisFieldLayout,
   getNerisFieldLayout,
-  nerisRequiredWhenMet,
-  nerisWorkflowRequiredFieldIds,
   saveNerisFieldLayout,
   type NerisFieldLayout,
 } from "../api/nerisFieldLayout";
+import {
+  NERIS_RISK_FIELDS,
+  NERIS_UNIT_FIELDS,
+  UNIT_FIELD_KEYS,
+  isNerisFieldShown,
+  isRiskDetailFilled,
+  isUnitFieldRequired,
+  nerisAdminRequiredIds,
+  nerisRelaxedIds,
+  riskDetailRequiredIds,
+  riskProtectionOpen,
+  unitFieldId,
+  findNerisEditField,
+  type NerisUnitFieldKey,
+} from "../nerisEditCatalog";
+import { NerisChoiceField } from "./neris/NerisChoiceField";
 import { NerisCustomFieldsCard } from "./NerisCustomFieldsCard";
 import {
   NerisAddDepartmentFieldDialog,
@@ -134,6 +148,22 @@ import {
   placementsForNerisGroup,
   type NerisCustomPlacement,
 } from "./neris/nerisCustomPlacements";
+
+const RESOURCE_UNIT_ERROR_KEY_PATTERN = new RegExp(
+  `^resource_unit_validation_(.+)_(${UNIT_FIELD_KEYS.join("|")})$`,
+);
+const UNIT_TIME_FIELD_KEYS = new Set<NerisUnitFieldKey>([
+  "dispatchTime",
+  "enrouteTime",
+  "stagedTime",
+  "onSceneTime",
+  "returningTime",
+  "canceledTime",
+  "clearTime",
+]);
+const UNIT_FIELD_LABELS: Record<NerisUnitFieldKey, string> = Object.fromEntries(
+  NERIS_UNIT_FIELDS.map((field) => [field.id.slice("resource_unit.".length), field.label]),
+) as Record<NerisUnitFieldKey, string>;
 
 /** NERIS EHR always portals dropdowns so ems-ehr-group overflow does not clip them. */
 function NerisFlatMultiOptionSelect(
@@ -221,15 +251,7 @@ export interface NerisReportFormPageProps {
   addMinutesToResourceDateTime: (value: string, minutesToAdd: number) => string;
   resourceUnitValidationErrorKey: (
     unitEntryId: string,
-    field:
-      | "personnel"
-      | "dispatchTime"
-      | "enrouteTime"
-      | "stagedTime"
-      | "onSceneTime"
-      | "returningTime"
-      | "canceledTime"
-      | "clearTime",
+    field: NerisUnitFieldKey,
   ) => string;
   countSelectedPersonnel: (personnelCsv: string) => number;
   readNerisExportHistory: () => NerisExportRecord[];
@@ -633,6 +655,7 @@ function NerisReportFormPage({
             ...layout,
             workflows: layout.workflows ?? [],
             relaxedRequiredFields: layout.relaxedRequiredFields ?? [],
+            fieldButtons: layout.fieldButtons ?? {},
           });
         }
       })
@@ -813,36 +836,15 @@ function NerisReportFormPage({
       ),
     ),
   );
-  const adminRequiredFieldIds = useMemo(() => {
-    const set = new Set(setupRequiredFieldIds);
-    for (const id of fieldLayout?.requiredFields ?? []) set.add(id);
-    const valueOf = (key: string) => {
-      const raw = (formValues[key] ?? "").trim();
-      if (!raw) return [];
-      return raw.includes(",")
-        ? raw.split(",").map((entry) => entry.trim()).filter(Boolean)
-        : [raw];
-    };
-    for (const [fieldId, rule] of Object.entries(fieldLayout?.requiredWhen ?? {})) {
-      if (nerisRequiredWhenMet(rule, valueOf)) set.add(fieldId);
-    }
-    for (const fieldId of nerisWorkflowRequiredFieldIds(
-      fieldLayout?.workflows,
-      valueOf,
-      new Set(fieldLayout?.hiddenFields ?? []),
-    )) {
-      set.add(fieldId);
-    }
-    return set;
-  }, [setupRequiredFieldIds, fieldLayout, formValues]);
+  const adminRequiredFieldIds = useMemo(
+    () => nerisAdminRequiredIds(fieldLayout, formValues, setupRequiredFieldIds),
+    [setupRequiredFieldIds, fieldLayout, formValues],
+  );
   const hiddenFieldIds = useMemo(
     () => new Set(fieldLayout?.hiddenFields ?? []),
     [fieldLayout],
   );
-  const relaxedRequiredFieldIds = useMemo(
-    () => new Set(fieldLayout?.relaxedRequiredFields ?? []),
-    [fieldLayout],
-  );
+  const relaxedRequiredFieldIds = useMemo(() => nerisRelaxedIds(fieldLayout), [fieldLayout]);
   const [incidentLocationOpen, setIncidentLocationOpen] = useState(true);
   const autoFillSeedRef = useRef<NerisFormValues>({ ...defaultFormValues });
   const userEditedReportRef = useRef(false);
@@ -1726,6 +1728,25 @@ function NerisReportFormPage({
     const field = getNerisFieldsForSection("riskReduction").find((entry) => entry.id === fieldId);
     return field ? isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds) : false;
   };
+  const riskShown = (fieldId: string) => isNerisFieldShown(fieldId, validationValues, fieldLayout);
+  const riskDetailIds = riskDetailRequiredIds(validationValues, fieldLayout, adminRequiredFieldIds);
+  const riskDetailRequired = new Set(riskDetailIds);
+  const riskTopRequired = (fieldId: string) =>
+    protectionFieldRequired(fieldId) || adminRequiredFieldIds.has(fieldId);
+  const riskRequiredMark = (fieldId: string, filled: boolean) =>
+    riskTopRequired(fieldId) || riskDetailRequired.has(fieldId) ? (
+      <span
+        className={`ems-required${filled ? " done" : ""}`}
+        aria-label={filled ? "required filled" : "required"}
+      />
+    ) : null;
+  const riskError = (fieldId: string) =>
+    sectionErrors[fieldId] ? <small className="field-error">{sectionErrors[fieldId]}</small> : null;
+  const riskFollowUpOpen = (parentId: string, childIds: string[]) =>
+    (formValues[parentId] ?? "").trim() === "YES" &&
+    childIds.some((id) => riskShown(id) && (!showRequiredOnly || riskDetailRequired.has(id)));
+  const riskFollowUpShown = (fieldId: string) =>
+    riskShown(fieldId) && (!showRequiredOnly || riskDetailRequired.has(fieldId));
 
   const primaryIncidentCategory = useMemo(() => {
     const normalizedPrimaryIncidentType = normalizeNerisEnumValue(
@@ -1770,13 +1791,20 @@ function NerisReportFormPage({
         // Admin tools stay available for admins while RequiredFields is on.
         if (section.id === "admin") return true;
         const fields = getNerisFieldsForSection(section.id);
+        if (section.id === "riskReduction") {
+          return (
+            fields.some((field) =>
+              isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds),
+            ) || riskDetailRequiredIds(validationValues, fieldLayout, adminRequiredFieldIds).length > 0
+          );
+        }
         return fields.some((field) =>
           isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds),
         );
       });
     }
     return sections;
-  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds, role]);
+  }, [primaryIncidentCategory, showRequiredOnly, formValues, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds, fieldLayout, role]);
   const activeVisibleSectionId =
     visibleNerisSections.find((section) => section.id === activeSectionId)?.id ??
     visibleNerisSections[0]?.id ??
@@ -1848,10 +1876,12 @@ function NerisReportFormPage({
         isFieldEffectivelyRequired(field, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds),
     );
   }, [showRequiredOnly, displayedSectionFields, validationValues, adminRequiredFieldIds, relaxedRequiredFieldIds]);
-  const allNerisFields = useMemo(
-    () => NERIS_FORM_SECTIONS.flatMap((section) => getNerisFieldsForSection(section.id)),
-    [],
-  );
+  const allNerisFields = useMemo(() => {
+    const metadataFields = NERIS_FORM_SECTIONS.flatMap((section) => getNerisFieldsForSection(section.id));
+    const have = new Set(metadataFields.map((field) => field.id));
+    const extra = [...NERIS_UNIT_FIELDS, ...NERIS_RISK_FIELDS].filter((field) => !have.has(field.id));
+    return [...metadataFields, ...extra];
+  }, []);
   const nerisFieldLabelById = useMemo(
     () =>
       Object.fromEntries(allNerisFields.map((field) => [field.id, field.label])) as Record<
@@ -2506,20 +2536,26 @@ function NerisReportFormPage({
     const errors: Record<string, string> = {};
     const customIssueLabelsByFieldId: Record<string, string> = {};
     const addResourceError = (
-      field:
-        | "personnel"
-        | "dispatchTime"
-        | "enrouteTime"
-        | "stagedTime"
-        | "onSceneTime"
-        | "canceledTime"
-        | "clearTime",
+      field: NerisUnitFieldKey,
       fieldLabel: string,
       message: string,
     ) => {
       const errorKey = resourceUnitValidationErrorKey(unitEntry.id, field);
       errors[errorKey] = message;
       customIssueLabelsByFieldId[errorKey] = `Resources - ${unitLabel}: ${fieldLabel}`;
+    };
+    const unitFieldEmpty = (key: NerisUnitFieldKey) => {
+      if (key === "personnel") return countSelectedPersonnel(unitEntry.personnel) < 1;
+      return !String(unitEntry[key] ?? "").trim();
+    };
+    const unitRequiredMessage = (key: NerisUnitFieldKey) => {
+      if (key === "personnel") return "At least one personnel member is required for each unit.";
+      if (key === "dispatchTime") return "Dispatch time is required.";
+      if (key === "clearTime") return "Clear time is required.";
+      if (key === "enrouteTime") return "Enroute time is required unless dispatched and canceled en route.";
+      if (key === "onSceneTime") return "On Scene time is required unless dispatched and canceled en route.";
+      if (key === "canceledTime") return "Canceled time is required when dispatched and canceled en route.";
+      return `${UNIT_FIELD_LABELS[key]} is required.`;
     };
     const addTimelineError = (
       entry: {
@@ -2535,67 +2571,42 @@ function NerisReportFormPage({
       }
     };
 
-    if (countSelectedPersonnel(unitEntry.personnel) < 1) {
-      addResourceError(
-        "personnel",
-        "Personnel",
-        "At least one personnel member is required for each unit.",
+    for (const key of UNIT_FIELD_KEYS) {
+      if (key === "unitType") continue;
+      if (!isUnitFieldRequired(key, unitEntry, formValues, fieldLayout)) continue;
+      if (!unitFieldEmpty(key)) continue;
+      addResourceError(key, UNIT_FIELD_LABELS[key], unitRequiredMessage(key));
+    }
+    if (
+      unitEntry.isCanceledEnroute &&
+      unitEntry.canceledTime.trim() &&
+      unitEntry.clearTime.trim() &&
+      isNerisFieldShown(unitFieldId("canceledTime"), formValues, fieldLayout) &&
+      isNerisFieldShown(unitFieldId("clearTime"), formValues, fieldLayout)
+    ) {
+      const canceledTs = toResourceDateTimeTimestamp(
+        unitEntry.canceledTime,
+        resourceFallbackDate,
       );
-    }
-    if (!unitEntry.dispatchTime.trim()) {
-      addResourceError("dispatchTime", "Dispatch time", "Dispatch time is required.");
-    }
-    if (!unitEntry.clearTime.trim()) {
-      addResourceError("clearTime", "Clear time", "Clear time is required.");
-    }
-    if (!unitEntry.isCanceledEnroute) {
-      if (!unitEntry.enrouteTime.trim()) {
-        addResourceError(
-          "enrouteTime",
-          "Enroute time",
-          "Enroute time is required unless dispatched and canceled en route.",
-        );
-      }
-      if (!unitEntry.onSceneTime.trim()) {
-        addResourceError(
-          "onSceneTime",
-          "On Scene time",
-          "On Scene time is required unless dispatched and canceled en route.",
-        );
-      }
-    } else {
-      if (!unitEntry.canceledTime.trim()) {
+      const clearTs = toResourceDateTimeTimestamp(
+        unitEntry.clearTime,
+        resourceFallbackDate,
+      );
+      if (
+        canceledTs !== null &&
+        clearTs !== null &&
+        canceledTs !== clearTs
+      ) {
         addResourceError(
           "canceledTime",
           "Canceled time",
-          "Canceled time is required when dispatched and canceled en route.",
+          "When dispatched and canceled en route, Canceled and Clear times must be the same.",
         );
-      }
-      if (unitEntry.canceledTime.trim() && unitEntry.clearTime.trim()) {
-        const canceledTs = toResourceDateTimeTimestamp(
-          unitEntry.canceledTime,
-          resourceFallbackDate,
+        addResourceError(
+          "clearTime",
+          "Clear time",
+          "When dispatched and canceled en route, Canceled and Clear times must be the same.",
         );
-        const clearTs = toResourceDateTimeTimestamp(
-          unitEntry.clearTime,
-          resourceFallbackDate,
-        );
-        if (
-          canceledTs !== null &&
-          clearTs !== null &&
-          canceledTs !== clearTs
-        ) {
-          addResourceError(
-            "canceledTime",
-            "Canceled time",
-            "When dispatched and canceled en route, Canceled and Clear times must be the same.",
-          );
-          addResourceError(
-            "clearTime",
-            "Clear time",
-            "When dispatched and canceled en route, Canceled and Clear times must be the same.",
-          );
-        }
       }
     }
 
@@ -2656,7 +2667,13 @@ function NerisReportFormPage({
         label: "Incident clear time",
         value: formValues.incident_time_clear ?? formValues.time_incident_clear ?? "",
       },
-    ];
+    ].filter((entry) => {
+      const timeKey = UNIT_FIELD_KEYS.find(
+        (key) => entry.key === resourceUnitValidationErrorKey(unitEntry.id, key),
+      );
+      if (!timeKey) return true;
+      return isNerisFieldShown(unitFieldId(timeKey), formValues, fieldLayout);
+    });
 
     let previousTimelineEntry: { label: string; timestamp: number } | null = null;
     timelineEntries.forEach((entry) => {
@@ -3634,12 +3651,24 @@ function NerisReportFormPage({
       Object.assign(mergedErrors, unitValidation.errors);
       Object.assign(customIssueLabelsByFieldId, unitValidation.customIssueLabelsByFieldId);
     });
+    if (resourceUnits.length === 0) {
+      mergedErrors.resource_primary_unit_id = "Add at least one unit.";
+      customIssueLabelsByFieldId.resource_primary_unit_id = "Resources - Add at least one unit";
+    }
 
     billingValidationIssueLabels(formValues, fireRecoveryRequirementSettings).forEach((label, index) => {
       const fieldId = `fire_recovery_billing_gap_${index}`;
       mergedErrors[fieldId] = `${label} is required.`;
       customIssueLabelsByFieldId[fieldId] = label;
     });
+
+    const riskDetailIds = riskDetailRequiredIds(requiredCheckValues, fieldLayout, adminRequiredFieldIds);
+    for (const fieldId of riskDetailIds) {
+      if (!isRiskDetailFilled(fieldId, requiredCheckValues)) {
+        const label = nerisFieldLabelById[fieldId] ?? fieldId;
+        mergedErrors[fieldId] = `${label} is required.`;
+      }
+    }
 
     setSectionErrors(mergedErrors);
     const issueItems = Object.keys(mergedErrors).map((fieldId) => ({
@@ -5306,22 +5335,18 @@ function NerisReportFormPage({
     if (!fieldId) {
       return { sectionId: "core" };
     }
-    const resourceMatch = fieldId.match(
-      /^resource_unit_validation_(.+)_(personnel|dispatchTime|enrouteTime|stagedTime|onSceneTime|returningTime|canceledTime|clearTime)$/,
-    );
+    if (fieldId === "resource_primary_unit_id" && resourceUnits.length === 0) {
+      return {
+        sectionId: "resources",
+        fieldId: "neris-add-unit-select",
+      };
+    }
+    const resourceMatch = fieldId.match(RESOURCE_UNIT_ERROR_KEY_PATTERN);
     if (resourceMatch) {
       return {
         sectionId: "resources",
         groupId: `unit-${resourceMatch[1]}`,
-        fieldId: resourceUnitValidationErrorKey(resourceMatch[1], resourceMatch[2] as
-          | "personnel"
-          | "dispatchTime"
-          | "enrouteTime"
-          | "stagedTime"
-          | "onSceneTime"
-          | "returningTime"
-          | "canceledTime"
-          | "clearTime"),
+        fieldId: resourceUnitValidationErrorKey(resourceMatch[1], resourceMatch[2] as NerisUnitFieldKey),
       };
     }
     if (fieldId.startsWith("fire_recovery_billing_gap_")) {
@@ -5371,23 +5396,24 @@ function NerisReportFormPage({
 
   const jumpToValidationIssue = (fieldId: string | undefined) => {
     const target = resolveFixJumpTarget(fieldId);
-    const resourceMatch = fieldId?.match(
-      /^resource_unit_validation_(.+)_(personnel|dispatchTime|enrouteTime|stagedTime|onSceneTime|returningTime|canceledTime|clearTime)$/,
-    );
+    const resourceMatch = fieldId?.match(RESOURCE_UNIT_ERROR_KEY_PATTERN);
     if (resourceMatch) {
       const unitId = resourceMatch[1];
-      const unitField = resourceMatch[2];
+      const unitField = resourceMatch[2] as NerisUnitFieldKey;
       setResourceUnits((previous) =>
         previous.map((entry) =>
           entry.id === unitId
             ? {
                 ...entry,
                 isExpanded: true,
-                showTimesEditor: unitField === "personnel" ? entry.showTimesEditor : true,
+                showTimesEditor: UNIT_TIME_FIELD_KEYS.has(unitField) ? true : entry.showTimesEditor,
               }
             : entry,
         ),
       );
+      if (unitField === "unitNarrative" || unitField === "reportWriter") {
+        setOpenUnitNarrativeIds((previous) => ({ ...previous, [unitId]: true }));
+      }
     }
     if (
       target.fieldId === "incident_location_address" ||
@@ -5574,6 +5600,12 @@ function NerisReportFormPage({
     if (sectionId === "fireRecoveryBilling") {
       counts.missing += billingValidationIssueLabels(formValues, fireRecoveryRequirementSettings).length;
       counts.total += 1;
+    }
+    if (sectionId === "riskReduction") {
+      for (const fieldId of riskDetailRequiredIds(progressValues, fieldLayout, adminRequiredFieldIds)) {
+        counts.total += 1;
+        if (!isRiskDetailFilled(fieldId, progressValues)) counts.missing += 1;
+      }
     }
     return counts;
   };
@@ -6581,7 +6613,16 @@ function NerisReportFormPage({
         ) : null}
 
         {field.inputKind === "select" ? (
-          isAidGivenQuestionField ? null : isSingleChoiceButtonField ? (
+          isAidGivenQuestionField ? null : (
+          <NerisChoiceField
+            field={findNerisEditField(field.id) ?? field}
+            layout={fieldLayout}
+            value={normalizedSingleValue}
+            options={options}
+            disabled={!canEdit || (isNoActionReasonField && isNoActionReasonDisabled)}
+            inputId={inputId}
+            onChange={(nextValue) => updateFieldValue(field.id, nextValue)}
+            standard={isSingleChoiceButtonField ? (
             <div
               className={`neris-single-choice-row${
                 isNoActionReasonField && isNoActionReasonDisabled ? " disabled" : ""
@@ -6651,10 +6692,28 @@ function NerisReportFormPage({
               allowClear={!isRequired}
             />
           )
+            }
+          />
+          )
         ) : null}
 
         {field.inputKind === "multiselect" ? (
-          isAdditionalIncidentTypesField ? (
+          <NerisChoiceField
+            field={findNerisEditField(field.id) ?? field}
+            layout={fieldLayout}
+            value={value}
+            options={options}
+            disabled={!canEdit || (isActionsTakenField && isActionsTakenDisabled)}
+            inputId={inputId}
+            maxSelections={isAdditionalIncidentTypesField ? 2 : undefined}
+            onChange={(nextValue) => {
+              if (isAdditionalIncidentTypesField) {
+                const count = nextValue.split(",").map((entry) => entry.trim()).filter(Boolean).length;
+                if (count > 2) return;
+              }
+              updateFieldValue(field.id, nextValue);
+            }}
+            standard={isAdditionalIncidentTypesField ? (
             <NerisGroupedOptionSelect
               inputId={inputId}
               value={value}
@@ -6708,6 +6767,8 @@ function NerisReportFormPage({
               searchPlaceholder={`Search ${field.label.toLowerCase()}...`}
             />
           )
+            }
+          />
         ) : null}
 
         {field.helperText ? <small className="field-hint">{field.helperText}</small> : null}
@@ -7566,7 +7627,25 @@ function NerisReportFormPage({
                 </section>
               </>
             ) : null}
-            {currentSection.id === "riskReduction" ? (
+            {currentSection.id === "riskReduction" && editFieldsMode ? (
+              <section className="ems-ehr-group" id={nerisGroupDomId("riskReduction")}>
+                <h3 className="ems-ehr-group-title">
+                  <ShieldCheck size={16} aria-hidden="true" /> Risk Reduction
+                </h3>
+                <div className="ems-ehr-group-body">
+                  <NerisEditFieldsList
+                    fields={NERIS_RISK_FIELDS}
+                    layout={fieldLayout}
+                    customPlacements={[]}
+                    onEditBuiltIn={setEditingBuiltInField}
+                    onEditCustom={setEditingCustomField}
+                    onAdd={() => undefined}
+                    canAdd={false}
+                  />
+                </div>
+              </section>
+            ) : null}
+            {currentSection.id === "riskReduction" && !editFieldsMode ? (
               <section
                 className="ems-ehr-group"
                 id={nerisGroupDomId("riskReduction")}
@@ -7577,11 +7656,23 @@ function NerisReportFormPage({
                 <div className="ems-ehr-group-body">
               <div className="neris-risk-reduction-layout">
 
-                {showRequiredOnly ? null : (
                 <>
                 <div className="neris-risk-reduction-grid">
-                  <div className="neris-risk-reduction-field">
-                    <label>Risk reduction completed</label>
+                  {riskShown("risk_reduction_completed") && (!showRequiredOnly || riskTopRequired("risk_reduction_completed")) ? (
+                  <div className="neris-risk-reduction-field" id="neris-field-risk_reduction_completed">
+                    <label>
+                      Risk reduction completed
+                      {riskRequiredMark("risk_reduction_completed", Boolean(riskReductionCompletedValue))}
+                    </label>
+                    <NerisChoiceField
+                      field={findNerisEditField("risk_reduction_completed")!}
+                      layout={fieldLayout}
+                      value={riskReductionCompletedValue}
+                      options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                      disabled={!canEdit}
+                      inputId="neris-risk-reduction-completed"
+                      onChange={(nextValue) => updateFieldValue("risk_reduction_completed", nextValue)}
+                      standard={
                     <div className="neris-single-choice-row" role="group" aria-label="Risk reduction completed">
                       {RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS.map((option) => {
                         const isSelected = option.value === riskReductionCompletedValue;
@@ -7603,10 +7694,27 @@ function NerisReportFormPage({
                         );
                       })}
                     </div>
+                      }
+                    />
+                    {riskError("risk_reduction_completed")}
                   </div>
+                  ) : null}
 
-                  <div className="neris-risk-reduction-field">
-                    <label>Follow-up required</label>
+                  {riskShown("risk_reduction_follow_up_required") && (!showRequiredOnly || riskTopRequired("risk_reduction_follow_up_required")) ? (
+                  <div className="neris-risk-reduction-field" id="neris-field-risk_reduction_follow_up_required">
+                    <label>
+                      Follow-up required
+                      {riskRequiredMark("risk_reduction_follow_up_required", Boolean(riskReductionFollowUpValue))}
+                    </label>
+                    <NerisChoiceField
+                      field={findNerisEditField("risk_reduction_follow_up_required")!}
+                      layout={fieldLayout}
+                      value={riskReductionFollowUpValue}
+                      options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                      disabled={!canEdit}
+                      inputId="neris-risk-reduction-follow-up"
+                      onChange={(nextValue) => updateFieldValue("risk_reduction_follow_up_required", nextValue)}
+                      standard={
                     <div className="neris-single-choice-row" role="group" aria-label="Follow-up required">
                       {RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS.map((option) => {
                         const isSelected = option.value === riskReductionFollowUpValue;
@@ -7628,10 +7736,27 @@ function NerisReportFormPage({
                         );
                       })}
                     </div>
+                      }
+                    />
+                    {riskError("risk_reduction_follow_up_required")}
                   </div>
+                  ) : null}
 
-                  <div className="neris-risk-reduction-field">
-                    <label>Contact Made?</label>
+                  {riskShown("risk_reduction_contacts_made") && (!showRequiredOnly || riskTopRequired("risk_reduction_contacts_made")) ? (
+                  <div className="neris-risk-reduction-field" id="neris-field-risk_reduction_contacts_made">
+                    <label>
+                      Contact Made?
+                      {riskRequiredMark("risk_reduction_contacts_made", Boolean(riskReductionContactMadeValue))}
+                    </label>
+                    <NerisChoiceField
+                      field={findNerisEditField("risk_reduction_contacts_made")!}
+                      layout={fieldLayout}
+                      value={riskReductionContactMadeValue}
+                      options={RISK_REDUCTION_YES_NO_OPTIONS}
+                      disabled={!canEdit}
+                      inputId="neris-risk-reduction-contacts-made"
+                      onChange={(nextValue) => updateFieldValue("risk_reduction_contacts_made", nextValue)}
+                      standard={
                     <div className="neris-single-choice-row" role="group" aria-label="Contact made">
                       {RISK_REDUCTION_YES_NO_OPTIONS.map((option) => {
                         const isSelected = option.value === riskReductionContactMadeValue;
@@ -7653,10 +7778,21 @@ function NerisReportFormPage({
                         );
                       })}
                     </div>
+                      }
+                    />
+                    {riskError("risk_reduction_contacts_made")}
                   </div>
+                  ) : null}
                 </div>
 
-                {riskReductionContactMadeValue === "YES" ? (
+                {riskFollowUpOpen("risk_reduction_contacts_made", [
+                  "risk_reduction_contact_full_name",
+                  "risk_reduction_contact_phone_number",
+                  "risk_reduction_contact_street",
+                  "risk_reduction_contact_city",
+                  "risk_reduction_contact_state",
+                  "risk_reduction_contact_zip_code",
+                ]) ? (
                   <section className="neris-risk-reduction-contact-box">
                     <div className="neris-risk-reduction-contact-actions">
                       <button
@@ -7742,8 +7878,10 @@ function NerisReportFormPage({
                       />
                     ) : null}
                     <div className="neris-risk-reduction-contact-grid">
-                      <label>
+                      {riskFollowUpShown("risk_reduction_contact_full_name") ? (
+                      <label id="neris-field-risk_reduction_contact_full_name">
                         Full Name
+                        {riskRequiredMark("risk_reduction_contact_full_name", Boolean((formValues.risk_reduction_contact_full_name ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_full_name ?? ""}
@@ -7754,9 +7892,13 @@ function NerisReportFormPage({
                             )
                           }
                         />
+                        {riskError("risk_reduction_contact_full_name")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_phone_number") ? (
+                      <label id="neris-field-risk_reduction_contact_phone_number">
                         Phone Number
+                        {riskRequiredMark("risk_reduction_contact_phone_number", Boolean((formValues.risk_reduction_contact_phone_number ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_phone_number ?? ""}
@@ -7767,9 +7909,13 @@ function NerisReportFormPage({
                             )
                           }
                         />
+                        {riskError("risk_reduction_contact_phone_number")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_street") ? (
+                      <label id="neris-field-risk_reduction_contact_street">
                         Street
+                        {riskRequiredMark("risk_reduction_contact_street", Boolean((formValues.risk_reduction_contact_street ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_street ?? ""}
@@ -7777,9 +7923,13 @@ function NerisReportFormPage({
                             updateFieldValue("risk_reduction_contact_street", event.target.value)
                           }
                         />
+                        {riskError("risk_reduction_contact_street")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_city") ? (
+                      <label id="neris-field-risk_reduction_contact_city">
                         City
+                        {riskRequiredMark("risk_reduction_contact_city", Boolean((formValues.risk_reduction_contact_city ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_city ?? ""}
@@ -7787,9 +7937,13 @@ function NerisReportFormPage({
                             updateFieldValue("risk_reduction_contact_city", event.target.value)
                           }
                         />
+                        {riskError("risk_reduction_contact_city")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_state") ? (
+                      <label id="neris-field-risk_reduction_contact_state">
                         State
+                        {riskRequiredMark("risk_reduction_contact_state", Boolean((formValues.risk_reduction_contact_state ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_state ?? ""}
@@ -7797,9 +7951,13 @@ function NerisReportFormPage({
                             updateFieldValue("risk_reduction_contact_state", event.target.value)
                           }
                         />
+                        {riskError("risk_reduction_contact_state")}
                       </label>
-                      <label>
+                      ) : null}
+                      {riskFollowUpShown("risk_reduction_contact_zip_code") ? (
+                      <label id="neris-field-risk_reduction_contact_zip_code">
                         Zip Code
+                        {riskRequiredMark("risk_reduction_contact_zip_code", Boolean((formValues.risk_reduction_contact_zip_code ?? "").trim()))}
                         <input
                           type="text"
                           value={formValues.risk_reduction_contact_zip_code ?? ""}
@@ -7807,23 +7965,31 @@ function NerisReportFormPage({
                             updateFieldValue("risk_reduction_contact_zip_code", event.target.value)
                           }
                         />
+                        {riskError("risk_reduction_contact_zip_code")}
                       </label>
+                      ) : null}
                     </div>
                   </section>
                 ) : null}
                 </>
-                )}
 
-                {riskReductionCompletedValue === "YES" ||
-                protectionFieldRequired("risk_reduction_smoke_alarm_present") ||
-                protectionFieldRequired("risk_reduction_cooking_suppression_present") ? (
+                {riskProtectionOpen(validationValues, fieldLayout, adminRequiredFieldIds) ? (
                   <div className="neris-risk-reduction-conditional-layout">
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_smoke_alarm_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_smoke_alarm_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_smoke_alarm_present") || riskTopRequired("risk_reduction_smoke_alarm_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_smoke_alarm_present">
                       <label>
                         Was there at least one smoke alarm present?
                         {protectionFieldRequired("risk_reduction_smoke_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_smoke_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_smoke_alarm_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionSmokeAlarmPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-smoke-alarm-present"
+                        onChange={(nextValue) => updateFieldValue("risk_reduction_smoke_alarm_present", nextValue)}
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -7849,13 +8015,27 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
+                        }
+                      />
+                      {riskError("risk_reduction_smoke_alarm_present")}
 
-                      {riskReductionSmokeAlarmPresentValue === "YES" && !showRequiredOnly ? (
+                      {riskFollowUpOpen("risk_reduction_smoke_alarm_present", ["risk_reduction_smoke_alarm_working", "risk_reduction_smoke_alarm_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
-                          <div>
+                          {riskFollowUpShown("risk_reduction_smoke_alarm_working") ? (
+                          <div id="neris-field-risk_reduction_smoke_alarm_working">
                             <label>
                               Was there at least one working or successfully test smoke alarm?
+                              {riskRequiredMark("risk_reduction_smoke_alarm_working", Boolean(riskReductionSmokeAlarmWorkingValue))}
                             </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_smoke_alarm_working")!}
+                              layout={fieldLayout}
+                              value={riskReductionSmokeAlarmWorkingValue}
+                              options={RISK_REDUCTION_YES_NO_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="neris-risk-reduction-smoke-alarm-working"
+                              onChange={(nextValue) => updateFieldValue("risk_reduction_smoke_alarm_working", nextValue)}
+                              standard={
                             <div
                               className="neris-single-choice-row"
                               role="group"
@@ -7887,9 +8067,28 @@ function NerisReportFormPage({
                                 );
                               })}
                             </div>
+                              }
+                            />
+                            {riskError("risk_reduction_smoke_alarm_working")}
                           </div>
-                          <div>
-                            <label>Smoke Alarm Type(s)</label>
+                          ) : null}
+                          {riskFollowUpShown("risk_reduction_smoke_alarm_types") ? (
+                          <div id="neris-field-risk_reduction_smoke_alarm_types">
+                            <label>
+                              Smoke Alarm Type(s)
+                              {riskRequiredMark("risk_reduction_smoke_alarm_types", Boolean((formValues.risk_reduction_smoke_alarm_types ?? "").trim()))}
+                            </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_smoke_alarm_types")!}
+                              layout={fieldLayout}
+                              value={formValues.risk_reduction_smoke_alarm_types ?? ""}
+                              options={RISK_REDUCTION_SMOKE_ALARM_TYPE_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="risk-reduction-smoke-alarm-types"
+                              onChange={(nextValue) =>
+                                updateFieldValue("risk_reduction_smoke_alarm_types", nextValue)
+                              }
+                              standard={
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-smoke-alarm-types"
                               value={formValues.risk_reduction_smoke_alarm_types ?? ""}
@@ -7900,18 +8099,31 @@ function NerisReportFormPage({
                               placeholder="Select smoke alarm type(s)"
                               searchPlaceholder="Search smoke alarm types..."
                             />
+                              }
+                            />
+                            {riskError("risk_reduction_smoke_alarm_types")}
                           </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </section>
                     ) : null}
 
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_fire_alarm_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_fire_alarm_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_fire_alarm_present") || riskTopRequired("risk_reduction_fire_alarm_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_fire_alarm_present">
                       <label>
                         Was there at least one fire alarm present?
                         {protectionFieldRequired("risk_reduction_fire_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_fire_alarm_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionFireAlarmPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-fire-alarm-present"
+                        onChange={(nextValue) => updateFieldValue("risk_reduction_fire_alarm_present", nextValue)}
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -7937,10 +8149,28 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
-                      {riskReductionFireAlarmPresentValue === "YES" && !showRequiredOnly ? (
+                        }
+                      />
+                      {riskError("risk_reduction_fire_alarm_present")}
+                      {riskFollowUpOpen("risk_reduction_fire_alarm_present", ["risk_reduction_fire_alarm_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
-                          <div>
-                            <label>Fire Alarm Type(s)</label>
+                          {riskFollowUpShown("risk_reduction_fire_alarm_types") ? (
+                          <div id="neris-field-risk_reduction_fire_alarm_types">
+                            <label>
+                              Fire Alarm Type(s)
+                              {riskRequiredMark("risk_reduction_fire_alarm_types", Boolean((formValues.risk_reduction_fire_alarm_types ?? "").trim()))}
+                            </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_fire_alarm_types")!}
+                              layout={fieldLayout}
+                              value={formValues.risk_reduction_fire_alarm_types ?? ""}
+                              options={RISK_REDUCTION_FIRE_ALARM_TYPE_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="risk-reduction-fire-alarm-types"
+                              onChange={(nextValue) =>
+                                updateFieldValue("risk_reduction_fire_alarm_types", nextValue)
+                              }
+                              standard={
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-fire-alarm-types"
                               value={formValues.risk_reduction_fire_alarm_types ?? ""}
@@ -7951,18 +8181,31 @@ function NerisReportFormPage({
                               placeholder="Select fire alarm type(s)"
                               searchPlaceholder="Search fire alarm types..."
                             />
+                              }
+                            />
+                            {riskError("risk_reduction_fire_alarm_types")}
                           </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </section>
                     ) : null}
 
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_other_alarm_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_other_alarm_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_other_alarm_present") || riskTopRequired("risk_reduction_other_alarm_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_other_alarm_present">
                       <label>
                         Were there any other alarms present?
                         {protectionFieldRequired("risk_reduction_other_alarm_present") ? (<span className={`ems-required${(formValues.risk_reduction_other_alarm_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_other_alarm_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_other_alarm_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionOtherAlarmPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-other-alarm-present"
+                        onChange={(nextValue) => updateFieldValue("risk_reduction_other_alarm_present", nextValue)}
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -7988,10 +8231,28 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
-                      {riskReductionOtherAlarmPresentValue === "YES" && !showRequiredOnly ? (
+                        }
+                      />
+                      {riskError("risk_reduction_other_alarm_present")}
+                      {riskFollowUpOpen("risk_reduction_other_alarm_present", ["risk_reduction_other_alarm_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
-                          <div>
-                            <label>Other Alarm Type(s)</label>
+                          {riskFollowUpShown("risk_reduction_other_alarm_types") ? (
+                          <div id="neris-field-risk_reduction_other_alarm_types">
+                            <label>
+                              Other Alarm Type(s)
+                              {riskRequiredMark("risk_reduction_other_alarm_types", Boolean((formValues.risk_reduction_other_alarm_types ?? "").trim()))}
+                            </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_other_alarm_types")!}
+                              layout={fieldLayout}
+                              value={formValues.risk_reduction_other_alarm_types ?? ""}
+                              options={RISK_REDUCTION_OTHER_ALARM_TYPE_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="risk-reduction-other-alarm-types"
+                              onChange={(nextValue) =>
+                                updateFieldValue("risk_reduction_other_alarm_types", nextValue)
+                              }
+                              standard={
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-other-alarm-types"
                               value={formValues.risk_reduction_other_alarm_types ?? ""}
@@ -8002,18 +8263,36 @@ function NerisReportFormPage({
                               placeholder="Select other alarm type(s)"
                               searchPlaceholder="Search other alarm types..."
                             />
+                              }
+                            />
+                            {riskError("risk_reduction_other_alarm_types")}
                           </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </section>
                     ) : null}
 
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_fire_suppression_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_fire_suppression_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_fire_suppression_present") || riskTopRequired("risk_reduction_fire_suppression_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_fire_suppression_present">
                       <label>
                         Were there any fire suppression systems present?
                         {protectionFieldRequired("risk_reduction_fire_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_fire_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_fire_suppression_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionFireSuppressionPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-fire-suppression-present"
+                        onChange={(nextValue) => {
+                          updateFieldValue("risk_reduction_fire_suppression_present", nextValue);
+                          if (nextValue === "YES" && riskReductionSuppressionSystems.length === 0) {
+                            addRiskReductionSuppressionSystem();
+                          }
+                        }}
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -8050,9 +8329,12 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
+                        }
+                      />
+                      {riskError("risk_reduction_fire_suppression_present")}
 
-                      {riskReductionFireSuppressionPresentValue === "YES" && !showRequiredOnly ? (
-                        <div className="neris-risk-reduction-subfields">
+                      {riskFollowUpOpen("risk_reduction_fire_suppression_present", ["risk_reduction_fire_suppression_systems_json"]) ? (
+                        <div className="neris-risk-reduction-subfields" id="neris-field-risk_reduction_fire_suppression_systems_json">
                           {riskReductionSuppressionSystems.map((system, systemIndex) => (
                             <div
                               key={system.id}
@@ -8072,6 +8354,7 @@ function NerisReportFormPage({
                               <div className="neris-risk-reduction-subfield-grid">
                                 <label>
                                   Fire Suppression Type
+                                  {riskRequiredMark("risk_reduction_fire_suppression_systems_json", isRiskDetailFilled("risk_reduction_fire_suppression_systems_json", formValues))}
                                   <input
                                     type="text"
                                     value={system.suppressionType}
@@ -8130,17 +8413,29 @@ function NerisReportFormPage({
                           >
                             + Add Another Fire Suppression System
                           </button>
+                          {riskError("risk_reduction_fire_suppression_systems_json")}
                         </div>
                       ) : null}
                     </section>
                     ) : null}
 
-                    {!showRequiredOnly || protectionFieldRequired("risk_reduction_cooking_suppression_present") ? (
-                    <section className="neris-risk-reduction-question-card">
+                    {riskShown("risk_reduction_cooking_suppression_present") && (!showRequiredOnly || protectionFieldRequired("risk_reduction_cooking_suppression_present") || riskTopRequired("risk_reduction_cooking_suppression_present")) ? (
+                    <section className="neris-risk-reduction-question-card" id="neris-field-risk_reduction_cooking_suppression_present">
                       <label>
                         Was there at least one cooking fire suppression system present?
                         {protectionFieldRequired("risk_reduction_cooking_suppression_present") ? (<span className={`ems-required${(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? " done" : ""}`} aria-label={(formValues.risk_reduction_cooking_suppression_present ?? "").trim() ? "required filled" : "required"} />) : null}
                       </label>
+                      <NerisChoiceField
+                        field={findNerisEditField("risk_reduction_cooking_suppression_present")!}
+                        layout={fieldLayout}
+                        value={riskReductionCookingSuppressionPresentValue}
+                        options={RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS}
+                        disabled={!canEdit}
+                        inputId="neris-risk-reduction-cooking-suppression-present"
+                        onChange={(nextValue) =>
+                          updateFieldValue("risk_reduction_cooking_suppression_present", nextValue)
+                        }
+                        standard={
                       <div
                         className="neris-single-choice-row"
                         role="group"
@@ -8170,10 +8465,28 @@ function NerisReportFormPage({
                           );
                         })}
                       </div>
-                      {riskReductionCookingSuppressionPresentValue === "YES" && !showRequiredOnly ? (
+                        }
+                      />
+                      {riskError("risk_reduction_cooking_suppression_present")}
+                      {riskFollowUpOpen("risk_reduction_cooking_suppression_present", ["risk_reduction_cooking_suppression_types"]) ? (
                         <div className="neris-risk-reduction-subfields">
-                          <div>
-                            <label>Cooking Fire Suppression Type(s)</label>
+                          {riskFollowUpShown("risk_reduction_cooking_suppression_types") ? (
+                          <div id="neris-field-risk_reduction_cooking_suppression_types">
+                            <label>
+                              Cooking Fire Suppression Type(s)
+                              {riskRequiredMark("risk_reduction_cooking_suppression_types", Boolean((formValues.risk_reduction_cooking_suppression_types ?? "").trim()))}
+                            </label>
+                            <NerisChoiceField
+                              field={findNerisEditField("risk_reduction_cooking_suppression_types")!}
+                              layout={fieldLayout}
+                              value={formValues.risk_reduction_cooking_suppression_types ?? ""}
+                              options={RISK_REDUCTION_COOKING_SUPPRESSION_TYPE_OPTIONS}
+                              disabled={!canEdit}
+                              inputId="risk-reduction-cooking-suppression-types"
+                              onChange={(nextValue) =>
+                                updateFieldValue("risk_reduction_cooking_suppression_types", nextValue)
+                              }
+                              standard={
                             <NerisFlatMultiOptionSelect
                               inputId="risk-reduction-cooking-suppression-types"
                               value={formValues.risk_reduction_cooking_suppression_types ?? ""}
@@ -8187,7 +8500,11 @@ function NerisReportFormPage({
                               placeholder="Select cooking fire suppression type(s)"
                               searchPlaceholder="Search cooking suppression types..."
                             />
+                              }
+                            />
+                            {riskError("risk_reduction_cooking_suppression_types")}
                           </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </section>
@@ -8198,7 +8515,26 @@ function NerisReportFormPage({
                 </div>
               </section>
             ) : null}
-            {currentSection.id === "resources" ? (
+            {currentSection.id === "resources" && editFieldsMode ? (
+              <section className="ems-ehr-group" id={nerisGroupDomId("resources")}>
+                <h3 className="ems-ehr-group-title">
+                  <Truck size={16} aria-hidden="true" /> Units
+                </h3>
+                <div className="ems-ehr-group-body">
+                  <p className="field-hint">At least one unit is always required. These settings apply to every unit.</p>
+                  <NerisEditFieldsList
+                    fields={NERIS_UNIT_FIELDS}
+                    layout={fieldLayout}
+                    customPlacements={[]}
+                    onEditBuiltIn={setEditingBuiltInField}
+                    onEditCustom={setEditingCustomField}
+                    onAdd={() => undefined}
+                    canAdd={false}
+                  />
+                </div>
+              </section>
+            ) : null}
+            {currentSection.id === "resources" && !editFieldsMode ? (
               <section className="neris-resource-unit-list">
                 <div className="neris-resource-add-unit-row">
                   <AddUnitControl
@@ -8251,6 +8587,25 @@ function NerisReportFormPage({
                       sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "returningTime")] ?? "";
                     const clearTimeError =
                       sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "clearTime")] ?? "";
+                    const unitIdError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "unitId")] ?? "";
+                    const responseModeError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "responseMode")] ?? "";
+                    const transportModeError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "transportMode")] ?? "";
+                    const unitNarrativeError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "unitNarrative")] ?? "";
+                    const reportWriterError =
+                      sectionErrors[resourceUnitValidationErrorKey(unitEntry.id, "reportWriter")] ?? "";
+                    const unitShown = (key: NerisUnitFieldKey) =>
+                      isNerisFieldShown(unitFieldId(key), formValues, fieldLayout);
+                    const unitRequiredMark = (key: NerisUnitFieldKey, filled: boolean) =>
+                      isUnitFieldRequired(key, unitEntry, formValues, fieldLayout) ? (
+                        <span
+                          className={`ems-required${filled ? " done" : ""}`}
+                          aria-label={filled ? "required filled" : "required"}
+                        />
+                      ) : null;
 
                     return (
                       <article
@@ -8276,39 +8631,55 @@ function NerisReportFormPage({
                               </span>
                               {unitEntry.isComplete ? "Complete" : "Incomplete"}
                             </button>
+                            {unitShown("personnel") ? (
                             <span className="neris-resource-personnel-indicator">
                               <Users size={14} />
                               <strong>{staffingDisplay || "0"}</strong>
                             </span>
+                            ) : null}
                             <div className="neris-resource-time-grid">
+                              {unitShown("dispatchTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Dispatch</span>
                                 <strong>{toResourceSummaryTime(unitEntry.dispatchTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("enrouteTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Enroute</span>
                                 <strong>{toResourceSummaryTime(unitEntry.enrouteTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("stagedTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Staged</span>
                                 <strong>{toResourceSummaryTime(unitEntry.stagedTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("onSceneTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>On Scene</span>
                                 <strong>{toResourceSummaryTime(unitEntry.onSceneTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("returningTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Return/Avail</span>
                                 <strong>{toResourceSummaryTime(unitEntry.returningTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("canceledTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Canceled</span>
                                 <strong>{toResourceSummaryTime(unitEntry.canceledTime)}</strong>
                               </div>
+                              ) : null}
+                              {unitShown("clearTime") ? (
                               <div className="neris-resource-time-item">
                                 <span>Clear</span>
                                 <strong>{toResourceSummaryTime(unitEntry.clearTime)}</strong>
                               </div>
+                              ) : null}
                             </div>
                           </div>
                           <div className="neris-resource-unit-actions">
@@ -8342,9 +8713,29 @@ function NerisReportFormPage({
                         {unitEntry.isExpanded ? (
                           <div className="neris-resource-unit-body">
                             <div className="neris-resource-field-grid neris-resource-mode-row">
+                              {unitShown("responseMode") ? (
                               <div className="neris-resource-field">
-                                <label>Unit Response Mode</label>
-                                <div className="neris-single-choice-row" role="group" aria-label="Unit response mode">
+                                <label>
+                                  Unit Response Mode
+                                  {unitRequiredMark("responseMode", Boolean(unitEntry.responseMode.trim()))}
+                                </label>
+                                <NerisChoiceField
+                                  field={findNerisEditField(unitFieldId("responseMode"))!}
+                                  layout={fieldLayout}
+                                  value={unitEntry.responseMode}
+                                  options={responseModeOptions}
+                                  disabled={!canEdit}
+                                  inputId={resourceUnitValidationErrorKey(unitEntry.id, "responseMode")}
+                                  onChange={(nextValue) =>
+                                    updateResourceUnitField(unitEntry.id, "responseMode", nextValue)
+                                  }
+                                  standard={
+                                <div
+                                  id={resourceUnitValidationErrorKey(unitEntry.id, "responseMode")}
+                                  className="neris-single-choice-row"
+                                  role="group"
+                                  aria-label="Unit response mode"
+                                >
                                   {responseModeOptions.map((option) => {
                                     const isSelected = option.value === unitEntry.responseMode;
                                     return (
@@ -8368,10 +8759,36 @@ function NerisReportFormPage({
                                     );
                                   })}
                                 </div>
+                                  }
+                                />
+                                {responseModeError ? (
+                                  <small className="field-error">{responseModeError}</small>
+                                ) : null}
                               </div>
+                              ) : null}
+                              {unitShown("transportMode") ? (
                               <div className="neris-resource-field">
-                                <label>Transport Mode (to hospital)</label>
-                                <div className="neris-single-choice-row" role="group" aria-label="Unit transport mode">
+                                <label>
+                                  Transport Mode (to hospital)
+                                  {unitRequiredMark("transportMode", Boolean(unitEntry.transportMode.trim()))}
+                                </label>
+                                <NerisChoiceField
+                                  field={findNerisEditField(unitFieldId("transportMode"))!}
+                                  layout={fieldLayout}
+                                  value={unitEntry.transportMode}
+                                  options={responseModeOptions}
+                                  disabled={!canEdit}
+                                  inputId={resourceUnitValidationErrorKey(unitEntry.id, "transportMode")}
+                                  onChange={(nextValue) =>
+                                    updateResourceUnitField(unitEntry.id, "transportMode", nextValue)
+                                  }
+                                  standard={
+                                <div
+                                  id={resourceUnitValidationErrorKey(unitEntry.id, "transportMode")}
+                                  className="neris-single-choice-row"
+                                  role="group"
+                                  aria-label="Unit transport mode"
+                                >
                                   {responseModeOptions.map((option) => {
                                     const isSelected = option.value === unitEntry.transportMode;
                                     return (
@@ -8395,11 +8812,21 @@ function NerisReportFormPage({
                                     );
                                   })}
                                 </div>
+                                  }
+                                />
+                                {transportModeError ? (
+                                  <small className="field-error">{transportModeError}</small>
+                                ) : null}
                               </div>
+                              ) : null}
+                              {unitShown("unitId") ? (
                               <div className="neris-resource-field">
-                                <label>Responding Unit ID</label>
+                                <label>
+                                  Responding Unit ID
+                                  {unitRequiredMark("unitId", Boolean(unitEntry.unitId.trim()))}
+                                </label>
                                 <NerisFlatSingleOptionSelect
-                                  inputId={`${unitEntry.id}-unit-id`}
+                                  inputId={resourceUnitValidationErrorKey(unitEntry.id, "unitId")}
                                   value={unitEntry.unitId}
                                   options={availableResourceUnitOptions}
                                   onChange={(nextValue) =>
@@ -8416,7 +8843,12 @@ function NerisReportFormPage({
                                   placeholder="Select responding unit"
                                   searchPlaceholder="Search responding units..."
                                 />
+                                {unitIdError ? (
+                                  <small className="field-error">{unitIdError}</small>
+                                ) : null}
                               </div>
+                              ) : null}
+                              {unitShown("unitType") ? (
                               <div className="neris-resource-field">
                                 <label>Unit Type</label>
                                 <input
@@ -8428,6 +8860,7 @@ function NerisReportFormPage({
                                   aria-label="Unit type from Department Apparatus"
                                 />
                               </div>
+                              ) : null}
                             </div>
 
                             <div className="neris-resource-inline-links">
@@ -8452,9 +8885,11 @@ function NerisReportFormPage({
                             {unitEntry.showTimesEditor ? (
                               <div className="neris-resource-times-editor">
                                 <div className="neris-resource-times-editor-grid">
+                                  {unitShown("dispatchTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Dispatch
+                                      {unitRequiredMark("dispatchTime", Boolean(unitEntry.dispatchTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8542,9 +8977,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{dispatchTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("enrouteTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Enroute
+                                      {unitRequiredMark("enrouteTime", Boolean(unitEntry.enrouteTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8632,9 +9070,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{enrouteTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("stagedTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Staged
+                                      {unitRequiredMark("stagedTime", Boolean(unitEntry.stagedTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8722,9 +9163,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{stagedTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("onSceneTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       On Scene
+                                      {unitRequiredMark("onSceneTime", Boolean(unitEntry.onSceneTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8812,9 +9256,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{onSceneTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("returningTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Return/Avail
+                                      {unitRequiredMark("returningTime", Boolean(unitEntry.returningTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8902,9 +9349,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{returningTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("canceledTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Canceled
+                                      {unitRequiredMark("canceledTime", Boolean(unitEntry.canceledTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -8992,9 +9442,12 @@ function NerisReportFormPage({
                                       <small className="field-error">{canceledTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
+                                  {unitShown("clearTime") ? (
                                   <label className="neris-resource-datetime-label">
                                     <span className="neris-resource-datetime-header">
                                       Clear
+                                      {unitRequiredMark("clearTime", Boolean(unitEntry.clearTime.trim()))}
                                       <button
                                         type="button"
                                         className="link-button neris-resource-time-clear"
@@ -9082,6 +9535,7 @@ function NerisReportFormPage({
                                       <small className="field-error">{clearTimeError}</small>
                                     ) : null}
                                   </label>
+                                  ) : null}
                                 </div>
                                 <button
                                   type="button"
@@ -9103,9 +9557,13 @@ function NerisReportFormPage({
                               </div>
                             ) : null}
 
+                            {unitShown("personnel") ? (
                             <section className="neris-resource-personnel-panel">
                               <div className="neris-resource-personnel-header-row">
-                                <h4>Personnel</h4>
+                                <h4>
+                                  Personnel
+                                  {unitRequiredMark("personnel", countSelectedPersonnel(unitEntry.personnel) > 0)}
+                                </h4>
                                 <span className="neris-resource-personnel-header-actions">
                                   <button
                                     type="button"
@@ -9175,7 +9633,9 @@ function NerisReportFormPage({
                                 </small>
                               ) : null}
                             </section>
+                            ) : null}
 
+                            {unitShown("unitNarrative") || unitShown("reportWriter") ? (
                             <section className="neris-unit-narrative-section">
                               <button
                                 type="button"
@@ -9194,14 +9654,17 @@ function NerisReportFormPage({
                                   <ChevronRight size={16} aria-hidden="true" />
                                 )}
                                 Unit Narrative
+                                {unitRequiredMark("unitNarrative", Boolean(unitEntry.unitNarrative.trim()))}
                                 {unitEntry.unitNarrative.trim() || unitEntry.reportWriter.trim()
                                   ? " · filled"
                                   : ""}
                               </button>
                               {openUnitNarrativeIds[unitEntry.id] ? (
                                 <div className="neris-unit-narrative-body">
+                                  {unitShown("unitNarrative") ? (
                                   <div className="neris-resource-unit-narrative">
                                     <textarea
+                                      id={resourceUnitValidationErrorKey(unitEntry.id, "unitNarrative")}
                                       rows={6}
                                       value={unitEntry.unitNarrative}
                                       placeholder="Insert text here..."
@@ -9213,11 +9676,19 @@ function NerisReportFormPage({
                                         )
                                       }
                                     />
+                                    {unitNarrativeError ? (
+                                      <small className="field-error">{unitNarrativeError}</small>
+                                    ) : null}
                                   </div>
+                                  ) : null}
+                                  {unitShown("reportWriter") ? (
                                   <div className="neris-resource-field">
-                                    <label>Unit Report Writer</label>
+                                    <label>
+                                      Unit Report Writer
+                                      {unitRequiredMark("reportWriter", Boolean(unitEntry.reportWriter.trim()))}
+                                    </label>
                                     <NerisFlatSingleOptionSelect
-                                      inputId={`${unitEntry.id}-report-writer`}
+                                      inputId={resourceUnitValidationErrorKey(unitEntry.id, "reportWriter")}
                                       value={unitEntry.reportWriter}
                                       options={reportWriterOptions}
                                       onChange={(nextValue) =>
@@ -9231,10 +9702,15 @@ function NerisReportFormPage({
                                       searchPlaceholder="Search personnel..."
                                       allowClear
                                     />
+                                    {reportWriterError ? (
+                                      <small className="field-error">{reportWriterError}</small>
+                                    ) : null}
                                   </div>
+                                  ) : null}
                                 </div>
                               ) : null}
                             </section>
+                            ) : null}
 
                             <div className="neris-resource-footer-actions">
                               <button
@@ -9264,7 +9740,7 @@ function NerisReportFormPage({
                 )}
               </section>
             ) : null}
-            {currentSection.id === "resources" && activeResourcePersonnelUnit ? (
+            {currentSection.id === "resources" && !editFieldsMode && activeResourcePersonnelUnit ? (
               <div
                 className="neris-resource-personnel-modal-backdrop"
                 role="dialog"

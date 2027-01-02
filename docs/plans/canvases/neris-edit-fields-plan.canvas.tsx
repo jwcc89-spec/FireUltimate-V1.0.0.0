@@ -19,7 +19,7 @@ interface Step {
 
 const steps: Step[] = [
   {
-    n: "1", title: "Put the tested rules in place (nothing changes on screen)", status: "Next",
+    n: "1", title: "Put the tested rules in place (nothing changes on screen)", status: "Done",
     problem: "Edit Fields only knows the fields in NERIS_FORM_FIELDS. Unit answers and Risk Reduction follow-up answers are not there, and the server throws away any layout key it does not know.",
     why: "Steps 2, 3 and 4 all use these rules. The rule code is already written and passed its tests against the real app code on January 1, 2027, so copy it. Do not rewrite it.",
     fix: [
@@ -40,7 +40,7 @@ const steps: Step[] = [
     done: "All 23 tests pass, lint and build pass, and the NERIS form looks the same as before.",
   },
   {
-    n: "2", title: "Resources: real unit fields in Edit Fields", status: "New",
+    n: "2", title: "Resources: real unit fields in Edit Fields", status: "Done",
     problem: "Edit Fields on Resources shows no usable fields. Required unit answers are fixed in validateResourceUnit, so an admin cannot change them.",
     why: "The operator approved required, hide and conditional rules for the real unit fields, with at least one unit always required.",
     fix: [
@@ -66,7 +66,7 @@ const steps: Step[] = [
     done: "An admin can untick Personnel, hide Staged time, and require Unit Narrative only when Response Mode is Emergent, and each rule works separately on each unit. Unit ID cannot be hidden or unticked.",
   },
   {
-    n: "3", title: "Risk Reduction: same controls, NERIS rules protected", status: "New",
+    n: "3", title: "Risk Reduction: same controls, NERIS rules protected", status: "Done",
     problem: "Risk Reduction is drawn by its own block, so Edit Fields shows only the Department fields card.",
     why: "The operator approved the same controls here, but a field NERIS requires for the incident type must never be turned off.",
     fix: [
@@ -89,7 +89,7 @@ const steps: Step[] = [
     done: "With Smoke alarm hidden, a medical call does not show it, and a structure fire shows it and requires it. Requiring Smoke Alarm Type(s) asks for it only after Smoke alarm is Yes.",
   },
   {
-    n: "4", title: "Dropdown or buttons for NERIS pick lists", status: "New",
+    n: "4", title: "Dropdown or buttons for NERIS pick lists", status: "Done",
     problem: "ePCR lets an admin show a pick list as a dropdown or as up to 4 buttons with Other. NERIS has no such setting.",
     why: "The operator approved the ePCR layout for NERIS. Crews then see the same style on both reports.",
     fix: [
@@ -113,7 +113,7 @@ const steps: Step[] = [
     done: "Location use can be set to 3 buttons + Other, a crew can pick a button or an Other answer, the saved code matches what the dropdown saves, and Standard brings back the old control.",
   },
   {
-    n: "5", title: "Verify, put on staging, click-check, return to the sprint", status: "New",
+    n: "5", title: "Verify, put on staging, click-check, return to the sprint", status: "Next",
     problem: "The operator tests on staging, and B1 and B2 change the same files next.",
     why: "B1 and B2 should start from a finished, checked version.",
     fix: [
@@ -185,7 +185,7 @@ export default function NerisEditFieldsPlan() {
     <Stack gap={18}>
       <Stack gap={6}>
         <H1>NERIS Edit Fields follow-up</H1>
-        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: Step 1. Run before sprint B1 and B2.</Text>
+        <Text tone="secondary">Updated January 1, 2027 (Chicago). Branch NEMSIS/compliance. Next: operator click-check, then sprint B1 and B2.</Text>
       </Stack>
       <Row gap={6} wrap>{tabs.map((t) => <Pill key={t} active={t === tab} onClick={() => setTab(t)}>{t}</Pill>)}</Row>
 

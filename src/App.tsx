@@ -116,6 +116,15 @@ import {
   type NerisValueOption,
 } from "./nerisMetadata";
 import {
+  RISK_REDUCTION_COOKING_SUPPRESSION_TYPE_OPTIONS,
+  RISK_REDUCTION_FIRE_ALARM_TYPE_OPTIONS,
+  RISK_REDUCTION_OTHER_ALARM_TYPE_OPTIONS,
+  RISK_REDUCTION_SMOKE_ALARM_TYPE_OPTIONS,
+  RISK_REDUCTION_YES_NO_OPTIONS,
+  RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS,
+  type NerisUnitFieldKey,
+} from "./nerisEditCatalog";
+import {
   FIRE_RECOVERY_REQUIREMENT_ROWS,
   parseRequirementSettings,
   type FireRecoveryRequirementKey,
@@ -1823,46 +1832,6 @@ const RESOURCE_PERSONNEL_OPTIONS: NerisValueOption[] = [
   { value: "GRAYSON_LEE", label: "Grayson Lee" },
   { value: "HARPER_YOUNG", label: "Harper Young" },
 ];
-const RISK_REDUCTION_YES_NO_UNKNOWN_OPTIONS: NerisValueOption[] = [
-  { value: "YES", label: "Yes" },
-  { value: "NO", label: "No" },
-  { value: "UNKNOWN", label: "Unknown" },
-];
-const RISK_REDUCTION_YES_NO_OPTIONS: NerisValueOption[] = [
-  { value: "YES", label: "Yes" },
-  { value: "NO", label: "No" },
-];
-const RISK_REDUCTION_SMOKE_ALARM_TYPE_OPTIONS: NerisValueOption[] = [
-  { value: "BED_SHAKER", label: "Bed Shaker" },
-  { value: "COMBINATION_SMOKE_CO", label: "Combination (smoke / CO)" },
-  { value: "HARD_OF_HEARING_STROBE", label: "Hard of hearing with strobe" },
-  { value: "HARDWIRED", label: "Hardwired" },
-  { value: "INTERCONNECTED", label: "Interconnected" },
-  { value: "LONG_LIFE_BATTERY_POWERED", label: "Long Life Battery Powered" },
-  { value: "REPLACEABLE_BATTERY_POWERED", label: "Replaceable Battery Powered" },
-  { value: "UNKNOWN", label: "Unknown" },
-];
-const RISK_REDUCTION_FIRE_ALARM_TYPE_OPTIONS: NerisValueOption[] = [
-  { value: "AUTOMATIC", label: "Automatic" },
-  { value: "MANUAL", label: "Manual" },
-  { value: "MANUAL_AND_AUTOMATIC", label: "Manual and Automatic" },
-];
-const RISK_REDUCTION_OTHER_ALARM_TYPE_OPTIONS: NerisValueOption[] = [
-  { value: "CARBON_MONOXIDE", label: "Carbon Monoxide" },
-  { value: "HEAT_DETECTOR", label: "Heat Detector" },
-  { value: "NATURAL_GAS", label: "Natural Gas" },
-  { value: "OTHER_CHEMICAL_DETECTOR", label: "Other Chemical Detector" },
-];
-const RISK_REDUCTION_COOKING_SUPPRESSION_TYPE_OPTIONS: NerisValueOption[] = [
-  { value: "COMMERCIAL_HOOD_SUPPRESSION", label: "Commercial Hood Suppression" },
-  { value: "ELECTRIC_POWER_CUTOFF_DEVICE", label: "Electric Power Cutoff Device" },
-  {
-    value: "RESIDENTIAL_HOOD_MOUNTED_SUPPRESSION_DEVICE",
-    label: "Residential Hood Mounted Suppression Device",
-  },
-  { value: "TEMPERATURE_LIMITING_STOVE_BURNER", label: "Temperature limiting Stove Burner" },
-  { value: "OTHER", label: "Other" },
-];
 const RISK_REDUCTION_SUPPRESSION_COVERAGE_OPTIONS: NerisValueOption[] = [
   { value: "FULL", label: "Full" },
   { value: "PARTIAL", label: "Partial" },
@@ -2328,15 +2297,7 @@ function addMinutesToResourceDateTime(value: string, minutesToAdd: number): stri
 
 function resourceUnitValidationErrorKey(
   unitEntryId: string,
-  field:
-    | "personnel"
-    | "dispatchTime"
-    | "enrouteTime"
-    | "stagedTime"
-    | "onSceneTime"
-    | "returningTime"
-    | "canceledTime"
-    | "clearTime",
+  field: NerisUnitFieldKey,
 ): string {
   return `resource_unit_validation_${unitEntryId}_${field}`;
 }

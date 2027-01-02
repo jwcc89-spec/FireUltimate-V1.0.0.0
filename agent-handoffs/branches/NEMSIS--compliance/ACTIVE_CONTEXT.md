@@ -11,14 +11,13 @@ Updated: 2027-01-01 (America/Chicago). Product version **2.1.2**.
 - Canvas: do not republish unless the canvas process requires it. Lane A owns the sprint canvas Updated line.
 
 ## Tip
-- Recommended-by-NERIS click-checks passed on 2027-01-01. Defaults stay required until an admin unticks Required.
-- Edit Fields follow-up is planned, not built. Plan: `docs/plans/canvases/neris-edit-fields-plan.canvas.tsx`.
+- NERIS Edit Fields Steps 1–4 are built. Plan: `docs/plans/canvases/neris-edit-fields-plan.canvas.tsx`. Do not mark that plan Done until the operator click-check passes.
+- Hidden NERIS fields already come back when required for the five Risk Reduction questions. B2 must move the rules in `src/nerisEditCatalog.ts` to the new rule format, not write a second copy.
 
 ## Next
-- **Step 1 of the NERIS Edit Fields plan**, then Steps 2 to 5 in order. Copy the tested starter files from `docs/plans/assets/neris-edit-fields/`; do not rewrite them.
+- Operator staging click-check for NERIS Edit Fields, then sprint B1, then B2.
 - Earlier parked item: Fire, Exposures, and Rescues/Casualties answers are saved but not sent to NERIS. Do not build that until a dedicated agent updates the sprint plan.
 - NERIS 1.6 list is approved and also waits on that plan update.
-- Sprint B1+B2 after the operator follow-up, unless the operator says otherwise.
 
 ## Hard rules
 - Never leave uncommitted files. Staging-only click tests (numbered). No local `npm run dev` unless no other way.
